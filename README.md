@@ -1,0 +1,94 @@
+# Agentic Software Factory
+
+> **Current development status:** `Research & Architecture Exploration`
+>
+> No implementation exists yet. No technology or architecture decisions have been confirmed.
+
+## Vision
+
+The Agentic Software Factory is intended to be a reusable, AI-driven software engineering platform that plans, builds, verifies, and maintains software across multiple independent development projects, with humans retaining oversight of direction and approval.
+
+The full vision is described in [docs/01-vision/vision.md](docs/01-vision/vision.md).
+
+## Primary Objectives
+
+1. **Reusability** – provide one platform that can be applied to many independent software projects rather than a per-project agent setup.
+2. **Evidence-based design** – select technologies and architecture on the basis of documented research and reproducible benchmarks.
+3. **Verifiable quality** – make verification and quality gates a first-class part of every workflow.
+4. **Human oversight** – keep humans in control of goals, approvals, and risk-relevant decisions.
+5. **Continuous improvement** – measure the factory's own performance and use the results to improve it.
+
+## Scope
+
+**In scope (current phase)**
+
+- Defining the vision, goals, and success metrics.
+- Systematic research and evaluation of relevant technologies.
+- Exploring candidate architectures and recording decisions.
+- Defining the engineering process the factory is expected to follow.
+- Planning the benchmarks used to validate design choices.
+
+**Out of scope (current phase)**
+
+- Implementing the factory or any application code.
+- Committing to specific frameworks, models, or vendors.
+
+Detailed scope and non-goals are maintained in the [vision document](docs/01-vision/vision.md#scope-and-non-goals).
+
+## Documentation Overview
+
+| # | Document | Purpose |
+|---|----------|---------|
+| 01 | [Vision](docs/01-vision/vision.md) | Why the project exists, what it aims to achieve, and how success is measured. |
+| 02 | [Technology Evaluation](docs/02-research/technology-evaluation.md) | Research plan and findings on frameworks, agents, tools, and techniques. |
+| 03 | [Architecture Decisions](docs/03-architecture/architecture-decisions.md) | Architecture objectives, candidate architectures, and the decision register. Individual records live in [docs/03-architecture/adr/](docs/03-architecture/adr/). |
+| 04 | [Factory Process](docs/04-engineering-process/factory-process.md) | Operating model, workflow, agent roles, quality gates, and human oversight. |
+| 05 | [Benchmark Plan](docs/05-evaluation/benchmark-plan.md) | How design choices are evaluated, measured, and accepted. |
+
+### Repository Layout
+
+```text
+.
+├── README.md
+├── docs/
+│   ├── 01-vision/
+│   ├── 02-research/
+│   ├── 03-architecture/
+│   │   └── adr/
+│   ├── 04-engineering-process/
+│   └── 05-evaluation/
+├── src/        (empty – reserved for future implementation)
+├── tests/      (empty – reserved for future tests)
+└── .github/    (empty – reserved for future repository automation)
+```
+
+### Documentation Conventions
+
+All documents use the following labels to make the epistemic status of each statement explicit:
+
+| Label | Meaning |
+|-------|---------|
+| **Verified Fact** | Supported by a cited source or a reproducible result. |
+| **Assumption** | Taken as true for planning purposes; not yet verified. |
+| **Hypothesis** | A testable claim to be confirmed or rejected by evaluation. |
+| **Proposal** | A suggested approach that has not been accepted. |
+| **Decision** | Confirmed and recorded in an Architecture Decision Record (ADR). |
+| **Open Question** / `TBD` | Unresolved; requires research, discussion, or a decision. |
+
+Unless a statement is explicitly labelled otherwise, content in the current phase should be read as a **Proposal**.
+
+Terminology used across documents:
+
+- **Factory** – the Agentic Software Factory platform as a whole.
+- **Target project** – an independent software project that the factory works on.
+- **Agent** – an AI-driven actor that performs tasks within the factory.
+- **Human operator** – a person who directs, supervises, or approves the factory's work.
+
+## Next Steps
+
+1. Review and refine the [vision](docs/01-vision/vision.md), and resolve its open questions.
+2. Carry out the research described in the [technology evaluation](docs/02-research/technology-evaluation.md) and record sourced findings.
+3. Finalize the [benchmark plan](docs/05-evaluation/benchmark-plan.md) and run the initial evaluations.
+4. Derive candidate architectures and record decisions as ADRs in the [architecture documentation](docs/03-architecture/architecture-decisions.md).
+5. Refine the [factory process](docs/04-engineering-process/factory-process.md) on the basis of research and benchmark results.
+6. Begin implementation only after the relevant decisions have been recorded.
