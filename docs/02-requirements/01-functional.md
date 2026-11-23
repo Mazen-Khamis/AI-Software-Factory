@@ -1,6 +1,6 @@
 # Functional Requirements (FR)
 
-Status: Draft 9, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 11, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Stage A is worked out. The requirements of stages B to D have their stage and method assigned; their wording is worked out when their stage is next.
 
@@ -122,7 +122,7 @@ These points are in the vision but explicitly not in the MVP. They receive an ID
 
 ## Failure Cases of Stage A
 
-Every case ends in a safe stop: nothing counts as verified, nothing is merged, and the reason is visible (FR-146). The table states no requirements of its own; it shows where each case is covered.
+Every case ends in a safe stop: nothing counts as verified, nothing is merged, and the reason is visible (FR-146). The table states no requirements of its own; it shows where each case is covered. Threats to security are listed in the threat model of [05-security.md](05-security.md).
 
 | Case | Covered by |
 | --- | --- |
@@ -130,17 +130,17 @@ Every case ends in a safe stop: nothing counts as verified, nothing is merged, a
 | The end of an agent run cannot be confirmed | FR-066, FR-067, IR-006, IR-007 |
 | The verification run fails for a technical reason | FR-084 |
 | The verification fails | FR-083 |
-| The agent changes a protected acceptance test | SR-020 |
-| The agent changes what the verification run executes | FR-081, SR-021 |
+| The agent changes a protected acceptance test | SR-020, FR-081 |
+| The agent changes what the verification run executes | SR-020, SR-021, FR-081 |
 | An approval becomes invalid after it was given | FR-031 |
-| An approval of unverifiable origin appears | FR-023 |
+| An approval or another record of unverifiable origin appears | FR-023, SR-006, SR-024 |
 | A step is started twice, or the answer to a start request is lost | FR-067, IR-008 |
 | The target branch changes between approval and merge | FR-032 |
 
 ## Open Points
 
 - **FR-032, merge mechanism.** The requirement protects the content that results from the merge. How this is achieved is to be defined in the architecture and recorded as a decision under `docs/03-architecture/adr/`.
-- **FR-143 and FR-144 are stage B.** Precondition for stage A: a hard cost limit is set by hand at the model provider before the first run, recorded under [04-engineering-process](../04-engineering-process/). When the two are worked out: one model call can exceed a limit, so the criterion of FR-144 needs a permitted overshoot; the provider's bill arrives with a delay, so the criterion of FR-143 needs a point in time and a tolerance.
-- **FR-023 and FR-081 depend on the security requirements.** How the origin of an approval is proven and how the definition of the verification run is protected is to be settled when [05-security.md](05-security.md) is reviewed, together with the overlap with SR-020 and SR-021.
+- **FR-143 and FR-144 are stage B.** In stage A the cost is bounded by SR-008: agent runs use a dedicated key of the model provider with a spending limit. When the two are worked out: one model call can exceed a limit, so the criterion of FR-144 needs a permitted overshoot; the provider's bill arrives with a delay, so the criterion of FR-143 needs a point in time and a tolerance.
+- **FR-023 and FR-081 and the security requirements.** The division is: FR-023 and FR-081 state which approval and which evidence count. SR-006 and SR-024 state where approvals and records may come from. SR-020 and SR-021 state what the agent must not be able to change. Whether the platform can enforce this is an open point of [05-security.md](05-security.md).
 - **FR-082 and DR-020.** FR-082 states the behaviour. DR-020 is to state only the data and the derivation rule. To be checked when [03-data.md](03-data.md) is reviewed.
-- **FR-122 can give false certainty.** "Not affected" can only be stated for artifacts whose links are known. When stage B is worked out, the preview uses three states: affected, not affected, unknown. The vision uses the two-state wording in J9 and G5.
+- **FR-122 can give false certainty.** "Not affected" can only be stated for artifacts whose links are known. When stage B is worked out, the preview uses three states: affected, not affected, unknown. The vision uses the two-state wording in J9 and G5; see the list in the [overview](README.md).

@@ -1,6 +1,6 @@
 # Interface Requirements (IR)
 
-Status: Draft 4, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 5, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 This file states which interfaces must exist and what they provide. What they look like in detail is defined by the specifications under `docs/03-architecture/spec/`.
 
@@ -56,8 +56,8 @@ The specifications under `docs/03-architecture/spec/` define the contracts for t
 - **Development and execution environment are separate questions.** Codespaces is the supported development environment of the MVP (IR-043). It is not thereby the environment in which coding agents run.
 - **Matching usage records to runs (IR-040).** Whether OpenCode and OpenRouter expose what this needs has not been tried. Part of the first experiment. If no reliable matching is possible, the criterion of IR-040 is changed before stage A is approved.
 - **Run data.** [03-data.md](03-data.md) must define the identifiers and the stored data that IR-005, IR-007 and IR-008 need, and must keep the status of a run (running, ended, unresolved) apart from the status of a task (blocked, waiting for verification, waiting for approval). The adapter contract defines how they are exchanged.
-- **Security.** Rights of the agent run, handling of credentials, authorisation of approvals and independence of the verification are defined in [05-security.md](05-security.md) and not repeated here. The integration with GitHub must support what FR-023, FR-032, FR-081, SR-020 and SR-021 require; the mechanism is an architecture decision.
+- **Security.** Rights of the agent run, handling of credentials, authorisation of approvals and independence of the verification are defined in [05-security.md](05-security.md) and not repeated here. The integration with GitHub must support what FR-023, FR-032, FR-081, SR-007, SR-020, SR-021 and SR-024 require; the mechanism is an architecture decision. What is known about GitHub Actions so far is listed in the open points of [05-security.md](05-security.md).
 - **One adapter contract in the MVP.** Stage A defines one versioned contract. Further adapters and the negotiation of capabilities (IR-010) are outside the MVP.
 - **Cost of the conformance tests.** Against the OpenCode adapter they need model calls. They run on the release candidate of a stage, not on every commit.
 - **IR-043 and the constraints.** If [06-constraints.md](06-constraints.md) repeats IR-043, the constraint refers to IR-043.
-- **IR-020 has no precise source.** "One core, two operating modes" in section 7 of the vision is binding but has no identifier. See the open points of the overview.
+- **IR-020 has no precise source.** "One core, two operating modes" in section 7 of the vision is binding but has no identifier. See item 4 of the list in the [overview](README.md).
