@@ -1,6 +1,6 @@
 # Quality Requirements (QR)
 
-Status: Draft 4, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 5, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Stage A is worked out. The requirements of later stages have their stage and method assigned; their wording is worked out when their stage is next.
 
@@ -41,14 +41,12 @@ The success criteria of the vision are treated in two ways:
 | ID | Requirement | Source | Stage | State | Verification criterion |
 | --- | --- | --- | --- | --- | --- |
 | QR-080 | It must be possible to exchange a coding agent without changing the core. | G6 | A | removed | Covered by IR-001 and IR-004. |
-| QR-081 | The same core must run locally and hosted. | P6, C1, section 7 | C | active | Test: The run succeeds locally and hosted with the same state of the code. |
+| QR-081 | The same core must run locally and hosted. | P6, C1, R7 | C | active | Test: The run succeeds locally and hosted with the same state of the code. |
 | QR-082 | Every extension beyond the MVP must show its benefit in a measurement. | P8 | later | removed | Moved to [04-engineering-process](../04-engineering-process/). It is a rule for the development of the factory, not a property of the system. |
 
 ## Open Points
 
 - **Initial state for QR-003.** The run merges a change into the project. A second run needs the same initial state again. How the project is reset – a fixture, a tag, a template repository – is an architecture decision.
-- **Vision, completion of stage A.** Section 11 of the vision says the run "succeeds twice in a row". QR-003 asks for two executions with OpenCode, at least one full success, and correct handling of an execution that does not succeed; the binding repeatability is tested with the test adapter. The wording of the vision is to be aligned.
-- **Vision, principle P9.** "Nothing is only decoration" is too absolute for a designed interface. Meant is that no visualisation of agents, workflows or data flows shows anything other than real state (FR-161). The wording of P9 is to be aligned.
 - **Benchmark plan.** It must define: what counts as an attempt and as an accepted change; how cost and time of unsuccessful attempts enter the values per accepted change; what is reported if no change is accepted in a condition; sample, starting point and protocol for QR-020; the set of projects for QR-021; and for both, whether the target must hold in every single trial or in a stated share of the trials.
 - **Overlap in stage D.** QR-041 and FR-145 say nearly the same. QR-040 depends on FR-143. To be merged when stage D is worked out, without defining the measurement twice.
 - **Blockers that can be understood.** For every blocker, the human should see which step is affected, why the work stopped and which decision is needed. Stage A covers step and reason (FR-146, DR-027). Whether the needed decision becomes a requirement of its own or part of QR-022 is settled with the usability specification of stage C.

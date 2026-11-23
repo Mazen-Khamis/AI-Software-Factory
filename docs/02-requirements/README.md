@@ -1,6 +1,6 @@
 # Requirements – Overview
 
-Status: Draft 8, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 6. Not yet approved.
+Status: Draft 10, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 7. Not yet approved.
 
 This folder contains the verifiable individual requirements for the factory. The vision describes what the factory should be and why. The requirements here state exactly what must be fulfilled. How the system is built to fulfil them is described under [03-architecture](../03-architecture/).
 
@@ -21,8 +21,8 @@ This folder contains the verifiable individual requirements for the factory. The
 
 ## Rules
 
-1. **Every requirement can be traced to the vision.** Its source names at least one goal (G), principle (P) or course constraint (C). A requirement that states what the factory must not be or do may name a non-goal (N) instead. Success criteria (S) and journey steps (J) are added where they apply, but they do not replace that reference.
-2. **A requirement may be derived.** If it follows from an approved requirement, a recorded risk or an architecture decision rather than directly from the vision, its source names both: what it is derived from, and the G, P, C or N at the end of that chain. If none can be named, either the requirement does not belong in the factory or the vision has a gap. In the second case the vision is extended first (vision, section 19).
+1. **Every requirement can be traced to the vision.** Its source names at least one goal (G), principle (P), course constraint (C), fixed rule (R) or stop condition (H). A requirement that states what the factory must not be or do may name a non-goal (N) or one of the things the factory never does (X) instead. Success criteria (S), journey steps (J) and sections of the vision are added where they apply, but they do not replace that reference.
+2. **A requirement may be derived.** If it follows from an approved requirement, a recorded risk or an architecture decision rather than directly from the vision, its source names both: what it is derived from, and the identifier of the vision at the end of that chain. If none can be named, either the requirement does not belong in the factory or the vision has a gap. In the second case the vision is extended first (vision, section 19).
 3. **Every requirement is verifiable.** The verification criterion names the method and the condition for passing.
 4. **Every requirement is stated exactly once.** If it touches several categories, it is placed in the most fitting one and the others refer to its ID.
 5. **A requirement says what must hold, not how it is built.** Exceptions are interface requirements (IR) and constraints (CR), where a named tool or interface is itself the requirement.
@@ -39,7 +39,7 @@ This folder contains the verifiable individual requirements for the factory. The
 | --- | --- |
 | ID | Category prefix and sequence number, for example `FR-020`. The numbers leave gaps for later additions. |
 | Requirement | One statement in one sentence. "Must" is binding. |
-| Source | At least one G, P or C of the vision, or an N for a requirement that states what the factory must not be or do. For a derived requirement additionally what it is derived from, for example `G3 via FR-081` or `via ADR-003`. S, the journey step (J) or a section of the vision where applicable. |
+| Source | At least one G, P, C, R or H of the vision, or an N or X for a requirement that states what the factory must not be or do. For a derived requirement additionally what it is derived from, for example `G3 via FR-081` or `via ADR-003`. S, the journey step (J) or a section of the vision where applicable. |
 | Stage | The earliest stage from which the requirement must be fulfilled, see below. |
 | State | `active` or `removed`. Whether a requirement is approved is not entered here, see rule 9. |
 | Verification criterion | Starts with the method, then the condition for passing. |
@@ -85,7 +85,7 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 
 ## Coverage
 
-[coverage.md](coverage.md) lists, for every goal, principle, course constraint and non-goal of the vision, the requirements that refer to it. An identifier without a requirement is either covered by a requirement of a later stage or named there as a gap.
+[coverage.md](coverage.md) lists, for every goal, principle, course constraint, non-goal, fixed rule, stop condition and X statement of the vision, the requirements that refer to it. An identifier without a requirement is either covered by a requirement of a later stage or named there as a gap.
 
 ## Use
 
@@ -95,22 +95,12 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 
 ## Open Points
 
-- **Vision, places to align.** This is the complete list; the other files refer to it. Next step: change them in one revision of the vision before it is set to version 1.0. The requirements of stage A are not approved before that.
-  1. Section 11, done-criterion 4: "passed test" becomes "passed verification record".
-  2. Section 19: derived requirements also name what they are derived from; the chain ends at a G, P, C or N; a non-goal is a valid source for a requirement that states what the factory must not be or do.
-  3. Header: changes to the vision are recorded in a change history of the vision, not under `adr/`.
-  4. Binding statements without an identifier receive one: the fixed rules in section 3, "one core, two operating modes" in section 7, the stop conditions and "what the factory never does" in section 9, and the last paragraph of section 2. Until then they are cited by section, which is a supplementary reference and cannot be tracked in [coverage.md](coverage.md).
-  5. P2: only the current status of a run is operational. The status of a task is derived from records. The operational state may hold computed statuses for speed, but never as a truth of its own (DR-027, DR-043).
-  6. P1 and section 11: "work orders" under the operational state means running runs. The work order itself is a record in the project repository (DR-024).
-  7. J9 and G5: the change impact preview uses three states – affected, not affected, unknown (FR-122).
-  8. Section 11, completion of stage A: "succeeds twice in a row" becomes two executions with OpenCode with at least one full success; the binding repeatability is tested with the test adapter (QR-003).
-  9. P9: "nothing is only decoration" becomes: no representation shows anything other than real state (FR-161, QR-024).
-  10. Section 9, independence of verification: add the second limit and what "verified" means in the MVP – the code under test is not isolated from the test harness (threat model in [05-security.md](05-security.md)).
-- **Files of this folder that do not exist yet:** [approvals.md](approvals.md), [changes.md](changes.md), [verification.md](verification.md) and [coverage.md](coverage.md). The first three are created empty, with their column headers, when stage A is approved. `coverage.md` is written once all six requirement files are reviewed.
-- **What the engineering process must take over** under [04-engineering-process](../04-engineering-process/): the enforcement of rule 11 (an instruction to an agent is not enforcement; to be tried together with the first experiment of stage A); the rule that every extension shows its benefit in a measurement (moved from QR-082); when the conformance tests against the OpenCode adapter run; the licence check and generated format definitions under `schemas/` that the structure plan of the repository mentions.
+- **Vision.** Draft 7 of the vision carries out the alignment with this folder; its change history lists every change. Three kinds of statements of the vision are still cited by section because they have no identifier: who decides what and the form of a decision brief (section 9), the inbox (section 9), and the scope and stages of the MVP (section 11). They are supplementary references.
+- **Before stage A is approved:** experiment E1 is executed and its results are worked in; the risk decision under `docs/03-architecture/adr/` is accepted; the vision is set to version 1.0.
+- **Files of this folder that are still empty:** [approvals.md](approvals.md), [changes.md](changes.md) and [verification.md](verification.md) have their column headers and no entries.
+- **What the engineering process must take over** under [04-engineering-process](../04-engineering-process/): the enforcement of rule 11 (an instruction to an agent is not enforcement; to be tried together with experiment E1); the rule that a stage begins only when the previous one is complete (moved from CR-021); the change control for the scope of the MVP (moved from CR-022); the rule that every extension shows its benefit in a measurement (moved from QR-082); when the conformance tests against the OpenCode adapter run; the licence check and generated format definitions under `schemas/` that the structure plan of the repository mentions.
 - **Supported environment.** For the MVP, the devcontainer is the supported environment (IR-043). CI on three operating systems, which the structure plan mentions, is not required.
 - **Risks.** Threats are listed in the threat model of [05-security.md](05-security.md). A requirement that is derived from a threat names it there. An accepted risk is recorded as a decision under `docs/03-architecture/adr/`.
-- **Approver.** Who may approve is an open question of the vision (section 18). In stage A the project owner is the only approver (SR-005).
+- **Approvers.** The capstone is a team project (C7). Who in the team may approve is an open question of the vision (section 18). Until it is settled, the approvers are named in the frame of each project (SR-005).
 - The three process levels (P4) are not described further in the vision and are not planned for the MVP. P4 has no requirement before the stage "later".
 - Two further open questions of the vision (section 18) affect the requirements: whether the hosted operating mode satisfies C1, and which licence applies.
-- The language of the documents is not uniform: the vision is in German, this folder in English.

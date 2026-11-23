@@ -1,10 +1,10 @@
 # Constraints (CR)
 
-Status: Draft 5, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 6, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Constraints bound the project: what the course prescribes and what the MVP may contain. Unlike the other five files, most of them are checked by inspection, not by a test of the system.
 
-According to the vision, the course constraints C1 to C6 are taken from the project brief and still have to be confirmed against the actual assignment.
+The course constraints C1 to C9 of the vision were checked against the pages of the course on 23 Nov 2026, see `docs/00-research/course-assignment.md`. The detailed rubrics are still outstanding.
 
 ## 1. Constraints From the Course
 
@@ -14,7 +14,11 @@ According to the vision, the course constraints C1 to C6 are taken from the proj
 | CR-002 | GitHub, Codespaces, OpenCode, and OpenRouter are the prescribed tools. | C2 | A | removed | Covered by IR-003, IR-040, IR-041, IR-042 and IR-043. |
 | CR-003 | Only synthetic or public data may be used. | C3 | A | active | Inspection: The reference project, all test fixtures and all records in the repositories contain no other data. An inspection cannot guarantee this; it is a statement of a human, as with the confidentiality level in SR-040. |
 | CR-004 | An evaluation and a business case with total cost must be delivered. | C4 | D | active | Inspection: The evaluation reports the comparison according to QR-040 to QR-061. The business case states the total cost on the basis of the cost log (FR-143) and the measured human time (FR-145). |
-| CR-005 | AI use must be logged in `docs/ai-use-log.md`, from the first commit. | C5 | A | active | Inspection: The file exists from the first commit and has an entry for every work session in which an AI was used, including the work on vision, requirements and reviews. If commits exist from before the file, the constraint is not fully met: the file says so itself, and the earlier use is reconstructed and marked as reconstructed. |
+| CR-005 | AI use must be documented in `docs/ai-use-log.md`: which tools were used and how the results were verified. | C5 | A | active | Inspection: The file has an entry for every work session in which an AI was used, including the work on vision, requirements and reviews, and it is up to date at every submission. Entries written afterwards are marked as reconstructed. |
+| CR-006 | No personal and no confidential company data must be sent to an AI service. | C3 | A | active | Inspection: Work orders, prompts and records name persons by an identifier only. The reference project and the test fixtures contain no such data. This holds for every use of an AI in the project, not only for the factory. |
+| CR-007 | A documented specification of the MVP must exist in the repository. | C8 | A | active | Inspection: Vision and requirements are in the repository and are named as the specification in its entry page. Whether a single document in a given form is expected is a question to the instructor. |
+| CR-008 | The commit history of the repository must be clean. | C8 | A | active | Inspection: Every commit has one purpose and a message that states it. No commit contains a secret. |
+| CR-009 | All model use of the capstone must stay within the cap of the key of the course. | C9 | A | active | Measurement: At the completion of each stage, the usage reported by the provider is below the cap, with enough left for the remaining stages. |
 
 ## 2. Dates
 
@@ -38,8 +42,8 @@ Which requirements enforce which non-goal is listed in [coverage.md](coverage.md
 
 ## Open Points
 
-- **The assignment has not been read.** C1 to C6 come from the project brief. Until the actual assignment of the course is available, every constraint in section 1 is an assumption and is treated as such; the requirements are not changed for now. To be checked in particular: whether the tools are prescribed or only recommended; what exactly the public deployment must fulfil; what evaluation and business case must contain. This is the cheapest open point in the whole folder and should be closed first.
-- **Identity of persons and CR-003.** Approvals must be attributable to a person (FR-020, SR-005, SR-023), and such information is not automatically public data. Whether the constraint of the course covers such metadata or only the data of projects and tests is to be read from the assignment. Until then, records name a person by an identifier, for example an account of the platform, and hold no further personal data. The question grows with stage C, when other persons are invited.
-- **CR-005 and commits that already exist.** Whether a reconstruction afterwards satisfies the course is to be read from the assignment. The wording of CR-005 is changed only if it does.
-- **Size of stage A.** Stage A has 65 requirements. Many describe the same few functions from different sides, so the number is not reduced for its own sake. Instead, the requirements of stage A are grouped into work packages with their dependencies: feasibility of the infrastructure; data and approvals; agent execution; independent verification; controlled merge and traceability. These are packages within stage A, not further stages.
+- **Rubrics and questions to the instructor.** The detailed rubrics of the course are not yet published. Five questions to the instructor are listed in `docs/00-research/course-assignment.md`; the first decides where the coding agent may run.
+- **Form of the specification (CR-007).** Vision and requirements are taken as the documented specification until the instructor says otherwise.
+- **Cap of the team key (CR-009).** Its amount is not known. Until it is, the cap of the personal key is the planning basis.
+- **Size of stage A.** Many requirements of stage A describe the same few functions from different sides, so their number is not reduced for its own sake. Instead they are grouped into work packages with their dependencies: feasibility of the infrastructure; data and approvals; agent execution; independent verification; controlled merge and traceability. These are packages within stage A, not further stages.
 - **CR-024 and stage C.** With several projects and invited users, one run at a time means that the others wait. Whether this stays is to be settled when stage C is worked out.
