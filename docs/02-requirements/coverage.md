@@ -1,10 +1,10 @@
 # Coverage – Vision and Requirements
 
-Status: Draft 2, 23 Nov 2026. Not yet approved.
+Status: Draft 3, 23 Nov 2026. Not yet approved.
 
 This file shows which requirements refer to which identifier of the [vision](../01-vision/vision.md), and where something is missing. It is derived from the six requirement files and is written again whenever they change. It states no requirements of its own.
 
-Basis: vision draft 7; [overview](README.md) draft 10; [01-functional.md](01-functional.md) draft 12; [02-interfaces.md](02-interfaces.md) draft 6; [03-data.md](03-data.md) draft 10; [04-quality.md](04-quality.md) draft 5; [05-security.md](05-security.md) draft 5; [06-constraints.md](06-constraints.md) draft 6.
+Basis: vision draft 8; [overview](README.md) draft 11; [01-functional.md](01-functional.md) draft 12; [02-interfaces.md](02-interfaces.md) draft 7; [03-data.md](03-data.md) draft 10; [04-quality.md](04-quality.md) draft 5; [05-security.md](05-security.md) draft 6; [06-constraints.md](06-constraints.md) draft 7.
 
 Only requirements with the state "active" are counted. A requirement appears under every identifier its source names.
 
@@ -29,7 +29,7 @@ Only requirements with the state "active" are counted. A requirement appears und
 **From the vision to the requirements**
 
 - **Without a requirement, on purpose:** P4, C6, N3, N4, N5, X7. P4 comes after the MVP. The dates of C6 are kept in the vision only. N3, N4 and N5 exclude scope; there is nothing to build or to test. X7 belongs to the knowledge base, which comes after the MVP.
-- **Without a requirement in stage A:** G5, P9, C1, C4, N6, R1, R2, R6, H1, H2, H4, H5, H7, X4, X6. This follows from the stages: clarification, roles and change impact come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that the course asks for a public address already with its first MVP milestone; how the stages relate to that is a question for the vision.
+- **Without a requirement in stage A:** G5, P9, C1, N6, R1, R2, R6, H1, H2, H4, H5, H7, X4, X6. This follows from the stages: clarification, roles and change impact come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that the course asks for a public address already with its first MVP milestone; how the stages relate to that is a question for the vision.
 - **Covered only in part in this folder:** P8 has two requirements here (CR-020, CR-024); its rules for the project were moved to the engineering process.
 - **Thin in stage A:** G7 is covered only by SR-008 (a limited key), G8 only by IR-020 (the command line), P7 only by CR-020. This fits the stages, but it means stage A proves little about cost, the command center and project profiles.
 
@@ -83,12 +83,12 @@ Only requirements with the state "active" are counted. A requirement appears und
 | C1 | Publicly reachable MVP | – | – | IR-022, QR-081, SR-002, SR-003, SR-004 | – | – |
 | C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter | IR-003, IR-040, IR-041, IR-042, IR-043 | – | – | – | – |
 | C3 | Only synthetic or public data; nothing personal or confidential to AI services; handling of the key | SR-001, SR-007, CR-003, CR-006 | – | SR-041 | – | – |
-| C4 | Evaluation suite and business case with total cost | – | FR-143 | – | QR-040, CR-004 | – |
+| C4 | Evaluation suite and business case with total cost | CR-009 | FR-143 | – | QR-040, CR-004 | – |
 | C5 | Log of AI use with every submission | CR-005 | – | – | – | – |
 | C6 | Dates | None, on purpose. The dates are kept in the vision only. | | | | |
 | C7 | Team project of three to four persons | SR-005 | – | – | – | – |
 | C8 | Documented specification and clean commit history | CR-007, CR-008 | – | – | – | – |
-| C9 | All model use within the capped key | IR-004, SR-008, CR-009 | – | – | – | – |
+| C9 | Capped course key; other keys allowed; usage and cost documented | IR-004, SR-008, CR-009 | – | – | – | – |
 
 ## 6. Non-Goals
 

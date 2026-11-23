@@ -1,7 +1,7 @@
 # Vision – Agentic Software Factory
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Status: Draft 7, candidate for version 1.0, 23 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
+Status: Draft 8, candidate for version 1.0, 23 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
 
 My vision is to build a central, AI-supported development environment that works as an invisible engineering infrastructure in the background of my software projects and at the same time stays fully controllable and transparent through an interactive dashboard.
 
@@ -339,21 +339,20 @@ Checked against the pages of the course on 23 Nov 2026, see `docs/00-research/co
 
 | ID | Constraint | Consequence |
 | --- | --- | --- |
-| C1 | Publicly reachable MVP: a public address, already for MVP v0. The protection of accounts and data is a requirement of this project's own. | Hosted operating mode |
-| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed. | OpenCode is the first supported agent; OpenRouter is the first model provider; the repository has a devcontainer – as a choice in line with the course |
-| C3 | Only synthetic or public data. No personal or confidential company data is sent to AI services. The key of the course exists only as a Codespaces secret and appears in no file, no prompt, no commit and no log. | Hosted operating mode only for open projects; records name persons by an identifier only |
+| C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; the evaluators of the course receive access. The protection of accounts and data is a requirement of this project's own. | Hosted operating mode |
+| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | OpenCode is the first supported agent; OpenRouter is the first model provider; the repository has a devcontainer – as a choice in line with the course |
+| C3 | Only synthetic or public data. No personal or confidential company data is sent to AI services. A key appears in no file, no prompt, no commit and no log; it is kept only as a secret of the platform that needs it. | Hosted operating mode only for open projects; records name persons by an identifier only |
 | C4 | Evaluation suite. Business case with value in ranges, total cost based on actual token usage, evaluation evidence, a governance and rollout plan, and a recommendation. | Comparison "agent alone" against "agent with factory"; cost log from actual usage |
 | C5 | A log of AI use with every submission: which tools were used and how the results were verified. | `docs/ai-use-log.md` |
 | C6 | Dates: 4 Dec pitch, 11 Dec architecture sketch, 15 Jan MVP v0, 29 Jan MVP v1 and evaluation, 12 Feb business case draft, 26 Feb final MVP and governance, 5 Mar demo day, 19 Mar business case | Determines which part is shown when |
 | C7 | The capstone is a team project of three to four persons. | The approvers of a project can be several persons |
 | C8 | A documented specification and a clean commit history are part of what is graded with the MVP. | Vision and requirements serve as the specification; commits are small and described |
-| C9 | All model use of the capstone must fit within the capped key of the course. | A test adapter without a model; a small default model; few runs in the comparison |
+| C9 | The key of the course is capped. Model use through other keys is allowed. In every case model, token usage and cost are documented from actual usage. | A test adapter without a model; a small default model; cost recorded per key |
 
 ## 18. Open Questions
 
 - Who in the team may approve.
-- Whether a hosted operating mode for invited users satisfies C1.
-- Where the coding agent may run, given the rule of the course for its key; see experiment E1.
+- Whether the platform can enforce the security requirements; see experiment E1.
 - The licence of the factory (decided later).
 
 ## 19. Use of This Document

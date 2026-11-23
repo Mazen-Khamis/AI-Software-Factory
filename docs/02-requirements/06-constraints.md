@@ -1,6 +1,6 @@
 # Constraints (CR)
 
-Status: Draft 6, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 7, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Constraints bound the project: what the course prescribes and what the MVP may contain. Unlike the other five files, most of them are checked by inspection, not by a test of the system.
 
@@ -18,7 +18,7 @@ The course constraints C1 to C9 of the vision were checked against the pages of 
 | CR-006 | No personal and no confidential company data must be sent to an AI service. | C3 | A | active | Inspection: Work orders, prompts and records name persons by an identifier only. The reference project and the test fixtures contain no such data. This holds for every use of an AI in the project, not only for the factory. |
 | CR-007 | A documented specification of the MVP must exist in the repository. | C8 | A | active | Inspection: Vision and requirements are in the repository and are named as the specification in its entry page. Whether a single document in a given form is expected is a question to the instructor. |
 | CR-008 | The commit history of the repository must be clean. | C8 | A | active | Inspection: Every commit has one purpose and a message that states it. No commit contains a secret. |
-| CR-009 | All model use of the capstone must stay within the cap of the key of the course. | C9 | A | active | Measurement: At the completion of each stage, the usage reported by the provider is below the cap, with enough left for the remaining stages. |
+| CR-009 | The use of every model must be documented from actual usage – model, tokens and cost – for every key that is used. | C9, C4 | A | active | Measurement: At the completion of each stage, the documented usage per key matches what the provider reports, and the usage of the key of the course is below its cap. |
 
 ## 2. Dates
 
@@ -42,7 +42,7 @@ Which requirements enforce which non-goal is listed in [coverage.md](coverage.md
 
 ## Open Points
 
-- **Rubrics and questions to the instructor.** The detailed rubrics of the course are not yet published. Five questions to the instructor are listed in `docs/00-research/course-assignment.md`; the first decides where the coding agent may run.
+- **Rubrics and questions to the instructor.** The detailed rubrics of the course are not yet published. The instructor answered three questions on 23 Nov 2026, see `docs/00-research/course-assignment.md`: the agent may run outside a codespace, other keys and models are allowed, and a sign-in for invited users counts as public. Two questions are open: the cap of the team key and the form of the specification.
 - **Form of the specification (CR-007).** Vision and requirements are taken as the documented specification until the instructor says otherwise.
 - **Cap of the team key (CR-009).** Its amount is not known. Until it is, the cap of the personal key is the planning basis.
 - **Size of stage A.** Many requirements of stage A describe the same few functions from different sides, so their number is not reduced for its own sake. Instead they are grouped into work packages with their dependencies: feasibility of the infrastructure; data and approvals; agent execution; independent verification; controlled merge and traceability. These are packages within stage A, not further stages.

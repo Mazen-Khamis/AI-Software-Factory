@@ -1,6 +1,6 @@
 # Interface Requirements (IR)
 
-Status: Draft 6, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 7, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 This file states which interfaces must exist and what they provide. What they look like in detail is defined by the specifications under `docs/03-architecture/spec/`.
 
@@ -52,7 +52,7 @@ The specifications under `docs/03-architecture/spec/` define the contracts for t
 
 ## Open Points
 
-- **Where OpenCode runs.** "Cloud environment" in IR-003 is an architecture decision. The course allows its key only as a Codespaces secret, and a codespace is the owner's own environment; see `docs/00-research/course-assignment.md` and experiment E1. Stage A begins with an experiment that tries start, execution, status retrieval, termination and restricted rights of an unattended OpenCode run, and how a started run is found again when the start request returns no answer.
+- **Where OpenCode runs.** "Cloud environment" in IR-003 is an architecture decision. The instructor has confirmed that the agent may run unattended outside a codespace and that the team key may be a secret of a CI service; see `docs/00-research/course-assignment.md`. Which environment is used is decided after experiment E1. Stage A begins with an experiment that tries start, execution, status retrieval, termination and restricted rights of an unattended OpenCode run, and how a started run is found again when the start request returns no answer.
 - **Development and execution environment are separate questions.** Codespaces is the supported development environment of the MVP (IR-043). It is not thereby the environment in which coding agents run.
 - **Matching usage records to runs (IR-040).** Whether OpenCode and OpenRouter expose what this needs has not been tried. Part of the first experiment. If no reliable matching is possible, the criterion of IR-040 is changed before stage A is approved.
 - **Run data.** [03-data.md](03-data.md) must define the identifiers and the stored data that IR-005, IR-007 and IR-008 need, and must keep the status of a run (running, ended, unresolved) apart from the status of a task (blocked, waiting for verification, waiting for approval). The adapter contract defines how they are exchanged.

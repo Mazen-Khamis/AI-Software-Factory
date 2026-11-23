@@ -20,6 +20,7 @@ This log fulfils course constraint C5 of the [vision](01-vision/vision.md) and c
 | 5 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Rename the research folder and derive requirements from the vision | `docs/02-research/` moved to `docs/00-research/`, links adjusted; `docs/02-requirements/` with an overview and six category files (FR, IR, DR, QR, SR, CR) as draft 1; categories, wording, stage assignment, and verification criteria proposed by the AI | Open |
 | 6 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Create this log and enter the steps so far | `docs/ai-use-log.md` | Open |
 | 7 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Translate all German documents into English | `docs/01-vision/vision.md` (translation of draft 6, content unchanged), all files under `docs/02-requirements/`, `docs/ai-use-log.md` | Open |
+| 8 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Record the answers of the instructor and update the documents according to a given list of edits; move two misplaced files | `docs/00-research/course-assignment.md` (draft 2), `docs/01-vision/vision.md` (draft 8), `docs/01-vision/changes.md`, `docs/02-requirements/` (`02-interfaces.md`, `05-security.md`, `06-constraints.md`, `README.md`, `coverage.md`); wording of the edits specified by the human, applied by the AI; commit `7700df6` moves `course-assignment.md` and the change history of the vision to their intended folders | Open |
 
 ## Still to Be Added
 

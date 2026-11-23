@@ -1,6 +1,6 @@
 # Course Assignment – Source and Check of the Course Constraints
 
-Status: Draft 1, 23 Nov 2026.
+Status: Draft 2, 23 Nov 2026.
 
 The vision takes its course constraints C1 to C6 from the project brief. This file records what the pages of the course say, so that each constraint can be confirmed or corrected.
 
@@ -55,6 +55,8 @@ Not yet read: the detailed rubrics. The capstone page announces them for before 
 
 ## Conflict With the Plan for Stage A
 
+Resolved on 23 Nov 2026, see "Answers of the Instructor": the team key may be stored as a secret of a CI service, and the agent may run unattended outside a codespace. The ways out listed below are no longer needed. The text is kept as a record of why the question was asked.
+
 The requirements assume that the coding agent runs in a cloud environment that is separate from the owner's environment (IR-003, SR-006, SR-007), and the first experiment was planned with a CI service. Such a run needs the key of the model provider as a secret of that service.
 
 The setup guide allows the course key in exactly one place: a Codespaces secret. A codespace, however, is the owner's own environment. An agent that runs there runs with the owner's rights, which is the case the threat model of the MVP excludes.
@@ -64,6 +66,19 @@ Ways out, to be settled before the first experiment:
 1. Ask the instructor whether the team key may also be stored as a secret of the CI service.
 2. Run the agent inside the codespace and change the security requirements and the threat model accordingly.
 3. Use a key of one's own for automated runs, if the course allows it. The cost model must then still be based on actual usage.
+
+## Answers of the Instructor
+
+Received on 23 Nov 2026. Sender and channel: (to be filled in by a human). Keep the original message; it overrides the rule of the setup guide that the key is kept in exactly one place.
+
+| Question | Answer |
+| --- | --- |
+| Team key as a secret of a CI service? | Yes, as a securely managed secret, with appropriate security measures. |
+| Other agents, models or a key of one's own? | Yes. Model, token usage and cost must be documented accurately and included in evaluation and business case. |
+| Sign-in for invited users counts as public? | Yes. The evaluation team must be given access. |
+| Agent automatically and unattended outside a codespace? | Yes, with access controls and security boundaries. The separation of agent execution, independent verification and human approval is to be kept. |
+| Cap of the team key? | Not answered. |
+| Vision and requirements as the documented specification? | Not yet asked. |
 
 ## Consequences
 

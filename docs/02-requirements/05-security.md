@@ -1,6 +1,6 @@
 # Security and Confidentiality Requirements (SR)
 
-Status: Draft 5, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 6, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Stage A is worked out. The requirements of later stages have their stage and method assigned; their wording is worked out when their stage is next.
 
@@ -14,7 +14,7 @@ This file states what must be protected and against whom. It names no technique.
 
 | ID | Requirement | Source | Stage | State | Verification criterion |
 | --- | --- | --- | --- | --- | --- |
-| SR-001 | Secrets must not be written to the repository, records, frontend, or logs. | C3 | A | active | Inspection (prevention): Secrets reach a run only through the secret store of the platform; the factory writes no secret to a file or into a prompt; logs mask them. The key of the course is kept in exactly one place (C3). Test (detection): An automatic search for secrets in the repository including its history, in the records, in the logs of agent run and verification run, and in the delivered frontend where one exists, finds nothing. Test: A prepared commit of the test adapter that contains a secret pattern is detected and leads to a blocker before the merge. A search that finds nothing does not prove absence; it is an additional control. |
+| SR-001 | Secrets must not be written to the repository, records, frontend, or logs. | C3 | A | active | Inspection (prevention): Secrets reach a run only through the secret store of the platform; the factory writes no secret to a file or into a prompt; logs mask them. A key is kept only in the secret store of the platform that needs it (C3). Test (detection): An automatic search for secrets in the repository including its history, in the records, in the logs of agent run and verification run, and in the delivered frontend where one exists, finds nothing. Test: A prepared commit of the test adapter that contains a secret pattern is detected and leads to a blocker before the merge. A search that finds nothing does not prove absence; it is an additional control. |
 | SR-002 | In the hosted operating mode, accounts and data must be protected. | C1 | C | active | Test: Without signing in, no project, no artifact, and no cost value can be retrieved. |
 | SR-003 | The hosted operating mode must be open to invited users only. | C1, section 11 | C | active | Test: An account that was not invited cannot be created or signed in. |
 | SR-004 | A user must only be able to see and control the projects they are authorised for. | C1, G4 | C | active | Test: An invited user cannot retrieve projects of others. |
@@ -77,6 +77,7 @@ The threat the MVP defends against is an implementing agent that changes files i
 
 - **Residual risk to be accepted.** The first row of "not defended" is a decision: the MVP does not isolate the code under test from the test harness. Before stage A is approved, the project owner records this as a decision under `docs/03-architecture/adr/`, with scope, remaining dangers, reasons, and the point at which it is reviewed again.
 - **Whether the platform can enforce this.** SR-006, SR-007, SR-020, SR-021 and SR-024 state what must hold. Whether GitHub with one owner account can enforce it is the main question of the first experiment of stage A. The experiment tests two things separately: that the definition of the verification comes from the approved state, and that code written by the agent controls neither the rights of the verification run nor the evidence that is accepted afterwards. If a requirement cannot be enforced, it is changed before stage A is approved, and the gap is added to the threat model.
+- **Where the agent may run.** The instructor confirmed on 23 Nov 2026 that a coding agent may run unattended outside a codespace and that the team key may be a secret of a CI service, with appropriate security measures. SR-001, SR-007 and SR-008 are these measures.
 - **Known about GitHub Actions** (GitHub documentation, read 23 Nov 2026; to be confirmed in the experiment):
   - Every job receives a token for the repository, and code running in the job can reach it. Its rights can be reduced per job. SR-007 is therefore met by restricting rights, not by the absence of credentials.
   - A workflow started by a pull request is taken from the merge commit of that pull request, that is, from content the task branch controls. A verification started this way does not meet SR-021.

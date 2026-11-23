@@ -1,6 +1,6 @@
 # Requirements – Overview
 
-Status: Draft 10, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 7. Not yet approved.
+Status: Draft 11, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 8. Not yet approved.
 
 This folder contains the verifiable individual requirements for the factory. The vision describes what the factory should be and why. The requirements here state exactly what must be fulfilled. How the system is built to fulfil them is described under [03-architecture](../03-architecture/).
 

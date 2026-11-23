@@ -2,6 +2,16 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Draft 8 – 23 Nov 2026
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 17, C1 | A sign-in for invited users satisfies the public address; the evaluators of the course receive access. | Answer of the instructor, 23 Nov 2026. |
+| 2 | Section 17, C2 | Other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | Answer of the instructor, 23 Nov 2026. |
+| 3 | Section 17, C3 | A key appears in no file, no prompt, no commit and no log and is kept only as a secret of the platform that needs it. The restriction to a Codespaces secret is dropped. | Answer of the instructor, 23 Nov 2026. |
+| 4 | Section 17, C9 | The key of the course is capped; model use through other keys is allowed; model, token usage and cost are documented from actual usage. Consequence: cost recorded per key. | Answer of the instructor, 23 Nov 2026. |
+| 5 | Section 18 | The questions about the hosted operating mode and about where the coding agent may run are removed. New: whether the platform can enforce the security requirements. | Answer of the instructor, 23 Nov 2026. |
+
 ## Draft 7 – 23 Nov 2026
 
 | No. | Where | Change | Reason |
