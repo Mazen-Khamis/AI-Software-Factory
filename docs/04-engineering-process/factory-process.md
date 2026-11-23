@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Draft – conceptual; not validated |
 | **Scope of this document** | How the Agentic Software Factory is intended to operate: workflow, agent roles, quality gates, and human oversight. |
-| **Related documents** | [Vision](../01-vision/vision.md) · [Technology Evaluation](../02-research/technology-evaluation.md) · [Architecture Decisions](../03-architecture/architecture-decisions.md) · [Benchmark Plan](../05-evaluation/benchmark-plan.md) |
+| **Related documents** | [Vision](../01-vision/vision.md) · [Technology Evaluation](../00-research/technology-evaluation.md) · [Architecture Decisions](../03-architecture/architecture-decisions.md) · [Benchmark Plan](../05-evaluation/benchmark-plan.md) |
 
 Statement labels are defined in the [documentation conventions](../../README.md#documentation-conventions).
 
@@ -72,7 +72,7 @@ Proposed principles:
 2. A hand-off states what was done, what was verified, and what remains open.
 3. Communication is traceable so that it can be inspected and evaluated afterwards.
 
-`TBD` – Communication mechanism, message formats, and shared artefacts. These depend on findings on [multi-agent frameworks](../02-research/technology-evaluation.md#multi-agent-frameworks) and [context engineering and memory](../02-research/technology-evaluation.md#context-engineering-and-memory).
+`TBD` – Communication mechanism, message formats, and shared artefacts. These depend on findings on [multi-agent frameworks](../00-research/technology-evaluation.md#multi-agent-frameworks) and [context engineering and memory](../00-research/technology-evaluation.md#context-engineering-and-memory).
 
 ## Development and Integration Workflow
 
@@ -83,7 +83,7 @@ Proposed principles:
 3. Integration into a target project's main line happens only through a reviewable change.
 4. The target project's existing conventions and tooling take precedence over factory defaults.
 
-`TBD` – Branching model, isolation mechanism, commit and change-request conventions, and integration with CI/CD. These depend on findings on [software engineering tools](../02-research/technology-evaluation.md#software-engineering-tools).
+`TBD` – Branching model, isolation mechanism, commit and change-request conventions, and integration with CI/CD. These depend on findings on [software engineering tools](../00-research/technology-evaluation.md#software-engineering-tools).
 
 ## Verification and Quality Gates
 

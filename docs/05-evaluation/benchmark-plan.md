@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Draft – no benchmarks have been run |
 | **Scope of this document** | How technologies, architectures, and process variants of the Agentic Software Factory are evaluated, measured, and accepted. |
-| **Related documents** | [Vision](../01-vision/vision.md) · [Technology Evaluation](../02-research/technology-evaluation.md) · [Architecture Decisions](../03-architecture/architecture-decisions.md) · [Factory Process](../04-engineering-process/factory-process.md) |
+| **Related documents** | [Vision](../01-vision/vision.md) · [Technology Evaluation](../00-research/technology-evaluation.md) · [Architecture Decisions](../03-architecture/architecture-decisions.md) · [Factory Process](../04-engineering-process/factory-process.md) |
 
 Statement labels are defined in the [documentation conventions](../../README.md#documentation-conventions).
 
@@ -13,7 +13,7 @@ Statement labels are defined in the [documentation conventions](../../README.md#
 ## Evaluation Objectives
 
 1. Provide reproducible evidence for the [architecture decisions](../03-architecture/architecture-decisions.md).
-2. Compare candidate technologies identified in the [technology evaluation](../02-research/technology-evaluation.md) under equal conditions.
+2. Compare candidate technologies identified in the [technology evaluation](../00-research/technology-evaluation.md) under equal conditions.
 3. Determine whether, and under which conditions, multi-agent setups outperform single-agent setups.
 4. Establish a baseline against which later versions of the factory are measured.
 5. Quantify the [success metrics of the vision](../01-vision/vision.md#success-metrics).
@@ -77,7 +77,7 @@ Fairness requirement: the single-agent baseline must be configured with the same
 
 ## Engineering Tool Evaluation
 
-This evaluation addresses RQ3 to RQ5 and tests candidates from the [technology evaluation](../02-research/technology-evaluation.md).
+This evaluation addresses RQ3 to RQ5 and tests candidates from the [technology evaluation](../00-research/technology-evaluation.md).
 
 Method: ablation. A reference configuration is run with and without the tool or technique under test, with all other factors held constant.
 

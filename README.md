@@ -39,8 +39,10 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 
 | # | Document | Purpose |
 |---|----------|---------|
+| 00 | [Technology Evaluation](docs/00-research/technology-evaluation.md) | Research plan and findings on frameworks, agents, tools, and techniques. |
 | 01 | [Vision](docs/01-vision/vision.md) | Why the project exists, what it aims to achieve, and how success is measured. |
-| 02 | [Technology Evaluation](docs/02-research/technology-evaluation.md) | Research plan and findings on frameworks, agents, tools, and techniques. |
+| 02 | [Requirements](docs/02-requirements/README.md) | Verifiable requirements derived from the vision, split by category. |
+| 03 | [System Architecture](docs/03-architecture/system-architecture.md) | System boundaries, components, interfaces, information flows, and the minimal architecture for the first walking skeleton. |
 | 03 | [Architecture Decisions](docs/03-architecture/architecture-decisions.md) | Architecture objectives, candidate architectures, and the decision register. Individual records live in [docs/03-architecture/adr/](docs/03-architecture/adr/). |
 | 04 | [Factory Process](docs/04-engineering-process/factory-process.md) | Operating model, workflow, agent roles, quality gates, and human oversight. |
 | 05 | [Benchmark Plan](docs/05-evaluation/benchmark-plan.md) | How design choices are evaluated, measured, and accepted. |
@@ -51,8 +53,9 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 .
 ├── README.md
 ├── docs/
+│   ├── 00-research/
 │   ├── 01-vision/
-│   ├── 02-research/
+│   ├── 02-requirements/
 │   ├── 03-architecture/
 │   │   └── adr/
 │   ├── 04-engineering-process/
@@ -87,7 +90,7 @@ Terminology used across documents:
 ## Next Steps
 
 1. Review and refine the [vision](docs/01-vision/vision.md), and resolve its open questions.
-2. Carry out the research described in the [technology evaluation](docs/02-research/technology-evaluation.md) and record sourced findings.
+2. Carry out the research described in the [technology evaluation](docs/00-research/technology-evaluation.md) and record sourced findings.
 3. Finalize the [benchmark plan](docs/05-evaluation/benchmark-plan.md) and run the initial evaluations.
 4. Derive candidate architectures and record decisions as ADRs in the [architecture documentation](docs/03-architecture/architecture-decisions.md).
 5. Refine the [factory process](docs/04-engineering-process/factory-process.md) on the basis of research and benchmark results.

@@ -1,333 +1,333 @@
 # Vision – Agentic Software Factory
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Stand: Entwurf 6, Kandidat für Version 1.0, 23.11.2026. Änderungen an dieser Datei werden als Entscheidung unter `docs/03-architecture/adr/` festgehalten.
+Status: Draft 6, candidate for version 1.0, 23 Nov 2026. Changes to this file are recorded as a decision under `docs/03-architecture/adr/`.
 
-Meine Vision ist es, eine zentrale, KI-gestützte Entwicklungsumgebung aufzubauen, die als unsichtbare Engineering-Infrastruktur im Hintergrund meiner Softwareprojekte arbeitet und gleichzeitig über ein interaktives Dashboard vollständig steuerbar und transparent bleibt.
+My vision is to build a central, AI-supported development environment that works as invisible engineering infrastructure in the background of my software projects and at the same time remains fully controllable and transparent through an interactive dashboard.
 
-Die **Agentic Software Factory** soll nicht einfach ein weiteres KI-Tool zur Codegenerierung sein, sondern eine dauerhafte, projektübergreifende Entwicklungsplattform, in der spezialisierte KI-Agenten und menschliche Entwickler als gemeinsames Engineering-Team zusammenarbeiten.
+The **Agentic Software Factory** is not meant to be just another AI tool for code generation. It is meant to be a permanent, cross-project development platform in which specialised AI agents and human developers work together as one engineering team.
 
-## 1. Die Factory als zentrale Entwicklungsinfrastruktur
+## 1. The Factory as Central Development Infrastructure
 
-Im Kern existiert die Software Factory als eigenständiges Repository mit einer modularen Architektur. Sie enthält die gesamte technische Infrastruktur, die für eine systematische Softwareentwicklung erforderlich ist: Agenten-Orchestrierung, Anforderungsmanagement, Architekturplanung, Implementierung, Testing, Qualitätssicherung, Dokumentation und Wissensmanagement.
+At its core, the Software Factory exists as a standalone repository with a modular architecture. It contains the entire technical infrastructure needed for systematic software development: agent orchestration, requirements management, architecture planning, implementation, testing, quality assurance, documentation, and knowledge management.
 
-Wenn ich ein neues Projekt beginne, muss ich nicht jedes Mal eine neue Entwicklungsumgebung oder einen neuen KI-Agenten-Workflow aufbauen. Stattdessen greift jedes Projekt auf dieselbe Factory zurück, während sein eigener Code, seine Anforderungen, seine Architektur und seine Historie getrennt verwaltet werden.
+When I start a new project, I do not have to set up a new development environment or a new AI agent workflow each time. Instead, every project draws on the same factory, while its own code, requirements, architecture, and history are managed separately.
 
-Die Factory fungiert damit als wiederverwendbare Engineering Engine, die beliebig viele unterschiedliche Softwareprojekte unterstützen kann – von kleinen Automatisierungstools über datengetriebene Anwendungen bis hin zu komplexeren Systemen mit APIs, externen Softwarekomponenten und Hardware-Schnittstellen.
+The factory thus acts as a reusable engineering engine that can support any number of different software projects – from small automation tools and data-driven applications to more complex systems with APIs, external software components, and hardware interfaces.
 
-Alles, was zu einem Projekt gehört – Anforderungen, Schnittstellen, Entscheidungen, Plan, Freigaben und Prüfnachweise –, liegt als versionierte Dateien im Repository dieses Projekts. Die Factory selbst enthält keinen Projektinhalt. Ein Projekt bleibt dadurch auch ohne die Factory lesbar und nutzbar. Bestehende Projekte können nachträglich angebunden werden.
+Everything that belongs to a project – requirements, interfaces, decisions, plan, approvals, and verification evidence – lives as versioned files in that project's repository. The factory itself contains no project content. A project therefore remains readable and usable without the factory. Existing projects can be connected later.
 
-Daneben führt die Factory einen eigenen, dauerhaften Betriebszustand: laufende Aufträge, Sitzungen, Benachrichtigungen, Konten und das Kostenprotokoll. Dieser Zustand steuert den Betrieb. Er entscheidet nie über den fachlichen Stand eines Projekts, und sein Verlust darf kein Engineering-Wissen kosten.
+In addition, the factory keeps its own persistent operational state: running work orders, sessions, notifications, accounts, and the cost log. This state controls operation. It never decides the engineering status of a project, and losing it must not cost any engineering knowledge.
 
-## 2. Das Dashboard – mein persönliches Engineering Command Center
+## 2. The Dashboard – My Personal Engineering Command Center
 
-Die sichtbare Oberfläche der Factory ist eine webbasierte Steuerungszentrale, die mir jederzeit einen vollständigen Überblick über meine Entwicklungsaktivitäten bietet.
+The visible surface of the factory is a web-based control center that gives me a complete overview of my development activities at any time.
 
-Beim Öffnen der Plattform möchte ich auf einen Blick erkennen können:
+When I open the platform, I want to see at a glance:
 
-- **Project Portfolio:** An welchen Projekten arbeite ich aktuell? Welche befinden sich in der Planung, Entwicklung, Testphase oder warten auf meine Entscheidung?
-- **Agent Teams:** Welche spezialisierten KI-Agenten sind einem Projekt zugeordnet? Welche Aufgaben übernehmen sie und wie arbeiten sie zusammen?
-- **Live Progress:** Welche Aufgaben werden gerade bearbeitet, welche Ergebnisse wurden erstellt und wo treten Probleme oder Blockaden auf?
-- **Engineering Workflow:** Welche Anforderungen sind definiert, welche Architekturentscheidungen wurden getroffen und welche Tests müssen noch durchgeführt werden?
-- **Traceability & Evidence:** Welche Anforderung wird von welchem Code umgesetzt und von welchem Test belegt? Was ist tatsächlich geprüft, was nur erzeugt?
-- **Change Impact:** Was ist betroffen, wenn ich eine Anforderung, eine Schnittstelle oder ein Bauteil ändere?
-- **Cost & Resource Monitoring:** Wie viele Tokens, API-Aufrufe und Rechenressourcen wurden verbraucht? Welche Kosten entstehen pro Agent, Aufgabe und Projekt?
-- **Data & Information Flow:** Wie fließen Informationen zwischen Agenten, Entwicklungswerkzeugen, Repositories und externen Schnittstellen?
-- **Review & Approval Center:** Welche Entscheidungen benötigen meine Genehmigung? Wo müssen Ergebnisse geprüft, Rückfragen beantwortet oder Änderungen freigegeben werden?
-- **Team Communication:** Welche Nachrichten, Rückmeldungen und technischen Diskussionen gibt es zwischen mir, menschlichen Teammitgliedern und KI-Agenten?
+- **Project Portfolio:** Which projects am I currently working on? Which are in planning, development, or testing, or are waiting for my decision?
+- **Agent Teams:** Which specialised AI agents are assigned to a project? Which tasks do they take on and how do they work together?
+- **Live Progress:** Which tasks are being worked on right now, which results have been produced, and where are there problems or blockers?
+- **Engineering Workflow:** Which requirements are defined, which architecture decisions have been made, and which tests still have to be run?
+- **Traceability & Evidence:** Which requirement is implemented by which code and proven by which test? What has actually been verified, and what has only been generated?
+- **Change Impact:** What is affected when I change a requirement, an interface, or a component?
+- **Cost & Resource Monitoring:** How many tokens, API calls, and compute resources have been used? What costs arise per agent, task, and project?
+- **Data & Information Flow:** How does information flow between agents, development tools, repositories, and external interfaces?
+- **Review & Approval Center:** Which decisions need my approval? Where do results have to be reviewed, questions answered, or changes approved?
+- **Team Communication:** Which messages, feedback, and technical discussions exist between me, human team members, and AI agents?
 
-Das Dashboard soll kein passives Reporting-Tool sein, sondern eine interaktive Steuerungsoberfläche. Ich möchte jederzeit in einen laufenden Entwicklungsprozess eingreifen, Aufgaben priorisieren, Entscheidungen treffen, Ergebnisse prüfen oder direkt mit dem zuständigen Agenten kommunizieren können.
+The dashboard is not meant to be a passive reporting tool but an interactive control surface. I want to be able to step into a running development process at any time, prioritise tasks, make decisions, review results, or communicate directly with the responsible agent.
 
-Alles, was das Dashboard kann, ist auch über die Kommandozeile und für Coding-Agents über eine Schnittstelle erreichbar. Was das Dashboard über den fachlichen Stand eines Projekts zeigt, stammt aus den Projektdateien und den Prüfläufen. Was es über den laufenden Betrieb zeigt, stammt aus dem Betriebszustand der Factory.
+Everything the dashboard can do is also available through the command line and, for coding agents, through an interface. What the dashboard shows about the engineering status of a project comes from the project files and the verification runs. What it shows about ongoing operation comes from the operational state of the factory.
 
-## 3. Ein digitales Engineering-Team, das im Hintergrund arbeitet
+## 3. A Digital Engineering Team Working in the Background
 
-Für jedes Projekt stellt die Factory automatisch ein geeignetes Team spezialisierter KI-Agenten zusammen beziehungsweise aktiviert die erforderlichen Rollen innerhalb einer vordefinierten Orchestrierungsstruktur.
+For every project, the factory automatically assembles a suitable team of specialised AI agents, or rather activates the required roles within a predefined orchestration structure.
 
-Die Agenten übernehmen unterschiedliche Verantwortlichkeiten, beispielsweise Requirements Engineering, Software Architecture, Implementation, Testing, Code Review und Documentation.
+The agents take on different responsibilities, for example requirements engineering, software architecture, implementation, testing, code review, and documentation.
 
-Entscheidend ist, dass die Agenten nicht isoliert arbeiten. Sie folgen einem kontrollierten Entwicklungsprozess mit definierten Schnittstellen, überprüfbaren Ergebnissen und klaren Freigabepunkten.
+What matters is that the agents do not work in isolation. They follow a controlled development process with defined interfaces, verifiable results, and clear approval points.
 
-Ich selbst sowie eingeladene Partner oder Mitentwickler bleiben aktive Mitglieder dieses Teams. Wir können technische Entscheidungen treffen, Anforderungen verändern, Code überprüfen oder bestimmte Arbeitsschritte selbst übernehmen.
+I, as well as invited partners or co-developers, remain active members of this team. We can make technical decisions, change requirements, review code, or take over individual work steps ourselves.
 
-Die Factory soll sich deshalb nicht wie eine klassische Chatoberfläche anfühlen, in der ich einem KI-Modell immer wieder neue Aufgaben gebe, sondern wie die Zusammenarbeit mit einem tatsächlichen, strukturiert organisierten Software-Engineering-Team.
+The factory should therefore not feel like a classic chat interface in which I keep handing new tasks to an AI model, but like working with an actual, structurally organised software engineering team.
 
-Für dieses Team gelten fünf feste Regeln:
+Five fixed rules apply to this team:
 
-- Die Rollen und ihr Ablauf sind von der Factory vorgegeben. Ich konfiguriere kein Agententeam.
-- Rollen übergeben ihre Arbeit über Artefakte (Anforderungen, Schnittstellen, Plan, Code, Nachweise), nicht über freie Unterhaltungen untereinander.
-- Den Code schreibt ein austauschbarer Coding-Agent, angebunden über eine standardisierte Adapter-Schnittstelle.
-- Agenten schlagen vor, Menschen entscheiden. Als geprüft gilt nur, was ein unabhängiger Prüflauf belegt, nicht was ein Agent über seine eigene Arbeit sagt.
-- Wer Code schreibt, legt nicht fest, woran er gemessen wird. Akzeptanzkriterien und Abnahmetests entstehen vor der Umsetzung, durch eine andere Rolle. Der umsetzende Agent kann sie lesen, aber nicht ändern.
+- The roles and their sequence are defined by the factory. I do not configure an agent team.
+- Roles hand over their work through artifacts (requirements, interfaces, plan, code, evidence), not through free conversations among themselves.
+- The code is written by an exchangeable coding agent, connected through a standardised adapter interface.
+- Agents propose, humans decide. Only what an independent verification run proves counts as verified, not what an agent says about its own work.
+- Whoever writes code does not define what it is measured against. Acceptance criteria and acceptance tests are created before implementation, by a different role. The implementing agent can read them but not change them.
 
-## 4. Eine visuelle Darstellung der gesamten Entwicklungsorganisation
+## 4. A Visual Representation of the Entire Development Organisation
 
-Ein besonders wichtiger Teil meiner Vorstellung ist, dass die internen Abläufe der Factory visuell erlebbar werden.
+A particularly important part of my idea is that the internal workings of the factory can be experienced visually.
 
-Ich möchte beispielsweise eine interaktive Darstellung des Agententeams sehen, in der einzelne Agenten als miteinander verbundene Einheiten erscheinen. Auf dieser Oberfläche lässt sich erkennen, welcher Agent aktuell woran arbeitet, welche Informationen er benötigt und mit welchen anderen Agenten er kommuniziert.
+For example, I want to see an interactive representation of the agent team in which individual agents appear as connected units. This surface shows which agent is currently working on what, which information it needs, and which other agents it communicates with.
 
-Zusätzlich soll eine dynamische Workflow-Ansicht die gesamte Entwicklung eines Projekts darstellen – von der ursprünglichen Idee über Requirements und Architecture bis hin zu Implementation, Verification und Deployment.
+In addition, a dynamic workflow view should show the entire development of a project – from the original idea through requirements and architecture to implementation, verification, and deployment.
 
-Eine weitere Ansicht visualisiert den Datenfluss, die Abhängigkeiten und die Kommunikationswege zwischen den verschiedenen Komponenten.
+A further view visualises the data flow, the dependencies, and the communication paths between the different components.
 
-Dadurch entsteht eine Art digitaler Kontrollraum, der komplexe Softwareentwicklungsprozesse verständlich und nachvollziehbar macht.
+This creates a kind of digital control room that makes complex software development processes understandable and traceable.
 
-Jede dieser Darstellungen zeigt den tatsächlichen Zustand: welche Rolle gerade aktiv ist, welche Artefakte sie liest und schreibt und an wen sie übergibt.
+Each of these representations shows the actual state: which role is currently active, which artifacts it reads and writes, and to whom it hands over.
 
-## 5. Die visuelle Identität – ein futuristisches Developer Environment
+## 5. The Visual Identity – a Futuristic Developer Environment
 
-Auch das Design soll die Vision widerspiegeln.
+The design should reflect the vision as well.
 
-Ich stelle mir eine hochwertige Dark-Mode-Oberfläche vor, die von modernen Developer Tools, Cybersecurity Operations Centers und futuristischen Hacker-Interfaces inspiriert ist.
+I imagine a high-quality dark-mode interface inspired by modern developer tools, cybersecurity operations centers, and futuristic hacker interfaces.
 
-Die Benutzeroberfläche könnte mit dunklen Anthrazit- und Schwarztönen, dezenten Neon-Akzenten, animierten Netzwerkverbindungen, technischen Rastermustern und interaktiven Node-Graphen arbeiten.
+The user interface could work with dark anthracite and black tones, subtle neon accents, animated network connections, technical grid patterns, and interactive node graphs.
 
-Im Hintergrund könnten abstrahierte Datenströme, Systemaktivitäten und Verbindungen zwischen Agenten sichtbar sein. Statusänderungen, neue Ergebnisse oder notwendige Freigaben würden unmittelbar in der Oberfläche erscheinen.
+In the background, abstracted data streams, system activity, and connections between agents could be visible. Status changes, new results, or required approvals would appear in the interface immediately.
 
-Trotz dieser technischen, beinahe filmischen Ästhetik muss die Plattform übersichtlich, professionell und funktional bleiben. Die Visualisierungen sollen nicht ausschließlich dekorativ sein, sondern tatsächliche Informationen über den Zustand und die Arbeitsweise der Factory vermitteln.
+Despite this technical, almost cinematic aesthetic, the platform must remain clear, professional, and functional. The visualisations should not be purely decorative but convey actual information about the state and the workings of the factory.
 
-Das Ziel ist eine Oberfläche, die sich wie das Command Center einer hochentwickelten Softwareorganisation anfühlt.
+The goal is an interface that feels like the command center of a highly developed software organisation.
 
-## 6. Projektübergreifende Steuerung und kontinuierliche Weiterentwicklung
+## 6. Cross-Project Control and Continuous Improvement
 
-Die Factory ist nicht auf ein einzelnes Projekt begrenzt.
+The factory is not limited to a single project.
 
-Ich möchte parallel mehrere Projekte verwalten und innerhalb weniger Sekunden zwischen ihnen wechseln können. Jedes Projekt besitzt seine eigene Entwicklungsumgebung, sein eigenes Agententeam, seine eigenen Aufgaben, Kosten, Entscheidungen und technischen Artefakte.
+I want to manage several projects in parallel and switch between them within a few seconds. Every project has its own development environment, its own agent team, its own tasks, costs, decisions, and technical artifacts.
 
-Die gemeinsame Factory-Infrastruktur bleibt dabei bestehen.
+The shared factory infrastructure stays in place.
 
-Langfristig soll die Factory außerdem aus abgeschlossenen und laufenden Projekten lernen können. Erfolgreiche Architekturmuster, häufige Fehler, Testergebnisse und Erfahrungen mit verschiedenen Entwicklungsstrategien können in einer kontrollierten Knowledge Base gespeichert und für zukünftige Projekte wiederverwendet werden.
+In the long term, the factory should also be able to learn from completed and ongoing projects. Successful architecture patterns, frequent errors, test results, and experience with different development strategies can be stored in a controlled knowledge base and reused for future projects.
 
-Diese projektübergreifende Learning Engine soll die Qualität, Effizienz und Kosteneffektivität der Entwicklung kontinuierlich verbessern, ohne ungeprüfte Erkenntnisse automatisch zu übernehmen.
+This cross-project learning engine should continuously improve the quality, efficiency, and cost-effectiveness of development without automatically adopting unverified findings.
 
-Vertrauliche Projekte dürfen aus der Knowledge Base lesen, geben aber nichts an sie ab.
+Confidential projects may read from the knowledge base but contribute nothing to it.
 
-## 7. Ein Kern, zwei Betriebsarten
+## 7. One Core, Two Operating Modes
 
-Die Factory hat einen Kern und zwei Arten, ihn zu betreiben:
+The factory has one core and two ways of operating it:
 
-- **Lokal:** Kommandozeile und Dashboard auf meinem eigenen Rechner, für alle Projekte, auch vertrauliche.
-- **Gehostet:** dasselbe Dashboard unter einer öffentlichen Adresse, für offene Projekte und eingeladene Nutzer.
+- **Local:** command line and dashboard on my own machine, for all projects, including confidential ones.
+- **Hosted:** the same dashboard at a public address, for open projects and invited users.
 
-Jedes Projekt hat eine Vertraulichkeitsstufe: offen, eingeschränkt oder nur lokal. Sie legt fest, welche Modelle, welche Prüfumgebung und welche Betriebsart erlaubt sind.
+Every project has a confidentiality level: open, restricted, or local only. It determines which models, which verification environment, and which operating mode are allowed.
 
-## 8. Wie sich die Arbeit anfühlt – die durchgehende Journey
+## 8. What the Work Feels Like – the End-to-End Journey
 
-Ein Durchlauf von der Idee bis zur ersten Änderung. Er zeigt, was ich tue, was die Factory tut und was ich danach in der Hand habe.
+One pass from the idea to the first change. It shows what I do, what the factory does, and what I hold in my hands afterwards.
 
-| Schritt | Was ich tue | Was die Factory tut | Was ich danach habe |
+| Step | What I do | What the factory does | What I have afterwards |
 | --- | --- | --- | --- |
-| J1 Idee | Ich lege im Command Center ein Projekt an und beschreibe in einem Absatz, was das Tool können soll. | Sie erkennt die Projektart und stellt höchstens sieben gezielte Rückfragen zu dem, was meine Beschreibung offenlässt. | Fragen statt stiller Annahmen |
-| J2 Klärung | Ich beantworte die Fragen oder sage „entscheide du". | Sie schreibt Anforderungen mit prüfbaren Kriterien und markiert, was sie angenommen hat. | Eine Spezifikation, die ich lesen kann |
-| J3 Freigabe 1 | Ich lese, korrigiere und gebe frei. | Sie hält fest, welchen Stand genau ich freigegeben habe. | Einen verbindlichen Stand |
-| J4 Entwurf | Ich sehe Bausteine, Schnittstellen und die wenigen Entscheidungen, die sie mir vorlegt. | Sie plant die Aufgaben in sinnvoller Reihenfolge und schreibt aus den freigegebenen Kriterien die Abnahmetests, die jede Aufgabe bestehen muss. | Architektur, Plan und Abnahmetests |
-| J5 Freigabe 2 | Ich entscheide die offenen Punkte und gebe Plan und Abnahmetests frei. | Sie macht die erste Aufgabe startbereit. | Einen Plan, der umgesetzt werden darf |
-| J6 Umsetzung | Ich starte und arbeite an etwas anderem. | Ein Coding-Agent setzt Aufgabe für Aufgabe um, jede auf einem eigenen Zweig. Eine unabhängige Prüfung läuft. Sie meldet sich nur bei einer Frage, einer Blockade oder einem Ergebnis zur Freigabe. | Live-Sicht auf Fortschritt und Kosten |
-| J7 Review | Ich öffne die anstehende Freigabe. | Sie zeigt, was geändert wurde, welche Anforderungen betroffen sind, welche Tests bestanden haben, was noch nicht belegt ist und welche Risiken auffallen. | Eine Entscheidungsgrundlage in einer Ansicht |
-| J8 Freigabe 3 | Ich gebe frei oder lehne mit Begründung ab. | Bei Freigabe wird gemergt. Bei Ablehnung fließt meine Begründung in den nächsten Versuch. | Einen geprüften, nachvollziehbaren Stand |
-| J9 Änderung | Wochen später beschreibe ich in einem Satz, was sich ändern soll. | Bevor etwas angefasst wird, zeigt sie, welche Anforderungen, Schnittstellen, Bausteine und Tests betroffen sind – und welche nicht. | Eine informierte Entscheidung, ob und wie |
-| J10 Rückkehr | Ich komme nach einer Pause zurück oder wechsle das Projekt. | Sie zeigt, was fertig und belegt ist, was offen ist und was auf mich wartet. | Den Stand, ohne in Chatverläufen zu suchen |
+| J1 Idea | I create a project in the command center and describe in one paragraph what the tool should do. | It recognises the project type and asks at most seven targeted clarifying questions about what my description leaves open. | Questions instead of silent assumptions |
+| J2 Clarification | I answer the questions or say "you decide". | It writes requirements with verifiable criteria and marks what it has assumed. | A specification I can read |
+| J3 Approval 1 | I read, correct, and approve. | It records exactly which state I approved. | A binding state |
+| J4 Design | I see components, interfaces, and the few decisions it puts before me. | It plans the tasks in a sensible order and writes, from the approved criteria, the acceptance tests every task must pass. | Architecture, plan, and acceptance tests |
+| J5 Approval 2 | I decide the open points and approve the plan and the acceptance tests. | It makes the first task ready to start. | A plan that may be implemented |
+| J6 Implementation | I start it and work on something else. | A coding agent implements task after task, each on its own branch. An independent verification runs. It only contacts me for a question, a blocker, or a result awaiting approval. | A live view of progress and cost |
+| J7 Review | I open the pending approval. | It shows what was changed, which requirements are affected, which tests passed, what is not yet proven, and which risks stand out. | A basis for decision in one view |
+| J8 Approval 3 | I approve or reject with a reason. | On approval, the change is merged. On rejection, my reason flows into the next attempt. | A verified, traceable state |
+| J9 Change | Weeks later I describe in one sentence what should change. | Before anything is touched, it shows which requirements, interfaces, components, and tests are affected – and which are not. | An informed decision whether and how |
+| J10 Return | I come back after a break or switch projects. | It shows what is done and proven, what is open, and what is waiting for me. | The status, without searching through chat histories |
 
-Was ich dabei nicht tun muss: Agenten konfigurieren, Prompts schreiben, Tests den Anforderungen zuordnen, Dokumentation pflegen oder mir merken, was besprochen wurde. Meine Zeit fließt in Entscheidungen, nicht in Bedienung.
+What I do not have to do along the way: configure agents, write prompts, map tests to requirements, maintain documentation, or remember what was discussed. My time goes into decisions, not into operating the tool.
 
-## 9. Wie die Factory arbeitet und Entscheidungen vorbereitet – das Operating Model
+## 9. How the Factory Works and Prepares Decisions – the Operating Model
 
-**Wer entscheidet was**
+**Who decides what**
 
-| Art der Entscheidung | Beispiele | Wer entscheidet |
+| Kind of decision | Examples | Who decides |
 | --- | --- | --- |
-| Routine innerhalb eines freigegebenen Plans | Reihenfolge der Aufgaben, Inhalt eines Auftrags, Wiederholung nach einem Infrastrukturfehler, günstigeres Modell für einfache Schritte | Die Factory allein, protokolliert |
-| Fachliche und technische Weichen | Anforderungen, Architektur, Schnittstellen, neue Abhängigkeit, Plan | Die Factory bereitet vor, ich entscheide |
-| Jede Code-Änderung | Merge eines Aufgabenzweigs | Die Factory bereitet vor, ich entscheide |
-| Risiken und Ausnahmen | Prüfung auslassen, Prozessstufe senken, Budget erhöhen, Toleranz lockern | Nur ich, mit Begründung |
-| Rahmen eines Projekts | Vertraulichkeitsstufe, erlaubte Agenten und Modelle, wer freigeben darf | Nur ich |
+| Routine within an approved plan | Order of tasks, content of a work order, retry after an infrastructure error, cheaper model for simple steps | The factory alone, logged |
+| Functional and technical direction | Requirements, architecture, interfaces, new dependency, plan | The factory prepares, I decide |
+| Every code change | Merge of a task branch | The factory prepares, I decide |
+| Risks and exceptions | Skipping a check, lowering the process level, raising the budget, loosening a tolerance | Only me, with a reason |
+| Frame of a project | Confidentiality level, allowed agents and models, who may approve | Only me |
 
-**Wie eine Entscheidung vorbereitet wird.** Jede Vorlage hat dieselbe Form:
+**How a decision is prepared.** Every decision brief has the same form:
 
-1. Worum es geht, in einem Satz, und warum jetzt.
-2. Die Optionen, mindestens zwei, wenn es eine echte Wahl ist.
-3. Eine Empfehlung mit Begründung.
-4. Die Belege: Tests, Nachweise, betroffene Artefakte.
-5. Folgen, Risiken und Kosten.
-6. Was geschieht, wenn ich nicht entscheide: Die Arbeit wartet.
+1. What it is about, in one sentence, and why now.
+2. The options, at least two if it is a real choice.
+3. A recommendation with a reason.
+4. The evidence: tests, verification evidence, affected artifacts.
+5. Consequences, risks, and cost.
+6. What happens if I do not decide: the work waits.
 
-**Wann die Factory anhält und fragt.** Bei fehlender Information; bei einem Widerspruch zwischen Anforderungen; nach einer gescheiterten Prüfung (später: nach zwei gescheiterten Korrekturversuchen); wenn ein Agent außerhalb seines erlaubten Bereichs geändert hat; an der Budgetgrenze; wenn eine Freigabe durch eine spätere Änderung verfallen ist; wenn eine neue Abhängigkeit nötig wird; wenn eine Prüfung nicht ausgeführt werden kann.
+**When the factory stops and asks.** When information is missing; when requirements contradict each other; after a failed verification (later: after two failed correction attempts); when an agent has changed something outside its allowed area; at the budget limit; when an approval has lapsed because of a later change; when a new dependency becomes necessary; when a check cannot be executed.
 
-**Der Takt.** Im Command Center gibt es einen Posteingang für Entscheidungen mit drei Arten von Einträgen: Fragen, Freigaben, Blockaden. Dazwischen arbeitet die Factory selbständig innerhalb dessen, was freigegeben ist. Ohne meine Antwort wartet sie. Sie entscheidet nie stellvertretend.
+**The rhythm.** The command center has an inbox for decisions with three kinds of entries: questions, approvals, blockers. In between, the factory works independently within what has been approved. Without my answer, it waits. It never decides on my behalf.
 
-**Rollen und Übergaben**
+**Roles and handovers**
 
-| Rolle | Aufgabe | Übergibt an | Ergebnis |
+| Role | Task | Hands over to | Result |
 | --- | --- | --- | --- |
-| Requirements Analyst | Klärt und schreibt Anforderungen | Mich (Freigabe 1) | Anforderungen |
-| Architect | Bausteine, Schnittstellen, Entscheidungsvorlagen | Planner | Architektur |
-| Planner | Aufgaben, Reihenfolge, Testpflichten | Test Designer | Plan |
-| Test Designer | Schreibt vor der Umsetzung Abnahmetests aus den freigegebenen Kriterien | Mich (Freigabe 2) | Abnahmetests, für den Implementer lesbar, aber nicht änderbar |
-| Implementer | Setzt eine Aufgabe um (austauschbarer Coding-Agent); darf eigene Tests ergänzen, die Abnahmetests aber nicht ändern | Verifier | Zweig mit Code und eigenen Tests |
-| Verifier | Führt Abnahmetests und Prüfungen in einer unabhängigen Umgebung aus (kein KI-Urteil) | Reviewer | Nachweis |
-| Reviewer | Fasst Änderung, Belege, Lücken und Risiken zusammen | Mich (Freigabe 3) | Entscheidungsvorlage |
-| Diagnoser (nach dem MVP) | Ordnet Fehlschläge ein und bereitet die Korrektur vor | Implementer oder mich | Diagnose |
+| Requirements Analyst | Clarifies and writes requirements | Me (approval 1) | Requirements |
+| Architect | Components, interfaces, decision briefs | Planner | Architecture |
+| Planner | Tasks, order, test obligations | Test Designer | Plan |
+| Test Designer | Writes acceptance tests from the approved criteria before implementation | Me (approval 2) | Acceptance tests, readable but not changeable by the Implementer |
+| Implementer | Implements a task (exchangeable coding agent); may add its own tests but may not change the acceptance tests | Verifier | Branch with code and own tests |
+| Verifier | Runs acceptance tests and checks in an independent environment (no AI judgement) | Reviewer | Evidence |
+| Reviewer | Summarises change, evidence, gaps, and risks | Me (approval 3) | Decision brief |
+| Diagnoser (after the MVP) | Classifies failures and prepares the correction | Implementer or me | Diagnosis |
 
-**Unabhängigkeit der Prüfung.** Sie hat zwei Ebenen. Erstens die Umgebung: Geprüft wird in einem Lauf, den der umsetzende Agent nicht kontrolliert. Zweitens die Kriterien: Akzeptanzkriterien, Referenzwerte und Abnahmetests stehen vor der Umsetzung fest; er kann sie lesen, aber nicht ändern. Eine Grenze bleibt: Stammen Abnahmetests und Code vom selben Modell, können sie denselben Irrtum teilen. Deshalb gebe ich Kriterien, Referenzwerte und Abnahmetests selbst frei.
+**Independence of verification.** It has two levels. First, the environment: verification happens in a run the implementing agent does not control. Second, the criteria: acceptance criteria, reference values, and acceptance tests are fixed before implementation; the agent can read them but not change them. One limit remains: if acceptance tests and code come from the same model, they can share the same error. That is why I approve criteria, reference values, and acceptance tests myself.
 
-**Was die Factory nie tut.** Ohne Freigabe mergen. Eine Freigabe festhalten, die kein Mensch erteilt hat. Einen Nachweis festhalten, der nicht aus einem ausgeführten Prüflauf stammt. Annahmen verschweigen. „Funktioniert" melden ohne ausgeführten Nachweis. Eine Vertraulichkeitsstufe umgehen. Gelerntes ungeprüft übernehmen.
+**What the factory never does.** Merge without approval. Record an approval no human has given. Record evidence that does not come from an executed verification run. Conceal assumptions. Report "works" without executed evidence. Circumvent a confidentiality level. Adopt learned material unverified.
 
-## 10. Mehrwert gegenüber einem guten Coding-Agenten allein
+## 10. Added Value Compared With a Good Coding Agent Alone
 
-Verglichen wird unter gleichen Bedingungen: dasselbe Modell, dieselben Werkzeuge einschließlich Shell und Testausführung, dieselben Informationen, dasselbe Budget und ein Auftrag nach guter Praxis (planen, nachfragen, Tests schreiben). Der Unterschied liegt nicht darin, was der Agent kann. Er liegt darin, was garantiert ist und was über die Sitzung hinaus bestehen bleibt.
+The comparison is made under equal conditions: the same model, the same tools including shell and test execution, the same information, the same budget, and a work order following good practice (plan, ask, write tests). The difference is not in what the agent can do. It is in what is guaranteed and what persists beyond the session.
 
-| Situation | Guter Coding-Agent allein | Mit der Factory | Wie wir es nachweisen |
+| Situation | Good coding agent alone | With the factory | How we prove it |
 | --- | --- | --- | --- |
-| Projektstart | Kann nachfragen und planen; ob und was davon festgehalten wird, hängt von Auftrag und Sitzung ab | Rückfragen und freigegebene Anforderungen mit Kriterien sind Pflicht, bevor Code entsteht | Anteil der Anforderungen mit zugeordnetem, ausgeführtem Test |
-| „Fertig" | Kann Tests schreiben und ausführen; er legt aber selbst fest, woran er gemessen wird | Kriterien und Abnahmetests stehen vorher fest; er kann sie lesen, aber nicht ändern; geprüft wird in einer unabhängigen Umgebung | S2: Bestehen des verdeckten Evaluations-Testsets beim ersten Versuch |
-| Änderung | Kann den Code durchsuchen und Betroffenes finden; ohne festgehaltene Verknüpfungen und ohne Aussage zur Vollständigkeit | Zeigt vorab, was betroffen ist und was nicht, aus festgehaltenen und aus dem Code gelesenen Verknüpfungen | S1: Trefferquote bei vorbereiteten Änderungen |
-| Pause oder Übergabe | Was nicht bewusst dokumentiert wurde, steckt im Chatverlauf | Anforderungen, Entscheidungen und Nachweise liegen im Repository | S3 und S4 |
-| Mehrere Projekte | Getrennte Sitzungen ohne Gesamtbild | Ein Posteingang für alle Entscheidungen | S6 |
-| Kosten | Je nach Agent und Abrechnung sichtbar, meist als Gesamtsumme | Pro Schritt protokolliert, mit Budgetgrenze | Abgleich mit der Abrechnung des Anbieters |
-| Gesamtaufwand | Wenig Vorarbeit; Aufwand entsteht beim Nachprüfen und Korrigieren | Mehr Aufwand vorn durch Klärung und Freigaben, dafür weniger hinten | S7: aktive Zeit des Menschen und Durchlaufzeit |
+| Project start | Can ask and plan; whether and what of that is recorded depends on the work order and the session | Clarifying questions and approved requirements with criteria are mandatory before code is written | Share of requirements with an assigned, executed test |
+| "Done" | Can write and run tests; but it defines itself what it is measured against | Criteria and acceptance tests are fixed beforehand; it can read but not change them; verification happens in an independent environment | S2: passing the hidden evaluation test set at the first attempt |
+| Change | Can search the code and find affected parts; without recorded links and without a statement on completeness | Shows beforehand what is affected and what is not, from recorded links and links read from the code | S1: recall on prepared changes |
+| Break or handover | What was not deliberately documented sits in the chat history | Requirements, decisions, and evidence are in the repository | S3 and S4 |
+| Several projects | Separate sessions without an overall picture | One inbox for all decisions | S6 |
+| Cost | Visible depending on agent and billing, mostly as a total | Logged per step, with a budget limit | Reconciliation with the provider's bill |
+| Total effort | Little preparation; effort arises in checking and correcting afterwards | More effort up front through clarification and approvals, less at the end | S7: active human time and lead time |
 
-Bis S1 und S2 gemessen sind, ist dieser Mehrwert eine Hypothese. Die erste Messung ist explorativ (Abschnitt 15).
+Until S1 and S2 have been measured, this added value is a hypothesis. The first measurement is exploratory (section 15).
 
-Die Factory lohnt sich nicht für Wegwerf-Skripte und Ein-Datei-Tools, und nicht, wenn es schnell gehen muss und Fehler billig sind. Sie kostet Wartezeit an den Freigaben und zusätzliche Modellaufrufe. Ihr Nutzen liegt bei Tools mit mehreren Teilen, die länger als ein Wochenende leben.
+The factory is not worthwhile for throwaway scripts and single-file tools, nor when things have to go fast and errors are cheap. It costs waiting time at the approvals and additional model calls. Its benefit lies in tools with several parts that live longer than a weekend.
 
-## 11. Das MVP – strikt abgegrenzt
+## 11. The MVP – Strictly Bounded
 
-Das MVP beweist genau eine Sache: dass die Journey aus Abschnitt 8 für eine Projektart durchgehend funktioniert und sich gegen einen Agenten allein messen lässt.
+The MVP proves exactly one thing: that the journey from section 8 works end to end for one project type and can be measured against an agent alone.
 
-| Bereich | Im MVP |
+| Area | In the MVP |
 | --- | --- |
-| Projektart | Engineering-Tool in Python mit Kommandozeile; Referenzprojekt ist ein Fachwerkrechner |
-| Journey | J1 bis J9 für ein neues Projekt |
-| Rollen | Analyst, Architect, Planner, Test Designer, Reviewer, Verifier und ein Implementer |
-| Coding-Agent | OpenCode, automatisch gestartet in einer Cloud-Umgebung |
-| Agent-Schnittstelle | Standardisierte Adapter-Schnittstelle mit Konformitätstests; ein Adapter für OpenCode und ein Test-Adapter, der dieselben Tests besteht |
-| Prüfung | Unabhängig in CI, gegen vorab festgelegte Abnahmetests, die der Agent lesen, aber nicht ändern kann |
-| Projektdateien | Im Repository des Projekts, mit abgeleitetem Prüfstatus |
-| Betriebszustand | Dauerhafter Speicher für Aufträge, Sitzungen, Benachrichtigungen, Konten und Kosten |
-| Command Center | Fünf Ansichten: Portfolio, Workflow eines Projekts, Posteingang mit Review, Traceability & Evidence, Kosten |
-| Betriebsart | Gehostet für eingeladene Nutzer mit offenen Projekten; derselbe Kern ist lokal startbar |
-| Vergleich | „Agent allein" gegen „Agent mit Factory" an vier vorbereiteten Änderungen, unter gleichen Bedingungen, als explorative Erstmessung |
+| Project type | Engineering tool in Python with a command line; the reference project is a truss calculator |
+| Journey | J1 to J9 for a new project |
+| Roles | Analyst, Architect, Planner, Test Designer, Reviewer, Verifier, and one Implementer |
+| Coding agent | OpenCode, started automatically in a cloud environment |
+| Agent interface | Standardised adapter interface with conformance tests; one adapter for OpenCode and one test adapter that passes the same tests |
+| Verification | Independent in CI, against acceptance tests fixed in advance, which the agent can read but not change |
+| Project files | In the project's repository, with derived verification status |
+| Operational state | Persistent storage for work orders, sessions, notifications, accounts, and cost |
+| Command center | Five views: portfolio, workflow of a project, inbox with review, traceability & evidence, cost |
+| Operating mode | Hosted for invited users with open projects; the same core can be started locally |
+| Comparison | "Agent alone" against "agent with factory" on four prepared changes, under equal conditions, as an exploratory first measurement |
 
-**Ausbaustufen.** Das MVP entsteht in vier Stufen. Die erste technische Ausbaustufe ist der Durchstich; erst wenn er steht, beginnt die nächste.
+**Stages.** The MVP is built in four stages. The first technical stage is the walking skeleton; only when it stands does the next one begin.
 
-| Stufe | Inhalt | Bewusst noch von Hand oder ausgelassen | Fertig, wenn |
+| Stage | Content | Deliberately still by hand or left out | Done when |
 | --- | --- | --- | --- |
-| A Durchstich | Eine Anforderung des Fachwerkrechners geht einmal durch die ganze Kette: Anforderungsdatei, Freigabe, Abnahmetest, Auftrag, OpenCode in der Cloud, unabhängige Prüfung, Nachweis, Freigabe, Merge. Bedienung über die Kommandozeile. | Anforderung, Plan und Abnahmetest schreibe ich selbst. Keine Rollen außer Implementer und Verifier. Kein Dashboard, nur lokal. | Der Durchlauf gelingt zweimal hintereinander aus einem frischen Klon, und ein Befehl zeigt die Kette von der Anforderung über den Test zum Nachweis |
-| B Rollen und Freigaben | Analyst, Architect, Planner, Test Designer und Reviewer; alle drei Freigaben; mehrere Aufgaben; Änderungsvorschau | Kein Dashboard | J1 bis J9 laufen für den Fachwerkrechner über die Kommandozeile |
-| C Command Center, gehostet | Die fünf Ansichten; Betriebszustand; Anmeldung für eingeladene Nutzer | Alles, was unter „Nicht im MVP" steht | Eine eingeladene Person durchläuft J1 bis J9 im Browser |
-| D Vergleich | Explorative Erstmessung an vier Änderungen mit verdecktem Evaluations-Testset | Allgemeine Aussagen über andere Projekte | Ergebnisse für S1, S2, S5 und S7 liegen vor |
+| A Walking skeleton | One requirement of the truss calculator goes through the whole chain once: requirement file, approval, acceptance test, work order, OpenCode in the cloud, independent verification, evidence, approval, merge. Operated through the command line. | I write the requirement, plan, and acceptance test myself. No roles other than Implementer and Verifier. No dashboard, local only. | The run succeeds twice in a row from a fresh clone, and one command shows the chain from the requirement through the test to the evidence |
+| B Roles and approvals | Analyst, Architect, Planner, Test Designer, and Reviewer; all three approvals; several tasks; change impact preview | No dashboard | J1 to J9 run for the truss calculator through the command line |
+| C Command center, hosted | The five views; operational state; sign-in for invited users | Everything listed under "Not in the MVP" | An invited person goes through J1 to J9 in the browser |
+| D Comparison | Exploratory first measurement on four changes with a hidden evaluation test set | General statements about other projects | Results for S1, S2, S5, and S7 are available |
 
-Nicht im MVP:
+Not in the MVP:
 
-- weitere Projektarten, die Übernahme bestehender Repositories, lizenzierte Software;
-- weitere Coding-Agenten und der interaktive Betrieb im eigenen Editor;
-- lokale Abschottung im Container, lokale Modelle, andere Vertraulichkeitsstufen als „offen";
-- Knowledge Base und Lernen, Diagnoser und automatische Korrekturversuche;
-- Team Communication und das direkte Ansprechen einer Rolle;
-- Agententeam-Graph, Datenfluss-Ansicht und die filmische Gestaltung (ein ruhiges, dunkles Design genügt);
-- mehrere gleichzeitige Läufe, offene Registrierung.
+- further project types, the adoption of existing repositories, licensed software;
+- further coding agents and interactive operation in one's own editor;
+- local isolation in a container, local models, confidentiality levels other than "open";
+- knowledge base and learning, Diagnoser and automatic correction attempts;
+- team communication and addressing a role directly;
+- agent team graph, data flow view, and the cinematic design (a calm, dark design is enough);
+- several simultaneous runs, open registration.
 
-Das MVP ist fertig, wenn:
+The MVP is done when:
 
-1. eine eingeladene Person J1 bis J9 ohne meine Hilfe durchläuft;
-2. der Demo-Lauf sich aus einem frischen Klon wiederholen lässt;
-3. für S1, S2, S5 und S7 Vergleichsergebnisse vorliegen, gleich wie sie ausfallen;
-4. jede Anforderung des MVP auf einen bestandenen Test zurückgeführt werden kann.
+1. an invited person goes through J1 to J9 without my help;
+2. the demo run can be repeated from a fresh clone;
+3. comparison results are available for S1, S2, S5, and S7, whatever they turn out to be;
+4. every requirement of the MVP can be traced back to a passed test.
 
-Was nicht in der Tabelle steht, ist nicht im MVP. Wer etwas hinzufügen will, hält das als Entscheidung fest und streicht dafür etwas anderes.
+What is not in the table is not in the MVP. Whoever wants to add something records that as a decision and removes something else in return.
 
-## 12. Das langfristige Ziel
+## 12. The Long-Term Goal
 
-Ich möchte nicht nur Software mit KI entwickeln. Ich möchte eine eigene, dauerhaft verfügbare Software-Engineering-Infrastruktur schaffen, mit der ich unterschiedliche technische Ideen systematisch in funktionsfähige, überprüfte und wartbare Softwareprodukte umsetzen kann.
+I do not only want to develop software with AI. I want to create my own permanently available software engineering infrastructure with which I can systematically turn different technical ideas into working, verified, and maintainable software products.
 
-Die Agentic Software Factory verbindet dafür drei wesentliche Elemente:
+For this, the Agentic Software Factory combines three essential elements:
 
-**Eine wiederverwendbare Engineering Engine, ein kollaboratives Team aus Menschen und KI-Agenten sowie ein zentrales Command Center zur vollständigen Steuerung und Überwachung sämtlicher Entwicklungsprozesse.**
+**A reusable engineering engine, a collaborative team of humans and AI agents, and a central command center for complete control and monitoring of all development processes.**
 
-Damit wird die Factory langfristig zu meiner persönlichen, KI-gestützten Softwareentwicklungsorganisation – einer Plattform, mit der ich meine eigenen Projekte gemeinsam mit menschlichen Partnern und spezialisierten KI-Agenten planen, entwickeln, überprüfen und kontinuierlich verbessern kann.
+In the long term, the factory thus becomes my personal, AI-supported software development organisation – a platform with which I can plan, develop, verify, and continuously improve my own projects together with human partners and specialised AI agents.
 
-## 13. Ziele
+## 13. Goals
 
-| ID | Ziel |
+| ID | Goal |
 | --- | --- |
-| G1 | **Nachverfolgbarkeit.** Jede Anforderung lässt sich bis zum Code, der sie umsetzt, und zum Prüfnachweis, der sie belegt, verfolgen – und zurück. |
-| G2 | **Reproduzierbarkeit.** Zu jedem Commit lassen sich Build und Prüfung mit demselben Ergebnis wiederholen: festgelegte Umgebung, feste Startwerte, aufgezeichnete Eingaben. Nicht zugesagt ist, dass ein KI-Modell denselben Code noch einmal erzeugt. Für die Erzeugung wird stattdessen die Herkunft festgehalten: Modell, Version, Auftrag und Parameter. |
-| G3 | **Geprüft statt behauptet.** Nichts gilt als fertig ohne Nachweis aus einem Lauf, den der Agent nicht kontrolliert hat, gegen Kriterien und Abnahmetests, die er nicht selbst festgelegt hat. |
-| G4 | **Menschliche Kontrolle.** Nichts wird spezifiziert, geplant oder gemergt ohne ausdrückliche, festgehaltene Freigabe. Routineausführung läuft selbständig innerhalb der freigegebenen Grenzen. |
-| G5 | **Änderungssicherheit.** Vor einer Änderung zeigt die Factory, was betroffen ist. |
-| G6 | **Unabhängigkeit.** Coding-Agenten werden über eine standardisierte Adapter-Schnittstelle angebunden. Ein Agent gilt als unterstützt, wenn sein Adapter die Konformitätstests dieser Schnittstelle besteht. Ein Projekt bleibt ohne die Factory nutzbar, weil seine Artefakte einfache Dateien in Git sind. |
-| G7 | **Transparenz von Kosten und Aufwand.** Jeder Modellaufruf wird protokolliert, Budgets werden durchgesetzt. Die Review-Zeit des Menschen und die Durchlaufzeit werden erfasst. |
-| G8 | **Ein Command Center.** Alle Projekte, ihr Stand, offene Entscheidungen und Kosten sind an einem Ort sichtbar und steuerbar. |
+| G1 | **Traceability.** Every requirement can be traced to the code that implements it and to the verification evidence that proves it – and back. |
+| G2 | **Reproducibility.** For every commit, build and verification can be repeated with the same result: fixed environment, fixed seeds, recorded inputs. It is not promised that an AI model produces the same code again. For generation, the provenance is recorded instead: model, version, work order, and parameters. |
+| G3 | **Verified, not claimed.** Nothing counts as done without evidence from a run the agent did not control, against criteria and acceptance tests it did not define itself. |
+| G4 | **Human control.** Nothing is specified, planned, or merged without an explicit, recorded approval. Routine execution runs independently within the approved limits. |
+| G5 | **Change safety.** Before a change, the factory shows what is affected. |
+| G6 | **Independence.** Coding agents are connected through a standardised adapter interface. An agent counts as supported when its adapter passes the conformance tests of this interface. A project remains usable without the factory because its artifacts are plain files in Git. |
+| G7 | **Transparency of cost and effort.** Every model call is logged, budgets are enforced. The human's review time and the lead time are recorded. |
+| G8 | **One command center.** All projects, their status, open decisions, and costs are visible and controllable in one place. |
 
-## 14. Prinzipien
+## 14. Principles
 
-| ID | Prinzip |
+| ID | Principle |
 | --- | --- |
-| P1 | Engineering-Artefakte liegen im Projekt-Repository; es ist für sie die einzige Quelle der Wahrheit. Der Betriebszustand (Aufträge, Sitzungen, Benachrichtigungen, Konten, Kosten) hat einen eigenen dauerhaften Speicher und entscheidet nie über den fachlichen Stand. |
-| P2 | Der fachliche Prüfstatus (freigegeben, umgesetzt, geprüft, veraltet) wird aus Freigaben und Nachweisen abgeleitet, nie von Hand gesetzt. Betriebszustände eines Auftrags (läuft, blockiert, wartet auf Freigabe) führt die Factory in ihrem Betriebszustand. |
-| P3 | Agenten schlagen vor, Menschen entscheiden. |
-| P4 | Der Aufwand richtet sich nach dem Projekt (drei Prozessstufen). |
-| P5 | Vorhandene Agenten, Sandboxes und Werkzeuge werden wiederverwendet. Gebaut wird nur die Engineering-Schicht. |
-| P6 | Vertrauliche Arbeit bleibt dort, wo ihr Eigentümer es erlaubt (drei Vertraulichkeitsstufen). |
-| P7 | Jede Projektart legt fest, was „geprüft" bedeutet (Projektprofile). |
-| P8 | Einfach vor raffiniert. Jede Erweiterung muss ihren Nutzen in einer Messung zeigen. |
-| P9 | Jede Visualisierung zeigt echten Zustand. Nichts ist nur Dekoration. |
-| P10 | Wer umsetzt, legt nicht fest, woran er gemessen wird. |
+| P1 | Engineering artifacts live in the project repository; it is their single source of truth. The operational state (work orders, sessions, notifications, accounts, cost) has its own persistent storage and never decides the engineering status. |
+| P2 | The engineering verification status (approved, implemented, verified, stale) is derived from approvals and evidence, never set by hand. Operational states of a work order (running, blocked, waiting for approval) are kept by the factory in its operational state. |
+| P3 | Agents propose, humans decide. |
+| P4 | The effort depends on the project (three process levels). |
+| P5 | Existing agents, sandboxes, and tools are reused. Only the engineering layer is built. |
+| P6 | Confidential work stays where its owner allows it (three confidentiality levels). |
+| P7 | Every project type defines what "verified" means (project profiles). |
+| P8 | Simple before clever. Every extension must show its benefit in a measurement. |
+| P9 | Every visualisation shows real state. Nothing is mere decoration. |
+| P10 | Whoever implements does not define what they are measured against. |
 
-## 15. Woran wir erkennen, dass es funktioniert
+## 15. How We Recognise That It Works
 
-| ID | Erfolgskriterium | Vorläufiger Zielwert (Annahme) |
+| ID | Success criterion | Preliminary target (assumption) |
 | --- | --- | --- |
-| S1 | Bei vorbereiteten Änderungen am Referenzprojekt erkennt die Factory betroffene Teile besser als ein Agent allein. | Trefferquote im Mittel um mindestens 0,15 höher (Entscheidungsschwelle, kein Signifikanznachweis) |
-| S2 | Änderungen bestehen ein verdecktes Evaluations-Testset mit der Factory häufiger beim ersten Versuch als ohne. | Höher im Vergleich |
-| S3 | Wer ein Projekt nicht gebaut hat, kann jede Anforderung bis zum bestandenen Nachweis verfolgen. | Unter einer Minute |
-| S4 | Ein fertiges Projekt lässt sich aus einem frischen Klon neu bauen und prüfen, mit demselben Prüfergebnis. | Ein Befehl |
-| S5 | Die Kosten pro akzeptierter Änderung bleiben nahe an denen eines Agenten allein. | Höchstens das 1,5-Fache |
-| S6 | Im Dashboard ist innerhalb kurzer Zeit erkennbar, welches Projekt eine Entscheidung von mir braucht. | Unter zehn Sekunden |
-| S7 | Der Aufwand je akzeptierter Änderung – aktive Zeit des Menschen und Durchlaufzeit – ist mit der Factory nicht wesentlich höher als ohne. | Jeweils höchstens das 1,5-Fache |
+| S1 | On prepared changes to the reference project, the factory identifies affected parts better than an agent alone. | Recall on average at least 0.15 higher (decision threshold, not a proof of significance) |
+| S2 | Changes pass a hidden evaluation test set at the first attempt more often with the factory than without. | Higher in comparison |
+| S3 | Someone who did not build a project can trace every requirement to the passed evidence. | Under one minute |
+| S4 | A finished project can be rebuilt and verified from a fresh clone, with the same verification result. | One command |
+| S5 | The cost per accepted change stays close to that of an agent alone. | At most 1.5 times |
+| S6 | In the dashboard, it is recognisable within a short time which project needs a decision from me. | Under ten seconds |
+| S7 | The effort per accepted change – active human time and lead time – is not substantially higher with the factory than without. | At most 1.5 times each |
 
-**So wird S1 gemessen.** Für jede vorbereitete Änderung steht vor dem Lauf fest, welche Artefakte tatsächlich betroffen sind: Anforderungen, Schnittstellen, Bausteine und Tests. Diese Liste erstellt jemand, der die Factory dafür nicht einstellt. Die Trefferquote ist die Zahl der richtig genannten betroffenen Artefakte geteilt durch die Zahl aller tatsächlich betroffenen. Die Genauigkeit (richtig genannte geteilt durch alle genannten) wird mit ausgewiesen, damit „alles nennen" nicht gewinnt. Jede Änderung läuft dreimal je Bedingung. Berichtet werden die Werte je Änderung und ihr Mittel.
+**How S1 is measured.** For every prepared change, it is fixed before the run which artifacts are actually affected: requirements, interfaces, components, and tests. This list is created by someone who does not tune the factory for it. Recall is the number of correctly named affected artifacts divided by the number of all actually affected ones. Precision (correctly named divided by all named) is reported alongside, so that "naming everything" does not win. Every change runs three times per condition. The values per change and their mean are reported.
 
-**Gleiche Bedingungen.** Der Vergleichsagent nutzt dasselbe Modell, dieselben Werkzeuge einschließlich Testausführung, dieselben Informationen und dasselbe Budget.
+**Equal conditions.** The comparison agent uses the same model, the same tools including test execution, the same information, and the same budget.
 
-**Zwei Arten von Tests.** Abnahmetests gehören zum Projekt: Sie werden vor der Umsetzung freigegeben und sind dem umsetzenden Agenten bekannt. Das Evaluations-Testset gehört zur Messung: Es wird vorab von jemandem geschrieben, der keine der beiden Bedingungen einstellt, bleibt für beide Bedingungen verdeckt und dient nur der Bewertung von S2.
+**Two kinds of tests.** Acceptance tests belong to the project: they are approved before implementation and are known to the implementing agent. The evaluation test set belongs to the measurement: it is written in advance by someone who tunes neither of the two conditions, stays hidden from both conditions, and serves only to assess S2.
 
-**Aufwand.** In beiden Bedingungen wird gleich gemessen: die aktive Zeit des Menschen (formulieren, antworten, prüfen, korrigieren) und die Durchlaufzeit von der Änderungsanfrage bis zur akzeptierten Änderung. Bessere Ergebnisse bei deutlich höherem Gesamtaufwand gelten nicht als Erfolg.
+**Effort.** It is measured the same way in both conditions: the active human time (formulating, answering, reviewing, correcting) and the lead time from the change request to the accepted change. Better results at clearly higher total effort do not count as success.
 
-**Einordnung.** Vier Änderungen an einem Referenzprojekt sind ein Machbarkeitsnachweis. Die erste Evaluation ist explorativ. Sie erlaubt keine allgemeinen Aussagen über andere Projekte oder Projektarten. Die Zielwerte sind Schwellen für die Entscheidung, ob weitergebaut wird.
+**Classification.** Four changes to one reference project are a proof of feasibility. The first evaluation is exploratory. It does not allow general statements about other projects or project types. The targets are thresholds for the decision whether to keep building.
 
-Werden S1 und S2 nach dem Bau des Kerns nicht erreicht, wird der Ansatz überdacht, bevor weiter ausgebaut wird.
+If S1 and S2 are not reached after the core has been built, the approach is reconsidered before any further extension.
 
-## 16. Nicht-Ziele
+## 16. Non-Goals
 
-| ID | Kein Ziel |
+| ID | Not a goal |
 | --- | --- |
-| N1 | Ein neuer Coding-Agent oder Editor. |
-| N2 | Autonomie bei folgenreichen Entscheidungen. Für sie ist eine menschliche Freigabe Pflicht. Routineausführung läuft selbständig innerhalb freigegebener Grenzen. |
-| N3 | Ein App-Generator für Nutzer ohne technischen Hintergrund. |
-| N4 | Die Steuerung physischer Geräte. |
-| N5 | Ein kommerzielles Produkt in der ersten Phase. |
-| N6 | Frei konfigurierbare oder sich untereinander unterhaltende Agententeams. |
+| N1 | A new coding agent or editor. |
+| N2 | Autonomy in consequential decisions. For these, a human approval is mandatory. Routine execution runs independently within approved limits. |
+| N3 | An app generator for users without a technical background. |
+| N4 | The control of physical devices. |
+| N5 | A commercial product in the first phase. |
+| N6 | Freely configurable agent teams or agent teams that converse among themselves. |
 
-## 17. Rahmenbedingungen aus dem Kurs
+## 17. Constraints From the Course
 
-Aus dem Projektauftrag übernommen; gegen die tatsächliche Aufgabenstellung zu bestätigen.
+Taken from the project brief; to be confirmed against the actual assignment.
 
-| ID | Vorgabe | Folge |
+| ID | Constraint | Consequence |
 | --- | --- | --- |
-| C1 | Öffentlich erreichbares MVP mit geschützten Konten und Daten | Gehostete Betriebsart |
-| C2 | Werkzeuge: GitHub, Codespaces, OpenCode, OpenRouter | OpenCode ist ein unterstützter Agent; OpenRouter ist der erste Modellanbieter; das Repository hat einen Devcontainer |
-| C3 | Nur synthetische oder öffentliche Daten; keine Secrets in Repository, Frontend oder Logs | Gehostete Betriebsart nur für offene Projekte |
-| C4 | Evaluation und Business Case mit Gesamtkosten | Vergleich „Agent allein" gegen „Agent mit Factory"; Kostenprotokoll |
-| C5 | Protokoll der KI-Nutzung | `docs/ai-use-log.md` ab dem ersten Commit |
-| C6 | Termine: 4.12. Pitch, 11.12. Architekturskizze, 15.1. MVP v0, 29.1. MVP v1 und Evaluation, 12.2. Business-Case-Entwurf, 26.2. finales MVP und Governance, 5.3. Demo Day, 19.3. Business Case | Legt fest, welcher Teil wann gezeigt wird |
+| C1 | Publicly reachable MVP with protected accounts and data | Hosted operating mode |
+| C2 | Tools: GitHub, Codespaces, OpenCode, OpenRouter | OpenCode is a supported agent; OpenRouter is the first model provider; the repository has a devcontainer |
+| C3 | Only synthetic or public data; no secrets in repository, frontend, or logs | Hosted operating mode only for open projects |
+| C4 | Evaluation and business case with total cost | Comparison "agent alone" against "agent with factory"; cost log |
+| C5 | Log of AI use | `docs/ai-use-log.md` from the first commit |
+| C6 | Dates: 4 Dec pitch, 11 Dec architecture sketch, 15 Jan MVP v0, 29 Jan MVP v1 and evaluation, 12 Feb business case draft, 26 Feb final MVP and governance, 5 Mar demo day, 19 Mar business case | Determines which part is shown when |
 
-## 18. Offene Fragen
+## 18. Open Questions
 
-- Ob der Capstone allein oder im Team entsteht und wer freigeben darf.
-- Ob eine gehostete Betriebsart für eingeladene Nutzer die Vorgabe C1 erfüllt.
-- Die Lizenz der Factory (wird später entschieden).
+- Whether the capstone is done alone or in a team, and who may approve.
+- Whether a hosted operating mode for invited users satisfies constraint C1.
+- The licence of the factory (to be decided later).
 
-## 19. Verwendung dieses Dokuments
+## 19. Use of This Document
 
-Anforderungen verweisen auf Ziele (G), Prinzipien (P) und Kursvorgaben (C) über deren Kennungen. Eine Anforderung, die auf nichts davon verweist, gehört nicht in die Factory.
+Requirements refer to goals (G), principles (P), and course constraints (C) through their identifiers. A requirement that refers to none of these does not belong in the factory.

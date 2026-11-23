@@ -4,11 +4,11 @@
 |---|---|
 | **Status** | Draft – no decisions recorded |
 | **Scope of this document** | Architecture objectives, principles, candidate architectures, and the register of architecture decisions. |
-| **Related documents** | [Vision](../01-vision/vision.md) · [Technology Evaluation](../02-research/technology-evaluation.md) · [Factory Process](../04-engineering-process/factory-process.md) · [Benchmark Plan](../05-evaluation/benchmark-plan.md) |
+| **Related documents** | [Vision](../01-vision/vision.md) · [Technology Evaluation](../00-research/technology-evaluation.md) · [Factory Process](../04-engineering-process/factory-process.md) · [Benchmark Plan](../05-evaluation/benchmark-plan.md) |
 
 Statement labels are defined in the [documentation conventions](../../README.md#documentation-conventions).
 
-> **Important:** No architecture or technology decision has been made. Decisions are recorded only after the relevant research in the [technology evaluation](../02-research/technology-evaluation.md) and evaluation under the [benchmark plan](../05-evaluation/benchmark-plan.md) have been completed.
+> **Important:** No architecture or technology decision has been made. Decisions are recorded only after the relevant research in the [technology evaluation](../00-research/technology-evaluation.md) and evaluation under the [benchmark plan](../05-evaluation/benchmark-plan.md) have been completed.
 
 ## Architecture Objectives
 
@@ -36,17 +36,7 @@ The following principles are **Proposals** and are to be confirmed or revised:
 
 ## System Context
 
-**Proposal:** At the highest level, the factory interacts with the following external parties and systems. Interfaces and boundaries are `TBD`.
-
-| External element | Interaction with the factory |
-|------------------|------------------------------|
-| Human operators | Provide goals, review results, and give approvals. |
-| Target project repositories | Source of code and destination of changes. |
-| Model providers | Supply the models that drive agents. |
-| Engineering tools | Version control, CI/CD, issue tracking, testing, and analysis. |
-| Knowledge sources | Documentation, specifications, and other project context. |
-
-A system context diagram is `TBD`.
+System boundaries, components, interfaces, and information flows are described in the [system architecture](system-architecture.md).
 
 ## Candidate Architectures
 
@@ -66,7 +56,7 @@ No candidate architecture has been elaborated yet. Candidates are to be derived 
 
 ## Technology Decision Criteria
 
-**Proposal:** Technologies and architectures are assessed against the criteria below. They are aligned with the [comparative technology matrix](../02-research/technology-evaluation.md#comparative-technology-matrix). Weighting is `TBD`.
+**Proposal:** Technologies and architectures are assessed against the criteria below. They are aligned with the [comparative technology matrix](../00-research/technology-evaluation.md#comparative-technology-matrix). Weighting is `TBD`.
 
 | Criterion | Guiding question |
 |-----------|------------------|
@@ -135,7 +125,7 @@ The trade-offs below are expected to shape the architecture. They are listed as 
 | Trade-off | Question to resolve |
 |-----------|---------------------|
 | Single-agent vs. multi-agent | Does coordination between several agents justify its additional cost and complexity? |
-| Build vs. reuse vs. integrate | Which capabilities are developed, adopted, or wrapped? See the [build vs. reuse vs. integrate analysis](../02-research/technology-evaluation.md#build-vs-reuse-vs-integrate). |
+| Build vs. reuse vs. integrate | Which capabilities are developed, adopted, or wrapped? See the [build vs. reuse vs. integrate analysis](../00-research/technology-evaluation.md#build-vs-reuse-vs-integrate). |
 | Autonomy vs. oversight | How much can agents do without human approval? |
 | Flexibility vs. simplicity | How much abstraction is justified to keep components replaceable? |
 | Quality vs. cost and time | How much verification is appropriate for which kind of task? |
