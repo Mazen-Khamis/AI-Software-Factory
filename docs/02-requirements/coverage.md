@@ -1,0 +1,213 @@
+# Coverage – Vision and Requirements
+
+Status: Draft 1, 23 Nov 2026. Not yet approved.
+
+This file shows which requirements refer to which identifier of the [vision](../01-vision/vision.md), and where something is missing. It is derived from the six requirement files and is written again whenever they change. It states no requirements of its own.
+
+Basis: vision draft 6; [overview](README.md) draft 9; [01-functional.md](01-functional.md) draft 11; [02-interfaces.md](02-interfaces.md) draft 5; [03-data.md](03-data.md) draft 9; [04-quality.md](04-quality.md) draft 4; [05-security.md](05-security.md) draft 4; [06-constraints.md](06-constraints.md) draft 5.
+
+Only requirements with the state "active" are counted. A requirement appears under every identifier its source names.
+
+## 1. Numbers
+
+| File | A | B | C | D | later | removed |
+| --- | --- | --- | --- | --- | --- | --- |
+| 01-functional.md | 20 | 28 | 6 | 1 | 0 | 0 |
+| 02-interfaces.md | 13 | 0 | 3 | 0 | 2 | 0 |
+| 03-data.md | 15 | 1 | 1 | 0 | 0 | 1 |
+| 04-quality.md | 2 | 1 | 5 | 4 | 0 | 3 |
+| 05-security.md | 10 | 0 | 4 | 0 | 4 | 1 |
+| 06-constraints.md | 5 | 0 | 0 | 1 | 0 | 4 |
+| **Total** | **65** | **30** | **19** | **6** | **6** | **9** |
+
+## 2. Findings
+
+**From the requirements to the vision**
+
+- Every active requirement names at least one goal, principle, course constraint or non-goal. No requirement is without a source.
+
+**From the vision to the requirements**
+
+- **Without a requirement, on purpose:** P4 (after the MVP), C6 (dates are kept in the vision only), N3, N4 and N5 (nothing to build or to test), J10 (after the MVP).
+- **Without a requirement in stage A:** G5, P9, C1, C4 and N6. This follows from the stages: change impact and roles come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that the course asks for a public address already with its first MVP milestone (see `docs/00-research/course-assignment.md`); how the stages relate to that is a question for the vision.
+- **Covered only outside this folder:** P8 has two requirements here (CR-020, CR-024); its rules for the project were moved to the engineering process.
+- **Thin in stage A:** G7 is covered only by SR-008 (a limited key), G8 only by IR-020 (the command line), P7 only by CR-020. This fits the stages, but it means stage A proves little about cost, the command center and project profiles.
+
+**Statements of the vision without an identifier**
+
+- 40 references to sections stand in the sources, 16 of them to section 9 and 9 to section 11 of the vision. A section cannot be tracked here. Section 9 of this file maps the most important of these statements by hand; the vision should give them identifiers (overview, open points, item 4).
+- One stop condition exists in the requirements but not in the vision: an agent run that does not finish (FR-066). It is to be added to the list in section 9 of the vision.
+- "Never adopt what was learned without a check" (vision, section 9) has no requirement. It belongs to the knowledge base, which comes after the MVP.
+
+**Candidates for missing requirements in stage A**
+
+- **Rejection of a change.** J8 says a change can be rejected with a reason. FR-024 covers this from stage B on. In stage A nothing says that a rejection can be given and is recorded.
+- **Faulty hand-written project files.** In stage A the human writes frame, requirement, task and acceptance test. No requirement says what happens if such a file does not conform to its format.
+
+Both are to be decided before stage A is approved.
+
+**What will change this file**
+
+- The check of the course constraints (`docs/00-research/course-assignment.md`) changes C1, C2, C3 and C5 and adds constraints that have no identifier yet: team, documented specification, clean commit history, data sent to AI services, cap of the key.
+- Experiment E1 may change the security requirements.
+
+## 3. Goals
+
+| ID | Goal | A | B | C | D | later |
+| --- | --- | --- | --- | --- | --- | --- |
+| G1 | Traceability | FR-061, FR-067, FR-120, DR-006, DR-024 | FR-005, FR-041, FR-100, FR-121 | QR-020 | – | – |
+| G2 | Reproducibility | IR-005, IR-043, DR-005, DR-021, DR-022, DR-024, DR-026, QR-001, QR-003 | – | – | – | – |
+| G3 | Verified instead of claimed | FR-030, FR-032, FR-033, FR-062, FR-066, FR-080, FR-081, FR-082, FR-084, IR-042, DR-020, DR-022, SR-007, SR-020, SR-021, SR-024 | FR-005, FR-042, FR-063 | – | QR-061 | – |
+| G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
+| G5 | Change safety | – | FR-122, FR-123 | – | QR-060 | – |
+| G6 | Independence | FR-060, IR-001, IR-002, IR-003, IR-004, IR-005, DR-001, DR-004, DR-025, DR-026 | – | – | – | IR-010, IR-023 |
+| G7 | Transparency of cost and effort | SR-008 | FR-143, FR-144 | – | FR-145, QR-040, QR-041 | – |
+| G8 | One command center | IR-020 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
+
+## 4. Principles
+
+| ID | Principle | A | B | C | D | later |
+| --- | --- | --- | --- | --- | --- | --- |
+| P1 | Engineering artifacts live in the project repository; operational state is separate | DR-001, DR-002, DR-003, DR-025, DR-027, DR-042 | FR-044 | FR-161, DR-040 | – | – |
+| P2 | Status is derived, never set by hand | FR-031, FR-082, DR-002, DR-005, DR-020, DR-043 | FR-025 | – | – | – |
+| P3 | Agents propose, humans decide | FR-023, SR-006 | FR-003, FR-027 | – | – | – |
+| P4 | Effort follows the project (three process levels) | None. Not planned for the MVP; no requirement before the stage "later". | | | | |
+| P5 | Existing agents, sandboxes and tools are reused | IR-041, IR-042, CR-023 | – | – | – | – |
+| P6 | Confidential work stays where its owner allows | SR-040 | – | QR-081, SR-041 | – | SR-042, SR-043, SR-044, SR-045 |
+| P7 | Every project type defines what "verified" means | CR-020 | FR-002, FR-085 | – | – | – |
+| P8 | Simple before sophisticated | CR-020, CR-024 | – | – | – | – |
+| P9 | Every visualisation shows real state | – | – | FR-161, IR-024 | – | – |
+| P10 | Who implements does not set the measure | FR-030, FR-062, FR-080, FR-081, SR-020 | FR-042 | – | – | – |
+
+## 5. Course Constraints
+
+| ID | Course constraint | A | B | C | D | later |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | Publicly reachable MVP with protected accounts and data | – | – | IR-022, QR-081, SR-002, SR-003, SR-004 | – | – |
+| C2 | Tools: GitHub, Codespaces, OpenCode, OpenRouter | IR-003, IR-040, IR-041, IR-042, IR-043 | – | – | – | – |
+| C3 | Only synthetic or public data; no secrets in repository, frontend or logs | SR-001, SR-007, CR-003 | – | SR-041 | – | – |
+| C4 | Evaluation and business case with total cost | – | FR-143 | – | QR-040, CR-004 | – |
+| C5 | Log of AI use | CR-005 | – | – | – | – |
+| C6 | Dates | None, on purpose. The dates are kept in the vision only. | | | | |
+
+## 6. Non-Goals
+
+A non-goal is covered by requirements that state what the factory must not be or do.
+
+| ID | Not a goal | A | B | C | D | later |
+| --- | --- | --- | --- | --- | --- | --- |
+| N1 | A new coding agent or editor | IR-001, CR-023 | – | – | – | – |
+| N2 | Autonomy in consequential decisions | FR-022, FR-028 | – | – | – | – |
+| N3 | An app generator for users without a technical background | None needed. Nothing to build or to test. | | | | |
+| N4 | The control of physical devices | None needed. Nothing to build or to test. | | | | |
+| N5 | A commercial product in the first phase | None needed. Nothing to build or to test. | | | | |
+| N6 | Freely configurable or conversing agent teams | – | FR-043, FR-044, QR-023 | – | – | – |
+
+## 7. Success Criteria
+
+Supplementary references. S3, S4 and S6 are required as properties of the system; S1, S2, S5 and S7 are measured, not required (overview, section "Verification").
+
+| ID | Success criterion | A | B | C | D | later |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 | Change impact found better than by an agent alone | – | – | – | QR-060 | – |
+| S2 | Hidden evaluation test set passed more often at the first attempt | – | – | – | QR-061 | – |
+| S3 | Requirement traced to evidence in under one minute | FR-120 | – | QR-020 | – | – |
+| S4 | Rebuild and verify from a fresh clone | DR-022, QR-001 | – | – | – | – |
+| S5 | Cost per accepted change close to an agent alone | – | – | – | QR-040 | – |
+| S6 | Project that needs a decision recognisable in under ten seconds | – | – | QR-021 | – | – |
+| S7 | Human effort and lead time not much higher | – | – | – | FR-145, QR-041 | – |
+
+## 8. Journey
+
+Supplementary references.
+
+| ID | Journey step | A | B | C | D | later |
+| --- | --- | --- | --- | --- | --- | --- |
+| J1 | Idea | – | FR-001, FR-002, FR-003 | – | – | – |
+| J2 | Clarification | – | FR-004, FR-005 | – | – | – |
+| J3 | Approval 1 | FR-020 | FR-021 | – | – | – |
+| J4 | Design | – | FR-040, FR-041, FR-042 | – | – | – |
+| J5 | Approval 2 | FR-030 | FR-021 | – | – | – |
+| J6 | Implementation | FR-060, FR-061, FR-080, FR-146 | FR-064 | FR-142, IR-024 | – | – |
+| J7 | Review | – | FR-100 | – | – | – |
+| J8 | Approval 3 | FR-022, FR-032 | FR-021, FR-024 | – | – | – |
+| J9 | Change | – | FR-122 | – | – | – |
+| J10 | Return after a break | None. After the MVP, noted in 01-functional.md, section 10. | | | | |
+
+## 9. Statements of the Vision Without an Identifier
+
+Mapped by hand. These statements are binding but are cited by section only.
+
+**Fixed rules of section 3**
+
+| Statement | Covered by |
+| --- | --- |
+| Roles and their sequence are given by the factory; no agent team is configured | FR-043, QR-023 (B) |
+| Roles hand over through artifacts, not through free conversation | FR-044 (B) |
+| An exchangeable coding agent, connected through a standardised adapter interface | IR-001, IR-002 (A) |
+| Agents propose, humans decide; verified is only what an independent run proves | FR-023, FR-080, FR-082 (A) |
+| Who writes code does not set the measure; criteria and tests exist before, readable but not changeable | FR-030, SR-020 (A), FR-042 (B) |
+
+**When the factory stops and asks (section 9)**
+
+| Stop condition | Covered by |
+| --- | --- |
+| Information is missing | FR-006 (B) |
+| Requirements contradict each other | FR-006 (B) |
+| A verification has failed | FR-083 (A) |
+| An agent has changed something outside its allowed area | SR-020 (A, protected content), FR-063 (B) |
+| The budget limit is reached | FR-144 (B); in stage A the key is capped (SR-008) |
+| An approval has lapsed through a later change | FR-031 (A), FR-025 (B) |
+| A new dependency becomes necessary | FR-065 (B) |
+| A check cannot be executed | FR-084 (A) |
+| Not in the vision: an agent run does not finish | FR-066 (A) |
+
+**What the factory never does (section 9)**
+
+| Statement | Covered by |
+| --- | --- |
+| Merge without approval | FR-022 (A) |
+| Record an approval that no human gave | FR-023, SR-006, SR-024 (A) |
+| Record evidence that does not come from an executed run | FR-081, SR-024 (A) |
+| Hide assumptions | FR-004, DR-023 (B) |
+| Report "works" without executed evidence | FR-082 (A) |
+| Circumvent a confidentiality level | SR-040 (A), SR-043 (later) |
+| Adopt what was learned without a check | None. After the MVP. |
+
+**One core, two operating modes (section 7)**
+
+| Statement | Covered by |
+| --- | --- |
+| Local: command line and dashboard on the owner's machine | IR-020 (A), QR-081 (C) |
+| Hosted: the same dashboard at a public address, for open projects and invited users | IR-022, SR-002 to SR-004, SR-041 (C) |
+| Every project has a confidentiality level | SR-040 (A) |
+
+## 10. Derived Requirements
+
+Requirements whose source names what they are derived from (overview, rule 2).
+
+| ID | Source |
+| --- | --- |
+| IR-006 | G4 via FR-066 |
+| IR-007 | G4 via FR-066 and FR-146 |
+| IR-008 | G4 via FR-067 |
+| DR-026 | G2, G6 via IR-005 |
+| DR-027 | G4, P1 via FR-146 |
+| SR-006 | G4, P3 via FR-023 |
+| SR-024 | G3, G4 via FR-023 and FR-081 |
+
+## 11. Removed Requirements
+
+They stay in their files with the state "removed" and are not counted above.
+
+| ID | File |
+| --- | --- |
+| DR-041 | 03-data.md |
+| QR-002 | 04-quality.md |
+| QR-080 | 04-quality.md |
+| QR-082 | 04-quality.md |
+| SR-022 | 05-security.md |
+| CR-001 | 06-constraints.md |
+| CR-002 | 06-constraints.md |
+| CR-021 | 06-constraints.md |
+| CR-022 | 06-constraints.md |
