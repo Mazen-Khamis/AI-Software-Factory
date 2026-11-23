@@ -1,6 +1,6 @@
 # Functional Requirements (FR)
 
-Status: Draft 12, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 13, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Stage A is worked out. The requirements of stages B to D have their stage and method assigned; their wording is worked out when their stage is next.
 
@@ -35,7 +35,7 @@ Stage A is worked out. The requirements of stages B to D have their stage and me
 | FR-030 | The implementation of a task must only start when its requirement, its acceptance tests and the task itself are covered by a valid approval. | G3, G4, P10, R5, J5 | A | active | Test: For a prepared project in which one of the three is not covered by a valid approval, the start of the agent is rejected. One approval may cover all three. The work order records the approved states it starts from. |
 | FR-031 | An approval must only be valid for the exact state it records. | G4, P2, H6 | A | active | Test: After a change to an approved file, the start of the agent (FR-030) and the merge (FR-022) are rejected until a new approval exists. |
 | FR-032 | After the approval of a change, the factory must merge it so that the resulting state of the target branch is exactly the state that was verified and approved. | G3, G4, J8 | A | active | Test: After the merge, the state of the target branch is the state that was verified and approved. Records about that state do not count as a change. Test: If the target branch has changed since the verification, the merge is rejected until evidence and approval exist for the updated state. |
-| FR-033 | A change must only be merged if passed evidence exists for exactly its state. | G3 | A | active | Test: A merge attempt for an approved change with missing or failed evidence is rejected. Exceptions from stage B on: FR-026. |
+| FR-033 | A change must only be merged if passed evidence exists for exactly its state. | G3 | A | active | Test: A merge attempt for an approved change with missing or failed evidence is rejected. Test: A write to the target branch that goes around the factory is rejected, also when it is made with the rights the factory itself holds. Exceptions from stage B on: FR-026. |
 | FR-034 | A human must be able to reject a change, and the rejection must be recorded with its reason. | G4, J8 | A | active | Test: After a rejection, a decision with person, time and reason exists as a record, nothing is merged, and the run is closed (FR-067). What happens with the reason afterwards is stated in FR-024. |
 
 ## 3. Design and Planning

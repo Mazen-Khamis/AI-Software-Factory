@@ -35,14 +35,15 @@ It does not mean that the code could not influence its own test at run time. It 
 
 ## Conditions
 
-- The binding boundary of the threat model holds: code written by the agent never has privileged access (SR-007). If the first experiment of stage A shows that this cannot be enforced, this decision is void and is taken again.
+- The binding boundary of the threat model holds: code written by the agent never has privileged access (SR-007). Experiment E1 showed on 23 Nov 2026 that this can be enforced, on the condition that the agent run holds read rights only (`docs/05-evaluation/experiments/E1-results-part-1.md`, tests 1.1, 1.4 and 1.6). If this condition is given up, this decision is void and is taken again.
 - The definition of "verified" above is shown wherever the status is shown.
 
 ## Open before acceptance
 
-Where the coding agent may run is answered: the instructor confirmed on 23 Nov 2026 that it may run unattended outside a codespace, with the team key as a secret of a CI service (see `docs/00-research/course-assignment.md`). The agent therefore does not have to run in the owner's own environment.
+Nothing. Both points that were open are answered:
 
-What remains open is part 1 of experiment E1: whether the platform can enforce the binding boundary of SR-007. Do not accept this decision before that part is done.
+- Where the coding agent may run: the instructor confirmed on 23 Nov 2026 that it may run unattended outside a codespace, with the team key as a secret of a CI service (see `docs/00-research/course-assignment.md`).
+- Whether the platform can enforce the binding boundary of SR-007: yes, see the first condition above.
 
 ## Review
 

@@ -1,6 +1,6 @@
 # Security and Confidentiality Requirements (SR)
 
-Status: Draft 7, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 8, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Stage A is worked out. The requirements of later stages have their stage and method assigned; their wording is worked out when their stage is next.
 
@@ -89,8 +89,8 @@ The threat the MVP defends against is an implementing agent that changes files i
   - Runs and logs are kept for 90 days at most in a public repository (test 1.10). Evidence must stand on its own (DR-025).
   - A push that contained a key in the format of the model provider was refused by the platform (test 1.11). This covers keys in known formats only.
 - **Not tested in experiment E1:** starting the verification directly from the default branch instead of through a pull request event; cancelling a run from outside; a fork, which a single account cannot create; whether the owner can bypass the protection rule in the browser.
-- **How an approval is tied to a human (SR-006)** is not answered by experiment E1. The required check protects the merge but says nothing about a human approval. A candidate is a required approving review of the pull request. To be tested before stage A is approved.
-- **Protection of the target branch is a precondition.** Without the rule named above, nothing stops a merge. Whether the factory must check for this rule before it works on a project, as a requirement of its own, is to be decided before stage A is approved.
+- **How an approval is tied to a human (SR-006).** Tested on 23 Nov 2026 (same results file, tests 1.12 to 1.17). An approving review on the platform cannot serve as the approval when the pull request is opened with the account of the owner: the platform lets neither the author nor a job approve it. A signature with a key that only the owner can use met SR-006 in the test: a signed approval was verified without the platform, and every forged one was rejected. Two conditions follow. The list of permitted signers is protected content and is read from the default branch. The key cannot be used without the human. Which means is used is an architecture decision.
+- **Protection of the target branch.** Without the protection rule named above, a change can reach the target branch around the evidence. No requirement of its own is added for this. FR-033 has a test for it: a write to the target branch that goes around the factory is rejected, also with the rights the factory itself holds. Checking for the rule before work on a project starts is a means and belongs to the architecture.
 - **Where the agent may run.** The instructor confirmed on 23 Nov 2026 that a coding agent may run unattended outside a codespace and that the team key may be a secret of a CI service, with appropriate security measures. SR-001, SR-007 and SR-008 are these measures. With one owner account the agent runs in a job of the project repository; a fork is not available (experiment E1, test 1.5).
 - **Who records the evidence.** The job that executes code written by the agent holds no right to write records (SR-007). A separate job that runs no code of the agent creates a signed attestation for the result. The result file, the bundle of the attestation and the trusted root are kept in the project repository. Which part of the system writes them there is an architecture decision.
 - **Owner of a project.** SR-023 needs an identity that does not rest on content an agent can write. In stage A one defined owner is enough. How this identity is established is an architecture decision.
