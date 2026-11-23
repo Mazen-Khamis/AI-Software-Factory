@@ -52,6 +52,7 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 ```text
 .
 ├── README.md
+├── 00-pitch/
 ├── docs/
 │   ├── 00-research/
 │   ├── 01-vision/
