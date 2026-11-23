@@ -21,6 +21,7 @@ This log fulfils course constraint C5 of the [vision](01-vision/vision.md) and c
 | 6 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Create this log and enter the steps so far | `docs/ai-use-log.md` | Open |
 | 7 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Translate all German documents into English | `docs/01-vision/vision.md` (translation of draft 6, content unchanged), all files under `docs/02-requirements/`, `docs/ai-use-log.md` | Open |
 | 8 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Record the answers of the instructor and update the documents according to a given list of edits; move two misplaced files | `docs/00-research/course-assignment.md` (draft 2), `docs/01-vision/vision.md` (draft 8), `docs/01-vision/changes.md`, `docs/02-requirements/` (`02-interfaces.md`, `05-security.md`, `06-constraints.md`, `README.md`, `coverage.md`); wording of the edits specified by the human, applied by the AI; commit `7700df6` moves `course-assignment.md` and the change history of the vision to their intended folders | Open |
+| 9 | 23 Nov 2026 | Claude Code, Claude Fable 5.2 | Finish the update after the answers of the instructor: check and commit two files supplied by the human, reword one open point | `docs/03-architecture/adr/risk-acceptance-code-under-test.md` and `docs/05-evaluation/experiments/E1-agent-execution-and-trust.md` (content supplied by the human, not changed by the AI; references checked); `docs/02-requirements/06-constraints.md` (open point on the cap of the team key, wording specified by the human) | Open |
 
 ## Still to Be Added
 

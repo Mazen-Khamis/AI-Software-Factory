@@ -1,8 +1,6 @@
 # Decision: The MVP does not isolate the code under test from the test harness
 
-Status: proposed, 23 Nov 2026. Not yet accepted. To be accepted by the project owner before the requirements of stage A are approved.
-
-Give this file the next free number of the decisions in this folder.
+Status: proposed, 23 Nov 2026. Not yet accepted. To be accepted by the approvers of the project before the requirements of stage A are approved. The capstone is a team project; the team decides who accepts.
 
 ## Context
 
@@ -40,6 +38,12 @@ It does not mean that the code could not influence its own test at run time. It 
 - The binding boundary of the threat model holds: code written by the agent never has privileged access (SR-007). If the first experiment of stage A shows that this cannot be enforced, this decision is void and is taken again.
 - The definition of "verified" above is shown wherever the status is shown.
 
+## Open before acceptance
+
+Where the coding agent may run is answered: the instructor confirmed on 23 Nov 2026 that it may run unattended outside a codespace, with the team key as a secret of a CI service (see `docs/00-research/course-assignment.md`). The agent therefore does not have to run in the owner's own environment.
+
+What remains open is part 1 of experiment E1: whether the platform can enforce the binding boundary of SR-007. Do not accept this decision before that part is done.
+
 ## Review
 
 This decision is taken again:
@@ -50,4 +54,4 @@ This decision is taken again:
 
 ## Accepted by
 
-Name, date: (open)
+Names, date: (open)
