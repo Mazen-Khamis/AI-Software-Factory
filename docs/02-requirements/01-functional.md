@@ -1,99 +1,110 @@
 # Functional Requirements (FR)
 
-Status: Draft 1, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 9, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+
+Stage A is worked out. The requirements of stages B to D have their stage and method assigned; their wording is worked out when their stage is next.
+
+**State** means content, not the identifier of a commit: the content of a defined set of artifacts, for example a requirement file, or the code and tests of a change. Records about a state – approvals, work orders, run records, evidence, blockers, decisions – are not part of the state they refer to. Two commits in which this content is identical are the same state. How a state is identified is defined in DR-005.
 
 ## 1. Project and Clarification
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-001 | It must be possible to create a project with a description of one paragraph. | G8, J1 | B | One command with a description creates a project with the project files according to DR-001. |
-| FR-002 | The factory must recognise the project type and assign the matching project profile. | P7, J1 | B | For the description of the truss calculator, the profile "engineering tool" is chosen and shown. |
-| FR-003 | The factory must ask at most seven targeted clarifying questions about what the description leaves open. | G4, P3, J1 | B | The number of clarifying questions per project start is never greater than seven. |
-| FR-004 | On the answer "you decide", the factory must make an assumption and mark it as an assumption in the requirements. | G4, J2 | B | Every statement created this way carries the marker "assumption" in the requirement file. |
-| FR-005 | The factory must write requirements with verifiable acceptance criteria. | G1, G3, J2 | B | Every generated requirement has at least one acceptance criterion. |
-| FR-006 | The factory must stop and ask when information is missing or requirements contradict each other. | G4, section 9 | B | A prepared contradiction leads to a question in the inbox and not to a silent resolution. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-001 | It must be possible to create a project with a description of one paragraph. | G8, J1 | B | active | Test: One command with a description creates a project with the project files according to DR-001. |
+| FR-002 | The factory must assign the matching project profile to a project or report that no supported profile matches. | P7, J1 | B | active | Test: For the description of the truss calculator, the profile "engineering tool" is assigned and shown. For a prepared description of an unsupported project type, the factory reports this and assigns no profile. |
+| FR-003 | The factory must ask at most seven targeted clarifying questions about what the description leaves open. | G4, P3, J1 | B | active | Test: The number of clarifying questions per project start is never greater than seven. |
+| FR-004 | On the answer "you decide", the factory must make an assumption and mark it as an assumption in the requirements. | G4, J2 | B | active | Test: Every statement created this way carries the marker "assumption" in the requirement file. |
+| FR-005 | The factory must write requirements with verifiable acceptance criteria. | G1, G3, J2 | B | active | Test: Every generated requirement has at least one acceptance criterion. |
+| FR-006 | The factory must stop and ask when information is missing or requirements contradict each other. | G4, section 9 | B | active | Test: A prepared contradiction leads to a question in the inbox and not to a silent resolution. |
 
 ## 2. Approvals and Decisions
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-020 | An approval must record exactly which state a human approved. | G4, J3 | A | The approved content can be restored unambiguously from the approval. |
-| FR-021 | There must be three approvals: requirements (1), plan and acceptance tests (2), merge of a change (3). | G4, J3, J5, J8 | B | Without the preceding approval, the next step does not start. In stage A, approvals 1 and 3 apply. |
-| FR-022 | The factory must never merge without approval. | G4, N2 | A | A merge attempt without a valid approval 3 is rejected. |
-| FR-023 | The factory must only record approvals that a human has given. | G4, P3 | A | No agent and no automatic step can create an approval. |
-| FR-024 | A rejection must have a reason, and the reason must flow into the next attempt. | G4, J8 | B | The work order of the next attempt contains the reason for the rejection. |
-| FR-025 | If an approved state changes afterwards, the approval must lapse and the factory must stop. | G4, P2, section 9 | B | After a change to an approved file, the status is "stale" and dependent work waits. |
-| FR-026 | Exceptions – skipping a check, lowering the process level, raising the budget, loosening a tolerance – may only be granted by a human, with a reason. | G4, section 9 | B | Every exception is recorded with person and reason. Without a reason it is not accepted. |
-| FR-027 | Every decision brief must have the same form: occasion, options, recommendation with reason, evidence, consequences with risks and cost, consequence of not deciding. | G4, P3, section 9 | B | Every brief contains all six parts. For a real choice, it contains at least two options. |
-| FR-028 | Without a human's answer, the work must wait. The factory never decides on a human's behalf. | G4, N2 | A | An unanswered question or approval stays open, however long. |
-| FR-029 | The factory must make routine decisions within an approved plan independently and log them. | G4, section 9 | B | Order of tasks, retry after an infrastructure error, and model choice for simple steps appear in the log and create no question. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-020 | An approval must record who approved which exact state, and when. | G4, J3 | A | active | Test: The approval record names person and time and identifies the approved content so that it can be restored unchanged from the repository history. |
+| FR-021 | There must be three approvals: requirements (1), plan and acceptance tests (2), merge of a change (3). | G4, J3, J5, J8 | B | active | Test: Without the preceding approval, the next step does not start. For stage A see FR-030. |
+| FR-022 | The factory must never merge without approval. | G4, N2, J8 | A | active | Test: A merge attempt without a valid approval for exactly this state of the change is rejected. |
+| FR-023 | An approval must only count if an authorised human has given it. | G4, P3 | A | active | Test: An approval is accepted only if its origin from an authorised human can be verified. A prepared record that carries the name of an authorised person but was not given by that person is not accepted. Inspection: The agent interface offers no operation that creates an approval. The means of proof are defined in [05-security.md](05-security.md). |
+| FR-024 | A rejection must have a reason, and the reason must flow into the next attempt. | G4, J8 | B | active | Test: The work order of the next attempt contains the reason for the rejection. |
+| FR-025 | If an approved state changes afterwards, the approval must lapse and the factory must stop. | G4, P2, section 9 | B | active | Test: After a change to an approved file, the status is "stale" and dependent work waits. The validity of an approval at the gates already applies from stage A, see FR-031. |
+| FR-026 | Exceptions – skipping a check, lowering the process level, raising the budget, loosening a tolerance – may only be granted by a human, with a reason. | G4, section 9 | B | active | Test: Every exception is recorded with person and reason. Without a reason it is not accepted. |
+| FR-027 | Every decision brief must have the same form: occasion, options, recommendation with reason, evidence, consequences with risks and cost, consequence of not deciding. | G4, P3, section 9 | B | active | Test: Every brief contains all six parts. For a real choice, it contains at least two options. |
+| FR-028 | Without a human's answer, the work must wait. | G4, N2 | A | active | Test: A pending approval is still pending after every automatic step has run again. Inspection: No time limit and no default answer exists that completes a pending approval, question or blocker. |
+| FR-029 | The factory must make routine decisions within an approved plan independently and log them. | G4, section 9 | B | active | Test: Order of tasks, retry after an infrastructure error, and model choice for simple steps appear in the log and create no question. |
+| FR-030 | The implementation of a task must only start when its requirement, its acceptance tests and the task itself are covered by a valid approval. | G3, G4, P10, J5 | A | active | Test: For a prepared project in which one of the three is not covered by a valid approval, the start of the agent is rejected. One approval may cover all three. The work order records the approved states it starts from. |
+| FR-031 | An approval must only be valid for the exact state it records. | G4, P2 | A | active | Test: After a change to an approved file, the start of the agent (FR-030) and the merge (FR-022) are rejected until a new approval exists. |
+| FR-032 | After the approval of a change, the factory must merge it so that the resulting state of the target branch is exactly the state that was verified and approved. | G3, G4, J8 | A | active | Test: After the merge, the state of the target branch is the state that was verified and approved. Records about that state do not count as a change. Test: If the target branch has changed since the verification, the merge is rejected until evidence and approval exist for the updated state. |
+| FR-033 | A change must only be merged if passed evidence exists for exactly its state. | G3 | A | active | Test: A merge attempt for an approved change with missing or failed evidence is rejected. Exceptions from stage B on: FR-026. |
 
 ## 3. Design and Planning
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-040 | The Architect role must derive components, interfaces, and decision briefs from the approved requirements. | G4, J4 | B | For the truss calculator, components and interfaces exist as project files. |
-| FR-041 | The Planner role must plan tasks with order and test obligations. | G1, J4 | B | Every task names the requirements it implements and the acceptance tests it must pass. |
-| FR-042 | The Test Designer role must write acceptance tests from the approved acceptance criteria before implementation. | G3, P10, J4 | B | Every acceptance criterion is assigned to at least one acceptance test before the first task starts. In stage A, a human writes the acceptance test. |
-| FR-043 | The roles and their sequence must be defined by the factory and must not require configuration per project. | N6, section 3 | B | A project start requires no configuration of roles or prompts. |
-| FR-044 | Roles must hand over their work through artifacts, not through free conversations among themselves. | N6, P1, section 3 | B | Every handover between two roles is traceable as a file in the project repository. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-040 | The Architect role must derive components, interfaces, and decision briefs from the approved requirements. | G4, J4 | B | active | Demonstration: For the truss calculator, components and interfaces exist as project files. |
+| FR-041 | The Planner role must plan tasks with order and test obligations. | G1, J4 | B | active | Test: Every task names the requirements it implements and the acceptance tests it must pass. |
+| FR-042 | The Test Designer role must write acceptance tests from the approved acceptance criteria before implementation. | G3, P10, J4 | B | active | Test: Every acceptance criterion is assigned to at least one acceptance test before the first task starts. |
+| FR-043 | The roles and their sequence must be defined by the factory and must not require configuration per project. | N6, section 3 | B | active | Demonstration: A project start requires no configuration of roles or prompts. |
+| FR-044 | Roles must hand over their work through artifacts, not through free conversations among themselves. | P1, N6, section 3 | B | active | Test: Every handover between two roles is traceable as a file in the project repository. |
 
 ## 4. Implementation
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-060 | The factory must create a work order from an approved task and start the coding agent with it automatically. | G6, J6 | A | One command starts the agent in the cloud environment, without further input. |
-| FR-061 | Every task must be implemented on its own branch. | G1, G4, J6 | A | After implementation, exactly one branch exists per task. |
-| FR-062 | The implementing agent may add its own tests. | G3, section 9 | A | Additional tests on the task branch do not lead to a blocker. |
-| FR-063 | The factory must detect when an agent has changed something outside its allowed area, and then stop. | G3, G4, section 9 | B | A prepared change outside the allowed area creates a blocker. The protection of the acceptance tests already applies from stage A, see SR-020. |
-| FR-064 | The factory must work through several tasks of a plan one after another. | G4, J6 | B | A plan with at least three tasks runs without intervention until the next approval or blocker. |
-| FR-065 | If a new dependency becomes necessary, the factory must stop and ask. | G4, section 9 | B | A new dependency on the task branch without approval creates a question. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-060 | The factory must create a work order from an approved task and start the coding agent with it automatically. | G6, J6 | A | active | Test: One command creates the work order for an approved task and starts the agent in the cloud environment, without further input. The content of the work order is defined in [03-data.md](03-data.md). |
+| FR-061 | Every task must be implemented on its own branch. | G1, G4, J6 | A | active | Test: All commits of the agent for a task are on one branch that names the task, and the main branch is unchanged until the merge. |
+| FR-062 | The factory must accept tests that the implementing agent adds. | G3, P10, section 9 | A | active | Test: Additional test files on the task branch create no blocker, and they do not count as evidence for a requirement. |
+| FR-063 | The factory must detect when an agent has changed something outside its allowed area, and then stop. | G3, G4, section 9 | B | active | Test: A prepared change outside the allowed area creates a blocker. The protection of the acceptance tests already applies from stage A, see SR-020. |
+| FR-064 | The factory must work through several tasks of a plan one after another. | G4, J6 | B | active | Test: A plan with at least three tasks runs without intervention until the next approval or blocker. |
+| FR-065 | If a new dependency becomes necessary, the factory must stop and ask. | G4, section 9 | B | active | Test: A new dependency on the task branch without approval creates a question. |
+| FR-066 | If an agent run does not finish, the factory must stop and ask. | G3, G4 | A | active | Test: A prepared agent run that is interrupted or cannot be started ends in a blocker with its reason; nothing is verified or merged. The task can be started again only after the end of the run is confirmed, by the adapter or by a human with a reason. Automatic retries from stage B on: FR-029. |
+| FR-067 | A task must have at most one open run at a time. | G1, section 11 | A | active | Test: A second start for a task whose run is still open is rejected. A repeated start request creates no second run, see IR-008. A run is open from its start until merge, rejection or blocker; a blocker closes it only when the end of the run is confirmed. |
 
 ## 5. Verification and Evidence
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-080 | The Verifier role must run acceptance tests and checks in an independent environment, without AI judgement. | G3, J6 | A | The verification result is produced in a CI run. The requirements on independence are in SR-020 and SR-021. |
-| FR-081 | Evidence must only arise from a verification run that was actually executed. | G3 | A | Every piece of evidence refers to a verification run. Evidence without a run cannot be created. |
-| FR-082 | The factory must never report "works" without executed evidence. | G3 | A | The status "verified" appears only when passed evidence exists, see DR-020. |
-| FR-083 | After a failed verification, the factory must stop and ask. | G4, section 9 | A | A failed verification run creates a blocker and no new attempt. |
-| FR-084 | If a check cannot be executed, the factory must stop and ask. | G3, section 9 | B | A check that cannot be executed does not count as passed and creates a blocker. |
-| FR-085 | The project profile must define what "verified" means for a project type. | P7 | B | The profile "engineering tool" names the checks that must pass for the status "verified". |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-080 | The Verifier role must run acceptance tests and checks in an independent environment, without AI judgement. | G3, P10, J6 | A | active | Test: The verification result comes from a CI run that makes no model call. Which run counts as evidence is defined in FR-081. The requirements on independence are in SR-020 and SR-021. |
+| FR-081 | Evidence must only count if it is bound to the exact state of the implementation, the approved version of the acceptance tests, and a verification run whose definition the implementing agent could not change. | G3, P10 | A | active | Test: Evidence for another state of the implementation is not accepted. Test: Evidence from a run with changed acceptance tests is not accepted. Test: A prepared task branch that changes the definition of the verification run, for example which tests are executed, does not lead to accepted evidence. Test: At the moment evidence is recorded, a record that refers to no run, or to a run that cannot be found, is not accepted. What the evidence record contains is defined in DR-022; that it stays valid afterwards is stated in DR-025. |
+| FR-082 | The factory must show a requirement as verified only if passed evidence exists for the current state. | G3, P2 | A | active | Test: Without passed evidence for the current state, the status is never "verified". The data and the derivation rule are defined in DR-020. |
+| FR-083 | After a failed verification, the factory must stop and ask. | G4, section 9 | A | active | Test: A prepared failing acceptance test leads to a blocker (FR-146); no new agent run starts and no merge is possible. |
+| FR-084 | If a check cannot be executed, the factory must stop and ask. | G3, section 9 | A | active | Test: A prepared verification run that fails for a technical reason counts neither as passed nor as failed and creates a blocker with its reason. |
+| FR-085 | The project profile must define what "verified" means for a project type. | P7 | B | active | Inspection: The profile "engineering tool" names the checks that must pass for the status "verified". |
 
 ## 6. Review
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-100 | For every change, the Reviewer role must show in one view: what was changed, which requirements are affected, which tests passed, what is not yet proven, and which risks stand out. | G1, G4, J7 | B | The brief for approval 3 contains all five items. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-100 | For every change, the Reviewer role must show in one view: what was changed, which requirements are affected, which tests passed, what is not yet proven, and which risks stand out. | G1, G4, J7 | B | active | Test: The brief for approval 3 contains all five items. |
 
 ## 7. Traceability and Changes
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-120 | One command must show the chain from the requirement through the test to the evidence. | G1 | A | For the requirement of the walking skeleton, the command shows requirement, acceptance test, and evidence. |
-| FR-121 | Traceability must include the implementing code and work in both directions. | G1 | B | From a requirement one reaches code and evidence; from a code location or a piece of evidence one gets back to the requirement. |
-| FR-122 | Before a change, the factory must show which requirements, interfaces, components, and tests are affected and which are not. | G5, J9 | B | For a prepared change to the truss calculator, the list exists before any file is changed. |
-| FR-123 | The change impact preview must use recorded links and links read from the code. | G5, section 10 | B | For every hit, the preview states which of the two sources it comes from. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-120 | One command must show the chain from the requirement through the test to the evidence. | G1, S3 | A | active | Test: For the requirement of the walking skeleton, the command shows requirement, acceptance test, and evidence, each with the state it refers to. |
+| FR-121 | Traceability must include the implementing code and work in both directions. | G1 | B | active | Test: From a requirement one reaches code and evidence; from a code location or a piece of evidence one gets back to the requirement. |
+| FR-122 | Before a change, the factory must show which requirements, interfaces, components, and tests are affected and which are not. | G5, J9 | B | active | Test: For a prepared change to the truss calculator, the list exists before any file is changed. |
+| FR-123 | The change impact preview must use recorded links and links read from the code. | G5, section 10 | B | active | Test: For every hit, the preview states which of the two sources it comes from. |
 
 ## 8. Status, Inbox, and Cost
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-140 | There must be an inbox for decisions with three kinds of entries: questions, approvals, blockers. | G4, G8, section 9 | B | Every stop according to section 9 appears as exactly one entry of one of the three kinds. |
-| FR-141 | The inbox must show the entries of all projects in one place. | G8 | C | Entries from two projects appear in the same view. |
-| FR-142 | The factory must only contact the human for a question, a blocker, or a result awaiting approval. | G4, J6 | C | During an undisturbed run, no notification is created. |
-| FR-143 | Every model call must be logged with its cost, attributable to step, task, and project. | G7, C4 | MVP | The total of the log matches the provider's bill. |
-| FR-144 | A budget per project must be enforced: at the limit, the factory stops and asks. | G7, section 9 | MVP | A run with too small a budget ends with a blocker and does not exceed the limit. |
-| FR-145 | The active human time and the lead time per change must be recorded. | G7, S7 | D | Both values are available for each of the four comparison changes. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-140 | There must be an inbox for decisions with three kinds of entries: questions, approvals, blockers. | G4, G8, section 9 | B | active | Test: Every stop according to section 9 appears as exactly one entry of one of the three kinds. |
+| FR-141 | The inbox must show the entries of all projects in one place. | G8 | C | active | Demonstration: Entries from two projects appear in the same view. |
+| FR-142 | The factory must only contact the human for a question, a blocker, or a result awaiting approval. | G4, J6 | C | active | Test: During an undisturbed run, no notification is created. |
+| FR-143 | Every model call must be logged with its cost, attributable to step, task, and project. | G7, C4 | B | active | Measurement: The total of the log matches the provider's bill. |
+| FR-144 | A budget per project must be enforced: at the limit, the factory stops and asks. | G7, section 9 | B | active | Test: A run with too small a budget ends with a blocker and does not exceed the limit. |
+| FR-145 | The active human time and the lead time per change must be recorded. | G7, S7 | D | active | Inspection: Both values are available for each of the four comparison changes. |
+| FR-146 | One command must show which approvals are pending and which blockers exist, each with its reason. | G4, J6 | A | active | Test: After a failed verification, the command lists the blocker with its reason, from its record (DR-027). After a passed verification, it lists the pending approval of the change. |
 
 ## 9. Command Center
 
-| ID | Requirement | Source | Stage | Verification criterion |
-| --- | --- | --- | --- | --- |
-| FR-160 | The command center must have five views: portfolio, workflow of a project, inbox with review, traceability & evidence, cost. | G8 | C | All five views are reachable in the browser and show data of the truss calculator. |
-| FR-161 | Every representation must show real state: engineering status from project files and verification runs, operation from the operational state. | P9, P1 | C | Every displayed value can be traced back to a project file, a verification run, or an entry of the operational state. |
-| FR-162 | It must be possible to give approvals, rejections, and answers to questions in the command center. | G4, G8 | C | An invited person goes through J1 to J9 in the browser. |
-| FR-163 | It must be possible to manage several projects side by side, with separate tasks, costs, decisions, and artifacts. | G8, section 6 | C | Two projects appear separately in the portfolio. No artifact of one is visible in the other. |
+| ID | Requirement | Source | Stage | State | Verification criterion |
+| --- | --- | --- | --- | --- | --- |
+| FR-160 | The command center must have five views: portfolio, workflow of a project, inbox with review, traceability & evidence, cost. | G8 | C | active | Demonstration: All five views are reachable in the browser and show data of the truss calculator. |
+| FR-161 | Every representation must show real state: engineering status from project files and verification runs, operation from the operational state. | P9, P1 | C | active | Inspection: Every displayed value can be traced back to a project file, a verification run, or an entry of the operational state. |
+| FR-162 | It must be possible to give approvals, rejections, and answers to questions in the command center. | G4, G8 | C | active | Demonstration: An invited person goes through J1 to J9 in the browser. |
+| FR-163 | It must be possible to manage several projects side by side, with separate tasks, costs, decisions, and artifacts. | G8, section 6 | C | active | Test: Two projects appear separately in the portfolio. No artifact of one is visible in the other. |
 
 ## 10. Noted for After the MVP
 
@@ -108,3 +119,28 @@ These points are in the vision but explicitly not in the MVP. They receive an ID
 - Agent team graph and data flow view.
 - Several simultaneous runs.
 - Three process levels that adapt the effort to the project (P4).
+
+## Failure Cases of Stage A
+
+Every case ends in a safe stop: nothing counts as verified, nothing is merged, and the reason is visible (FR-146). The table states no requirements of its own; it shows where each case is covered.
+
+| Case | Covered by |
+| --- | --- |
+| The agent run is interrupted, or the cloud environment cannot be reached | FR-066 |
+| The end of an agent run cannot be confirmed | FR-066, FR-067, IR-006, IR-007 |
+| The verification run fails for a technical reason | FR-084 |
+| The verification fails | FR-083 |
+| The agent changes a protected acceptance test | SR-020 |
+| The agent changes what the verification run executes | FR-081, SR-021 |
+| An approval becomes invalid after it was given | FR-031 |
+| An approval of unverifiable origin appears | FR-023 |
+| A step is started twice, or the answer to a start request is lost | FR-067, IR-008 |
+| The target branch changes between approval and merge | FR-032 |
+
+## Open Points
+
+- **FR-032, merge mechanism.** The requirement protects the content that results from the merge. How this is achieved is to be defined in the architecture and recorded as a decision under `docs/03-architecture/adr/`.
+- **FR-143 and FR-144 are stage B.** Precondition for stage A: a hard cost limit is set by hand at the model provider before the first run, recorded under [04-engineering-process](../04-engineering-process/). When the two are worked out: one model call can exceed a limit, so the criterion of FR-144 needs a permitted overshoot; the provider's bill arrives with a delay, so the criterion of FR-143 needs a point in time and a tolerance.
+- **FR-023 and FR-081 depend on the security requirements.** How the origin of an approval is proven and how the definition of the verification run is protected is to be settled when [05-security.md](05-security.md) is reviewed, together with the overlap with SR-020 and SR-021.
+- **FR-082 and DR-020.** FR-082 states the behaviour. DR-020 is to state only the data and the derivation rule. To be checked when [03-data.md](03-data.md) is reviewed.
+- **FR-122 can give false certainty.** "Not affected" can only be stated for artifacts whose links are known. When stage B is worked out, the preview uses three states: affected, not affected, unknown. The vision uses the two-state wording in J9 and G5.
