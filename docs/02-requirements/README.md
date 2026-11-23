@@ -1,6 +1,6 @@
 # Requirements – Overview
 
-Status: Draft 4, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 6. Not yet approved.
+Status: Draft 6, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 6. Not yet approved.
 
 This folder contains the verifiable individual requirements for the factory. The vision describes what the factory should be and why. The requirements here state exactly what must be fulfilled. How the system is built to fulfil them is described under [03-architecture](../03-architecture/).
 
@@ -21,8 +21,8 @@ This folder contains the verifiable individual requirements for the factory. The
 
 ## Rules
 
-1. **Every requirement can be traced to the vision.** Its source names at least one goal (G), principle (P) or course constraint (C). Success criteria (S), non-goals (N) and journey steps (J) are added where they apply, but they do not replace that reference.
-2. **A requirement may be derived.** If it follows from an approved requirement, a recorded risk or an architecture decision rather than directly from the vision, its source names both: what it is derived from, and the G, P or C at the end of that chain. If no G, P or C can be named, either the requirement does not belong in the factory or the vision has a gap. In the second case the vision is extended first (vision, section 19).
+1. **Every requirement can be traced to the vision.** Its source names at least one goal (G), principle (P) or course constraint (C). A requirement that states what the factory must not be or do may name a non-goal (N) instead. Success criteria (S) and journey steps (J) are added where they apply, but they do not replace that reference.
+2. **A requirement may be derived.** If it follows from an approved requirement, a recorded risk or an architecture decision rather than directly from the vision, its source names both: what it is derived from, and the G, P, C or N at the end of that chain. If none can be named, either the requirement does not belong in the factory or the vision has a gap. In the second case the vision is extended first (vision, section 19).
 3. **Every requirement is verifiable.** The verification criterion names the method and the condition for passing.
 4. **Every requirement is stated exactly once.** If it touches several categories, it is placed in the most fitting one and the others refer to its ID.
 5. **A requirement says what must hold, not how it is built.** Exceptions are interface requirements (IR) and constraints (CR), where a named tool or interface is itself the requirement.
@@ -39,7 +39,7 @@ This folder contains the verifiable individual requirements for the factory. The
 | --- | --- |
 | ID | Category prefix and sequence number, for example `FR-020`. The numbers leave gaps for later additions. |
 | Requirement | One statement in one sentence. "Must" is binding. |
-| Source | At least one G, P or C of the vision. For a derived requirement additionally what it is derived from, for example `via FR-020` or `via ADR-003`. S, N and the journey step (J) where applicable. |
+| Source | At least one G, P or C of the vision, or an N for a requirement that states what the factory must not be or do. For a derived requirement additionally what it is derived from, for example `G3 via FR-081` or `via ADR-003`. S, the journey step (J) or a section of the vision where applicable. |
 | Stage | The earliest stage from which the requirement must be fulfilled, see below. |
 | State | `active` or `removed`. Whether a requirement is approved is not entered here, see rule 9. |
 | Verification criterion | Starts with the method, then the condition for passing. |
@@ -85,7 +85,7 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 
 ## Coverage
 
-[coverage.md](coverage.md) lists, for every goal, principle and course constraint of the vision, the requirements that refer to it. An identifier without a requirement is either covered by a requirement of a later stage or named there as a gap.
+[coverage.md](coverage.md) lists, for every goal, principle, course constraint and non-goal of the vision, the requirements that refer to it. An identifier without a requirement is either covered by a requirement of a later stage or named there as a gap.
 
 ## Use
 
@@ -97,8 +97,9 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 
 - **Vision, three places to align.** Next step: change them in the vision before it is set to version 1.0. The requirements of stage A are not approved before that.
   - Section 11, done-criterion 4: "passed test" becomes "passed verification record".
-  - Section 19: add that derived requirements also name what they are derived from, and that the chain ends at a G, P or C.
+  - Section 19: add that derived requirements also name what they are derived from, that the chain ends at a G, P, C or N, and that a non-goal is a valid source for a requirement that states what the factory must not be or do.
   - Header: changes to the vision are recorded in a change history of the vision, not under `adr/`.
+- **Binding statements of the vision without an identifier.** The fixed rules in section 3, the stop conditions in section 9 and "what the factory never does" in section 9 are cited by section. A section is a supplementary reference, not a source, and [coverage.md](coverage.md) cannot track it. Proposal: give these statements identifiers in the vision.
 - **Enforcement of rule 11 is not yet defined.** An instruction to an agent is not enforcement. Next step: describe the mechanism under [04-engineering-process](../04-engineering-process/) and try it out together with the first experiment of stage A.
 - **No risk register yet.** Until one exists, a requirement cannot be derived from a risk by reference. A possible place is a threat model under [03-architecture](../03-architecture/).
 - **Approver.** Who may approve is an open question of the vision (section 18). Until it is settled, the project owner is the only approver.
