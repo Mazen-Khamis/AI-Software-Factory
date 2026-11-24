@@ -38,4 +38,4 @@ DR-001 (everything of a project is kept in its repository), DR-024 and DR-026 (w
 
 ## Accepted by
 
-(open)
+Mazen Khamis, 24 Nov 2026

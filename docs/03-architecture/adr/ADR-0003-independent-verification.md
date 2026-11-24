@@ -42,4 +42,4 @@ FR-080 (verification in an independent environment), FR-081 (evidence bound to t
 
 ## Accepted by
 
-(open)
+Mazen Khamis, 24 Nov 2026

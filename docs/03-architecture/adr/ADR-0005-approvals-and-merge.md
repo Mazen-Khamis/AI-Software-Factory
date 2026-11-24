@@ -43,4 +43,4 @@ FR-022 (never merge without approval), FR-023 (an approval counts only from an a
 
 ## Accepted by
 
-(open)
+Mazen Khamis, 24 Nov 2026
