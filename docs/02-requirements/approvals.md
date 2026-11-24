@@ -8,3 +8,4 @@ An entry covers the requirements in its scope exactly as they stand in the named
 
 | No. | Date | Scope | Commit | Approver | Note |
 | 1 | 24 Nov 2026 | All active requirements of stage A in 01-functional.md to 06-constraints.md | b7701e8 | Mazen Khamis | First approval of stage A. Given by the project owner before the team was formed. |
+| 2 | 24 Nov 2026 | IR-040 and SR-008 after RC-001 and RC-002 | <hash> | Mazen Khamis | Re-approval after change. |

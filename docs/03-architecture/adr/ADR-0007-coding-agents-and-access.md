@@ -67,4 +67,4 @@ Change records in `docs/02-requirements/changes.md`, each approved by the owner:
 
 ## Accepted by
 
-Names, date: (open)
+Mazen Khamis, 24 Nov 2026
