@@ -33,7 +33,7 @@ The full vision is described in [docs/01-vision/vision.md](docs/01-vision/vision
 - Implementing the factory or any application code.
 - Committing to specific frameworks, models, or vendors.
 
-Detailed scope and non-goals are maintained in the [vision document](docs/01-vision/vision.md#scope-and-non-goals).
+Detailed scope and non-goals are maintained in the [vision document](docs/01-vision/vision.md#16-non-goals).
 
 ## Documentation Overview
 
