@@ -8,7 +8,7 @@ A record is entered only by the person who performed the verification. A coding 
 
 | ID | Requirement | Method | Commit | Result | Evidence | Depends on | Date | Person |
 | VR-001 | None; interim record of WP01, whose tests are all marked `support` | Test (interim record, development workflow, section 3, step 10) | 747cfb3 | Passed, 28 tests | [CI run 45505589791](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45505589791) | – | 24 Nov 2026 | Mazen Khamis |
-
+| VR-002 | FR-007, DR-005, DR-006 (named by the tests of WP02) | Test (interim record, development workflow, section 3, step 10) | 9629212 | Passed, 71 tests | [CI run 45506856138](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45506856138) | – | 25 Nov 2026 | Mazen Khamis |
 ## Carried Over
 
 A record from an earlier commit may be carried over to a release candidate if what it depends on has not changed since.
