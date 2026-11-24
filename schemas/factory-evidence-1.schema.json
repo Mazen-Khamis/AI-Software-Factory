@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-evidence-1.schema.json",
+  "title": "factory/evidence/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/evidence/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "const": "factory"
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^TASK-\\d{4}$"
+    },
+    "work_order": {
+      "type": "string",
+      "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "agent_run": {
+      "type": "string",
+      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "implementation_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "base_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "test_state": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "verification": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https://"
+            }
+          },
+          "required": [
+            "id",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "seeds": {
+          "oneOf": [
+            {
+              "const": "none"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "minItems": 1
+            }
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "definition",
+        "environment",
+        "seeds"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "enum": [
+        "passed",
+        "failed",
+        "not executable"
+      ]
+    },
+    "attestation": {
+      "type": "object",
+      "properties": {
+        "verified": {
+          "type": "boolean"
+        },
+        "signer_workflow": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "verified",
+        "signer_workflow",
+        "repository_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "task",
+    "work_order",
+    "agent_run",
+    "implementation_commit",
+    "base_commit",
+    "test_state",
+    "verification",
+    "result",
+    "attestation"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,24 @@
+schema: factory/run/1
+id: RUN-20261124T201503Z-3f9a0c
+created: "2026-11-24T20:21:40Z"
+by: factory
+work_order: WO-20261124T201503Z-3f9a0c
+started: "2026-11-24T20:15:10Z"
+ended: "2026-11-24T20:21:35Z"
+outcome: completed
+reason: {code: time_limit, text: x}
+provenance:
+  adapter: {name: claude-code, version: "1"}
+  agent: {name: Claude Code, version: "2.1.331"}
+  provider: anthropic
+  model_requested: claude-sonnet-5-5
+  model_reported: claude-sonnet-5-5
+  parameters: {max_turns: 30, allowed_tools: [Read, Edit, Write, Glob, Grep]}
+  usage:
+    tokens: {input: 8, output: 387, cache_read: 71932, cache_creation: 6534}
+    cost_usd: 0.0372
+    cost_is_estimate: true
+  session: e6688ffc-f78a-4180-aeca-3be4a07cfdfb
+  platform_run: {id: "45472727831", url: "https://github.com/Mazen-Khamis/factory-e1-sandbox/actions/runs/45472727831"}
+package: {sha256: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", files: [src/trusscalc/forces.py]}
+implementation_commit: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"

@@ -1,0 +1,6 @@
+schema: factory/requirement/1
+id: REQ-0001
+colour: blue
+statement: The calculator returns the axial force of every member of a statically determinate plane truss.
+acceptance_criteria:
+  - For the three-member example truss, the forces match the reference values within 1e-9.

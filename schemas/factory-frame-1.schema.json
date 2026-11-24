@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-frame-1.schema.json",
+  "title": "factory/frame/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/frame/1"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^[^@\\s]+@role-human$"
+    },
+    "approvers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[^@\\s]+@role-human$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "confidentiality": {
+      "enum": [
+        "open",
+        "restricted",
+        "local only"
+      ]
+    },
+    "agent": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "owner",
+    "approvers",
+    "confidentiality",
+    "agent"
+  ],
+  "additionalProperties": false
+}

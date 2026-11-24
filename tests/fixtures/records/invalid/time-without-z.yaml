@@ -1,0 +1,7 @@
+schema: factory/blocker/1
+id: BLK-20261124T204000Z-4a5b6c
+created: "2026-11-24T20:40:00"
+by: factory
+reason: {code: status_unknown, text: The status of the run could not be established.}
+affects: {task: TASK-0001, run: RUN-20261124T201503Z-3f9a0c}
+event: {kind: status_unknown, ref: RUN-20261124T201503Z-3f9a0c}

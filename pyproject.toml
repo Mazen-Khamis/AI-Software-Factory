@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "ai-software-factory"
 version = "0.0.0"
 requires-python = ">=3.12"
+dependencies = ["pyyaml>=6", "jsonschema>=4.20"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

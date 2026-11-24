@@ -1,0 +1,24 @@
+schema: factory/run/1
+id: RUN-20261124T201503Z-77aa00
+created: "2026-11-24T20:21:40Z"
+by: factory
+work_order: WO-20261124T201503Z-3f9a0c
+started: "2026-11-24T20:15:10Z"
+ended: "2026-11-24T20:21:35Z"
+outcome: completed
+reason: {code: none, text: ""}
+provenance:
+  adapter: {name: codex, version: "1"}
+  agent: {name: Codex, version: "0.172.0"}
+  provider: openai
+  model_requested: gpt-5.2-codex
+  model_reported: not reported
+  parameters: {sandbox: workspace-write}
+  usage:
+    tokens: {input: 102336, cached_input: 94464, output: 613}
+    cost_usd: not reported
+    cost_is_estimate: false
+  session: 01a20f1e-1554-7e33-9cc9-0a15a66cdef6
+  platform_run: not reported
+package: {sha256: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", files: [src/trusscalc/forces.py]}
+implementation_commit: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
