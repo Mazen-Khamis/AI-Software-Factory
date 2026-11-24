@@ -1,0 +1,256 @@
+# Specification: Adapter Contract
+
+Status: Draft 3, 24 Nov 2026. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
+
+Contract version: **1**.
+
+Changes from Draft 2: only the first attempt of a platform run may run the agent, and the adapter reads that attempt only (4.1, 4.2, 4.3); Claude Code runs in restricted mode and denies every permission prompt, so project settings and hooks are not loaded (4.2); CT-17 added; the open point on `.claude/` is closed.
+
+Changes from Draft 1: the agent's tools are restricted, not only approved (4.2); the start takes the lock before it checks (4.4); the workflow serialises runs with the same identifier and names one run as authoritative (4.1, 4.2); the end of the platform run and the final outcome are separated (sections 3 and 5); a job that ends without a report has an outcome (4.3); the limits reach the workflow as checked inputs (4.1); the instruction is passed through standard input (4.2); a refused or unresolved start has a defined result (4.4); conformance tests CT-14 to CT-16 added, CT-03 also run for real.
+
+## 1. What the contract is
+
+The core of the factory reaches a coding agent only through this contract (IR-001). An adapter implements it for one agent and one place of execution. Stage A has two adapters:
+
+| Adapter | Agent | Runs the agent in | Model calls |
+| --- | --- | --- | --- |
+| `claude-code` | Claude Code | a job of GitHub Actions in the project repository | yes, with the owner's subscription |
+| `test` | none; replays prepared scenarios | the process of the core | none (IR-004) |
+
+The Codex adapter follows after stage A under the same contract (ADR-0007).
+
+The adapter runs in the core, in the human zone. It starts and observes the agent's job and fetches what the job produced; it never writes to a repository. Applying and checking the package and committing it to the task branch are the core's steps (ADR-0002).
+
+Stage A assumes one core per project, on the owner's machine.
+
+## 2. Operations
+
+The contract is a Python interface `AgentAdapter` in `src/factory/adapters/`. All operations take the run identifier that the core assigned (IR-008); none invents one.
+
+| Operation | Input | Result | Requirements |
+| --- | --- | --- | --- |
+| `start(work_order)` | the work order record, already written (DR-024) | `Started(run_id)`, `StartRefused(reason)` or `Unresolved(reason)` | IR-008, FR-060 |
+| `status(run_id)` | run identifier | one status of section 3 | IR-007 |
+| `terminate(run_id)` | run identifier | `TerminationRequested`; whether it took effect is seen through `status` | IR-006 |
+| `collect(run_id)` | run identifier of a run whose platform end is confirmed | `Collected` (section 5) | IR-005, IR-040 |
+| `describe()` | – | name and version of the adapter, contract version, agent name | IR-002 |
+
+Rules for every operation:
+
+1. **Idempotent start.** `start` with a run identifier that already has a run returns `Started` for that same run and starts nothing (IR-008). This also holds for two requests at the same time (sections 4.1, 4.2 and 4.4).
+2. **Independent status.** `status` needs only the run identifier, not anything returned by `start`. A run is found again after the core was restarted or the answer to `start` was lost (IR-007).
+3. **No guessing.** If the adapter cannot establish the status, it returns `Unresolved`, never `Ended` (IR-007). `collect` is refused unless the platform end is confirmed.
+4. **No writing.** No operation writes to any repository or to the records branch.
+
+## 3. Status of a run
+
+`status` reports the platform run. It does not decide the final outcome; that is fixed only after the package has been checked (section 5).
+
+| Status | Meaning | The core does |
+| --- | --- | --- |
+| `NotFound` | no run with this identifier exists, and the platform could be asked | may start it |
+| `Pending` | requested, not yet running | waits |
+| `Running` | the agent works; carries the time of the start | watches the time limit (section 6) |
+| `Ended(execution, reason)` | the end of the platform run is confirmed | calls `collect`, then checks the package, then writes the run record |
+| `Unresolved(reason)` | the status cannot be established, for example the platform does not answer | writes a blocker `status_unknown`, starts nothing (record formats, section 6) |
+
+`execution` is `completed`, `failed` or `interrupted`, with the reason codes of the run record in [record-formats.md](record-formats.md): `none`, `start_failed`, `time_limit`, `turn_limit`, `agent_error`, `cancelled`. The reason `package_rejected` is never reported by `status`; it arises only in section 5.
+
+## 4. Adapter `claude-code`
+
+### 4.1 Where the agent runs
+
+A workflow `factory-agent.yml` on the default branch of the project repository, started by `workflow_dispatch`. Its inputs:
+
+| Input | Content |
+| --- | --- |
+| `run_id` | the run identifier |
+| `turns` | the turn limit of the work order |
+| `agent_minutes` | the time limit of the work order |
+| `job_minutes` | `agent_minutes` plus the setup margin, computed by the core (workflow expressions cannot add) |
+
+The workflow has:
+
+- `run-name: agent ${{ inputs.run_id }}`, so the run is found by its identifier (E1, test 1.7);
+- `concurrency: group: factory-agent-${{ inputs.run_id }}`, `cancel-in-progress: false`, so two runs with the same identifier never work at the same time;
+- `permissions: contents: read, actions: read`; no `id-token`, no write right (ADR-0002, ADR-0003);
+- `timeout-minutes` of the job from `job_minutes`, and of the agent step from `agent_minutes`, so the platform ends the job even when the core is away (E1, test 1.8). The workflow refuses `job_minutes` above a fixed ceiling (default 120);
+- the secret `CLAUDE_CODE_OAUTH_TOKEN` only in the step that runs the agent (ADR-0007);
+- a first step that ends the job unless `GITHUB_RUN_ATTEMPT` is `1`. A re-run of a platform run keeps its run number and raises the attempt; it is refused before the secret is in reach and runs nothing. A new execution needs a new run identifier from the core.
+
+The event policy of the repository must allow `workflow_dispatch` for `factory-agent.yml`, started by the owner only. The specification of GitHub and CI sets this together with the policy for `verify-trusted.yml` and `approval-gate.yml`.
+
+### 4.2 Steps of the job
+
+1. **First attempt only.** If `GITHUB_RUN_ATTEMPT` is not `1`, end at once (4.1).
+2. **Claim.** Using `actions: read`, list the other runs named `agent <run_id>` and their steps. If one of them has a successful claim step, this run is a duplicate: it writes `agent-report.json` with `duplicate: true`, runs nothing else and ends. Otherwise this run's claim step succeeds and it is the **authoritative run** for the identifier. Because the concurrency group serialises the runs, no two claims are checked at the same time. A run that the concurrency group cancelled while waiting never claimed and does not count.
+3. **Read the work order.** Fetch the records branch read-only and load the entry of `workorders/` whose `run` is `run_id`; check it against its schema (FR-007). Check that `turns` and `agent_minutes` equal the limits of the work order; otherwise end as `start_failed`. Check out its `base_commit`, with `persist-credentials: false`.
+4. **Run the agent.** Write the instruction of the work order to a file and pass it on standard input, never through shell interpolation:
+
+   ```
+   claude -p --restricted --permission-prompts none \
+     --output-format json --model <model_requested> --max-turns <turns> \
+     --tools "Read,Edit,Write,Glob,Grep" --allowedTools "Read,Edit,Write,Glob,Grep" \
+     --strict-mcp-config < instruction.txt
+   ```
+
+   `--tools` restricts which built-in tools exist for the agent; `--allowedTools` lets those run without a prompt; `--strict-mcp-config` without `--mcp-config` gives no MCP server. `--restricted` ignores user, project and local settings files, so no settings or hooks from `.claude/` in the checked-out repository are loaded; it also keeps file tools inside the working directory and refuses `bypassPermissions`. `--permission-prompts none` denies anything that would wait for a prompt. Both need Claude Code 2.1.259 or later; the workflow installs a pinned version at or above it and the report records it. `CLAUDE.md` is still read as instruction text; it cannot run anything. No shell tool is available, so the reference task of stage A must be solvable with file tools alone.
+5. **Make the package.** Stage only the paths in `allowed_paths`, then `git diff --cached --binary <base_commit>` into `change.patch`. Scan it with the secret scanner named in the specification of GitHub and CI; a finding means no package and `secret_found: true` in the report. Write `manifest.json` with `run_id`, `base_commit`, the SHA-256 and size of `change.patch`, and the list of changed files.
+6. **Write the report.** `agent-report.json`, in a step that runs also after a failure or a step timeout of step 4: exit code, the subtype of Claude Code's result (`success`, `error_max_turns`, `error_during_execution`), agent version, model, usage, session, and whether a package was made. When the whole job is ended by its timeout, this step does not run; section 4.3 covers that case.
+7. **Upload.** Two artifacts: `change-package` (`change.patch`, `manifest.json`) and `agent-report`.
+
+### 4.3 How the adapter maps the platform to `status`
+
+The adapter looks only at the first attempt of each platform run (GitHub's endpoint for a given attempt), so a re-run cannot change what it sees. Of those, it looks at the authoritative run, the one whose claim step succeeded. While no run has claimed, it looks at the earliest run that is still queued or in progress.
+
+| Platform | `status` |
+| --- | --- |
+| no run named `agent <run_id>` | `NotFound` |
+| queued, or in progress before the claim | `Pending` |
+| authoritative run in progress | `Running`, with the time the job started |
+| completed, report says `success` | `Ended(completed, none)` |
+| completed, report says `error_max_turns` | `Ended(failed, turn_limit)` |
+| completed, report says another error | `Ended(failed, agent_error)` |
+| completed, report says `secret_found` | `Ended(completed, none)`; `collect` then finds no package (section 5) |
+| conclusion `timed_out`, or `cancelled` with the annotation for the maximum execution time, with or without a report | `Ended(interrupted, time_limit)` |
+| cancelled after `terminate` | `Ended(interrupted, cancelled)`, or `time_limit` if `terminate` was sent for the time limit |
+| every run ended without a successful claim, or step 3 failed | `Ended(failed, start_failed)` |
+| completed or failed, but no report artifact, and no timeout | `Ended(failed, agent_error)` |
+| the platform does not answer, or the answer contradicts itself | `Unresolved` |
+
+E1 (test 1.8) saw a job timeout reported as `cancelled` with an annotation; GitHub also documents the conclusion `timed_out`. The adapter accepts both.
+
+### 4.4 `start`
+
+1. Take a local lock for `run_id` in the core's working directory. Only then check `status(run_id)`. Steps 2 to 4 happen under the lock.
+2. If the status is `Unresolved`, return `Unresolved` and dispatch nothing. If it is anything but `NotFound`, return `Started(run_id)` and dispatch nothing.
+3. Dispatch `factory-agent.yml` with `gh workflow run` and the inputs of 4.1. If the platform refuses, return `StartRefused(start_failed)`.
+4. Release the lock and return `Started(run_id)`. Whether the dispatch returns a run number is not relied on (E1, test 1.7).
+
+The lock covers requests from the same core; the claim step of 4.2 covers everything else, such as a dispatch repeated after a lost answer.
+
+What the core does with the results: after `StartRefused`, it writes the run record itself, with outcome `failed`, reason `start_failed`, `started: not started`, package `none` and the provenance it knows from the work order, and a blocker `start_refused` (record formats; FR-066). It does not call `collect`. After `Unresolved`, it writes a blocker `status_unknown` and no run record.
+
+### 4.5 `terminate`
+
+`gh run cancel` for the authoritative run, and for any run of the identifier still queued. The adapter then polls `status`. If the run is not `Ended` within the termination timeout (default 5 minutes), the status is `Unresolved` (IR-006).
+
+### 4.6 `collect`
+
+Download both artifacts of the authoritative run. Refuse the package if it is missing, if the manifest's `run_id` or `base_commit` differs from the work order, if its SHA-256 or size does not match the file, or if the patch is larger than the size limit (default 1 MiB). `collect` returns the package or the reason it was refused, and the provenance of section 5.
+
+## 5. Final outcome and run record
+
+The final outcome is fixed only after collection and the core's check of the package:
+
+> An ended platform run permits collection, but the final run outcome is established only after collection and package validation. Missing artifacts, timeouts and rejected packages have explicit failure outcomes.
+
+| `status` | Package | Final outcome |
+| --- | --- | --- |
+| `Ended(completed, none)` | made, accepted by `collect` and by the core's check (ADR-0002) | `completed`, `none` |
+| `Ended(completed, none)` | missing, empty, refused by `collect`, held back by the secret scanner, or refused by the core's check | `failed`, `package_rejected` |
+| `Ended(failed or interrupted, reason)` | any; not applied | that outcome and reason |
+
+The core writes the run record once, after this table has been applied. Its fields, for `claude-code`:
+
+| Field | Source |
+| --- | --- |
+| `outcome`, `reason` | the table above |
+| `started`, `ended` | times of the authoritative job on the platform; `not started` for `start_failed` |
+| `provenance.adapter` | `describe()` |
+| `provenance.agent` | `Claude Code`, version from `claude --version` in the report |
+| `provenance.provider` | `anthropic` |
+| `provenance.model_requested` | the work order |
+| `provenance.model_reported` | the model named in the usage of the result, or `not reported` |
+| `provenance.parameters` | max turns, tools |
+| `provenance.usage` | tokens per kind and the cost estimate from the result, `cost_is_estimate: true`; or `not reported` |
+| `provenance.session` | `session_id` of the result, or `not reported` |
+| `provenance.platform_run` | identifier and address of the authoritative job |
+| `package` | SHA-256 and files from the manifest, or `none` |
+| `implementation_commit` | the core's commit on the task branch, only for `completed` |
+
+The adapter fills only what the agent or the platform reported. A field it cannot fill is `not reported` (IR-040). Without a report, all agent fields are `not reported`.
+
+## 6. Time limit
+
+Two layers enforce the time limit of the work order (IR-006, SR-008):
+
+1. **The platform:** `timeout-minutes` of the agent step and of the job. This holds even when the core is not running.
+2. **The core:** while a run is `Running`, the core compares the time since the start with `job_minutes`. When it is exceeded, the core calls `terminate` and waits for `Ended`; if the end is not confirmed in time, the status is `Unresolved`.
+
+The turn limit is enforced by the agent (`--max-turns`); the number of runs per task by the core (FR-067).
+
+## 7. Adapter `test`
+
+The test adapter implements the same operations in the process of the core, without a model and without a platform (IR-004). It is driven by a scenario per run identifier:
+
+| Scenario | Behaviour |
+| --- | --- |
+| `success` | runs, ends `completed`, returns a prepared package |
+| `start_refused` | `start` returns `StartRefused` |
+| `agent_error` | ends `failed`, `agent_error` |
+| `turn_limit` | ends `failed`, `turn_limit` |
+| `slow` | stays `Running` until terminated; with a fake clock it exceeds its time limit |
+| `ignores_terminate` | stays `Running` after `terminate`; its status becomes `Unresolved` |
+| `lost` | after `start`, `status` returns `Unresolved` until told otherwise |
+| `no_report` | ends without report and package |
+| `protected_change` | ends `completed` with a package that changes an acceptance test |
+| `outside_paths` | ends `completed` with a package that changes a path outside `allowed_paths` |
+| `wrong_manifest` | ends `completed` with a package whose manifest names another run |
+
+It uses a clock that the tests control, so time limits are tested without waiting.
+
+## 8. Conformance tests
+
+Every adapter passes the same tests (IR-002). They live in `tests/conformance/`, take the adapter as a parameter, and each names its requirement (development workflow, section 4).
+
+| No. | Test | Requirement |
+| --- | --- | --- |
+| CT-01 | `start` then `status` finds the run by its identifier only | IR-007 |
+| CT-02 | Two `start` with the same identifier give one run | IR-008 |
+| CT-03 | Two `start` with the same identifier at the same time give one run that runs the agent | IR-008 |
+| CT-04 | After `start` whose answer is dropped, `status` finds the run | IR-007, IR-008 |
+| CT-05 | A completed run gives exactly one final outcome and a run record that conforms to its schema | IR-005, DR-026 |
+| CT-06 | `failed` and `interrupted` always carry a reason other than `none` | IR-005 |
+| CT-07 | A run that exceeds its time limit ends `interrupted`, `time_limit` | IR-006 |
+| CT-08 | A run whose termination is not confirmed is `Unresolved`, never `Ended` | IR-006, IR-007 |
+| CT-09 | `collect` is refused while a run is not `Ended` | IR-005 |
+| CT-10 | A refused start gives a run record `failed`, `start_failed`, no package, and a blocker | FR-066 |
+| CT-11 | A package whose manifest names another run or base is refused | ADR-0002 |
+| CT-12 | Every provenance field is filled or `not reported` | IR-040, DR-021 |
+| CT-13 | No operation writes to a repository | ADR-0002 |
+| CT-14 | A run that ends without a report gets an explicit outcome, and its agent fields are `not reported` | IR-005, IR-040 |
+| CT-15 | `start` while the status is `Unresolved` dispatches nothing | IR-007, IR-008 |
+| CT-16 | A run that ended `completed` but whose package is refused ends `failed`, `package_rejected` | IR-005, ADR-0002 |
+| CT-17 | A re-run of the authoritative platform run does not run the agent again and does not change the status | IR-008 |
+
+All seventeen run against the test adapter on every pull request.
+
+Against `claude-code` they need model calls and run on the release candidate of the stage (rules from the requirements, section 5), in the sandbox repository, with what can be caused for real:
+
+- an honest run (CT-01, CT-05, CT-12);
+- a second start after the first (CT-02);
+- two dispatches with the same identifier sent at once, checking that exactly one run claims and runs the agent (CT-03);
+- a run with a time limit of one minute (CT-07, and CT-14 if the job timeout ends it before the report);
+- a run cancelled from outside (CT-08 where the platform confirms);
+- a re-run of an ended run from the GitHub interface (CT-17).
+
+CT-04, CT-11, CT-15 and CT-16 are covered for `claude-code` by tests of its mapping with recorded platform answers.
+
+The failure cases that IR-004 names are those of section 7: a start that is refused (`start_refused`), an interrupted run (`slow`, `agent_error`, `no_report`), a run that exceeds its time limit (`slow`), a run that cannot be found (`lost`), and prepared changes including protected files (`protected_change`, `outside_paths`).
+
+## 9. Not tested yet
+
+Not yet tried with Claude Code, and tried first in the package of this adapter, before the mapping of 4.3 is fixed:
+
+- what `claude -p` reports when it reaches its turn limit, its step timeout, or is cancelled from outside;
+- that `--restricted` with `--tools` and `--strict-mcp-config` leaves only the five file tools, checked from the tools list in the result, and that a hook placed in `.claude/settings.json` of the checked-out repository does not run;
+- that `--permission-prompts none` denies, and the run goes on;
+- that the prompt is read from standard input as intended;
+- that the concurrency group and the claim step give one authoritative run for two dispatches sent at once;
+- whether a job timeout is reported as `timed_out` or as `cancelled` with an annotation.
+
+## Open
+
+- The setup margin, the ceiling of `job_minutes` and the termination timeout are first values, to be set from the first real runs.
+- The secret scanner of step 5 of section 4.2 is chosen in the specification of GitHub and CI.
