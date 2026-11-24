@@ -39,3 +39,7 @@ FR-061 (own branch per task), SR-001 (secrets are not written anywhere), SR-007 
 ## Accepted by
 
 Mazen Khamis, 24 Nov 2026
+
+## Changed by
+
+- [ADR-0007](ADR-0007-coding-agents-and-access.md), 24 Nov 2026: decision point 1, as far as the credential in the agent job is concerned.

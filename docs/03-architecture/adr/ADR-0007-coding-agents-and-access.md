@@ -1,6 +1,6 @@
 # ADR-0007: Claude Code and Codex Are the Coding Agents, with the Owner's Subscriptions
 
-Status: proposed, 24 Nov 2026. Decision D8 of the [system architecture](../system-architecture.md). Changes [ADR-0002](ADR-0002-agent-execution-and-change-package.md), decision point 1, as far as the credential is concerned. Follows the [architecture principles](../principles.md).
+Status: accepted, 24 Nov 2026. Decision D8 of the [system architecture](../system-architecture.md). Changes [ADR-0002](ADR-0002-agent-execution-and-change-package.md), decision point 1, as far as the credential is concerned. Follows the [architecture principles](../principles.md).
 
 ## Context
 
@@ -56,7 +56,7 @@ The decision conflicts with three approved requirements, changed by RC-001 and R
 
 The owner accepts that the access of his subscriptions is present in a job in which the coding agent runs code, and that such code can read it. The alternative that bounds this risk better is an API key with a spending limit for each provider; it stays available through the same adapters if this acceptance is withdrawn.
 
-Accepted by the owner: (name, date)
+Accepted by the owner: Mazen Khamis, 24 Nov 2026
 
 ## Open before acceptance
 
