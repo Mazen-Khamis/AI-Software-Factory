@@ -1,6 +1,6 @@
 # Process Rules Moved From the Requirements
 
-Status: Draft 1, 23 Nov 2026. To be merged into [factory-process.md](../90-archive/factory-process.md).
+Status: Draft 1, 23 Nov 2026. How the work is done is in [development-workflow.md](development-workflow.md).
 
 These rules were found while the requirements under [02-requirements](../02-requirements/) were reviewed. They are rules for the development of the factory, not properties of the system. Their former requirement IDs stay in the requirement files with the state "removed" and refer to this folder.
 
@@ -43,5 +43,5 @@ A licence check and generated format definitions under `schemas/` are named ther
 
 ## Open
 
-- How rule 4 is enforced.
+- How rule 4 is enforced: by the check `protected-files`, as a procedural control on this repository (development-workflow.md, sections 5 and 7).
 - Whether the rules 1 to 3 are checked by a person at the completion of a stage or by a tool.
