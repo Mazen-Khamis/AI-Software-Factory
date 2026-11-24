@@ -49,6 +49,7 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 | 04 | [Rules from Requirements](docs/04-engineering-process/rules-from-requirements.md) | Rules for the development of the factory that were found while the requirements were reviewed; they are not properties of the system. |
 | 04 | [Development Workflow](docs/04-engineering-process/development-workflow.md) | How the factory itself is developed: roles, work packages, pull requests, tests that name their requirement, CI. |
 | 05 | [Experiment E1](docs/05-evaluation/experiments/E1-agent-execution-and-trust.md) | Whether GitHub can enforce the security requirements of stage A, and where the coding agent runs. |
+| 06 | [Plan of Stage A](docs/06-backlog/stage-a-plan.md) | The work packages of the walking skeleton, with their requirements, tests and order. |
 
 ### Repository Layout
 

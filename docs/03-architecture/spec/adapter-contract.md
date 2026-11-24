@@ -226,7 +226,7 @@ Every adapter passes the same tests (IR-002). They live in `tests/conformance/`,
 
 All seventeen run against the test adapter on every pull request.
 
-Against `claude-code` they need model calls and run on the release candidate of the stage (rules from the requirements, section 5), in the sandbox repository, with what can be caused for real:
+Against `claude-code` they need model calls and run on the release candidate of the stage (rules from the requirements, section 5), in the integration repository `factory-stage-a-integration` (plan of stage A, decision 1), with what can be caused for real:
 
 - an honest run (CT-01, CT-05, CT-12);
 - a second start after the first (CT-02);
