@@ -53,7 +53,7 @@ Only requirements with the state "active" are counted. A requirement appears und
 | ID | Goal | A | B | C | D | later |
 | --- | --- | --- | --- | --- | --- | --- |
 | G1 | Traceability | FR-007, FR-061, FR-067, FR-120, DR-006, DR-024 | FR-005, FR-041, FR-100, FR-121 | QR-020 | – | – |
-| G2 | Reproducibility | IR-005, IR-043, DR-005, DR-021, DR-022, DR-024, DR-026, QR-001, QR-003 | – | – | – | – |
+| G2 | Reproducibility | IR-005, IR-040, IR-043, DR-005, DR-021, DR-022, DR-024, DR-026, QR-001, QR-003 | – | – | – | – |
 | G3 | Verified instead of claimed | FR-030, FR-032, FR-033, FR-062, FR-066, FR-080, FR-081, FR-082, FR-084, IR-042, DR-020, DR-022, SR-007, SR-020, SR-021, SR-024 | FR-005, FR-042, FR-063 | – | QR-061 | – |
 | G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-034, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
 | G5 | Change safety | – | FR-122, FR-123 | – | QR-060 | – |

@@ -12,7 +12,7 @@ Part 2 of experiment E1 ran both agents unattended in a job with read rights onl
 
 IR-001 to IR-008 (adapter interface), IR-003 (one adapter in stage A), DR-021 (provenance of a run), SR-001 (no secret in the repository, records, frontend or logs), SR-007 (no privileged access for code of the agent).
 
-The decision conflicts with three approved requirements, which must be changed first (see "Open before acceptance"): IR-040 (OpenRouter), SR-008 (a dedicated key with a spending limit), and, for stage B, FR-143 (cost per model call matched to the provider's bill).
+The decision conflicts with three approved requirements, changed by RC-001 and RC-002; FR-143 and FR-144 follow before stage B: IR-040 (OpenRouter), SR-008 (a dedicated key with a spending limit), and, for stage B, FR-143 (cost per model call matched to the provider's bill).
 
 ## Alternatives considered
 
@@ -62,8 +62,7 @@ Accepted by the owner: (name, date)
 
 Change records in `docs/02-requirements/changes.md`, each approved by the owner:
 
-- **IR-040:** replace "through OpenRouter as the first model provider" by: the agent uses the access configured by its user; provider, requested model, reported model and usage are recorded per run as reported, and an item that is not reported is recorded as such.
-- **SR-008:** replace "a dedicated key with a spending limit" by: a credential that is dedicated to the factory where the provider allows it and can be revoked; paid usage beyond a subscription is switched off; the factory limits time, turns and runs; misuse of a subscription credential that these do not bound is a risk accepted by the owner in a decision record.
+- IR-040 and SR-008 are changed by RC-001 and RC-002 in `docs/02-requirements/changes.md` (24 Nov 2026).
 - **FR-143 and FR-144** (stage B): to be changed before stage B starts, so that usage is logged in tokens and a budget may be set in tokens or runs.
 
 ## Accepted by
