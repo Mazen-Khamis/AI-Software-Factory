@@ -1,6 +1,6 @@
 # Experiment E1 – Where the Coding Agent Runs and What the Platform Can Enforce
 
-Status: plan, revised 23 Nov 2026 after the answer of the instructor. Not yet executed.
+Status: part 1 was executed on 23 Nov 2026; results in `E1-results-part-1.md`. Part 2 is run for each candidate when the coding agent is chosen in the architecture. Part 3 is not needed.
 
 ## Why
 

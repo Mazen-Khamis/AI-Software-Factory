@@ -1,6 +1,6 @@
 # Quality Requirements (QR)
 
-Status: Draft 5, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 6, 24 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 Stage A is worked out. The requirements of later stages have their stage and method assigned; their wording is worked out when their stage is next.
 
@@ -15,7 +15,7 @@ The success criteria of the vision are treated in two ways:
 | --- | --- | --- | --- | --- | --- |
 | QR-001 | For every state of a project for which evidence exists, build and verification must be repeatable from a fresh clone with one command and with the same verdict. | G2, S4 | A | active | Test: In a fresh clone of the walking skeleton, in the supported environment (IR-043), one command builds the project and runs the verification; every acceptance test gives the same verdict as in the evidence. It is not required that a model produces the same code again. The items the evidence must record for this are stated in DR-022. |
 | QR-002 | A finished project must be rebuildable and verifiable from a fresh clone with one command, with the same verification result. | G2, S4 | A | removed | Covered by QR-001. |
-| QR-003 | The run of the factory must be repeatable from a fresh clone and from the same initial state of the project, independently of the variability of the coding agent. | G2, section 11 | A | active | Test: With the test adapter and a fresh clone of the factory, the walking skeleton produces the expected decisions, records and verification results every time, following only the documented steps. Demonstration: With OpenCode, the walking skeleton is executed twice from a fresh clone. Each execution ends either with the merge or with a correctly recorded blocker, and its decisions and records can be traced. At least one execution ends with the merge and thereby shows the complete path with the real agent. What is tested is the factory, not whether the model writes the same code twice. |
+| QR-003 | The run of the factory must be repeatable from a fresh clone and from the same initial state of the project, independently of the variability of the coding agent. | G2, section 11 | A | active | Test: With the test adapter and a fresh clone of the factory, the walking skeleton produces the expected decisions, records and verification results every time, following only the documented steps. Demonstration: With the agent of IR-003, the walking skeleton is executed twice from a fresh clone. Each execution ends either with the merge or with a correctly recorded blocker, and its decisions and records can be traced. At least one execution ends with the merge and thereby shows the complete path with the real agent. What is tested is the factory, not whether the model writes the same code twice. |
 
 ## 2. Traceability and Usability
 

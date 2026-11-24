@@ -1,7 +1,7 @@
 # Vision – Agentic Software Factory
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Status: Draft 8, candidate for version 1.0, 23 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
+Status: Draft 9, candidate for version 1.0, 24 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
 
 My vision is to build a central, AI-supported development environment that works as an invisible engineering infrastructure in the background of my software projects and at the same time stays fully controllable and transparent through an interactive dashboard.
 
@@ -223,8 +223,8 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 | Project type | Engineering tool in Python with a command line; the reference project is a truss calculator |
 | Journey | J1 to J9 for a new project |
 | Roles | Analyst, Architect, Planner, Test Designer, Reviewer, Verifier and one Implementer |
-| Coding agent | OpenCode, started automatically in a cloud environment |
-| Agent interface | Standardised adapter interface with conformance tests; one adapter for OpenCode and a test adapter that passes the same tests |
+| Coding agent | One coding agent, started automatically in a cloud environment. Which one is decided in the architecture; OpenCode is the candidate of the course |
+| Agent interface | Standardised adapter interface with conformance tests; one adapter for the chosen agent and a test adapter that passes the same tests |
 | Verification | Independent in CI, against acceptance tests fixed beforehand, which the agent can read but not change |
 | Project files | In the repository of the project, with derived verification status |
 | Operational state | Persistent storage for runs in progress, sessions, notifications, accounts and cost |
@@ -236,7 +236,7 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 
 | Stage | Content | Deliberately still by hand or left out | Done when |
 | --- | --- | --- | --- |
-| A Walking skeleton | One requirement of the truss calculator goes once through the whole chain: frame, requirement, task and acceptance test, approval, work order, OpenCode in the cloud, independent verification, evidence, approval, merge. Operation through the command line. A test adapter without a model replays prepared behaviour. | I write requirement, plan and acceptance test myself. No roles except Implementer and Verifier. No dashboard, local only. | With the test adapter, the walking skeleton runs through completely from a fresh clone every time. With OpenCode it is executed twice from a fresh clone; at least one execution succeeds up to the merge, and an execution that does not succeed ends in a correctly recorded blocker. One command shows the chain from the requirement through the test to the evidence. |
+| A Walking skeleton | One requirement of the truss calculator goes once through the whole chain: frame, requirement, task and acceptance test, approval, work order, the coding agent in the cloud, independent verification, evidence, approval, merge. Operation through the command line. A test adapter without a model replays prepared behaviour. | I write requirement, plan and acceptance test myself. No roles except Implementer and Verifier. No dashboard, local only. | With the test adapter, the walking skeleton runs through completely from a fresh clone every time. With the chosen agent it is executed twice from a fresh clone; at least one execution succeeds up to the merge, and an execution that does not succeed ends in a correctly recorded blocker. One command shows the chain from the requirement through the test to the evidence. |
 | B Roles and approvals | Analyst, Architect, Planner, Test Designer and Reviewer; all three approvals; several tasks; change impact preview | No dashboard | J1 to J9 run for the truss calculator through the command line |
 | C Command center, hosted | The five views; operational state; sign-in for invited users | Everything listed under "Not in the MVP" | An invited person goes through J1 to J9 in the browser |
 | D Comparison | Exploratory first measurement on four changes with a hidden evaluation test set | General statements about other projects | Results for S1, S2, S5 and S7 exist |
@@ -340,7 +340,7 @@ Checked against the pages of the course on 23 Nov 2026, see `docs/00-research/co
 | ID | Constraint | Consequence |
 | --- | --- | --- |
 | C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; the evaluators of the course receive access. The protection of accounts and data is a requirement of this project's own. | Hosted operating mode |
-| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | OpenCode is the first supported agent; OpenRouter is the first model provider; the repository has a devcontainer – as a choice in line with the course |
+| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | The first supported agent is chosen in the architecture, with OpenCode as the candidate of the course; OpenRouter is the first model provider; the repository has a devcontainer – as a choice in line with the course |
 | C3 | Only synthetic or public data. No personal or confidential company data is sent to AI services. A key appears in no file, no prompt, no commit and no log; it is kept only as a secret of the platform that needs it. | Hosted operating mode only for open projects; records name persons by an identifier only |
 | C4 | Evaluation suite. Business case with value in ranges, total cost based on actual token usage, evaluation evidence, a governance and rollout plan, and a recommendation. | Comparison "agent alone" against "agent with factory"; cost log from actual usage |
 | C5 | A log of AI use with every submission: which tools were used and how the results were verified. | `docs/ai-use-log.md` |
@@ -352,7 +352,7 @@ Checked against the pages of the course on 23 Nov 2026, see `docs/00-research/co
 ## 18. Open Questions
 
 - Who in the team may approve.
-- Whether the platform can enforce the security requirements; see experiment E1.
+- Which coding agent is supported first; decided in the architecture, see experiment E1, part 2.
 - The licence of the factory (decided later).
 
 ## 19. Use of This Document

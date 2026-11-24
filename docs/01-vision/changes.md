@@ -2,6 +2,14 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Draft 9 – 24 Nov 2026
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 11, MVP and stage A | The coding agent of the MVP is no longer named. One agent is supported first; which one is an architecture decision. OpenCode is the candidate of the course. | The course prescribes no tool (answer of the instructor, 23 Nov 2026). Which agent is used is a "how" and does not belong in vision and requirements. |
+| 2 | Section 17, C2 | The consequence names the choice of the agent as an architecture decision. | As no. 1. |
+| 3 | Section 18 | The question whether the platform can enforce the security requirements is answered and removed. New: which coding agent is supported first. | Experiment E1, part 1, see `docs/05-evaluation/experiments/E1-results-part-1.md`. |
+
 ## Draft 8 – 23 Nov 2026
 
 | No. | Where | Change | Reason |

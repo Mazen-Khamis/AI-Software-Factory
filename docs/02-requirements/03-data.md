@@ -1,6 +1,6 @@
 # Data and Artifact Requirements (DR)
 
-Status: Draft 10, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
+Status: Draft 11, 24 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
 This file states which data exists, where it lives, and who owns it. The exact formats are defined by the specifications under `docs/03-architecture/spec/`.
 
@@ -73,7 +73,7 @@ The specifications under `docs/03-architecture/spec/` define these formats. They
 - **Operational state in stage A.** DR-040 stays in stage C, as in the vision. Whether stage A needs a small stored operational state, or derives the status of runs and tasks from the project repository and the adapter each time, is an architecture decision. Either way, a restart must cause neither a second run nor a lost blocker (DR-042).
 - **Evidence and the lifetime of CI runs (DR-025).** A CI service does not keep its runs for ever. How long GitHub keeps them has not been checked. The evidence record must therefore stand on its own once it is recorded.
 - **Protection of records.** If evidence stands on its own, a forged evidence record is the obvious attack, and its trustworthiness must remain checkable after the data of the CI service is gone. What must hold is stated in SR-024: a record counts only if integrity and origin can be verified on a basis of trust the agent cannot change. No technique is fixed here. Who writes the evidence record, the verification run or the factory, is an architecture decision with consequences for this protection.
-- **What the provenance can contain (DR-021).** Which items OpenCode and OpenRouter report, in particular the exact version of the model, and whether they report them per model call or only per run, has not been tried. Part of the first experiment of stage A.
+- **What the provenance can contain (DR-021).** Which items the chosen agent and OpenRouter report, in particular the exact version of the model, and whether they report them per model call or only per run, is tried in part 2 of experiment E1, when the coding agent is chosen. If an item cannot be obtained with any candidate, DR-021 is changed through a change record in `changes.md`.
 - **What a repetition needs (DR-022).** The dependencies named in the evidence must be obtainable again. What is pinned, and where it is kept, is defined in the specification.
 - **Identification of a state (DR-005).** Which artifacts belong to which state – for an approved requirement, for an approved task with its acceptance tests, for a change – is defined in the specification.
 - **Frame and profile of a project.** The frame with approvers and confidentiality level is needed in stage A (SR-005, SR-040) and is part of the record formats above. The project profile follows when stage B is worked out.

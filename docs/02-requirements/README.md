@@ -1,6 +1,6 @@
 # Requirements – Overview
 
-Status: Draft 11, 23 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 8. Not yet approved.
+Status: Draft 12, 24 Nov 2026. Derived from the [vision](../01-vision/vision.md), draft 9. Not yet approved.
 
 This folder contains the verifiable individual requirements for the factory. The vision describes what the factory should be and why. The requirements here state exactly what must be fulfilled. How the system is built to fulfil them is described under [03-architecture](../03-architecture/).
 
@@ -96,9 +96,9 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 ## Open Points
 
 - **Vision.** Draft 7 of the vision carries out the alignment with this folder; its change history lists every change. Three kinds of statements of the vision are still cited by section because they have no identifier: who decides what and the form of a decision brief (section 9), the inbox (section 9), and the scope and stages of the MVP (section 11). They are supplementary references.
-- **Before stage A is approved:** experiment E1 is executed and its results are worked in; the risk decision under `docs/03-architecture/adr/` is accepted; the vision is set to version 1.0.
+- **Before stage A is approved:** part 1 of experiment E1 is executed and its results are worked in (done on 23 Nov 2026); the risk decision under `docs/03-architecture/adr/` is accepted; the vision is set to version 1.0. Part 2 of the experiment belongs to the choice of the coding agent in the architecture and does not hold up the approval.
 - **Files of this folder that are still empty:** [approvals.md](approvals.md), [changes.md](changes.md) and [verification.md](verification.md) have their column headers and no entries.
-- **What the engineering process must take over** under [04-engineering-process](../04-engineering-process/): the enforcement of rule 11 (an instruction to an agent is not enforcement; to be tried together with experiment E1); the rule that a stage begins only when the previous one is complete (moved from CR-021); the change control for the scope of the MVP (moved from CR-022); the rule that every extension shows its benefit in a measurement (moved from QR-082); when the conformance tests against the OpenCode adapter run; the licence check and generated format definitions under `schemas/` that the structure plan of the repository mentions.
+- **What the engineering process must take over** under [04-engineering-process](../04-engineering-process/): the enforcement of rule 11 (an instruction to an agent is not enforcement; to be tried together with experiment E1); the rule that a stage begins only when the previous one is complete (moved from CR-021); the change control for the scope of the MVP (moved from CR-022); the rule that every extension shows its benefit in a measurement (moved from QR-082); when the conformance tests against the adapter of IR-003 run; the licence check and generated format definitions under `schemas/` that the structure plan of the repository mentions.
 - **Supported environment.** For the MVP, the devcontainer is the supported environment (IR-043). CI on three operating systems, which the structure plan mentions, is not required.
 - **Risks.** Threats are listed in the threat model of [05-security.md](05-security.md). A requirement that is derived from a threat names it there. An accepted risk is recorded as a decision under `docs/03-architecture/adr/`.
 - **Approvers.** The capstone is a team project (C7). Who in the team may approve is an open question of the vision (section 18). Until it is settled, the approvers are named in the frame of each project (SR-005).

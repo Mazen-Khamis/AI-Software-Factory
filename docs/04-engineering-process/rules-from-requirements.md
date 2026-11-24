@@ -34,7 +34,7 @@ From rule 11 of the overview of the requirements.
 
 ## 5. Tests
 
-- **Conformance tests against the OpenCode adapter** need model calls. They run on the release candidate of a stage, not on every commit.
+- **Conformance tests against the adapter of IR-003** need model calls. They run on the release candidate of a stage, not on every commit.
 - **The supported environment of the MVP is the devcontainer** (IR-043). CI on several operating systems is not required.
 
 ## 6. Practices Named in the Structure Plan of the Repository
