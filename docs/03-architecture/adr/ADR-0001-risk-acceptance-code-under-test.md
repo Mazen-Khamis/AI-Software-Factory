@@ -65,4 +65,6 @@ Made in place under section 3 of the [architecture principles](../principles.md)
 
 ## Accepted by
 
+Mazen Khamis, 24 Nov 2026
+
 Confirmed by the project owner that the clarifications do not change the decision: Mazen Khamis, 24 Nov 2026
