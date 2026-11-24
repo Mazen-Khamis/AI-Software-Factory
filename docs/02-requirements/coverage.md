@@ -4,7 +4,7 @@ Status: Draft 3, 23 Nov 2026. Approvals are recorded in [approvals.md](approvals
 
 This file shows which requirements refer to which identifier of the [vision](../01-vision/vision.md), and where something is missing. It is derived from the six requirement files and is written again whenever they change. It states no requirements of its own.
 
-Basis: vision version 1.0; [overview](README.md) draft 13; [01-functional.md](01-functional.md) draft 13; [02-interfaces.md](02-interfaces.md) draft 8; [03-data.md](03-data.md) draft 11; [04-quality.md](04-quality.md) draft 6; [05-security.md](05-security.md) draft 8; [06-constraints.md](06-constraints.md) draft 7.
+Basis: vision version 1.1; [overview](README.md) draft 14; [01-functional.md](01-functional.md) draft 13; [02-interfaces.md](02-interfaces.md) draft 9; [03-data.md](03-data.md) draft 12; [04-quality.md](04-quality.md) draft 6; [05-security.md](05-security.md) draft 9; [06-constraints.md](06-constraints.md) draft 7.
 
 Only requirements with the state "active" are counted. A requirement appears under every identifier its source names.
 

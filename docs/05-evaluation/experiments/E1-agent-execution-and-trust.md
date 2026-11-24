@@ -1,6 +1,6 @@
 # Experiment E1 – Where the Coding Agent Runs and What the Platform Can Enforce
 
-Status: part 1 was executed on 23 Nov 2026; results in `E1-results-part-1.md`. Part 2 is run for each candidate when the coding agent is chosen in the architecture. Part 3 is not needed.
+Status: part 1 was executed on 23 Nov 2026; results in `E1-results-part-1.md`. Part 2 was executed on 24 Nov 2026 for Claude Code and Codex; results in `E1-results-part-2.md`. Part 3 is not needed.
 
 ## Why
 

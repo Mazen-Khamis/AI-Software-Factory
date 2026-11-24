@@ -1,7 +1,7 @@
 # Vision – Agentic Software Factory
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Status: Version 1.0, 24 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
+Status: Version 1.1, 24 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
 
 My vision is to build a central, AI-supported development environment that works as an invisible engineering infrastructure in the background of my software projects and at the same time stays fully controllable and transparent through an interactive dashboard.
 
@@ -340,7 +340,7 @@ Checked against the pages of the course on 23 Nov 2026, see `docs/00-research/co
 | ID | Constraint | Consequence |
 | --- | --- | --- |
 | C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; the evaluators of the course receive access. The protection of accounts and data is a requirement of this project's own. | Hosted operating mode |
-| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | The first supported agent is chosen in the architecture, with OpenCode as the candidate of the course; OpenRouter is the first model provider; the repository has a devcontainer – as a choice in line with the course |
+| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | The first supported agent is chosen in the architecture, with OpenCode as the candidate of the course; the coding agents are Claude Code and Codex with the owner's subscriptions (ADR-0007); the repository has a devcontainer – as a choice in line with the course |
 | C3 | Only synthetic or public data. No personal or confidential company data is sent to AI services. A key appears in no file, no prompt, no commit and no log; it is kept only as a secret of the platform that needs it. | Hosted operating mode only for open projects; records name persons by an identifier only |
 | C4 | Evaluation suite. Business case with value in ranges, total cost based on actual token usage, evaluation evidence, a governance and rollout plan, and a recommendation. | Comparison "agent alone" against "agent with factory"; cost log from actual usage |
 | C5 | A log of AI use with every submission: which tools were used and how the results were verified. | `docs/ai-use-log.md` |

@@ -1,6 +1,6 @@
 # System Architecture – Stage A
 
-Status: Draft 9, 24 Nov 2026. Not yet accepted. Based on the [requirements](../02-requirements/README.md) of stage A as approved in [approvals.md](../02-requirements/approvals.md), entry 1, and on the [architecture principles](principles.md).
+Status: Draft 10, 24 Nov 2026. Not yet accepted. Based on the [requirements](../02-requirements/README.md) of stage A as approved in [approvals.md](../02-requirements/approvals.md), entry 1, and on the [architecture principles](principles.md).
 
 This file describes how the factory is built for stage A, the walking skeleton: one requirement of the reference project goes once through the whole chain. Later stages extend it; they are named at the end.
 
@@ -14,6 +14,7 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0004](adr/ADR-0004-evidence-by-attestation.md) | D3 |
 | [ADR-0005](adr/ADR-0005-approvals-and-merge.md) | D4, D4a, the place of the human zone and the two signing identities |
 | [ADR-0006](adr/ADR-0006-records-branch.md) | D5 |
+| [ADR-0007](adr/ADR-0007-coding-agents-and-access.md) | D8: Claude Code and Codex with the owner's subscriptions (proposed) |
 
 The other decisions are listed in section 7.
 
@@ -46,8 +47,8 @@ Following [principles.md](principles.md), the factory builds only the layer betw
 | Rulesets of GitHub | Protecting the history of the records branch | E1, tests 1.19 and 1.22 |
 | Required status checks of GitHub | Holding the merge to passed tests and a human approval | E1, tests 1.6, 1.21, 1.23 |
 | Actions event policies of GitHub | Allowing `pull_request_target` only for the two trusted workflows | E1, test 1.24, in part |
-| A coding agent with its own tooling | Implementing a task | To be chosen, see D8 |
-| OpenRouter | Model requests | IR-040; to be tried in part 2 of E1 |
+| A coding agent with its own tooling | Implementing a task | Claude Code, then Codex; E1, part 2; ADR-0007 |
+| The owner's subscriptions of Anthropic and OpenAI | Model requests of the agents | E1, part 2; ADR-0007 |
 | pytest | Executing acceptance tests | Established; low risk |
 
 | Built | Why it is not reused |
@@ -227,7 +228,7 @@ Each goes through the four steps of [principles.md](principles.md): identify, co
 | --- | --- | --- | --- |
 | D6 | What goes into the identifier of a state | The content of an explicit list of files per kind of state; a tree object of Git | Proposed: an explicit list of files. Small decision, recorded here. |
 | D7 | Whether stage A stores any operational state | None, status derived at every command; a small local store | Proposed: none. Small decision, recorded here. |
-| D8 | Which coding agent is supported first | In this order: the OpenHands Software Agent SDK, the OpenAI Codex SDK, and the Claude Agent SDK if neither of the first two is enough. OpenCode is not a candidate (decision of the owner, 24 Nov 2026). | Part 2 of E1 for each candidate in this order, then a decision record. A candidate must run unattended, take its key from the environment, hand over its changes as in D1a and report its usage. IR-040 requires OpenRouter. If the best candidate cannot use it, IR-040 is changed through a change record before the decision, not quietly bypassed. |
+| D8 | Which coding agent is supported first | Claude Code in stage A, Codex after stage A | Decided in ADR-0007 (proposed), on the basis of part 2 of E1 |
 
 ## 8. Technology
 
@@ -241,8 +242,8 @@ Each goes through the four steps of [principles.md](principles.md): identify, co
 | Signatures | `git` with SSH signing, `ssh-keygen` | Proposed: tested in E1 |
 | Verification of attestations | `gh attestation verify` | Proposed: tested in E1 |
 | Tests | pytest | Proposed: established |
-| Coding agent | Open, see D8 | – |
-| Model provider | OpenRouter | Given by IR-040 |
+| Coding agent | Claude Code in stage A, Codex after it | ADR-0007 |
+| Model provider | Anthropic and OpenAI through the owner's subscriptions | ADR-0007; IR-040 as changed by RC-001 |
 
 Libraries for the command line and for checking file formats are chosen when the specifications are written. They are established and of low risk, so their documentation suffices (principles.md, section 2).
 

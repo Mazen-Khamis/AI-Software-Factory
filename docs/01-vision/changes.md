@@ -2,6 +2,12 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Version 1.1 – 24 Nov 2026
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 17, C2 | OpenRouter is no longer the first model provider; the coding agents are Claude Code and Codex with the owner's subscriptions. | Decision of the owner, 24 Nov 2026; ADR-0007; RC-001. |
+
 ## Version 1.0 – 24 Nov 2026
 
 No change of content against draft 9. The owner declares this draft version 1.0.
