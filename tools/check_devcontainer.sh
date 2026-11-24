@@ -8,14 +8,38 @@ GH_MINIMUM="2.102.0"
 GITLEAKS_EXPECTED="8.30.1"
 
 problems=()
+warnings=()
 
 if [ -n "${SSH_AUTH_SOCK:-}" ] && [ -S "${SSH_AUTH_SOCK}" ]; then
   problems+=("SSH_AUTH_SOCK points to an existing socket (${SSH_AUTH_SOCK}): an SSH agent is forwarded into this environment.")
 fi
 
+# An agent can also be reachable through a socket that SSH_AUTH_SOCK does not
+# name, for example the one VS Code forwards. ssh-add -l exits with 0 or 1 if
+# an agent answers and with 2 if none does.
+for socket in /tmp/vscode-ssh-auth-*.sock /tmp/ssh-*/agent.*; do
+  [ -S "${socket}" ] || continue
+  if ! command -v ssh-add >/dev/null 2>&1; then
+    problems+=("The socket ${socket} exists, and ssh-add is missing, so it cannot be checked whether an SSH agent answers on it.")
+    continue
+  fi
+  SSH_AUTH_SOCK="${socket}" ssh-add -l >/dev/null 2>&1
+  status=$?
+  if [ "${status}" -eq 0 ] || [ "${status}" -eq 1 ]; then
+    problems+=("An SSH agent answers on the socket ${socket}.")
+  fi
+done
+
 helpers="$(git config --get-all credential.helper 2>/dev/null || true)"
 if [ -n "${helpers}" ]; then
-  problems+=("A Git credential helper is configured: $(printf '%s' "${helpers}" | tr '\n' ' ')")
+  message="A Git credential helper is configured: $(printf '%s' "${helpers}" | tr '\n' ' ')"
+  if [ "${CODESPACES:-}" = "true" ]; then
+    # Decision of the owner: GitHub Codespaces configures its own helper, with
+    # a token limited to this repository.
+    warnings+=("${message} (accepted in a codespace)")
+  else
+    problems+=("${message}")
+  fi
 fi
 
 gh_version=""
@@ -37,6 +61,10 @@ if [ -z "${gitleaks_version}" ]; then
 elif [ "${gitleaks_version}" != "${GITLEAKS_EXPECTED}" ]; then
   problems+=("Gitleaks is ${gitleaks_version}; exactly ${GITLEAKS_EXPECTED} is required.")
 fi
+
+for warning in ${warnings[@]+"${warnings[@]}"}; do
+  echo "check_devcontainer: warning: ${warning}" >&2
+done
 
 if [ "${#problems[@]}" -gt 0 ]; then
   echo "check_devcontainer: the environment does not meet the development workflow:" >&2
