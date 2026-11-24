@@ -13,14 +13,21 @@
   // owner's machine; devcontainer.json cannot do it. tools/check_devcontainer.sh
   // checks both.
   //
-  // PATH: the Dockerfile puts the virtual environment /opt/venv first, but the
-  // login shell of the image puts its own Python in front again. Setting PATH
-  // here keeps /opt/venv/bin first for the commands below, for terminals and
-  // for CI.
+  // Virtual environment: the project is installed into /home/vscode/.venv, so
+  // that pip does not install into the user site, which a process with another
+  // HOME (for example a pytest subprocess of the tests) does not see. It is
+  // made by postCreateCommand, when the container is created, and not in the
+  // Dockerfile: the UID of the user can change after the build (in CI it is
+  // set to the UID of the runner), and the user could then no longer write to
+  // an environment made at build time.
+  //
+  // PATH: the login shell of the image puts its own Python first. Setting PATH
+  // here keeps the virtual environment first for postStartCommand, for
+  // terminals and for CI.
   "remoteEnv": {
     "SSH_AUTH_SOCK": "",
-    "PATH": "/opt/venv/bin:${containerEnv:PATH}"
+    "PATH": "/home/vscode/.venv/bin:${containerEnv:PATH}"
   },
-  "postCreateCommand": "python -m pip install -e \".[dev]\"",
+  "postCreateCommand": "/usr/local/bin/python -m venv /home/vscode/.venv && /home/vscode/.venv/bin/python -m pip install -e \".[dev]\"",
   "postStartCommand": "bash tools/check_devcontainer.sh"
 }

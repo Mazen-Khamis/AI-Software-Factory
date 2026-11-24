@@ -37,12 +37,3 @@ RUN set -eu; \
     install -m 0755 "$tmp/gitleaks" /usr/local/bin/gitleaks; \
     rm -rf "$tmp"; \
     git --version; gh --version; gitleaks version
-
-# A virtual environment of the project, made with the Python 3.12 of the image
-# and owned by the user of the container. Without it, pip installs into the
-# user site under the home directory, which a process with another HOME (for
-# example a pytest subprocess of the tests) does not see.
-RUN /usr/local/bin/python -m venv /opt/venv \
-    && chown -R vscode:vscode /opt/venv
-ENV VIRTUAL_ENV=/opt/venv
-ENV PATH=/opt/venv/bin:$PATH
