@@ -263,4 +263,4 @@ The interfaces of stage A are chosen so that these can be added without replacin
 ## 10. Next Documents
 
 1. Part 2 of E1 and the decision record for D8.
-2. The five specifications under `spec/` that the requirements name: record formats (written), adapter contract, command line, GitHub and CI, model provider.
+2. The five specifications under `spec/` that the requirements name: record formats (written), adapter contract (written), command line, GitHub and CI, model provider.

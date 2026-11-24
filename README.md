@@ -44,7 +44,7 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 | 02 | [Requirements](docs/02-requirements/README.md) | Verifiable requirements derived from the vision, split by category. |
 | 03 | [Architecture Principles](docs/03-architecture/principles.md) | Reuse what works, build only what creates value, validate what is uncertain; every architecture decision refers to these principles. |
 | 03 | [System Architecture](docs/03-architecture/system-architecture.md) | System boundaries, components, interfaces, information flows, and the minimal architecture for the first walking skeleton. |
-| 03 | [Specifications](docs/03-architecture/spec/) | Contracts and formats that the requirements ask for; first: the record formats. |
+| 03 | [Specifications](docs/03-architecture/spec/) | Contracts and formats that the requirements ask for; written so far: the record formats and the adapter contract. |
 | 03 | [Decision Records](docs/03-architecture/adr/) | Full decision records (ADR) for decisions that would be expensive or hard to reverse later. |
 | 04 | [Rules from Requirements](docs/04-engineering-process/rules-from-requirements.md) | Rules for the development of the factory that were found while the requirements were reviewed; they are not properties of the system. |
 | 04 | [Development Workflow](docs/04-engineering-process/development-workflow.md) | How the factory itself is developed: roles, work packages, pull requests, tests that name their requirement, CI. |
