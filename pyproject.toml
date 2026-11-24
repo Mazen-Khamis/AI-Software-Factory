@@ -7,5 +7,16 @@ name = "ai-software-factory"
 version = "0.0.0"
 requires-python = ">=3.12"
 
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "req(*ids): verifies the named requirements",
+    "support: verifies no requirement by itself",
+]
