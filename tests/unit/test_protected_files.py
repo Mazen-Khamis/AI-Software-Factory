@@ -147,6 +147,44 @@ def test_removed_line_in_section_accepted_by_fails(repo, base):
     assert f"{ADR}:15 (before the change):" in result.stdout
 
 
+NEW_ADR = "docs/03-architecture/adr/ADR-0100-new.md"
+NEW_ADR_TEXT = """\
+# ADR-0100: New
+
+Status: proposed, 2 Jan 2026.
+
+## Decision
+
+Something new is decided.
+
+## Accepted by
+
+Open
+"""
+
+
+def test_new_record_with_open_in_section_accepted_by_passes(repo, base):
+    head = repo.commit({NEW_ADR: NEW_ADR_TEXT})
+    result = repo.check(base, head)
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize("line", ["A. Person", "2 Jan 2026", "Open: A. Person, 2 Jan 2026"])
+def test_new_record_with_name_or_date_in_section_accepted_by_fails(repo, base, line):
+    head = repo.commit({NEW_ADR: NEW_ADR_TEXT.replace("\nOpen\n", f"\n{line}\n")})
+    result = repo.check(base, head)
+    assert result.returncode == 1
+    assert f"{NEW_ADR}:11:" in result.stdout
+
+
+def test_replacing_open_by_a_name_fails(repo, base):
+    start = repo.commit({NEW_ADR: NEW_ADR_TEXT})
+    head = repo.commit({NEW_ADR: NEW_ADR_TEXT.replace("\nOpen\n", "\nA. Person, 3 Jan 2026\n")})
+    result = repo.check(start, head)
+    assert result.returncode == 1
+    assert f"{NEW_ADR}:11:" in result.stdout
+
+
 def test_changed_line_in_another_section_passes(repo, base):
     head = repo.commit({ADR: ADR_PROPOSED.replace("The example is decided.", "The example is decided otherwise.")
                         .replace("Reviewed after stage A.", "Reviewed after stage B.")})

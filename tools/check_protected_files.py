@@ -8,9 +8,10 @@ the diff of a pull request, and
 - fails if it changes `docs/02-requirements/approvals.md` or
   `docs/02-requirements/verification.md`;
 - fails if, in a file under `docs/03-architecture/adr/`, it adds a line that
-  starts with "Status: accepted", adds or changes a line in a section
-  "## Accepted by", or adds a line that starts with "Accepted by" or
-  "Risk accepted";
+  starts with "Status: accepted", adds, changes or removes a line in a section
+  "## Accepted by" (an added line that is exactly "Open" is allowed, so that a
+  new decision record can come through a pull request), or adds a line that
+  starts with "Accepted by" or "Risk accepted";
 - writes a warning annotation, without failing, if it changes anything under
   `.github/workflows/`.
 
@@ -32,6 +33,9 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 HEADING = re.compile(r"^#{1,6}\s")
 ACCEPTED_BY_SECTION = re.compile(r"^##\s+Accepted by\s*$", re.IGNORECASE)
 STATUS_ACCEPTED = re.compile(r"^Status:\s*accepted", re.IGNORECASE)
+# The only text a pull request may add in a section "## Accepted by": the
+# placeholder of a decision record that is not yet accepted.
+OPEN_PLACEHOLDER = "Open"
 ACCEPTANCE_LINE = re.compile(r"^(Accepted by|Risk accepted)", re.IGNORECASE)
 
 
@@ -123,7 +127,7 @@ def check(base, head):
                     findings.append(f"{path}:{number}: adds a status line \"accepted\": {stripped}")
                 elif ACCEPTANCE_LINE.match(stripped):
                     findings.append(f"{path}:{number}: adds an acceptance line: {stripped}")
-                elif number in section_new and stripped:
+                elif number in section_new and stripped and stripped != OPEN_PLACEHOLDER:
                     findings.append(f"{path}:{number}: adds or changes a line in the section \"Accepted by\": {stripped}")
             for number, text in removed:
                 if number in section_old and text.strip():
