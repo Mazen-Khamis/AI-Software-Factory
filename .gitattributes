@@ -1,0 +1,4 @@
+# Files that run inside the Linux container keep LF line endings on every
+# machine; with CRLF the shell script and the Dockerfile would not work.
+*.sh text eol=lf
+Dockerfile text eol=lf

@@ -1,0 +1,33 @@
+{
+  "name": "ai-software-factory",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  // No mounts: the container gets no SSH keys and no credentials of the host
+  // (development workflow, section 1).
+  //
+  // VS Code forwards a running SSH agent of the host into the container and
+  // offers no setting to switch this off. Blanking the variable takes the
+  // forwarded agent away from the terminals and processes that VS Code starts.
+  // The Git credential helper is switched off by a VS Code user setting on the
+  // owner's machine; devcontainer.json cannot do it. tools/check_devcontainer.sh
+  // checks both.
+  //
+  // Virtual environment: the project is installed into /home/vscode/.venv, so
+  // that pip does not install into the user site, which a process with another
+  // HOME (for example a pytest subprocess of the tests) does not see. It is
+  // made by postCreateCommand, when the container is created, and not in the
+  // Dockerfile: the UID of the user can change after the build (in CI it is
+  // set to the UID of the runner), and the user could then no longer write to
+  // an environment made at build time.
+  //
+  // PATH: the login shell of the image puts its own Python first. Setting PATH
+  // here keeps the virtual environment first for postStartCommand, for
+  // terminals and for CI.
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": "",
+    "PATH": "/home/vscode/.venv/bin:${containerEnv:PATH}"
+  },
+  "postCreateCommand": "/usr/local/bin/python -m venv /home/vscode/.venv && /home/vscode/.venv/bin/python -m pip install -e \".[dev]\"",
+  "postStartCommand": "bash tools/check_devcontainer.sh"
+}

@@ -62,12 +62,16 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 │   ├── 01-vision/
 │   ├── 02-requirements/
 │   ├── 03-architecture/
-│   │   └── adr/
+│   │   ├── adr/
+│   │   └── spec/
 │   ├── 04-engineering-process/
-│   └── 05-evaluation/
-├── src/        (empty – reserved for future implementation)
-├── tests/      (empty – reserved for future tests)
-└── .github/    (empty – reserved for future repository automation)
+│   ├── 05-evaluation/
+│   └── 06-backlog/
+├── .devcontainer/   (development environment: Python 3.12, Git, GitHub CLI, Gitleaks)
+├── src/             (the Python package `factory`)
+├── tests/           (pytest tests; every test names its requirement)
+├── tools/           (checks of the environment and of protected files)
+└── .github/         (CI workflow `tests` with the jobs `tests` and `protected-files`)
 ```
 
 ### Documentation Conventions
