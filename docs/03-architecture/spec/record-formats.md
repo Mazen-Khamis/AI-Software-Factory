@@ -1,6 +1,6 @@
 # Specification: Record Formats
 
-Status: Draft 3, 24 Nov 2026. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
+Status: Draft 4, 24 Nov 2026. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
 
 ## 1. General rules
 
@@ -193,7 +193,7 @@ A run record exists only when the end of the run is confirmed. The life of a run
 | File | Content |
 | --- | --- |
 | `evidence.yaml` | the fields below |
-| `result.json` | the result file of the verification run, unchanged |
+| `result.json` | the result file of the verification run, unchanged; schema `factory/result/1`, defined in [github-and-ci.md](github-and-ci.md), section 4.3 |
 | `bundle.jsonl` | the bundle of the attestation |
 | `trusted_root.jsonl` | the trusted root, taken by the core from GitHub |
 
@@ -216,9 +216,9 @@ attestation: {verified: true, signer_workflow: "…", repository_id: "…"}
 **Blocker** (`blockers/BLK-….yaml`) (DR-027)
 
 ```yaml
-reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing. Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
+reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved. Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
 affects: {task: TASK-0001, run: RUN-…}   # run may be "none"
-event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing
+event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved
 ```
 
 **Decision that closes a blocker** (`decisions/DEC-….yaml`) (FR-066, DR-027)
@@ -231,7 +231,7 @@ reason: Limit raised in TASK-0001; start once more.
 
 ## 7. Not defined here
 
-How the core writes a record and checks its signature, how `approval-gate` checks the rule for a merge, and how a new project is set up once, before its gates are on (frame, list of signers, records branch, rules), are in the specification of GitHub and CI. Commands that create these files are in the specification of the command line. The JSON Schemas themselves are written when the formats are built.
+How `approval-gate` checks the rule for a merge, and how a new project is set up once, before its gates are on (frame, list of signers, records branch, rules), are in [github-and-ci.md](github-and-ci.md). How records are signed and checked is decided in ADR-0005 and ADR-0006. The blocker `base_moved` is written when the default branch has moved since the work order ([github-and-ci.md](github-and-ci.md), sections 3 and 9). Commands that create these files are in the specification of the command line. The JSON Schemas themselves are written when the formats are built.
 
 ## 8. Open
 
