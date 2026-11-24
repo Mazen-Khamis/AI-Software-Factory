@@ -1,0 +1,7 @@
+schema: factory/blocker/1
+id: BLK-20261125T000500Z-7d8e9f
+created: "2026-11-25T00:05:00Z"
+by: factory
+reason: {code: base_moved, text: The default branch moved since the work order was written.}
+affects: {task: TASK-0001, run: RUN-20261124T201503Z-3f9a0c}
+event: {kind: base_moved, ref: RUN-20261124T201503Z-3f9a0c}

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-task-1.schema.json",
+  "title": "factory/task/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/task/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^TASK-\\d{4}$"
+    },
+    "requirement": {
+      "type": "string",
+      "pattern": "^REQ-\\d{4}$"
+    },
+    "acceptance_tests": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\s].*$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "test_support": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\s].*$"
+      },
+      "uniqueItems": true
+    },
+    "allowed_paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\s].*$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "time_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "time_minutes",
+        "turns",
+        "runs"
+      ],
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "requirement",
+    "acceptance_tests",
+    "test_support",
+    "allowed_paths",
+    "instruction",
+    "limits",
+    "model"
+  ],
+  "additionalProperties": false
+}

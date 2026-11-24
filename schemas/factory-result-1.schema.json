@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-result-1.schema.json",
+  "title": "factory/result/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/result/1"
+    },
+    "repository_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "attempt"
+      ],
+      "additionalProperties": false
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^TASK-\\d{4}$"
+    },
+    "run_ref": {
+      "type": "string",
+      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "pull_request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "implementation_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "definition_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "test_state": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "result": {
+      "enum": [
+        "passed",
+        "failed",
+        "not executable"
+      ]
+    },
+    "environment": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "total",
+        "failed",
+        "errors",
+        "skipped"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "repository_id",
+    "run",
+    "task",
+    "run_ref",
+    "pull_request",
+    "implementation_commit",
+    "definition_commit",
+    "test_state",
+    "result",
+    "environment",
+    "tests"
+  ],
+  "additionalProperties": false
+}

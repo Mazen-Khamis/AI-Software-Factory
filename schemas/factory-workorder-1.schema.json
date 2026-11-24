@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-workorder-1.schema.json",
+  "title": "factory/workorder/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/workorder/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "const": "factory"
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^TASK-\\d{4}$"
+    },
+    "base_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "starts_from": {
+      "type": "object",
+      "properties": {
+        "approval": {
+          "type": "string",
+          "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "states": {
+          "type": "object",
+          "properties": {
+            "frame": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "requirement": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "task": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "tests": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "frame",
+            "requirement",
+            "task",
+            "tests"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "approval",
+        "states"
+      ],
+      "additionalProperties": false
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allowed_paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\s].*$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "time_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "time_minutes",
+        "turns"
+      ],
+      "additionalProperties": false
+    },
+    "adapter": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_requested": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "run",
+    "task",
+    "base_commit",
+    "starts_from",
+    "instruction",
+    "allowed_paths",
+    "limits",
+    "adapter",
+    "model_requested"
+  ],
+  "additionalProperties": false
+}

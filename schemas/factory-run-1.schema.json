@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-run-1.schema.json",
+  "title": "factory/run/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/run/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "const": "factory"
+    },
+    "work_order": {
+      "type": "string",
+      "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "started": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        {
+          "const": "not started"
+        }
+      ]
+    },
+    "ended": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "failed",
+        "interrupted"
+      ]
+    },
+    "reason": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "none",
+            "start_failed",
+            "time_limit",
+            "turn_limit",
+            "agent_error",
+            "package_rejected",
+            "cancelled"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "adapter": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "agent": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_requested": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_reported": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parameters": {
+          "type": "object"
+        },
+        "usage": {
+          "oneOf": [
+            {
+              "const": "not reported"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tokens": {
+                  "oneOf": [
+                    {
+                      "const": "not reported"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  ]
+                },
+                "cost_usd": {
+                  "oneOf": [
+                    {
+                      "const": "not reported"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  ]
+                },
+                "cost_is_estimate": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "tokens",
+                "cost_usd",
+                "cost_is_estimate"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "session": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform_run": {
+          "oneOf": [
+            {
+              "const": "not reported"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "url": {
+                  "type": "string",
+                  "pattern": "^https://"
+                }
+              },
+              "required": [
+                "id",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "adapter",
+        "agent",
+        "provider",
+        "model_requested",
+        "model_reported",
+        "parameters",
+        "usage",
+        "session",
+        "platform_run"
+      ],
+      "additionalProperties": false
+    },
+    "package": {
+      "oneOf": [
+        {
+          "const": "none"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\s].*$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "sha256",
+            "files"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "implementation_commit": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        {
+          "const": "none"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "work_order",
+    "started",
+    "ended",
+    "outcome",
+    "reason",
+    "provenance",
+    "package",
+    "implementation_commit"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "properties": {
+              "code": {
+                "const": "none"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "failed",
+              "interrupted"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "properties": {
+              "code": {
+                "not": {
+                  "const": "none"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "properties": {
+              "code": {
+                "const": "start_failed"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "started": {
+            "const": "not started"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "started": {
+            "const": "not started"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "properties": {
+              "code": {
+                "const": "start_failed"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+"""Generate the JSON Schemas under schemas/ from the record formats.
+
+Specification: docs/03-architecture/spec/record-formats.md.
+Run: python tools/make_schemas.py schemas
+The generated files are committed; edit this script, not the files.
+"""
+import json, os, sys
+out = sys.argv[1]
+T = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$"
+C = r"^[0-9a-f]{40}$"
+S = r"^sha256:[0-9a-f]{64}$"
+HUMAN = r"^[^@\s]+@role-human$"
+PATH = r"^(?!/)(?!.*(^|/)\.\.(/|$))[^\s].*$"
+NR = {"const": "not reported"}
+def rid(kind): return {"type": "string", "pattern": rf"^{kind}-\d{{8}}T\d{{6}}Z-[0-9a-f]{{6}}$"}
+def s(p): return {"type": "string", "pattern": p}
+txt = {"type": "string", "minLength": 1}
+def obj(props, req=None, extra=False):
+    return {"type": "object", "properties": props, "required": req if req is not None else list(props), "additionalProperties": extra}
+paths = {"type": "array", "items": s(PATH), "minItems": 1, "uniqueItems": True}
+def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
+    p = {"schema": {"const": f"factory/{kind}/1"}}
+    if record:
+        p.update({"id": rid({"approval":"APR","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC"}[kind]),
+                  "created": s(T), "by": by})
+    p.update(props)
+    r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
+    d = {"$schema": "https://json-schema.org/draft/2020-12/schema",
+         "$id": f"factory-{kind}-1.schema.json", "title": f"factory/{kind}/1",
+         **obj(p, r)}
+    if extra_rules: d["allOf"] = extra_rules
+    with open(os.path.join(out, f"factory-{kind}-1.schema.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(d, f, indent=2, ensure_ascii=False); f.write("\n")
+
+human = s(HUMAN); factory = {"const": "factory"}
+project = s(r"^[a-z0-9][a-z0-9-]*$")
+schema("frame", {"project": project, "owner": human,
+        "approvers": {"type": "array", "items": human, "minItems": 1, "uniqueItems": True},
+        "confidentiality": {"enum": ["open", "restricted", "local only"]},
+        "agent": s(r"^[a-z0-9][a-z0-9-]*$")}, record=False)
+schema("requirement", {"id": s(r"^REQ-\d{4}$"), "statement": txt,
+        "acceptance_criteria": {"type": "array", "items": txt, "minItems": 1}}, record=False)
+schema("task", {"id": s(r"^TASK-\d{4}$"), "requirement": s(r"^REQ-\d{4}$"),
+        "acceptance_tests": paths,
+        "test_support": {"type": "array", "items": s(PATH), "uniqueItems": True},
+        "allowed_paths": paths, "instruction": txt,
+        "limits": obj({k: {"type": "integer", "minimum": 1} for k in ("time_minutes","turns","runs")}),
+        "model": txt}, record=False)
+state_cover = lambda kind, ref: obj({"kind": {"const": kind}, "ref": ref, "state": s(S)})
+covers_states = {"type": "array", "minItems": 4, "maxItems": 4,
+    "items": {"oneOf": [state_cover("frame", project), state_cover("requirement", s(r"^REQ-\d{4}$")),
+                        state_cover("task", s(r"^TASK-\d{4}$")), state_cover("tests", s(r"^TASK-\d{4}$"))]},
+    "allOf": [{"contains": {"properties": {"kind": {"const": k}}, "required": ["kind"]}, "minContains": 1, "maxContains": 1}
+              for k in ("frame","requirement","task","tests")]}
+covers_change = {"type": "array", "minItems": 1, "maxItems": 1,
+    "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C), "evidence": rid("EV")})}
+schema("approval", {"covers": {"oneOf": [covers_states, covers_change]}, "note": {"type": "string"}},
+       req=["covers"], by=human)
+limits2 = obj({k: {"type": "integer", "minimum": 1} for k in ("time_minutes","turns")})
+states4 = obj({k: s(S) for k in ("frame","requirement","task","tests")})
+schema("workorder", {"run": rid("RUN"), "task": s(r"^TASK-\d{4}$"), "base_commit": s(C),
+        "starts_from": obj({"approval": rid("APR"), "states": states4}),
+        "instruction": txt, "allowed_paths": paths, "limits": limits2,
+        "adapter": txt, "model_requested": txt}, by=factory)
+RUN_CODES = ["none","start_failed","time_limit","turn_limit","agent_error","package_rejected","cancelled"]
+usage = {"oneOf": [NR, obj({"tokens": {"oneOf": [NR, {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}]},
+                            "cost_usd": {"oneOf": [NR, {"type": "number", "minimum": 0}]},
+                            "cost_is_estimate": {"type": "boolean"}})]}
+prov = obj({"adapter": obj({"name": txt, "version": txt}), "agent": obj({"name": txt, "version": txt}),
+            "provider": txt, "model_requested": txt, "model_reported": txt,
+            "parameters": {"type": "object"}, "usage": usage, "session": txt,
+            "platform_run": {"oneOf": [NR, obj({"id": txt, "url": s(r"^https://")})]}})
+schema("run", {"work_order": rid("WO"), "started": {"oneOf": [s(T), {"const": "not started"}]}, "ended": s(T),
+        "outcome": {"enum": ["completed","failed","interrupted"]},
+        "reason": obj({"code": {"enum": RUN_CODES}, "text": {"type": "string"}}),
+        "provenance": prov,
+        "package": {"oneOf": [{"const": "none"}, obj({"sha256": s(r"^[0-9a-f]{64}$"), "files": paths})]},
+        "implementation_commit": {"oneOf": [s(C), {"const": "none"}]}}, by=factory,
+       extra_rules=[
+         {"if": {"properties": {"outcome": {"const": "completed"}}}, "then": {"properties": {"reason": {"properties": {"code": {"const": "none"}}}}}},
+         {"if": {"properties": {"outcome": {"enum": ["failed","interrupted"]}}}, "then": {"properties": {"reason": {"properties": {"code": {"not": {"const": "none"}}}}}}},
+         {"if": {"properties": {"reason": {"properties": {"code": {"const": "start_failed"}}}}}, "then": {"properties": {"started": {"const": "not started"}}}},
+         {"if": {"properties": {"started": {"const": "not started"}}}, "then": {"properties": {"reason": {"properties": {"code": {"const": "start_failed"}}}}}}])
+schema("evidence", {"task": s(r"^TASK-\d{4}$"), "work_order": rid("WO"), "agent_run": rid("RUN"),
+        "implementation_commit": s(C), "base_commit": s(C), "test_state": s(S),
+        "verification": obj({"run": obj({"id": txt, "url": s(r"^https://")}), "definition": txt,
+                             "environment": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}},
+                             "seeds": {"oneOf": [{"const": "none"}, {"type": "array", "items": {"type": ["integer","string"]}, "minItems": 1}]}}),
+        "result": {"enum": ["passed","failed","not executable"]},
+        "attestation": obj({"verified": {"type": "boolean"}, "signer_workflow": txt, "repository_id": txt})}, by=factory)
+BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved"]
+schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
+        "affects": obj({"task": s(r"^TASK-\d{4}$"), "run": {"oneOf": [rid("RUN"), {"const": "none"}]}}),
+        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved"]}, "ref": txt})}, by=factory)
+schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt}, by=human)
+# Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
+# is written by the workflow without the factory; read with the same loader.
+count = {"type": "integer", "minimum": 0}
+schema("result", {"repository_id": {"type": "integer", "minimum": 1},
+        "run": obj({"id": {"type": "integer", "minimum": 1}, "attempt": {"type": "integer", "minimum": 1}}),
+        "task": s(r"^TASK-\d{4}$"), "run_ref": rid("RUN"), "pull_request": {"type": "integer", "minimum": 1},
+        "implementation_commit": s(C), "definition_commit": s(C), "test_state": s(S),
+        "result": {"enum": ["passed","failed","not executable"]},
+        "environment": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}},
+        "tests": obj({k: count for k in ("total","failed","errors","skipped")})}, record=False)
+print("ok")

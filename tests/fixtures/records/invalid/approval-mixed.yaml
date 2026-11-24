@@ -1,0 +1,11 @@
+schema: factory/approval/1
+id: APR-20261124T201000Z-1a2b3c
+created: "2026-11-24T20:15:03Z"
+by: owner@role-human
+covers:
+  - {kind: frame, ref: trusscalc, state: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  - {kind: requirement, ref: REQ-0001, state: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+  - {kind: task, ref: TASK-0001, state: "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+  - {kind: tests, ref: TASK-0001, state: "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}
+  - {kind: change, ref: TASK-0001, commit: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b", evidence: EV-20261124T203000Z-0d1e2f}
+note: First approval of the walking skeleton.
