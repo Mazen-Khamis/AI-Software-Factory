@@ -1,6 +1,6 @@
 # Development Workflow
 
-Status: Draft 2, 24 Nov 2026. How the factory itself is developed in this repository. The rules that must hold are in [rules-from-requirements.md](rules-from-requirements.md); this file says how the work is done. Coding agents read it through [AGENTS.md](../../AGENTS.md).
+Status: Version 1.0, 24 Nov 2026. How the factory itself is developed in this repository. The rules that must hold are in [rules-from-requirements.md](rules-from-requirements.md); this file says how the work is done. Coding agents read it through [AGENTS.md](../../AGENTS.md).
 
 ## 1. Who does what
 
