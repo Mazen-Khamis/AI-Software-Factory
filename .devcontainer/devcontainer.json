@@ -1,0 +1,20 @@
+{
+  "name": "ai-software-factory",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  // No mounts: the container gets no SSH keys and no credentials of the host
+  // (development workflow, section 1).
+  //
+  // VS Code forwards a running SSH agent of the host into the container and
+  // offers no setting to switch this off. Blanking the variable takes the
+  // forwarded agent away from the terminals and processes that VS Code starts.
+  // The Git credential helper is switched off by a VS Code user setting on the
+  // owner's machine; devcontainer.json cannot do it. tools/check_devcontainer.sh
+  // checks both.
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": ""
+  },
+  "postCreateCommand": "pip install -e \".[dev]\"",
+  "postStartCommand": "bash tools/check_devcontainer.sh"
+}

@@ -1,0 +1,39 @@
+# Development environment of the factory (IR-043, development workflow, section 6).
+#
+# Base: official devcontainer image for Python 3.12, tag 3.12-bookworm, pinned by digest.
+# Git comes with the base image.
+FROM mcr.microsoft.com/devcontainers/python:3.12-bookworm@sha256:810cf704128b9d4fa64dc14576335655340871e7a2c046bb08f7952549cb92c5
+
+# GitHub CLI, from https://github.com/cli/cli/releases/tag/v2.102.0
+# Checksums from gh_2.102.0_checksums.txt of that release.
+ARG GH_VERSION=2.102.0
+ARG GH_SHA256_AMD64=bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386
+ARG GH_SHA256_ARM64=7862c86c72f43df3a2d93ddde6f473285b4e2af61b494849846827e513ef6484
+
+# Gitleaks, from https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1
+# Checksums from gitleaks_8.30.1_checksums.txt of that release.
+ARG GITLEAKS_VERSION=8.30.1
+ARG GITLEAKS_SHA256_X64=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+ARG GITLEAKS_SHA256_ARM64=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
+
+# The build fails if an archive does not have the expected checksum.
+RUN set -eu; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+      amd64) gh_arch=amd64; gh_sha="$GH_SHA256_AMD64"; gl_arch=x64; gl_sha="$GITLEAKS_SHA256_X64" ;; \
+      arm64) gh_arch=arm64; gh_sha="$GH_SHA256_ARM64"; gl_arch=arm64; gl_sha="$GITLEAKS_SHA256_ARM64" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    tmp="$(mktemp -d)"; \
+    curl -fsSL -o "$tmp/gh.tar.gz" \
+      "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${gh_arch}.tar.gz"; \
+    echo "${gh_sha}  $tmp/gh.tar.gz" | sha256sum -c -; \
+    tar -xzf "$tmp/gh.tar.gz" -C "$tmp"; \
+    install -m 0755 "$tmp/gh_${GH_VERSION}_linux_${gh_arch}/bin/gh" /usr/local/bin/gh; \
+    curl -fsSL -o "$tmp/gitleaks.tar.gz" \
+      "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${gl_arch}.tar.gz"; \
+    echo "${gl_sha}  $tmp/gitleaks.tar.gz" | sha256sum -c -; \
+    tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks; \
+    install -m 0755 "$tmp/gitleaks" /usr/local/bin/gitleaks; \
+    rm -rf "$tmp"; \
+    git --version; gh --version; gitleaks version
