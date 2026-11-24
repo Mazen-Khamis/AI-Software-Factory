@@ -44,4 +44,4 @@ FR-081 (evidence bound to the exact state and the approved tests), DR-022 (what 
 
 ## Accepted by
 
-Names, date: Mazen Khamis, 24 Nov 2026
+(open)

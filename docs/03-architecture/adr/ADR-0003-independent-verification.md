@@ -40,4 +40,4 @@ FR-080 (verification in an independent environment), FR-081 (evidence bound to t
 
 ## Accepted by
 
-Names, date: (open)
+(open)
