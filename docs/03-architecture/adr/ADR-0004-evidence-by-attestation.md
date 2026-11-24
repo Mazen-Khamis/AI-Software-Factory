@@ -1,6 +1,6 @@
 # ADR-0004: Evidence Is a Result File with a Signed Attestation
 
-Status: proposed, 24 Nov 2026. Decision D3 of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
+Status: accepted, 24 Nov 2026. Decision D3 of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 

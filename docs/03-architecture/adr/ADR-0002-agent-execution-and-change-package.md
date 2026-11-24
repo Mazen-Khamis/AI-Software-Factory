@@ -1,6 +1,6 @@
 # ADR-0002: The Agent Runs with Read Rights and Hands Over a Change Package
 
-Status: proposed, 24 Nov 2026. Decisions D1, D1a and D9 of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
+Status: accepted, 24 Nov 2026. Decisions D1, D1a and D9 of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 

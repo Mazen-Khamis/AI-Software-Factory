@@ -1,6 +1,6 @@
 # ADR-0005: Approvals Are Signed by a Human Key, and Two Required Checks Protect the Merge
 
-Status: proposed, 24 Nov 2026. Decisions D4 and D4a of the [system architecture](../system-architecture.md), with its sections on the place of the human zone and the two signing identities. Follows the [architecture principles](../principles.md).
+Status: accepted, 24 Nov 2026. Decisions D4 and D4a of the [system architecture](../system-architecture.md), with its sections on the place of the human zone and the two signing identities. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 

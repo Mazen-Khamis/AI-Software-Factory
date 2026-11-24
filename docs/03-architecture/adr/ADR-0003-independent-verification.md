@@ -1,6 +1,6 @@
 # ADR-0003: The Verification Runs from the Definition on the Default Branch
 
-Status: proposed, 24 Nov 2026. Decisions D2 and D2a of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
+Status: accepted, 24 Nov 2026. Decisions D2 and D2a of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 

@@ -1,6 +1,6 @@
 # ADR-0006: Records Are Kept on a Protected Branch of Their Own
 
-Status: proposed, 24 Nov 2026. Decision D5 of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
+Status: accepted, 24 Nov 2026. Decision D5 of the [system architecture](../system-architecture.md). Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
