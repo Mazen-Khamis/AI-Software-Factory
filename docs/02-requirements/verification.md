@@ -7,7 +7,7 @@ A record is entered only by the person who performed the verification. A coding 
 ## Records
 
 | ID | Requirement | Method | Commit | Result | Evidence | Depends on | Date | Person |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| VR-001 | None; interim record of WP01, whose tests are all marked `support` | Test (interim record, development workflow, section 3, step 10) | 747cfb3 | Passed, 28 tests | [CI run 45505589791](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45505589791) | – | 24 Nov 2026 | Mazen Khamis |
 
 ## Carried Over
 
