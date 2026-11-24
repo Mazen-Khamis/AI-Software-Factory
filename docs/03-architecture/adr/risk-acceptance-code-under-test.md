@@ -1,6 +1,6 @@
 # Decision: The MVP does not isolate the code under test from the test harness
 
-Status: proposed, 23 Nov 2026. Not yet accepted. To be accepted by the approvers of the project before the requirements of stage A are approved. The capstone is a team project; the team decides who accepts.
+Status: accepted, 24 Nov 2026, by the project owner. When the team of the capstone is formed, it confirms this decision or takes it again.
 
 ## Context
 
@@ -55,4 +55,4 @@ This decision is taken again:
 
 ## Accepted by
 
-Names, date: (open)
+Names, date: Mazen Khamis, 24 Nov 2026
