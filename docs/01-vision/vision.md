@@ -1,7 +1,7 @@
 # Vision – Agentic Software Factory
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Status: Draft 9, candidate for version 1.0, 24 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
+Status: Version 1.0, 24 Nov 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
 
 My vision is to build a central, AI-supported development environment that works as an invisible engineering infrastructure in the background of my software projects and at the same time stays fully controllable and transparent through an interactive dashboard.
 

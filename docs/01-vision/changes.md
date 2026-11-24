@@ -2,6 +2,10 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Version 1.0 – 24 Nov 2026
+
+No change of content against draft 9. The owner declares this draft version 1.0.
+
 ## Draft 9 – 24 Nov 2026
 
 | No. | Where | Change | Reason |
@@ -31,7 +35,7 @@ Changes to [vision.md](vision.md), newest first. Before draft 7, changes were no
 | 5 | Section 7 | "One core, two operating modes" is R7; the confidentiality level per project is R8. | As no. 3. |
 | 6 | Section 9 | The stop conditions are a table with H1 to H8. New: H9, an agent run that does not finish or whose end cannot be confirmed. | As no. 3. H9 existed in the requirements (FR-066) but not in the vision. |
 | 7 | Section 9 | "What the factory never does" is a table with X1 to X7. | As no. 3. |
-| 8 | Section 9 | Independence of verification: a second limit and what "verified" means in the MVP. | Threat model in `05-security.md`. |
+| 8 | Section 9 | Independence of verification: a second limit and what "verified" means in the MVP. | Threat model in `docs/02-requirements/05-security.md`. |
 | 9 | Sections 1, 11, P1 | The operational state holds runs in progress, not work orders. The work order is a record in the project repository. | DR-024. |
 | 10 | P2 | Only the current status of a run is operational. The status of a task is derived. The operational state may hold derived statuses, never as a truth of its own. | DR-027, DR-043. |
 | 11 | P9 | "Nothing is only decoration" replaced by "no representation shows anything other than the actual state". | FR-161, QR-024. |
