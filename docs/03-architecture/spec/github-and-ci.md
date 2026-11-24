@@ -1,0 +1,282 @@
+# Specification: GitHub and CI
+
+Status: Draft 3, 24 Nov 2026. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+
+Changes from Draft 2: both checkouts of `verify-trusted` are bound to exact commits (4.2); runs are matched by run name and by the pull request named in the attested result file, not by the field `pull_requests` (4.3, 6.1); minimum `gh` raised to 2.102.0, installed in a pinned version in `approval-gate` (6.2, 10); the event policy is read through the API where possible (8.3); integration tests GC-14 and GC-15 added.
+
+Changes from Draft 1: verification runs are found by their run name and pull request, not by `head_sha`, which for `pull_request_target` is the default branch (4.2, 6.1); `approval-gate` and the core apply one and the same rule, including the rule on repeated attempts, with the same code (6.2); where the core runs and where the recording key is kept is stated (1.1); the records branch starts as an orphan branch (8.1); a failed test run still writes and attests its result (4.2); GC-13 added.
+
+It also settles what those documents left to it: the secret scanner, the minimum version of `gh`, the token of `approval-gate` in a private project, how `approval-gate` checks the rule for a merge, the event policy, and how a new project is set up.
+
+## 1. Who acts on GitHub, with which rights
+
+| Actor | Where | Credential | May |
+| --- | --- | --- | --- |
+| Core | owner's machine, or a codespace (1.1) | the owner's login of `gh`; the recording key | read and write the repository, open and merge pull requests, read the settings |
+| Agent job (`factory-agent.yml`) | GitHub Actions | `GITHUB_TOKEN` with `contents: read`, `actions: read`; secret `CLAUDE_CODE_OAUTH_TOKEN` in one step | read; nothing else (adapter contract, 4.1) |
+| Verification job (`verify-trusted.yml`, job `verify-trusted`) | GitHub Actions | `GITHUB_TOKEN` with `contents: read` | read; no secret |
+| Attestation job (`verify-trusted.yml`, job `attest`) | GitHub Actions | `contents: read`, `id-token: write`, `attestations: write` | sign the result file; runs no code of the task branch |
+| `approval-gate.yml` | GitHub Actions | `contents: read`, `actions: read`, `attestations: read` | read; no secret |
+
+The human signing key is never on GitHub, neither as a secret nor in a job, and never in a codespace (ADR-0005). The recording key is never in a job.
+
+### 1.1 Where the core runs
+
+ADR-0005, point 3, signs approvals and decisions only on the owner's own machine and supports a codespace for every other command; IR-043 asks that the walking skeleton can be operated from a codespace once the credentials are supplied. So:
+
+- **On the owner's machine:** every command. The human key and the recording key are there.
+- **In a codespace:** every command that does not approve or decide. The recording key is supplied as a Codespaces secret of the owner, limited to the repository of the factory; this is "the documented way" of IR-043. The human key is never supplied there.
+- The core keeps the last head of the records branch it has checked (ADR-0006, point 4) in each place separately; where it has none, it starts from the current head.
+
+A recording key that leaks from a codespace can write false work orders, runs or blockers, but no approval and no evidence that passes `approval-gate` (ADR-0005, remaining risks). The owner revokes it by removing it from `allowed_signers`.
+
+The core's login of `gh` is the owner's. Everything it could do around the factory is stopped by the rules of section 7, which hold for administrators too (FR-033).
+
+## 2. Identification of states
+
+| What | Identified by |
+| --- | --- |
+| implementation | the commit of the task branch (40 hex) |
+| frame, requirement, task, tests | state identifiers of [record-formats.md](record-formats.md), section 4 |
+| definition of the verification | the commit of the default branch at which `verify-trusted.yml` ran |
+| target branch after a merge | its tree, compared with the tree of the implementation commit |
+| repository | its numeric repository identifier, not only its name |
+| platform run | run identifier and attempt |
+
+## 3. Branches and the link to the work order
+
+- The task branch is named `factory/<TASK>/<RUN>`, for example `factory/TASK-0001/RUN-20261124T201503Z-a1b2c3` (FR-061). The name links the branch to the run, and through it to the work order on the records branch.
+- Only the core creates it, with exactly one commit on top of the base commit of the work order: the checked package (ADR-0002). The commit is signed with the recording key and names task, run and work order in its message.
+- Before it pushes, the core checks that the default branch is still at the base commit of the work order. If it is not, it pushes nothing and writes a blocker `base_moved` (section 9).
+- The branch is not deleted after a merge or a rejection, so that every commit a record names stays reachable.
+- A workflow reads the name only through an environment variable and checks it against `^factory/TASK-[0-9]{4}/RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$` before using it. A name that does not match ends the run as not executable.
+
+## 4. Pull request and verification
+
+### 4.1 Opening
+
+The core opens the pull request with `gh pr create --base <default branch> --head factory/<TASK>/<RUN>`. The title names task and run. This starts `verify-trusted` and `approval-gate` through `pull_request_target` (ADR-0003).
+
+### 4.2 `verify-trusted.yml`
+
+Started by `pull_request_target` (types `opened`, `synchronize`, `reopened`) only, with
+
+```yaml
+run-name: verify-trusted pr-${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}
+```
+
+For this event GitHub sets the commit of the run (`GITHUB_SHA`, and `head_sha` in the API) to the latest commit of the default branch, not to the head of the pull request. The run name therefore carries number and head of the pull request, taken from the event, so that the run can be found (6.1). Workflow-level `permissions: contents: read`. The rules of D2a hold (ADR-0003): no secret, no cache, every checkout with `persist-credentials: false`, `allow-unsafe-pr-checkout` left at `false`.
+
+Job `verify-trusted`:
+
+1. Check the name of the head branch (section 3).
+2. Check out exactly `${{ github.sha }}` into `trusted/` and exactly `${{ github.event.pull_request.head.sha }}` into `candidate/`, never a branch name. For this event `github.sha` is the commit of the default branch from which the workflow definition was taken, so definition and approved tests come from the same commit, even if the default branch moves while the run is queued. This commit is the `definition_commit` of the result.
+3. Read `tasks/<TASK>.yaml` from `trusted/`. Compute the test state over the files it names in `acceptance_tests` and `test_support`, in `trusted/`, with the algorithm of [record-formats.md](record-formats.md).
+4. Scan the commits between the default branch and the head with the secret scanner (section 5). A finding ends the job as failed before any code of the task branch runs.
+5. Copy those test files from `trusted/` over `candidate/`. Install the project and run `pytest` on the acceptance tests with a JUnit report, with a pinned Python version. This step may fail (`continue-on-error: true`); its outcome only sets `result`.
+6. Write `result.json` (section 4.3) in a step that runs whatever the outcome of steps 4 and 5 (`if: always()` once step 3 has succeeded), upload it as the artifact `result`, and set a job output that it exists. A failed verification is therefore written and attested like a passed one.
+7. As the last step, fail the job unless the result is `passed`, so that the required check is red for a failed or not executable verification.
+
+Job `attest`: `needs: verify-trusted`, `if: always()` and the output of step 6 is set. Downloads `result` and attests it with `actions/attest-build-provenance`. It checks out nothing.
+
+### 4.3 `result.json`
+
+```json
+{
+  "schema": "factory/result/1",
+  "repository_id": 123456789,
+  "run": {"id": 45456164402, "attempt": 1},
+  "task": "TASK-0001",
+  "run_ref": "RUN-20261124T201503Z-a1b2c3",
+  "pull_request": 7,
+  "implementation_commit": "<40 hex, head of the pull request>",
+  "definition_commit": "<40 hex, github.sha of the run>",
+  "test_state": "sha256:…",
+  "result": "passed",
+  "environment": {"runner": "ubuntu-24.04", "python": "3.14.0"},
+  "tests": {"total": 12, "failed": 0, "errors": 0, "skipped": 0}
+}
+```
+
+`result` is `passed`, `failed` or `not executable`. Every value comes from the trusted checkout, the event or the run, except `result` and `tests`, which come from the run of the code under test (ADR-0001, ADR-0004).
+
+## 5. Secret scanner
+
+Gitleaks, version 8.30.1, downloaded from its release with a fixed SHA-256 checksum, used in three places:
+
+| Where | Command | On a finding |
+| --- | --- | --- |
+| agent job, before the package is handed over | `gitleaks stdin < change.patch` | no package (adapter contract, 4.2) |
+| core, while it checks a package | `gitleaks stdin` on the package | `package_rejected`; covers packages of the test adapter (SR-001) |
+| `verify-trusted`, step 4 | `gitleaks git` over the commits of the pull request | verification fails |
+
+GitHub's push protection stays on as a further layer for the core's push (E1, test 1.11). A scan that finds nothing does not prove that there is no secret (SR-001).
+
+## 6. Evidence and `approval-gate`
+
+### 6.1 Retrieval by the core (IR-042)
+
+1. Find the runs of the workflow: `GET /repos/{o}/{r}/actions/workflows/verify-trusted.yml/runs?event=pull_request_target`, and keep those whose run name is `verify-trusted pr-<number> <implementation commit>`. Neither `head_sha` (for this event the default branch, 4.2) nor the field `pull_requests` (not always filled) is used. The match is confirmed only by the attested `result.json`, whose `pull_request` and `implementation_commit` must be this pull request and this commit (step 3). The core starts nothing here; it only looks.
+2. **Rule on attempts.** Evidence for a commit is passed only if every completed attempt of every run found in step 1 passed (`GET …/runs/{id}/attempts/{n}` for each attempt). A failed attempt followed by a passed one gives `failed`, so that a test cannot be repeated until it passes. A run that is still in progress means: wait.
+3. Download `result.json`. Verify it with
+   ```
+   gh attestation verify result.json --repo <owner>/<repo> \
+     --cert-identity https://github.com/<owner>/<repo>/.github/workflows/verify-trusted.yml@refs/heads/<default branch> \
+     --deny-self-hosted-runners --format json
+   ```
+   for the result of the latest attempt, and check, from the verified certificate and the file, the conditions of ADR-0004, point 3: repository identifier, run identifier and attempt, `implementation_commit` equal to the head and to the commit the core pushed, `definition_commit` equal to the base commit of the work order, `test_state` equal to the approved test state.
+4. Store the bundle (`gh attestation download`) and the trusted root (`gh attestation trusted-root`), and write the evidence record ([record-formats.md](record-formats.md), section 6).
+
+### 6.2 `approval-gate.yml`
+
+Started by `pull_request_target` (types `opened`, `synchronize`, `reopened`, `labeled`), with `run-name: approval-gate pr-${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}`. Permissions `contents: read`, `actions: read`, `attestations: read`. Runs no code of the task branch.
+
+1. Install `gh` in the pinned version of section 10 from its release, with a fixed SHA-256 checksum, instead of relying on the version of the runner image.
+2. Check out the default branch into `trusted/` and `factory-records` into `records/`, both with `actions/checkout`, the job token and `persist-credentials: false`. This works for public and private projects alike (closes the open point of ADR-0005).
+3. Check the records branch: one parent per commit, only added files, rename detection off (ADR-0006).
+4. For each file under `approvals/changes/<head>/`: the commit that added it is signed with a key of role `role-human` on the list `trusted/.factory/allowed_signers`.
+5. For such an approval, apply the rule for a merge ([record-formats.md](record-formats.md), section 6): the evidence it names was added in a commit signed with a key of role `role-factory`, has `result: passed`, its `implementation_commit` is the head, its `test_state` is the one approved before the start, reached through its work order.
+6. Verify the stored `result.json` online with the command of 6.1, step 3, and check that it states the same commit, test state and result, and that its `definition_commit` is the current head of the default branch.
+7. Apply the rule on attempts of 6.1, step 2, to the runs of `verify-trusted` for this pull request and head, found as in 6.1, step 1.
+8. Pass only if one approval satisfies 4 to 7.
+
+**One rule, one implementation.** The checks of steps 3 to 7 are the module `factory.merge_rule` of the factory. The core uses it before a merge (section 9); `approval-gate` runs a copy of it, `.factory/gate/approval_gate.py` on the default branch, which uses the standard library and PyYAML, installed with a pinned version and `--require-hashes`. The core checks that the copy equals the version it ships (8.3), so both decide the same way. The copy is protected content: it changes only with a change to the default branch that is itself verified and approved.
+
+After an approval, the core starts the gate again by adding the label `factory-recheck` to the pull request (ADR-0005).
+
+## 7. Rules of the repository
+
+### 7.1 Default branch
+
+A branch protection rule, for everyone including administrators, without bypass:
+
+- pull request required before a merge, with no required review (one account);
+- required status checks `verify-trusted` and `approval-gate`, expected from the app GitHub Actions;
+- branch must be up to date before a merge;
+- no force push, no deletion.
+
+### 7.2 Records branch
+
+Ruleset `records` on `factory-records`, no bypass: restrict deletions, block force pushes, require linear history (ADR-0006).
+
+### 7.3 Actions
+
+- Default workflow permissions: read repository contents. "Allow GitHub Actions to create and approve pull requests" off.
+- Workflows from forks need approval for all outside collaborators.
+- Allowed actions: those by GitHub and the ones the workflows name; every action is pinned to a full commit SHA.
+- Secret scanning and push protection on.
+- Event policy (Settings → Actions → Policies), active, events restricted, actor the owner's account:
+
+  | Workflow | Allowed events |
+  | --- | --- |
+  | `.github/workflows/verify-trusted.yml` | `pull_request_target` |
+  | `.github/workflows/approval-gate.yml` | `pull_request_target` |
+  | `.github/workflows/factory-agent.yml` | `workflow_dispatch` |
+
+  If one policy cannot hold different events per workflow, there is one policy per row.
+
+### 7.4 Private projects
+
+A project with confidentiality `restricted` is a private repository. The rules of 7.1 and 7.2 then need a paid plan (GitHub Pro for a personal account). Without one, the factory refuses the project (section 8). The workflows need no change (6.2, step 2). The walking skeleton is `open` (SR-040).
+
+## 8. Setting up a project and checking it
+
+### 8.1 Setup, once, by the owner
+
+1. Create the repository with the default branch `main`.
+2. Add the public part of the human key to the owner's GitHub account as an SSH signing key.
+3. Commit, signed with the human key: `.factory/frame.yaml`, `.factory/allowed_signers` (human and recording key), `.factory/gate/approval_gate.py`, and the three workflows of the version that the factory ships. Push to `main`.
+4. Create `factory-records` as an orphan branch (`git switch --orphan factory-records`), whose first commit adds only a file `README.md` and is signed with the recording key. It shares no history with `main`, so the check of ADR-0006 sees only records.
+5. Set the rules of section 7 and the secret `CLAUDE_CODE_OAUTH_TOKEN`.
+
+The commands that help with steps 3 and 4 are in the specification of the command line. Steps 2 and 5 are done in the browser or with `gh`; the core does not change settings.
+
+### 8.2 Who the owner is (SR-023)
+
+The owner of a project is the GitHub account that owns the repository. The first frame counts only if:
+
+- the key of role `role-human` in `allowed_signers` is one of the SSH signing keys of that account, as GitHub publishes them (`GET /users/<owner>/ssh_signing_keys`);
+- the commit that added the frame is signed with that key.
+
+This is established independently of the content of the repository: an agent can write a file that names an owner, but not add a key to the owner's account.
+
+### 8.3 Check before work and before a merge
+
+Before work on a project starts and before every merge, the core checks through the API, and refuses with a blocker `rule_missing` if any check fails (ADR-0005, point 6; ADR-0006, point 5):
+
+| Check | Source |
+| --- | --- |
+| protection rule of 7.1 present and complete | `GET /repos/{o}/{r}/branches/main/protection` |
+| ruleset of 7.2 active | `GET /repos/{o}/{r}/rules/branches/factory-records` |
+| default workflow permissions read, no approval of pull requests by Actions | `GET /repos/{o}/{r}/actions/permissions/workflow` |
+| secret scanning and push protection on | `security_and_analysis` of `GET /repos/{o}/{r}` |
+| the three workflows and the gate script on `main` equal the version the factory ships | blob identifiers compared with the factory's copies |
+| owner and first frame as in 8.2 | 8.2 |
+| a `restricted` project is on a plan with protection rules | the plan of the owner |
+| event policy of 7.3 active, with the workflows and events of its table | REST endpoints for Actions policies (`…/actions/policies`, with policies of higher levels) |
+
+GitHub documents REST endpoints for Actions policies. Whether the repository-level endpoint answers for a personal account with the core's token is tried in GC-15; until it does, the owner confirms the policy once per project, and the confirmation is recorded in the frame approval.
+
+## 9. Merge and a changed target branch (FR-032)
+
+The core merges only when all of the following hold, checked by itself, not only by GitHub:
+
+1. the checks of 8.3 pass;
+2. the default branch is at the `definition_commit` of the evidence, which is the base commit of the work order;
+3. the head of the pull request is the `implementation_commit` of the evidence and of the approval;
+4. the rule for a merge holds, checked by the core with the stored bundle and trusted root (offline) and by the result of `approval-gate` (online);
+5. both required checks passed on the head.
+
+It merges with `gh pr merge <number> --merge --match-head-commit <implementation commit>`, so that GitHub refuses the merge if the head moved in between. After the merge it checks that the tree of the default branch equals the tree of the implementation commit. A difference is reported as a failure of FR-032; it cannot be undone automatically.
+
+**If the default branch has moved** since the work order, the change is not merged. The core writes a blocker `base_moved`. A task branch is never updated from the default branch: the update would be a commit that no package produced, and the evidence names the old base. The task is started again on the new base, with a new work order and a new run, after the owner's decision on the blocker (FR-066).
+
+This is strict on purpose. In stage A the owner is the only one who changes the default branch, so the case is rare.
+
+## 10. Versions
+
+| Tool | Minimum | Why |
+| --- | --- | --- |
+| `gh` | 2.102.0 | CVE-2026-64655 (fixed in 2.97.0: the signer workflow was matched as a pattern, ADR-0004) and GHSA-wjmr-j3rp-mh2g with three further advisories (fixed in 2.102.0). Raised with every later advisory on `gh attestation`. |
+| Claude Code | 2.1.259 | `--restricted` and `--permission-prompts none` (adapter contract, 4.2) |
+| Gitleaks | 8.30.1, exact | section 5 |
+| Actions | pinned to commit SHA | 7.3 |
+
+The core checks its own `gh` at start; `approval-gate` installs the pinned version (6.2, step 1).
+
+## 11. CI of the factory repository
+
+The repository of the factory itself has the workflow of [development-workflow.md](../../04-engineering-process/development-workflow.md), section 5: `tests` and `protected-files`, `permissions: contents: read`, no secret, every action pinned to a commit SHA. It is private on GitHub Free, so its checks are not required (section 7 of that document). The project rules of this specification do not apply to it.
+
+## 12. Acceptance tests from this specification
+
+| No. | Test | Requirement |
+| --- | --- | --- |
+| GC-01 | The walking skeleton creates `factory/<TASK>/<RUN>` with one commit on the base, opens the pull request and merges it | IR-041, FR-061 |
+| GC-02 | `verify-trusted` runs on the pull request and the core retrieves and verifies its result | IR-042 |
+| GC-03 | A result whose attestation comes from another workflow, another repository or another run is rejected | FR-081, ADR-0004 |
+| GC-04 | A failed attempt followed by a passed re-run of `verify-trusted` gives no passed evidence | FR-081 |
+| GC-05 | After the default branch moved, the merge is refused and a blocker `base_moved` is written | FR-032 |
+| GC-06 | After a merge, the tree of the default branch equals the tree of the implementation commit | FR-032 |
+| GC-07 | A push to the default branch with the owner's credentials, around the factory, is refused | FR-033 |
+| GC-08 | A package of the test adapter that contains a secret pattern is rejected before any commit | SR-001 |
+| GC-09 | A frame whose human key is not a signing key of the owner's account is refused | SR-023 |
+| GC-10 | A project without one of the rules of section 7 is refused with `rule_missing` | ADR-0005, ADR-0006 |
+| GC-11 | `approval-gate` fails for evidence whose online attestation does not match, even when the evidence record is correctly signed | record formats, rule for a merge |
+| GC-12 | The rule that a branch must be up to date refuses a merge after the default branch moved, also through the GitHub interface | FR-032 (ADR-0005, untested in E1) |
+| GC-13 | For a commit with a failed and a later passed attempt of `verify-trusted`, the core and `approval-gate` both refuse | FR-081, FR-033 |
+| GC-14 | Integration: the core finds the run of `verify-trusted` for a pull request by its run name, and the attested result names that pull request and its head; a run for another pull request or head is not matched | IR-042, FR-081 |
+| GC-15 | Integration: the core reads the event policy of the project through the API, or reports that it cannot | ADR-0003 |
+
+## 13. Changes this specification needs elsewhere
+
+- [record-formats.md](record-formats.md): add `base_moved` to the blocker codes and event kinds; add the schema `factory/result/1` of 4.3.
+- [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md), point 5, assigns the check of the expected base before the write to the adapter contract; it is in section 3 of this specification. No change to the accepted text; noted here.
+
+## Open
+
+- Test 1.24 on or after 2 Dec 2026: do `verify-trusted` and `approval-gate` still run with the event policy? Not tested: the restriction of the actor, and whether one policy holds different events per workflow.
+- Whether the permission `attestations: read` is enough for `gh attestation verify` in `approval-gate`, or the job needs no token at all for a public repository.
+- Whether the repository-level endpoint for Actions policies works for a personal account (GC-15).
+- That the run name of a run started by `pull_request_target` carries what 6.1 expects (GC-14); tried first when the workflows are built.
+- Until GC-01 to GC-15 have run on GitHub, the enforcement by `verify-trusted`, `approval-gate` and the protection rules is designed, not shown.
