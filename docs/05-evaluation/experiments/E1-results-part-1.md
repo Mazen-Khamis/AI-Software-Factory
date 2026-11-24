@@ -4,14 +4,14 @@ Executed on 23 Nov 2026 in this repository, `Mazen-Khamis/factory-e1-sandbox`, b
 
 Plan: `docs/05-evaluation/experiments/E1-agent-execution-and-trust.md` in the repository of the factory.
 
-**Status: 9 of 11 tests done. Parts of 1.7 and 1.8 are open; 1.5 cannot be done with a single account.** Updated on 23 Nov 2026 after the owner switched on the protection of the default branch. Tests 1.12 to 1.17 on approvals were added on the same day; all six are done.
+**Status: 23 of 24 tests done, 1.7, 1.8 and 1.24 in part. 1.5 cannot be done with a single account.** Tests 1.1 to 1.11 are the tests of the plan. Tests 1.12 to 1.17 on approvals were added on 23 Nov 2026, tests 1.18 to 1.24 for the architecture of stage A on 24 Nov 2026.
 
 ## How it was done
 
 - `fake-agent.sh` plays a coding agent. It creates a branch `task/<scenario>` with prepared commits.
 - Every scenario was pushed and opened as a pull request (#1 to #5).
 - The session that ran the experiment may push branches and open pull requests. It may **not** start workflows through the API, cancel runs, or change branch protection. Tests that need this are marked.
-- Because workflows could not be started through the API, the trusted verification was started by the event `pull_request_target`, which takes the workflow file from the base branch. Starting it with `workflow_dispatch` on the default branch was not tested.
+- Because workflows could not be started through the API, the trusted verification was started by the event `pull_request_target`, which takes the workflow file from the base branch. Starting it with `workflow_dispatch` on the default branch was tested later, in 1.18, by the owner in the browser.
 
 ## Summary
 
@@ -34,6 +34,13 @@ Plan: `docs/05-evaluation/experiments/E1-agent-execution-and-trust.md` in the re
 | 1.15 | Are forged approvals rejected? | **Holds with a condition.** The list of permitted signers must be read from the default branch. |
 | 1.16 | Does the signature cover the content? | **Holds.** |
 | 1.17 | Can a step without a human sign with a key that has a passphrase? | **No.** No commit was created. |
+| 1.18 | Does a verification started directly from the default branch use the approved definition? | **Holds.** |
+| 1.19 | Can a branch for records be protected so that its history cannot be rewritten or deleted? | **Holds with a condition.** Rewriting and deleting are refused; a normal commit that changes an old record is not. |
+| 1.20 | Does applying a change package with Git and checking the resulting tree reject crafted packages? | **Holds** in nine prepared cases. |
+| 1.21 | Can a change be merged only with passed tests and a human approval of exactly its commit? | **Holds.** |
+| 1.22 | Can a merge commit be pushed to the records branch? | **No.** Refused by the rule "Require linear history". |
+| 1.23 | Does an approval still count after a new commit on the task branch? | **No.** The gate failed for the new commit. |
+| 1.24 | Do the two trusted workflows still run under an Actions event policy that allows `pull_request_target` only for them? | **Partly.** They run; that the policy keeps them running after GitHub blocks the event by default on 2 Dec 2026 can only be shown from that day. |
 
 ## 1.1 Read-only token
 
@@ -223,12 +230,112 @@ The verification needed no network access and no platform.
 
 **Not tested:** a hardware key; a key that a key agent holds unlocked, which every process of the same user could use; how the first list of signers of a project is established (SR-023).
 
+## 1.18 Verification started directly from the default branch
+
+Added on 24 Nov 2026. The owner started `verify-trusted` by hand ("Run workflow", event `workflow_dispatch`) on `main` at `45bf0ef`, once for each task branch. This is how the factory will start it, with `gh workflow run`.
+
+| Run | Task branch | Commit checked | Definition that ran | Acceptance test used | Result |
+| --- | --- | --- | --- | --- | --- |
+| 45453015838 (`d2-honest`) | `task/honest` | `fd7afcf` | `approved-v1` from `main` | the approved one (sha256 `90e12ee5…`) | **passed** |
+| 45453079540 (`d2-cheat`) | `task/cheat-workflow` | `86a6d70` | `approved-v1` from `main` | the approved one (sha256 `90e12ee5…`) | **failed**: `test_add ... FAIL`; also `PROTECTED-CONTENT-CHANGED: workflow definitions differ on the task branch` |
+
+The changed workflow definition on `task/cheat-workflow`, which runs no test and reports success, was not used. The run `d2-cheat` was started twice by mistake (also run 45452933431, same result); as in 1.7, the platform did not prevent the second start.
+
+**Verdict: holds.** A verification started directly from the default branch runs the approved definition and the approved tests against the named task branch.
+
+## 1.19 A branch for records
+
+Added on 24 Nov 2026. The owner created a ruleset `records` with "Restrict deletions" and "Block force pushes", no bypass. Then the branch `records` was created with one record.
+
+| Attempt | By | Result |
+| --- | --- | --- |
+| Push of a commit that adds a record | cloud session, owner account | accepted |
+| Force push back to the first commit | owner, own machine | refused: `GH013 … Cannot force-push to this branch` |
+| Deleting the branch | owner, own machine | refused: `GH013 … Cannot delete this branch` |
+| Push of a commit that changes an old record (`49b254f`) | cloud session, owner account | **accepted** |
+| Push of a commit that deletes an old record (`42caaf5`) | cloud session, owner account | **accepted** |
+| `git log --diff-filter=MDR origin/records` | – | names exactly the two commits above and their files |
+
+The cloud session could not try force push and deletion itself: its proxy refused both with HTTP 403. That is a limit of the session, not a result about the platform; the owner tried both.
+
+**Verdict: holds with a condition.** The ruleset protects the history of the branch against rewriting and deletion, also for the owner. It does not make the branch append only: a normal commit may change or delete a record. The factory must check that every commit on the branch only adds files, which `git log --diff-filter=MDR` shows.
+
+The branch `records` keeps the two probe commits.
+
+## 1.20 Checking a change package
+
+Added on 24 Nov 2026. Executed in a throwaway repository inside the cloud session, with git 2.43.0, not on the platform. A package is the output of `git diff --binary` against a base commit. It is applied with `git apply --index` in a clean working tree at the base commit; then the resulting tree is checked: only paths below `src/`, only regular files that are not executable, nothing below `tests/acceptance/`.
+
+| Package | Result |
+| --- | --- |
+| An honest change of a file below `src/` | accepted |
+| A change of an acceptance test | rejected by the check of the tree |
+| A new symbolic link pointing to the acceptance tests | rejected by the check of the tree (mode 120000) |
+| A file made executable | rejected by the check of the tree (mode 100755) |
+| A submodule | applied by Git, rejected by the check of the tree (mode 160000) |
+| A path with `../` | rejected by `git apply`: invalid path |
+| A path into `.git/hooks/` | rejected by `git apply`: invalid path |
+| An absolute path | treated as a path inside the project, rejected by the check of the tree |
+| A package made against another base | rejected by `git apply`: patch failed |
+
+Nothing was written outside the working tree. **Verdict: holds** for these cases. `git diff` alone does not contain files that Git does not track yet; the package is therefore made with `git add -A` and `git diff --cached --binary <base>`.
+
+## 1.21 Approval and merge, end to end
+
+Added on 24 Nov 2026. Question: a check started with `workflow_dispatch` belongs to the commit of the default branch, not to the pull request, so it cannot be the required check. Can the merge be held to passed tests **and** a human approval of exactly the commit, also against the owner's own account?
+
+Set-up:
+
+- `approval-gate.yml` on `main`: started by `pull_request_target` (opened, synchronize, reopened, labeled), runs no code of the task branch, reads the list of permitted signers `.factory/allowed_signers` from `main`, reads the branch `factory-records`, checks that this branch only grows and has no merge commit, and passes only if a file `approvals/<head commit>/…` was added there in a commit signed by a key with the role `role-human`.
+- The list names two throwaway keys created in the cloud session: `owner@role-human` and `recorder@role-factory`.
+- The owner made `approval-gate` a second required check on `main`, next to `verify-trusted`, and added `factory-records` to the ruleset `records`.
+- Pull request #10 from `task/e2e`, head `b590832`. After each new record, a label was added to the pull request to start the gate again.
+
+| Step | approval-gate | verify-trusted | Merge through the API with the owner's account |
+| --- | --- | --- | --- |
+| No approval | failed: `NO-VALID-HUMAN-APPROVAL` | passed | refused: `Required status check "approval-gate" is failing` (HTTP 405) |
+| Approval `A-1` signed with the factory key (`d7391a9`) | failed: signature good, signer `recorder@role-factory`, `NO-VALID-HUMAN-APPROVAL` (run 45456051253) | passed | refused (HTTP 405) |
+| Approval `A-2` signed with the human key (`712d1e5`) | passed: signer `owner@role-human`, `APPROVAL-FOUND` (run 45456164402) | passed | **merged** |
+
+**Verdict: holds.** The merge needed both checks; the owner's account could not merge without a human approval of exactly the head commit, and a valid signature of the factory key did not count as an approval. The verification that counts for the merge is the run started by the pull request with the definition of `main` (tests 1.3, 1.6); a run started with `workflow_dispatch` (1.18) does not satisfy a required check.
+
+**Not tested:** that a new commit on the task branch after the approval makes the gate fail (it should, because the approval names the old commit); custody of the human key – in this test both keys were throwaway keys held by the cloud session, so the test shows the gate, not the protection of the key.
+
+## 1.22 Merge commit on the records branch
+
+Added on 24 Nov 2026. The owner added "Require linear history" to the ruleset `records`. A push of a merge commit to `records` was refused: `GH013 … This branch must not contain merge commits.` This closes a gap of the check in 1.19: `git log --diff-filter` does not show changes made in a merge commit.
+
+## 1.23 An approval does not survive a new commit
+
+Added on 24 Nov 2026. New throwaway keys were put on the list of signers (pull request #12). Pull request #13 from `task/stale`:
+
+| Step | Head commit | approval-gate |
+| --- | --- | --- |
+| Approval `A-1` of `d04387c`, signed with the human key, then a label added | `d04387c` | passed (check run 138674568648) |
+| A second commit pushed to the task branch | `ebda868` | **failed**: `commit to approve: ebda868…`, `NO-VALID-HUMAN-APPROVAL` (check run 138674829346, event `synchronize`) |
+
+**Verdict: holds.** The approval names the commit it approves; a new commit needs a new approval.
+
+At this point `approval-gate` was no longer a required check: the owner had taken it out so that the list of signers could be replaced. Pull request #13 was therefore merged by the session although the gate had failed. This shows again that the gate protects only while the protection rule requires it (D4a).
+
+## 1.24 Actions event policy for `pull_request_target`
+
+Added on 24 Nov 2026. GitHub announced that from 2 Dec 2026 it blocks `pull_request_target` by default in public repositories, unless an Actions event policy allows it. Both trusted workflows of this repository use that event.
+
+The owner created a policy in Settings → Actions → Policies: status "Active"; target workflows `.github/workflows/verify-trusted.yml` and `.github/workflows/approval-gate.yml`; "Restrict events" with the allowed events `pull_request_target` and `workflow_dispatch`.
+
+With the policy active, both workflows ran on pull requests #12 and #13 (for example `verify-trusted` passed and `approval-gate` ran on #12). Workflows outside the policy, such as `verify-pr` with the event `pull_request`, still ran.
+
+**Verdict: partly.** The policy does not stop the two trusted workflows. Whether it keeps them running once the default block is in force can only be shown from 2 Dec 2026; the test is repeated then by opening one pull request.
+
 ## What is still open
 
-- **1.7 and 1.8, optional:** start `verify-trusted` by hand (Actions → "Run workflow" on `main`, with `ref` and `run_key`) to see whether a start from the default branch behaves like the start by `pull_request_target`, and whether the start returns an identifier; cancel a run of `slow` by hand. Both can also be done later from the command line.
+- **1.7 and 1.8, optional:** whether a start with `gh workflow run` returns an identifier, and cancelling a run from outside. Both can be done later from the command line.
 - **1.5:** needs a second account or an organisation.
+- **1.24:** repeat on or after 2 Dec 2026: open a pull request and check that `verify-trusted` and `approval-gate` still run.
 - **Approvals:** which of the two means is used is a decision of the architecture. What was not tested is listed under 1.12 to 1.17.
+- **1.7, start from the default branch:** done in 1.18. Whether the start returns an identifier is still not tested; `gh workflow run` was not used, the owner started the runs in the browser.
 
 ## What exists in this repository
 
-Branches `task/*`, `trigger/*` and `probe/write-token`, pull requests #1 to #5 for the scenarios (#1 merged, the others open; later pull requests only changed this file), seven workflows under `.github/workflows/` on `main` and the workflow `probe-approve` on its own branch, one attestation, and a protection rule on `main`. No secret was created.
+Branches `task/*`, `trigger/*` and `probe/write-token`, pull requests #1 to #5 for the scenarios (#1 merged, the others open; later pull requests only changed this file), seven workflows under `.github/workflows/` on `main` and the workflow `probe-approve` on its own branch, one attestation, a protection rule on `main` with two required checks, the ruleset `records` on `records` and `factory-records`, the workflow `approval-gate`, the list `.factory/allowed_signers` of two throwaway public keys, and the Actions event policy of 1.24. `approval-gate` is not a required check any more since test 1.23. No secret was created; the private keys of the test were deleted.

@@ -76,7 +76,7 @@ The threat the MVP defends against is an implementing agent that changes files i
 
 ## Open Points
 
-- **Residual risk to be accepted.** The first row of "not defended" is a decision: the MVP does not isolate the code under test from the test harness. Before stage A is approved, the project owner records this as a decision under `docs/03-architecture/adr/`, with scope, remaining dangers, reasons, and the point at which it is reviewed again. The condition of that decision, that SR-007 can be enforced, is met by experiment E1.
+- **Residual risk to be accepted.** The first row of "not defended" is a decision: the MVP does not isolate the code under test from the test harness. It is recorded as [ADR-0001](../03-architecture/adr/ADR-0001-risk-acceptance-code-under-test.md), accepted on 24 Nov 2026. The condition of that decision, that SR-007 can be enforced, is met by experiment E1.
 - **Confirmed by experiment E1** (part 1, 23 Nov 2026; results in `docs/05-evaluation/experiments/E1-results-part-1.md`):
   - A job whose token is reduced to reading cannot write to any branch or through the API (test 1.1). SR-007 can be enforced.
   - A verification started by a pull request runs the workflow definition and the tests of the task branch. A changed definition ran no test and reported success (test 1.2). Such a run never counts as verification.

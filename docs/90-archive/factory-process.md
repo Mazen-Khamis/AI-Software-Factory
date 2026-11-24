@@ -1,5 +1,7 @@
 # Factory Process
 
+> Archived on 24 Nov 2026. Written before the vision reached version 1.0; superseded by the requirements under `docs/02-requirements/` and the architecture under `docs/03-architecture/`. Links in this file may point to documents that no longer exist.
+
 | | |
 |---|---|
 | **Status** | Draft – conceptual; not validated |

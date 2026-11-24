@@ -35,7 +35,7 @@ It does not mean that the code could not influence its own test at run time. It 
 
 ## Conditions
 
-- The binding boundary of the threat model holds: code written by the agent never has privileged access (SR-007). This applies to every job that executes such code: the agent run and the verification run. Neither holds a write right, a secret of the project or the right to request an identity token (`id-token`); see [ADR-0002](ADR-0002-agent-execution-and-change-package.md) and [ADR-0003](ADR-0003-independent-verification.md). Experiment E1 showed that this can be enforced (`docs/05-evaluation/experiments/E1-results-part-1.md`, tests 1.1, 1.4 and 1.6). If this condition is given up for any such job, this decision is void and is taken again.
+- The binding boundary of the threat model holds: code written by the agent never has privileged access (SR-007). This applies to every job that executes such code: the agent run and the verification run. Neither holds a write right or the right to request an identity token (`id-token`). The verification run holds no secret; the agent run holds only the key of the model provider, with a spending limit; see [ADR-0002](ADR-0002-agent-execution-and-change-package.md) and [ADR-0003](ADR-0003-independent-verification.md). Experiment E1 showed that this can be enforced (`docs/05-evaluation/experiments/E1-results-part-1.md`, tests 1.1, 1.4 and 1.6). If this condition is given up for any such job, this decision is void and is taken again.
 - The definition of "verified" above is shown wherever the status is shown.
 
 ## Open before acceptance
@@ -65,8 +65,6 @@ Made in place under section 3 of the [architecture principles](../principles.md)
 | --- | --- | --- | --- |
 | 24 Nov 2026 | Title | Numbered as ADR-0001; the file was renamed | Numbering of decision records |
 | 24 Nov 2026 | Why this is accepted, first point | "The realistic failure of coding agents is changing files to pass" replaced by a statement of the one failure mode that is covered | The old sentence claimed more than is known about how coding agents fail. |
-| 24 Nov 2026 | Conditions, first point | The boundary is stated for every job that executes code of the agent, the verification run included, with what such a job must not hold | The code of the agent also runs in the verification run. The old text named only the agent run. The boundary itself (SR-007) is unchanged. |
+| 24 Nov 2026 | Conditions, first point | The boundary is stated for every job that executes code of the agent, the verification run included, with what such a job must not hold | The code of the agent also runs in the verification run. The old text named only the agent run. The boundary itself (SR-007) is unchanged. The agent run needs the key of the model provider, which is not a credential that permits a change to the repository. |
 
-## Accepted by
-
-Names, date: Mazen Khamis, 24 Nov 2026
+Confirmed by the project owner that the clarifications do not change the decision: (name, date)

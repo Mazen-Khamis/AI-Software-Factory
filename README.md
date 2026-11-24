@@ -39,13 +39,14 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 
 | # | Document | Purpose |
 |---|----------|---------|
-| 00 | [Technology Evaluation](docs/00-research/technology-evaluation.md) | Research plan and findings on frameworks, agents, tools, and techniques. |
+| 00 | [Course Assignment](docs/00-research/course-assignment.md) | What the pages of the course say, so that each course constraint of the vision can be confirmed or corrected. |
 | 01 | [Vision](docs/01-vision/vision.md) | Why the project exists, what it aims to achieve, and how success is measured. |
 | 02 | [Requirements](docs/02-requirements/README.md) | Verifiable requirements derived from the vision, split by category. |
+| 03 | [Architecture Principles](docs/03-architecture/principles.md) | Reuse what works, build only what creates value, validate what is uncertain; every architecture decision refers to these principles. |
 | 03 | [System Architecture](docs/03-architecture/system-architecture.md) | System boundaries, components, interfaces, information flows, and the minimal architecture for the first walking skeleton. |
-| 03 | [Architecture Decisions](docs/03-architecture/architecture-decisions.md) | Architecture objectives, candidate architectures, and the decision register. Individual records live in [docs/03-architecture/adr/](docs/03-architecture/adr/). |
-| 04 | [Factory Process](docs/04-engineering-process/factory-process.md) | Operating model, workflow, agent roles, quality gates, and human oversight. |
-| 05 | [Benchmark Plan](docs/05-evaluation/benchmark-plan.md) | How design choices are evaluated, measured, and accepted. |
+| 03 | [Decision Records](docs/03-architecture/adr/) | Full decision records (ADR) for decisions that would be expensive or hard to reverse later. |
+| 04 | [Rules from Requirements](docs/04-engineering-process/rules-from-requirements.md) | Rules for the development of the factory that were found while the requirements were reviewed; they are not properties of the system. |
+| 05 | [Experiment E1](docs/05-evaluation/experiments/E1-agent-execution-and-trust.md) | Whether GitHub can enforce the security requirements of stage A, and where the coding agent runs. |
 
 ### Repository Layout
 
@@ -93,6 +94,6 @@ Terminology used across documents:
 1. Review and refine the [vision](docs/01-vision/vision.md), and resolve its open questions.
 2. Carry out the research described in the [technology evaluation](docs/00-research/technology-evaluation.md) and record sourced findings.
 3. Finalize the [benchmark plan](docs/05-evaluation/benchmark-plan.md) and run the initial evaluations.
-4. Derive candidate architectures and record decisions as ADRs in the [architecture documentation](docs/03-architecture/architecture-decisions.md).
+4. Derive candidate architectures and record decisions as ADRs in the [architecture documentation](docs/03-architecture/adr/).
 5. Refine the [factory process](docs/04-engineering-process/factory-process.md) on the basis of research and benchmark results.
 6. Begin implementation only after the relevant decisions have been recorded.

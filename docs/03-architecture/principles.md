@@ -38,7 +38,7 @@ Only what is needed:
 - the reasons;
 - the risks that remain.
 
-A full decision record under [adr/](adr/) is written for decisions that would be expensive or hard to reverse later. A smaller decision is recorded in [system-architecture.md](system-architecture.md) with the same five points in short form.
+A full decision record under [adr/](adr/) is written for decisions that would be expensive or hard to reverse later. A decision record is a file `ADR-NNNN-short-description.md` under [adr/](adr/), numbered in sequence; a number is never reused. The records are listed in [system-architecture.md](system-architecture.md). A smaller decision is recorded in [system-architecture.md](system-architecture.md) with the same five points in short form.
 
 Every decision record has a status: **proposed**, **accepted** or **superseded**. An accepted record is not rewritten in substance. A fundamental change is a new record that supersedes the earlier one, and the earlier one names it. A correction that does not change the decision, such as a broken link, may be made in place and is noted in the record.
 
