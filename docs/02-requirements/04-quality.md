@@ -7,7 +7,7 @@ Stage A is worked out. The requirements of later stages have their stage and met
 The success criteria of the vision are treated in two ways:
 
 - **S3, S4 and S6 are properties of the system.** They are required here. Their targets are preliminary assumptions, as in the vision.
-- **S1, S2, S5 and S7 are outcomes of the comparison** between "agent alone" and "agent with factory". They are not required here. Required is that they are measured. Their targets are thresholds for the decision whether to continue, not pass conditions. The MVP is complete when the results exist, whatever they are (vision, section 11). How they are measured is described in the [benchmark plan](../05-evaluation/benchmark-plan.md).
+- **S1, S2, S5 and S7 are outcomes of the comparison** between "agent alone" and "agent with factory". They are not required here. Required is that they are measured. Their targets are thresholds for the decision whether to continue, not pass conditions. The MVP is complete when the results exist, whatever they are (vision, section 11). How they are measured is described in the [benchmark plan](../90-archive/benchmark-plan.md).
 
 ## 1. Reproducibility
 

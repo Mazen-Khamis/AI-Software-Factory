@@ -1,6 +1,6 @@
 # Process Rules Moved From the Requirements
 
-Status: Draft 1, 23 Nov 2026. To be merged into [factory-process.md](factory-process.md).
+Status: Draft 1, 23 Nov 2026. To be merged into [factory-process.md](../90-archive/factory-process.md).
 
 These rules were found while the requirements under [02-requirements](../02-requirements/) were reviewed. They are rules for the development of the factory, not properties of the system. Their former requirement IDs stay in the requirement files with the state "removed" and refer to this folder.
 

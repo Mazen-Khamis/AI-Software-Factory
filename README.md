@@ -91,9 +91,8 @@ Terminology used across documents:
 
 ## Next Steps
 
-1. Review and refine the [vision](docs/01-vision/vision.md), and resolve its open questions.
-2. Carry out the research described in the [technology evaluation](docs/00-research/technology-evaluation.md) and record sourced findings.
-3. Finalize the [benchmark plan](docs/05-evaluation/benchmark-plan.md) and run the initial evaluations.
-4. Derive candidate architectures and record decisions as ADRs in the [architecture documentation](docs/03-architecture/adr/).
-5. Refine the [factory process](docs/04-engineering-process/factory-process.md) on the basis of research and benchmark results.
-6. Begin implementation only after the relevant decisions have been recorded.
+1. Review and accept the decision records ADR-0002 to ADR-0006.
+2. Confirm test 1.24 of experiment E1 on or after 2 Dec 2026.
+3. Choose the coding agent: part 2 of experiment E1 for each candidate, then a decision record.
+4. Write the four specifications under `docs/03-architecture/spec/`: adapter contract, command line, GitHub and CI, model provider.
+5. Plan and build the walking skeleton of stage A.
