@@ -12,9 +12,15 @@
   // The Git credential helper is switched off by a VS Code user setting on the
   // owner's machine; devcontainer.json cannot do it. tools/check_devcontainer.sh
   // checks both.
+  //
+  // PATH: the Dockerfile puts the virtual environment /opt/venv first, but the
+  // login shell of the image puts its own Python in front again. Setting PATH
+  // here keeps /opt/venv/bin first for the commands below, for terminals and
+  // for CI.
   "remoteEnv": {
-    "SSH_AUTH_SOCK": ""
+    "SSH_AUTH_SOCK": "",
+    "PATH": "/opt/venv/bin:${containerEnv:PATH}"
   },
-  "postCreateCommand": "pip install -e \".[dev]\"",
+  "postCreateCommand": "python -m pip install -e \".[dev]\"",
   "postStartCommand": "bash tools/check_devcontainer.sh"
 }

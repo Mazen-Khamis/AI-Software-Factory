@@ -20,12 +20,13 @@ jobs:
           persist-credentials: false
 
       # Builds the image of the devcontainer, runs its postCreateCommand
-      # (pip install -e ".[dev]") and its postStartCommand, then the tests.
+      # (python -m pip install -e ".[dev]") and its postStartCommand, then the
+      # tests with the pytest of the project.
       - name: Build the devcontainer and run the tests in it
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
           push: never
-          runCmd: pytest --junitxml=reports/junit.xml
+          runCmd: python -m pytest --junitxml=reports/junit.xml
 
       - name: Upload the JUnit report
         if: always()
