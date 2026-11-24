@@ -20,7 +20,9 @@ FR-022 (never merge without approval), FR-023 (an approval counts only from an a
 2. **Two signing identities.** The human key signs approvals, decisions and the frame. It is kept only on the owner's own machine, protected by a passphrase and not held unlocked by a key agent. The recording key of the factory signs all other records, without a human. The list of permitted signers on the default branch names every key with its role. Only a key with the human role can approve.
 3. **Human zone.** Approvals and decisions are signed only on the owner's own machine. A codespace is supported for every other command. The human key is never stored in a codespace, in a secret of the platform or in a CI job.
 4. **Merge.** The protection rule of the default branch requires two checks, for everyone including administrators: `verify-trusted` for the tests and `approval-gate` for an approval. `approval-gate` runs no code of the task branch. It reads the list of signers from the default branch and the records branch, and passes only if a key with the human role approved exactly the head commit. After an approval, the core starts it again by adding a label to the pull request.
-5. **Checks of the core.** Before work on a project starts, the core checks that the protection rule exists. Before a merge, it checks itself that the default branch is unchanged since the verification (FR-032).
+5. **Up to date.** The protection rule also requires that a branch is up to date with the default branch before it is merged. GitHub then refuses a merge after the default branch has moved, and a new commit on the task branch needs a new verification and a new approval.
+6. **Checks of the core.** Before work on a project starts, the core checks that the protection rule exists with both checks and the rule of point 5. Before a merge, it checks itself that the default branch is unchanged since the verification (FR-032), also when GitHub would allow the merge.
+7. **Changing the list of signers.** The list is on the default branch, so a change to it is a change like any other: it needs passed tests and a human approval signed with a key that is already on the list.
 
 ## Reasons
 
@@ -35,6 +37,9 @@ FR-022 (never merge without approval), FR-023 (an approval counts only from an a
 - If the recording key is stolen, false work orders or blockers can be written, but no approval, and no evidence without a valid attestation.
 - The protection holds only while the rule requires both checks. When `approval-gate` was taken out of the rule, a change with a failed gate was merged (E1, test 1.23). The core therefore checks the rule before work starts.
 - How the first list of signers of a project is established, before any approval exists, is open (SR-023).
+- The rule of point 5 was not tested in E1 (test 1.6 noted it as untested). It becomes an acceptance test of stage A; until then, the check of the core in point 6 carries FR-032 alone.
+- `approval-gate` fetches the records branch without a credential, which works only for a public project. For a private project it needs the read token of its job; this is set in the specification of GitHub and CI.
+- On Windows, the OpenSSH key agent can be switched on as a service. The owner must keep it off, or not add the human key to it.
 
 ## Accepted by
 

@@ -53,10 +53,6 @@ This decision is taken again:
 - before the factory is used for a project that is not open;
 - at once, if a verification is found to have been influenced by the code under test.
 
-## Accepted by
-
-Mazen Khamis, 24 Nov 2026
-
 ## Clarifications
 
 Made in place under section 3 of the [architecture principles](../principles.md): they make the record more precise and do not change the decision.
@@ -67,4 +63,6 @@ Made in place under section 3 of the [architecture principles](../principles.md)
 | 24 Nov 2026 | Why this is accepted, first point | "The realistic failure of coding agents is changing files to pass" replaced by a statement of the one failure mode that is covered | The old sentence claimed more than is known about how coding agents fail. |
 | 24 Nov 2026 | Conditions, first point | The boundary is stated for every job that executes code of the agent, the verification run included, with what such a job must not hold | The code of the agent also runs in the verification run. The old text named only the agent run. The boundary itself (SR-007) is unchanged. The agent run needs the key of the model provider, which is not a credential that permits a change to the repository. |
 
-Confirmed by the project owner that the clarifications do not change the decision: (name, date)
+## Accepted by
+
+Mazen Khamis, 24 Nov 2026

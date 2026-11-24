@@ -22,7 +22,8 @@ FR-080 (verification in an independent environment), FR-081 (evidence bound to t
    - `permissions: contents: read` only: no secret, no `id-token`, no write right;
    - every checkout with `persist-credentials: false`, and `allow-unsafe-pr-checkout` left at its default `false`;
    - the attestation in a job of its own, which executes no code of the task branch and alone holds `id-token: write` and `attestations: write` (see [ADR-0004](ADR-0004-evidence-by-attestation.md));
-   - an Actions event policy of the project repository allows `pull_request_target` and `workflow_dispatch` only for `verify-trusted.yml` and `approval-gate.yml`.
+   - no cache is read or written, so that a run of untrusted code cannot leave anything that a later trusted run would use;
+   - an Actions event policy of the project repository allows `pull_request_target` and `workflow_dispatch` only for `verify-trusted.yml` and `approval-gate.yml`, and only for the owner's account as actor, so that a pull request from a fork of a public project does not start them.
 4. A run that the platform blocks counts as a blocker, never as passed.
 
 ## Reasons
@@ -35,6 +36,7 @@ FR-080 (verification in an independent environment), FR-081 (evidence bound to t
 ## Remaining risks
 
 - That the event policy keeps both workflows running once the default block is in force can only be shown from 2 Dec 2026 (E1, test 1.24). Until then this decision holds with that condition. If it fails, the checks stop with an error, and nothing counts as verified.
+- Restricting the actor in the event policy was not tested. Until it is, a pull request from a stranger's fork of a public project could start the two workflows; they would still run with read rights only, but they would use runner time.
 - `pull_request_target` remains a trigger that GitHub warns about. The decision is safe only as long as the conditions of point 3 hold. A change to either trusted workflow is a change of protected content.
 - The code under test is not isolated from the test harness at run time. This is accepted in the [risk decision](ADR-0001-risk-acceptance-code-under-test.md).
 
