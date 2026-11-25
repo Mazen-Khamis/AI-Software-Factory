@@ -5,7 +5,6 @@ tmp_path. No real key is used. The forged commits are built here with Git
 plumbing, independently of the module under test.
 """
 
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,132 +13,9 @@ import pytest
 
 from factory.records import RecordError
 from factory.records_branch import PushFailed, RecordsBranch, RecordsInvalid, WriteRefused, default_head_file
-
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "records" / "valid"
-IDENTITY = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
-            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
-
-APPROVED_COMMIT = "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
-# name of the fixture -> path on the records branch
-PATHS = {
-    "approval-states.yaml": "approvals/states/APR-20261124T201000Z-1a2b3c.yaml",
-    "approval-change.yaml": f"approvals/changes/{APPROVED_COMMIT}/APR-20261124T210000Z-aa11bb.yaml",
-    "workorder.yaml": "workorders/WO-20261124T201503Z-3f9a0c.yaml",
-    "run.yaml": "runs/RUN-20261124T201503Z-3f9a0c.yaml",
-    "blocker.yaml": "blockers/BLK-20261124T204000Z-4a5b6c.yaml",
-    "decision.yaml": "decisions/DEC-20261124T205000Z-7d8e9f.yaml",
-}
-EVIDENCE_FOLDER = "evidence/EV-20261124T203000Z-0d1e2f"
-
-FRAME = b"""schema: factory/frame/1
-project: trusscalc
-owner: owner@role-human
-approvers: [owner@role-human]
-confidentiality: open
-agent: claude-code
-"""
-
-
-def fixture(name):
-    return (FIXTURES / name).read_bytes().replace(b"\r\n", b"\n")
-
-
-def evidence_files(folder=EVIDENCE_FOLDER):
-    return {f"{folder}/evidence.yaml": fixture("evidence.yaml"),
-            f"{folder}/result.json": fixture("result.json"),
-            f"{folder}/bundle.jsonl": b'{"bundle": "example"}\n',
-            f"{folder}/trusted_root.jsonl": b'{"root": "example"}\n'}
-
-
-def keygen(folder, name, passphrase=""):
-    key = folder / name
-    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", passphrase, "-C", "", "-f", str(key)], check=True)
-    return key
-
-
-def public(key):
-    return " ".join(Path(str(key) + ".pub").read_text(encoding="utf-8").split()[:2])
-
-
-class Project:
-    """A temporary project repository with a default branch and a records branch."""
-
-    def __init__(self, tmp_path, name="project"):
-        self.tmp = tmp_path
-        self.repo = tmp_path / name
-        self.keys = tmp_path / "keys"
-        self.keys.mkdir(exist_ok=True)
-        self.human = keygen(self.keys, "human")
-        self.factory = keygen(self.keys, "factory")
-        self.guest = keygen(self.keys, "guest")        # a human who is not an approver
-        self.stranger = keygen(self.keys, "stranger")  # a key that is in no list
-        self.repo.mkdir()
-        self.git("init", "--quiet", "--initial-branch=main")
-        self.git("config", "core.autocrlf", "false")
-        self.git("config", "commit.gpgsign", "false")
-        self.signers = (f"owner@role-human {public(self.human)}\n"
-                        f"factory@role-factory {public(self.factory)}\n"
-                        f"guest@role-human {public(self.guest)}\n").encode()
-        self.commit("main", {".factory/frame.yaml": FRAME, ".factory/allowed_signers": self.signers,
-                             "README.md": b"project\n"}, parents=[])
-        self.git("symbolic-ref", "HEAD", "refs/heads/main")
-        self.git("reset", "--quiet", "--hard", "main")
-        self.root = self.commit("factory-records", {"README.md": b"Records of the factory.\n"},
-                                key=self.factory, parents=[])
-        self.records = RecordsBranch(self.repo, head_file=tmp_path / f"{name}-state" / "records-head")
-
-    def git(self, *args, env=None, stdin=None, check=True):
-        result = subprocess.run(["git", "-C", str(self.repo), *args], input=stdin,
-                                env={**os.environ, **IDENTITY, **(env or {})}, capture_output=True)
-        if check and result.returncode != 0:
-            raise AssertionError(f"git {' '.join(args)}: {result.stderr.decode(errors='replace')}")
-        return result.stdout.decode().strip()
-
-    def head(self, branch="factory-records"):
-        return self.git("rev-parse", f"refs/heads/{branch}")
-
-    def tree(self, parent, files):
-        """Tree of `parent` with the files changed: bytes add or replace, None removes, (mode, bytes) sets a mode."""
-        index = {"GIT_INDEX_FILE": str(self.tmp / "test-index")}
-        (self.tmp / "test-index").unlink(missing_ok=True)
-        if parent:
-            self.git("read-tree", parent, env=index)
-        for path, content in files.items():
-            if content is None:
-                self.git("update-index", "--force-remove", path, env=index)
-                continue
-            mode, data = content if isinstance(content, tuple) else ("100644", content)
-            blob = self.git("hash-object", "-w", "--no-filters", "--stdin", stdin=data)
-            self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", env=index)
-        return self.git("write-tree", env=index)
-
-    def commit(self, branch, files, key=None, parents=None, move=True):
-        """Commit the files on the branch with plumbing, signed with `key` or unsigned. Returns the commit."""
-        if parents is None:
-            parents = [self.head(branch)]
-        tree = self.tree(parents[0] if parents else None, files)
-        args = ["commit-tree", tree, "-m", "test commit"]
-        for parent in parents:
-            args += ["-p", parent]
-        if key:
-            args = ["-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", *args, "-S"]
-        commit = self.git(*args)
-        if move:
-            self.git("update-ref", f"refs/heads/{branch}", commit)
-        return commit
-
-    def add(self, name, key=None, content=None):
-        """Add one fixture as a record, signed with the key of its role unless another key is given."""
-        data = content if content is not None else fixture(name)
-        default = self.human if name.startswith(("approval", "decision")) else self.factory
-        return self.commit("factory-records", {PATHS[name]: data}, key=key or default)
-
-    def source(self, name, content=None):
-        """A local file with the content of a fixture, as input of write_record."""
-        file = self.tmp / "input" / name
-        file.parent.mkdir(exist_ok=True)
-        file.write_bytes(content if content is not None else fixture(name))
-        return file
+from helpers.records_project import (
+    APPROVED_COMMIT, EVIDENCE_FOLDER, FRAME, PATHS, Project, evidence_files, fixture, keygen, public,
+)
 
 
 @pytest.fixture
