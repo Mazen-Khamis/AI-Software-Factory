@@ -2,3 +2,9 @@
 # machine; with CRLF the shell script and the Dockerfile would not work.
 *.sh text eol=lf
 Dockerfile text eol=lf
+
+# The record fixtures are kept byte for byte: two of them contain a byte order
+# mark and a carriage return on purpose, and the others must stay LF.
+tests/fixtures/records/** -text
+# The schemas are read by the loader and compared with the generator output.
+schemas/*.json text eol=lf
