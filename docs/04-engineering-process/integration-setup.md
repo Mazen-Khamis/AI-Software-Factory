@@ -1,6 +1,6 @@
 # Setting Up the Integration Repository
 
-Status: Draft 1, 25 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Written with work package 08.
+Status: Draft 2, 25 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Written with work package 08.
 
 Nothing in this file has been run on GitHub yet. The commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
@@ -163,7 +163,7 @@ records.push_records("origin", signing_key=key)
 
 What should happen: a branch `factory/TASK-0001/RUN-…` with one commit appears on GitHub; a pull request is opened; the workflow `verify-trusted` runs with the run name `verify-trusted pr-<number> <commit>`; its job `attest` signs `result.json`; the script prints `evidence written: passed`, and `evidence/EV-…/` with four files is on `factory-records`.
 
-If the script prints `blocker written: …` instead, read the blocker on `factory-records` (`blockers/BLK-….yaml`); its text says which check failed. A start after a blocker needs a decision record, which has no command yet; for a fresh try, use a fresh repository or wait for the command line.
+If the script prints `blocker written: …` instead, read the blocker on `factory-records` (`blockers/BLK-….yaml`); its text says which check failed. A start after a blocker needs a decision record; step 9 has a script for it.
 
 Do not merge the pull request: the merge belongs to a later work package and its rules are not in place.
 
@@ -191,6 +191,59 @@ python -m pytest -m integration tests/integration
 | GC-04 | a failed attempt followed by a passed re-run gives no passed evidence | see below |
 
 For GC-04 a verification must fail once and pass on a re-run. One way: run step 6 for a task whose acceptance test fails only sometimes, or make the first attempt fail from outside (cancel it in the GitHub interface while it runs) and then choose "Re-run all jobs". Then set `FACTORY_INTEGRATION_RUN` to the identifier of that agent run (`RUN-…`). Until such a run exists, the test is skipped and says so.
+
+## 9. Decide on a blocker, with the human key
+
+A task with an open blocker is not started again until a decision record names the blocker (FR-066). There is no command for this yet. Until there is, this script writes the decision: `retry` allows a new start; `abandon` allows one only after a new approval of the states. Like an approval, a decision is yours alone: run it yourself, from `<integration>`, in the environment of the factory. The passphrase of the human key is asked for once.
+
+Find the blocker first. Its file is on `factory-records` under `blockers/`, and its name is its identifier:
+
+```
+git fetch origin
+git ls-tree --name-only origin/factory-records blockers/
+git show origin/factory-records:blockers/<BLK-…>.yaml
+```
+
+```python
+# decide.py — run as: python decide.py <human key> <blocker id> retry|abandon "<reason>"
+import sys, tempfile, pathlib, yaml
+from datetime import datetime, timezone
+from factory.records import new_record_id
+from factory.records_branch import RecordsBranch
+
+key, blocker_id, decision, reason = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+if decision not in ("retry", "abandon"):
+    sys.exit("the decision must be retry or abandon")
+records = RecordsBranch(".")
+found = records.read_records()
+blockers = [r for r in found if r.kind == "blocker" and r.id == blocker_id]
+if not blockers:
+    sys.exit(f"no blocker {blocker_id} on the records branch")
+if any(r.kind == "decision" and r.data["blocker"] == blocker_id for r in found):
+    sys.exit(f"the blocker {blocker_id} has a decision already")
+blocker = blockers[0].data
+print("blocker:", blocker["reason"]["code"], "-", blocker["reason"]["text"])
+print("affects:", blocker["affects"])
+now = datetime.now(timezone.utc)
+record = {
+    "schema": "factory/decision/1",
+    "id": new_record_id("DEC", [r.id for r in found], now),
+    "created": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "by": "owner@role-human",
+    "blocker": blocker_id,
+    "decision": decision,
+    "reason": reason,
+}
+with tempfile.TemporaryDirectory() as tmp:
+    file = pathlib.Path(tmp) / "decision.yaml"
+    file.write_bytes(yaml.safe_dump(record, sort_keys=False).encode("utf-8"))
+    print("decided in commit", records.write_record(file, f"decisions/{record['id']}.yaml", key))
+records.push_records("origin")
+```
+
+The script refuses a blocker that does not exist and one that has a decision already. The blocker record itself is never changed.
+
+A run whose verification never produced a result has no blocker yet: it waits. It gets its blocker when `verify-trusted` has run for its pull request, for example after the pull request was closed and opened again, and the verification of step 6 was asked once more (`Verification(...).advance(<run id>)`). Only then is there something to decide on.
 
 ## Open
 
