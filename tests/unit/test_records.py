@@ -63,7 +63,7 @@ def test_every_invalid_example_is_covered():
 @pytest.mark.req("FR-007")
 def test_unknown_kind_is_rejected(tmp_path):
     f = tmp_path / "x.yaml"
-    f.write_text("schema: factory/nothing/1\n", encoding="utf-8")
+    f.write_text("schema: factory/nothing/1\n", encoding="utf-8", newline="\n")
     with pytest.raises(RecordError, match="unknown kind"):
         load_record(f)
 
@@ -71,7 +71,7 @@ def test_unknown_kind_is_rejected(tmp_path):
 @pytest.mark.req("FR-007")
 def test_missing_schema_field_is_rejected(tmp_path):
     f = tmp_path / "x.yaml"
-    f.write_text("id: REQ-0001\n", encoding="utf-8")
+    f.write_text("id: REQ-0001\n", encoding="utf-8", newline="\n")
     with pytest.raises(RecordError, match="schema"):
         load_record(f)
 
