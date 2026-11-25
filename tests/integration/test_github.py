@@ -14,6 +14,7 @@ record. Nothing here is run by CI.
 """
 
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -22,6 +23,8 @@ import pytest
 
 from factory.records_branch import RecordsBranch
 from factory.verification import Completed, GhCli, GitHubError, NoRun, ResultRefused, Verification, run_name
+
+RUN_NAME = re.compile(r"^verify-trusted pr-(\d+) ([0-9a-f]{40})$")
 
 pytestmark = pytest.mark.integration
 
@@ -46,6 +49,18 @@ class Live:
         self.order = next(r for r in records.read_records() if r.kind == "workorder" and r.data["run"] == self.run["id"]).data
         self.branch = f"factory/{self.order['task']}/{self.run['id']}"
         self.pull = self.verification.open_pull_request(self.branch)
+
+    def run_of_another_pull_request(self):
+        """A completed run of verify-trusted that belongs to another pull request of the repository.
+
+        Returns (run, pull request number, head), or skips: the repository needs
+        a second pull request whose verification has completed.
+        """
+        for run in self.github.workflow_runs("verify-trusted.yml"):
+            match = RUN_NAME.match(run.get("display_title", ""))
+            if match and int(match.group(1)) != self.pull.number and run.get("status") == "completed":
+                return run, int(match.group(1)), match.group(2)
+        pytest.skip("the integration repository has no completed run of verify-trusted for another pull request")
 
     def completed(self):
         """Wait until every attempt of the verification run of the pull request has completed."""
@@ -83,12 +98,21 @@ def test_gc14_run_is_found_by_its_name_and_the_attested_result_names_pull_reques
     runs = [r for r in live.github.workflow_runs("verify-trusted.yml") if r["id"] == found.run_id]
     assert runs and runs[0]["display_title"] == run_name(live.pull.number, live.pull.head)
     assert runs[0]["event"] == "pull_request_target"
-    assert runs[0]["head_sha"] != live.pull.head              # for this event it is the default branch
+    # The run is matched by its name, whatever the API reports as `head_sha`: the first real run
+    # (25 Nov 2026) showed the head of the pull request there, not the default branch.
     verified = live.verification.verify_result(live.order, live.run, live.pull, found)
     assert (verified.data["pull_request"], verified.data["implementation_commit"]) == (live.pull.number, live.pull.head)
-    # a run for another pull request or another head is not matched
+    # a run for another head, or for a pull request that does not exist, is not matched
     assert live.verification.find_verification(live.pull.number, "0" * 40) == NoRun()
     assert live.verification.find_verification(live.pull.number + 100000, live.pull.head) == NoRun()
+    # and the run of another pull request of this repository is not matched for this one
+    other, other_number, other_head = live.run_of_another_pull_request()
+    assert other["id"] != found.run_id
+    assert other["id"] not in {run_id for run_id, _, _ in found.attempts}
+    assert live.verification.find_verification(live.pull.number, other_head) == NoRun()
+    assert live.verification.find_verification(other_number, live.pull.head) == NoRun()
+    matched_for_the_other = live.verification.find_verification(other_number, other_head)
+    assert isinstance(matched_for_the_other, Completed) and found.run_id not in {r for r, _, _ in matched_for_the_other.attempts}
 
 
 @pytest.mark.req("FR-081")
@@ -107,12 +131,18 @@ def test_gc03_attestation_is_refused_for_another_workflow_repository_or_run(live
         live.github.attestation_verify(file, live.name, identity.replace("verify-trusted.yml", "verify-trusted"))
     with pytest.raises(GitHubError):                                             # another repository
         live.github.attestation_verify(file, "cli/cli", identity)
-    with pytest.raises(ResultRefused):                                           # another run than the one found
-        live.verification.verify_result(live.order, live.run, live.pull,
-                                        Completed(True, found.run_id + 1, found.attempt, found.url, found.attempts))
     with pytest.raises(ResultRefused):                                           # another attempt
         live.verification.verify_result(live.order, live.run, live.pull,
                                         Completed(True, found.run_id, found.attempt + 1, found.url, found.attempts))
+    # Another run: the real, attested result of verify-trusted for another pull request of this
+    # repository. Its attestation verifies, and it is refused all the same, because it names
+    # another pull request, another head and another definition than this run.
+    other, other_number, other_head = live.run_of_another_pull_request()
+    other_result = Completed(other.get("conclusion") == "success", other["id"], int(other.get("run_attempt", 1)),
+                             other.get("html_url", ""), ((other["id"], int(other.get("run_attempt", 1)), other.get("conclusion") or "none"),))
+    with pytest.raises(ResultRefused) as refused:
+        live.verification.verify_result(live.order, live.run, live.pull, other_result)
+    assert "pull_request" in str(refused.value), refused.value
 
 
 @pytest.mark.req("FR-081")
