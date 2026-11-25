@@ -15,6 +15,7 @@ TASK = "TASK-0001"
 OTHER_TASK = "TASK-0002"
 TEST_FILE = "tests/acceptance/test_truss_forces.py"
 SUPPORT_FILE = "tests/acceptance/conftest.py"
+SOURCE_FILE = "src/trusscalc/forces.py"
 
 TEST_FRAME = FRAME.replace(b"agent: claude-code", b"agent: test")
 
@@ -29,6 +30,7 @@ class TaskProject(Project):
             "tasks/TASK-0002.yaml": fixture("task.yaml").replace(b"id: TASK-0001", b"id: TASK-0002"),
             TEST_FILE: b"def test_forces():\n    assert False, 'not implemented yet'\n",
             SUPPORT_FILE: b"# fixtures of the acceptance tests\n",
+            SOURCE_FILE: b"def forces():\n    return []\n",
         })
         self._numbers = itertools.count(1)
 
