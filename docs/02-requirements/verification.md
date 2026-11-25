@@ -11,6 +11,7 @@ A record is entered only by the person who performed the verification. A coding 
 | VR-002 | FR-007, DR-005, DR-006 (named by the tests of WP02) | Test (interim record, development workflow, section 3, step 10) | 9629212 | Passed, 71 tests | [CI run 45506856138](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45506856138) | – | 25 Nov 2026 | Mazen Khamis |
 | VR-003 | DR-001, DR-002, DR-027, DR-042, SR-005, SR-006, SR-024, FR-020, FR-023, FR-007 (named by the tests of WP03) | Test (interim record, development workflow, section 3, step 10) | 4231ebc | Passed, 114 tests | [CI run 45668346199](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45668346199) | – | 25 Nov 2026 | Mazen Khamis |
 | VR-004 | IR-001, IR-002, IR-004, IR-005, IR-006, IR-007, IR-008, CR-023, IR-040, DR-021, FR-066 (named by the tests of WP05) | Test (interim record, development workflow, section 3, step 10) | d7394ca | Passed, 188 tests | [CI run 45673860218](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45673860218) | – | 25 Nov 2026 | Mazen Khamis |
+| VR-005 | FR-028, FR-030, FR-031, FR-082, DR-020, DR-043, SR-040, FR-007, FR-023 (named by the tests of WP04) | Test (interim record, development workflow, section 3, step 10) | 6ef49aa | Passed, 240 tests | [CI run 45678838875](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45678838875) | – | 25 Nov 2026 | Mazen Khamis |
 ## Carried Over
 
 A record from an earlier commit may be carried over to a release candidate if what it depends on has not changed since.
