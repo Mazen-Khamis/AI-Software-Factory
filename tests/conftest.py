@@ -11,6 +11,10 @@ import pytest
 # `pytester` is used by the tests of this hook in tests/unit/test_markers.py.
 pytest_plugins = ["pytester"]
 
+# The minimal project of the integration tests has an acceptance test of its own. It belongs
+# to that project, is copied to the integration repository, and is not a test of the factory.
+collect_ignore = ["integration/project"]
+
 REQUIREMENT_ID = re.compile(r"^(FR|IR|DR|SR|QR|CR)-[0-9]{3}$")
 
 
