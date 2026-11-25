@@ -12,6 +12,8 @@ from factory.records import load_record
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "tests" / "integration" / "project"
 SHIPPED = ROOT / "src" / "factory" / "project_files"
+BOM = bytes([0xEF, 0xBB, 0xBF])
+CARRIAGE_RETURN = bytes([13])
 FILES = [".factory/frame.yaml", "pyproject.toml", "requirements/REQ-0001.yaml", "src/hello/__init__.py",
          "tasks/TASK-0001.yaml", "tests/acceptance/test_hello.py"]
 
@@ -49,15 +51,16 @@ def test_acceptance_test_of_the_project_passes_against_the_project(tmp_path):
 
 
 @pytest.mark.support
-def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf_in_git():
-    """Checked on what Git stores, so that the result does not depend on the checkout."""
-    paths = [p.relative_to(ROOT).as_posix() for folder in (PROJECT, SHIPPED) for p in folder.rglob("*")
+def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf():
+    """`.gitattributes` keeps these files at LF on every checkout, so the files themselves are read."""
+    files = [p for folder in (PROJECT, SHIPPED) for p in folder.rglob("*")
              if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts]
-    assert len(paths) == len(FILES) + 2
-    for path in paths:
-        stored = subprocess.run(["git", "-C", str(ROOT), "show", f":{path}"], capture_output=True)
-        if stored.returncode != 0:
-            pytest.skip(f"{path} is not in the index of Git (an export without the repository)")
-        stored.stdout.decode("utf-8")
-        assert not stored.stdout.startswith(b"\xef\xbb\xbf"), path
-        assert b"\r" not in stored.stdout, path
+    assert len(files) == len(FILES) + 2
+    for file in files:
+        raw = file.read_bytes()
+        raw.decode("utf-8")
+        assert not raw.startswith(BOM), file
+        assert CARRIAGE_RETURN not in raw, file
+    attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    assert "tests/integration/project/** text eol=lf" in attributes
+    assert "src/factory/project_files/** text eol=lf" in attributes
