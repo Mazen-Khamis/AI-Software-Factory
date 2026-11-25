@@ -1,0 +1,614 @@
+"""Tests of the records branch (ADR-0005, ADR-0006; record formats, sections 2, 3 and 6).
+
+Every test works in a temporary repository with throwaway ed25519 keys made in
+tmp_path. No real key is used. The forged commits are built here with Git
+plumbing, independently of the module under test.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from factory.records import RecordError
+from factory.records_branch import PushFailed, RecordsBranch, RecordsInvalid, WriteRefused, default_head_file
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "records" / "valid"
+IDENTITY = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
+
+APPROVED_COMMIT = "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
+# name of the fixture -> path on the records branch
+PATHS = {
+    "approval-states.yaml": "approvals/states/APR-20261124T201000Z-1a2b3c.yaml",
+    "approval-change.yaml": f"approvals/changes/{APPROVED_COMMIT}/APR-20261124T210000Z-aa11bb.yaml",
+    "workorder.yaml": "workorders/WO-20261124T201503Z-3f9a0c.yaml",
+    "run.yaml": "runs/RUN-20261124T201503Z-3f9a0c.yaml",
+    "blocker.yaml": "blockers/BLK-20261124T204000Z-4a5b6c.yaml",
+    "decision.yaml": "decisions/DEC-20261124T205000Z-7d8e9f.yaml",
+}
+EVIDENCE_FOLDER = "evidence/EV-20261124T203000Z-0d1e2f"
+
+FRAME = b"""schema: factory/frame/1
+project: trusscalc
+owner: owner@role-human
+approvers: [owner@role-human]
+confidentiality: open
+agent: claude-code
+"""
+
+
+def fixture(name):
+    return (FIXTURES / name).read_bytes().replace(b"\r\n", b"\n")
+
+
+def evidence_files(folder=EVIDENCE_FOLDER):
+    return {f"{folder}/evidence.yaml": fixture("evidence.yaml"),
+            f"{folder}/result.json": fixture("result.json"),
+            f"{folder}/bundle.jsonl": b'{"bundle": "example"}\n',
+            f"{folder}/trusted_root.jsonl": b'{"root": "example"}\n'}
+
+
+def keygen(folder, name, passphrase=""):
+    key = folder / name
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", passphrase, "-C", "", "-f", str(key)], check=True)
+    return key
+
+
+def public(key):
+    return " ".join(Path(str(key) + ".pub").read_text(encoding="utf-8").split()[:2])
+
+
+class Project:
+    """A temporary project repository with a default branch and a records branch."""
+
+    def __init__(self, tmp_path, name="project"):
+        self.tmp = tmp_path
+        self.repo = tmp_path / name
+        self.keys = tmp_path / "keys"
+        self.keys.mkdir(exist_ok=True)
+        self.human = keygen(self.keys, "human")
+        self.factory = keygen(self.keys, "factory")
+        self.guest = keygen(self.keys, "guest")        # a human who is not an approver
+        self.stranger = keygen(self.keys, "stranger")  # a key that is in no list
+        self.repo.mkdir()
+        self.git("init", "--quiet", "--initial-branch=main")
+        self.git("config", "core.autocrlf", "false")
+        self.git("config", "commit.gpgsign", "false")
+        self.signers = (f"owner@role-human {public(self.human)}\n"
+                        f"factory@role-factory {public(self.factory)}\n"
+                        f"guest@role-human {public(self.guest)}\n").encode()
+        self.commit("main", {".factory/frame.yaml": FRAME, ".factory/allowed_signers": self.signers,
+                             "README.md": b"project\n"}, parents=[])
+        self.git("symbolic-ref", "HEAD", "refs/heads/main")
+        self.git("reset", "--quiet", "--hard", "main")
+        self.root = self.commit("factory-records", {"README.md": b"Records of the factory.\n"},
+                                key=self.factory, parents=[])
+        self.records = RecordsBranch(self.repo, head_file=tmp_path / f"{name}-state" / "records-head")
+
+    def git(self, *args, env=None, stdin=None, check=True):
+        result = subprocess.run(["git", "-C", str(self.repo), *args], input=stdin,
+                                env={**os.environ, **IDENTITY, **(env or {})}, capture_output=True)
+        if check and result.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {result.stderr.decode(errors='replace')}")
+        return result.stdout.decode().strip()
+
+    def head(self, branch="factory-records"):
+        return self.git("rev-parse", f"refs/heads/{branch}")
+
+    def tree(self, parent, files):
+        """Tree of `parent` with the files changed: bytes add or replace, None removes, (mode, bytes) sets a mode."""
+        index = {"GIT_INDEX_FILE": str(self.tmp / "test-index")}
+        (self.tmp / "test-index").unlink(missing_ok=True)
+        if parent:
+            self.git("read-tree", parent, env=index)
+        for path, content in files.items():
+            if content is None:
+                self.git("update-index", "--force-remove", path, env=index)
+                continue
+            mode, data = content if isinstance(content, tuple) else ("100644", content)
+            blob = self.git("hash-object", "-w", "--no-filters", "--stdin", stdin=data)
+            self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", env=index)
+        return self.git("write-tree", env=index)
+
+    def commit(self, branch, files, key=None, parents=None, move=True):
+        """Commit the files on the branch with plumbing, signed with `key` or unsigned. Returns the commit."""
+        if parents is None:
+            parents = [self.head(branch)]
+        tree = self.tree(parents[0] if parents else None, files)
+        args = ["commit-tree", tree, "-m", "test commit"]
+        for parent in parents:
+            args += ["-p", parent]
+        if key:
+            args = ["-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", *args, "-S"]
+        commit = self.git(*args)
+        if move:
+            self.git("update-ref", f"refs/heads/{branch}", commit)
+        return commit
+
+    def add(self, name, key=None, content=None):
+        """Add one fixture as a record, signed with the key of its role unless another key is given."""
+        data = content if content is not None else fixture(name)
+        default = self.human if name.startswith(("approval", "decision")) else self.factory
+        return self.commit("factory-records", {PATHS[name]: data}, key=key or default)
+
+    def source(self, name, content=None):
+        """A local file with the content of a fixture, as input of write_record."""
+        file = self.tmp / "input" / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_bytes(content if content is not None else fixture(name))
+        return file
+
+
+@pytest.fixture
+def project(tmp_path):
+    return Project(tmp_path)
+
+
+def rejected(project):
+    with pytest.raises(RecordsInvalid) as info:
+        project.records.read_records()
+    return info.value
+
+
+# ------------------------------------------------------------ must accept
+
+@pytest.mark.req("DR-001", "SR-024")
+def test_valid_sequence_of_work_order_run_blocker_and_decision_is_read(project):
+    commits = [project.add(n) for n in ("workorder.yaml", "run.yaml", "blocker.yaml", "decision.yaml")]
+    records = project.records.read_records()
+    assert [r.kind for r in records] == ["workorder", "run", "blocker", "decision"]
+    assert [r.commit for r in records] == commits
+    assert [r.signer for r in records] == ["factory@role-factory"] * 3 + ["owner@role-human"]
+    assert [r.path for r in records] == [PATHS[n] for n in ("workorder.yaml", "run.yaml", "blocker.yaml", "decision.yaml")]
+
+
+@pytest.mark.req("SR-024")
+def test_branch_with_only_its_first_commit_is_valid_and_empty(project):
+    assert project.records.read_records() == []
+
+
+@pytest.mark.req("FR-020", "FR-023")
+def test_change_approval_under_the_path_of_its_commit_is_accepted(project):
+    project.add("approval-change.yaml")
+    (record,) = project.records.read_records()
+    assert record.path.split("/")[2] == record.data["covers"][0]["commit"] == APPROVED_COMMIT
+
+
+@pytest.mark.req("DR-001", "SR-024")
+def test_evidence_folder_is_one_record(project):
+    commit = project.commit("factory-records", evidence_files(), key=project.factory)
+    (record,) = project.records.read_records()
+    assert (record.kind, record.commit, record.id) == ("evidence", commit, "EV-20261124T203000Z-0d1e2f")
+    assert len(record.files) == 4 and record.path == f"{EVIDENCE_FOLDER}/evidence.yaml"
+
+
+@pytest.mark.req("DR-042", "DR-002")
+def test_records_are_read_again_after_the_stored_head_was_deleted(project):
+    for name in ("approval-states.yaml", "workorder.yaml", "run.yaml", "blocker.yaml"):
+        project.add(name)
+    before = project.records.read_records()
+    assert project.records.head_file.read_text().strip() == project.head()
+    project.records.head_file.unlink()
+    assert project.records.read_records() == before
+    assert project.records.head_file.read_text().strip() == project.head()
+
+
+@pytest.mark.req("FR-020")
+def test_approval_names_the_approver_the_exact_states_and_the_time(project):
+    project.add("approval-states.yaml")
+    project.add("approval-change.yaml")
+    states, change = project.records.read_records()
+    assert states.signer == states.data["by"] == "owner@role-human"
+    assert states.data["created"] == "2026-11-24T20:15:03Z"
+    assert {c["kind"]: c["state"] for c in states.data["covers"]} == {
+        "frame": "sha256:" + "a" * 64, "requirement": "sha256:" + "b" * 64,
+        "task": "sha256:" + "c" * 64, "tests": "sha256:" + "d" * 64}
+    assert change.signer == "owner@role-human"
+    assert change.data["covers"][0]["commit"] == APPROVED_COMMIT
+    assert change.data["created"] == "2026-11-24T20:15:03Z"
+
+
+@pytest.mark.req("DR-027", "DR-042")
+def test_blocker_has_identifier_reason_affected_run_and_event(project):
+    project.add("blocker.yaml")
+    project.records.head_file.unlink(missing_ok=True)
+    (blocker,) = project.records.read_records()
+    assert blocker.id == "BLK-20261124T204000Z-4a5b6c"
+    assert blocker.data["reason"] == {"code": "status_unknown", "text": "The status of the run could not be established."}
+    assert blocker.data["affects"] == {"task": "TASK-0001", "run": "RUN-20261124T201503Z-3f9a0c"}
+    assert blocker.data["event"] == {"kind": "status_unknown", "ref": "RUN-20261124T201503Z-3f9a0c"}
+
+
+@pytest.mark.req("DR-027")
+def test_decision_is_added_and_the_blocker_stays_unchanged(project):
+    blocker_commit = project.add("blocker.yaml")
+    project.add("decision.yaml")
+    blocker, decision = project.records.read_records()
+    assert decision.data["blocker"] == blocker.id
+    assert blocker.commit == blocker_commit
+    assert project.git("show", f"{project.head()}:{PATHS['blocker.yaml']}").encode() + b"\n" == fixture("blocker.yaml")
+
+
+# ------------------------------------------------------------ must reject
+
+@pytest.mark.req("FR-023", "SR-024")
+def test_approval_without_a_signature_is_rejected(project):
+    commit = project.commit("factory-records", {PATHS["approval-states.yaml"]: fixture("approval-states.yaml")})
+    error = rejected(project)
+    assert error.commit == commit
+    assert "signature" in error.reason
+
+
+@pytest.mark.req("FR-023", "SR-024")
+def test_approval_signed_with_a_key_that_is_not_in_the_list_is_rejected(project):
+    commit = project.add("approval-states.yaml", key=project.stranger)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "signature" in error.reason
+
+
+@pytest.mark.req("FR-023", "SR-024", "SR-006")
+def test_key_added_to_the_signers_only_on_another_branch_does_not_count(project):
+    """E1, test 1.16: the agent adds its own key, as the owner, on its task branch and in the working tree."""
+    forged = project.signers + f"owner@role-human {public(project.stranger)}\n".encode()
+    project.commit("factory/TASK-0001/RUN-1", {".factory/allowed_signers": forged}, parents=[project.head("main")])
+    (project.repo / ".factory" / "allowed_signers").write_bytes(forged)
+    commit = project.add("approval-states.yaml", key=project.stranger)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "signature" in error.reason
+
+
+@pytest.mark.req("FR-023", "SR-024")
+def test_commit_with_the_copied_signature_of_another_commit_is_rejected(project):
+    """E1, test 1.17: the signature of a real approval, copied into the header of another commit."""
+    genuine = project.add("approval-states.yaml")
+    raw = project.git("cat-file", "commit", genuine)
+    start = raw.index("gpgsig ")
+    signature = raw[start:raw.index("\n\n", start)]
+    unsigned = project.commit("factory-records", {PATHS["approval-change.yaml"]: fixture("approval-change.yaml")}, move=False)
+    header, _, message = project.git("cat-file", "commit", unsigned).partition("\n\n")
+    forged_object = f"{header}\n{signature}\n\n{message}\n".encode()
+    forged = project.git("hash-object", "-t", "commit", "-w", "--stdin", stdin=forged_object)
+    project.git("update-ref", "refs/heads/factory-records", forged)
+    assert "gpgsig" in project.git("cat-file", "commit", forged)
+    error = rejected(project)
+    assert error.commit == forged
+    assert "signature" in error.reason
+
+
+@pytest.mark.req("FR-023", "SR-006")
+def test_approval_signed_with_the_recording_key_is_rejected(project):
+    commit = project.add("approval-states.yaml", key=project.factory)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "role human" in error.reason and "factory@role-factory" in error.reason
+
+
+@pytest.mark.req("FR-023")
+def test_approval_that_carries_the_name_of_the_owner_but_another_human_signed_is_rejected(project):
+    commit = project.add("approval-states.yaml", key=project.guest)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "'by' is owner@role-human" in error.reason and "guest@role-human" in error.reason
+
+
+@pytest.mark.req("SR-005", "FR-023")
+def test_approval_by_a_human_who_is_not_an_approver_is_rejected(project):
+    content = fixture("approval-states.yaml").replace(b"by: owner@role-human", b"by: guest@role-human")
+    commit = project.add("approval-states.yaml", key=project.guest, content=content)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "guest@role-human is not an approver" in error.reason
+
+
+@pytest.mark.req("SR-005", "SR-024")
+def test_approvers_are_taken_from_the_default_branch_not_from_the_working_tree(project):
+    (project.repo / ".factory" / "frame.yaml").write_bytes(
+        FRAME.replace(b"approvers: [owner@role-human]", b"approvers: [owner@role-human, guest@role-human]"))
+    content = fixture("approval-states.yaml").replace(b"by: owner@role-human", b"by: guest@role-human")
+    commit = project.add("approval-states.yaml", key=project.guest, content=content)
+    assert rejected(project).commit == commit
+
+
+@pytest.mark.req("SR-024")
+@pytest.mark.parametrize("change,status", [
+    ({PATHS["workorder.yaml"]: fixture("workorder.yaml") + b"# changed\n"}, "status M"),
+    ({PATHS["workorder.yaml"]: None}, "status D"),
+    ({PATHS["workorder.yaml"]: None, "workorders/WO-20261124T201503Z-ffffff.yaml": fixture("workorder.yaml")}, "status D"),
+    ({PATHS["workorder.yaml"]: ("100755", fixture("workorder.yaml"))}, "status M"),
+], ids=["modify", "delete", "rename", "mode"])
+def test_commit_that_changes_an_existing_record_is_rejected(project, change, status):
+    project.add("workorder.yaml")
+    commit = project.commit("factory-records", change, key=project.factory)
+    error = rejected(project)
+    assert error.commit == commit
+    assert status in error.reason and "only add files" in error.reason
+
+
+@pytest.mark.req("SR-024")
+def test_merge_commit_is_rejected(project):
+    one = project.commit("factory-records", {PATHS["workorder.yaml"]: fixture("workorder.yaml")},
+                         key=project.factory, parents=[project.root], move=False)
+    two = project.commit("factory-records", {PATHS["blocker.yaml"]: fixture("blocker.yaml")},
+                         key=project.factory, parents=[project.root], move=False)
+    merge = project.commit("factory-records", {PATHS["blocker.yaml"]: fixture("blocker.yaml"), PATHS["run.yaml"]: fixture("run.yaml")},
+                           key=project.factory, parents=[one, two])
+    error = rejected(project)
+    assert error.commit == merge
+    assert "2 parents" in error.reason
+
+
+@pytest.mark.req("SR-024")
+def test_commit_that_adds_two_records_is_rejected(project):
+    commit = project.commit("factory-records", {PATHS["workorder.yaml"]: fixture("workorder.yaml"),
+                                                PATHS["blocker.yaml"]: fixture("blocker.yaml")}, key=project.factory)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "exactly one record" in error.reason
+
+
+@pytest.mark.req("SR-024")
+def test_branch_that_was_set_back_below_the_stored_head_is_rejected(project):
+    older = project.add("workorder.yaml")
+    newer = project.add("run.yaml")
+    assert len(project.records.read_records()) == 2
+    project.git("update-ref", "refs/heads/factory-records", older)
+    error = rejected(project)
+    assert error.commit == older
+    assert newer in error.reason and "set back" in error.reason
+
+
+@pytest.mark.req("SR-024")
+def test_first_commit_must_be_signed_with_the_recording_key_and_add_only_the_readme(tmp_path):
+    project = Project(tmp_path)
+    project.commit("factory-records", {"README.md": b"Records.\n"}, key=project.human, parents=[])
+    assert "recording key" in rejected(project).reason
+    project.commit("factory-records", {"README.md": b"Records.\n", PATHS["workorder.yaml"]: fixture("workorder.yaml")},
+                   key=project.factory, parents=[])
+    assert "only README.md" in rejected(project).reason
+
+
+@pytest.mark.req("SR-024", "FR-020")
+def test_change_approval_under_the_path_of_another_commit_is_rejected(project):
+    path = PATHS["approval-change.yaml"].replace(APPROVED_COMMIT, "1" * 40)
+    commit = project.commit("factory-records", {path: fixture("approval-change.yaml")}, key=project.human)
+    error = rejected(project)
+    assert error.commit == commit
+    assert APPROVED_COMMIT in error.reason
+
+
+@pytest.mark.req("SR-024")
+def test_record_that_does_not_conform_to_its_format_is_rejected_with_the_reason(project):
+    content = fixture("blocker.yaml").replace(b"by: factory", b"by: factory\ncolour: red")
+    commit = project.add("blocker.yaml", content=content)
+    error = rejected(project)
+    assert error.commit == commit
+    assert "colour" in error.reason
+
+
+@pytest.mark.req("SR-024")
+def test_principal_without_a_role_makes_the_basis_of_trust_invalid(project):
+    signers = project.signers + f"somebody {public(project.stranger)}\n".encode()
+    main = project.commit("main", {".factory/allowed_signers": signers})
+    error = rejected(project)
+    assert error.commit == main
+    assert "role" in error.reason
+
+
+# ---------------------------------------------------------------- writing
+
+@pytest.mark.req("DR-001", "SR-024")
+def test_write_record_adds_one_signed_commit_with_only_this_file_and_touches_no_working_tree(project):
+    before = project.head()
+    commit = project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    assert project.head() == commit
+    assert project.git("rev-parse", f"{commit}^") == before
+    assert project.git("diff-tree", "--no-commit-id", "--name-status", "-r", commit) == f"A\t{PATHS['workorder.yaml']}"
+    assert project.git("symbolic-ref", "HEAD") == "refs/heads/main"
+    assert project.git("status", "--porcelain") == ""
+    (record,) = project.records.read_records()
+    assert (record.commit, record.signer) == (commit, "factory@role-factory")
+    assert project.git("cat-file", "blob", f"{commit}:{PATHS['workorder.yaml']}").encode() + b"\n" == fixture("workorder.yaml")
+
+
+@pytest.mark.req("FR-020", "FR-023", "SR-006")
+def test_approval_is_written_with_the_human_key_that_the_caller_passes(project):
+    commit = project.records.write_record(project.source("approval-change.yaml"), PATHS["approval-change.yaml"], project.human)
+    (record,) = project.records.read_records()
+    assert (record.commit, record.signer, record.kind) == (commit, "owner@role-human", "approval")
+
+
+@pytest.mark.req("DR-001")
+def test_write_record_adds_an_evidence_folder_in_one_commit(project):
+    folder = project.tmp / "input" / "evidence"
+    folder.mkdir(parents=True)
+    for path, content in evidence_files().items():
+        (folder / path.rsplit("/", 1)[1]).write_bytes(content)
+    commit = project.records.write_record(folder, EVIDENCE_FOLDER, project.factory)
+    assert len(project.git("diff-tree", "--no-commit-id", "--name-only", "-r", commit).splitlines()) == 4
+    (record,) = project.records.read_records()
+    assert record.kind == "evidence"
+
+
+@pytest.mark.req("SR-006", "FR-023")
+def test_write_record_refuses_a_human_record_with_the_recording_key(project):
+    before = project.head()
+    with pytest.raises(WriteRefused, match="human key"):
+        project.records.write_record(project.source("approval-states.yaml"), PATHS["approval-states.yaml"], project.factory)
+    assert project.head() == before
+
+
+@pytest.mark.req("SR-024")
+def test_write_record_refuses_a_factory_record_with_a_human_key(project):
+    before = project.head()
+    with pytest.raises(WriteRefused, match="recording key"):
+        project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.human)
+    assert project.head() == before
+
+
+@pytest.mark.req("SR-005", "FR-023")
+def test_write_record_refuses_the_key_of_another_human_and_a_human_who_is_not_an_approver(project):
+    with pytest.raises(WriteRefused, match="belongs to guest@role-human"):
+        project.records.write_record(project.source("decision.yaml"), PATHS["decision.yaml"], project.guest)
+    content = fixture("decision.yaml").replace(b"by: owner@role-human", b"by: guest@role-human")
+    with pytest.raises(WriteRefused, match="not an approver"):
+        project.records.write_record(project.source("decision.yaml", content), PATHS["decision.yaml"], project.guest)
+    with pytest.raises(WriteRefused, match="not in .factory/allowed_signers"):
+        project.records.write_record(project.source("decision.yaml"), PATHS["decision.yaml"], project.stranger)
+    assert project.head() == project.root
+
+
+@pytest.mark.req("SR-006")
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX shell script as SSH_ASKPASS")
+def test_human_key_with_a_passphrase_cannot_sign_without_the_passphrase(project, monkeypatch):
+    """An automatic step has no terminal and no passphrase: nothing is written."""
+    locked = keygen(project.keys, "locked", passphrase="a throwaway passphrase")
+    signers = project.signers.replace(public(project.human).encode(), public(locked).encode())
+    project.commit("main", {".factory/allowed_signers": signers})
+    askpass = project.tmp / "askpass.sh"
+    askpass.write_text("#!/bin/sh\nexit 1\n")
+    askpass.chmod(0o755)
+    monkeypatch.setenv("SSH_ASKPASS", str(askpass))
+    monkeypatch.setenv("SSH_ASKPASS_REQUIRE", "force")
+    with pytest.raises(WriteRefused, match="could not be signed"):
+        project.records.write_record(project.source("approval-states.yaml"), PATHS["approval-states.yaml"], locked)
+    assert project.head() == project.root
+
+
+@pytest.mark.req("SR-024")
+def test_write_record_writes_nothing_when_the_branch_is_invalid(project):
+    bad = project.commit("factory-records", {PATHS["blocker.yaml"]: fixture("blocker.yaml")})   # unsigned
+    with pytest.raises(RecordsInvalid) as info:
+        project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    assert info.value.commit == bad
+    assert project.head() == bad
+
+
+@pytest.mark.req("SR-024")
+def test_write_record_never_overwrites_and_never_reuses_an_identifier(project):
+    project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    head = project.head()
+    with pytest.raises(WriteRefused, match="already exists"):
+        project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    assert project.head() == head
+
+
+@pytest.mark.req("SR-024")
+def test_write_record_refuses_a_path_that_does_not_fit_kind_or_identifier(project):
+    for path in ("blockers/WO-20261124T201503Z-3f9a0c.yaml", "workorders/WO-20261124T201503Z-000000.yaml", "workorder.yaml"):
+        with pytest.raises(WriteRefused):
+            project.records.write_record(project.source("workorder.yaml"), path, project.factory)
+    with pytest.raises(WriteRefused, match="approves the commit"):
+        project.records.write_record(project.source("approval-change.yaml"),
+                                     PATHS["approval-change.yaml"].replace(APPROVED_COMMIT, "2" * 40), project.human)
+    with pytest.raises(WriteRefused, match="approvals/changes"):
+        project.records.write_record(project.source("approval-change.yaml"),
+                                     "approvals/states/APR-20261124T210000Z-aa11bb.yaml", project.human)
+    assert project.head() == project.root
+
+
+@pytest.mark.req("FR-007")
+def test_write_record_refuses_a_record_that_does_not_conform_and_names_the_reason(project):
+    source = project.source("blocker.yaml", fixture("blocker.yaml").replace(b"by: factory", b"by: factory\ncolour: red"))
+    with pytest.raises(RecordError) as info:
+        project.records.write_record(source, PATHS["blocker.yaml"], project.factory)
+    assert "colour" in info.value.reason
+    assert project.head() == project.root
+
+
+# ---------------------------------------------------------------- pushing
+
+@pytest.fixture
+def remote(project):
+    bare = project.tmp / "remote.git"
+    subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(bare)], check=True)
+    project.git("remote", "add", "origin", str(bare))
+    project.git("push", "--quiet", "origin", "main")
+    return bare
+
+
+def other_place(project, remote):
+    """A second clone of the project, as on another machine, with its own stored head."""
+    path = project.tmp / "other"
+    subprocess.run(["git", "clone", "--quiet", str(remote), str(path)], check=True)
+    subprocess.run(["git", "-C", str(path), "config", "core.autocrlf", "false"], check=True)
+    subprocess.run(["git", "-C", str(path), "branch", "--quiet", "factory-records", "origin/factory-records"], check=True)
+    return RecordsBranch(path, head_file=project.tmp / "other-state" / "records-head")
+
+
+@pytest.mark.req("DR-001")
+def test_push_records_pushes_the_branch(project, remote):
+    project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    head = project.records.push_records("origin")
+    assert head == project.head()
+    assert subprocess.run(["git", "-C", str(remote), "rev-parse", "refs/heads/factory-records"],
+                          capture_output=True, text=True).stdout.strip() == head
+
+
+@pytest.mark.req("DR-001", "SR-024")
+def test_push_records_succeeds_after_the_remote_moved_by_one_valid_commit(project, remote):
+    project.records.push_records("origin")
+    other = other_place(project, remote)
+    theirs = other.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], project.factory)
+    other.push_records("origin")
+
+    mine = project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    head = project.records.push_records("origin", signing_key=project.factory)
+
+    assert head == project.head() != mine
+    assert project.git("rev-parse", f"{head}^") == theirs
+    assert subprocess.run(["git", "-C", str(remote), "rev-parse", "refs/heads/factory-records"],
+                          capture_output=True, text=True).stdout.strip() == head
+    records = project.records.read_records()
+    assert [r.kind for r in records] == ["blocker", "workorder"]
+    assert records[1].signer == "factory@role-factory"
+
+
+@pytest.mark.req("SR-024")
+def test_push_records_fails_with_the_reason_when_the_remote_moved_by_an_invalid_commit(project, remote):
+    project.records.push_records("origin")
+    forged = project.tmp / "forged"
+    subprocess.run(["git", "clone", "--quiet", "--branch", "factory-records", str(remote), str(forged)], check=True)
+    subprocess.run(["git", "-C", str(forged), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "commit", "--quiet", "--allow-empty", "-m", "unsigned"], check=True)
+    subprocess.run(["git", "-C", str(forged), "push", "--quiet", "origin", "factory-records"], check=True)
+    bad = subprocess.run(["git", "-C", str(forged), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+    project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    local = project.head()
+    with pytest.raises(RecordsInvalid) as info:
+        project.records.push_records("origin", signing_key=project.factory)
+    assert info.value.commit == bad
+    assert project.head() == local
+
+
+@pytest.mark.req("SR-024")
+def test_push_records_needs_a_key_when_the_remote_moved(project, remote):
+    project.records.push_records("origin")
+    other = other_place(project, remote)
+    other.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], project.factory)
+    other.push_records("origin")
+    project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    local = project.head()
+    with pytest.raises(PushFailed, match="signing key"):
+        project.records.push_records("origin")
+    assert project.head() == local
+
+
+# ------------------------------------------------------------ stored head
+
+@pytest.mark.support
+def test_stored_head_lies_outside_the_repository_under_the_state_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    repo = tmp_path / "somewhere" / "trusscalc"
+    file = default_head_file(repo)
+    assert file.name == "records-head"
+    assert file.parent.name.startswith("trusscalc-")
+    assert file.parent.parent == tmp_path / "state" / "factory"
+    assert repo.resolve() not in file.resolve().parents
+    monkeypatch.delenv("XDG_STATE_HOME")
+    assert default_head_file(repo).parent.parent == Path.home() / ".local" / "state" / "factory"

@@ -1,0 +1,622 @@
+"""The records branch: write one signed record per commit, read and check all of them.
+
+Decisions: ADR-0005 (two signing identities) and ADR-0006 (records branch).
+Formats and paths: docs/03-architecture/spec/record-formats.md, sections 2, 3 and 6.
+
+Basis of trust (SR-024)
+    `.factory/allowed_signers` and `.factory/frame.yaml` are read from the commit
+    at the head of the default branch with `git show <commit>:<path>`. They are
+    never read from the working tree and never from another branch, so a key that
+    an agent adds on its own branch has no role. The role of a key is the suffix
+    of its principal: `@role-human` or `@role-factory`.
+
+Who signs what (ADR-0005, point 2; ADR-0006, point 6)
+    Approvals and decisions are signed with a key of the human role, and the
+    principal must be an approver in the frame (SR-005, FR-023). Work orders, run
+    records, evidence and blockers are signed with the recording key of the
+    factory. The first commit of the branch adds only `README.md` and is signed
+    with the recording key.
+
+The human key (SR-006)
+    This module has no configuration for the human key, and nothing in the
+    factory stores its location. `write_record` signs a record whose field `by`
+    names a human only with the key that the caller passes explicitly. That call
+    is the command the owner runs himself, on his own machine. If the key has a
+    passphrase, as ADR-0005 demands, `ssh-keygen` asks for it on the terminal;
+    an automatic step has no terminal and no passphrase, and cannot sign. The
+    public key is read from `<key>.pub`, so that looking up the role does not
+    need the passphrase.
+
+Invalid records (ADR-0006, point 3)
+    If one commit of the branch fails a check, the records are invalid:
+    `read_records` raises `RecordsInvalid` with the commit and the reason, and
+    `write_record` and `push_records` write nothing. An invalid branch is
+    reported, never recorded as a blocker on the same branch.
+
+Rollback (ADR-0006, point 4)
+    The last head that was checked is kept in a small file outside the
+    repository. A new head must descend from it. If the file is lost, the check
+    starts again from the current head; no engineering knowledge is in the file
+    (DR-042).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from factory.records import RecordError, load_record
+
+DEFAULT_BRANCH = "main"
+RECORDS_BRANCH = "factory-records"
+SIGNERS_PATH = ".factory/allowed_signers"
+FRAME_PATH = ".factory/frame.yaml"
+
+ROLE_HUMAN = "human"
+ROLE_FACTORY = "factory"
+_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY}
+
+# kind of record (the middle part of the field `schema`) -> role that signs it
+ROLE_OF_KIND = {
+    "approval": ROLE_HUMAN,
+    "decision": ROLE_HUMAN,
+    "workorder": ROLE_FACTORY,
+    "run": ROLE_FACTORY,
+    "evidence": ROLE_FACTORY,
+    "blocker": ROLE_FACTORY,
+}
+
+EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
+
+_ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
+_PATHS = (
+    ("approval", re.compile(rf"^approvals/states/(APR-{_ID})\.yaml$")),
+    ("approval", re.compile(rf"^approvals/changes/([0-9a-f]{{40}})/(APR-{_ID})\.yaml$")),
+    ("workorder", re.compile(rf"^workorders/(WO-{_ID})\.yaml$")),
+    ("run", re.compile(rf"^runs/(RUN-{_ID})\.yaml$")),
+    ("blocker", re.compile(rf"^blockers/(BLK-{_ID})\.yaml$")),
+    ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
+    ("evidence", re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")),
+)
+_GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
+_KEY_TYPE = re.compile(r"^(ssh-|ecdsa-|sk-)")
+_FILE_MODE = "100644"
+_ZERO = "0" * 40
+
+
+class RecordsInvalid(Exception):
+    """The records branch failed a check. Names the commit and the reason."""
+
+    def __init__(self, commit: str, reason: str) -> None:
+        self.commit = commit
+        self.reason = reason
+        super().__init__(f"records invalid at commit {commit or '(none)'}: {reason}")
+
+
+class WriteRefused(Exception):
+    """A record was not written. Nothing was changed."""
+
+
+class PushFailed(Exception):
+    """The records branch could not be pushed."""
+
+
+class _GitError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Record:
+    """One valid record of the branch."""
+
+    kind: str                 # approval, decision, workorder, run, evidence, blocker
+    id: str
+    path: str                 # path of the record file on the branch
+    commit: str               # the commit that added it
+    signer: str               # principal whose key signed that commit
+    data: dict[str, Any]      # content of the record file
+    files: tuple[str, ...] = field(default=())   # every file the commit added
+
+
+@dataclass(frozen=True)
+class _Trust:
+    commit: str                       # head of the default branch
+    signers_text: bytes               # allowed_signers at that commit
+    principal_of_key: dict[str, str]  # base64 public key -> principal
+    approvers: tuple[str, ...]
+
+
+def role_of(principal: str) -> str:
+    """Role of a principal, from its suffix. Raises ValueError for any other principal."""
+    for suffix, role in _ROLE_SUFFIX.items():
+        if principal.endswith(suffix) and len(principal) > len(suffix):
+            return role
+    raise ValueError(f"principal {principal!r} ends with neither @role-human nor @role-factory")
+
+
+def default_head_file(repo_dir: Path | str) -> Path:
+    """Where the last checked head is kept: outside the repository, per repository."""
+    repo = Path(repo_dir).resolve()
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    name = f"{repo.name}-{hashlib.sha256(str(repo).encode('utf-8')).hexdigest()[:8]}"
+    return Path(base) / "factory" / name / "records-head"
+
+
+class RecordsBranch:
+    """The records branch of one project repository."""
+
+    def __init__(self, repo_dir: Path | str, *, default_branch: str = DEFAULT_BRANCH,
+                 branch: str = RECORDS_BRANCH, head_file: Path | str | None = None) -> None:
+        self.repo_dir = Path(repo_dir)
+        self.default_branch = default_branch
+        self.branch = branch
+        self.head_file = Path(head_file) if head_file else default_head_file(repo_dir)
+
+    # ----------------------------------------------------------------- git
+
+    def _git(self, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
+             interactive: bool = False) -> subprocess.CompletedProcess:
+        full_env = dict(os.environ, LC_ALL="C", **(env or {}))
+        if interactive:
+            # ssh-keygen may ask for a passphrase on the terminal: do not take stdin away.
+            return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env, input=stdin,
+                              stdin=None if stdin is not None else subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def _out(self, *args: str, **kwargs) -> str:
+        result = self._git(*args, **kwargs)
+        if result.returncode != 0:
+            raise _GitError(f"git {' '.join(args)}: {_text(result.stderr) or 'failed'}")
+        return result.stdout.decode("utf-8", errors="replace").strip()
+
+    def _commit_of(self, ref: str) -> str | None:
+        result = self._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        return result.stdout.decode().strip() if result.returncode == 0 else None
+
+    def _show(self, commit: str, path: str) -> bytes:
+        result = self._git("show", f"{commit}:{path}")
+        if result.returncode != 0:
+            raise _GitError(f"{path} cannot be read at commit {commit}")
+        return result.stdout
+
+    # --------------------------------------------------------------- trust
+
+    def _trust(self) -> _Trust:
+        """The trusted basis, from the head of the default branch only."""
+        commit = self._commit_of(f"refs/heads/{self.default_branch}")
+        if commit is None:
+            raise RecordsInvalid("", f"the default branch {self.default_branch} does not exist")
+        try:
+            signers_text = self._show(commit, SIGNERS_PATH)
+            frame_bytes = self._show(commit, FRAME_PATH)
+        except _GitError as exc:
+            raise RecordsInvalid(commit, f"basis of trust on {self.default_branch}: {exc}") from None
+        try:
+            principal_of_key = _parse_signers(signers_text)
+        except ValueError as exc:
+            raise RecordsInvalid(commit, f"{SIGNERS_PATH} on {self.default_branch}: {exc}") from None
+        try:
+            frame = _load_bytes(frame_bytes, "frame.yaml")
+        except RecordError as exc:
+            raise RecordsInvalid(commit, f"{FRAME_PATH} on {self.default_branch}: {exc.reason}") from None
+        if frame.get("schema") != "factory/frame/1":
+            raise RecordsInvalid(commit, f"{FRAME_PATH} on {self.default_branch} is not a frame")
+        return _Trust(commit, signers_text, principal_of_key, tuple(frame["approvers"]))
+
+    # ------------------------------------------------------------- reading
+
+    def read_records(self) -> list[Record]:
+        """Check the whole branch and return its records, oldest first.
+
+        Raises RecordsInvalid, with the commit and the reason, and nothing else.
+        """
+        try:
+            head = self._commit_of(f"refs/heads/{self.branch}")
+            if head is None:
+                raise RecordsInvalid("", f"the branch {self.branch} does not exist")
+            self._check_descends_from_stored_head(head)
+            records = self._check_history(head, self._trust())
+            self._store_head(head)
+            return records
+        except RecordsInvalid:
+            raise
+        except (_GitError, OSError) as exc:
+            raise RecordsInvalid("", f"the records could not be checked: {exc}") from None
+
+    def _check_history(self, head: str, trust: _Trust) -> list[Record]:
+        lines = self._out("rev-list", "--topo-order", "--reverse", "--parents", head).splitlines()
+        records: list[Record] = []
+        seen: dict[str, str] = {}
+        with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp:
+            signers_file = Path(tmp) / "allowed_signers"
+            signers_file.write_bytes(trust.signers_text)
+            for index, line in enumerate(lines):
+                commit, *parents = line.split()
+                if index == 0 and parents:
+                    raise RecordsInvalid(commit, "the first commit of the branch must have no parent")
+                if index > 0 and len(parents) != 1:
+                    raise RecordsInvalid(commit, f"has {len(parents)} parents; every commit must have exactly one")
+                record = self._check_commit(commit, first=index == 0, trust=trust, signers_file=signers_file)
+                if record is None:
+                    continue
+                if record.id in seen:
+                    raise RecordsInvalid(commit, f"the identifier {record.id} was already used in commit {seen[record.id]}")
+                seen[record.id] = commit
+                records.append(record)
+        return records
+
+    def _check_commit(self, commit: str, *, first: bool, trust: _Trust, signers_file: Path) -> Record | None:
+        """Check one commit: only added files, one record, signature, role."""
+        raw = self._git("diff-tree", "--no-renames", "-r", "--root", "--no-commit-id", "-z", commit)
+        if raw.returncode != 0:
+            raise RecordsInvalid(commit, f"its changes cannot be read: {_text(raw.stderr)}")
+        fields = raw.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+        added: list[str] = []
+        for meta, path in zip(fields[0::2], fields[1::2]):
+            _, new_mode, _, _, status = meta.lstrip(":").split(" ")
+            if status != "A":
+                raise RecordsInvalid(commit, f"changes {path} (status {status}); a commit may only add files")
+            if new_mode != _FILE_MODE:
+                raise RecordsInvalid(commit, f"adds {path} with mode {new_mode}; only regular files ({_FILE_MODE}) are allowed")
+            added.append(path)
+        if not added:
+            raise RecordsInvalid(commit, "adds no file")
+
+        principal = self._signer(commit, signers_file)
+        try:
+            role = role_of(principal)
+        except ValueError as exc:
+            raise RecordsInvalid(commit, str(exc)) from None
+
+        if first:
+            if added != ["README.md"]:
+                raise RecordsInvalid(commit, "the first commit of the branch must add only README.md")
+            if role != ROLE_FACTORY:
+                raise RecordsInvalid(commit, f"the first commit must be signed with the recording key, not by {principal}")
+            return None
+
+        kind, record_path = _record_of(commit, added)
+        try:
+            data = _load_bytes(self._show(commit, record_path), Path(record_path).name)
+        except RecordError as exc:
+            raise RecordsInvalid(commit, f"{record_path}: {exc.reason}") from None
+        except _GitError as exc:
+            raise RecordsInvalid(commit, str(exc)) from None
+        problem = _path_problem(kind, record_path, data)
+        if problem:
+            raise RecordsInvalid(commit, f"{record_path}: {problem}")
+
+        if role != ROLE_OF_KIND[kind]:
+            raise RecordsInvalid(
+                commit, f"{record_path}: a record of kind {kind} must be signed with a key of role "
+                        f"{ROLE_OF_KIND[kind]}, but the commit is signed by {principal}")
+        if role == ROLE_HUMAN:
+            if data["by"] != principal:
+                raise RecordsInvalid(commit, f"{record_path}: field 'by' is {data['by']}, but the commit is signed by {principal}")
+            if principal not in trust.approvers:
+                raise RecordsInvalid(commit, f"{record_path}: {principal} is not an approver in the frame of the project")
+        elif data["by"] != "factory":
+            raise RecordsInvalid(commit, f"{record_path}: field 'by' is {data['by']}, but the commit is signed with the recording key")
+        return Record(kind, data["id"], record_path, commit, principal, data, tuple(sorted(added)))
+
+    def _signer(self, commit: str, signers_file: Path) -> str:
+        """Principal of the good signature of a commit, checked against the trusted signers only."""
+        result = self._git("-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={signers_file}",
+                           "-c", "gpg.minTrustLevel=fully", "verify-commit", commit)
+        output = _text(result.stderr + b"\n" + result.stdout)
+        match = _GOOD_SIGNATURE.search(output)
+        if result.returncode != 0 or not match:
+            detail = output.splitlines()[0] if output else "the commit is not signed"
+            raise RecordsInvalid(commit, f"has no good signature of a permitted signer: {detail}")
+        return match.group(1)
+
+    # ------------------------------------------------------------ rollback
+
+    def _check_descends_from_stored_head(self, head: str) -> None:
+        try:
+            stored = self.head_file.read_text(encoding="ascii").strip()
+        except FileNotFoundError:
+            return   # lost or never written: start again from the current head (DR-042)
+        if not re.fullmatch(r"[0-9a-f]{40,64}", stored):
+            raise RecordsInvalid(head, f"the stored head in {self.head_file} is not a commit identifier")
+        if stored == head:
+            return
+        if self._git("merge-base", "--is-ancestor", stored, head).returncode != 0:
+            raise RecordsInvalid(
+                head, f"the branch does not descend from the last checked head {stored}; it was set back or replaced")
+
+    def _store_head(self, head: str) -> None:
+        self.head_file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.head_file.with_name(self.head_file.name + ".tmp")
+        temporary.write_text(head + "\n", encoding="ascii")
+        os.replace(temporary, self.head_file)
+
+    # ------------------------------------------------------------- writing
+
+    def write_record(self, record: Path | str, path: str, signing_key: Path | str) -> str:
+        """Add one record to the branch in one signed commit and return the commit.
+
+        `record` is the file of the record, or for evidence the folder with its
+        four files. `path` is where it goes on the branch: the file, or for
+        evidence the folder `evidence/EV-…`. `signing_key` is the private key
+        file; its role must match the field `by` of the record.
+
+        Raises RecordsInvalid if the branch is invalid, RecordError if the record
+        does not conform to its format, and WriteRefused for every other reason.
+        In each case nothing is written.
+        """
+        existing = self.read_records()                     # item: check the whole branch first
+        head = self._out("rev-parse", f"refs/heads/{self.branch}")
+        trust = self._trust()
+        files, kind, data, record_path = _files_to_write(Path(record), path)
+
+        if data["id"] in {r.id for r in existing}:
+            raise WriteRefused(f"the identifier {data['id']} already exists on the branch")
+        for target in files:
+            if self._git("cat-file", "-e", f"{head}:{target}").returncode == 0:
+                raise WriteRefused(f"{target} already exists on the branch; a record is never overwritten")
+
+        principal = self._principal_of_key(Path(signing_key), trust)
+        role = role_of(principal)
+        by = data["by"]
+        if ROLE_OF_KIND[kind] == ROLE_FACTORY:
+            if role != ROLE_FACTORY:
+                raise WriteRefused(f"a record with by: factory must be signed with the recording key, not with the key of {principal}")
+        else:
+            if role != ROLE_HUMAN:
+                raise WriteRefused(f"a record by {by} must be signed with the human key of {by}, not with the recording key")
+            if principal != by:
+                raise WriteRefused(f"the record is by {by}, but the key belongs to {principal}")
+            if principal not in trust.approvers:
+                raise WriteRefused(f"{principal} is not an approver in the frame of the project")
+
+        commit = self._append(head, files, f"Add {kind} {data['id']}", principal, Path(signing_key), trust)
+        self._move_branch(commit, head)
+        self._store_head(commit)
+        return commit
+
+    def _principal_of_key(self, key: Path, trust: _Trust) -> str:
+        public_file = key.with_name(key.name + ".pub")
+        try:
+            if public_file.is_file():
+                public = public_file.read_text(encoding="utf-8")
+            else:
+                done = subprocess.run(["ssh-keygen", "-y", "-f", str(key)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                if done.returncode != 0:
+                    raise WriteRefused(f"the public key of {key} cannot be read: {_text(done.stderr)}")
+                public = done.stdout.decode("utf-8", errors="replace")
+        except OSError as exc:
+            raise WriteRefused(f"the signing key {key} cannot be read: {exc.strerror}") from None
+        parts = public.split()
+        if len(parts) < 2 or not _KEY_TYPE.match(parts[0]):
+            raise WriteRefused(f"{public_file} does not hold a public SSH key")
+        principal = trust.principal_of_key.get(parts[1])
+        if principal is None:
+            raise WriteRefused(f"the signing key is not in {SIGNERS_PATH} of the default branch")
+        return principal
+
+    def _append(self, parent: str, files: dict[str, bytes], message: str, principal: str,
+                key: Path, trust: _Trust) -> str:
+        """Create a signed commit on top of `parent` that adds `files`, without touching a working tree.
+
+        The commit object is checked like every commit that is read, before any
+        reference points to it. Returns the commit; moves no reference.
+        """
+        with tempfile.TemporaryDirectory(prefix="factory-write-") as tmp:
+            index = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
+            try:
+                self._out("read-tree", parent, env=index)
+                for target, content in files.items():
+                    blob = self._out("hash-object", "-w", "--no-filters", "--stdin", stdin=content)
+                    self._out("update-index", "--add", "--cacheinfo", f"{_FILE_MODE},{blob},{target}", env=index)
+                tree = self._out("write-tree", env=index)
+            except _GitError as exc:
+                raise WriteRefused(str(exc)) from None
+            identity = {"GIT_AUTHOR_NAME": principal, "GIT_AUTHOR_EMAIL": principal,
+                        "GIT_COMMITTER_NAME": principal, "GIT_COMMITTER_EMAIL": principal}
+            signed = self._git("-c", "gpg.format=ssh", "-c", f"user.signingkey={key}",
+                               "commit-tree", "-S", "-p", parent, "-m", message, tree,
+                               env=identity, interactive=True)
+            if signed.returncode != 0:
+                raise WriteRefused(f"the commit could not be signed: {_text(signed.stderr)}")
+            commit = signed.stdout.decode().strip()
+            signers_file = Path(tmp) / "allowed_signers"
+            signers_file.write_bytes(trust.signers_text)
+            try:
+                self._check_commit(commit, first=False, trust=trust, signers_file=signers_file)
+            except RecordsInvalid as exc:
+                raise WriteRefused(f"the new commit would make the records invalid: {exc.reason}") from None
+            return commit
+
+    def _move_branch(self, new: str, old: str) -> None:
+        moved = self._git("update-ref", f"refs/heads/{self.branch}", new, old)
+        if moved.returncode != 0:
+            raise WriteRefused(f"the branch {self.branch} changed while the record was written: {_text(moved.stderr)}")
+
+    # ------------------------------------------------------------- pushing
+
+    def push_records(self, remote: str, signing_key: Path | str | None = None) -> str:
+        """Push the records branch and return its head.
+
+        If the remote has moved, its branch is fetched and checked like every
+        read, the commits that exist only here are created again on top of it,
+        newly signed with `signing_key`, and the push is tried once more.
+        Raises RecordsInvalid if the local or the fetched branch is invalid, and
+        PushFailed with the reason for everything else.
+        """
+        self.read_records()
+        head = self._out("rev-parse", f"refs/heads/{self.branch}")
+        refspec = f"refs/heads/{self.branch}:refs/heads/{self.branch}"
+        tracking = f"refs/remotes/{remote}/{self.branch}"
+        first = self._git("push", remote, refspec)
+        if first.returncode == 0:
+            self._git("update-ref", tracking, head)
+            return head
+
+        seen_before = self._commit_of(tracking)
+        fetched = self._git("fetch", "--no-tags", remote, f"refs/heads/{self.branch}")
+        remote_head = self._commit_of("FETCH_HEAD") if fetched.returncode == 0 else None
+        if remote_head is None:
+            raise PushFailed(f"push refused, and the branch could not be fetched: {_text(first.stderr)} / {_text(fetched.stderr)}")
+        if self._git("merge-base", "--is-ancestor", remote_head, head).returncode == 0:
+            raise PushFailed(f"push refused although the remote has not moved: {_text(first.stderr)}")
+        if seen_before and self._git("merge-base", "--is-ancestor", seen_before, remote_head).returncode != 0:
+            raise RecordsInvalid(remote_head, f"the branch on {remote} does not descend from its last known head {seen_before}; it was set back or replaced")
+        base = self._git("merge-base", head, remote_head)
+        if base.returncode != 0:
+            raise RecordsInvalid(remote_head, f"the branch on {remote} shares no history with the local branch")
+
+        trust = self._trust()
+        self._check_history(remote_head, trust)            # the fetched branch, as in every read
+        if signing_key is None:
+            raise PushFailed(f"the branch on {remote} has moved; a signing key is needed to create the local commits again")
+        key = Path(signing_key)
+        try:
+            principal = self._principal_of_key(key, trust)
+            new_head = remote_head
+            for commit in self._out("rev-list", "--reverse", f"{remote_head}..{head}").splitlines():
+                paths = self._out("diff-tree", "--no-renames", "-r", "--no-commit-id", "--name-only", commit).splitlines()
+                files = {p: self._show(commit, p) for p in paths}
+                for p in paths:
+                    if self._git("cat-file", "-e", f"{new_head}:{p}").returncode == 0:
+                        raise PushFailed(f"{p} exists on {remote} as well; the local record cannot be added on top")
+                message = self._out("log", "-1", "--format=%s", commit)
+                new_head = self._append(new_head, files, message, principal, key, trust)
+            self._check_history(new_head, trust)           # also finds an identifier used on both sides
+        except (WriteRefused, _GitError) as exc:
+            raise PushFailed(f"the local commits could not be created again on top of {remote}: {exc}") from None
+        self._move_branch(new_head, head)
+        # The old local head was never published. The rewritten branch replaces it as reference point.
+        self._store_head(new_head)
+
+        second = self._git("push", remote, refspec)
+        if second.returncode != 0:
+            raise PushFailed(f"push refused again after one retry: {_text(second.stderr)}")
+        self._git("update-ref", tracking, new_head)
+        return new_head
+
+
+# ------------------------------------------------------------------ helpers
+
+def _text(raw: bytes) -> str:
+    return raw.decode("utf-8", errors="replace").strip()
+
+
+def _parse_signers(text: bytes) -> dict[str, str]:
+    """allowed_signers -> {base64 public key: principal}. Strict: one principal per line, with a role."""
+    result: dict[str, str] = {}
+    try:
+        lines = text.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        raise ValueError("is not valid UTF-8") from None
+    for number, line in enumerate(lines, start=1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        tokens = line.split()
+        at = next((i for i, t in enumerate(tokens) if i >= 1 and _KEY_TYPE.match(t)), None)
+        if at is None or at + 1 >= len(tokens):
+            raise ValueError(f"line {number}: no public key found")
+        principal, options, key = tokens[0], tokens[1:at], tokens[at + 1]
+        if any(c in principal for c in ",*?!"):
+            raise ValueError(f"line {number}: exactly one principal without a pattern is allowed, not {principal!r}")
+        for option in options:
+            if not option.startswith("namespaces="):
+                raise ValueError(f"line {number}: the option {option!r} is not allowed")
+        try:
+            role_of(principal)
+        except ValueError as exc:
+            raise ValueError(f"line {number}: {exc}") from None
+        if key in result and result[key] != principal:
+            raise ValueError(f"line {number}: the same key is listed for {result[key]} and {principal}")
+        result[key] = principal
+    if not result:
+        raise ValueError("names no signer")
+    return result
+
+
+def _load_bytes(content: bytes, name: str) -> dict[str, Any]:
+    """Check content against its format with load_record (FR-007)."""
+    with tempfile.TemporaryDirectory(prefix="factory-record-") as tmp:
+        file = Path(tmp) / name
+        file.write_bytes(content)
+        try:
+            return load_record(file)
+        except RecordError as exc:
+            raise RecordError(name, exc.reason) from None
+
+
+def _record_of(commit: str, added: list[str]) -> tuple[str, str]:
+    """Kind and record file of the one record a commit adds."""
+    if len(added) == 1:
+        for kind, pattern in _PATHS:
+            if kind != "evidence" and pattern.match(added[0]):
+                return kind, added[0]
+        raise RecordsInvalid(commit, f"adds {added[0]}, which is not the path of a record")
+    folders = {p.rsplit("/", 1)[0] for p in added if "/" in p}
+    names = sorted(p.rsplit("/", 1)[-1] for p in added)
+    if len(folders) == 1 and len(added) == len(EVIDENCE_FILES) and tuple(names) == EVIDENCE_FILES:
+        record_path = f"{folders.pop()}/evidence.yaml"
+        if _PATHS[-1][1].match(record_path):
+            return "evidence", record_path
+    raise RecordsInvalid(
+        commit, f"adds {len(added)} files ({', '.join(sorted(added))}); a commit must add exactly one record: "
+                "one file, or one evidence folder with its four files")
+
+
+def _path_problem(kind: str, record_path: str, data: dict[str, Any]) -> str | None:
+    """Why the content does not fit the path, or None (record formats, section 2)."""
+    schema_kind = data["schema"].split("/")[1]
+    if schema_kind != kind:
+        return f"holds a record of kind {schema_kind}, but the path is that of kind {kind}"
+    if kind == "evidence":
+        if record_path != f"evidence/{data['id']}/evidence.yaml":
+            return f"the identifier {data['id']} does not fit the folder"
+        return None
+    if Path(record_path).stem != data["id"]:
+        return f"the identifier {data['id']} does not fit the file name"
+    if kind == "approval":
+        covers = data["covers"]
+        is_change = covers[0].get("kind") == "change"
+        if record_path.startswith("approvals/changes/"):
+            if not is_change:
+                return "an approval of states lies under approvals/changes/"
+            if record_path.split("/")[2] != covers[0]["commit"]:
+                return f"lies under the commit {record_path.split('/')[2]}, but approves the commit {covers[0]['commit']}"
+        elif is_change:
+            return "an approval of a change must lie under approvals/changes/<commit>/"
+    return None
+
+
+def _files_to_write(source: Path, path: str) -> tuple[dict[str, bytes], str, dict[str, Any], str]:
+    """Read and check what write_record is to add: {path on the branch: content}, kind, data, record path."""
+    path = path.strip("/")
+    if source.is_dir():
+        names = tuple(sorted(p.name for p in source.iterdir()))
+        if names != EVIDENCE_FILES or not all((source / n).is_file() for n in names):
+            raise WriteRefused(f"an evidence folder must hold exactly {', '.join(EVIDENCE_FILES)}; {source} holds {', '.join(names) or 'nothing'}")
+        data = load_record(source / "evidence.yaml")
+        files = {f"{path}/{n}": (source / n).read_bytes() for n in names}
+        record_path = f"{path}/evidence.yaml"
+    else:
+        data = load_record(source)
+        files = {path: source.read_bytes()}
+        record_path = path
+    kind = data["schema"].split("/")[1]
+    if kind not in ROLE_OF_KIND:
+        raise WriteRefused(f"{source} is of kind {kind}, which is not a record of the records branch")
+    matches = [k for k, pattern in _PATHS if pattern.match(record_path)]
+    if kind not in matches:
+        raise WriteRefused(f"the path {path} does not fit a record of kind {kind}")
+    problem = _path_problem(kind, record_path, data)
+    if problem:
+        raise WriteRefused(f"{path}: {problem}")
+    return files, kind, data, record_path
