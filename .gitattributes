@@ -8,3 +8,8 @@ Dockerfile text eol=lf
 tests/fixtures/records/** -text
 # The schemas are read by the loader and compared with the generator output.
 schemas/*.json text eol=lf
+
+# The project of the integration tests and the files shipped to a project are kept at LF
+# on every checkout: they are copied into another repository as they are.
+tests/integration/project/** text eol=lf
+src/factory/project_files/** text eol=lf

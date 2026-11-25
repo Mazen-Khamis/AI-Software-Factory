@@ -233,6 +233,63 @@ def test_moved_default_branch_gives_base_moved_and_no_task_branch(factory, where
     assert blocker.data["affects"] == {"task": TASK, "run": started.run_id}
 
 
+# ------------------------------------------- a task branch that exists already
+
+def pushed_before(factory, started):
+    """The state after an earlier `advance` that pushed the task branch and then failed to write the run record."""
+    (order,) = factory.project.of_kind("workorder")
+    package = factory.adapter.collect(started.run_id).package
+    accepted = check_package_tree(factory.project.repo, order.data, read_task(factory.project.repo, factory.project.main, TASK),
+                                  package, scan=scanner())
+    return write_task_branch(factory.project.repo, "origin", order.data, accepted, factory.project.factory)
+
+
+@pytest.mark.req("FR-061")
+def test_advance_takes_up_its_own_task_branch_after_an_interrupted_call(factory):
+    started = factory.run_to_its_end()
+    commit = pushed_before(factory, started)
+    step = factory.controller.advance(started.run_id)
+    assert step.branch == f"factory/{TASK}/{started.run_id}"
+    (run,) = factory.project.of_kind("run")
+    assert (run.data["outcome"], run.data["implementation_commit"]) == ("completed", commit)
+    assert factory.task_branches() == {f"refs/heads/{step.branch}": commit}
+
+
+@pytest.mark.req("FR-061", "FR-066")
+@pytest.mark.parametrize("where,word", [
+    ("remote only", "only on the remote"),
+    ("local only", "with another content"),
+    ("local ours, remote missing", "locally, but not on the remote"),
+    ("local ours, remote differs", "on the remote with another head"),
+])
+def test_foreign_task_branch_gives_a_blocker_once_and_is_never_overwritten(factory, where, word):
+    started = factory.run_to_its_end()
+    branch = f"refs/heads/factory/{TASK}/{started.run_id}"
+    main = factory.project.main
+    if where == "remote only":
+        factory.project.git("push", "--quiet", "origin", f"{main}:{branch}")
+    elif where == "local only":
+        factory.project.git("update-ref", branch, main)
+    else:
+        pushed_before(factory, started)
+        subprocess.run(["git", "-C", str(factory.remote), "update-ref"] +
+                       (["-d", branch] if where.endswith("missing") else [branch, main]), check=True)
+    before = (factory.task_branches(), factory.project.git("for-each-ref", "refs/heads/factory"))
+
+    step = factory.controller.advance(started.run_id)
+    assert step.branch is None
+    (run,) = factory.project.of_kind("run")
+    assert (run.data["outcome"], run.data["reason"]["code"]) == ("failed", "package_rejected")
+    assert word in run.data["reason"]["text"] and "not overwritten" in run.data["reason"]["text"]
+    (blocker,) = factory.project.of_kind("blocker")
+    assert blocker.data["reason"]["code"] == "package_rejected"
+    assert (factory.task_branches(), factory.project.git("for-each-ref", "refs/heads/factory")) == before
+
+    for _ in range(2):                                          # asked again: no exception, and nothing more
+        assert factory.controller.advance(started.run_id).action.startswith("nothing")
+    assert factory.kinds() == ["workorder", "run", "blocker"]
+
+
 # ------------------------------------------------------ write_task_branch alone
 
 @pytest.mark.req("FR-061")

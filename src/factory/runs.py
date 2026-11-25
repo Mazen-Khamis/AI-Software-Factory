@@ -46,7 +46,8 @@ from factory.package_check import check_package_tree, scan_with_gitleaks
 from factory.records import new_record_id
 from factory.records_branch import Record, RecordsBranch
 from factory.status import Permitted, Waiting, check_project, read_task, start_permission
-from factory.task_branch import BaseMoved, BranchExists, branch_name, write_task_branch
+from factory.task_branch import BaseMoved, BranchExists, branch_name, task_branch_heads, write_task_branch
+from factory.verification import awaiting_verification
 
 SETUP_MARGIN_MINUTES = 10
 
@@ -220,6 +221,13 @@ class RunController:
             if order.data["task"] != task_id:
                 reasons.append(f"the run {order.data['run']} of the task {order.data['task']} is open; "
                                "only one run executes at a time")
+        # A completed run whose verification is not recorded yet: its verification run is, or will be,
+        # executing, and it counts for the limit of one run at a time as well (CR-024).
+        orders = {r.data["run"]: r.data for r in records if r.kind == "workorder"}
+        for run in awaiting_verification(records):
+            task = orders[run.id]["task"] if run.id in orders else "an unknown task"
+            reasons.append(f"the verification of the run {run.id} of {task} is not finished; "
+                           "only one run executes at a time")
         # A run that a human declared ended, but that the adapter still sees at work, counts as executing.
         recorded = {r.id for r in records if r.kind == "run"}
         for order in records:
@@ -377,8 +385,17 @@ class RunController:
         except BaseMoved as exc:
             return rejected(str(exc), code="base_moved", event="base_moved")
         except BranchExists:
-            # A branch left by an earlier call that pushed and then failed to record: use it, if it is ours.
-            commit = self._own_task_branch(branch, order["base_commit"], checked.tree)
+            # A branch left by an earlier call that pushed and then failed to record is used, if it is
+            # the same here and on the remote and holds exactly the checked tree on top of the base.
+            # Any other existing branch is never overwritten: the run ends with a blocker.
+            local, remote = task_branch_heads(self.repo, self.remote, order)
+            commit = self._own_task_branch(branch, order["base_commit"], checked.tree) if local else None
+            if commit is None or remote != commit:
+                where = ("only on the remote" if not local else
+                         "with another content than the checked package" if commit is None else
+                         "locally, but not on the remote" if not remote else
+                         "on the remote with another head than locally")
+                return rejected(f"the task branch {branch} exists already, {where}; it is not overwritten")
         manifest = collected.package.manifest
         run = self._run_record(order, COMPLETED, "none", _time(collected.started), collected.ended,
                                collected.provenance,
@@ -387,13 +404,13 @@ class RunController:
         self._write(run, f"runs/{run_id}.yaml")
         return Step(run_id, f"task branch {branch} and run record written: completed", (run_id,), branch)
 
-    def _own_task_branch(self, branch: str, base: str, tree: str) -> str:
-        """The commit of an existing local task branch, if it is exactly the checked tree on top of the base."""
+    def _own_task_branch(self, branch: str, base: str, tree: str) -> str | None:
+        """The commit of the local task branch if it is exactly the checked tree on top of the base, else None."""
         result = subprocess.run(["git", "-C", str(self.repo), "log", "-1", "--format=%H %T %P", f"refs/heads/{branch}"],
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
         found = result.stdout.split()
         if result.returncode != 0 or found[1:] != [tree, base]:
-            raise BranchExists(branch, "with another content; it is not overwritten")
+            return None
         return found[0]
 
     def _run_record(self, order: dict[str, Any], outcome: str, reason: str, started: str,
