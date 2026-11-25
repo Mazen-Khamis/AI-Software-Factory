@@ -141,9 +141,7 @@ def current_states(repo: Path | str, commit: str, task_id: str) -> States:
     """
     frame = _artifact(repo, commit, FRAME_PATH, "frame")
     task_path = f"tasks/{task_id}.yaml"
-    task = _artifact(repo, commit, task_path, "task")
-    if task["id"] != task_id:
-        raise ArtifactError(task_path, f"holds the task {task['id']}, not {task_id}")
+    task = read_task(repo, commit, task_id)
     requirement_path = f"requirements/{task['requirement']}.yaml"
     requirement = _artifact(repo, commit, requirement_path, "requirement")
     if requirement["id"] != task["requirement"]:
@@ -155,6 +153,15 @@ def current_states(repo: Path | str, commit: str, task_id: str) -> States:
         task=_state(repo, commit, [task_path]),
         tests=_state(repo, commit, [*task["acceptance_tests"], *task["test_support"]]),
     )
+
+
+def read_task(repo: Path | str, commit: str, task_id: str) -> dict[str, Any]:
+    """The task at the commit, checked against its format. Raises ArtifactError, naming the file."""
+    path = f"tasks/{task_id}.yaml"
+    task = _artifact(repo, commit, path, "task")
+    if task["id"] != task_id:
+        raise ArtifactError(path, f"holds the task {task['id']}, not {task_id}")
+    return task
 
 
 def check_project(repo: Path | str, commit: str) -> dict[str, Any]:

@@ -9,7 +9,9 @@ runs on, so it also behaves like the platform: the time limit of the work order
 ends a running run, and a requested termination ends it, on a clock the tests
 control.
 
-Every run needs a scenario, set with `set_scenario` before the start:
+Every run needs a scenario, set with `set_scenario` before the start, or the
+default scenario of the adapter (`default_scenario`), for callers that do not
+know the run identifier before the start:
 
     success            runs, ends completed, returns a prepared package
     start_refused      start returns StartRefused; no run exists
@@ -98,7 +100,7 @@ class ScriptedAdapter(AgentAdapter):
 
     def __init__(self, clock: Clock | None = None, *, setup_margin_minutes: float = 10,
                  termination_timeout_minutes: float = 5, run_minutes: float = 1,
-                 working_directory: Any = None) -> None:
+                 working_directory: Any = None, default_scenario: str | None = None) -> None:
         self.clock = clock or Clock()
         self.setup_margin = timedelta(minutes=setup_margin_minutes)
         self.termination_timeout = timedelta(minutes=termination_timeout_minutes)
@@ -110,8 +112,18 @@ class ScriptedAdapter(AgentAdapter):
         self._runs: dict[str, _Run] = {}
         self._platform_reachable = True
         self._drop_next_start_answer = False
+        self._default_scenario: str | None = None
+        if default_scenario is not None:
+            self.set_default_scenario(default_scenario)
 
     # ------------------------------------------------------------ scenarios
+
+    def set_default_scenario(self, scenario: str | None) -> None:
+        """The scenario of every later run that has none of its own; None means there is no default."""
+        if scenario is not None and scenario not in SCENARIOS:
+            raise ValueError(f"unknown scenario {scenario!r}; known: {', '.join(SCENARIOS)}")
+        with self._lock:
+            self._default_scenario = scenario
 
     def set_scenario(self, run_id: str, scenario: str, package: Package | None = None) -> None:
         """Say how the run with this identifier behaves. `package` replaces the prepared package."""
@@ -136,7 +148,9 @@ class ScriptedAdapter(AgentAdapter):
             if not isinstance(status, NotFound):
                 return Started(run_id)                     # the run exists; start nothing
             if run_id not in self._scenarios:
-                raise ScenarioMissing(f"no scenario was set for run {run_id}")
+                if self._default_scenario is None:
+                    raise ScenarioMissing(f"no scenario was set for run {run_id}")
+                self._scenarios[run_id] = (self._default_scenario, None)
             scenario, _ = self._scenarios[run_id]
             if scenario == "start_refused":
                 return StartRefused("start_failed")
