@@ -1,0 +1,582 @@
+"""Verification and evidence: the pull request, the result of `verify-trusted`, the evidence record.
+
+Specifications: docs/03-architecture/spec/github-and-ci.md, sections 4 and 6.1;
+ADR-0003; ADR-0004; record formats, section 6 (evidence).
+
+The core opens the pull request of a task branch. That starts the workflow
+`verify-trusted` of the project. The core then only looks: it finds the run by
+its name, applies the rule on attempts, downloads `result.json`, verifies its
+attestation and compares every value with what it knows from trusted sources.
+Only then does it write the evidence record, with the result file, the bundle
+of the attestation and the trusted root, so that the evidence can be verified
+again later without GitHub (DR-025).
+
+All access to GitHub goes through the interface `GitHub`. Its implementation
+`GhCli` calls the command line of GitHub with the owner's login. Nothing in
+this module holds or passes a secret.
+
+What the core trusts, and where it takes it from (ADR-0004, point 3):
+
+    base commit, approved test state, task, run     the work order
+    implementation commit                           the run record the core wrote
+    pull request and its head                       the pull request the core opened
+    repository identifier                           the repository, asked through the API
+    run and attempt                                 the run the core found by its name
+
+A failed or not executable verification, and a result that fails one of these
+checks, gives a blocker and no evidence (FR-083, FR-084).
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import subprocess
+import tempfile
+import zipfile
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from factory.adapters import Clock
+from factory.records import RecordError, load_record, new_record_id
+from factory.records_branch import Record, RecordsBranch
+from factory.task_branch import BRANCH_NAME
+
+WORKFLOW = "verify-trusted.yml"
+WORKFLOW_PATH = f".github/workflows/{WORKFLOW}"
+ARTIFACT = "result"
+GH_MINIMUM = (2, 102, 0)
+VERIFICATION_BLOCKERS = ("verification_failed", "verification_not_executable")
+EVIDENCE_FILES = ("evidence.yaml", "result.json", "bundle.jsonl", "trusted_root.jsonl")
+
+
+class GitHubError(Exception):
+    """GitHub, or its command line, did not do what was asked."""
+
+
+class ResultRefused(Exception):
+    """The result of a verification run does not count. Names the condition that failed."""
+
+
+# ------------------------------------------------------------------ interface
+
+class GitHub(ABC):
+    """What the core needs from GitHub. Implemented by `GhCli`, and by a fake in the unit tests."""
+
+    @abstractmethod
+    def repository(self) -> dict[str, Any]:
+        """`id` (numeric), `full_name` (`owner/name`) and `default_branch` of the project repository."""
+
+    @abstractmethod
+    def open_pull_requests(self, branch: str) -> list[dict[str, Any]]:
+        """The open pull requests whose head is this branch of the repository."""
+
+    @abstractmethod
+    def create_pull_request(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]:
+        """Open a pull request. Returns it, with `number`, `html_url` and `head.sha`."""
+
+    @abstractmethod
+    def workflow_runs(self, workflow: str) -> list[dict[str, Any]]:
+        """The runs of a workflow file started by `pull_request_target`."""
+
+    @abstractmethod
+    def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
+        """One attempt of a run, with `status`, `conclusion` and `html_url`."""
+
+    @abstractmethod
+    def result_file(self, run_id: int) -> bytes | None:
+        """`result.json` from the artifact `result` of the latest attempt of a run, or None."""
+
+    @abstractmethod
+    def gh_version(self) -> tuple[int, ...]:
+        """Version of the command line that verifies attestations."""
+
+    @abstractmethod
+    def attestation_verify(self, file: Path, repo: str, cert_identity: str, *, bundle: Path | None = None,
+                           trusted_root: Path | None = None) -> list[dict[str, Any]]:
+        """Verify the attestation of a file. Returns the verified attestations; raises GitHubError if none verifies.
+
+        With `bundle` and `trusted_root` the verification uses only these two files.
+        """
+
+    @abstractmethod
+    def attestation_bundle(self, file: Path, repo: str) -> bytes:
+        """The bundle of the attestation of a file, as JSON lines."""
+
+    @abstractmethod
+    def trusted_root(self) -> bytes:
+        """The trusted root, taken from GitHub itself, as JSON lines."""
+
+
+class GhCli(GitHub):
+    """`GitHub` through `gh`, REST only, with the login the owner gave `gh`."""
+
+    def __init__(self, repo: str, executable: str = "gh") -> None:
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+            raise ValueError(f"{repo!r} is not a repository of the form owner/name")
+        self.repo = repo
+        self.executable = executable
+
+    def _run(self, *args: str, cwd: Path | None = None, binary: bool = False) -> Any:
+        try:
+            result = subprocess.run([self.executable, *args], cwd=cwd, stdin=subprocess.DEVNULL,
+                                    capture_output=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise GitHubError(f"gh {args[0]} could not be run: {type(exc).__name__}") from None
+        if result.returncode != 0:
+            raise GitHubError(f"gh {' '.join(args[:2])} failed: {result.stderr.decode('utf-8', errors='replace').strip()}")
+        return result.stdout if binary else result.stdout.decode("utf-8", errors="replace")
+
+    def _api(self, path: str, *args: str) -> Any:
+        return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", *args))
+
+    def repository(self) -> dict[str, Any]:
+        return self._api("")
+
+    def open_pull_requests(self, branch: str) -> list[dict[str, Any]]:
+        owner = self.repo.split("/")[0]
+        return self._api("/pulls", "--method", "GET", "-f", "state=open", "-f", f"head={owner}:{branch}")
+
+    def create_pull_request(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]:
+        return self._api("/pulls", "--method", "POST", "-f", f"head={branch}", "-f", f"base={base}",
+                         "-f", f"title={title}", "-f", f"body={body}")
+
+    def workflow_runs(self, workflow: str) -> list[dict[str, Any]]:
+        pages = json.loads(self._run(
+            "api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
+            f"repos/{self.repo}/actions/workflows/{workflow}/runs", "-f", "event=pull_request_target", "-F", "per_page=100"))
+        return [run for page in pages for run in page.get("workflow_runs", [])]
+
+    def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
+        return self._api(f"/actions/runs/{run_id}/attempts/{attempt}")
+
+    def result_file(self, run_id: int) -> bytes | None:
+        artifacts = [a for a in self._api(f"/actions/runs/{run_id}/artifacts").get("artifacts", [])
+                     if a.get("name") == ARTIFACT and not a.get("expired")]
+        if not artifacts:
+            return None
+        latest = max(artifacts, key=lambda a: a.get("created_at", ""))
+        archive = self._run("api", f"repos/{self.repo}/actions/artifacts/{latest['id']}/zip", binary=True)
+        try:
+            with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+                return zipped.read("result.json")
+        except (zipfile.BadZipFile, KeyError):
+            return None
+
+    def gh_version(self) -> tuple[int, ...]:
+        match = re.search(r"gh version (\d+)\.(\d+)\.(\d+)", self._run("--version"))
+        if not match:
+            raise GitHubError("gh does not report its version")
+        return tuple(int(part) for part in match.groups())
+
+    def attestation_verify(self, file: Path, repo: str, cert_identity: str, *, bundle: Path | None = None,
+                           trusted_root: Path | None = None) -> list[dict[str, Any]]:
+        args = ["attestation", "verify", str(file), "--repo", repo, "--cert-identity", cert_identity,
+                "--deny-self-hosted-runners", "--format", "json"]
+        if bundle is not None:
+            args += ["--bundle", str(bundle)]
+        if trusted_root is not None:
+            args += ["--custom-trusted-root", str(trusted_root)]
+        verified = json.loads(self._run(*args))
+        if not isinstance(verified, list) or not verified:
+            raise GitHubError("gh attestation verify returned no verified attestation")
+        return verified
+
+    def attestation_bundle(self, file: Path, repo: str) -> bytes:
+        with tempfile.TemporaryDirectory(prefix="factory-bundle-") as tmp:
+            self._run("attestation", "download", str(Path(file).resolve()), "--repo", repo, cwd=Path(tmp))
+            bundles = sorted(Path(tmp).glob("*.jsonl"))
+            if len(bundles) != 1:
+                raise GitHubError(f"gh attestation download wrote {len(bundles)} bundle files, expected one")
+            return bundles[0].read_bytes()
+
+    def trusted_root(self) -> bytes:
+        return self._run("attestation", "trusted-root", binary=True)
+
+
+# -------------------------------------------------------------------- results
+
+@dataclass(frozen=True)
+class PullRequest:
+    number: int
+    head: str          # commit at the head of the pull request
+    url: str
+
+
+@dataclass(frozen=True)
+class NoRun:
+    """No run of `verify-trusted` carries the name of this pull request and head."""
+
+
+@dataclass(frozen=True)
+class InProgress:
+    """At least one attempt of a matching run has not completed: wait."""
+    run_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Completed:
+    """Every attempt of every matching run has completed.
+
+    `passed` is true only if every one of them succeeded (the rule on attempts).
+    `run_id` and `attempt` name the latest attempt of the latest run, whose
+    result file is the one to verify.
+    """
+    passed: bool
+    run_id: int
+    attempt: int
+    url: str
+    attempts: tuple[tuple[int, int, str], ...]     # (run, attempt, conclusion)
+
+
+@dataclass(frozen=True)
+class VerifiedResult:
+    """A result file whose attestation verified and whose values match what the core knows."""
+    data: dict[str, Any]
+    content: bytes
+    signer_workflow: str
+    repository_id: str
+    run_url: str
+
+
+@dataclass(frozen=True)
+class VerificationStep:
+    """What one call of `advance` did, and the records it wrote."""
+    run_id: str
+    action: str
+    written: tuple[str, ...] = ()
+    pull_request: int | None = None
+
+
+def run_name(pull_request: int, head: str) -> str:
+    """The name `verify-trusted` gives its run for a pull request and its head (section 4.2)."""
+    return f"verify-trusted pr-{pull_request} {head}"
+
+
+def awaiting_verification(records: list[Record]) -> list[Record]:
+    """Run records of completed runs that have neither evidence nor a blocker of their verification.
+
+    Derived from the records alone. While one exists, a verification run of
+    the factory is, or will be, in progress (CR-024).
+    """
+    evidence = {r.data["agent_run"] for r in records if r.kind == "evidence"}
+    blocked = {r.data["affects"]["run"] for r in records
+               if r.kind == "blocker" and r.data["reason"]["code"] in VERIFICATION_BLOCKERS}
+    return [r for r in records if r.kind == "run" and r.data["outcome"] == "completed"
+            and r.id not in evidence and r.id not in blocked]
+
+
+def _time(moment) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ----------------------------------------------------------------------- core
+
+class Verification:
+    """The core's part of the verification of a task branch."""
+
+    def __init__(self, project_repo: Path | str, records_branch: RecordsBranch, github: GitHub,
+                 recording_key: Path | str, clock: Clock | None = None) -> None:
+        self.repo = Path(project_repo)
+        self.records = records_branch
+        self.github = github
+        self.recording_key = Path(recording_key)
+        self.clock = clock or Clock()
+
+    # 1 --------------------------------------------------------- pull request
+
+    def open_pull_request(self, branch: str) -> PullRequest:
+        """Open the pull request of a task branch against the default branch, or return the open one."""
+        if not BRANCH_NAME.match(branch):
+            raise ValueError(f"{branch} is not a task branch of the factory")
+        existing = self.github.open_pull_requests(branch)
+        if existing:
+            found = existing[0]
+        else:
+            _, task, run = branch.split("/")
+            base = self.github.repository()["default_branch"]
+            found = self.github.create_pull_request(
+                branch, base, f"{task} {run}",
+                f"Change of the task {task} by the run {run}, written by the AI Software Factory.\n"
+                "It is verified by `verify-trusted` and merged only after an approval of the owner.")
+        return PullRequest(int(found["number"]), found["head"]["sha"], found.get("html_url", ""))
+
+    # 2 ------------------------------------------------------ find the runs
+
+    def find_verification(self, pull_request: int, head: str) -> NoRun | InProgress | Completed:
+        """Find the runs of `verify-trusted` for a pull request and head, by their run name only.
+
+        Neither the commit of a run (for this event the default branch) nor its
+        field `pull_requests` is used. The rule on attempts: passed only if
+        every completed attempt of every matching run passed, so that a test
+        cannot be repeated until it passes.
+        """
+        name = run_name(pull_request, head)
+        runs = [r for r in self.github.workflow_runs(WORKFLOW) if r.get("display_title") == name]
+        if not runs:
+            return NoRun()
+        runs.sort(key=lambda r: (r.get("created_at", ""), r["id"]))
+        attempts: list[tuple[int, int, str]] = []
+        waiting: list[int] = []
+        latest_url = ""
+        for run in runs:
+            count = int(run.get("run_attempt", 1))
+            for number in range(1, count + 1):
+                attempt = self.github.run_attempt(run["id"], number)
+                if attempt.get("status") != "completed":
+                    waiting.append(run["id"])
+                    continue
+                attempts.append((run["id"], number, attempt.get("conclusion") or "none"))
+                latest_url = attempt.get("html_url", latest_url)
+        if waiting:
+            return InProgress(tuple(sorted(set(waiting))))
+        last = runs[-1]
+        return Completed(all(conclusion == "success" for _, _, conclusion in attempts),
+                         last["id"], int(last.get("run_attempt", 1)), latest_url, tuple(attempts))
+
+    # 3 -------------------------------------------------- verify the result
+
+    def verify_result(self, order: dict[str, Any], run: dict[str, Any], pull_request: PullRequest,
+                      completed: Completed) -> VerifiedResult:
+        """Download `result.json` of the latest attempt, verify its attestation, and check every condition.
+
+        `order` is the work order and `run` the run record of the agent run.
+        Raises ResultRefused, naming the condition, if the result does not count.
+        """
+        version = self.github.gh_version()
+        if version < GH_MINIMUM:
+            raise ResultRefused(f"gh {'.'.join(map(str, version))} is older than "
+                                f"{'.'.join(map(str, GH_MINIMUM))}; attestations are not verified with it")
+        content = self.github.result_file(completed.run_id)
+        if content is None:
+            raise ResultRefused("the verification run left no result file")
+        repository = self.github.repository()
+        repo, repository_id = repository["full_name"], repository["id"]
+        identity = f"https://github.com/{repo}/{WORKFLOW_PATH}@refs/heads/{repository['default_branch']}"
+
+        with tempfile.TemporaryDirectory(prefix="factory-result-") as tmp:
+            file = Path(tmp) / "result.json"
+            file.write_bytes(content)
+            try:
+                data = load_record(file)
+            except RecordError as exc:
+                raise ResultRefused(f"the result file does not conform: {exc.reason}") from None
+            if data["schema"] != "factory/result/1":
+                raise ResultRefused(f"the result file has the schema {data['schema']}")
+            try:
+                attestations = self.github.attestation_verify(file, repo, identity)
+            except GitHubError as exc:
+                raise ResultRefused(f"the attestation of the result file did not verify: {exc}") from None
+
+        expected_run = f"https://github.com/{repo}/actions/runs/{completed.run_id}/attempts/{completed.attempt}"
+        problems = [self._certificate_problem(a, identity, repository_id, expected_run) for a in attestations]
+        if all(problems):
+            raise ResultRefused(f"no attestation of the result file is from this verification run: {problems[0]}")
+
+        states = order["starts_from"]["states"]
+        checks = [
+            ("repository_id", data["repository_id"], repository_id, "the identifier of the repository"),
+            ("run.id", data["run"]["id"], completed.run_id, "the verification run the core found"),
+            ("run.attempt", data["run"]["attempt"], completed.attempt, "its latest attempt"),
+            ("pull_request", data["pull_request"], pull_request.number, "the pull request the core opened"),
+            ("implementation_commit", data["implementation_commit"], pull_request.head, "the head of the pull request"),
+            ("implementation_commit", data["implementation_commit"], run["implementation_commit"],
+             "the commit the core wrote to the task branch"),
+            ("definition_commit", data["definition_commit"], order["base_commit"], "the base commit of the work order"),
+            ("test_state", data["test_state"], states["tests"], "the approved test state"),
+            ("task", data["task"], order["task"], "the task of the work order"),
+            ("run_ref", data["run_ref"], order["run"], "the run of the work order"),
+        ]
+        for name, found, expected, meaning in checks:
+            if found != expected:
+                raise ResultRefused(f"the result names {name} = {found}, but {meaning} is {expected}")
+        return VerifiedResult(data, content, identity, str(repository_id), completed.url or expected_run.rsplit("/attempts", 1)[0])
+
+    @staticmethod
+    def _certificate_problem(attestation: dict[str, Any], identity: str, repository_id: int, run_uri: str) -> str | None:
+        """Why the certificate of one verified attestation is not that of this run, or None."""
+        try:
+            certificate = attestation["verificationResult"]["signature"]["certificate"]
+        except (KeyError, TypeError):
+            return "the verified attestation has no certificate"
+        expected = {
+            "subjectAlternativeName": identity,
+            "sourceRepositoryIdentifier": str(repository_id),
+            "runInvocationURI": run_uri,
+            "runnerEnvironment": "github-hosted",
+        }
+        for field, value in expected.items():
+            if str(certificate.get(field)) != value:
+                return f"its certificate has {field} = {certificate.get(field)}, expected {value}"
+        return None
+
+    # 4 ---------------------------------------------------- record evidence
+
+    def record_evidence(self, order: dict[str, Any], run: dict[str, Any], verified: VerifiedResult) -> str:
+        """Write the evidence record with its four files, signed with the recording key. Returns its identifier.
+
+        The bundle is downloaded from GitHub, and the trusted root is taken
+        from GitHub itself, never from the verification run (ADR-0004, point 4).
+        """
+        repo = self.github.repository()["full_name"]
+        records = self.records.read_records()
+        now = self.clock.now()
+        data = verified.data
+        evidence = {
+            "schema": "factory/evidence/1",
+            "id": new_record_id("EV", {r.id for r in records}, now),
+            "created": _time(now),
+            "by": "factory",
+            "task": order["task"],
+            "work_order": order["id"],
+            "agent_run": order["run"],
+            "implementation_commit": data["implementation_commit"],
+            "base_commit": order["base_commit"],
+            "test_state": data["test_state"],
+            "verification": {
+                "run": {"id": str(data["run"]["id"]), "url": verified.run_url},
+                "definition": f"{WORKFLOW_PATH}@{data['definition_commit']}",
+                "environment": dict(data["environment"]),
+                "seeds": "none",
+            },
+            "result": data["result"],
+            "attestation": {"verified": True, "signer_workflow": verified.signer_workflow,
+                            "repository_id": verified.repository_id},
+        }
+        with tempfile.TemporaryDirectory(prefix="factory-evidence-") as tmp:
+            folder = Path(tmp) / evidence["id"]
+            folder.mkdir()
+            (folder / "result.json").write_bytes(verified.content)          # unchanged
+            (folder / "bundle.jsonl").write_bytes(self.github.attestation_bundle(folder / "result.json", repo))
+            (folder / "trusted_root.jsonl").write_bytes(self.github.trusted_root())
+            (folder / "evidence.yaml").write_bytes(yaml.safe_dump(evidence, sort_keys=False).encode("utf-8"))
+            self.records.write_record(folder, f"evidence/{evidence['id']}", self.recording_key)
+        return evidence["id"]
+
+    # 6 ------------------------------------------------------------ offline
+
+    def verify_offline(self, evidence: Record) -> dict[str, Any]:
+        """Verify a stored evidence again with only its bundle and its trusted root, without GitHub (DR-025).
+
+        Reads the four files from the records branch, verifies the attestation
+        of `result.json` with the stored bundle and trusted root, and checks
+        that the result file says what the evidence record says. Returns the
+        content of the result file; raises ResultRefused otherwise.
+        """
+        folder_path = evidence.path.rsplit("/", 1)[0]
+        with tempfile.TemporaryDirectory(prefix="factory-offline-") as tmp:
+            folder = Path(tmp)
+            for name in EVIDENCE_FILES:
+                shown = subprocess.run(["git", "-C", str(self.repo), "show", f"{evidence.commit}:{folder_path}/{name}"],
+                                       stdin=subprocess.DEVNULL, capture_output=True)
+                if shown.returncode != 0:
+                    raise ResultRefused(f"the evidence {evidence.id} has no file {name}")
+                (folder / name).write_bytes(shown.stdout)
+            signer = evidence.data["attestation"]["signer_workflow"]
+            match = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/\.github/workflows/verify-trusted\.yml@refs/heads/.+", signer)
+            if not match:
+                raise ResultRefused(f"the evidence names the signer {signer}, which is not verify-trusted of a repository")
+            try:
+                data = load_record(folder / "result.json")
+                self.github.attestation_verify(folder / "result.json", match.group(1), signer,
+                                               bundle=folder / "bundle.jsonl", trusted_root=folder / "trusted_root.jsonl")
+            except RecordError as exc:
+                raise ResultRefused(f"the stored result file does not conform: {exc.reason}") from None
+            except GitHubError as exc:
+                raise ResultRefused(f"the stored attestation did not verify: {exc}") from None
+        stored = evidence.data
+        for name, found, expected in [
+            ("implementation_commit", data["implementation_commit"], stored["implementation_commit"]),
+            ("definition_commit", data["definition_commit"], stored["base_commit"]),
+            ("test_state", data["test_state"], stored["test_state"]),
+            ("result", data["result"], stored["result"]),
+            ("repository_id", str(data["repository_id"]), stored["attestation"]["repository_id"]),
+            ("run.id", str(data["run"]["id"]), stored["verification"]["run"]["id"]),
+        ]:
+            if found != expected:
+                raise ResultRefused(f"the stored result names {name} = {found}, the evidence record {expected}")
+        return data
+
+    # ------------------------------------------------------------- one step
+
+    def advance(self, run_id: str) -> VerificationStep:
+        """Look at the verification of one completed agent run once, and do what it asks for.
+
+        Opens the pull request if there is none, waits while `verify-trusted`
+        runs, and then writes either the evidence record of a passed
+        verification or a blocker `verification_failed` or
+        `verification_not_executable`. A run that already has evidence or such
+        a blocker is left alone.
+        """
+        records = self.records.read_records()
+        runs = [r for r in records if r.kind == "run" and r.id == run_id]
+        orders = [r for r in records if r.kind == "workorder" and r.data["run"] == run_id]
+        if not runs or not orders:
+            raise LookupError(f"the run {run_id} has no work order and run record")
+        run, order = runs[0].data, orders[0].data
+        if run["outcome"] != "completed":
+            return VerificationStep(run_id, "nothing: the run did not end completed")
+        if not any(r.id == run_id for r in awaiting_verification(records)):
+            return VerificationStep(run_id, "nothing: the verification of this run is recorded")
+
+        pull_request = self.open_pull_request(f"factory/{order['task']}/{run_id}")
+        number = pull_request.number
+        if pull_request.head != run["implementation_commit"]:
+            blocker = self._blocker(records, order, "verification_failed", number,
+                                    f"the head of the pull request is {pull_request.head}, "
+                                    f"not the commit {run['implementation_commit']} the core wrote")
+            return VerificationStep(run_id, "blocker written: verification_failed", (blocker,), number)
+
+        found = self.find_verification(number, pull_request.head)
+        if isinstance(found, NoRun):
+            return VerificationStep(run_id, "waiting: no verification run has started yet", (), number)
+        if isinstance(found, InProgress):
+            return VerificationStep(run_id, "waiting: the verification run is in progress", (), number)
+
+        try:
+            verified = self.verify_result(order, run, pull_request, found)
+        except ResultRefused as exc:
+            if "left no result file" in str(exc):
+                code, text = "verification_not_executable", f"The verification could not be executed: {exc}."
+            else:
+                code, text = "verification_failed", f"The result of the verification was refused: {exc}."
+            blocker = self._blocker(records, order, code, number, text)
+            return VerificationStep(run_id, f"blocker written: {code}", (blocker,), number)
+
+        result = verified.data["result"]
+        if result == "not executable":
+            blocker = self._blocker(records, order, "verification_not_executable", number,
+                                    "The verification run reported that the tests could not be executed.")
+            return VerificationStep(run_id, "blocker written: verification_not_executable", (blocker,), number)
+        if result != "passed" or not found.passed:
+            failed = [f"run {r} attempt {a}: {c}" for r, a, c in found.attempts if c != "success"]
+            detail = ("The verification run reported failed tests." if result != "passed" else
+                      "An attempt of the verification failed; a later attempt that passed does not count "
+                      f"({'; '.join(failed)}).")
+            blocker = self._blocker(records, order, "verification_failed", number, detail)
+            return VerificationStep(run_id, "blocker written: verification_failed", (blocker,), number)
+
+        evidence = self.record_evidence(order, run, verified)
+        return VerificationStep(run_id, "evidence written: passed", (evidence,), number)
+
+    def _blocker(self, records: list[Record], order: dict[str, Any], code: str, pull_request: int, text: str) -> str:
+        now = self.clock.now()
+        blocker = {
+            "schema": "factory/blocker/1",
+            "id": new_record_id("BLK", {r.id for r in records}, now),
+            "created": _time(now),
+            "by": "factory",
+            "reason": {"code": code, "text": text},
+            "affects": {"task": order["task"], "run": order["run"]},
+            "event": {"kind": code, "ref": f"pull request {pull_request}"},
+        }
+        with tempfile.TemporaryDirectory(prefix="factory-blocker-") as tmp:
+            file = Path(tmp) / "blocker.yaml"
+            file.write_bytes(yaml.safe_dump(blocker, sort_keys=False, allow_unicode=True).encode("utf-8"))
+            self.records.write_record(file, f"blockers/{blocker['id']}.yaml", self.recording_key)
+        return blocker["id"]
