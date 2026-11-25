@@ -101,7 +101,7 @@ class FakeGitHub(GitHub):
         """A run of verify-trusted named for a pull request and head; `attempts` are (status, conclusion) pairs."""
         self.runs.append({"id": run_id, "display_title": f"verify-trusted pr-{pull_request} {head}",
                           "run_attempt": len(attempts), "created_at": created, "attempts": list(attempts),
-                          # what GitHub reports for this event, and what the core must not rely on:
+                          # fields the core must not rely on; a wrong value here must change nothing:
                           "head_sha": "d" * 40, "pull_requests": []})
 
     def add_result(self, run_id, data, certificate=None, attempt=None):

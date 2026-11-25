@@ -311,8 +311,8 @@ class Verification:
     def find_verification(self, pull_request: int, head: str) -> NoRun | InProgress | Completed:
         """Find the runs of `verify-trusted` for a pull request and head, by their run name only.
 
-        Neither the commit of a run (for this event the default branch) nor its
-        field `pull_requests` is used. The rule on attempts: passed only if
+        Neither the field `head_sha` of a run nor its field `pull_requests` is
+        used; the name does not depend on what the API reports there. The rule on attempts: passed only if
         every completed attempt of every matching run passed, so that a test
         cannot be repeated until it passes.
         """

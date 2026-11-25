@@ -1,6 +1,8 @@
 # Specification: GitHub and CI
 
-Status: Draft 3, 24 Nov 2026. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+Status: Draft 4, 26 Nov 2026. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+
+Changes from Draft 3: for `pull_request_target`, only `GITHUB_SHA` inside the run is the default branch; the API reports the head of the pull request as `head_sha`, as the first run in the integration repository showed (4.2, 6.1). Matching by run name is unchanged.
 
 Changes from Draft 2: both checkouts of `verify-trusted` are bound to exact commits (4.2); runs are matched by run name and by the pull request named in the attested result file, not by the field `pull_requests` (4.3, 6.1); minimum `gh` raised to 2.102.0, installed in a pinned version in `approval-gate` (6.2, 10); the event policy is read through the API where possible (8.3); integration tests GC-14 and GC-15 added.
 
@@ -65,7 +67,7 @@ Started by `pull_request_target` (types `opened`, `synchronize`, `reopened`) onl
 run-name: verify-trusted pr-${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}
 ```
 
-For this event GitHub sets the commit of the run (`GITHUB_SHA`, and `head_sha` in the API) to the latest commit of the default branch, not to the head of the pull request. The run name therefore carries number and head of the pull request, taken from the event, so that the run can be found (6.1). Workflow-level `permissions: contents: read`. The rules of D2a hold (ADR-0003): no secret, no cache, every checkout with `persist-credentials: false`, `allow-unsafe-pr-checkout` left at `false`.
+For this event GitHub sets `GITHUB_SHA` inside the run to the latest commit of the default branch, not to the head of the pull request; the API reports the head of the pull request as `head_sha` of the run (seen in the integration repository, 25 Nov 2026). The run name carries number and head of the pull request, taken from the event, and the run is found by this name (6.1), which depends on neither of the two. Workflow-level `permissions: contents: read`. The rules of D2a hold (ADR-0003): no secret, no cache, every checkout with `persist-credentials: false`, `allow-unsafe-pr-checkout` left at `false`.
 
 Job `verify-trusted`:
 
@@ -116,7 +118,7 @@ GitHub's push protection stays on as a further layer for the core's push (E1, te
 
 ### 6.1 Retrieval by the core (IR-042)
 
-1. Find the runs of the workflow: `GET /repos/{o}/{r}/actions/workflows/verify-trusted.yml/runs?event=pull_request_target`, and keep those whose run name is `verify-trusted pr-<number> <implementation commit>`. Neither `head_sha` (for this event the default branch, 4.2) nor the field `pull_requests` (not always filled) is used. The match is confirmed only by the attested `result.json`, whose `pull_request` and `implementation_commit` must be this pull request and this commit (step 3). The core starts nothing here; it only looks.
+1. Find the runs of the workflow: `GET /repos/{o}/{r}/actions/workflows/verify-trusted.yml/runs?event=pull_request_target`, and keep those whose run name is `verify-trusted pr-<number> <implementation commit>`. Neither `head_sha` (4.2) nor the field `pull_requests` (not always filled) is used. The match is confirmed only by the attested `result.json`, whose `pull_request` and `implementation_commit` must be this pull request and this commit (step 3). The core starts nothing here; it only looks.
 2. **Rule on attempts.** Evidence for a commit is passed only if every completed attempt of every run found in step 1 passed (`GET …/runs/{id}/attempts/{n}` for each attempt). A failed attempt followed by a passed one gives `failed`, so that a test cannot be repeated until it passes. A run that is still in progress means: wait.
 3. Download `result.json`. Verify it with
    ```
