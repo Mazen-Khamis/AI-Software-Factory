@@ -65,6 +65,19 @@ def _remote_head(git: ControlledGit, remote: str, ref: str) -> str | None:
     return lines[0] if lines else None
 
 
+def task_branch_heads(repo: Path | str, remote: str, work_order: dict[str, Any]) -> tuple[str | None, str | None]:
+    """The commits of the task branch of a work order, locally and on the remote; None where it does not exist."""
+    branch = branch_name(work_order)
+    scratch = Path(tempfile.mkdtemp(prefix="factory-branch-"))
+    try:
+        git = ControlledGit(repo, scratch)
+        local = git.run("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False)
+        return (local.stdout.decode().strip() or None) if local.returncode == 0 else None, \
+            _remote_head(git, remote, f"refs/heads/{branch}")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def write_task_branch(repo: Path | str, remote: str, work_order: dict[str, Any], accepted: Accepted,
                       recording_key: Path | str, default_branch: str = DEFAULT_BRANCH) -> str:
     """Commit the checked tree on top of the base commit, push it as the task branch, return the commit.
