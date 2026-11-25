@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -300,3 +301,62 @@ def test_script_uses_the_standard_library_only():
             imported.add((node.module or "").split(".")[0])
     assert imported <= set(sys.stdlib_module_names)
     assert hashlib.sha256(b"").hexdigest()            # (hashlib is what the state identifier uses)
+
+
+# ----------------------------------------------------------------- actionlint
+
+ROOT = Path(__file__).resolve().parents[2]
+ACTIONLINT = shutil.which("actionlint")
+needs_actionlint = pytest.mark.skipif(ACTIONLINT is None, reason="actionlint is not installed; it is part of the devcontainer")
+
+
+def actionlint(*files):
+    """Run actionlint without its optional helpers, so that the result is the same everywhere."""
+    return subprocess.run([ACTIONLINT, "-shellcheck=", "-pyflakes=", *map(str, files)], capture_output=True, text=True)
+
+
+@pytest.mark.req("FR-080", "SR-021")
+@needs_actionlint
+def test_every_shipped_workflow_is_a_valid_workflow_file():
+    """GitHub refuses an invalid workflow file only in the repository of a project, when it is used."""
+    workflows = sorted((SHIPPED / ".github" / "workflows").glob("*.yml"))
+    assert workflows, "no shipped workflow was found"
+    result = actionlint(*workflows)
+    assert result.returncode == 0 and result.stdout == "", result.stdout + result.stderr
+
+
+@pytest.mark.support
+@needs_actionlint
+def test_actionlint_finds_the_error_that_the_first_integration_run_met(tmp_path):
+    """`runner.temp` in the env of a job: GitHub answered "Unrecognized named-value: 'runner'" (25 Nov 2026)."""
+    broken = tmp_path / "verify-trusted.yml"
+    broken.write_text(TEXT.replace("      RUNNER_IMAGE: ubuntu-24.04\n",
+                                   "      RUNNER_IMAGE: ubuntu-24.04\n      WORK: ${{ runner.temp }}/verify\n"),
+                      encoding="utf-8", newline="\n")
+    assert "WORK: ${{ runner.temp }}/verify" in broken.read_text(encoding="utf-8")
+    result = actionlint(broken)
+    assert result.returncode == 1
+    assert 'context "runner" is not allowed here' in result.stdout
+
+
+@pytest.mark.req("FR-080")
+def test_work_folder_is_set_in_the_first_step_not_in_the_env_of_the_job():
+    assert "WORK" not in JOBS["verify-trusted"]["env"]
+    assert "runner." not in json.dumps(JOBS["verify-trusted"]["env"])
+    first = steps("verify-trusted")[0]["run"]
+    assert 'echo "WORK=$RUNNER_TEMP/verify" >> "$GITHUB_ENV"' in first
+    later = "".join(step.get("run", "") for step in steps("verify-trusted")[1:])
+    assert '"$WORK' in later and "$RUNNER_TEMP" not in later
+
+
+@pytest.mark.support
+def test_actionlint_is_pinned_to_the_same_version_and_checksum_everywhere():
+    dockerfile = (ROOT / ".devcontainer" / "Dockerfile").read_text(encoding="utf-8")
+    ci = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    check = (ROOT / "tools" / "check_devcontainer.sh").read_text(encoding="utf-8")
+    version = re.search(r"ARG ACTIONLINT_VERSION=(\S+)", dockerfile).group(1)
+    checksum = re.search(r"ARG ACTIONLINT_SHA256_AMD64=([0-9a-f]{64})", dockerfile).group(1)
+    assert f"ACTIONLINT_VERSION: {version}" in ci and f"ACTIONLINT_SHA256: {checksum}" in ci
+    assert f'ACTIONLINT_EXPECTED="{version}"' in check
+    assert "sha256sum -c -" in ci.split("actionlint.tar.gz")[2]
+    assert "src/factory/project_files/.github/workflows/*.yml" in ci

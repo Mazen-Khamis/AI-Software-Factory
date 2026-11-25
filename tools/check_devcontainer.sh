@@ -6,6 +6,7 @@ set -u
 
 GH_MINIMUM="2.102.0"
 GITLEAKS_EXPECTED="8.30.1"
+ACTIONLINT_EXPECTED="1.7.12"
 
 problems=()
 warnings=()
@@ -62,6 +63,16 @@ elif [ "${gitleaks_version}" != "${GITLEAKS_EXPECTED}" ]; then
   problems+=("Gitleaks is ${gitleaks_version}; exactly ${GITLEAKS_EXPECTED} is required.")
 fi
 
+actionlint_version=""
+if command -v actionlint >/dev/null 2>&1; then
+  actionlint_version="$(actionlint -version 2>/dev/null | head -n 1 | sed 's/^v//')"
+fi
+if [ -z "${actionlint_version}" ]; then
+  problems+=("actionlint is not installed or does not report its version.")
+elif [ "${actionlint_version}" != "${ACTIONLINT_EXPECTED}" ]; then
+  problems+=("actionlint is ${actionlint_version}; exactly ${ACTIONLINT_EXPECTED} is required.")
+fi
+
 for warning in ${warnings[@]+"${warnings[@]}"}; do
   echo "check_devcontainer: warning: ${warning}" >&2
 done
@@ -78,3 +89,4 @@ echo "Python:   $(python --version 2>&1)"
 echo "Git:      $(git --version)"
 echo "gh:       ${gh_version}"
 echo "Gitleaks: ${gitleaks_version}"
+echo "actionlint: ${actionlint_version}"

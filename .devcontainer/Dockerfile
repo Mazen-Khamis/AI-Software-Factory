@@ -16,12 +16,19 @@ ARG GITLEAKS_VERSION=8.30.1
 ARG GITLEAKS_SHA256_X64=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 ARG GITLEAKS_SHA256_ARM64=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
 
+# actionlint, from https://github.com/rhysd/actionlint/releases/tag/v1.7.12
+# Checksums from actionlint_1.7.12_checksums.txt of that release. It checks the
+# workflows that the factory ships to a project.
+ARG ACTIONLINT_VERSION=1.7.12
+ARG ACTIONLINT_SHA256_AMD64=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+ARG ACTIONLINT_SHA256_ARM64=325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6
+
 # The build fails if an archive does not have the expected checksum.
 RUN set -eu; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
-      amd64) gh_arch=amd64; gh_sha="$GH_SHA256_AMD64"; gl_arch=x64; gl_sha="$GITLEAKS_SHA256_X64" ;; \
-      arm64) gh_arch=arm64; gh_sha="$GH_SHA256_ARM64"; gl_arch=arm64; gl_sha="$GITLEAKS_SHA256_ARM64" ;; \
+      amd64) gh_arch=amd64; gh_sha="$GH_SHA256_AMD64"; gl_arch=x64; gl_sha="$GITLEAKS_SHA256_X64"; al_sha="$ACTIONLINT_SHA256_AMD64" ;; \
+      arm64) gh_arch=arm64; gh_sha="$GH_SHA256_ARM64"; gl_arch=arm64; gl_sha="$GITLEAKS_SHA256_ARM64"; al_sha="$ACTIONLINT_SHA256_ARM64" ;; \
       *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac; \
     tmp="$(mktemp -d)"; \
@@ -35,5 +42,10 @@ RUN set -eu; \
     echo "${gl_sha}  $tmp/gitleaks.tar.gz" | sha256sum -c -; \
     tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks; \
     install -m 0755 "$tmp/gitleaks" /usr/local/bin/gitleaks; \
+    curl -fsSL -o "$tmp/actionlint.tar.gz" \
+      "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${gh_arch}.tar.gz"; \
+    echo "${al_sha}  $tmp/actionlint.tar.gz" | sha256sum -c -; \
+    tar -xzf "$tmp/actionlint.tar.gz" -C "$tmp" actionlint; \
+    install -m 0755 "$tmp/actionlint" /usr/local/bin/actionlint; \
     rm -rf "$tmp"; \
-    git --version; gh --version; gitleaks version
+    git --version; gh --version; gitleaks version; actionlint -version
