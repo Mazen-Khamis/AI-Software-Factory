@@ -8,7 +8,9 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "factory"
 ADAPTERS = SRC / "adapters"
-AGENT_EXECUTABLE = re.compile(r"\b(claude|codex)\b", re.IGNORECASE)
+# The name of an agent, but not the folder `.claude/` or `.codex/`: the core may protect
+# such a folder of a project (SR-020) without calling the agent.
+AGENT_EXECUTABLE = re.compile(r"(?<![.\w-])(claude|codex)\b", re.IGNORECASE)
 
 
 def core_modules():
@@ -45,6 +47,8 @@ def test_core_names_no_agent_and_imports_adapters_only_through_the_registry():
 @pytest.mark.parametrize("source", [
     "import subprocess\nsubprocess.run(['claude', '-p'])\n",
     "COMMAND = 'codex exec'\n",
+    "subprocess.run(['/usr/local/bin/claude'])\n",
+    "AGENT = 'Claude'\n",
     "from factory.adapters.scripted import ScriptedAdapter\n",
     "import factory.adapters.scripted\n",
     "from factory.adapters import scripted\n",
@@ -61,6 +65,7 @@ def test_the_inspection_finds_what_it_must_find(source):
     "import factory.adapters\n",
     "from factory import adapters\n",
     "from factory.records import load_record\n",
+    "PROTECTED_FOLDERS = ('.github/', '.claude/', '.codex/')\n",
 ])
 def test_the_inspection_allows_the_registry(source):
     assert problems_of(source) == []

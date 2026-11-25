@@ -18,10 +18,11 @@ adapter reports, every time it is asked:
   confirmed "by the adapter or by a human with a reason");
 - a blocker is **open** until a decision names it.
 
-A run that ends `completed` is collected and not yet recorded. Its final
-outcome needs the check of the change package (adapter contract, section 5),
-which the work package of the change package adds; until then such a run stays
-open.
+The final outcome of a run that ended `completed` is fixed only after its change
+package was collected and checked (adapter contract, section 5): if the package
+is accepted, the core writes the task branch and then the run record
+`completed`; otherwise the run record says `failed`, `package_rejected`, and a
+blocker is written.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -40,9 +41,12 @@ from factory.adapters import (
     COMPLETED, NOT_REPORTED, AgentAdapter, Clock, Collected, Ended, NotFound, Pending, Running, StartRefused,
     Started, Unresolved,
 )
+from factory.package_check import Rejected as PackageRejected
+from factory.package_check import check_package_tree, scan_with_gitleaks
 from factory.records import new_record_id
 from factory.records_branch import Record, RecordsBranch
 from factory.status import Permitted, Waiting, check_project, read_task, start_permission
+from factory.task_branch import BaseMoved, BranchExists, branch_name, write_task_branch
 
 SETUP_MARGIN_MINUTES = 10
 
@@ -53,6 +57,8 @@ _REASON_TEXT = {
     "agent_error": "The agent ended with an error.",
     "cancelled": "The run was cancelled.",
     "status_unknown": "The status of the run could not be established: {detail}",
+    "package_rejected": "The change package was rejected: {detail}",
+    "base_moved": "The default branch has moved since the work order: {detail}",
 }
 
 
@@ -84,10 +90,15 @@ class StartedRun:
 
 @dataclass(frozen=True)
 class Step:
-    """What one call of `advance` did, and the records it wrote."""
+    """What one call of `advance` did, the records it wrote, and the task branch if it wrote one."""
     run_id: str
     action: str
     written: tuple[str, ...] = ()
+    branch: str | None = None
+
+
+class UnexpectedStatus(RuntimeError):
+    """The adapter returned something that is not a status of the contract."""
 
 
 class UnknownRun(LookupError):
@@ -103,13 +114,18 @@ class RunController:
 
     def __init__(self, project_repo: Path | str, records_branch: RecordsBranch, adapter: AgentAdapter,
                  recording_key: Path | str, clock: Clock | None = None, *,
-                 setup_margin_minutes: float = SETUP_MARGIN_MINUTES) -> None:
+                 setup_margin_minutes: float = SETUP_MARGIN_MINUTES, remote: str = "origin",
+                 default_branch: str = "main",
+                 scan: Callable[[bytes], str | None] = scan_with_gitleaks) -> None:
         self.repo = Path(project_repo)
         self.records = records_branch
         self.adapter = adapter
         self.recording_key = Path(recording_key)
         self.clock = clock or Clock()
         self.setup_margin = timedelta(minutes=setup_margin_minutes)
+        self.remote = remote                # where task branches are pushed
+        self.default_branch = default_branch
+        self.scan = scan                    # the secret scanner of the package check
         self._lock = threading.Lock()      # starts of one core never overtake each other (CR-024)
 
     # ------------------------------------------------------------ derived
@@ -248,13 +264,15 @@ class RunController:
 
     # ------------------------------------------------------------ advance
 
-    def advance(self, run_id: str) -> Step | Collected:
+    def advance(self, run_id: str) -> Step:
         """Look at one run once and do what its status asks for. Returns what was done.
 
-        Called again and again by whoever drives the factory. A run that ended
-        `completed` is collected and returned as `Collected`, **without** a run
-        record: its final outcome is fixed only after the check of the change
-        package (adapter contract, section 5), which a later work package adds.
+        Called again and again by whoever drives the factory. For a run that
+        ended `completed`, the package is collected and checked; an accepted
+        package is committed to the task branch `factory/<TASK>/<RUN>`, and the
+        run record follows. A rejected package, and a default branch that moved
+        since the work order, end the run `failed`, `package_rejected`, with a
+        blocker; nothing is pushed then.
         """
         records = self.records.read_records()
         orders = [r for r in records if r.kind == "workorder" and r.data["run"] == run_id]
@@ -287,10 +305,11 @@ class RunController:
             blocker = self._unknown_status(records, order, status.reason)
             return Step(run_id, "blocker written: the status is unknown", (blocker,))
 
-        assert isinstance(status, Ended)
+        if not isinstance(status, Ended):
+            raise UnexpectedStatus(f"the adapter returned {status!r} as the status of the run {run_id}")
         collected = self.adapter.collect(run_id)
         if collected.execution == COMPLETED:
-            return collected
+            return self._finish_completed(records, order, collected)
         reason = collected.reason
         if reason == "cancelled" and collected.ended - collected.started >= self._limit(order):
             reason = "time_limit"          # the core ended it for its time limit (adapter contract, 4.3)
@@ -333,8 +352,53 @@ class RunController:
             "platform_run": NOT_REPORTED,
         }
 
+    def _finish_completed(self, records: list[Record], order: dict[str, Any], collected: Collected) -> Step:
+        """Fix the final outcome of a run whose platform run ended `completed` (adapter contract, section 5)."""
+        run_id = order["run"]
+
+        def rejected(detail: str, code: str = "package_rejected", event: str = "run_ended") -> Step:
+            run = self._run_record(order, "failed", "package_rejected", _time(collected.started),
+                                   collected.ended, collected.provenance, detail=detail)
+            self._write(run, f"runs/{run_id}.yaml")
+            blocker = self._blocker(records, order, code, event, detail)
+            return Step(run_id, f"run record and blocker written: failed, package_rejected ({detail})",
+                        (run_id, blocker))
+
+        if collected.package is None:
+            return rejected(collected.package_refused or "the run produced no package")
+        task = read_task(self.repo, order["base_commit"], order["task"])
+        checked = check_package_tree(self.repo, order, task, collected.package, scan=self.scan)
+        if isinstance(checked, PackageRejected):
+            return rejected(checked.reason)
+        branch = branch_name(order)
+        try:
+            commit = write_task_branch(self.repo, self.remote, order, checked, self.recording_key,
+                                       default_branch=self.default_branch)
+        except BaseMoved as exc:
+            return rejected(str(exc), code="base_moved", event="base_moved")
+        except BranchExists:
+            # A branch left by an earlier call that pushed and then failed to record: use it, if it is ours.
+            commit = self._own_task_branch(branch, order["base_commit"], checked.tree)
+        manifest = collected.package.manifest
+        run = self._run_record(order, COMPLETED, "none", _time(collected.started), collected.ended,
+                               collected.provenance,
+                               package={"sha256": manifest["sha256"], "files": list(checked.files)},
+                               implementation_commit=commit)
+        self._write(run, f"runs/{run_id}.yaml")
+        return Step(run_id, f"task branch {branch} and run record written: completed", (run_id,), branch)
+
+    def _own_task_branch(self, branch: str, base: str, tree: str) -> str:
+        """The commit of an existing local task branch, if it is exactly the checked tree on top of the base."""
+        result = subprocess.run(["git", "-C", str(self.repo), "log", "-1", "--format=%H %T %P", f"refs/heads/{branch}"],
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        found = result.stdout.split()
+        if result.returncode != 0 or found[1:] != [tree, base]:
+            raise BranchExists(branch, "with another content; it is not overwritten")
+        return found[0]
+
     def _run_record(self, order: dict[str, Any], outcome: str, reason: str, started: str,
-                    ended: datetime, provenance: dict[str, Any]) -> dict[str, Any]:
+                    ended: datetime, provenance: dict[str, Any], *, detail: str = "",
+                    package: Any = "none", implementation_commit: str = "none") -> dict[str, Any]:
         return {
             "schema": "factory/run/1",
             "id": order["run"],
@@ -344,10 +408,11 @@ class RunController:
             "started": started,
             "ended": _time(ended),
             "outcome": outcome,
-            "reason": {"code": reason, "text": _REASON_TEXT[reason].format(**order["limits"])},
+            "reason": {"code": reason, "text": ("" if reason == "none" else
+                                                _REASON_TEXT[reason].format(detail=detail, **order["limits"]))},
             "provenance": provenance,
-            "package": "none",
-            "implementation_commit": "none",
+            "package": package,
+            "implementation_commit": implementation_commit,
         }
 
     def _blocker(self, records: list[Record], order: dict[str, Any], code: str, event: str, detail: str = "") -> str:

@@ -11,12 +11,13 @@ import threading
 import pytest
 
 from factory.adapters import (
-    COMPLETED, NOT_REPORTED, PROVENANCE_FIELDS, AgentAdapter, Collected, FakeClock, Running, Unresolved,
+    COMPLETED, NOT_REPORTED, PROVENANCE_FIELDS, AgentAdapter, FakeClock, Running, Unresolved,
     get_adapter,
 )
 from factory.records import load_record
 from factory.runs import Refused, RunController, StartedRun, Step, UnknownRun
 from factory.status import NO_APPROVAL, Waiting
+from helpers.packages import add_remote, remote_refs, scanner
 from helpers.records_project import FRAME
 from helpers.task_project import OTHER_TASK, TASK, TEST_FILE, TaskProject
 
@@ -32,8 +33,9 @@ class Factory:
         self.clock = FakeClock()
         self.adapter = get_adapter("test", clock=self.clock, default_scenario=scenario,
                                    setup_margin_minutes=adapter_margin)
+        self.remote = add_remote(self.project)
         self.controller = RunController(self.project.repo, self.project.records, self.adapter,
-                                        self.project.factory, self.clock)
+                                        self.project.factory, self.clock, scan=scanner())
 
     def start(self, task=TASK):
         return self.controller.start_task(task, self.project.main)
@@ -97,7 +99,8 @@ def test_work_order_is_on_the_records_branch_before_the_adapter_is_asked_to_star
             seen.append([(r.kind, r.data.get("run")) for r in factory.project.read()])
             return factory.adapter.start(work_order)
 
-    controller = RunController(factory.project.repo, factory.project.records, Watching(), factory.project.factory, factory.clock)
+    controller = RunController(factory.project.repo, factory.project.records, Watching(), factory.project.factory,
+                               factory.clock, scan=scanner())
     factory.project.approve()
     started = controller.start_task(TASK, factory.project.main)
     assert seen == [[("approval", None), ("workorder", started.run_id)]]
@@ -138,19 +141,21 @@ def test_row_work_order_written_run_may_be_active(factory):
     assert factory.adapter.executions(started.run_id) == 1
 
 
-@pytest.mark.req("DR-026")
-def test_row_run_ended_completed_is_collected_and_not_yet_recorded(factory):
-    """The row says "run record". The record of a completed run is written after the check of
-    the change package, which a later work package adds; until then the run stays open."""
+@pytest.mark.req("DR-026", "DR-021")
+def test_row_run_ended_completed_gives_a_run_record(factory):
     started = factory.approved_start()
     factory.clock.advance(1)
-    collected = factory.controller.advance(started.run_id)
-    assert isinstance(collected, Collected)
-    assert (collected.execution, collected.reason) == (COMPLETED, "none")
-    assert collected.package is not None
-    assert factory.kinds() == ["workorder"]
-    assert [o.data["run"] for o in factory.controller.open_runs()] == [started.run_id]
-    assert factory.controller.advance(started.run_id) == collected
+    step = factory.controller.advance(started.run_id)
+    assert isinstance(step, Step) and step.branch == f"factory/{TASK}/{started.run_id}"
+    assert factory.kinds() == ["workorder", "run"]              # a run record, and no blocker
+    run = run_record_of(factory, started.run_id)
+    assert (run.data["outcome"], run.data["reason"]) == ("completed", {"code": "none", "text": ""})
+    assert run.data["work_order"] == started.work_order_id
+    package = factory.adapter.collect(started.run_id).package
+    assert run.data["package"] == {"sha256": package.manifest["sha256"], "files": package.manifest["files"]}
+    assert run.data["implementation_commit"] == remote_refs(factory.remote)[f"refs/heads/{step.branch}"]
+    assert factory.controller.open_runs() == [] and factory.controller.open_blockers() == []
+    assert factory.controller.advance(started.run_id).action.startswith("nothing")
 
 
 @pytest.mark.req("FR-066", "DR-026", "DR-021")
@@ -432,9 +437,10 @@ def test_lost_run_gets_a_blocker_and_its_run_record_after_the_connection_is_rest
     factory.controller.advance(started.run_id)
     assert factory.kinds() == ["workorder", "blocker"]
     factory.adapter.restore_connection(started.run_id)
-    collected = factory.controller.advance(started.run_id)       # the scenario ends completed
-    assert isinstance(collected, Collected) and collected.execution == COMPLETED
-    assert factory.kinds() == ["workorder", "blocker"]
+    step = factory.controller.advance(started.run_id)            # the scenario ends completed
+    assert step.branch == f"factory/{TASK}/{started.run_id}"
+    assert factory.kinds() == ["workorder", "blocker", "run"]
+    assert run_record_of(factory, started.run_id).data["outcome"] == COMPLETED
 
 
 @pytest.mark.req("FR-066", "DR-026")
