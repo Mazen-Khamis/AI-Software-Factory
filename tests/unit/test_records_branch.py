@@ -529,3 +529,15 @@ def test_rejection_under_the_path_of_another_commit_and_without_a_reason_is_refu
                                      PATHS["approval-change.yaml"].replace("APR-20261124T210000Z-aa11bb", "REJ-20261124T211500Z-c0ffee"),
                                      project.human)
     assert project.head() == before
+
+
+@pytest.mark.req("SR-024")
+def test_signing_key_given_as_a_relative_path_is_found_from_where_the_caller_stands(project, monkeypatch):
+    """Git runs inside the repository; a relative path of the key in a Git option would be read from there."""
+    monkeypatch.chdir(project.keys.parent)
+    relative = Path(project.keys.name) / project.factory.name
+    assert not relative.is_absolute() and not (project.repo / relative).exists()
+    commit = project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], relative)
+    (record,) = project.records.read_records()
+    assert (record.commit, record.signer) == (commit, "factory@role-factory")
+    assert project.records.principal_of(str(relative)) == "factory@role-factory"

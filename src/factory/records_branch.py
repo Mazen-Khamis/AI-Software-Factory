@@ -355,6 +355,7 @@ class RecordsBranch:
         does not conform to its format, and WriteRefused for every other reason.
         In each case nothing is written.
         """
+        signing_key = _absolute(signing_key)
         existing = self.read_records()                     # item: check the whole branch first
         head = self._out("rev-parse", f"refs/heads/{self.branch}")
         trust = self._trust()
@@ -390,7 +391,7 @@ class RecordsBranch:
 
         Reads only the public key, so that no passphrase is asked for.
         """
-        return self._principal_of_key(Path(signing_key), self._trust())
+        return self._principal_of_key(_absolute(signing_key), self._trust())
 
     def _principal_of_key(self, key: Path, trust: _Trust) -> str:
         public_file = key.with_name(key.name + ".pub")
@@ -487,7 +488,7 @@ class RecordsBranch:
         self._check_history(remote_head, trust)            # the fetched branch, as in every read
         if signing_key is None:
             raise PushFailed(f"the branch on {remote} has moved; a signing key is needed to create the local commits again")
-        key = Path(signing_key)
+        key = _absolute(signing_key)
         try:
             principal = self._principal_of_key(key, trust)
             new_head = remote_head
@@ -517,6 +518,15 @@ class RecordsBranch:
 
 def _text(raw: bytes) -> str:
     return raw.decode("utf-8", errors="replace").strip()
+
+
+def _absolute(path: Path | str) -> Path:
+    """The path as an absolute one, from the working directory of this process.
+
+    Git runs with `-C <repository>`: a relative path in a Git option, like the
+    signing key, would be read from the repository, not from where the caller stands.
+    """
+    return Path(os.path.abspath(path))
 
 
 def _parse_signers(text: bytes) -> dict[str, str]:

@@ -13,6 +13,7 @@ move no branch, and names such a commit as the head of the records branch.
 import ast
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -462,3 +463,50 @@ def test_job_exits_with_zero_only_for_an_approved_head(change, monkeypatch, caps
     monkeypatch.delenv("PULL_REQUEST")
     assert gate.main(arguments) == 1
     assert "does not say what to check" in capsys.readouterr().out
+
+
+@pytest.mark.req("FR-033", "FR-022")
+def test_gate_script_run_as_the_workflow_runs_it_with_relative_paths_reaches_the_approval(change):
+    """The first run on GitHub (26 Nov 2026) refused every pull request at the first commit of the records branch.
+
+    The workflow calls the script with `--records records --trusted trusted`,
+    relative to the workspace. Git ran with `-C records`, so the relative path
+    of the list of signers pointed nowhere and no signer had a principal. Here
+    the script runs as a process of its own, from a folder that holds both
+    checkouts. No `gh` exists at the path given, so the run ends where GitHub
+    is asked, which is after the records were checked and the approval found.
+    """
+    project = change.project
+    workspace = project.tmp / "workspace"
+    if not workspace.exists():
+        workspace.mkdir()
+        subprocess.run(["git", "clone", "--quiet", "--branch", "main", str(project.repo), str(workspace / "trusted")], check=True)
+        subprocess.run(["git", "clone", "--quiet", "--branch", "factory-records", str(project.repo), str(workspace / "records")], check=True)
+    assert (workspace / "trusted" / ".factory" / "allowed_signers").is_file()
+
+    def job(head):
+        env = {**os.environ, "HEAD_SHA": head, "PULL_REQUEST": str(PULL), "DEFAULT_BRANCH": "main",
+               "GITHUB_REPOSITORY": "owner/trusscalc", "GITHUB_REPOSITORY_ID": "1100000001"}
+        return subprocess.run([sys.executable, str(COPY), "--records", "records", "--trusted", "trusted", "--gh", "bin/no-such-gh"],
+                              cwd=workspace, env=env, capture_output=True, text=True)
+
+    approved = job(change.head)
+    assert "no good signature" not in approved.stdout, approved.stdout
+    assert approved.returncode == 1 and "GitHub could not be asked" in approved.stdout, approved.stdout + approved.stderr
+    assert "no approval of a change exists" not in approved.stdout
+    other = job("4" * 40)                                              # the records are read, and no approval is found
+    assert other.returncode == 1 and f"no approval of a change exists for the commit {'4' * 40}" in other.stdout, other.stdout
+
+
+@pytest.mark.req("SR-024")
+def test_rule_finds_the_signers_whatever_the_working_directory_and_the_form_of_the_paths(change, monkeypatch):
+    """`check_merge` and `read_records` called with relative paths, as a caller of the module may do."""
+    project = change.project
+    signers = change.signers_file()
+    monkeypatch.chdir(project.tmp)
+    relative = (Path(project.repo.name), Path(signers.name))
+    decision = merge_rule.check_merge(relative[0], relative[0], change.head, relative[1], change.github, pull_request=PULL,
+                                      records_ref=change.approved_records, trusted_ref="refs/heads/main")
+    assert (decision.passed, decision.reasons) == (True, ())
+    entries = merge_rule.read_records(str(relative[0]), change.approved_records, str(relative[1]), ("owner@role-human",))
+    assert [e.id for e in entries] == [r.id for r in project.read()]
