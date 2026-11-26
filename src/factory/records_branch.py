@@ -385,6 +385,13 @@ class RecordsBranch:
         self._store_head(commit)
         return commit
 
+    def principal_of(self, signing_key: Path | str) -> str:
+        """The principal a key has on the list of signers of the default branch. Raises WriteRefused if it has none.
+
+        Reads only the public key, so that no passphrase is asked for.
+        """
+        return self._principal_of_key(Path(signing_key), self._trust())
+
     def _principal_of_key(self, key: Path, trust: _Trust) -> str:
         public_file = key.with_name(key.name + ".pub")
         try:
