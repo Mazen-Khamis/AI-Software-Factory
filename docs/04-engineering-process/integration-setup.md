@@ -357,7 +357,9 @@ Expected: `strict` true, both checks, `admins` true, `pull_request` true, `force
 
 ## 13. The runs the tests need
 
-The tests of section 14 look at four changes. All four start from the same commit of `main`, so start all four before anything is merged: the test adapter makes the same change every time, and after the first merge a new run of it has nothing left to add.
+The tests of section 14 look at four changes, called A, B, C and D. All four start from the same commit of `main`, so start all four before anything is merged: B must be left behind by the merge of A.
+
+The test adapter makes a distinct change in every run: a file whose name and content carry the run identifier. In the first integration run (26 Nov 2026) every run added the same file with the same content, so the commits of A and B had the same tree, and GitHub merged B although its branch was behind (section 14, GC-12). With distinct changes B differs from `main` after the merge of A, and a later run still has something to add.
 
 1. **The open blocker.** `TASK-0001` has the open blocker `BLK-20261125T235619Z-f8e271` from the test of GC-04. Decide on it first, with the script of section 9 and the decision `retry`; without a decision every start is refused.
 2. **Four runs.** Run `run_task.py` of section 6 four times, one after the other; each must end with `evidence written: passed`. Note the four identifiers `RUN-…` and the pull request of each. Called A, B, C and D below. Each pull request shows `verify-trusted` green and `approval-gate` red: nothing is approved yet.
@@ -412,22 +414,49 @@ records.push_records("origin", signing_key=key)
 
 ## 14. The order of the tests
 
-In the environment of the factory, from the factory repository, with `FACTORY_INTEGRATION_REPO` and `FACTORY_RECORDING_KEY` set as in section 8. In `<integration>`, `main` and `factory-records` must be pulled before each call (`git pull` on `main`, `git fetch origin factory-records:factory-records` if you are not on that branch and it only moves forward).
+In the environment of the factory, from the factory repository, with `FACTORY_INTEGRATION_REPO` and `FACTORY_RECORDING_KEY` set as in section 8. In `<integration>`, `main` and `factory-records` must be pulled before each call (`git pull` on `main`, `git fetch origin factory-records:factory-records`).
 
-The tests look. They write no record, push nothing and merge nothing. Two of them try something GitHub must refuse and run only with `FACTORY_INTEGRATION_WRITE=1`: GC-07 tries to push a commit to `main`, GC-12 tries to merge a pull request that is not up to date. Both first read the protection rule through the API and try nothing if it is missing.
+**The tests choose no run by themselves.** You name the four runs:
+
+```
+set FACTORY_RUN_A=RUN-…
+set FACTORY_RUN_B=RUN-…
+set FACTORY_RUN_C=RUN-…
+set FACTORY_RUN_D=RUN-…
+```
+
+| Variable | The run | Tests |
+| --- | --- | --- |
+| `FACTORY_RUN_A` | approved, merged by the core with `merge.py` | GC-01, GC-06; GC-02, GC-03, GC-14 |
+| `FACTORY_RUN_B` | approved, gate green, then left behind by the merge of A | GC-05, GC-12 |
+| `FACTORY_RUN_C` | approved, gate green, then `verify-trusted` run again: cancelled, then passed | GC-13, GC-04 |
+| `FACTORY_RUN_D` | forged evidence, approved, gate red, then rejected | GC-11, the test of FR-034 |
+
+A test whose variable is not set is skipped and names the variable. A variable that names a run the records do not know fails the test. `FACTORY_INTEGRATION_RUN`, if set, still names the run of GC-04 instead of C. In the first full run of the suite (27 Nov 2026) the tests picked "the first change that matches" and met the wrong ones: a pull request GitHub had merged where one merged by the core was meant, a rejected change where an approved one was meant.
+
+The tests look. They write no record, open no pull request, push nothing and merge nothing. Two of them try something GitHub must refuse and run only with `FACTORY_INTEGRATION_WRITE=1`: GC-07 tries to push a commit to `main`, GC-12 tries to merge a pull request that is not up to date. Both first read the protection rule through the API and try nothing if it is missing.
+
+### The order for a second integration run
+
+The repository is not fresh: `main` holds the merges of the first run, pull requests 1 to 8 and 11 are open and can never be merged, and the task has an open blocker `base_moved`. None of this is in the way. The gate script and the workflows on `main` need no change for this run.
 
 | Step | Do | Then run | Expected |
 | --- | --- | --- | --- |
-| 1 | sections 10 to 13 | `python -m pytest -m integration tests/integration/test_merge_github.py -k "gc11 or gc13" -v -s` | 2 passed |
-| 2 | `set FACTORY_INTEGRATION_WRITE=1` | `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
-| 3 | `python merge.py <recording key> <owner>/factory-stage-a-integration <A>` prints `merged: …` | `… -k "gc01 or gc06" -v -s` after `git pull` | 2 passed |
-| 4 | `python merge.py … <B>` prints `blocker written: base_moved` | `… -k "gc05 or gc12" -v -s` | 2 passed; the output of GC-12 shows GitHub's refusal |
-| 5 | `python reject_change.py <human key> … <D> "Forged evidence, written for GC-11."` | `… -k rejected -v -s` | 1 passed |
-| 6 | `set FACTORY_INTEGRATION_WRITE=` | `python -m pytest -m integration tests/integration -v` | everything passed; a skip names what is missing |
+| 1 | Decide on the open blocker `base_moved` with `decide.py` and `retry` (section 9). Start four runs with `run_task.py`; each ends with `evidence written: passed`. Set `FACTORY_RUN_A` to `FACTORY_RUN_D` | `python -m pytest -m integration tests/integration -k "gc02 or gc14" -v` | 2 passed |
+| 2 | D: `forge_evidence.py`, then `approve_change.py`; wait for `approval-gate`, which must end red | `… -k gc11 -v -s` | 1 passed |
+| 3 | C: `approve_change.py`, wait until `approval-gate` is green; re-run, cancel and re-run `verify-trusted` as in section 13, item 4; `approve_change.py` for C again; wait for `approval-gate`, which must end red | `… -k "gc13 or gc04" -v -s` | 2 passed |
+| 4 | A and B: `approve_change.py`; wait until `approval-gate` is green on both | `set FACTORY_INTEGRATION_WRITE=1`, then `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
+| 5 | `merge.py` for A prints `merged: …`; `git pull` in `<integration>` | `… -k "gc01 or gc06 or gc03" -v -s` | 3 passed |
+| 6 | `merge.py` for B prints `blocker written: base_moved`; fetch the records branch | `… -k gc05 -v -s` | 1 passed |
+| 7 | nothing; `FACTORY_INTEGRATION_WRITE=1` is still set | `… -k gc12 -v -s` | 1 passed; the output shows how far B is behind, whether its tree equals that of `main`, GitHub's `mergeable_state`, and GitHub's refusal |
+| 8 | `reject_change.py` for D | `… -k "rejected or gc11" -v -s` | 2 passed: GC-11 judges the records as they were before the rejection |
+| 9 | `set FACTORY_INTEGRATION_WRITE=` | `python -m pytest -m integration tests/integration -v` | 10 passed, 2 skipped (GC-07 and GC-12 need the variable) |
+
+Step 7 is the open question of the first run. If GC-12 fails because GitHub merged B, the output above the failure holds the three facts that tell why; write them down before anything else. `main` then has a merge commit that the core did not make, with a tree that no evidence covers; FR-032 holds only through the check of the core in that case, and GC-12 stays not shown. If GC-12 stops with "the head of the pull request has the same tree as the default branch", A and B made the same change: the runs were made with an adapter that repeats itself, and nothing was tried.
 
 If GC-07 fails with `THE PUSH WAS ACCEPTED`, the protection rule did not hold: `main` has an empty commit more. Report it; do not go on.
 
-After step 4 the task has an open blocker `base_moved` for B, and C is approved but will never pass its gate. Reject C like D if you want its pull request closed. A new run of the test adapter after the merge of A cannot add its file again and ends `package_rejected`; that is the adapter, not the factory.
+After step 6 the task has an open blocker `base_moved` for B, and C is approved but will never pass its gate. Reject C like D if you want its pull request closed.
 
 ## Open
 

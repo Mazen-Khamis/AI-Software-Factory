@@ -137,7 +137,7 @@ def test_scenario_lost_is_unresolved_until_the_connection_is_restored(adapter, c
 @pytest.mark.req("IR-004")
 def test_packages_of_the_prepared_changes(adapter, clock):
     """The adapter returns them and does not judge them; the core's check is package 07."""
-    expected = {"success": "src/trusscalc/changed_by_the_test_adapter.txt",
+    expected = {"success": "src/trusscalc/changed_by_RUN-20261124T201500Z-000000.txt",
                 "protected_change": PROTECTED_PATH, "outside_paths": OUTSIDE_PATH}
     for number, (scenario, path) in enumerate(expected.items()):
         order = {**copy.deepcopy(WORK_ORDER), "run": f"RUN-20261124T20150{number}Z-00000{number}"}
@@ -295,3 +295,24 @@ def test_test_adapter_imports_nothing_that_could_call_a_model_a_network_or_a_pro
             imported.add(node.func.id)
     assert imported & (forbidden | {"open", "exec", "eval", "__import__"}) == set()
     assert imported == {"__future__", "hashlib", "threading", "dataclasses", "datetime", "typing", "factory"}
+
+
+@pytest.mark.support
+def test_two_runs_make_distinct_changes_unless_the_adapter_is_told_to_repeat_itself(clock):
+    """Found on GitHub, 27 Nov 2026: two runs with the identical change gave two commits with the same tree."""
+    def package_of(adapter, number):
+        order = {**copy.deepcopy(WORK_ORDER), "run": f"RUN-20261124T20150{number}Z-00000{number}"}
+        adapter.start(order)
+        clock.advance(1)
+        return order["run"], adapter.collect(order["run"]).package
+
+    distinct = get_adapter("test", clock=clock, default_scenario="success")
+    (first_run, first), (second_run, second) = package_of(distinct, 1), package_of(distinct, 2)
+    assert first.manifest["files"] == [f"src/trusscalc/changed_by_{first_run}.txt"]
+    assert second.manifest["files"] == [f"src/trusscalc/changed_by_{second_run}.txt"]
+    assert first.patch != second.patch and f"+run {first_run}".encode() in first.patch
+
+    same = get_adapter("test", clock=clock, default_scenario="success", distinct_changes=False)
+    (_, third), (_, fourth) = package_of(same, 3), package_of(same, 4)
+    assert third.manifest["files"] == fourth.manifest["files"] == ["src/trusscalc/changed_by_the_test_adapter.txt"]
+    assert third.patch == fourth.patch
