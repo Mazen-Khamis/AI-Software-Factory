@@ -15,6 +15,12 @@ All access to GitHub goes through the interface `GitHub`. Its implementation
 `GhCli` calls the command line of GitHub with the owner's login. Nothing in
 this module holds or passes a secret.
 
+One rule, one implementation (github-and-ci.md, section 6.2): how the runs of
+a pull request are found, the rule on attempts, the identity of the signer
+workflow and the check of the certificate are the functions of
+`factory.merge_rule`, which `approval-gate` runs as a copy. This module calls
+them and does not repeat them.
+
 What the core trusts, and where it takes it from (ADR-0004, point 3):
 
     base commit, approved test state, task, run     the work order
@@ -34,6 +40,7 @@ import json
 import re
 import subprocess
 import tempfile
+import urllib.parse
 import zipfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -43,6 +50,7 @@ from typing import Any
 import yaml
 
 from factory.adapters import Clock
+from factory.merge_rule import GitHubError, attempts_of, certificate_problem, run_name, signer_identity
 from factory.records import RecordError, load_record, new_record_id
 from factory.records_branch import Record, RecordsBranch
 from factory.task_branch import BRANCH_NAME
@@ -53,10 +61,6 @@ ARTIFACT = "result"
 GH_MINIMUM = (2, 102, 0)
 VERIFICATION_BLOCKERS = ("verification_failed", "verification_not_executable")
 EVIDENCE_FILES = ("evidence.yaml", "result.json", "bundle.jsonl", "trusted_root.jsonl")
-
-
-class GitHubError(Exception):
-    """GitHub, or its command line, did not do what was asked."""
 
 
 class ResultRefused(Exception):
@@ -112,9 +116,43 @@ class GitHub(ABC):
     def trusted_root(self) -> bytes:
         """The trusted root, taken from GitHub itself, as JSON lines."""
 
+    # What the approval, the rejection and the merge of a change need (factory.merge).
+
+    @abstractmethod
+    def add_label(self, pull_request: int, label: str) -> None:
+        """Add a label to a pull request. The event `labeled` starts `approval-gate` again."""
+
+    @abstractmethod
+    def remove_label(self, pull_request: int, label: str) -> None:
+        """Remove a label from a pull request. A label that is not there is no error."""
+
+    @abstractmethod
+    def comment(self, pull_request: int, body: str) -> None:
+        """Write a comment on a pull request."""
+
+    @abstractmethod
+    def close_pull_request(self, pull_request: int) -> None:
+        """Close a pull request without merging it. Its branch stays."""
+
+    @abstractmethod
+    def branch(self, branch: str) -> dict[str, str]:
+        """`sha` of the commit at the head of a branch of the repository, and `tree` of that commit."""
+
+    @abstractmethod
+    def check_runs(self, commit: str) -> list[dict[str, Any]]:
+        """The check runs of a commit, with `name`, `status`, `conclusion`, `started_at` and `app`."""
+
+    @abstractmethod
+    def branch_protection(self, branch: str) -> dict[str, Any] | None:
+        """The protection rule of a branch as the API reports it, or None if the branch has none."""
+
+    @abstractmethod
+    def merge_pull_request(self, pull_request: int, head: str) -> None:
+        """Merge a pull request with a merge commit, only if its head is still this commit."""
+
 
 class GhCli(GitHub):
-    """`GitHub` through `gh`, REST only, with the login the owner gave `gh`."""
+    """`GitHub` through `gh` with the login the owner gave `gh`: REST, and `gh pr merge` for the merge."""
 
     def __init__(self, repo: str, executable: str = "gh") -> None:
         if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
@@ -198,6 +236,47 @@ class GhCli(GitHub):
     def trusted_root(self) -> bytes:
         return self._run("attestation", "trusted-root", binary=True)
 
+    def add_label(self, pull_request: int, label: str) -> None:
+        self._api(f"/issues/{int(pull_request)}/labels", "--method", "POST", "-f", f"labels[]={label}")
+
+    def remove_label(self, pull_request: int, label: str) -> None:
+        try:
+            self._run("api", "--method", "DELETE", "-H", "Accept: application/vnd.github+json",
+                      f"repos/{self.repo}/issues/{int(pull_request)}/labels/{urllib.parse.quote(label, safe='')}")
+        except GitHubError as exc:
+            if "404" not in str(exc):
+                raise
+
+    def comment(self, pull_request: int, body: str) -> None:
+        self._api(f"/issues/{int(pull_request)}/comments", "--method", "POST", "-f", f"body={body}")
+
+    def close_pull_request(self, pull_request: int) -> None:
+        self._api(f"/pulls/{int(pull_request)}", "--method", "PATCH", "-f", "state=closed")
+
+    def branch(self, branch: str) -> dict[str, str]:
+        found = self._api(f"/branches/{urllib.parse.quote(branch, safe='')}")
+        return {"sha": found["commit"]["sha"], "tree": found["commit"]["commit"]["tree"]["sha"]}
+
+    def check_runs(self, commit: str) -> list[dict[str, Any]]:
+        pages = json.loads(self._run(
+            "api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
+            f"repos/{self.repo}/commits/{commit}/check-runs", "-F", "per_page=100"))
+        return [run for page in pages for run in page.get("check_runs", [])]
+
+    def branch_protection(self, branch: str) -> dict[str, Any] | None:
+        try:
+            return self._api(f"/branches/{urllib.parse.quote(branch, safe='')}/protection")
+        except GitHubError as exc:
+            if "404" in str(exc):
+                return None
+            raise
+
+    def merge_pull_request(self, pull_request: int, head: str) -> None:
+        if not re.fullmatch(r"[0-9a-f]{40}", head):
+            raise ValueError(f"{head!r} is not a commit identifier")
+        # Never with --admin and never with --auto: GitHub must refuse what its rules refuse.
+        self._run("pr", "merge", str(int(pull_request)), "--repo", self.repo, "--merge", "--match-head-commit", head)
+
 
 # -------------------------------------------------------------------- results
 
@@ -251,11 +330,6 @@ class VerificationStep:
     action: str
     written: tuple[str, ...] = ()
     pull_request: int | None = None
-
-
-def run_name(pull_request: int, head: str) -> str:
-    """The name `verify-trusted` gives its run for a pull request and its head (section 4.2)."""
-    return f"verify-trusted pr-{pull_request} {head}"
 
 
 def awaiting_verification(records: list[Record]) -> list[Record]:
@@ -316,28 +390,12 @@ class Verification:
         every completed attempt of every matching run passed, so that a test
         cannot be repeated until it passes.
         """
-        name = run_name(pull_request, head)
-        runs = [r for r in self.github.workflow_runs(WORKFLOW) if r.get("display_title") == name]
-        if not runs:
+        found = attempts_of(self.github, pull_request, head)
+        if found.state == "none":
             return NoRun()
-        runs.sort(key=lambda r: (r.get("created_at", ""), r["id"]))
-        attempts: list[tuple[int, int, str]] = []
-        waiting: list[int] = []
-        latest_url = ""
-        for run in runs:
-            count = int(run.get("run_attempt", 1))
-            for number in range(1, count + 1):
-                attempt = self.github.run_attempt(run["id"], number)
-                if attempt.get("status") != "completed":
-                    waiting.append(run["id"])
-                    continue
-                attempts.append((run["id"], number, attempt.get("conclusion") or "none"))
-                latest_url = attempt.get("html_url", latest_url)
-        if waiting:
-            return InProgress(tuple(sorted(set(waiting))))
-        last = runs[-1]
-        return Completed(all(conclusion == "success" for _, _, conclusion in attempts),
-                         last["id"], int(last.get("run_attempt", 1)), latest_url, tuple(attempts))
+        if found.state == "in progress":
+            return InProgress(found.waiting)
+        return Completed(found.passed, found.run_id, found.attempt, found.url, found.attempts)
 
     # 3 -------------------------------------------------- verify the result
 
@@ -357,7 +415,7 @@ class Verification:
             raise ResultRefused("the verification run left no result file")
         repository = self.github.repository()
         repo, repository_id = repository["full_name"], repository["id"]
-        identity = f"https://github.com/{repo}/{WORKFLOW_PATH}@refs/heads/{repository['default_branch']}"
+        identity = signer_identity(repo, repository["default_branch"])
 
         with tempfile.TemporaryDirectory(prefix="factory-result-") as tmp:
             file = Path(tmp) / "result.json"
@@ -374,7 +432,7 @@ class Verification:
                 raise ResultRefused(f"the attestation of the result file did not verify: {exc}") from None
 
         expected_run = f"https://github.com/{repo}/actions/runs/{completed.run_id}/attempts/{completed.attempt}"
-        problems = [self._certificate_problem(a, identity, repository_id, expected_run) for a in attestations]
+        problems = [certificate_problem(a, identity, repository_id, expected_run) for a in attestations]
         if all(problems):
             raise ResultRefused(f"no attestation of the result file is from this verification run: {problems[0]}")
 
@@ -396,24 +454,6 @@ class Verification:
             if found != expected:
                 raise ResultRefused(f"the result names {name} = {found}, but {meaning} is {expected}")
         return VerifiedResult(data, content, identity, str(repository_id), completed.url or expected_run.rsplit("/attempts", 1)[0])
-
-    @staticmethod
-    def _certificate_problem(attestation: dict[str, Any], identity: str, repository_id: int, run_uri: str) -> str | None:
-        """Why the certificate of one verified attestation is not that of this run, or None."""
-        try:
-            certificate = attestation["verificationResult"]["signature"]["certificate"]
-        except (KeyError, TypeError):
-            return "the verified attestation has no certificate"
-        expected = {
-            "subjectAlternativeName": identity,
-            "sourceRepositoryIdentifier": str(repository_id),
-            "runInvocationURI": run_uri,
-            "runnerEnvironment": "github-hosted",
-        }
-        for field, value in expected.items():
-            if str(certificate.get(field)) != value:
-                return f"its certificate has {field} = {certificate.get(field)}, expected {value}"
-        return None
 
     # 4 ---------------------------------------------------- record evidence
 

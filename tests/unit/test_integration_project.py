@@ -56,7 +56,7 @@ def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf():
     """`.gitattributes` keeps these files at LF on every checkout, so the files themselves are read."""
     files = [p for folder in (PROJECT, SHIPPED) for p in folder.rglob("*")
              if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts]
-    assert len(files) == len(FILES) + 2
+    assert len(files) == len(FILES) + 4          # the two workflows, the script of the verification and the gate script
     for file in files:
         raw = file.read_bytes()
         raw.decode("utf-8")
@@ -82,7 +82,8 @@ def guide_scripts():
 @pytest.mark.support
 def test_scripts_of_the_guide_are_valid_python():
     scripts = guide_scripts()
-    assert sorted(scripts) == ["approve.py", "decide.py", "run_task.py"]
+    assert sorted(scripts) == ["approve.py", "approve_change.py", "decide.py", "forge_evidence.py", "merge.py",
+                               "reject_change.py", "run_task.py"]
     for name, code in scripts.items():
         compile(code, name, "exec")
 
