@@ -14,7 +14,7 @@ A record is entered only by the person who performed the verification. A coding 
 | VR-005 | FR-028, FR-030, FR-031, FR-082, DR-020, DR-043, SR-040, FR-007, FR-023 (named by the tests of WP04) | Test (interim record, development workflow, section 3, step 10) | 6ef49aa | Passed, 240 tests | [CI run 45678838875](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45678838875) | – | 25 Nov 2026 | Mazen Khamis |
 | VR-006 | FR-060, FR-066, FR-067, CR-024, DR-024, DR-026, DR-021 (named by the tests of WP06) | Test (interim record, development workflow, section 3, step 10) | 1f8c722 | Passed, 275 tests | [CI run 45685227031](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45685227031) | – | 25 Nov 2026 | Mazen Khamis |
 | VR-007 | FR-061, FR-062, SR-001, SR-007, SR-020 (named by the tests of WP07) | Test (interim record, development workflow, section 3, step 10) | eec0400 | Passed, 327 tests | [CI run 45695309689](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45695309689) | – | 25 Nov 2026 | Mazen Khamis |
-
+| VR-008 | FR-080, FR-081, FR-083, FR-084, SR-021, DR-022, DR-025, IR-042 (named by the tests of WP08, including PRs #10, #11, #12) | Test: unit tests in CI, and integration tests GC-02, GC-03, GC-04, GC-14 against factory-stage-a-integration (run RUN-20261125T234503Z-ed1a72), run by the owner | a5d055f | Passed: CI green; integration 4 passed | [CI run 45770618513](https://github.com/Mazen-Khamis/AI-Software-Factory/actions/runs/45770618513); evidence EV-20261125T231825Z-6f9515 and blocker BLK-20261125T235619Z-f8e271 on factory-records of factory-stage-a-integration | – | 26 Nov 2026 | Mazen Khamis |
 
 
 ## Carried Over
