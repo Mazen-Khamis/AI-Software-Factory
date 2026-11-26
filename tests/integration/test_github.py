@@ -154,7 +154,7 @@ def test_gc04_failed_attempt_followed_by_a_passed_rerun_gives_no_passed_evidence
     """
     found = live.completed()
     conclusions = [conclusion for _, _, conclusion in found.attempts]
-    if len(conclusions) < 2 or "success" not in conclusions[1:] or conclusions[0] == "success":
+    if not (len(conclusions) >= 2 and conclusions[-1] == "success" and any(c != "success" for c in conclusions[:-1])):
         pytest.skip(f"the verification of {live.branch} has the attempts {conclusions}; "
                     "it needs a failed attempt followed by a passed re-run")
     assert found.passed is False
