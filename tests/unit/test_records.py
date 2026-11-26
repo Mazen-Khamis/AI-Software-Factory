@@ -23,7 +23,7 @@ def test_valid_examples_load(path):
 def test_every_kind_has_a_valid_example():
     kinds = {load_record(p)["schema"] for p in VALID}
     assert kinds == {f"factory/{k}/1" for k in
-                     ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result")}
+                     ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result", "rejection")}
 
 
 # Each invalid example and a word the reason must contain.
@@ -42,6 +42,7 @@ INVALID = {
     "crlf.yaml": "carriage return",
     "approval-by-factory.yaml": "by",
     "result-wrong-commit.json": "implementation_commit",
+    "rejection-without-reason.yaml": "reason",
 }
 
 

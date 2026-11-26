@@ -21,7 +21,7 @@ paths = {"type": "array", "items": s(PATH), "minItems": 1, "uniqueItems": True}
 def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
     p = {"schema": {"const": f"factory/{kind}/1"}}
     if record:
-        p.update({"id": rid({"approval":"APR","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC"}[kind]),
+        p.update({"id": rid({"approval":"APR","rejection":"REJ","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC"}[kind]),
                   "created": s(T), "by": by})
     p.update(props)
     r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
@@ -56,6 +56,10 @@ covers_change = {"type": "array", "minItems": 1, "maxItems": 1,
     "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C), "evidence": rid("EV")})}
 schema("approval", {"covers": {"oneOf": [covers_states, covers_change]}, "note": {"type": "string"}},
        req=["covers"], by=human)
+# Rejection of a change (FR-034): the commit it names is never merged; the reason is required.
+rejects_change = {"type": "array", "minItems": 1, "maxItems": 1,
+    "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C)})}
+schema("rejection", {"covers": rejects_change, "reason": {"type": "string", "pattern": r"\S"}}, by=human)
 limits2 = obj({k: {"type": "integer", "minimum": 1} for k in ("time_minutes","turns")})
 states4 = obj({k: s(S) for k in ("frame","requirement","task","tests")})
 schema("workorder", {"run": rid("RUN"), "task": s(r"^TASK-\d{4}$"), "base_commit": s(C),

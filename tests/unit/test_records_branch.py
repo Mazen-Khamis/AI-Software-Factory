@@ -488,3 +488,44 @@ def test_stored_head_lies_outside_the_repository_under_the_state_folder(tmp_path
     assert repo.resolve() not in file.resolve().parents
     monkeypatch.delenv("XDG_STATE_HOME")
     assert default_head_file(repo).parent.parent == Path.home() / ".local" / "state" / "factory"
+
+
+# ------------------------------------------------- rejection of a change
+
+@pytest.mark.req("FR-034", "FR-023")
+def test_rejection_of_a_change_is_written_with_the_human_key_and_read_with_its_reason(project):
+    commit = project.records.write_record(project.source("rejection.yaml"), PATHS["rejection.yaml"], project.human)
+    (record,) = project.records.read_records()
+    assert (record.commit, record.signer, record.kind) == (commit, "owner@role-human", "rejection")
+    assert record.data["covers"] == [{"kind": "change", "ref": "TASK-0001", "commit": APPROVED_COMMIT}]
+    assert record.data["reason"].strip()
+
+
+@pytest.mark.req("FR-034", "SR-006", "FR-023")
+def test_rejection_is_refused_with_the_recording_key_and_from_a_human_who_is_not_an_approver(project):
+    before = project.head()
+    with pytest.raises(WriteRefused, match="human key"):
+        project.records.write_record(project.source("rejection.yaml"), PATHS["rejection.yaml"], project.factory)
+    content = fixture("rejection.yaml").replace(b"by: owner@role-human", b"by: guest@role-human")
+    with pytest.raises(WriteRefused, match="not an approver"):
+        project.records.write_record(project.source("rejection.yaml", content), PATHS["rejection.yaml"], project.guest)
+    assert project.head() == before
+    forged = project.commit("factory-records", {PATHS["rejection.yaml"]: fixture("rejection.yaml")}, key=project.factory)
+    error = rejected(project)
+    assert error.commit == forged and "role human" in error.reason
+
+
+@pytest.mark.req("FR-034", "SR-024")
+def test_rejection_under_the_path_of_another_commit_and_without_a_reason_is_refused(project):
+    before = project.head()
+    with pytest.raises(WriteRefused, match="rejects the commit"):
+        project.records.write_record(project.source("rejection.yaml"),
+                                     PATHS["rejection.yaml"].replace(APPROVED_COMMIT, "1" * 40), project.human)
+    content = fixture("rejection.yaml").replace(b"reason: The change", b"reason: ''  # The change")
+    with pytest.raises(RecordError, match="reason"):
+        project.records.write_record(project.source("rejection.yaml", content), PATHS["rejection.yaml"], project.human)
+    with pytest.raises(WriteRefused, match="does not fit"):
+        project.records.write_record(project.source("rejection.yaml"),
+                                     PATHS["approval-change.yaml"].replace("APR-20261124T210000Z-aa11bb", "REJ-20261124T211500Z-c0ffee"),
+                                     project.human)
+    assert project.head() == before

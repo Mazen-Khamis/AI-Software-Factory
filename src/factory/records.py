@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"
 
-RECORD_KINDS = ("APR", "WO", "RUN", "EV", "BLK", "DEC")
+RECORD_KINDS = ("APR", "REJ", "WO", "RUN", "EV", "BLK", "DEC")
 _SCHEMA_VALUE = re.compile(r"^factory/([a-z]+)/(\d+)$")
 
 

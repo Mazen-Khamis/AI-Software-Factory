@@ -11,7 +11,7 @@ Basis of trust (SR-024)
     of its principal: `@role-human` or `@role-factory`.
 
 Who signs what (ADR-0005, point 2; ADR-0006, point 6)
-    Approvals and decisions are signed with a key of the human role, and the
+    Approvals, rejections and decisions are signed with a key of the human role, and the
     principal must be an approver in the frame (SR-005, FR-023). Work orders, run
     records, evidence and blockers are signed with the recording key of the
     factory. The first commit of the branch adds only `README.md` and is signed
@@ -65,6 +65,7 @@ _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY}
 # kind of record (the middle part of the field `schema`) -> role that signs it
 ROLE_OF_KIND = {
     "approval": ROLE_HUMAN,
+    "rejection": ROLE_HUMAN,
     "decision": ROLE_HUMAN,
     "workorder": ROLE_FACTORY,
     "run": ROLE_FACTORY,
@@ -78,6 +79,7 @@ _ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
 _PATHS = (
     ("approval", re.compile(rf"^approvals/states/(APR-{_ID})\.yaml$")),
     ("approval", re.compile(rf"^approvals/changes/([0-9a-f]{{40}})/(APR-{_ID})\.yaml$")),
+    ("rejection", re.compile(rf"^rejections/changes/([0-9a-f]{{40}})/(REJ-{_ID})\.yaml$")),
     ("workorder", re.compile(rf"^workorders/(WO-{_ID})\.yaml$")),
     ("run", re.compile(rf"^runs/(RUN-{_ID})\.yaml$")),
     ("blocker", re.compile(rf"^blockers/(BLK-{_ID})\.yaml$")),
@@ -115,7 +117,7 @@ class _GitError(Exception):
 class Record:
     """One valid record of the branch."""
 
-    kind: str                 # approval, decision, workorder, run, evidence, blocker
+    kind: str                 # approval, rejection, decision, workorder, run, evidence, blocker
     id: str
     path: str                 # path of the record file on the branch
     commit: str               # the commit that added it
@@ -593,6 +595,10 @@ def _path_problem(kind: str, record_path: str, data: dict[str, Any]) -> str | No
                 return f"lies under the commit {record_path.split('/')[2]}, but approves the commit {covers[0]['commit']}"
         elif is_change:
             return "an approval of a change must lie under approvals/changes/<commit>/"
+    if kind == "rejection":
+        commit = data["covers"][0]["commit"]
+        if record_path.split("/")[2] != commit:
+            return f"lies under the commit {record_path.split('/')[2]}, but rejects the commit {commit}"
     return None
 
 
