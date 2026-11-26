@@ -20,6 +20,7 @@ APPROVED_COMMIT = "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
 PATHS = {
     "approval-states.yaml": "approvals/states/APR-20261124T201000Z-1a2b3c.yaml",
     "approval-change.yaml": f"approvals/changes/{APPROVED_COMMIT}/APR-20261124T210000Z-aa11bb.yaml",
+    "rejection.yaml": f"rejections/changes/{APPROVED_COMMIT}/REJ-20261124T211500Z-c0ffee.yaml",
     "workorder.yaml": "workorders/WO-20261124T201503Z-3f9a0c.yaml",
     "run.yaml": "runs/RUN-20261124T201503Z-3f9a0c.yaml",
     "blocker.yaml": "blockers/BLK-20261124T204000Z-4a5b6c.yaml",
@@ -127,7 +128,7 @@ class Project:
     def add(self, name, key=None, content=None):
         """Add one fixture as a record, signed with the key of its role unless another key is given."""
         data = content if content is not None else fixture(name)
-        default = self.human if name.startswith(("approval", "decision")) else self.factory
+        default = self.human if name.startswith(("approval", "decision", "rejection")) else self.factory
         return self.commit("factory-records", {PATHS[name]: data}, key=key or default)
 
     def source(self, name, content=None):

@@ -15,7 +15,7 @@ dev = ["pytest>=8"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-factory = ["project_files/.github/workflows/*.yml", "project_files/.factory/verify/*.py"]
+factory = ["project_files/.github/workflows/*.yml", "project_files/.factory/verify/*.py", "project_files/.factory/gate/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

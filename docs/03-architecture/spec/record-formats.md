@@ -1,6 +1,8 @@
 # Specification: Record Formats
 
-Status: Draft 4, 24 Nov 2026. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
+Status: Draft 5, 26 Nov 2026. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
+
+Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, written by the human (FR-034); the rule for a merge gains that no rejection exists for the commit (2, 3, 6).
 
 ## 1. General rules
 
@@ -22,13 +24,14 @@ Status: Draft 4, 24 Nov 2026. Defines the formats that [03-data.md](../../02-req
 | default | paths named by a task | acceptance tests | human |
 | `factory-records` | `approvals/states/APR-….yaml` | approval of states before a start | human |
 | `factory-records` | `approvals/changes/<commit>/APR-….yaml` | approval of a change | human |
+| `factory-records` | `rejections/changes/<commit>/REJ-….yaml` | rejection of a change | human |
 | `factory-records` | `workorders/WO-….yaml` | work order | factory |
 | `factory-records` | `runs/RUN-….yaml` | run record | factory |
 | `factory-records` | `evidence/EV-…/` | evidence (four files, section 7) | factory |
 | `factory-records` | `blockers/BLK-….yaml` | blocker | factory |
 | `factory-records` | `decisions/DEC-….yaml` | decision that closes a blocker | human |
 
-Artifacts on the default branch change only through an approved pull request (ADR-0005). Records on `factory-records` are added once and never changed (ADR-0006): **one record per commit**, and that commit is signed with the key whose role matches the field `by` of the record. The path of a change approval contains the full commit identifier, so that `approval-gate` finds it.
+Artifacts on the default branch change only through an approved pull request (ADR-0005). Records on `factory-records` are added once and never changed (ADR-0006): **one record per commit**, and that commit is signed with the key whose role matches the field `by` of the record. The path of a change approval and of a rejection of a change contains the full commit identifier, so that `approval-gate` finds it.
 
 ## 3. Identifiers
 
@@ -37,7 +40,7 @@ Artifacts on the default branch change only through an approved pull request (AD
 | Requirement, task | `REQ-0001`, `TASK-0001`, numbered in sequence, never reused | human |
 | Records | `<KIND>-<time>-<6 hex>`, for example `RUN-20261124T201503Z-3f9a0c` | factory, from the time of creation and 3 random bytes |
 
-`<KIND>` is one of `APR`, `WO`, `RUN`, `EV`, `BLK`, `DEC`. Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
+`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`. Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
 
 ## 4. State identifier
 
@@ -127,13 +130,24 @@ note: optional text
 
 An approval is valid only for exactly the states or the commit it names (FR-031).
 
+**Rejection of a change** (`rejections/changes/<commit>/REJ-….yaml`), instead of an approval (FR-034). The schema is `factory/rejection/1`. The reason is required and not empty.
+
+```yaml
+covers:
+  - {kind: change, ref: TASK-0001, commit: "<40 hex>"}
+reason: The change solves the task in a way the owner does not want.
+```
+
+A rejection is signed with the human key, like an approval, and holds for exactly the commit it names. It is never taken back: a rejected commit is not merged, also if an approval for it exists. The task is implemented again by a new run, which gives a new commit.
+
 **Rule for a merge.** A change approval counts only if all of the following hold:
 
 - the evidence it names exists on the records branch, written by the factory in a commit signed with the recording key;
 - its `result` is `passed`, its `implementation_commit` is exactly the commit of the approval, and its `test_state` is the test state approved before the start;
-- its `result.json` is verified again by `approval-gate` itself against the attestation of GitHub (ADR-0004), online, with the expected signer workflow and repository, and the verified file states the same commit, test state and result.
+- its `result.json` is verified again by `approval-gate` itself against the attestation of GitHub (ADR-0004), online, with the expected signer workflow and repository, and the verified file states the same commit, test state and result;
+- no rejection exists for that commit.
 
-The last point does not rely on the records of the factory, so a stolen recording key cannot make a change pass. The stored bundle and trusted root serve later checks without the platform (DR-025). How `approval-gate` does this is defined in the specification of GitHub and CI.
+The point on `result.json` does not rely on the records of the factory, so a stolen recording key cannot make a change pass. The stored bundle and trusted root serve later checks without the platform (DR-025). How `approval-gate` does this is defined in the specification of GitHub and CI.
 
 **Work order** (`workorders/WO-….yaml`), written before the start (DR-024). The instruction is copied in, so that a work order can be read on its own.
 

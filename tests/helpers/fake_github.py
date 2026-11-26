@@ -1,12 +1,16 @@
 """A fake of the interface `GitHub`, for the unit tests of the verification.
 
 It holds pull requests, runs of `verify-trusted` with their attempts, result
-files, and what `gh attestation verify` would return. Nothing here reaches a
-network. Every call is counted, so that a test can show what was not called.
+files, and what `gh attestation verify` would return. For the merge it also
+holds labels, comments, check runs and the protection rule of the default
+branch, and it merges in the bare repository that stands for the remote.
+Nothing here reaches a network. Every call is counted, so that a test can show
+what was not called.
 """
 
 import copy
 import json
+import subprocess
 
 from factory.verification import GitHub, GitHubError
 
@@ -27,6 +31,13 @@ class FakeGitHub(GitHub):
         self.root = b'{"trusted root": "from GitHub"}\n'
         self.calls = []
         self.offline_only = False             # when true, everything but an offline verification fails
+        self.remote = None                    # the bare repository that stands for GitHub's copy
+        self.labels = {}                      # pull request -> labels
+        self.events = []                      # (what, pull request, detail), in the order they happened
+        self.checks = {}                      # commit -> check runs
+        self.protection = None                # the protection rule of the default branch, or None
+        self.merge_error = None               # what GitHub answers instead of merging
+        self.merge_tree = None                # a tree the merge commit gets instead of the right one
 
     def _called(self, name):
         self.calls.append(name)
@@ -82,6 +93,8 @@ class FakeGitHub(GitHub):
         if self.verify_error:
             raise GitHubError(self.verify_error)
         data = json.loads(file.read_bytes())
+        if file.read_bytes() not in self.results.values():
+            raise GitHubError("no attestation found for the digest of the file")    # the file is not the attested one
         certificate = self.certificates.get(data["run"]["id"])
         if certificate is None or cert_identity != certificate.get("subjectAlternativeName"):
             raise GitHubError("no attestation matched the expected signer")       # what gh does for another workflow
@@ -95,7 +108,81 @@ class FakeGitHub(GitHub):
         self._called("trusted_root")
         return self.root
 
+    def add_label(self, pull_request, label):
+        self._called("add_label")
+        self.labels.setdefault(pull_request, [])
+        if label not in self.labels[pull_request]:
+            self.labels[pull_request].append(label)
+            self.events.append(("labeled", pull_request, label))        # only this starts approval-gate again
+
+    def remove_label(self, pull_request, label):
+        self._called("remove_label")
+        if label in self.labels.get(pull_request, []):
+            self.labels[pull_request].remove(label)
+            self.events.append(("unlabeled", pull_request, label))
+
+    def comment(self, pull_request, body):
+        self._called("comment")
+        self.events.append(("comment", pull_request, body))
+
+    def close_pull_request(self, pull_request):
+        self._called("close_pull_request")
+        next(p for p in self.pulls if p["number"] == pull_request)["state"] = "closed"
+        self.events.append(("closed", pull_request, ""))
+
+    def _remote_git(self, *args):
+        return subprocess.run(["git", "-C", str(self.remote), "-c", "user.name=GitHub", "-c", "user.email=noreply@example.invalid",
+                               *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    def branch(self, branch):
+        self._called("branch")
+        return {"sha": self._remote_git("rev-parse", f"refs/heads/{branch}"),
+                "tree": self._remote_git("rev-parse", f"refs/heads/{branch}^{{tree}}")}
+
+    def check_runs(self, commit):
+        self._called("check_runs")
+        return copy.deepcopy(self.checks.get(commit, []))
+
+    def branch_protection(self, branch):
+        self._called("branch_protection")
+        return copy.deepcopy(self.protection)
+
+    def merge_pull_request(self, pull_request, head):
+        self._called("merge_pull_request")
+        pull = next(p for p in self.pulls if p["number"] == pull_request)
+        if self.merge_error:
+            raise GitHubError(self.merge_error)
+        if pull["state"] != "open" or pull["head"]["sha"] != head:
+            raise GitHubError("Head branch was modified. Review and try the merge again.")     # --match-head-commit
+        base = self._remote_git("rev-parse", f"refs/heads/{pull['base']['ref']}")
+        tree = self.merge_tree or self._remote_git("rev-parse", f"{head}^{{tree}}")
+        merged = self._remote_git("commit-tree", tree, "-p", base, "-p", head, "-m", f"Merge pull request #{pull_request}")
+        self._remote_git("update-ref", f"refs/heads/{pull['base']['ref']}", merged)
+        pull["state"] = "closed"
+        self.events.append(("merged", pull_request, head))
+
     # ------------------------------------------------------------- for tests
+
+    def protect(self, **changes):
+        """The protection rule of github-and-ci.md, section 7.1, as the API reports it."""
+        self.protection = {
+            "required_status_checks": {"strict": True, "contexts": ["verify-trusted", "approval-gate"],
+                                       "checks": [{"context": "verify-trusted", "app_id": 15368},
+                                                  {"context": "approval-gate", "app_id": 15368}]},
+            "enforce_admins": {"enabled": True},
+            "required_pull_request_reviews": {"required_approving_review_count": 0},
+            "allow_force_pushes": {"enabled": False},
+            "allow_deletions": {"enabled": False},
+            **changes,
+        }
+
+    def add_check(self, commit, name, conclusion="success", status="completed", started="2026-11-25T10:05:00Z",
+                  app="github-actions"):
+        """A check run on a commit, as a job of GitHub Actions leaves it."""
+        runs = self.checks.setdefault(commit, [])
+        runs.append({"id": 9000 + len(runs), "name": name, "status": status,
+                     "conclusion": conclusion if status == "completed" else None,
+                     "started_at": started, "app": {"slug": app}})
 
     def add_run(self, run_id, pull_request, head, attempts, created="2026-11-25T10:00:00Z"):
         """A run of verify-trusted named for a pull request and head; `attempts` are (status, conclusion) pairs."""

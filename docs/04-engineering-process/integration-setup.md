@@ -1,10 +1,10 @@
 # Setting Up the Integration Repository
 
-Status: Draft 2, 25 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Written with work package 08.
+Status: Draft 3, 26 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09.
 
-Nothing in this file has been run on GitHub yet. The commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
+Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in sections 10 to 14 has been run on GitHub yet. Their commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
-What these steps do not set up: the rulesets and the event policy of section 7 of the specification, and `approval-gate`. They belong to later work packages. Without them, nothing stops a merge in this repository; do not merge the pull requests these steps create.
+What these steps do not set up: the ruleset of the records branch and the event policy of section 7 of the specification. They belong to work package 10. Until section 12 of this file is done, nothing stops a merge in this repository; do not merge a pull request by hand, before or after.
 
 ## 0. What you need
 
@@ -165,7 +165,7 @@ What should happen: a branch `factory/TASK-0001/RUN-…` with one commit appears
 
 If the script prints `blocker written: …` instead, read the blocker on `factory-records` (`blockers/BLK-….yaml`); its text says which check failed. A start after a blocker needs a decision record; step 9 has a script for it.
 
-Do not merge the pull request: the merge belongs to a later work package and its rules are not in place.
+Do not merge the pull request by hand. The merge is step 14, by the core, after your approval.
 
 ## 7. Record a bundle for the offline test
 
@@ -245,8 +245,196 @@ The script refuses a blocker that does not exist and one that has a decision alr
 
 A run whose verification never produced a result has no blocker yet: it waits. It gets its blocker when `verify-trusted` has run for its pull request, for example after the pull request was closed and opened again, and the verification of step 6 was asked once more (`Verification(...).advance(<run id>)`). Only then is there something to decide on.
 
+## 10. The approval gate on `main`, signed with the human key
+
+Do this before the protection rule of section 12 exists; afterwards `main` changes only through a pull request. Copy two more files into `<integration>`, keeping the paths:
+
+| From this repository | To `<integration>` |
+| --- | --- |
+| `src/factory/project_files/.github/workflows/approval-gate.yml` | `.github/workflows/approval-gate.yml` |
+| `src/factory/project_files/.factory/gate/approval_gate.py` | `.factory/gate/approval_gate.py` |
+
+Copy them as files (`Copy-Item` in PowerShell, `copy` in `cmd`), not through an editor. Check the encoding as in section 2, then commit and push as in section 3:
+
+```
+git switch main
+git pull
+git add .github/workflows/approval-gate.yml .factory/gate/approval_gate.py
+git ls-files --eol .github/workflows/approval-gate.yml .factory/gate/approval_gate.py
+git -c gpg.format=ssh -c user.signingkey=<human key> commit -S -m "Add the approval gate of the AI Software Factory"
+git push origin main
+```
+
+Both lines of `git ls-files --eol` must start with `i/lf`. The core compares both files, `verify-trusted.yml` and `make_result.py` with the version it ships before every merge, byte for byte; a file that differs refuses the merge and the message names it.
+
+Create the label that starts the gate again, once:
+
+```
+gh label create factory-recheck --repo <owner>/factory-stage-a-integration --description "Starts approval-gate again after an approval"
+```
+
+This commit moves `main`. The approval of the states of section 5 stays valid, because none of the files it covers changed. A pull request that was opened before this commit is no longer up to date and will not be merged; leave it.
+
+## 11. Three more scripts
+
+Like `approve.py`: outside every repository, run from `<integration>` in the environment of the factory. The first two write a record that only you can sign; run them yourself, with your human key. The passphrase is asked for once. The third needs the recording key only.
+
+Before you approve, read what you approve: `gh pr diff <number> --repo <owner>/factory-stage-a-integration`. The approval is your statement that exactly this commit may become part of `main`.
+
+```python
+# approve_change.py — run as: python approve_change.py <human key> <owner>/factory-stage-a-integration <RUN-…>
+import sys
+from factory.merge import Merge
+from factory.records_branch import RecordsBranch
+from factory.verification import GhCli
+
+key, name, run_id = sys.argv[1], sys.argv[2], sys.argv[3]
+print(Merge(".", RecordsBranch("."), GhCli(name)).approve_change(run_id, key, note="Approved for the integration tests."))
+```
+
+It writes `approvals/changes/<commit>/APR-….yaml`, pushes the records branch and adds the label `factory-recheck` to the pull request, which starts `approval-gate` again. Run a second time for the same run, it writes no second approval and only starts the gate again. It refuses if the run has no passed evidence for the head of its open pull request.
+
+```python
+# reject_change.py — run as: python reject_change.py <human key> <owner>/factory-stage-a-integration <RUN-…> "<reason>"
+import sys
+from factory.merge import Merge
+from factory.records_branch import RecordsBranch
+from factory.verification import GhCli
+
+key, name, run_id, reason = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+print(Merge(".", RecordsBranch("."), GhCli(name)).reject_change(run_id, key, reason))
+```
+
+It writes `rejections/changes/<commit>/REJ-….yaml` with your reason, pushes the records branch, writes a comment that names the record, and closes the pull request. The task branch stays. A rejection is not taken back: that commit is never merged.
+
+```python
+# merge.py — run as: python merge.py <recording key> <owner>/factory-stage-a-integration <RUN-…>
+import sys
+from factory.merge import Merge
+from factory.records_branch import RecordsBranch
+from factory.verification import GhCli
+
+key, name, run_id = sys.argv[1], sys.argv[2], sys.argv[3]
+step = Merge(".", RecordsBranch("."), GhCli(name)).merge(run_id, key)
+print(step.action)
+for reason in step.reasons:
+    print("  -", reason)
+sys.exit(0 if step.merged and not step.reasons else 1)
+```
+
+It merges only if every condition of the specification, section 9, holds, and says which one does not. If `main` has moved since the work order, it writes a blocker `base_moved` with the recording key and merges nothing.
+
+## 12. The protection rule of `main`, in the browser
+
+The rule can name a check only after that check has run once in the repository. `verify-trusted` has. Let `approval-gate` run once: add the label to a pull request that is open, and wait until the run is finished. It ends red, because nothing is approved; that is what it should do.
+
+```
+gh pr list --repo <owner>/factory-stage-a-integration
+gh pr edit <number> --repo <owner>/factory-stage-a-integration --add-label factory-recheck
+gh run list --repo <owner>/factory-stage-a-integration --workflow approval-gate.yml --limit 3
+```
+
+If the run does not start or does not end in a refusal with a list of reasons, stop here and report it: the rule would require a check that does not work.
+
+Then, in the browser (specification, section 7.1). The names on GitHub's page may differ slightly from the ones written here:
+
+1. Open the repository, then **Settings → Branches → Add classic branch protection rule**.
+2. **Branch name pattern:** `main`.
+3. Tick **Require a pull request before merging**. Under it, untick **Require approvals**: with one account, nobody could approve.
+4. Tick **Require status checks to pass before merging**. Under it, tick **Require branches to be up to date before merging**.
+5. In the search field under it, find and add `verify-trusted`, then `approval-gate`. For each, choose **GitHub Actions** as the source, not "any source".
+6. Tick **Do not allow bypassing the above settings**, so that the rule holds for you as administrator too.
+7. Leave **Allow force pushes** and **Allow deletions** unticked. Leave everything else as it is.
+8. **Create**, and confirm with your password or passkey if asked.
+
+Check the rule through the API. This is what the core reads before every merge:
+
+```
+gh api repos/<owner>/factory-stage-a-integration/branches/main/protection --jq "{strict: .required_status_checks.strict, checks: [.required_status_checks.checks[].context], admins: .enforce_admins.enabled, pull_request: (.required_pull_request_reviews != null), force: .allow_force_pushes.enabled, deletions: .allow_deletions.enabled}"
+```
+
+Expected: `strict` true, both checks, `admins` true, `pull_request` true, `force` and `deletions` false.
+
+## 13. The runs the tests need
+
+The tests of section 14 look at four changes. All four start from the same commit of `main`, so start all four before anything is merged: the test adapter makes the same change every time, and after the first merge a new run of it has nothing left to add.
+
+1. **The open blocker.** `TASK-0001` has the open blocker `BLK-20261125T235619Z-f8e271` from the test of GC-04. Decide on it first, with the script of section 9 and the decision `retry`; without a decision every start is refused.
+2. **Four runs.** Run `run_task.py` of section 6 four times, one after the other; each must end with `evidence written: passed`. Note the four identifiers `RUN-…` and the pull request of each. Called A, B, C and D below. Each pull request shows `verify-trusted` green and `approval-gate` red: nothing is approved yet.
+3. **D: forged evidence (GC-11).** This writes a false evidence record into the records branch of the integration repository, signed with the recording key, as someone could who had stolen that key. It stays there for good; that is acceptable in this repository and nowhere else. The script `forge_evidence.py` is below this list; run it for D with the recording key.
+
+   Then approve D with `approve_change.py`. The approval names the latest evidence of the run, which is the forged one. `approval-gate` runs again and must end red, with the reason that the attestation of the result file did not verify.
+4. **C: a failed and a later passed attempt (GC-13).** Approve C with `approve_change.py` and wait until `approval-gate` is green on its pull request. Then run its verification again, cancel that attempt, and run it once more:
+
+   ```
+   gh run list --repo <owner>/factory-stage-a-integration --workflow verify-trusted.yml --limit 8
+   gh run rerun <id of the run named "verify-trusted pr-<number of C> …"> --repo <owner>/factory-stage-a-integration
+   gh run cancel <id> --repo <owner>/factory-stage-a-integration
+   gh run watch <id> --repo <owner>/factory-stage-a-integration
+   gh run rerun <id> --repo <owner>/factory-stage-a-integration
+   gh run watch <id> --repo <owner>/factory-stage-a-integration
+   ```
+
+   The attempts must read success, cancelled, success (`gh api repos/<owner>/factory-stage-a-integration/actions/runs/<id>/attempts/2 --jq .conclusion`). If the cancel came too late and the second attempt succeeded, do the re-run and cancel again. Then run `approve_change.py` for C once more: it writes nothing and starts `approval-gate` again, which must now end red, with the reason that an attempt of the verification failed.
+5. **A and B.** Approve A and B with `approve_change.py`. Wait until `approval-gate` is green on both pull requests.
+
+The script for item 3:
+
+```python
+# forge_evidence.py — run as: python forge_evidence.py <recording key> <RUN-…>
+# Only for the integration repository. Writes a second evidence record for the run whose
+# result file was never attested by GitHub: one number in it is changed.
+import json, pathlib, subprocess, sys, tempfile, yaml
+from datetime import datetime, timezone
+from factory.records import new_record_id
+from factory.records_branch import RecordsBranch
+
+key, run_id = sys.argv[1], sys.argv[2]
+records = RecordsBranch(".")
+found = records.read_records()
+real = [r for r in found if r.kind == "evidence" and r.data["agent_run"] == run_id][-1]
+def stored(name):
+    return subprocess.run(["git", "show", f"{real.commit}:evidence/{real.id}/{name}"], capture_output=True, check=True).stdout
+now = datetime.now(timezone.utc)
+data = dict(real.data, id=new_record_id("EV", [r.id for r in found], now), created=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+result = json.loads(stored("result.json"))
+result["tests"]["total"] += 1
+with tempfile.TemporaryDirectory() as tmp:
+    folder = pathlib.Path(tmp) / data["id"]
+    folder.mkdir()
+    (folder / "evidence.yaml").write_bytes(yaml.safe_dump(data, sort_keys=False).encode("utf-8"))
+    (folder / "result.json").write_bytes((json.dumps(result, indent=2) + "\n").encode("utf-8"))
+    (folder / "bundle.jsonl").write_bytes(stored("bundle.jsonl"))
+    (folder / "trusted_root.jsonl").write_bytes(stored("trusted_root.jsonl"))
+    print("forged", data["id"], "in commit", records.write_record(folder, f"evidence/{data['id']}", key))
+records.push_records("origin", signing_key=key)
+```
+
+## 14. The order of the tests
+
+In the environment of the factory, from the factory repository, with `FACTORY_INTEGRATION_REPO` and `FACTORY_RECORDING_KEY` set as in section 8. In `<integration>`, `main` and `factory-records` must be pulled before each call (`git pull` on `main`, `git fetch origin factory-records:factory-records` if you are not on that branch and it only moves forward).
+
+The tests look. They write no record, push nothing and merge nothing. Two of them try something GitHub must refuse and run only with `FACTORY_INTEGRATION_WRITE=1`: GC-07 tries to push a commit to `main`, GC-12 tries to merge a pull request that is not up to date. Both first read the protection rule through the API and try nothing if it is missing.
+
+| Step | Do | Then run | Expected |
+| --- | --- | --- | --- |
+| 1 | sections 10 to 13 | `python -m pytest -m integration tests/integration/test_merge_github.py -k "gc11 or gc13" -v -s` | 2 passed |
+| 2 | `set FACTORY_INTEGRATION_WRITE=1` | `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
+| 3 | `python merge.py <recording key> <owner>/factory-stage-a-integration <A>` prints `merged: …` | `… -k "gc01 or gc06" -v -s` after `git pull` | 2 passed |
+| 4 | `python merge.py … <B>` prints `blocker written: base_moved` | `… -k "gc05 or gc12" -v -s` | 2 passed; the output of GC-12 shows GitHub's refusal |
+| 5 | `python reject_change.py <human key> … <D> "Forged evidence, written for GC-11."` | `… -k rejected -v -s` | 1 passed |
+| 6 | `set FACTORY_INTEGRATION_WRITE=` | `python -m pytest -m integration tests/integration -v` | everything passed; a skip names what is missing |
+
+If GC-07 fails with `THE PUSH WAS ACCEPTED`, the protection rule did not hold: `main` has an empty commit more. Report it; do not go on.
+
+After step 4 the task has an open blocker `base_moved` for B, and C is approved but will never pass its gate. Reject C like D if you want its pull request closed. A new run of the test adapter after the merge of A cannot add its file again and ends `package_rejected`; that is the adapter, not the factory.
+
 ## Open
 
 - Whether `gh attestation verify` reports the fields of the certificate under the names the core reads (`subjectAlternativeName`, `sourceRepositoryIdentifier`, `runInvocationURI`, `runnerEnvironment`). If one differs, GC-02 fails with a message that names the field.
 - Whether the artifact of the latest attempt is the one the API lists for a run that was re-run.
 - Whether `pull_request_target` starts `verify-trusted` for a pull request the owner's own login opened through the API. E1 saw it for pull requests opened in the browser.
+- Whether the token of the job `approval-gate`, with `attestations: read`, is enough for `gh attestation verify` (specification, "Open"). If not, the gate ends red for an honest change, with a message of `gh`.
+- Whether adding the label by the API starts `approval-gate` when the label is added with the owner's login. An event caused by the token of a job would not start it; this one is caused by a person's login.
+- Whether the answer of `GET …/branches/main/protection` has the fields the core reads (`required_status_checks.strict` and `.checks`, `enforce_admins.enabled`, `required_pull_request_reviews`, `allow_force_pushes.enabled`, `allow_deletions.enabled`). If one differs, `merge.py` refuses and names the part of the rule it did not find.
+- What GitHub answers to a merge that is not up to date and to a push to `main`; GC-12 and GC-07 print it.

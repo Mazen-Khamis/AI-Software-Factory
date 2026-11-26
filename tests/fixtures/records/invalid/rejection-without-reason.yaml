@@ -1,0 +1,7 @@
+schema: factory/rejection/1
+id: REJ-20261124T211500Z-c0ffee
+created: "2026-11-24T21:15:00Z"
+by: owner@role-human
+covers:
+  - {kind: change, ref: TASK-0001, commit: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"}
+reason: " "
