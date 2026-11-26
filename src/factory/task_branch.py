@@ -89,6 +89,7 @@ def write_task_branch(repo: Path | str, remote: str, work_order: dict[str, Any],
     """
     branch = branch_name(work_order)
     base = work_order["base_commit"]
+    recording_key = Path(recording_key).absolute()      # Git runs inside the repository; the key is named from here
     scratch = Path(tempfile.mkdtemp(prefix="factory-branch-"))
     git = ControlledGit(repo, scratch)
     try:

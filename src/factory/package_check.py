@@ -67,7 +67,7 @@ class ControlledGit:
 
     def __init__(self, repo: Path | str, scratch: Path | str) -> None:
         self.repo = Path(repo)
-        scratch = Path(scratch)
+        scratch = Path(scratch).absolute()                # these paths go into Git options, and Git runs inside the repository
         self._empty_config = scratch / "gitconfig"
         self._empty_config.write_bytes(b"")
         self._no_hooks = scratch / "no-hooks"
