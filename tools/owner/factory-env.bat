@@ -25,7 +25,6 @@ set "REC=%FACTORY_KEYS%\factory_recorder"
 set "HUM=%FACTORY_KEYS%\factory_human"
 set "FACTORY_RECORDING_KEY=%REC%"
 set "S=%FACTORY_REPO%\tools\owner"
-set "PATH=%FACTORY_GH_DIR%;%PATH%"
 
 if exist "%FACTORY_VENV%\Scripts\activate.bat" (
     call "%FACTORY_VENV%\Scripts\activate.bat"
@@ -33,6 +32,10 @@ if exist "%FACTORY_VENV%\Scripts\activate.bat" (
 ) else (
     echo MISSING  Python environment %FACTORY_VENV%
 )
+rem After activate.bat: in a window where the environment is already active,
+rem activate.bat restores the PATH from before its first activation, and an
+rem entry added before the call would be lost.
+set "PATH=%FACTORY_GH_DIR%;%PATH%"
 
 rem R is the name of the integration repository on GitHub, read from its remote.
 set "R="
