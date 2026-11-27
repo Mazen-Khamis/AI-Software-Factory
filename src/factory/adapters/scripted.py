@@ -31,6 +31,13 @@ know the run identifier before the start:
 The adapter does not judge the packages of `protected_change` and
 `outside_paths`; that is the core's check (ADR-0002, point 3).
 
+The prepared package of a run that changes the first allowed path of its work
+order adds one file whose name and content carry the run identifier, so that
+two runs never make the same change: their commits have different trees, and a
+second run on a base that holds the file of the first still has something to
+add. With `distinct_changes=False` every run adds the same file with the same
+content, as two agents that reach the identical result would.
+
 A run that ends by itself does so `run_minutes` after its start (default 1).
 The test adapter never reports `Pending`: its runs start at once.
 
@@ -100,8 +107,10 @@ class ScriptedAdapter(AgentAdapter):
 
     def __init__(self, clock: Clock | None = None, *, setup_margin_minutes: float = 10,
                  termination_timeout_minutes: float = 5, run_minutes: float = 1,
-                 working_directory: Any = None, default_scenario: str | None = None) -> None:
+                 working_directory: Any = None, default_scenario: str | None = None,
+                 distinct_changes: bool = True) -> None:
         self.clock = clock or Clock()
+        self.distinct_changes = distinct_changes
         self.setup_margin = timedelta(minutes=setup_margin_minutes)
         self.termination_timeout = timedelta(minutes=termination_timeout_minutes)
         self.run_time = timedelta(minutes=run_minutes)
@@ -241,10 +250,13 @@ class ScriptedAdapter(AgentAdapter):
             path = OUTSIDE_PATH
         else:
             first = work_order["allowed_paths"][0]
-            path = first + "changed_by_the_test_adapter.txt" if first.endswith("/") else first
+            name = f"changed_by_{work_order['run']}.txt" if self.distinct_changes else "changed_by_the_test_adapter.txt"
+            path = first + name if first.endswith("/") else first
         named_run = OTHER_RUN if run.scenario == "wrong_manifest" else work_order["run"]
-        return make_package(named_run, work_order["base_commit"], path,
-                            f"prepared change of scenario {run.scenario}\n")
+        content = f"prepared change of scenario {run.scenario}\n"
+        if self.distinct_changes:
+            content += f"run {work_order['run']}\n"
+        return make_package(named_run, work_order["base_commit"], path, content)
 
     # ----------------------------------------------------------- test hooks
 

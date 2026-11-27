@@ -1,6 +1,6 @@
 # Setting Up the Integration Repository
 
-Status: Draft 3, 26 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09.
+Status: Draft 4, 27 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new.
 
 Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in sections 10 to 14 has been run on GitHub yet. Their commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
@@ -12,6 +12,34 @@ What these steps do not set up: the ruleset of the records branch and the event 
 - A local clone of `factory-stage-a-integration`, called `<integration>` below, with `origin` pointing to GitHub and an empty or fresh `main`.
 - Two SSH keys of type ed25519: your human key, with a passphrase and not held by a key agent (ADR-0005), and a recording key for the factory. Called `<human key>` and `<recording key>` below; each has a `.pub` file next to it.
 - The repository should be public. To my knowledge, artifact attestations in a private repository need a GitHub Enterprise Cloud plan; check GitHub's documentation on artifact attestations before you rely on this either way. The project contains only synthetic data.
+
+### 0.1 The environment and the scripts
+
+The scripts of this guide are in `tools/owner/` of the factory repository. Each has a help text (`python %S%\<script> --help`). In every new window of the command prompt, run once:
+
+```
+call <factory repository>\tools\owner\factory-env.bat
+```
+
+It puts `gh` on the PATH, activates the Python environment of the factory, and sets the variables the commands below use. The five paths at the top of the file are yours to change. It prints one line per check and reads no key: `REC` and `HUM` are paths only.
+
+| Variable | Meaning |
+| --- | --- |
+| `R` | the integration repository on GitHub, `<owner>/factory-stage-a-integration`, read from the remote of the clone |
+| `REC` | path of the recording key |
+| `HUM` | path of your human key; used only by the commands you type yourself |
+| `S` | the folder `tools\owner` |
+| `FACTORY_INTEGRATION_REPO` | the local clone `<integration>` |
+| `FACTORY_RECORDING_KEY` | the same path as `REC`, for the integration tests |
+
+The scripts work on the repository in the working directory; run them from `<integration>`, or give `--repo-dir`. Two commands save the single steps:
+
+```
+python %S%\owner.py status
+python %S%\owner.py runs 4
+```
+
+`status` prints one table with every run: its pull request, head, evidence, approval, rejection, blocker, and the latest conclusions of `verify-trusted` and `approval-gate`. It only reads; fetch the records branch first (`git fetch origin factory-records:factory-records`). `runs 4` starts four runs of the test adapter one after the other, each as `run_task.py` does, and stops at the first that does not end with passed evidence. Neither uses the human key. Approvals, rejections, decisions and merges stay separate commands that you type.
 
 ## 1. The files
 
@@ -92,34 +120,10 @@ The first commit of this branch must add only `README.md`. Check that `README.md
 
 ## 5. Approve the states, with the human key
 
-Run this in the environment of the factory, from `<integration>`. It writes one approval of the current states of `TASK-0001` and pushes the records branch. The passphrase of the human key is asked for once.
+Run this yourself, from `<integration>`. It prints the four states, writes one approval of the current states of `TASK-0001` and pushes the records branch. The passphrase of the human key is asked for once.
 
-```python
-# approve.py — run as: python approve.py <human key>
-import sys, tempfile, pathlib, subprocess, yaml
-from datetime import datetime, timezone
-from factory.records import new_record_id
-from factory.records_branch import RecordsBranch
-from factory.status import current_states
-
-repo, task = ".", "TASK-0001"
-main = subprocess.run(["git", "rev-parse", "refs/heads/main"], capture_output=True, text=True, check=True).stdout.strip()
-records = RecordsBranch(repo)
-states = current_states(repo, main, task)
-now = datetime.now(timezone.utc)
-approval = {
-    "schema": "factory/approval/1",
-    "id": new_record_id("APR", [r.id for r in records.read_records()], now),
-    "created": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "by": "owner@role-human",
-    "covers": [{"kind": k, "ref": states.refs()[k], "state": s} for k, s in states.as_dict().items()],
-    "note": "Approval for the integration tests.",
-}
-with tempfile.TemporaryDirectory() as tmp:
-    file = pathlib.Path(tmp) / "approval.yaml"
-    file.write_bytes(yaml.safe_dump(approval, sort_keys=False).encode("utf-8"))
-    print("approved in commit", records.write_record(file, f"approvals/states/{approval['id']}.yaml", sys.argv[1]))
-records.push_records("origin")
+```
+python %S%\approve.py %HUM%
 ```
 
 Read the four states it approves before you run it: the approval is your statement that these files are what you want implemented and tested.
@@ -128,37 +132,8 @@ Read the four states it approves before you run it: the approval is your stateme
 
 The test adapter makes no model call. Its prepared change adds one text file under `src/hello/`; the acceptance test of the project passes with and without it. From `<integration>`:
 
-```python
-# run_task.py — run as: python run_task.py <recording key> <owner>/factory-stage-a-integration
-import subprocess, sys, time
-from factory.adapters import get_adapter
-from factory.records_branch import RecordsBranch
-from factory.runs import RunController, StartedRun
-from factory.verification import GhCli, Verification
-
-key, name = sys.argv[1], sys.argv[2]
-repo = "."
-main = subprocess.run(["git", "rev-parse", "refs/heads/main"], capture_output=True, text=True, check=True).stdout.strip()
-records = RecordsBranch(repo)
-adapter = get_adapter("test", default_scenario="success", run_minutes=0)
-controller = RunController(repo, records, adapter, key)
-
-started = controller.start_task("TASK-0001", main)
-print(started)
-if not isinstance(started, StartedRun):
-    sys.exit(1)
-step = controller.advance(started.run_id)          # checks the package, pushes the task branch, writes the run record
-print(step)
-records.push_records("origin", signing_key=key)
-
-verification = Verification(repo, records, GhCli(name), key)
-while True:                                         # opens the pull request, then waits for verify-trusted
-    step = verification.advance(started.run_id)
-    print(step)
-    if not step.action.startswith("waiting"):
-        break
-    time.sleep(30)
-records.push_records("origin", signing_key=key)
+```
+python %S%\run_task.py %REC% %R%
 ```
 
 What should happen: a branch `factory/TASK-0001/RUN-…` with one commit appears on GitHub; a pull request is opened; the workflow `verify-trusted` runs with the run name `verify-trusted pr-<number> <commit>`; its job `attest` signs `result.json`; the script prints `evidence written: passed`, and `evidence/EV-…/` with four files is on `factory-records`.
@@ -194,7 +169,7 @@ For GC-04 a verification must fail once and pass on a re-run. One way: run step 
 
 ## 9. Decide on a blocker, with the human key
 
-A task with an open blocker is not started again until a decision record names the blocker (FR-066). There is no command for this yet. Until there is, this script writes the decision: `retry` allows a new start; `abandon` allows one only after a new approval of the states. Like an approval, a decision is yours alone: run it yourself, from `<integration>`, in the environment of the factory. The passphrase of the human key is asked for once.
+A task with an open blocker is not started again until a decision record names the blocker (FR-066). This script writes the decision: `retry` allows a new start; `abandon` allows one only after a new approval of the states. Like an approval, a decision is yours alone: run it yourself, from `<integration>`. The passphrase of the human key is asked for once.
 
 Find the blocker first. Its file is on `factory-records` under `blockers/`, and its name is its identifier:
 
@@ -204,41 +179,8 @@ git ls-tree --name-only origin/factory-records blockers/
 git show origin/factory-records:blockers/<BLK-…>.yaml
 ```
 
-```python
-# decide.py — run as: python decide.py <human key> <blocker id> retry|abandon "<reason>"
-import sys, tempfile, pathlib, yaml
-from datetime import datetime, timezone
-from factory.records import new_record_id
-from factory.records_branch import RecordsBranch
-
-key, blocker_id, decision, reason = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-if decision not in ("retry", "abandon"):
-    sys.exit("the decision must be retry or abandon")
-records = RecordsBranch(".")
-found = records.read_records()
-blockers = [r for r in found if r.kind == "blocker" and r.id == blocker_id]
-if not blockers:
-    sys.exit(f"no blocker {blocker_id} on the records branch")
-if any(r.kind == "decision" and r.data["blocker"] == blocker_id for r in found):
-    sys.exit(f"the blocker {blocker_id} has a decision already")
-blocker = blockers[0].data
-print("blocker:", blocker["reason"]["code"], "-", blocker["reason"]["text"])
-print("affects:", blocker["affects"])
-now = datetime.now(timezone.utc)
-record = {
-    "schema": "factory/decision/1",
-    "id": new_record_id("DEC", [r.id for r in found], now),
-    "created": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "by": "owner@role-human",
-    "blocker": blocker_id,
-    "decision": decision,
-    "reason": reason,
-}
-with tempfile.TemporaryDirectory() as tmp:
-    file = pathlib.Path(tmp) / "decision.yaml"
-    file.write_bytes(yaml.safe_dump(record, sort_keys=False).encode("utf-8"))
-    print("decided in commit", records.write_record(file, f"decisions/{record['id']}.yaml", key))
-records.push_records("origin")
+```
+python %S%\decide.py %HUM% <BLK-…> retry "<reason>"
 ```
 
 The script refuses a blocker that does not exist and one that has a decision already. The blocker record itself is never changed.
@@ -277,49 +219,24 @@ This commit moves `main`. The approval of the states of section 5 stays valid, b
 
 ## 11. Three more scripts
 
-Like `approve.py`: outside every repository, run from `<integration>` in the environment of the factory. The first two write a record that only you can sign; run them yourself, with your human key. The passphrase is asked for once. The third needs the recording key only.
+Run them from `<integration>`. The first two write a record that only you can sign; run them yourself, with your human key. The passphrase is asked for once. The third needs the recording key only.
 
 Before you approve, read what you approve: `gh pr diff <number> --repo <owner>/factory-stage-a-integration`. The approval is your statement that exactly this commit may become part of `main`.
 
-```python
-# approve_change.py — run as: python approve_change.py <human key> <owner>/factory-stage-a-integration <RUN-…>
-import sys
-from factory.merge import Merge
-from factory.records_branch import RecordsBranch
-from factory.verification import GhCli
-
-key, name, run_id = sys.argv[1], sys.argv[2], sys.argv[3]
-print(Merge(".", RecordsBranch("."), GhCli(name)).approve_change(run_id, key, note="Approved for the integration tests."))
+```
+python %S%\approve_change.py %HUM% %R% <RUN-…>
 ```
 
 It writes `approvals/changes/<commit>/APR-….yaml`, pushes the records branch and adds the label `factory-recheck` to the pull request, which starts `approval-gate` again. Run a second time for the same run, it writes no second approval and only starts the gate again. It refuses if the run has no passed evidence for the head of its open pull request.
 
-```python
-# reject_change.py — run as: python reject_change.py <human key> <owner>/factory-stage-a-integration <RUN-…> "<reason>"
-import sys
-from factory.merge import Merge
-from factory.records_branch import RecordsBranch
-from factory.verification import GhCli
-
-key, name, run_id, reason = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-print(Merge(".", RecordsBranch("."), GhCli(name)).reject_change(run_id, key, reason))
+```
+python %S%\reject_change.py %HUM% %R% <RUN-…> "<reason>"
 ```
 
 It writes `rejections/changes/<commit>/REJ-….yaml` with your reason, pushes the records branch, writes a comment that names the record, and closes the pull request. The task branch stays. A rejection is not taken back: that commit is never merged.
 
-```python
-# merge.py — run as: python merge.py <recording key> <owner>/factory-stage-a-integration <RUN-…>
-import sys
-from factory.merge import Merge
-from factory.records_branch import RecordsBranch
-from factory.verification import GhCli
-
-key, name, run_id = sys.argv[1], sys.argv[2], sys.argv[3]
-step = Merge(".", RecordsBranch("."), GhCli(name)).merge(run_id, key)
-print(step.action)
-for reason in step.reasons:
-    print("  -", reason)
-sys.exit(0 if step.merged and not step.reasons else 1)
+```
+python %S%\merge.py %REC% %R% <RUN-…>
 ```
 
 It merges only if every condition of the specification, section 9, holds, and says which one does not. If `main` has moved since the work order, it writes a blocker `base_moved` with the recording key and merges nothing.
@@ -357,11 +274,13 @@ Expected: `strict` true, both checks, `admins` true, `pull_request` true, `force
 
 ## 13. The runs the tests need
 
-The tests of section 14 look at four changes. All four start from the same commit of `main`, so start all four before anything is merged: the test adapter makes the same change every time, and after the first merge a new run of it has nothing left to add.
+The tests of section 14 look at four changes, called A, B, C and D. All four start from the same commit of `main`, so start all four before anything is merged: B must be left behind by the merge of A.
+
+The test adapter makes a distinct change in every run: a file whose name and content carry the run identifier. In the first integration run (26 Nov 2026) every run added the same file with the same content, so the commits of A and B had the same tree, and GitHub merged B although its branch was behind (section 14, GC-12). With distinct changes B differs from `main` after the merge of A, and a later run still has something to add.
 
 1. **The open blocker.** `TASK-0001` has the open blocker `BLK-20261125T235619Z-f8e271` from the test of GC-04. Decide on it first, with the script of section 9 and the decision `retry`; without a decision every start is refused.
-2. **Four runs.** Run `run_task.py` of section 6 four times, one after the other; each must end with `evidence written: passed`. Note the four identifiers `RUN-…` and the pull request of each. Called A, B, C and D below. Each pull request shows `verify-trusted` green and `approval-gate` red: nothing is approved yet.
-3. **D: forged evidence (GC-11).** This writes a false evidence record into the records branch of the integration repository, signed with the recording key, as someone could who had stolen that key. It stays there for good; that is acceptable in this repository and nowhere else. The script `forge_evidence.py` is below this list; run it for D with the recording key.
+2. **Four runs.** `python %S%\owner.py runs 4` runs `run_task.py` of section 6 four times, one after the other; each must end with `evidence written: passed`. Note the four identifiers `RUN-…` and the pull request of each. Called A, B, C and D below. Each pull request shows `verify-trusted` green and `approval-gate` red: nothing is approved yet.
+3. **D: forged evidence (GC-11).** This writes a false evidence record into the records branch of the integration repository, signed with the recording key, as someone could who had stolen that key. It stays there for good; that is acceptable in this repository and nowhere else. The command is below this list; run it for D with the recording key.
 
    Then approve D with `approve_change.py`. The approval names the latest evidence of the run, which is the forged one. `approval-gate` runs again and must end red, with the reason that the attestation of the result file did not verify.
 4. **C: a failed and a later passed attempt (GC-13).** Approve C with `approve_change.py` and wait until `approval-gate` is green on its pull request. Then run its verification again, cancel that attempt, and run it once more:
@@ -378,56 +297,75 @@ The tests of section 14 look at four changes. All four start from the same commi
    The attempts must read success, cancelled, success (`gh api repos/<owner>/factory-stage-a-integration/actions/runs/<id>/attempts/2 --jq .conclusion`). If the cancel came too late and the second attempt succeeded, do the re-run and cancel again. Then run `approve_change.py` for C once more: it writes nothing and starts `approval-gate` again, which must now end red, with the reason that an attempt of the verification failed.
 5. **A and B.** Approve A and B with `approve_change.py`. Wait until `approval-gate` is green on both pull requests.
 
-The script for item 3:
+The command for item 3:
 
-```python
-# forge_evidence.py — run as: python forge_evidence.py <recording key> <RUN-…>
-# Only for the integration repository. Writes a second evidence record for the run whose
-# result file was never attested by GitHub: one number in it is changed.
-import json, pathlib, subprocess, sys, tempfile, yaml
-from datetime import datetime, timezone
-from factory.records import new_record_id
-from factory.records_branch import RecordsBranch
-
-key, run_id = sys.argv[1], sys.argv[2]
-records = RecordsBranch(".")
-found = records.read_records()
-real = [r for r in found if r.kind == "evidence" and r.data["agent_run"] == run_id][-1]
-def stored(name):
-    return subprocess.run(["git", "show", f"{real.commit}:evidence/{real.id}/{name}"], capture_output=True, check=True).stdout
-now = datetime.now(timezone.utc)
-data = dict(real.data, id=new_record_id("EV", [r.id for r in found], now), created=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
-result = json.loads(stored("result.json"))
-result["tests"]["total"] += 1
-with tempfile.TemporaryDirectory() as tmp:
-    folder = pathlib.Path(tmp) / data["id"]
-    folder.mkdir()
-    (folder / "evidence.yaml").write_bytes(yaml.safe_dump(data, sort_keys=False).encode("utf-8"))
-    (folder / "result.json").write_bytes((json.dumps(result, indent=2) + "\n").encode("utf-8"))
-    (folder / "bundle.jsonl").write_bytes(stored("bundle.jsonl"))
-    (folder / "trusted_root.jsonl").write_bytes(stored("trusted_root.jsonl"))
-    print("forged", data["id"], "in commit", records.write_record(folder, f"evidence/{data['id']}", key))
-records.push_records("origin", signing_key=key)
+```
+python %S%\forge_evidence.py %REC% <RUN-…>
 ```
 
 ## 14. The order of the tests
 
-In the environment of the factory, from the factory repository, with `FACTORY_INTEGRATION_REPO` and `FACTORY_RECORDING_KEY` set as in section 8. In `<integration>`, `main` and `factory-records` must be pulled before each call (`git pull` on `main`, `git fetch origin factory-records:factory-records` if you are not on that branch and it only moves forward).
+In the environment of the factory, from the factory repository, with `FACTORY_INTEGRATION_REPO` and `FACTORY_RECORDING_KEY` set as in section 8. In `<integration>`, `main` and `factory-records` must be pulled before each call (`git pull` on `main`, `git fetch origin factory-records:factory-records`).
 
-The tests look. They write no record, push nothing and merge nothing. Two of them try something GitHub must refuse and run only with `FACTORY_INTEGRATION_WRITE=1`: GC-07 tries to push a commit to `main`, GC-12 tries to merge a pull request that is not up to date. Both first read the protection rule through the API and try nothing if it is missing.
+**The tests choose no run by themselves.** You name the four runs:
+
+```
+set FACTORY_RUN_A=RUN-…
+set FACTORY_RUN_B=RUN-…
+set FACTORY_RUN_C=RUN-…
+set FACTORY_RUN_D=RUN-…
+```
+
+| Variable | The run | Tests |
+| --- | --- | --- |
+| `FACTORY_RUN_A` | approved, merged by the core with `merge.py` | GC-01, GC-06; GC-02, GC-03, GC-14 |
+| `FACTORY_RUN_B` | approved, gate green, then left behind by the merge of A | GC-05, GC-12 |
+| `FACTORY_RUN_C` | approved, gate green, then `verify-trusted` run again: cancelled, then passed | GC-13, GC-04 |
+| `FACTORY_RUN_D` | forged evidence, approved, gate red, then rejected | GC-11, the test of FR-034 |
+
+A test whose variable is not set is skipped and names the variable. A variable that names a run the records do not know fails the test. `FACTORY_INTEGRATION_RUN`, if set, still names the run of GC-04 instead of C. In the first full run of the suite (27 Nov 2026) the tests picked "the first change that matches" and met the wrong ones: a pull request GitHub had merged where one merged by the core was meant, a rejected change where an approved one was meant.
+
+The tests look. They write no record, open no pull request, push nothing and merge nothing. Two of them try something GitHub must refuse and run only with `FACTORY_INTEGRATION_WRITE=1`: GC-07 tries to push a commit to `main`, GC-12 tries to merge a pull request that is not up to date. Both first read the protection rule through the API and try nothing if it is missing.
+
+### The order for a second integration run
+
+The repository is not fresh: `main` holds the merges of the first run, pull requests 1 to 8 and 11 are open and can never be merged, and the task has an open blocker `base_moved`. None of this is in the way. The gate script and the workflows on `main` need no change for this run.
 
 | Step | Do | Then run | Expected |
 | --- | --- | --- | --- |
-| 1 | sections 10 to 13 | `python -m pytest -m integration tests/integration/test_merge_github.py -k "gc11 or gc13" -v -s` | 2 passed |
-| 2 | `set FACTORY_INTEGRATION_WRITE=1` | `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
-| 3 | `python merge.py <recording key> <owner>/factory-stage-a-integration <A>` prints `merged: …` | `… -k "gc01 or gc06" -v -s` after `git pull` | 2 passed |
-| 4 | `python merge.py … <B>` prints `blocker written: base_moved` | `… -k "gc05 or gc12" -v -s` | 2 passed; the output of GC-12 shows GitHub's refusal |
-| 5 | `python reject_change.py <human key> … <D> "Forged evidence, written for GC-11."` | `… -k rejected -v -s` | 1 passed |
-| 6 | `set FACTORY_INTEGRATION_WRITE=` | `python -m pytest -m integration tests/integration -v` | everything passed; a skip names what is missing |
+| 1 | Decide on the open blocker `base_moved` with `decide.py` and `retry` (section 9). Start four runs with `run_task.py`; each ends with `evidence written: passed`. Set `FACTORY_RUN_A` to `FACTORY_RUN_D` | `python -m pytest -m integration tests/integration -k "gc02 or gc14" -v` | 2 passed |
+| 2 | D: `forge_evidence.py`, then `approve_change.py`; wait for `approval-gate`, which must end red | `… -k gc11 -v -s` | 1 passed |
+| 3 | C: `approve_change.py`, wait until `approval-gate` is green; re-run, cancel and re-run `verify-trusted` as in section 13, item 4; `approve_change.py` for C again; wait for `approval-gate`, which must end red | `… -k "gc13 or gc04" -v -s` | 2 passed |
+| 4 | A and B: `approve_change.py`; wait until `approval-gate` is green on both | `set FACTORY_INTEGRATION_WRITE=1`, then `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
+| 5 | `merge.py` for A prints `merged: …`; `git pull` in `<integration>` | `… -k "gc01 or gc06 or gc03" -v -s` | 3 passed |
+| 6 | `merge.py` for B prints `blocker written: base_moved`; fetch the records branch | `… -k gc05 -v -s` | 1 passed |
+| 7 | nothing; `FACTORY_INTEGRATION_WRITE=1` is still set | `… -k gc12 -v -s` | 1 passed; the output shows how far B is behind, whether its tree equals that of `main`, GitHub's `mergeable_state`, and GitHub's refusal |
+| 8 | `reject_change.py` for D | `… -k "rejected or gc11" -v -s` | 2 passed: GC-11 judges the records as they were before the rejection |
+| 9 | `set FACTORY_INTEGRATION_WRITE=` | `python -m pytest -m integration tests/integration -v` | 10 passed, 2 skipped (GC-07 and GC-12 need the variable) |
+
+Step 7 is the open question of the first run. If GC-12 fails because GitHub merged B, the output above the failure holds the three facts that tell why; write them down before anything else. `main` then has a merge commit that the core did not make, with a tree that no evidence covers; FR-032 holds only through the check of the core in that case, and GC-12 stays not shown. If GC-12 stops with "the head of the pull request has the same tree as the default branch", A and B made the same change: the runs were made with an adapter that repeats itself, and nothing was tried.
 
 If GC-07 fails with `THE PUSH WAS ACCEPTED`, the protection rule did not hold: `main` has an empty commit more. Report it; do not go on.
 
-After step 4 the task has an open blocker `base_moved` for B, and C is approved but will never pass its gate. Reject C like D if you want its pull request closed. A new run of the test adapter after the merge of A cannot add its file again and ends `package_rejected`; that is the adapter, not the factory.
+After step 6 the task has an open blocker `base_moved` for B, and C is approved but will never pass its gate. Reject C like D if you want its pull request closed.
+
+## 15. The human key in a key agent, for a limited time
+
+Every approval, rejection and decision asks for the passphrase of the human key. In a session with many of them, a key agent can hold the key for a limited time instead:
+
+```
+ssh-add -t 3600 %HUM%
+ssh-add -l
+ssh-add -d %HUM%
+```
+
+The first line loads the key for one hour, the second shows what the agent holds, the third removes the key at once. On Windows this needs the service "OpenSSH Authentication Agent", which is switched off by default.
+
+The trade-off, stated plainly: **while the key is loaded, every process that runs as your user can sign with it, without your passphrase and without you noticing.** That includes a coding agent in a terminal, a script, and any program you start. The protection that an approval can only come from you then rests on nothing but the time limit. With the passphrase asked for each time, a process without you cannot sign at all (E1, tests 1.14 to 1.17).
+
+ADR-0005, point 2, decides the opposite: the human key is "not held unlocked by a key agent". Using an agent is therefore a deviation from an accepted decision and needs a new decision of yours, recorded as a decision record. This section describes the option; nothing in the factory sets it up, and no script of `tools/owner/` starts or asks an agent.
+
+If you use it all the same: load the key only for the minutes you need, never while a coding agent has a terminal open on the same machine, and remove it with `ssh-add -d` when you are done.
 
 ## Open
 
