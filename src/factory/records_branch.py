@@ -33,6 +33,17 @@ Invalid records (ADR-0006, point 3)
     `write_record` and `push_records` write nothing. An invalid branch is
     reported, never recorded as a blocker on the same branch.
 
+Retiring a key (github-and-ci.md, section 8.4)
+    A key that is taken off the list of signers would make every record it
+    signed invalid. A key is therefore never removed: its line gets the option
+    `valid-before="<time in UTC>"`. Git verifies a signature at the committer
+    time of its commit, so the records the key signed before that time stay
+    valid, and nothing it signs later counts. The committer time is written by
+    the signer, so a commit could be dated back. That is why the committer
+    time of every commit of the branch must be later than that of its parent:
+    a commit added today cannot carry a time before the head it is added to.
+    Git is run with the time zone UTC, because it compares in local time.
+
 Rollback (ADR-0006, point 4)
     The last head that was checked is kept in a small file outside the
     repository. A new head must descend from it. If the file is lost, the check
@@ -47,6 +58,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -88,6 +100,8 @@ _PATHS = (
 )
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
 _KEY_TYPE = re.compile(r"^(ssh-|ecdsa-|sk-)")
+# Options of a line of allowed_signers. A time must be whole and in UTC: without the Z, ssh-keygen reads local time.
+_SIGNER_OPTION = re.compile(r'namespaces="[^",]*"|valid-(after|before)="\d{14}Z"')
 _FILE_MODE = "100644"
 _ZERO = "0" * 40
 
@@ -164,7 +178,8 @@ class RecordsBranch:
 
     def _git(self, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
              interactive: bool = False) -> subprocess.CompletedProcess:
-        full_env = dict(os.environ, LC_ALL="C", **(env or {}))
+        # UTC: Git compares the time of a commit with valid-before of a signer in the local time zone.
+        full_env = dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {}))
         if interactive:
             # ssh-keygen may ask for a passphrase on the terminal: do not take stdin away.
             return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env,
@@ -234,18 +249,23 @@ class RecordsBranch:
             raise RecordsInvalid("", f"the records could not be checked: {exc}") from None
 
     def _check_history(self, head: str, trust: _Trust) -> list[Record]:
-        lines = self._out("rev-list", "--topo-order", "--reverse", "--parents", head).splitlines()
+        lines = self._out("rev-list", "--topo-order", "--reverse", "--parents", "--timestamp", head).splitlines()
         records: list[Record] = []
         seen: dict[str, str] = {}
+        times: dict[str, int] = {}
         with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp:
             signers_file = Path(tmp) / "allowed_signers"
             signers_file.write_bytes(trust.signers_text)
             for index, line in enumerate(lines):
-                commit, *parents = line.split()
+                time, commit, *parents = line.split()
+                times[commit] = int(time)
                 if index == 0 and parents:
                     raise RecordsInvalid(commit, "the first commit of the branch must have no parent")
                 if index > 0 and len(parents) != 1:
                     raise RecordsInvalid(commit, f"has {len(parents)} parents; every commit must have exactly one")
+                if parents and parents[0] in times and times[commit] <= times[parents[0]]:
+                    raise RecordsInvalid(commit, f"its committer time {times[commit]} is not later than that of its parent "
+                                                 f"({times[parents[0]]}); the times of the records branch must only increase")
                 record = self._check_commit(commit, first=index == 0, trust=trust, signers_file=signers_file)
                 if record is None:
                     continue
@@ -432,6 +452,13 @@ class RecordsBranch:
                 raise WriteRefused(str(exc)) from None
             identity = {"GIT_AUTHOR_NAME": principal, "GIT_AUTHOR_EMAIL": principal,
                         "GIT_COMMITTER_NAME": principal, "GIT_COMMITTER_EMAIL": principal}
+            # The committer time must be later than that of the parent, also for two records within one second.
+            try:
+                after_parent = int(self._out("log", "-1", "--format=%ct", parent)) + 1
+            except (_GitError, ValueError) as exc:
+                raise WriteRefused(f"the time of the head of the branch cannot be read: {exc}") from None
+            moment = max(int(time.time()), after_parent)
+            identity["GIT_AUTHOR_DATE"] = identity["GIT_COMMITTER_DATE"] = f"{moment} +0000"
             signed = self._git("-c", "gpg.format=ssh", "-c", f"user.signingkey={key}",
                                "commit-tree", "-S", "-p", parent, "-m", message, tree,
                                env=identity, interactive=True)
@@ -547,9 +574,10 @@ def _parse_signers(text: bytes) -> dict[str, str]:
         principal, options, key = tokens[0], tokens[1:at], tokens[at + 1]
         if any(c in principal for c in ",*?!"):
             raise ValueError(f"line {number}: exactly one principal without a pattern is allowed, not {principal!r}")
-        for option in options:
-            if not option.startswith("namespaces="):
-                raise ValueError(f"line {number}: the option {option!r} is not allowed")
+        for option in ",".join(options).split(","):
+            if option and not _SIGNER_OPTION.fullmatch(option):
+                raise ValueError(f"line {number}: the option {option!r} is not allowed; allowed are namespaces=\"…\" "
+                                 "and valid-after or valid-before with a time in UTC, like valid-before=\"20261127120000Z\"")
         try:
             role_of(principal)
         except ValueError as exc:

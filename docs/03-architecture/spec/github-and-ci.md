@@ -1,6 +1,8 @@
 # Specification: GitHub and CI
 
-Status: Draft 4, 26 Nov 2026. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+Status: Draft 5, 27 Nov 2026, proposed by the coding agent with work package 10 and not yet reviewed by the owner. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+
+Changes from Draft 4: a key is retired with `valid-before` instead of being removed, and the committer times of the records branch must increase (6.2, 8.4); the local default branch must be the one of the remote before work and before a merge (8.5); what the check of 8.3 does while the event policy cannot be read through the API is stated; GC-16 and GC-17 added. The first point adds a check to those of ADR-0006, point 2, and touches ADR-0005, point 7; both are accepted decision records and are not changed here (see "Open").
 
 Changes from Draft 3: for `pull_request_target`, only `GITHUB_SHA` inside the run is the default branch; the API reports the head of the pull request as `head_sha`, as the first run in the integration repository showed (4.2, 6.1). Matching by run name is unchanged.
 
@@ -135,7 +137,7 @@ Started by `pull_request_target` (types `opened`, `synchronize`, `reopened`, `la
 
 1. Install `gh` in the pinned version of section 10 from its release, with a fixed SHA-256 checksum, instead of relying on the version of the runner image.
 2. Check out the default branch into `trusted/` and `factory-records` into `records/`, both with `actions/checkout`, the job token and `persist-credentials: false`. This works for public and private projects alike (closes the open point of ADR-0005).
-3. Check the records branch: one parent per commit, only added files, rename detection off (ADR-0006).
+3. Check the records branch: one parent per commit, only added files, rename detection off (ADR-0006), and a committer time later than that of the parent (8.4).
 4. For each file under `approvals/changes/<head>/`: the commit that added it is signed with a key of role `role-human` on the list `trusted/.factory/allowed_signers`.
 5. For such an approval, apply the rule for a merge ([record-formats.md](record-formats.md), section 6): the evidence it names was added in a commit signed with a key of role `role-factory`, has `result: passed`, its `implementation_commit` is the head, its `test_state` is the one approved before the start, reached through its work order.
 6. Verify the stored `result.json` online with the command of 6.1, step 3, and check that it states the same commit, test state and result, and that its `definition_commit` is the current head of the default branch.
@@ -217,7 +219,29 @@ Before work on a project starts and before every merge, the core checks through 
 | a `restricted` project is on a plan with protection rules | the plan of the owner |
 | event policy of 7.3 active, with the workflows and events of its table | REST endpoints for Actions policies (`…/actions/policies`, with policies of higher levels) |
 
-GitHub documents REST endpoints for Actions policies. Whether the repository-level endpoint answers for a personal account with the core's token is tried in GC-15; until it does, the owner confirms the policy once per project, and the confirmation is recorded in the frame approval.
+GitHub documents REST endpoints for Actions policies. Whether the repository-level endpoint answers for a personal account with the core's token is tried in GC-15; until it does, the owner confirms the policy once per project, and the confirmation is recorded in the frame approval. The check therefore reports the event policy as a note, not as a failure: an endpoint that does not answer refuses no work and writes no blocker. Every other row of the table is a failure if it does not hold or cannot be read.
+
+A blocker `rule_missing` names every check that failed. Before a start it affects the task and no run; before a merge it affects the task and the run. While one is open for the same task and run, no second one is written.
+
+### 8.4 Retiring a key
+
+`allowed_signers` is read from the head of the default branch, and every commit of the records branch is verified against it on every read. A key that is taken off the list would therefore make every record it ever signed invalid, and with them the whole branch. A key is never removed. Its line gets a limit:
+
+```
+factory@role-factory valid-before="20261127120000Z" ssh-ed25519 AAAA…
+```
+
+- Git verifies a signature at the committer time of its commit. Records the key signed up to that time stay valid; nothing it signs later counts.
+- The time is whole and in UTC, 14 digits and `Z`. Without the `Z`, `ssh-keygen` reads local time and two readers would judge differently; such a line makes the list invalid. `valid-after` is allowed in the same form. Git is run with the time zone UTC, because it hands the committer time to `ssh-keygen` in local time.
+- The committer time is written by whoever makes the commit, so a commit could be dated back to a time at which the key still counted. Therefore **the committer time of every commit of the records branch must be later than that of its parent**. A commit added today cannot carry a time before the head it is added to. The core writes every record with a time at least one second after its parent. The check is part of the checks of ADR-0006, in the core and in `approval-gate`.
+- The owner sets `valid-before` to the committer time of the last record the key signed that he accepts. From that moment no commit signed with the key can be added: it would need a time later than the head and not later than the limit.
+- The change to `allowed_signers` is a change to the default branch like any other (ADR-0005, point 7). It changes the frame state, so the next start needs a new approval of the states.
+
+A stolen human key is retired in the same way. An approval it signed before the limit stays valid; whether the owner still stands by it is his decision, made with a rejection of the change.
+
+### 8.5 The local default branch
+
+The core reads the artifacts of a project and the list of signers from the local default branch. Before a start and before a merge it checks that this branch is at the same commit as the default branch of the remote. If it is not, it does nothing and says so; it writes no blocker, because nothing is wrong with the project: the owner brings the two together and asks again.
 
 ## 9. Merge and a changed target branch (FR-032)
 
@@ -269,6 +293,8 @@ The repository of the factory itself has the workflow of [development-workflow.m
 | GC-13 | For a commit with a failed and a later passed attempt of `verify-trusted`, the core and `approval-gate` both refuse | FR-081, FR-033 |
 | GC-14 | Integration: the core finds the run of `verify-trusted` for a pull request by its run name, and the attested result names that pull request and its head; a run for another pull request or head is not matched | IR-042, FR-081 |
 | GC-15 | Integration: the core reads the event policy of the project through the API, or reports that it cannot | ADR-0003 |
+| GC-16 | A record signed with a retired key after its limit, or dated back before it, is refused; the records it signed before stay valid | SR-024, ADR-0006 |
+| GC-17 | A start and a merge are refused while the local default branch is not the one of the remote | FR-032 |
 
 ## 13. Changes this specification needs elsewhere
 
@@ -277,6 +303,9 @@ The repository of the factory itself has the workflow of [development-workflow.m
 
 ## Open
 
+- Draft 5 adds "committer time later than that of the parent" to the checks of the records branch. ADR-0006, point 2, lists those checks and is accepted; the owner decides whether the decision record is amended or a new one is written. Until then the check is built and this specification is ahead of the decision record.
+- ADR-0005, point 7, says how the list of signers changes, not how a key leaves it. Section 8.4 fills that; the same decision of the owner is needed.
+- How the shipped files on a protected default branch are replaced by a newer version of the factory. `verify-trusted` passes only for a task branch of the factory, so a change made by the owner by hand cannot pass the required checks; in the integration repository the gate script was replaced before the protection rule existed.
 - Test 1.24 on or after 2 Dec 2026: do `verify-trusted` and `approval-gate` still run with the event policy? Not tested: the restriction of the actor, and whether one policy holds different events per workflow.
 - Whether the permission `attestations: read` is enough for `gh attestation verify` in `approval-gate`, or the job needs no token at all for a public repository.
 - Whether the repository-level endpoint for Actions policies works for a personal account (GC-15).

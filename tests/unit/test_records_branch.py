@@ -541,3 +541,132 @@ def test_signing_key_given_as_a_relative_path_is_found_from_where_the_caller_sta
     (record,) = project.records.read_records()
     assert (record.commit, record.signer) == (commit, "factory@role-factory")
     assert project.records.principal_of(str(relative)) == "factory@role-factory"
+
+
+# ------------------------------------- retiring a key, and times that only increase
+
+def utc(seconds):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y%m%d%H%M%SZ")
+
+
+def commit_time(project, commit):
+    return int(project.git("log", "-1", "--format=%ct", commit))
+
+
+def retire_factory_key(project, valid_before, new_key=None):
+    """The owner changes the list of signers on the default branch: the recording key counts only until a time."""
+    new_key = new_key or project.stranger
+    signers = (f"owner@role-human {public(project.human)}\n"
+               f'factory@role-factory valid-before="{valid_before}" {public(project.factory)}\n'
+               f"recorder@role-factory {public(new_key)}\n").encode()
+    project.commit("main", {".factory/allowed_signers": signers})
+    return new_key
+
+
+def both_read(project, head=None):
+    """What the core and the rule for a merge read from the branch; they must agree."""
+    from factory import merge_rule
+    signers = project.tmp / "signers-now"
+    signers.write_bytes(project.git("show", "main:.factory/allowed_signers").encode() + b"\n")
+    core = [(r.id, r.signer) for r in project.records.read_records()] if head is None else None
+    rule = [(e.id, e.signer) for e in merge_rule.read_records(project.repo, head or "refs/heads/factory-records", signers,
+                                                              ("owner@role-human",))]
+    assert core is None or core == rule
+    return rule
+
+
+def both_refuse(project, word):
+    from factory import merge_rule
+    assert word in rejected(project).reason
+    signers = project.tmp / "signers-now"
+    signers.write_bytes(project.git("show", "main:.factory/allowed_signers").encode() + b"\n")
+    with pytest.raises(merge_rule.RuleError, match=word):
+        merge_rule.read_records(project.repo, "refs/heads/factory-records", signers, ("owner@role-human",))
+
+
+@pytest.mark.req("SR-024", "DR-002")
+def test_key_taken_off_the_list_makes_the_history_invalid_but_a_retired_key_keeps_it(project):
+    project.add("workorder.yaml")
+    last = project.add("run.yaml")
+    assert len(both_read(project)) == 2
+    removed = (f"owner@role-human {public(project.human)}\nrecorder@role-factory {public(project.stranger)}\n").encode()
+    project.commit("main", {".factory/allowed_signers": removed})
+    both_refuse(project, "no good signature of a permitted signer")          # every record the key signed is lost
+
+    new_key = retire_factory_key(project, utc(commit_time(project, last)))
+    assert [signer for _, signer in both_read(project)] == ["factory@role-factory"] * 2      # the history stays valid
+    project.records.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], new_key)
+    assert [signer for _, signer in both_read(project)][-1] == "recorder@role-factory"
+
+
+@pytest.mark.req("SR-024", "SR-006")
+def test_retired_key_signs_nothing_that_counts_whatever_time_its_commit_claims(project):
+    project.add("workorder.yaml")
+    last = project.add("run.yaml")
+    retired_at = commit_time(project, last)
+    retire_factory_key(project, utc(retired_at))
+    before = project.head()
+
+    with pytest.raises(WriteRefused, match="would make the records invalid"):          # through the factory
+        project.records.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], project.factory)
+    assert project.head() == before
+
+    blocker = {PATHS["blocker.yaml"]: fixture("blocker.yaml")}
+    project.commit("factory-records", blocker, key=project.factory)                     # by hand, at the honest time
+    both_refuse(project, "no good signature of a permitted signer")
+    project.git("update-ref", "refs/heads/factory-records", before)
+
+    for when in (retired_at, retired_at - 3600):                                        # dated back to when the key counted
+        project.commit("factory-records", blocker, key=project.factory, when=when)
+        both_refuse(project, "the times of the records branch must only increase")
+        project.git("update-ref", "refs/heads/factory-records", before)
+    assert len(both_read(project)) == 2
+
+
+@pytest.mark.req("SR-024")
+def test_commit_times_of_the_records_branch_must_increase_and_the_factory_writes_them_so(project):
+    first = project.records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    second = project.records.write_record(project.source("run.yaml"), PATHS["run.yaml"], project.factory)
+    third = project.records.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], project.factory)
+    times = [commit_time(project, c) for c in (project.root, first, second, third)]
+    assert times == sorted(set(times)), times                    # strictly increasing, also within one second
+    project.commit("factory-records", {PATHS["decision.yaml"]: fixture("decision.yaml")}, key=project.human, when=times[-1])
+    both_refuse(project, "the times of the records branch must only increase")
+
+
+@pytest.mark.req("SR-024")
+def test_retired_key_is_judged_the_same_in_every_time_zone(project, monkeypatch):
+    """Git compares in local time; the factory runs it in UTC. A reader east or west of UTC must see the same."""
+    project.add("workorder.yaml")
+    last = project.add("run.yaml")
+    retire_factory_key(project, utc(commit_time(project, last)))
+    for zone in ("Asia/Tokyo", "America/Los_Angeles", "UTC"):
+        monkeypatch.setenv("TZ", zone)
+        assert len(both_read(project)) == 2
+    retire_factory_key(project, utc(commit_time(project, last) - 1))                    # one second before its last record
+    for zone in ("Asia/Tokyo", "America/Los_Angeles", "UTC"):
+        monkeypatch.setenv("TZ", zone)
+        both_refuse(project, "no good signature of a permitted signer")
+
+
+@pytest.mark.req("SR-024")
+@pytest.mark.parametrize("option,accepted", [
+    ('valid-before="20261127120000Z"', True),
+    ('valid-after="20261127120000Z"', True),
+    ('namespaces="git",valid-before="20261127120000Z"', True),
+    ('valid-before="20261127120000"', False),            # local time: every reader would judge differently
+    ('valid-before="20261127"', False),
+    ('valid-before="20261127120000Z",cert-authority', False),
+    ('cert-authority', False),
+])
+def test_only_whole_times_in_utc_are_allowed_as_limits_of_a_key(project, option, accepted):
+    from factory import merge_rule
+    from factory.records_branch import _parse_signers
+    text = f"factory@role-factory {option} {public(project.factory)}\n".encode()
+    for parse in (_parse_signers, merge_rule.parse_signers):
+        if accepted:
+            assert parse(text) == {public(project.factory).split()[1]: "factory@role-factory"}
+        else:
+            with pytest.raises(ValueError, match="is not allowed"):
+                parse(text)

@@ -43,6 +43,7 @@ from factory.adapters import (
 )
 from factory.package_check import Rejected as PackageRejected
 from factory.package_check import check_package_tree, scan_with_gitleaks
+from factory.project_setup import default_branch_problems, write_rule_missing
 from factory.records import new_record_id
 from factory.records_branch import Record, RecordsBranch
 from factory.status import Permitted, Waiting, check_project, read_task, start_permission
@@ -117,7 +118,8 @@ class RunController:
                  recording_key: Path | str, clock: Clock | None = None, *,
                  setup_margin_minutes: float = SETUP_MARGIN_MINUTES, remote: str = "origin",
                  default_branch: str = "main",
-                 scan: Callable[[bytes], str | None] = scan_with_gitleaks) -> None:
+                 scan: Callable[[bytes], str | None] = scan_with_gitleaks,
+                 project_check: Callable[[], Any] | None = None) -> None:
         self.repo = Path(project_repo)
         self.records = records_branch
         self.adapter = adapter
@@ -127,6 +129,10 @@ class RunController:
         self.remote = remote                # where task branches are pushed
         self.default_branch = default_branch
         self.scan = scan                    # the secret scanner of the package check
+        # The check of the project before work starts (github-and-ci.md, section 8.3): a callable that
+        # returns a report with `problems`, for example project_setup.check_project with its arguments
+        # bound. The commands of the factory pass it; without it, the rules of the project are not asked.
+        self.project_check = project_check
         self._lock = threading.Lock()      # starts of one core never overtake each other (CR-024)
 
     # ------------------------------------------------------------ derived
@@ -165,6 +171,11 @@ class RunController:
         `base_commit` is the commit of the default branch the run starts from;
         the artifacts of the project are read at this commit.
 
+        Returns `Refused`, and writes nothing, if the local default branch is
+        not the one of the remote. Returns `Refused` with a blocker
+        `rule_missing` if the check of the project fails (github-and-ci.md,
+        section 8.3); the check is asked only if the controller was given one.
+
         Returns `Waiting` if the current states are not approved, and writes
         nothing then (FR-030, FR-028). Returns `Refused` if the task has an open
         run (FR-067), if any task of the project has an open run (CR-024: one
@@ -181,6 +192,14 @@ class RunController:
             permission = start_permission(records, self.repo, base_commit, task_id)
             if isinstance(permission, Waiting):
                 return permission
+            out_of_step = default_branch_problems(self.repo, self.remote, self.default_branch)
+            if out_of_step:
+                return Refused(tuple(out_of_step))
+            if self.project_check is not None:
+                report = self.project_check()
+                if report.problems:
+                    blocker = write_rule_missing(self.records, self.recording_key, task_id, "none", report.problems, self.clock)
+                    return Refused(tuple(report.problems), blocker_id=blocker)
             reasons = self._reasons_against_a_start(records, task_id, permission)
             frame = check_project(self.repo, base_commit)
             name = self.adapter.describe().name
