@@ -1,0 +1,342 @@
+"""Tests of the setup of a project and of its checks (src/factory/project_setup.py), with a fake of GitHub.
+
+GC-09, GC-10, GC-16 and GC-17 of github-and-ci.md, section 12, as unit tests.
+Every key is a throwaway key. The tests against the real platform are in
+tests/integration/.
+"""
+
+import subprocess
+
+import pytest
+import yaml
+
+from factory import project_setup
+from factory.adapters import FakeClock, get_adapter
+from factory.project_setup import (
+    SetupReport, check_project, create_records_branch, default_branch_problems, owner_problems, project_files,
+    shipped_files, write_project_files, write_rule_missing,
+)
+from factory.records import load_record
+from factory.records_branch import RecordsBranch, WriteRefused
+from factory.runs import Refused, RunController, StartedRun
+from factory.status import check_project as check_level
+from helpers.fake_github import FakeGitHub
+from helpers.packages import add_remote, scanner
+from helpers.records_project import Project, keygen, public
+from helpers.task_project import TASK, TaskProject
+
+
+class SetUp:
+    """A project with the shipped files on its default branch, and a GitHub on which everything is set."""
+
+    def __init__(self, tmp_path):
+        self.project = TaskProject(tmp_path)
+        self.project.commit("main", shipped_files())
+        self.github = FakeGitHub()
+        self.github.set_up(public(self.project.human))
+
+    def check(self):
+        return check_project(self.project.repo, self.github)
+
+
+@pytest.fixture(scope="module")
+def shared(tmp_path_factory):
+    return SetUp(tmp_path_factory.mktemp("setup"))
+
+
+@pytest.fixture
+def setup(shared):
+    shared.github = FakeGitHub()
+    shared.github.set_up(public(shared.project.human))
+    head = shared.project.main
+    yield shared
+    assert shared.project.main == head and shared.project.of_kind("blocker") == []      # a check writes nothing
+
+
+# ------------------------------------------------------------ section 8.3
+
+@pytest.mark.req("SR-023", "SR-040")
+def test_project_that_is_set_up_completely_passes_and_the_event_policy_is_a_note(setup):
+    report = setup.check()
+    assert report.problems == () and report.passed
+    assert len(report.notes) == 1 and "could not be read through the API" in report.notes[0]     # GC-15: it says so
+    setup.github.policies = [{"workflow": ".github/workflows/verify-trusted.yml", "events": ["pull_request_target"]}]
+    report = setup.check()
+    assert report.passed and "was read through the API" in report.notes[0] and "the owner confirms it" in report.notes[0]
+    assert not any(call.startswith(("add_", "remove_", "merge_", "close_", "comment", "create_")) for call in setup.github.calls)
+
+
+def change(github, what):
+    """One thing of sections 7 and 8.2 that is missing on GitHub."""
+    if what == "no protection rule":
+        github.protection = None
+    elif what == "one required check":
+        github.protect(required_status_checks={"strict": True, "contexts": ["verify-trusted"], "checks": []})
+    elif what == "not up to date":
+        github.protect(required_status_checks={"strict": False, "contexts": ["verify-trusted", "approval-gate"]})
+    elif what == "not for administrators":
+        github.protect(enforce_admins={"enabled": False})
+    elif what == "no ruleset":
+        github.rules = {}
+    elif what == "ruleset allows force push":
+        github.rules = {"factory-records": [{"type": "deletion"}, {"type": "required_linear_history"}]}
+    elif what == "rulesets unreadable":
+        github.rules = None
+    elif what == "workflows may write":
+        github.permissions["default_workflow_permissions"] = "write"
+    elif what == "actions may approve":
+        github.permissions["can_approve_pull_request_reviews"] = True
+    elif what == "no secret scanning":
+        github.repository_changes = {"security_and_analysis": {"secret_scanning": {"status": "disabled"},
+                                                               "secret_scanning_push_protection": {"status": "enabled"}}}
+    elif what == "no push protection":
+        github.repository_changes = {"security_and_analysis": {"secret_scanning": {"status": "enabled"}}}
+
+
+@pytest.mark.req("SR-023", "SR-007")
+@pytest.mark.parametrize("what,word", [
+    ("no protection rule", "main has no protection rule"),
+    ("one required check", "does not require the check approval-gate"),
+    ("not up to date", "does not require the branch to be up to date"),
+    ("not for administrators", "does not hold for administrators"),
+    ("no ruleset", 'no active ruleset of factory-records has the rule "block force pushes"'),
+    ("ruleset allows force push", 'has the rule "block force pushes"'),
+    ("rulesets unreadable", "the rulesets of factory-records could not be read"),
+    ("workflows may write", "the default permissions of workflows are not read-only"),
+    ("actions may approve", "GitHub Actions is allowed to create and approve pull requests"),
+    ("no secret scanning", "secret scanning is not switched on"),
+    ("no push protection", "push protection is not switched on"),
+])
+def test_gc10_project_without_one_of_the_rules_is_refused_and_the_rule_is_named(setup, what, word):
+    change(setup.github, what)
+    report = setup.check()
+    assert not report.passed and any(word in problem for problem in report.problems), report.problems
+    if what not in ("no protection rule", "no ruleset"):
+        assert len(report.problems) == 1, report.problems                     # only what is missing is reported
+
+
+@pytest.mark.req("SR-023")
+def test_shipped_file_that_differs_or_is_missing_on_the_default_branch_is_refused(setup):
+    gate = ".factory/gate/approval_gate.py"
+    edited = setup.project.commit("main", {gate: shipped_files()[gate] + b"# edited\n",
+                                           ".github/workflows/verify-trusted.yml": None}, move=False)
+    report = check_project(setup.project.repo, setup.github, edited)
+    assert set(report.problems) == {f"{gate} on main is not the version the factory ships",
+                                    ".github/workflows/verify-trusted.yml is not on main"}
+
+
+# ---------------------------------------------------- section 8.2, SR-023
+
+@pytest.mark.req("SR-023")
+def test_gc09_frame_whose_human_key_is_not_a_signing_key_of_the_owners_account_is_refused(setup):
+    assert owner_problems(setup.project.repo, setup.github, setup.project.main) == []
+    setup.github.keys = {"owner": [public(setup.project.guest), public(setup.project.stranger)]}   # other keys of the account
+    (problem,) = owner_problems(setup.project.repo, setup.github, setup.project.main)
+    assert "is not an SSH signing key of the GitHub account owner" in problem
+    assert problem in setup.check().problems
+    setup.github.keys = {"somebody-else": [public(setup.project.human)]}                 # the key of another account
+    assert "is not an SSH signing key" in owner_problems(setup.project.repo, setup.github, setup.project.main)[0]
+    setup.github.keys = {}
+    assert "is not an SSH signing key" in owner_problems(setup.project.repo, setup.github, setup.project.main)[0]
+
+
+@pytest.mark.req("SR-023", "SR-024")
+def test_frame_must_have_been_added_in_a_commit_signed_with_the_owners_key(tmp_path):
+    """An agent can write a frame that names an owner; it cannot sign the commit with the owner's key."""
+    for signer, accepted in (("human", True), ("factory", False), (None, False)):
+        (tmp_path / str(signer)).mkdir()
+        project = Project(tmp_path / str(signer), name="p")
+        project.git("update-ref", "-d", "refs/heads/main")
+        key = getattr(project, signer) if signer else None
+        from helpers.records_project import FRAME
+        head = project.commit("main", {".factory/frame.yaml": FRAME, ".factory/allowed_signers": project.signers}, key=key, parents=[])
+        github = FakeGitHub()
+        github.set_up(public(project.human))
+        problems = owner_problems(project.repo, github, head)
+        assert (problems == []) is accepted, (signer, problems)
+        if not accepted:
+            assert "that added the frame is not signed with the key of owner@role-human" in problems[0]
+
+
+@pytest.mark.req("SR-023")
+def test_owner_of_the_frame_must_have_exactly_one_human_key_on_the_list(setup):
+    two = setup.project.signers + f"owner@role-human {public(setup.project.stranger)}\n".encode()
+    doubled = setup.project.commit("main", {".factory/allowed_signers": two}, move=False)
+    assert "exactly one key of the owner" in owner_problems(setup.project.repo, setup.github, doubled)[0]
+    other = setup.project.commit("main", {".factory/frame.yaml": b"schema: factory/frame/1\nowner: nobody@role-human\n"}, move=False)
+    assert "exactly one key of the owner" in owner_problems(setup.project.repo, setup.github, other)[0]
+
+
+# ------------------------------------------------------------------ SR-040
+
+@pytest.mark.req("SR-040")
+def test_restricted_project_needs_a_private_repository_on_a_plan_with_protection_rules(setup):
+    from helpers.task_project import TEST_FRAME
+    restricted = setup.project.commit("main", {".factory/frame.yaml": TEST_FRAME.replace(b"confidentiality: open",
+                                                                                         b"confidentiality: restricted")}, move=False)
+    report = check_project(setup.project.repo, setup.github, restricted)
+    assert any("its repository on GitHub is not private" in p for p in report.problems)
+    assert any("the plan of the owner (free) has no protection rules" in p for p in report.problems)
+    setup.github.repository_changes = {"private": True}
+    setup.github.plan = "pro"
+    assert check_project(setup.project.repo, setup.github, restricted).passed
+    local = setup.project.commit("main", {".factory/frame.yaml": TEST_FRAME.replace(b"confidentiality: open",
+                                                                                    b"confidentiality: local only")}, move=False)
+    assert any("'local only'" in p for p in check_project(setup.project.repo, setup.github, local).problems)
+    with pytest.raises(Exception, match="local only"):
+        check_level(setup.project.repo, local)                               # the same refusal as before a start
+
+
+# ------------------------------------------------------ rule_missing, start
+
+class Factory:
+    def __init__(self, tmp_path):
+        self.setup = SetUp(tmp_path)
+        self.project = self.setup.project
+        self.remote = add_remote(self.project)
+        self.clock = FakeClock()
+        self.project.approve()
+
+    def controller(self, with_check=True):
+        check = (lambda: check_project(self.project.repo, self.setup.github)) if with_check else None
+        return RunController(self.project.repo, self.project.records, get_adapter("test", clock=self.clock, default_scenario="success"),
+                             self.project.factory, self.clock, scan=scanner(), project_check=check)
+
+
+@pytest.mark.req("SR-023", "FR-066")
+def test_gc10_start_is_refused_with_a_blocker_rule_missing_and_starts_after_the_rule_is_set(tmp_path):
+    factory = Factory(tmp_path)
+    factory.setup.github.protection = None
+    refused = factory.controller().start_task(TASK, factory.project.main)
+    assert isinstance(refused, Refused) and refused.reasons == ("main has no protection rule",)
+    (blocker,) = factory.project.of_kind("blocker")
+    assert refused.blocker_id == blocker.id and factory.project.of_kind("workorder") == []      # nothing was started
+    assert blocker.data["reason"] == {"code": "rule_missing",
+                                      "text": "The project is not set up as the factory needs it: main has no protection rule."}
+    assert blocker.data["affects"] == {"task": TASK, "run": "none"} and blocker.data["event"]["kind"] == "rule_missing"
+    assert blocker.signer == "factory@role-factory"
+
+    again = factory.controller().start_task(TASK, factory.project.main)        # no second blocker for the same thing
+    assert again.blocker_id == blocker.id and len(factory.project.of_kind("blocker")) == 1
+
+    factory.setup.github.set_up(public(factory.project.human))                # the owner sets the rule ...
+    waiting = factory.controller().start_task(TASK, factory.project.main)
+    assert isinstance(waiting, Refused) and any("needs a decision" in reason for reason in waiting.reasons)
+    factory.project.decide(blocker.id, "retry")                               # ... and decides on the blocker
+    assert isinstance(factory.controller().start_task(TASK, factory.project.main), StartedRun)
+
+
+@pytest.mark.req("SR-023")
+def test_controller_without_a_check_asks_no_rule_and_one_with_a_check_asks_before_anything_is_written(tmp_path):
+    factory = Factory(tmp_path)
+    factory.setup.github.protection = None
+    before = factory.project.head()
+    factory.setup.github.calls.clear()
+    assert isinstance(factory.controller(with_check=False).start_task(TASK, factory.project.main), StartedRun)
+    assert factory.setup.github.calls == [] and factory.project.head() != before
+
+
+@pytest.mark.support
+def test_blocker_rule_missing_names_every_failed_check_and_is_written_once_per_task_and_run(tmp_path):
+    project = TaskProject(tmp_path)
+    first = write_rule_missing(project.records, project.factory, TASK, "none", ("a is missing", "b is missing"), FakeClock())
+    assert write_rule_missing(project.records, project.factory, TASK, "none", ("c is missing",), FakeClock()) == first
+    other = write_rule_missing(project.records, project.factory, TASK, "RUN-20261124T201503Z-3f9a0c", ("a is missing",), FakeClock())
+    assert other != first and len(project.of_kind("blocker")) == 2
+    text = project.of_kind("blocker")[0].data["reason"]["text"]
+    assert "a is missing; b is missing." in text
+    project.decide(first, "retry")
+    assert write_rule_missing(project.records, project.factory, TASK, "none", ("a is missing",), FakeClock()) not in (first, other)
+    with pytest.raises(WriteRefused):
+        write_rule_missing(project.records, project.human, "TASK-0002", "none", ("x",), FakeClock())   # not with a human key
+
+
+# ------------------------------------------------- GC-17, the local default
+
+@pytest.mark.req("FR-032")
+def test_gc17_start_is_refused_while_the_local_default_branch_is_not_the_one_of_the_remote(tmp_path):
+    factory = Factory(tmp_path)
+    assert default_branch_problems(factory.project.repo, "origin", "main") == []
+    assert default_branch_problems(factory.project.repo, "no-such-remote", "main") == []          # nothing to compare with
+    pushed = factory.project.main
+    ahead = factory.project.commit("main", {"README.md": b"changed locally, not pushed\n"})
+    (problem,) = default_branch_problems(factory.project.repo, "origin", "main")
+    assert ahead in problem and pushed in problem and "bring them together first" in problem
+    before = factory.project.head()
+    refused = factory.controller().start_task(TASK, factory.project.main)
+    assert isinstance(refused, Refused) and refused.reasons == (problem,) and refused.blocker_id is None
+    assert factory.project.head() == before                                   # no blocker: nothing is wrong with the project
+
+    factory.project.git("update-ref", "refs/heads/main", pushed)              # behind: the remote moved
+    subprocess.run(["git", "-C", str(factory.remote), "update-ref", "refs/heads/main", ahead], check=False)
+    factory.project.git("push", "--quiet", "origin", f"{ahead}:refs/heads/main")
+    assert "bring them together first" in default_branch_problems(factory.project.repo, "origin", "main")[0]
+    factory.project.git("remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    assert "could not be read" in default_branch_problems(factory.project.repo, "origin", "main")[0]
+
+
+# ----------------------------------------------------- files of a project
+
+@pytest.mark.req("SR-023", "SR-040")
+def test_files_of_a_new_project_are_the_shipped_ones_with_a_frame_and_a_list_of_two_signers(tmp_path):
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    human, recorder = keygen(keys, "h"), keygen(keys, "r")
+    human_public = (keys / "h.pub").read_text(encoding="utf-8")
+    files = project_files("trusscalc", human_public + " a comment that is dropped", (keys / "r.pub").read_text(encoding="utf-8"),
+                          agent="test")
+    assert set(files) == set(shipped_files()) | {".factory/frame.yaml", ".factory/allowed_signers"}
+    assert {".factory/gate/approval_gate.py", ".github/workflows/approval-gate.yml", ".github/workflows/verify-trusted.yml"} <= set(files)
+    assert all(files[path] == content for path, content in shipped_files().items())
+    assert files[".factory/allowed_signers"] == (f"owner@role-human {public(human)}\n"
+                                                 f"factory@role-factory {public(recorder)}\n").encode()
+    target = tmp_path / "project"
+    assert write_project_files(target, files) == sorted(files)
+    frame = load_record(target / ".factory" / "frame.yaml")
+    assert frame == {"schema": "factory/frame/1", "project": "trusscalc", "owner": "owner@role-human",
+                     "approvers": ["owner@role-human"], "confidentiality": "open", "agent": "test"}
+    for path in files:
+        raw = (target / path).read_bytes()
+        assert b"\r" not in raw and not raw.startswith(b"\xef\xbb\xbf"), path
+    assert write_project_files(target, files) == sorted(files)                # the same again changes nothing
+    (target / ".factory" / "frame.yaml").write_bytes(b"schema: factory/frame/1\n")
+    with pytest.raises(FileExistsError, match="frame.yaml"):
+        write_project_files(target, files)
+
+    with pytest.raises(ValueError, match="local only"):
+        project_files("trusscalc", human_public, human_public, agent="test", confidentiality="local only")
+    with pytest.raises(ValueError, match="two different keys"):
+        project_files("trusscalc", human_public, human_public, agent="test")
+    with pytest.raises(ValueError, match="not a public SSH key"):
+        project_files("trusscalc", "not-a-key", human_public, agent="test")
+    assert b"BEGIN OPENSSH PRIVATE KEY" not in b"".join(files.values())
+
+
+@pytest.mark.req("SR-024", "DR-002")
+def test_records_branch_is_created_as_an_orphan_branch_signed_with_the_recording_key(tmp_path):
+    project = Project(tmp_path)
+    project.git("update-ref", "-d", "refs/heads/factory-records")
+    main, tree = project.head("main"), project.git("status", "--porcelain")
+    with pytest.raises(WriteRefused, match="recording key"):
+        create_records_branch(project.repo, project.human, head_file=tmp_path / "h")
+    with pytest.raises(WriteRefused):
+        create_records_branch(project.repo, project.stranger, head_file=tmp_path / "h")
+    assert project.git("for-each-ref", "refs/heads/factory-records") == ""
+    commit = create_records_branch(project.repo, project.factory, head_file=tmp_path / "h")
+    assert project.head() == commit and project.head("main") == main and project.git("status", "--porcelain") == tree
+    assert project.git("rev-list", "--count", commit) == "1"                  # no parent: no history shared with main
+    assert project.git("ls-tree", "--name-only", commit) == "README.md"
+    assert RecordsBranch(project.repo, head_file=tmp_path / "h2").read_records() == []
+    project.records.write_record(project.source("workorder.yaml"), "workorders/WO-20261124T201503Z-3f9a0c.yaml", project.factory)
+    assert len(project.records.read_records()) == 1
+    with pytest.raises(WriteRefused, match="exists already"):
+        create_records_branch(project.repo, project.factory, head_file=tmp_path / "h")
+
+
+@pytest.mark.support
+def test_report_passes_exactly_without_problems():
+    assert SetupReport().passed and SetupReport(notes=("x",)).passed and not SetupReport(("x",)).passed
+    assert project_setup.REQUIRED_CHECKS == ("verify-trusted", "approval-gate")
+    with pytest.raises(TypeError):
+        project_files("p", "ssh-ed25519 AAAA", "ssh-ed25519 BBBB")          # the core has no default adapter (IR-001)
+    assert yaml.safe_load(project_files("p", "ssh-ed25519 AAAA", "ssh-ed25519 BBBB", agent="test")[".factory/frame.yaml"])["agent"] == "test"

@@ -150,6 +150,28 @@ class GitHub(ABC):
     def merge_pull_request(self, pull_request: int, head: str) -> None:
         """Merge a pull request with a merge commit, only if its head is still this commit."""
 
+    # What the check of a project needs (factory.project_setup). All of it only reads.
+
+    @abstractmethod
+    def branch_rules(self, branch: str) -> list[dict[str, Any]]:
+        """The rules of the active rulesets that apply to a branch, each with its `type`."""
+
+    @abstractmethod
+    def workflow_permissions(self) -> dict[str, Any]:
+        """`default_workflow_permissions` and `can_approve_pull_request_reviews` of the repository."""
+
+    @abstractmethod
+    def signing_keys(self, account: str) -> list[dict[str, Any]]:
+        """The SSH signing keys of a GitHub account, as GitHub publishes them, each with its `key`."""
+
+    @abstractmethod
+    def account(self) -> dict[str, Any]:
+        """The account of the login the core works with, with its `plan` if GitHub reports one."""
+
+    @abstractmethod
+    def event_policies(self) -> Any:
+        """The policies of Actions of the repository, as the API reports them. Raises GitHubError if it does not."""
+
 
 class GhCli(GitHub):
     """`GitHub` through `gh` with the login the owner gave `gh`: REST, and `gh pr merge` for the merge."""
@@ -276,6 +298,26 @@ class GhCli(GitHub):
             raise ValueError(f"{head!r} is not a commit identifier")
         # Never with --admin and never with --auto: GitHub must refuse what its rules refuse.
         self._run("pr", "merge", str(int(pull_request)), "--repo", self.repo, "--merge", "--match-head-commit", head)
+
+    def _get(self, path: str) -> Any:
+        return json.loads(self._run("api", "--method", "GET", "-H", "Accept: application/vnd.github+json", path))
+
+    def branch_rules(self, branch: str) -> list[dict[str, Any]]:
+        return self._get(f"repos/{self.repo}/rules/branches/{urllib.parse.quote(branch, safe='')}")
+
+    def workflow_permissions(self) -> dict[str, Any]:
+        return self._get(f"repos/{self.repo}/actions/permissions/workflow")
+
+    def signing_keys(self, account: str) -> list[dict[str, Any]]:
+        if not re.fullmatch(r"[\w.-]+", account):
+            raise ValueError(f"{account!r} is not the name of an account")
+        return self._get(f"users/{account}/ssh_signing_keys")
+
+    def account(self) -> dict[str, Any]:
+        return self._get("user")
+
+    def event_policies(self) -> Any:
+        return self._get(f"repos/{self.repo}/actions/policies")
 
 
 # -------------------------------------------------------------------- results

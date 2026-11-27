@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from factory import merge_rule
+from factory import merge_rule, project_setup
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError
 from factory.records import new_record_id
@@ -42,9 +42,9 @@ from factory.records_branch import ROLE_HUMAN, SIGNERS_PATH, Record, RecordsBran
 from factory.verification import GitHub, PullRequest
 
 RECHECK_LABEL = "factory-recheck"
-REQUIRED_CHECKS = ("verify-trusted", "approval-gate")
+REQUIRED_CHECKS = project_setup.REQUIRED_CHECKS
 ACTIONS_APP = "github-actions"
-SHIPPED = Path(__file__).resolve().parent / "project_files"
+SHIPPED = project_setup.SHIPPED
 
 
 class ChangeRefused(Exception):
@@ -66,10 +66,7 @@ def _time(moment) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def shipped_files() -> dict[str, bytes]:
-    """Path in a project -> content, for every file the factory ships to a project."""
-    return {path.relative_to(SHIPPED).as_posix(): path.read_bytes()
-            for path in sorted(SHIPPED.rglob("*")) if path.is_file() and "__pycache__" not in path.parts}
+shipped_files = project_setup.shipped_files
 
 
 class Merge:
@@ -199,9 +196,8 @@ class Merge:
     def merge(self, run_id: str, recording_key: Path | str) -> MergeStep:
         """Merge the change of a run, only if every condition of section 9 holds, checked by the core itself.
 
-        1. The setup of the project: the protection rule of the default branch
-           with both required checks, and the shipped files on the default
-           branch (the part of section 8.3 that this package builds).
+        1. The checks of the project of section 8.3 (factory.project_setup).
+           If one fails, a blocker `rule_missing` is written and nothing is merged.
         2. The default branch is still at the base commit of the work order.
            If it has moved, a blocker `base_moved` is written and nothing is merged.
         3. The head of the pull request is the commit of evidence and approval.
@@ -213,8 +209,11 @@ class Merge:
         afterwards the tree of the default branch must equal the tree of the
         implementation commit. A difference is reported as a failure of FR-032.
 
-        A refusal writes no record, except the blocker `base_moved`, which is
-        signed with `recording_key`.
+        The local default branch must be the one of GitHub; if it is not,
+        nothing is merged and nothing is written.
+
+        A refusal writes no record, except the blockers `base_moved` and
+        `rule_missing`, which are signed with `recording_key`.
         """
         records, order, run, pull = self._change(run_id)
         default = self.github.repository()["default_branch"]
@@ -235,8 +234,20 @@ class Merge:
             return MergeStep(run_id, "blocker written: base_moved", (blocker,), pull.number,
                              (f"{default} is at {base}, the work order starts from {order['base_commit']}",))
 
-        reasons = self.setup_problems(default, base)                                   # condition 1
-        reasons += self._rule_problems(pull, base)                                     # conditions 3 and 4
+        local = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}"],
+                               stdin=subprocess.DEVNULL, capture_output=True).stdout.decode().strip()
+        if local != base:
+            return MergeStep(run_id, "nothing merged: the local default branch is not the one of GitHub", (), pull.number,
+                             (f"the local branch {default} is at {local or '(missing)'}, GitHub has it at {base}; "
+                              "bring them together first",))
+
+        report = project_setup.check_project(self.repo, self.github, base)             # condition 1
+        if report.problems:
+            blocker = project_setup.write_rule_missing(self.records, recording_key, order["task"], run_id,
+                                                       report.problems, self.clock)
+            self._push()
+            return MergeStep(run_id, "blocker written: rule_missing", (blocker,), pull.number, report.problems)
+        reasons = self._rule_problems(pull, base)                                      # conditions 3 and 4
         reasons += self._check_problems(pull.head)                                     # conditions 4 and 5
         if reasons:
             return MergeStep(run_id, "nothing merged: a condition for the merge does not hold", (), pull.number, tuple(reasons))
@@ -258,44 +269,11 @@ class Merge:
     # ------------------------------------------------------- the conditions
 
     def setup_problems(self, default: str, commit: str) -> list[str]:
-        """Why the project is not set up for a merge; empty if it is (section 9, condition 1).
+        """The shipped files and the protection rule of the default branch, two of the checks of section 8.3.
 
-        Checked here: the protection rule of the default branch (section 7.1),
-        and that every file the factory ships is on the default branch as
-        shipped, the gate script and the workflows among them. The other checks
-        of section 8.3 belong to the setup of a project (work package 10).
+        All checks are `project_setup.check_project`, which `merge` applies.
         """
-        problems = []
-        for path, content in shipped_files().items():
-            hashed = subprocess.run(["git", "-C", str(self.repo), "hash-object", "--no-filters", "--stdin"],
-                                    input=content, capture_output=True)
-            there = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"{commit}:{path}"],
-                                   stdin=subprocess.DEVNULL, capture_output=True)
-            if there.returncode != 0:
-                problems.append(f"{path} is not on {default}")
-            elif there.stdout.strip() != hashed.stdout.strip():
-                problems.append(f"{path} on {default} is not the version the factory ships")
-        try:
-            rule = self.github.branch_protection(default)
-        except GitHubError as exc:
-            return problems + [f"the protection rule of {default} could not be read: {exc}"]
-        if rule is None:
-            return problems + [f"{default} has no protection rule"]
-        status = rule.get("required_status_checks") or {}
-        contexts = set(status.get("contexts") or []) | {c.get("context") for c in status.get("checks") or []}
-        for name in REQUIRED_CHECKS:
-            if name not in contexts:
-                problems.append(f"the protection rule of {default} does not require the check {name}")
-        if status.get("strict") is not True:
-            problems.append(f"the protection rule of {default} does not require the branch to be up to date")
-        if (rule.get("enforce_admins") or {}).get("enabled") is not True:
-            problems.append(f"the protection rule of {default} does not hold for administrators")
-        if "required_pull_request_reviews" not in rule:
-            problems.append(f"the protection rule of {default} does not require a pull request")
-        for field, meaning in (("allow_force_pushes", "allows a force push"), ("allow_deletions", "allows the deletion of the branch")):
-            if (rule.get(field) or {}).get("enabled") is not False:
-                problems.append(f"the protection rule of {default} {meaning}")
-        return problems
+        return project_setup.shipped_problems(self.repo, default, commit) + project_setup.protection_problems(self.github, default)
 
     def _rule_problems(self, pull: PullRequest, default_head: str) -> list[str]:
         """The rule for a merge, by the module that `approval-gate` runs as a copy, with the stored bundle and root."""

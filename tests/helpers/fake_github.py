@@ -14,7 +14,10 @@ import subprocess
 
 from factory.verification import GitHub, GitHubError
 
-REPOSITORY = {"id": 1100000001, "full_name": "owner/trusscalc", "default_branch": "main"}
+REPOSITORY = {"id": 1100000001, "full_name": "owner/trusscalc", "default_branch": "main", "private": False,
+              "owner": {"login": "owner"},
+              "security_and_analysis": {"secret_scanning": {"status": "enabled"},
+                                        "secret_scanning_push_protection": {"status": "enabled"}}}
 IDENTITY = "https://github.com/owner/trusscalc/.github/workflows/verify-trusted.yml@refs/heads/main"
 
 
@@ -38,6 +41,13 @@ class FakeGitHub(GitHub):
         self.protection = None                # the protection rule of the default branch, or None
         self.merge_error = None               # what GitHub answers instead of merging
         self.merge_tree = None                # a tree the merge commit gets instead of the right one
+        # what the check of a project reads; `set_up` fills it as a project that is set up completely
+        self.repository_changes = {}          # fields of the repository that differ from REPOSITORY
+        self.rules = {}                       # branch -> rules of its active rulesets; None: the API refuses
+        self.permissions = {}                 # default permissions of workflows
+        self.keys = {}                        # account -> public SSH signing keys ("ssh-ed25519 AAAA…")
+        self.plan = "free"
+        self.policies = None                  # the policies of Actions; None: the API does not answer
 
     def _called(self, name):
         self.calls.append(name)
@@ -48,7 +58,31 @@ class FakeGitHub(GitHub):
 
     def repository(self):
         self._called("repository")
-        return dict(REPOSITORY)
+        return {**copy.deepcopy(REPOSITORY), **copy.deepcopy(self.repository_changes)}
+
+    def branch_rules(self, branch):
+        self._called("branch_rules")
+        if self.rules is None:
+            raise GitHubError("HTTP 403")
+        return copy.deepcopy(self.rules.get(branch, []))
+
+    def workflow_permissions(self):
+        self._called("workflow_permissions")
+        return dict(self.permissions)
+
+    def signing_keys(self, account):
+        self._called("signing_keys")
+        return [{"id": number, "key": key, "title": "signing key"} for number, key in enumerate(self.keys.get(account, []))]
+
+    def account(self):
+        self._called("account")
+        return {"login": "owner", "plan": {"name": self.plan}}
+
+    def event_policies(self):
+        self._called("event_policies")
+        if self.policies is None:
+            raise GitHubError("HTTP 404: Not Found")
+        return copy.deepcopy(self.policies)
 
     def open_pull_requests(self, branch):
         self._called("open_pull_requests")
@@ -175,6 +209,13 @@ class FakeGitHub(GitHub):
             "allow_deletions": {"enabled": False},
             **changes,
         }
+
+    def set_up(self, human_public_key, **protection):
+        """Everything section 7 and 8.2 ask for: both rules, the settings of Actions, and the owner's signing key."""
+        self.protect(**protection)
+        self.rules = {"factory-records": [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "required_linear_history"}]}
+        self.permissions = {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False}
+        self.keys = {"owner": [human_public_key]}
 
     def add_check(self, commit, name, conclusion="success", status="completed", started="2026-11-25T10:05:00Z",
                   app="github-actions"):

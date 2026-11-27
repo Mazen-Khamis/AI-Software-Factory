@@ -16,6 +16,7 @@ from factory.runs import RunController, StartedRun
 from factory.verification import Verification
 from helpers.fake_github import REPOSITORY, FakeGitHub
 from helpers.packages import add_remote, scanner
+from helpers.records_project import public
 from helpers.task_project import TASK, TaskProject
 
 RUN_NO = 45480000001          # the verification run on the platform
@@ -59,7 +60,7 @@ class VerifiedChange:
                                   "html_url": f"https://github.com/owner/trusscalc/pull/{PULL}"})
         self.github.add_run(RUN_NO, PULL, self.head, attempts)
         self.github.add_result(RUN_NO, self.result(run={"id": RUN_NO, "attempt": len(attempts)}))
-        self.github.protect()
+        self.github.set_up(public(self.project.human))
         self.github.add_check(self.head, "verify-trusted")
         self.verification = Verification(self.project.repo, self.project.records, self.github,
                                          self.project.factory, self.clock)

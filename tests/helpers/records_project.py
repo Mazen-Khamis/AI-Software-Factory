@@ -77,8 +77,9 @@ class Project:
         self.signers = (f"owner@role-human {public(self.human)}\n"
                         f"factory@role-factory {public(self.factory)}\n"
                         f"guest@role-human {public(self.guest)}\n").encode()
+        # signed with the human key, as the owner signs the commit that adds the frame (github-and-ci.md, 8.2)
         self.commit("main", {".factory/frame.yaml": FRAME, ".factory/allowed_signers": self.signers,
-                             "README.md": b"project\n"}, parents=[])
+                             "README.md": b"project\n"}, parents=[], key=self.human)
         self.git("symbolic-ref", "HEAD", "refs/heads/main")
         self.git("reset", "--quiet", "--hard", "main")
         self.root = self.commit("factory-records", {"README.md": b"Records of the factory.\n"},
@@ -110,7 +111,7 @@ class Project:
             self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", env=index)
         return self.git("write-tree", env=index)
 
-    def commit(self, branch, files, key=None, parents=None, move=True):
+    def commit(self, branch, files, key=None, parents=None, move=True, when=None):
         """Commit the files on the branch with plumbing, signed with `key` or unsigned. Returns the commit."""
         if parents is None:
             parents = [self.head(branch)]
@@ -120,7 +121,12 @@ class Project:
             args += ["-p", parent]
         if key:
             args = ["-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", *args, "-S"]
-        commit = self.git(*args)
+        # One second after the latest parent, as the factory writes its records: the times of the
+        # records branch must only increase. `when` sets another time, for the tests of that rule.
+        if when is None and parents:
+            when = max(int(self.git("log", "-1", "--format=%ct", parent)) for parent in parents) + 1
+        dates = {"GIT_AUTHOR_DATE": f"{when} +0000", "GIT_COMMITTER_DATE": f"{when} +0000"} if when is not None else None
+        commit = self.git(*args, env=dates)
         if move:
             self.git("update-ref", f"refs/heads/{branch}", commit)
         return commit
