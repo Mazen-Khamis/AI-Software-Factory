@@ -4,13 +4,16 @@ They are deselected by default (marker `integration`) and run only when asked fo
 
     FACTORY_INTEGRATION_REPO=<path of a local clone of factory-stage-a-integration>
     FACTORY_RECORDING_KEY=<path of the recording key>          (only to construct the core; nothing is signed)
+    FACTORY_RUN_A=<RUN-…>      a run whose verification passed honestly: GC-02, GC-03, GC-14
+    FACTORY_RUN_C=<RUN-…>      a run whose verification failed and passed on a re-run: GC-04
+                               (FACTORY_INTEGRATION_RUN, if set, names the run of GC-04 instead)
     python -m pytest -m integration tests/integration
 
-They need `gh` (2.102.0 or later) logged in as the owner, and at least one
-agent run that ended `completed` in that repository; how to produce one is in
-docs/04-engineering-process/integration-setup.md. The tests only look: they
-open the pull request of the task branch if it is not open yet, and write no
-record. Nothing here is run by CI.
+They need `gh` (2.102.0 or later) logged in as the owner. How the runs are
+produced is in docs/04-engineering-process/integration-setup.md. The tests only
+look: they choose no run by themselves, open no pull request and write no
+record. A test whose variable is not set is skipped and names the variable.
+Nothing here is run by CI.
 """
 
 import os
@@ -22,18 +25,22 @@ from pathlib import Path
 import pytest
 
 from factory.records_branch import RecordsBranch
-from factory.verification import Completed, GhCli, GitHubError, NoRun, ResultRefused, Verification, run_name
+from factory.verification import Completed, GhCli, GitHubError, NoRun, PullRequest, ResultRefused, Verification, run_name
 
 RUN_NAME = re.compile(r"^verify-trusted pr-(\d+) ([0-9a-f]{40})$")
 
 pytestmark = pytest.mark.integration
 
 REPO = os.environ.get("FACTORY_INTEGRATION_REPO")
+# The runs are named by the owner, never chosen as "the first that matches" (integration-setup.md, section 14).
+RUN_VERIFIED = os.environ.get("FACTORY_RUN_A")                      # verified honestly: GC-02, GC-03, GC-14
+RUN_RERUN = os.environ.get("FACTORY_INTEGRATION_RUN") or os.environ.get("FACTORY_RUN_C")   # failed, then passed: GC-04
 WAIT_MINUTES = 20
 
 
 class Live:
-    def __init__(self, tmp):
+    def __init__(self, tmp, run_id, variable):
+        self.tmp = tmp
         self.repo = Path(REPO)
         url = subprocess.run(["git", "-C", str(self.repo), "remote", "get-url", "origin"],
                              capture_output=True, text=True, check=True).stdout.strip()
@@ -41,26 +48,40 @@ class Live:
         self.github = GhCli(self.name)
         records = RecordsBranch(self.repo, head_file=tmp / "records-head")
         self.verification = Verification(self.repo, records, self.github, os.environ.get("FACTORY_RECORDING_KEY", "unused"))
-        completed = [r for r in records.read_records() if r.kind == "run" and r.data["outcome"] == "completed"]
-        if not completed:
-            pytest.skip("the integration repository has no agent run that ended completed; see integration-setup.md")
-        wanted = os.environ.get("FACTORY_INTEGRATION_RUN")
-        self.run = next((r for r in completed if r.id == wanted), completed[-1]).data
-        self.order = next(r for r in records.read_records() if r.kind == "workorder" and r.data["run"] == self.run["id"]).data
-        self.branch = f"factory/{self.order['task']}/{self.run['id']}"
-        self.pull = self.verification.open_pull_request(self.branch)
+        self.records = records.read_records()
+        self.owner = self.name.split("/")[0]
+        self.use(run_id, variable)
+
+    def use(self, run_id, variable):
+        """Look at the change of one run, named by the owner. Nothing is opened: its pull request must exist."""
+        if not run_id:
+            pytest.skip(f"{variable} is not set; it names the run to look at (integration-setup.md, section 14)")
+        runs = [r for r in self.records if r.kind == "run" and r.id == run_id and r.data["outcome"] == "completed"]
+        if not runs:
+            pytest.fail(f"{variable} names {run_id}, which is not a completed run on the local records branch")
+        self.run = runs[0].data
+        self.order = next(r for r in self.records if r.kind == "workorder" and r.data["run"] == run_id).data
+        self.branch = f"factory/{self.order['task']}/{run_id}"
+        pulls = self.github._api("/pulls", "--method", "GET", "-f", "state=all", "-f", f"head={self.owner}:{self.branch}")
+        if not pulls:
+            pytest.fail(f"the run {run_id} has no pull request on GitHub")
+        found = max(pulls, key=lambda pull: pull["number"])
+        self.pull = PullRequest(int(found["number"]), found["head"]["sha"], found.get("html_url", ""))
+        return self
 
     def run_of_another_pull_request(self):
-        """A completed run of verify-trusted that belongs to another pull request of the repository.
+        """A run of verify-trusted of another pull request whose latest attempt succeeded and left a result file.
 
         Returns (run, pull request number, head), or skips: the repository needs
-        a second pull request whose verification has completed.
+        a second pull request with a passed verification. A run that was
+        cancelled, or whose artifact has expired, is not "another honest result".
         """
         for run in self.github.workflow_runs("verify-trusted.yml"):
             match = RUN_NAME.match(run.get("display_title", ""))
-            if match and int(match.group(1)) != self.pull.number and run.get("status") == "completed":
+            if (match and int(match.group(1)) != self.pull.number and run.get("status") == "completed"
+                    and run.get("conclusion") == "success" and self.github.result_file(run["id"]) is not None):
                 return run, int(match.group(1)), match.group(2)
-        pytest.skip("the integration repository has no completed run of verify-trusted for another pull request")
+        pytest.skip("the integration repository has no passed run of verify-trusted with a result file for another pull request")
 
     def completed(self):
         """Wait until every attempt of the verification run of the pull request has completed."""
@@ -78,7 +99,7 @@ class Live:
 def live(tmp_path_factory):
     if not REPO:
         pytest.skip("FACTORY_INTEGRATION_REPO is not set")
-    return Live(tmp_path_factory.mktemp("live"))
+    return Live(tmp_path_factory.mktemp("live"), RUN_VERIFIED, "FACTORY_RUN_A")
 
 
 @pytest.mark.req("IR-042", "FR-080")
@@ -146,12 +167,16 @@ def test_gc03_attestation_is_refused_for_another_workflow_repository_or_run(live
 
 
 @pytest.mark.req("FR-081")
-def test_gc04_failed_attempt_followed_by_a_passed_rerun_gives_no_passed_evidence(live):
+def test_gc04_failed_attempt_followed_by_a_passed_rerun_gives_no_passed_evidence(tmp_path):
     """Needs a pull request whose verify-trusted run failed once and was then re-run until it passed.
 
-    How to produce one is in integration-setup.md. The test is skipped until
-    the run chosen with FACTORY_INTEGRATION_RUN has such a history.
+    How to produce one is in integration-setup.md. The run is named by
+    FACTORY_INTEGRATION_RUN or FACTORY_RUN_C; the test is skipped until that
+    run has such a history.
     """
+    if not REPO:
+        pytest.skip("FACTORY_INTEGRATION_REPO is not set")
+    live = Live(tmp_path, RUN_RERUN, "FACTORY_INTEGRATION_RUN or FACTORY_RUN_C")
     found = live.completed()
     conclusions = [conclusion for _, _, conclusion in found.attempts]
     if not (len(conclusions) >= 2 and conclusions[-1] == "success" and any(c != "success" for c in conclusions[:-1])):
@@ -160,4 +185,5 @@ def test_gc04_failed_attempt_followed_by_a_passed_rerun_gives_no_passed_evidence
     assert found.passed is False
     step = live.verification.advance(live.run["id"]) if os.environ.get("FACTORY_INTEGRATION_WRITE") == "1" else None
     if step is not None:
-        assert step.action == "blocker written: verification_failed"
+        # a run that was verified before its re-run has its evidence already; nothing more is written for it
+        assert step.action in ("blocker written: verification_failed", "nothing: the verification of this run is recorded")

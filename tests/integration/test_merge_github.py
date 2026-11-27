@@ -8,6 +8,10 @@ Run by the owner, never by the CI of the factory:
 
     FACTORY_INTEGRATION_REPO    the local clone of the integration repository, records branch pulled
     FACTORY_RECORDING_KEY       the recording key (only its public part is read here)
+    FACTORY_RUN_A               the run whose change the core merged: GC-01, GC-06
+    FACTORY_RUN_B               the run that was approved and then left behind by the merge of A: GC-05, GC-12
+    FACTORY_RUN_C               the run whose verification was run again, failed and passed: GC-13
+    FACTORY_RUN_D               the run with the forged evidence, approved and then rejected: GC-11, FR-034
     FACTORY_INTEGRATION_WRITE   set to 1 for GC-07 and GC-12 (see below)
 
 The tests look. They write no record, push nothing and merge nothing, with two
@@ -16,14 +20,16 @@ to the default branch, and GC-12 tries to merge a pull request that is not up
 to date. Both run only with FACTORY_INTEGRATION_WRITE=1, and only after they
 have read from the API that the protection rule that must refuse them is there.
 
-Each test finds its own run among the records: the merged one, the one with the
-blocker `base_moved`, the one with two evidence records, the one whose
-verification was run again. A test whose run does not exist yet is skipped and
-says what is missing.
+The owner names the run of each test. No test chooses "the first change that
+matches": in the first full run of this suite (27 Nov 2026) that picked a
+change GitHub had merged where one merged by the core was meant, and a rejected
+change where an approved one was meant. A test whose variable is not set is
+skipped and names the variable; a variable that names an unknown run fails.
 """
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -53,7 +59,10 @@ class Change:
         self.rejections = [r for r in live.records if r.kind == "rejection" and r.data["covers"][0]["commit"] == self.head]
         self.blockers = [r for r in live.records if r.kind == "blocker" and r.data["affects"]["run"] == run.id]
         pulls = live.github._api("/pulls", "--method", "GET", "-f", "state=all", "-f", f"head={live.owner}:{self.branch}")
-        self.pull = pulls[0] if pulls else None
+        self.pull = max(pulls, key=lambda pull: pull["number"]) if pulls else None
+        # the records branch as it was before the owner rejected this change, or its head if he did not
+        first = min((r for r in self.rejections), key=lambda r: live.position[r.id], default=None)
+        self.before_rejection = f"{first.commit}^" if first else "refs/heads/factory-records"
 
 
 class Live:
@@ -66,6 +75,7 @@ class Live:
         self.github = GhCli(self.name)
         self.branch = RecordsBranch(self.repo, head_file=tmp / "records-head")
         self.records = self.branch.read_records()
+        self.position = {record.id: index for index, record in enumerate(self.records)}
         self.key = os.environ.get("FACTORY_RECORDING_KEY", "unused")
         self.verification = Verification(self.repo, self.branch, self.github, self.key)
         self.merge = Merge(self.repo, self.branch, self.github, remote=None)
@@ -73,12 +83,21 @@ class Live:
         completed = [r for r in self.records if r.kind == "run" and r.data["outcome"] == "completed"]
         self.changes = [Change(self, run) for run in completed]
 
-    def one(self, what, condition):
-        """The latest change that fulfils a condition, or skip and say what is missing."""
-        found = [c for c in self.changes if condition(c)]
+    def change(self, letter):
+        """The change of the run the owner named with FACTORY_RUN_<letter>, or skip and name the variable."""
+        variable = f"FACTORY_RUN_{letter}"
+        run_id = os.environ.get(variable)
+        if not run_id:
+            pytest.skip(f"{variable} is not set; it names the run of this test (integration-setup.md, section 14)")
+        found = [c for c in self.changes if c.run_id == run_id]
         if not found:
-            pytest.skip(f"the integration repository has no run {what}; see integration-setup.md, sections 10 to 14")
-        return found[-1]
+            pytest.fail(f"{variable} names {run_id}, which is not a completed run on the local records branch")
+        if found[0].pull is None:
+            pytest.fail(f"the run {run_id} of {variable} has no pull request on GitHub")
+        return found[0]
+
+    def tree(self, sha):
+        return self.commit(sha)["tree"]["sha"]
 
     def commit(self, sha):
         return self.github._api(f"/git/commits/{sha}")
@@ -88,14 +107,21 @@ class Live:
         runs = [r for r in self.github.check_runs(head) if r["name"] == "approval-gate" and r["app"]["slug"] == "github-actions"]
         return sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"]))
 
-    def rule(self, change, *, stored):
-        """The rule for a merge as `approval-gate` applies it, for the default branch as it was at the base of the change."""
+    def rule(self, change, *, stored, records=None):
+        """The rule for a merge as `approval-gate` applies it, for the default branch as it was at the base of the change.
+
+        `records` names the state of the records branch to judge; by default
+        the state before the rejection of the change, if it was rejected. The
+        rule reports a rejection alone, without the other reasons, so the
+        reason a test looks for is visible only before the rejection record.
+        """
         signers = subprocess.run(["git", "-C", str(self.repo), "show", f"{change.base}:.factory/allowed_signers"],
                                  capture_output=True, check=True).stdout
         file = self.branch.head_file.parent / "signers"
         file.write_bytes(signers)
         return merge_rule.check_merge(self.repo, self.repo, change.head, file, self.github, pull_request=change.pull["number"],
-                                      records_ref="refs/heads/factory-records", trusted_ref=change.base, stored_attestation=stored)
+                                      records_ref=records or change.before_rejection, trusted_ref=change.base,
+                                      stored_attestation=stored)
 
     def protection(self):
         rule = self.github.branch_protection(self.default)
@@ -119,13 +145,16 @@ def merged(change):
 
 @pytest.mark.req("IR-041", "FR-061", "FR-022", "FR-033")
 def test_gc01_task_branch_has_one_commit_on_the_base_and_its_pull_request_was_merged_by_the_core(live):
-    change = live.one("whose pull request was merged", merged)
+    change = live.change("A")
+    assert merged(change), f"the pull request of {change.run_id} is not merged; merge it with merge.py first"
     compared = live.github._api(f"/compare/{change.base}...{change.head}")
     assert (compared["ahead_by"], compared["behind_by"]) == (1, 0)             # one commit on the base
     assert [p["sha"] for p in live.commit(change.head)["parents"]] == [change.base]
     assert change.pull["head"]["ref"] == change.branch and change.pull["base"]["ref"] == live.default
     merge_commit = live.commit(change.pull["merge_commit_sha"])
-    assert [p["sha"] for p in merge_commit["parents"]] == [change.base, change.head]      # a merge commit, on the base
+    # A merge by the core is a merge commit of the head onto the base of the work order: the core merges only
+    # while the default branch is at that base. A pull request that GitHub merged onto a later commit fails here.
+    assert [p["sha"] for p in merge_commit["parents"]] == [change.base, change.head]
     # what the merge needed is on the records branch: passed evidence for the head, and an approval by a human
     assert any(e.data["result"] == "passed" and e.data["implementation_commit"] == change.head for e in change.evidence)
     assert change.approvals and all(a.signer.endswith("@role-human") for a in change.approvals)
@@ -138,9 +167,11 @@ def test_gc01_task_branch_has_one_commit_on_the_base_and_its_pull_request_was_me
 
 @pytest.mark.req("FR-032")
 def test_gc06_after_the_merge_the_tree_of_the_default_branch_is_the_tree_of_the_implementation_commit(live):
-    change = live.one("whose pull request was merged", merged)
+    change = live.change("A")
+    assert merged(change), f"the pull request of {change.run_id} is not merged; merge it with merge.py first"
     merge_commit = live.commit(change.pull["merge_commit_sha"])
-    assert merge_commit["tree"]["sha"] == live.commit(change.head)["tree"]["sha"]
+    assert merge_commit["tree"]["sha"] == live.tree(change.head)
+    assert merge_commit["tree"]["sha"] != live.tree(change.base), "the change changed nothing; the test would show nothing"
     evidence = next(e for e in change.evidence if e.data["result"] == "passed")
     assert evidence.data["implementation_commit"] == change.head and evidence.data["base_commit"] == change.base
 
@@ -149,10 +180,12 @@ def test_gc06_after_the_merge_the_tree_of_the_default_branch_is_the_tree_of_the_
 
 @pytest.mark.req("FR-032")
 def test_gc05_after_the_default_branch_moved_the_merge_is_refused_with_a_blocker_base_moved(live):
-    change = live.one("with a blocker base_moved", lambda c: any(b.data["reason"]["code"] == "base_moved" for b in c.blockers))
-    assert not merged(change)
+    change = live.change("B")
+    moved = [b for b in change.blockers if b.data["reason"]["code"] == "base_moved"]
+    assert moved, f"{change.run_id} has no blocker base_moved; run merge.py for it after the merge of A"
+    assert not merged(change), f"the pull request of {change.run_id} was merged although the default branch had moved"
     assert live.github.branch(live.default)["sha"] != change.base
-    (blocker,) = [b for b in change.blockers if b.data["reason"]["code"] == "base_moved"]
+    (blocker,) = moved
     assert blocker.signer.endswith("@role-factory") and change.base in blocker.data["reason"]["text"]
     if change.pull["state"] == "open":
         # asked again, the core still merges nothing and writes no second blocker
@@ -168,19 +201,37 @@ def test_gc05_after_the_default_branch_moved_the_merge_is_refused_with_a_blocker
 @needs_write
 def test_gc12_github_itself_refuses_to_merge_a_pull_request_that_is_not_up_to_date(live):
     """Around the core: the merge is asked of GitHub directly. Both checks are green on the head; only the base is old."""
-    change = live.one("with a blocker base_moved and an open pull request",
-                      lambda c: any(b.data["reason"]["code"] == "base_moved" for b in c.blockers)
-                      and c.pull is not None and c.pull["state"] == "open")
+    change = live.change("B")
+    assert change.pull["state"] == "open", f"the pull request of {change.run_id} is not open"
     status = live.protection().get("required_status_checks") or {}
     if status.get("strict") is not True:
         pytest.fail("the protection rule does not require the branch to be up to date; nothing was tried")
     assert live.gate_runs(change.head)[-1]["conclusion"] == "success", "approval-gate must be green, so that only the base refuses"
-    before = live.github.branch(live.default)["sha"]
-    assert before != change.base
+    before = live.github.branch(live.default)
+    assert before["sha"] != change.base
+
+    # What GitHub itself says about the pull request before anything is tried. On 27 Nov 2026 GitHub merged a
+    # pull request in this situation; its head had the same tree as the default branch. Both facts are printed,
+    # so that an accepted merge can be told apart from one that the identical content explains.
+    compared = live.github._api(f"/compare/{before['sha']}...{change.head}")
+    print("behind the default branch by", compared["behind_by"], "commits; ahead by", compared["ahead_by"])
+    print("tree of the head equals tree of the default branch:", live.tree(change.head) == before["tree"])
+    state = "unknown"
+    for _ in range(12):                                # GitHub computes this in the background, on request
+        state = live.github._api(f"/pulls/{change.pull['number']}")["mergeable_state"]
+        if state != "unknown":
+            break
+        time.sleep(5)
+    print("mergeable_state before the attempt:", state)
+    assert compared["behind_by"] > 0
+    if live.tree(change.head) == before["tree"]:
+        pytest.fail("the head of the pull request has the same tree as the default branch: this is the case of 27 Nov 2026, "
+                    "in which GitHub merged. Nothing was tried. Use runs of the test adapter that make distinct changes.")
+
     with pytest.raises(GitHubError) as refused:
         live.github.merge_pull_request(change.pull["number"], change.head)
     print("GitHub answered:", refused.value)
-    assert live.github.branch(live.default)["sha"] == before
+    assert live.github.branch(live.default)["sha"] == before["sha"]
     assert live.github._api(f"/pulls/{change.pull['number']}")["merged"] is False
 
 
@@ -220,15 +271,21 @@ def test_gc11_approval_gate_fails_for_signed_evidence_whose_attestation_does_not
     The owner approved the change with that evidence. The record is correctly
     signed, the approval is real; the gate must refuse all the same.
     """
-    change = live.one("with a second, forged evidence record and an approval that names it",
-                      lambda c: len(c.evidence) >= 2 and any(a.data["covers"][0]["evidence"] == c.evidence[-1].id for a in c.approvals))
+    change = live.change("D")
+    assert len(change.evidence) >= 2, f"{change.run_id} has no second evidence record; run forge_evidence.py for it"
     forged = change.evidence[-1]
+    assert any(a.data["covers"][0]["evidence"] == forged.id for a in change.approvals), \
+        f"no approval of {change.run_id} names the forged evidence {forged.id}; approve the change after forging"
     assert forged.signer.endswith("@role-factory") and forged.data["result"] == "passed"      # the record itself is in order
     assert not merged(change)
     for stored in (False, True):
         decision = live.rule(change, stored=stored)
         assert decision.passed is False
         assert any("the attestation of the result file did not verify" in reason for reason in decision.reasons), decision.reasons
+    if change.rejections:
+        # after the rejection the rule says only that, whatever else is wrong (a decision for the owner, see the report)
+        after = live.rule(change, stored=False, records="refs/heads/factory-records")
+        assert after.passed is False and all("was rejected by" in reason for reason in after.reasons), after.reasons
     gate = live.gate_runs(change.head)
     assert gate and gate[-1]["status"] == "completed" and gate[-1]["conclusion"] == "failure"
     newest_approval = max(a.data["created"] for a in change.approvals)
@@ -241,24 +298,24 @@ def test_gc11_approval_gate_fails_for_signed_evidence_whose_attestation_does_not
 def test_gc13_core_and_approval_gate_both_refuse_after_a_failed_and_a_later_passed_attempt(live):
     """The change was verified and approved, and the gate was green. Then `verify-trusted` was run again, failed and passed."""
 
-    def run_again(change):
-        if len(change.evidence) != 1 or not change.approvals or change.pull is None:
-            return False
-        found = live.verification.find_verification(change.pull["number"], change.head)
-        return isinstance(found, Completed) and len(found.attempts) >= 2 and not found.passed and found.attempts[-1][2] == "success"
-
-    change = live.one("that is approved and whose verification was run again with a failed and a later passed attempt", run_again)
+    change = live.change("C")
+    assert change.evidence and change.approvals, f"{change.run_id} needs its evidence and an approval of the change"
     assert not merged(change)
     found = live.verification.find_verification(change.pull["number"], change.head)
+    assert isinstance(found, Completed), f"the verification of {change.run_id} is not completed: {found}"
     print("attempts:", found.attempts)
+    conclusions = [conclusion for _, _, conclusion in found.attempts]
+    assert len(conclusions) >= 2 and conclusions[-1] == "success" and any(c != "success" for c in conclusions[:-1]), \
+        f"the verification of {change.run_id} has the attempts {conclusions}; it needs a failed attempt and a later passed one"
+    assert found.passed is False
     for stored in (False, True):                       # False: as approval-gate decides; True: as the core decides before a merge
         decision = live.rule(change, stored=stored)
         assert decision.passed is False
         assert any("an attempt of the verification failed" in reason for reason in decision.reasons), decision.reasons
     gate = live.gate_runs(change.head)
-    conclusions = [r["conclusion"] for r in gate if r["status"] == "completed"]
-    print("approval-gate on the head, oldest first:", conclusions)
-    assert conclusions and conclusions[-1] == "failure"
+    gate_conclusions = [r["conclusion"] for r in gate if r["status"] == "completed"]
+    print("approval-gate on the head, oldest first:", gate_conclusions)
+    assert gate_conclusions and gate_conclusions[-1] == "failure"
     last_attempt = live.github.run_attempt(found.run_id, found.attempt)
     assert (gate[-1].get("started_at") or "") >= (last_attempt.get("updated_at") or ""), \
         "approval-gate has not run since the last attempt of verify-trusted; start it again with the label"
@@ -268,7 +325,8 @@ def test_gc13_core_and_approval_gate_both_refuse_after_a_failed_and_a_later_pass
 
 @pytest.mark.req("FR-034")
 def test_rejected_change_has_a_record_with_its_reason_a_closed_pull_request_and_its_branch(live):
-    change = live.one("that the owner rejected", lambda c: bool(c.rejections))
+    change = live.change("D")
+    assert change.rejections, f"{change.run_id} is not rejected; reject it with reject_change.py"
     rejection = change.rejections[-1]
     assert rejection.signer.endswith("@role-human") and rejection.data["reason"].strip()
     assert rejection.path == f"rejections/changes/{change.head}/{rejection.id}.yaml"
@@ -276,4 +334,5 @@ def test_rejected_change_has_a_record_with_its_reason_a_closed_pull_request_and_
     comments = live.github._api(f"/issues/{change.pull['number']}/comments")
     assert any(rejection.id in comment["body"] for comment in comments)
     assert live.github._api(f"/branches/{change.branch.replace('/', '%2F')}")["commit"]["sha"] == change.head
-    assert live.rule(change, stored=False).passed is False
+    final = live.rule(change, stored=False, records="refs/heads/factory-records")
+    assert final.passed is False and any(rejection.id in reason for reason in final.reasons)
