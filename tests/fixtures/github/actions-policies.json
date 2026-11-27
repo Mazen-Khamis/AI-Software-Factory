@@ -1,0 +1,79 @@
+{
+  "recorded": "27 Nov 2026, with GET requests of gh 2.105.0 and the header Accept: application/vnd.github+json",
+  "changed": "The name of the repository is replaced by owner/trusscalc and the numeric id of the owner's account by 1100000002, the values the unit tests use. Every other character is as GitHub answered.",
+  "GET repos/{owner}/{repo}/actions/policies": {
+    "total_count": 1,
+    "policies": [
+      {
+        "id": 17727,
+        "name": "factory-workflows",
+        "target": "actions",
+        "source_type": "Repository",
+        "source": "owner/trusscalc",
+        "enforcement": "active",
+        "node_id": "MDE0OkFjdGlvbnNSdWxlc2V0MTc3Mjc=",
+        "_links": {
+          "self": {
+            "href": "https://api.github.com/repos/owner/trusscalc/actions/policies/17727"
+          },
+          "html": {
+            "href": "https://github.com/owner/trusscalc/settings/actions/rules/17727"
+          }
+        },
+        "created_at": "2026-11-25T22:01:11.024+01:00",
+        "updated_at": "2026-11-25T22:01:11.213+01:00"
+      }
+    ]
+  },
+  "GET repos/{owner}/{repo}/actions/policies/17727": {
+    "id": 17727,
+    "name": "factory-workflows",
+    "target": "actions",
+    "source_type": "Repository",
+    "source": "owner/trusscalc",
+    "enforcement": "active",
+    "conditions": {
+      "workflow_path": {
+        "exclude": [],
+        "include": [
+          ".github/workflows/verify-trusted.yml",
+          ".github/workflows/approval-gate.yml",
+          ".github/workflows/factory-agent.yml"
+        ]
+      }
+    },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": {
+          "allowed_events": [
+            "pull_request_target",
+            "workflow_dispatch"
+          ]
+        }
+      },
+      {
+        "type": "restrict_actions_actors",
+        "parameters": {
+          "allowed_actors": [
+            {
+              "id": 1100000002,
+              "type": "User"
+            }
+          ]
+        }
+      }
+    ],
+    "node_id": "MDE0OkFjdGlvbnNSdWxlc2V0MTc3Mjc=",
+    "created_at": "2026-11-25T22:01:11.024+01:00",
+    "updated_at": "2026-11-25T22:01:11.213+01:00",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/owner/trusscalc/actions/policies/17727"
+      },
+      "html": {
+        "href": "https://github.com/owner/trusscalc/settings/actions/rules/17727"
+      }
+    }
+  }
+}

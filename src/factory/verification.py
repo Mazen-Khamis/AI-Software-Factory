@@ -169,8 +169,9 @@ class GitHub(ABC):
         """The account of the login the core works with, with its `plan` if GitHub reports one."""
 
     @abstractmethod
-    def event_policies(self) -> Any:
-        """The policies of Actions of the repository, as the API reports them. Raises GitHubError if it does not."""
+    def event_policies(self) -> list[dict[str, Any]]:
+        """Every policy of Actions of the repository in full, as the API reports each one, with its
+        `enforcement`, `conditions` and `rules`. Raises GitHubError if one of them cannot be read."""
 
 
 class GhCli(GitHub):
@@ -316,8 +317,16 @@ class GhCli(GitHub):
     def account(self) -> dict[str, Any]:
         return self._get("user")
 
-    def event_policies(self) -> Any:
-        return self._get(f"repos/{self.repo}/actions/policies")
+    def event_policies(self) -> list[dict[str, Any]]:
+        # The list names the policies; conditions and rules are only in the answer for one policy.
+        listed = self._get(f"repos/{self.repo}/actions/policies?per_page=100")
+        try:
+            numbers = [int(policy["id"]) for policy in listed["policies"]]
+            if int(listed["total_count"]) != len(numbers):
+                raise GitHubError(f"the repository has {listed['total_count']} policies of Actions, the answer lists {len(numbers)}")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GitHubError(f"the list of policies of Actions has another form than expected: {type(exc).__name__}") from None
+        return [self._get(f"repos/{self.repo}/actions/policies/{number}") for number in numbers]
 
 
 # -------------------------------------------------------------------- results
