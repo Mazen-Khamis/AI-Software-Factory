@@ -1,6 +1,6 @@
 # ADR-0008: Keys Are Retired with a Time Limit, and Shipped Files Are Replaced by a Recorded Exception
 
-Status: accepted, 27 Nov 2026. Changes [ADR-0006](ADR-0006-records-branch.md), decision point 3, and adds to [ADR-0005](ADR-0005-approvals-and-merge.md), decision point 7. Follows the [architecture principles](../principles.md). Specified in [github-and-ci.md](../spec/github-and-ci.md), sections 8.4 and 8.6.
+Status: proposed, 27 Nov 2026. Changes [ADR-0006](ADR-0006-records-branch.md), decision point 3, and adds to [ADR-0005](ADR-0005-approvals-and-merge.md), decision point 7. Follows the [architecture principles](../principles.md). Specified in [github-and-ci.md](../spec/github-and-ci.md), sections 8.4 and 8.6.
 
 ## Requirements served
 
@@ -54,4 +54,4 @@ SR-024 (origin and integrity of a record can be verified), FR-022 and FR-033 (no
 
 ## Accepted by
 
-Mazen Khamis, 27 Nov 2026
+Open
