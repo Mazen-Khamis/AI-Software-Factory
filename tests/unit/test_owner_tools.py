@@ -280,6 +280,21 @@ def test_environment_script_sets_the_variables_checks_the_tools_and_reads_no_key
     assert "*.bat text eol=crlf" in attributes
 
 
+@pytest.mark.req("SR-006")
+def test_environment_script_adds_the_github_cli_to_the_path_after_the_activation():
+    """activate.bat of an environment that is already active restores the PATH from before its first
+    activation, so an entry added before the call is lost and gh is not found (27 Nov 2026)."""
+    text = (OWNER / "factory-env.bat").read_bytes().decode("ascii")
+    commands = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().lower().startswith("rem")]
+    path = [i for i, line in enumerate(commands) if line.lower().startswith('set "path=')]
+    activation = [i for i, line in enumerate(commands) if "activate.bat" in line and line.lower().startswith("call ")]
+    assert len(path) == 1 and len(activation) == 1
+    assert commands[path[0]] == 'set "PATH=%FACTORY_GH_DIR%;%PATH%"'
+    block_end = next(i for i in range(activation[0], len(commands)) if commands[i] == ")")
+    assert path[0] > block_end                                                  # outside and after the whole if block
+    assert path[0] < next(i for i, line in enumerate(commands) if line.startswith("where gh "))
+
+
 # ------------------------------------------------------------------ the guide
 
 @pytest.mark.support
