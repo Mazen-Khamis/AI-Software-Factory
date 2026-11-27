@@ -1,6 +1,6 @@
 # Setting Up the Integration Repository
 
-Status: Draft 4, 27 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new.
+Status: Draft 5, 27 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new.
 
 Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in sections 10 to 14 has been run on GitHub yet. Their commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
@@ -366,6 +366,81 @@ The trade-off, stated plainly: **while the key is loaded, every process that run
 ADR-0005, point 2, decides the opposite: the human key is "not held unlocked by a key agent". Using an agent is therefore a deviation from an accepted decision and needs a new decision of yours, recorded as a decision record. This section describes the option; nothing in the factory sets it up, and no script of `tools/owner/` starts or asks an agent.
 
 If you use it all the same: load the key only for the minutes you need, never while a coding agent has a terminal open on the same machine, and remove it with `ssh-add -d` when you are done.
+
+## 16. Bringing a new version of the shipped files into the integration repository
+
+The factory ships four files to a project: `.github/workflows/verify-trusted.yml`, `.github/workflows/approval-gate.yml`, `.factory/verify/make_result.py` and `.factory/gate/approval_gate.py`. When a merged change of the factory changes one of them, the core refuses work on the integration repository until its `main` holds the new version, and the rule of section 12 lets no change onto `main` by hand. ADR-0008, point 5, decides how they are replaced in stage A: by you alone, on your machine, with one setting lifted for minutes (specification, section 8.6). Do the five steps in one sitting and in this order. Nothing here has been run yet; the first run is its test.
+
+Open a command prompt, run `factory-env.bat` (section 0.1), and have no coding agent working in a terminal while the setting is lifted.
+
+**Step 1: name the two commits.** `F` is the merged commit of the factory repository the files come from, `B` the head of `main` of the integration repository before the exception.
+
+```
+git -C %FACTORY_REPO% switch main
+git -C %FACTORY_REPO% pull
+git -C %FACTORY_REPO% rev-parse HEAD
+cd /d %FACTORY_INTEGRATION_REPO%
+git switch main
+git pull
+git status --short
+git rev-parse HEAD
+```
+
+`git status --short` must print nothing. Put the two commits that were printed into variables, each with all 40 characters:
+
+```
+set F=<commit of the factory repository>
+set B=<head of main of the integration repository>
+```
+
+Take the files from exactly that commit of the factory, not from its working folder:
+
+```
+git -C %FACTORY_REPO% archive %F% src/factory/project_files | tar -x --strip-components=3 -f -
+git status --short
+git diff --stat
+```
+
+`git status --short` now lists the shipped files that changed, and nothing else. If it lists nothing, `main` already holds this version: stop here, there is nothing to replace. If it lists any other file, stop and find out why before you go on.
+
+**Step 2: lift one setting.** In the browser: the repository, then **Settings → Branches**. Under **Branch protection rules**, choose **Edit** for the rule of `main`. Untick **Do not allow bypassing the above settings**. **Save changes**. Change nothing else.
+
+**Step 3: one commit, signed with the human key, and push.** Add only the files `git status --short` listed in step 1; the line below names all four, which adds those of them that changed.
+
+```
+git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .factory/verify/make_result.py .factory/gate/approval_gate.py
+git ls-files --eol .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .factory/verify/make_result.py .factory/gate/approval_gate.py
+git -c gpg.format=ssh -c user.signingkey=%HUM% commit -S -m "Shipped files of factory commit %F%, head before %B%"
+git push origin main
+```
+
+Every line of `git ls-files --eol` must start with `i/lf`. The push prints a remark that the rule was bypassed; that is the exception. If the push is refused, the setting of step 2 was not saved.
+
+**Step 4: set it again, at once.** The same page: tick **Do not allow bypassing the above settings**. **Save changes**. Do this also if step 3 failed.
+
+**Step 5: check.** The command only reads. It prints one line per check and ends with `all checks hold` only if every one holds:
+
+```
+git fetch origin
+python %S%\owner.py shipped --before %B% --factory %F%
+echo %ERRORLEVEL%
+```
+
+| Line | It fails if |
+| --- | --- |
+| the default branch is exactly one commit ahead of the head before | `main` gained no commit, more than one, or was replaced |
+| that commit is signed with a human key on the list of signers | it is unsigned or signed with another key, for example the recording key |
+| that commit changes only shipped files | it also changes any other file; the line names it |
+| every shipped file equals the version of the named commit of the factory | a file is missing or differs from commit `F`; the line names it |
+| the protection rule of the default branch is complete | step 4 was not done, or something else of the rule was changed |
+
+`echo %ERRORLEVEL%` must print 0. Keep the whole output with the verification record of the work: with the signed commit on `main`, it is the record of the exception. If a line says `FAILED`, the exception is not finished; a rule that is incomplete is repaired first, in the browser.
+
+**Afterwards.** The commit moved `main` and changed the frame state:
+
+- approve the states again before the next start (section 5);
+- a pull request that was open before is no longer up to date and will not be merged; leave it, and start a new run;
+- the core compares `main` with the shipped files of the factory it runs from. Step 1 left the factory repository at commit `F`; if you move it to another commit that changes a shipped file, the core refuses work again until this section is repeated.
 
 ## Open
 

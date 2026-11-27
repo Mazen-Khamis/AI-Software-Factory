@@ -42,6 +42,11 @@ Retiring a key (github-and-ci.md, section 8.4)
     the signer, so a commit could be dated back. That is why the committer
     time of every commit of the branch must be later than that of its parent:
     a commit added today cannot carry a time before the head it is added to.
+    A committer time may also lie at most FUTURE_TOLERANCE seconds after the
+    UTC time of the check; otherwise a commit dated far ahead would let no
+    honest record follow it. The writer dates a record at least one second
+    after its parent; if that lies more than WRITE_AHEAD seconds after the
+    present, it waits instead of dating the record forward (ADR-0008, point 2).
     Git is run with the time zone UTC, because it compares in local time.
 
 Rollback (ADR-0006, point 4)
@@ -103,6 +108,10 @@ _KEY_TYPE = re.compile(r"^(ssh-|ecdsa-|sk-)")
 # Options of a line of allowed_signers. A time must be whole and in UTC: without the Z, ssh-keygen reads local time.
 _SIGNER_OPTION = re.compile(r'namespaces="[^",]*"|valid-(after|before)="\d{14}Z"')
 _FILE_MODE = "100644"
+# A committer time may lie at most this many seconds after the UTC time of the check (ADR-0008, point 2).
+FUTURE_TOLERANCE = 600
+# The writer dates no record further ahead of the present than this; it waits instead.
+WRITE_AHEAD = 60
 _ZERO = "0" * 40
 
 
@@ -168,8 +177,10 @@ class RecordsBranch:
     """The records branch of one project repository."""
 
     def __init__(self, repo_dir: Path | str, *, default_branch: str = DEFAULT_BRANCH,
-                 branch: str = RECORDS_BRANCH, head_file: Path | str | None = None) -> None:
+                 branch: str = RECORDS_BRANCH, head_file: Path | str | None = None,
+                 clock=time.time, sleep=time.sleep) -> None:
         self.repo_dir = Path(repo_dir)
+        self._clock, self._sleep = clock, sleep       # the UTC time in seconds, and how to wait
         self.default_branch = default_branch
         self.branch = branch
         self.head_file = Path(head_file) if head_file else default_head_file(repo_dir)
@@ -253,12 +264,13 @@ class RecordsBranch:
         records: list[Record] = []
         seen: dict[str, str] = {}
         times: dict[str, int] = {}
+        now = int(self._clock())
         with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp:
             signers_file = Path(tmp) / "allowed_signers"
             signers_file.write_bytes(trust.signers_text)
             for index, line in enumerate(lines):
-                time, commit, *parents = line.split()
-                times[commit] = int(time)
+                stamp, commit, *parents = line.split()
+                times[commit] = int(stamp)
                 if index == 0 and parents:
                     raise RecordsInvalid(commit, "the first commit of the branch must have no parent")
                 if index > 0 and len(parents) != 1:
@@ -266,6 +278,9 @@ class RecordsBranch:
                 if parents and parents[0] in times and times[commit] <= times[parents[0]]:
                     raise RecordsInvalid(commit, f"its committer time {times[commit]} is not later than that of its parent "
                                                  f"({times[parents[0]]}); the times of the records branch must only increase")
+                if times[commit] > now + FUTURE_TOLERANCE:
+                    raise RecordsInvalid(commit, f"its committer time {times[commit]} lies in the future, more than "
+                                                 f"{FUTURE_TOLERANCE} seconds after the time of this check ({now})")
                 record = self._check_commit(commit, first=index == 0, trust=trust, signers_file=signers_file)
                 if record is None:
                     continue
@@ -457,7 +472,11 @@ class RecordsBranch:
                 after_parent = int(self._out("log", "-1", "--format=%ct", parent)) + 1
             except (_GitError, ValueError) as exc:
                 raise WriteRefused(f"the time of the head of the branch cannot be read: {exc}") from None
-            moment = max(int(time.time()), after_parent)
+            # Never date a record forward: wait until one second after the parent is close to the present.
+            # The parent was just checked, so it lies at most FUTURE_TOLERANCE ahead and the wait is bounded.
+            while after_parent - self._clock() > WRITE_AHEAD:
+                self._sleep(after_parent - self._clock() - WRITE_AHEAD)
+            moment = max(int(self._clock()), after_parent)
             identity["GIT_AUTHOR_DATE"] = identity["GIT_COMMITTER_DATE"] = f"{moment} +0000"
             signed = self._git("-c", "gpg.format=ssh", "-c", f"user.signingkey={key}",
                                "commit-tree", "-S", "-p", parent, "-m", message, tree,

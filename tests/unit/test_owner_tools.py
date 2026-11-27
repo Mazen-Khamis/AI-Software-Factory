@@ -117,9 +117,16 @@ def test_name_of_the_repository_is_read_from_the_address_of_its_remote():
 def test_owner_command_has_status_and_runs_and_nothing_that_approves_rejects_decides_or_merges(monkeypatch):
     monkeypatch.delenv("FACTORY_INTEGRATION_REPO", raising=False)
     monkeypatch.delenv("FACTORY_RECORDING_KEY", raising=False)
+    monkeypatch.setenv("FACTORY_REPO", "factory")
     parser = owner.build_parser()
     commands = next(a for a in parser._actions if a.dest == "command").choices
-    assert set(commands) == {"status", "runs"}
+    assert set(commands) == {"status", "runs", "shipped"}
+    assert vars(parser.parse_args(["shipped", "--before", "a" * 40, "--factory", "b" * 40])) == {
+        "command": "shipped", "repo_dir": ".", "repo": None, "before": "a" * 40, "factory": "b" * 40, "factory_repo": "factory"}
+    for bad in (["shipped"], ["shipped", "--before", "a" * 40], ["shipped", "--before", "main", "--factory", "b" * 40],
+                ["shipped", "--before", "a" * 40, "--factory", "b" * 7]):          # both commits, each named in full
+        with pytest.raises(SystemExit):
+            parser.parse_args(bad)
     assert vars(parser.parse_args(["status"])) == {"command": "status", "repo_dir": ".", "repo": None, "full": False}
     assert vars(parser.parse_args(["runs", "4", "--key", "rec"])) == {"command": "runs", "repo_dir": ".", "repo": None, "count": 4,
                                                                     "key": "rec", "task": "TASK-0001", "wait": 30}
@@ -252,6 +259,129 @@ def test_runs_start_one_after_the_other_and_stop_at_the_first_that_does_not_end_
         owner.runs(args, run_one, printed.append)
     assert owner.runs(SimpleNamespace(repo_dir="clone", repo=REPO, key="rec", task="T", wait=0, count=1),
                       lambda *a: None, printed.append) == 1                   # a start that is refused
+
+
+# ------------------------------------------------------------------ shipped
+
+class Replacement:
+    """A project whose shipped files the owner replaces by hand, a factory repository, and a fake of GitHub.
+
+    The project holds the shipped files of an older version. `factory` is a
+    second repository with a commit that holds a newer gate script under
+    src/factory/project_files, as the factory repository does. Every key is a
+    throwaway key.
+    """
+
+    GATE = ".factory/gate/approval_gate.py"
+
+    def __init__(self, tmp_path):
+        from factory.project_setup import shipped_files
+        from helpers.fake_github import FakeGitHub
+        from helpers.records_project import Project, public
+        self.project = Project(tmp_path)
+        self.old = shipped_files()
+        self.project.commit("main", self.old, key=self.project.human)
+        self.before = self.project.head("main")
+        self.new = dict(self.old, **{self.GATE: self.old[self.GATE] + b"# a newer version\n"})
+        (tmp_path / "other").mkdir()
+        self.factory = Project(tmp_path / "other", name="factory")
+        self.factory_commit = self.factory.commit("main", {f"src/factory/project_files/{path}": content
+                                                           for path, content in self.new.items()})
+        self.github = FakeGitHub()
+        self.github.set_up(public(self.project.human))
+        self.github.remote = self.project.repo                   # GitHub reports the head the clone has
+
+    def check(self, before=None):
+        printed = []
+        args = SimpleNamespace(repo_dir=str(self.project.repo), repo=REPO, before=before or self.before,
+                               factory=self.factory_commit, factory_repo=str(self.factory.repo))
+        code = owner.shipped(args, github=self.github, out=printed.append)
+        return code, [line for line in printed if line.startswith(("ok", "FAILED"))], printed
+
+
+@pytest.fixture
+def replacement(tmp_path):
+    return Replacement(tmp_path)
+
+
+def check_names(checks, word):
+    return [line.split(":")[0].removeprefix(word).strip() for line in checks if line.startswith(word)]
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_gc19_replacement_of_shipped_files_by_one_signed_commit_passes_every_check(replacement):
+    r = replacement
+    r.project.commit("main", {r.GATE: r.new[r.GATE]}, key=r.project.human)
+    code, checks, printed = r.check()
+    assert code == 0 and len(checks) == 5, printed
+    assert check_names(checks, "ok") == [
+        "the default branch is exactly one commit ahead of the head before",
+        "that commit is signed with a human key on the list of signers",
+        "that commit changes only shipped files",
+        "every shipped file equals the version of the named commit of the factory",
+        "the protection rule of the default branch is complete"]
+    assert printed[0] == f"head before: {r.before}" and printed[1] == f"commit of the factory: {r.factory_commit}"
+    assert printed[-1].startswith("all checks hold")
+    assert set(r.github.calls) <= {"repository", "branch", "branch_protection"}          # reading calls only
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_gc19_commit_that_also_changes_a_file_that_is_not_shipped_fails(replacement):
+    r = replacement
+    r.project.commit("main", {r.GATE: r.new[r.GATE], "src/extra.py": b"print('not shipped')\n"}, key=r.project.human)
+    code, checks, printed = r.check()
+    assert code == 1 and check_names(checks, "FAILED") == ["that commit changes only shipped files"], printed
+    assert "it also changes src/extra.py" in "\n".join(checks)
+    assert printed[-1].startswith("1 of 5 checks failed")
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_gc19_rule_left_without_do_not_allow_bypassing_fails(replacement):
+    r = replacement
+    r.project.commit("main", {r.GATE: r.new[r.GATE]}, key=r.project.human)
+    r.github.protect(enforce_admins={"enabled": False})
+    code, checks, printed = r.check()
+    assert code == 1 and check_names(checks, "FAILED") == ["the protection rule of the default branch is complete"], printed
+    assert '"Do not allow bypassing the above settings" is off' in checks[-1]
+    r.github.protection = None                                           # the rule was deleted instead of changed
+    code, checks, _ = r.check()
+    assert code == 1 and "has no protection rule" in checks[-1]
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_gc19_every_other_way_the_exception_can_go_wrong_fails_its_own_check(replacement):
+    r = replacement
+    project, gate = r.project, {r.GATE: r.new[r.GATE]}
+    one_ahead = "the default branch is exactly one commit ahead of the head before"
+    signed = "that commit is signed with a human key on the list of signers"
+    equal = "every shipped file equals the version of the named commit of the factory"
+
+    def tried(*commits):
+        for files, key in commits:
+            project.commit("main", files, key=key)
+        code, checks, printed = r.check()
+        project.git("update-ref", "refs/heads/main", r.before)
+        assert code == 1, printed
+        return check_names(checks, "FAILED"), "\n".join(checks)
+
+    names, _ = tried()                                                     # nothing was committed
+    assert names[0] == one_ahead
+    names, _ = tried((gate, project.human), ({"README.md": b"more\n"}, project.human))   # two commits
+    assert one_ahead in names
+    for key in (None, project.factory, project.stranger):                  # unsigned, the recording key, an unknown key
+        names, text = tried((gate, key))
+        assert names == [signed], text
+    names, text = tried(({r.GATE: r.old[r.GATE] + b"# another edit\n"}, project.human))   # not the version of the factory
+    assert names == [equal] and f"{r.GATE} differs" in text
+    names, text = tried(({r.GATE: None}, project.human))
+    assert names == [equal] and f"{r.GATE} is missing" in text
+
+    project.commit("main", gate, key=project.human)
+    code, checks, _ = r.check(before="0" * 40)                             # a head before that the clone does not hold
+    assert code == 1 and len(check_names(checks, "FAILED")) == 4 and "does not hold the head before" in checks[0]
+    r.factory_commit = "f" * 40                                            # a commit the factory repository does not hold
+    code, checks, _ = r.check()
+    assert code == 1 and check_names(checks, "FAILED") == ["that commit changes only shipped files", equal]
 
 
 # ------------------------------------------------------------ factory-env.bat

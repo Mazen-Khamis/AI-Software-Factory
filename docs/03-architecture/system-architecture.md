@@ -15,6 +15,7 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0005](adr/ADR-0005-approvals-and-merge.md) | D4, D4a, the place of the human zone and the two signing identities |
 | [ADR-0006](adr/ADR-0006-records-branch.md) | D5 |
 | [ADR-0007](adr/ADR-0007-coding-agents-and-access.md) | D8: Claude Code and Codex with the owner's subscriptions (proposed) |
+| [ADR-0008](adr/ADR-0008-key-retirement-and-shipped-files.md) | How a key leaves the list of signers, the committer times of the records branch, and how the shipped files of a project are replaced in stage A; changes ADR-0006, point 3, and adds to ADR-0005, point 7 (accepted) |
 
 The other decisions are listed in section 7.
 
