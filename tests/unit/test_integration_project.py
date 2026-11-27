@@ -67,29 +67,13 @@ def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf():
     assert "src/factory/project_files/** text eol=lf" in attributes
 
 
-# ---------------------------------------------------- the scripts of the guide
+# ------------------------------------------------- the scripts of the owner
 
-GUIDE = ROOT / "docs" / "04-engineering-process" / "integration-setup.md"
-
-
-def guide_scripts():
-    """The Python blocks of the guide, by the file name in their first line."""
-    text = GUIDE.read_text(encoding="utf-8").replace("\r\n", "\n")
-    blocks = re.findall(r"```python\n(.*?)\n```", text, flags=re.S)
-    return {block.split()[1]: block for block in blocks}
-
-
-@pytest.mark.support
-def test_scripts_of_the_guide_are_valid_python():
-    scripts = guide_scripts()
-    assert sorted(scripts) == ["approve.py", "approve_change.py", "decide.py", "forge_evidence.py", "merge.py",
-                               "reject_change.py", "run_task.py"]
-    for name, code in scripts.items():
-        compile(code, name, "exec")
+OWNER = ROOT / "tools" / "owner"
 
 
 @pytest.mark.req("FR-066")
-def test_decide_script_of_the_guide_writes_a_decision_signed_with_the_key_it_is_given(tmp_path):
+def test_decide_script_of_the_owner_writes_a_decision_signed_with_the_key_it_is_given(tmp_path):
     """Run as the owner runs it, with a throwaway human key, in a project that has one open blocker."""
     from helpers.packages import add_remote, remote_refs
     from helpers.records_project import PATHS, Project
@@ -99,8 +83,7 @@ def test_decide_script_of_the_guide_writes_a_decision_signed_with_the_key_it_is_
     project.add("blocker.yaml")
     project.git("push", "--quiet", "origin", "refs/heads/factory-records:refs/heads/factory-records")
     blocker = "BLK-20261124T204000Z-4a5b6c"
-    script = tmp_path / "decide.py"
-    script.write_text(guide_scripts()["decide.py"], encoding="utf-8")
+    script = OWNER / "decide.py"
 
     def decide(*args):
         return subprocess.run([sys.executable, str(script), *map(str, args)], cwd=project.repo, capture_output=True,
