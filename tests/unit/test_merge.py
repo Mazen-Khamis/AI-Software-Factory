@@ -194,7 +194,14 @@ def test_no_merge_when_the_protection_rule_of_the_default_branch_is_missing_or_i
         change.github.protection = None
     else:
         change.github.protect(**rule)
-    not_merged(change, change.merge.merge(change.run_id, change.project.factory), word)
+    step = change.merge.merge(change.run_id, change.project.factory)
+    not_merged(change, step, word)
+    (blocker,) = change.project.of_kind("blocker")                     # github-and-ci.md, section 8.3: refused with a blocker
+    assert step.action == "blocker written: rule_missing" and step.written == (blocker.id,)
+    assert blocker.data["reason"]["code"] == "rule_missing" and word in blocker.data["reason"]["text"]
+    assert blocker.data["affects"] == {"task": TASK, "run": change.run_id}
+    again = change.merge.merge(change.run_id, change.project.factory)   # asked again: the same blocker, no second one
+    assert again.written == (blocker.id,) and len(change.project.of_kind("blocker")) == 1
 
 
 @pytest.mark.req("FR-033")
@@ -352,3 +359,20 @@ def test_core_and_gate_script_decide_the_same_on_the_same_inputs(change):
     change.github.runs[0]["run_attempt"] = 1
     assert gate_says().passed is True
     assert core_says().merged is True
+
+
+# ------------------------------------------- the local default branch, GC-17
+
+@pytest.mark.req("FR-032")
+def test_gc17_no_merge_while_the_local_default_branch_is_not_the_one_of_github(change):
+    """The core reads the list of signers and the shipped files locally; they must be those of the remote."""
+    change.approve()
+    change.gate_passes()
+    records = change.project.head()
+    change.project.commit("main", {"README.md": b"changed locally, not pushed\n"})
+    step = change.merge.merge(change.run_id, change.project.factory)
+    not_merged(change, step, "bring them together first")
+    assert step.action == "nothing merged: the local default branch is not the one of GitHub"
+    assert step.written == () and change.project.head() == records           # no blocker: nothing is wrong with the project
+    change.project.git("update-ref", "refs/heads/main", change.base)
+    assert change.merge.merge(change.run_id, change.project.factory).merged is True
