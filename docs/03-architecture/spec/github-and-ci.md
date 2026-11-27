@@ -1,8 +1,10 @@
 # Specification: GitHub and CI
 
-Status: Draft 5, 27 Nov 2026, proposed by the coding agent with work package 10 and not yet reviewed by the owner. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+Status: Draft 6, 27 Nov 2026, reviewed by the owner. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md) and [ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
 
-Changes from Draft 4: a key is retired with `valid-before` instead of being removed, and the committer times of the records branch must increase (6.2, 8.4); the local default branch must be the one of the remote before work and before a merge (8.5); what the check of 8.3 does while the event policy cannot be read through the API is stated; GC-16 and GC-17 added. The first point adds a check to those of ADR-0006, point 2, and touches ADR-0005, point 7; both are accepted decision records and are not changed here (see "Open").
+Changes from Draft 5: the owner decided the three open points of Draft 5 with ADR-0008, which sections 6.2 and 8.4 now name; a committer time of the records branch must not lie more than 10 minutes after the time of the check, and the core waits instead of dating a record forward (6.2, 8.4); new section 8.6 on replacing shipped files in stage A; the checks of the records branch are point 3 of ADR-0006, not point 2; GC-18 and GC-19 added.
+
+Changes from Draft 4: a key is retired with `valid-before` instead of being removed, and the committer times of the records branch must increase (6.2, 8.4); the local default branch must be the one of the remote before work and before a merge (8.5); what the check of 8.3 does while the event policy cannot be read through the API is stated; GC-16 and GC-17 added. The first point adds a check to those of ADR-0006, point 3, and touches ADR-0005, point 7; both are accepted decision records and are not changed here (see "Open").
 
 Changes from Draft 3: for `pull_request_target`, only `GITHUB_SHA` inside the run is the default branch; the API reports the head of the pull request as `head_sha`, as the first run in the integration repository showed (4.2, 6.1). Matching by run name is unchanged.
 
@@ -137,14 +139,14 @@ Started by `pull_request_target` (types `opened`, `synchronize`, `reopened`, `la
 
 1. Install `gh` in the pinned version of section 10 from its release, with a fixed SHA-256 checksum, instead of relying on the version of the runner image.
 2. Check out the default branch into `trusted/` and `factory-records` into `records/`, both with `actions/checkout`, the job token and `persist-credentials: false`. This works for public and private projects alike (closes the open point of ADR-0005).
-3. Check the records branch: one parent per commit, only added files, rename detection off (ADR-0006), and a committer time later than that of the parent (8.4).
+3. Check the records branch: one parent per commit, only added files, rename detection off (ADR-0006, point 3), and a committer time later than that of the parent and not more than 10 minutes after the time of the check (ADR-0008, point 2; 8.4).
 4. For each file under `approvals/changes/<head>/`: the commit that added it is signed with a key of role `role-human` on the list `trusted/.factory/allowed_signers`.
 5. For such an approval, apply the rule for a merge ([record-formats.md](record-formats.md), section 6): the evidence it names was added in a commit signed with a key of role `role-factory`, has `result: passed`, its `implementation_commit` is the head, its `test_state` is the one approved before the start, reached through its work order.
 6. Verify the stored `result.json` online with the command of 6.1, step 3, and check that it states the same commit, test state and result, and that its `definition_commit` is the current head of the default branch.
 7. Apply the rule on attempts of 6.1, step 2, to the runs of `verify-trusted` for this pull request and head, found as in 6.1, step 1.
 8. Pass only if one approval satisfies 4 to 7.
 
-**One rule, one implementation.** The checks of steps 3 to 7 are the module `factory.merge_rule` of the factory. The core uses it before a merge (section 9); `approval-gate` runs a copy of it, `.factory/gate/approval_gate.py` on the default branch, which uses the standard library and PyYAML, installed with a pinned version and `--require-hashes`. The core checks that the copy equals the version it ships (8.3), so both decide the same way. The copy is protected content: it changes only with a change to the default branch that is itself verified and approved.
+**One rule, one implementation.** The checks of steps 3 to 7 are the module `factory.merge_rule` of the factory. The core uses it before a merge (section 9); `approval-gate` runs a copy of it, `.factory/gate/approval_gate.py` on the default branch, which uses the standard library and PyYAML, installed with a pinned version and `--require-hashes`. The core checks that the copy equals the version it ships (8.3), so both decide the same way. The copy is protected content: it changes only with a change to the default branch that is itself verified and approved; in stage A, by the recorded exception of 8.6 (ADR-0008, point 5).
 
 After an approval, the core starts the gate again by adding the label `factory-recheck` to the pull request (ADR-0005).
 
@@ -158,6 +160,8 @@ A branch protection rule, for everyone including administrators, without bypass:
 - required status checks `verify-trusted` and `approval-gate`, expected from the app GitHub Actions;
 - branch must be up to date before a merge;
 - no force push, no deletion.
+
+The only exception is the replacement of shipped files in stage A, by the owner, for minutes (8.6).
 
 ### 7.2 Records branch
 
@@ -225,7 +229,7 @@ A blocker `rule_missing` names every check that failed. Before a start it affect
 
 ### 8.4 Retiring a key
 
-`allowed_signers` is read from the head of the default branch, and every commit of the records branch is verified against it on every read. A key that is taken off the list would therefore make every record it ever signed invalid, and with them the whole branch. A key is never removed. Its line gets a limit:
+`allowed_signers` is read from the head of the default branch, and every commit of the records branch is verified against it on every read. A key that is taken off the list would therefore make every record it ever signed invalid, and with them the whole branch. A key is never removed ([ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md), point 1). Its line gets a limit:
 
 ```
 factory@role-factory valid-before="20261127120000Z" ssh-ed25519 AAAA…
@@ -233,15 +237,40 @@ factory@role-factory valid-before="20261127120000Z" ssh-ed25519 AAAA…
 
 - Git verifies a signature at the committer time of its commit. Records the key signed up to that time stay valid; nothing it signs later counts.
 - The time is whole and in UTC, 14 digits and `Z`. Without the `Z`, `ssh-keygen` reads local time and two readers would judge differently; such a line makes the list invalid. `valid-after` is allowed in the same form. Git is run with the time zone UTC, because it hands the committer time to `ssh-keygen` in local time.
-- The committer time is written by whoever makes the commit, so a commit could be dated back to a time at which the key still counted. Therefore **the committer time of every commit of the records branch must be later than that of its parent**. A commit added today cannot carry a time before the head it is added to. The core writes every record with a time at least one second after its parent. The check is part of the checks of ADR-0006, in the core and in `approval-gate`.
-- The owner sets `valid-before` to the committer time of the last record the key signed that he accepts. From that moment no commit signed with the key can be added: it would need a time later than the head and not later than the limit.
-- The change to `allowed_signers` is a change to the default branch like any other (ADR-0005, point 7). It changes the frame state, so the next start needs a new approval of the states.
+- The committer time is written by whoever makes the commit, so a commit could be dated back to a time at which the key still counted. Therefore **the committer time of every commit of the records branch must be later than that of its parent**. A commit added today cannot carry a time before the head it is added to. The core writes every record with a time at least one second after its parent.
+- **A committer time must not lie more than 10 minutes (600 seconds) after the UTC time of the check.** Without this bound, one commit dated far ahead would force every later record to be dated even further ahead, and times would mean nothing. The bound is checked for every commit of the history on every read. When the core writes a record and one second after the parent would lie more than one minute after the present, it waits until it does not, instead of dating the record forward. The bound depends on the clock of the machine or runner that checks.
+- Both checks of the committer time are checks of the records branch in addition to those of ADR-0006, point 3 (ADR-0008, point 2), made in the core and in `approval-gate`.
+- The owner sets `valid-before` to the committer time of the last record the key signed that he accepts (ADR-0008, point 4). From that moment no commit signed with the key can be added: it would need a time later than the head and not later than the limit.
+- The change to `allowed_signers` is a change to the default branch like any other (ADR-0005, point 7, as ADR-0008 adds to it). It changes the frame state, so the next start needs a new approval of the states.
 
 A stolen human key is retired in the same way. An approval it signed before the limit stays valid; whether the owner still stands by it is his decision, made with a rejection of the change.
 
 ### 8.5 The local default branch
 
 The core reads the artifacts of a project and the list of signers from the local default branch. Before a start and before a merge it checks that this branch is at the same commit as the default branch of the remote. If it is not, it does nothing and says so; it writes no blocker, because nothing is wrong with the project: the owner brings the two together and asks again.
+
+### 8.6 Replacing shipped files (stage A)
+
+The shipped files of a project are the workflows `verify-trusted.yml` and `approval-gate.yml`, `.factory/verify/make_result.py` and the gate script `.factory/gate/approval_gate.py`. The core refuses work and merges while one of them differs from the version it ships (8.3). The rule of 7.1 lets nothing onto the default branch except through a pull request with a passed `verify-trusted`, and `verify-trusted` passes only for a task branch written by the factory. A newer version of the factory therefore cannot bring its shipped files into a project by itself. In stage A they are replaced by a recorded exception ([ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md), point 5). The owner alone, on his own machine:
+
+1. **Name the two commits.** Take the files from a merged commit of the factory repository and name that commit. Note the head of the default branch of the project before the exception.
+2. **Lift one setting.** On GitHub: **Settings → Branches**, under **Branch protection rules** choose **Edit** for the rule of `main`, untick **Do not allow bypassing the above settings**, **Save changes**. Nothing else of the rule is changed.
+3. **One signed commit.** Commit exactly the changed shipped files on the default branch, signed with the human key, with a message that names the commit of the factory and the head before, and push.
+4. **Set it again, at once.** The same page: tick **Do not allow bypassing the above settings**, **Save changes**.
+5. **Check with the core**, naming the head before and the commit of the factory (`owner.py shipped --before <commit> --factory <commit>`):
+   - the default branch is exactly one commit ahead of the head before;
+   - that commit is signed with a human key on the list of signers, as the list was at the head before;
+   - it changes only shipped files;
+   - every shipped file equals the version of the named commit of the factory;
+   - the protection rule of 7.1 is complete again.
+
+   The command only reads, prints one line per check and ends with 0 only if all five hold. Any other result is a failure.
+
+The signed commit on the default branch and the output of step 5 are the record of the exception; the owner keeps the output with the verification record of the work. The commit changes the frame state, so the next start needs a new approval of the states, and a pull request that was open before it is no longer up to date.
+
+What refuses work if the exception went wrong: the check of 8.3 refuses a start and a merge while a shipped file is not the version the core ships or the protection rule is incomplete. That the default branch gained exactly one commit, signed by a human key, that changed nothing else, is shown by step 5 alone; the check of 8.3 does not know the head before. While the setting is lifted, the owner's account could push anything to the default branch; step 5 shows afterwards what was added, it does not prevent it (ADR-0008, remaining risks).
+
+In a later stage the replacement becomes a task of the factory of its own, verified and approved like any other change, and this exception ends (ADR-0008, point 6).
 
 ## 9. Merge and a changed target branch (FR-032)
 
@@ -295,6 +324,8 @@ The repository of the factory itself has the workflow of [development-workflow.m
 | GC-15 | Integration: the core reads the event policy of the project through the API, or reports that it cannot | ADR-0003 |
 | GC-16 | A record signed with a retired key after its limit, or dated back before it, is refused; the records it signed before stay valid | SR-024, ADR-0006 |
 | GC-17 | A start and a merge are refused while the local default branch is not the one of the remote | FR-032 |
+| GC-18 | A record whose committer time lies more than 10 minutes after the time of the check is refused, by the core and by the rule; the core waits instead of dating a record forward | SR-024, ADR-0008 |
+| GC-19 | After shipped files were replaced by hand, the check of 8.6 passes only for exactly one commit on top of the head before, signed with a human key, that changes only shipped files to the version of the named commit of the factory, with the protection rule complete | SR-023, FR-033, ADR-0008 |
 
 ## 13. Changes this specification needs elsewhere
 
@@ -303,9 +334,6 @@ The repository of the factory itself has the workflow of [development-workflow.m
 
 ## Open
 
-- Draft 5 adds "committer time later than that of the parent" to the checks of the records branch. ADR-0006, point 2, lists those checks and is accepted; the owner decides whether the decision record is amended or a new one is written. Until then the check is built and this specification is ahead of the decision record.
-- ADR-0005, point 7, says how the list of signers changes, not how a key leaves it. Section 8.4 fills that; the same decision of the owner is needed.
-- How the shipped files on a protected default branch are replaced by a newer version of the factory. `verify-trusted` passes only for a task branch of the factory, so a change made by the owner by hand cannot pass the required checks; in the integration repository the gate script was replaced before the protection rule existed.
 - Test 1.24 on or after 2 Dec 2026: do `verify-trusted` and `approval-gate` still run with the event policy? Not tested: the restriction of the actor, and whether one policy holds different events per workflow.
 - Whether the permission `attestations: read` is enough for `gh attestation verify` in `approval-gate`, or the job needs no token at all for a public repository.
 - Whether the repository-level endpoint for Actions policies works for a personal account (GC-15).

@@ -230,7 +230,7 @@ def protection_problems(github, default: str) -> list[str]:
     if status.get("strict") is not True:
         problems.append(f"the protection rule of {default} does not require the branch to be up to date")
     if (rule.get("enforce_admins") or {}).get("enabled") is not True:
-        problems.append(f"the protection rule of {default} does not hold for administrators")
+        problems.append(f"the protection rule of {default} does not hold for administrators (\"Do not allow bypassing the above settings\" is off)")
     if "required_pull_request_reviews" not in rule:
         problems.append(f"the protection rule of {default} does not require a pull request")
     for field, meaning in (("allow_force_pushes", "allows a force push"), ("allow_deletions", "allows the deletion of the branch")):
@@ -383,3 +383,97 @@ def write_rule_missing(records: RecordsBranch, recording_key: Path | str, task: 
         file.write_bytes(yaml.safe_dump(blocker, sort_keys=False, allow_unicode=True).encode("utf-8"))
         records.write_record(file, f"blockers/{blocker['id']}.yaml", recording_key)
     return blocker["id"]
+
+
+# ------------------------------------------- replacing shipped files (8.6)
+
+def replacement_checks(repo_dir: Path | str, github, before: str, factory_repo: Path | str,
+                       factory_commit: str) -> list[tuple[str, bool, str]]:
+    """The check after the owner replaced shipped files by the exception of ADR-0008, point 5, step 5.
+
+    `before` is the head of the default branch before the exception;
+    `factory_commit` is the commit of the factory repository `factory_repo`
+    the files were taken from. Returns one (check, holds, detail) per check,
+    always all five, in the order of the decision record. Reads only: the
+    local clone of the project, which must hold the head GitHub reports, the
+    factory repository, and GitHub with reading calls.
+    """
+    shipped_prefix = "src/factory/project_files/"
+    names = ("the default branch is exactly one commit ahead of the head before",
+             "that commit is signed with a human key on the list of signers",
+             "that commit changes only shipped files",
+             "every shipped file equals the version of the named commit of the factory",
+             "the protection rule of the default branch is complete")
+    results: list[tuple[str, bool, str]] = []
+
+    def protection() -> tuple[str, bool, str]:
+        # the rule is complete again, with "Do not allow bypassing the above settings"
+        problems = protection_problems(github, default)
+        return names[4], not problems, "; ".join(problems)
+
+    try:
+        default = github.repository()["default_branch"]
+        head = github.branch(default)["sha"]
+    except (GitHubError, KeyError, TypeError) as exc:
+        return [(name, False, f"not checked: the head of the default branch could not be read from GitHub: {exc}") for name in names]
+    for commit, what in ((head, f"the head {head} of {default} on GitHub; fetch first"), (before, f"the head before, {before}")):
+        if _git(repo_dir, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
+            return [(name, False, f"not checked: the local repository does not hold {what}") for name in names[:4]] + [protection()]
+    before = _git(repo_dir, "rev-parse", f"{before}^{{commit}}").stdout.decode().strip()
+
+    # 1. exactly one commit, directly on top of the head before
+    parents = _git(repo_dir, "rev-list", "--parents", "-1", head).stdout.decode().split()[1:]
+    ahead = _git(repo_dir, "rev-list", "--count", f"{before}..{head}").stdout.decode().strip()
+    behind = _git(repo_dir, "rev-list", "--count", f"{head}..{before}").stdout.decode().strip()
+    one = parents == [before]
+    results.append((names[0], one, "" if one else
+                    f"{default} is at {head}: {ahead} commits ahead of {before} and {behind} behind, with the parents {parents or 'none'}"))
+
+    # 2. signed with a human key of the list as it was before the exception
+    signers_bytes = _show(repo_dir, before, SIGNERS_PATH)
+    signer, detail = None, f"{SIGNERS_PATH} cannot be read at {before}"
+    if signers_bytes is not None:
+        try:
+            parse_signers(signers_bytes)
+            with tempfile.TemporaryDirectory(prefix="factory-shipped-") as tmp:
+                signers_file = Path(tmp) / "allowed_signers"
+                signers_file.write_bytes(signers_bytes)
+                verified = _git(repo_dir, "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={signers_file}",
+                                "-c", "gpg.minTrustLevel=fully", "verify-commit", head)
+            output = (verified.stderr + b"\n" + verified.stdout).decode("utf-8", errors="replace")
+            if verified.returncode == 0:
+                signer = next((line.split(_GOOD, 1)[1].split()[0] for line in output.splitlines() if _GOOD in line), None)
+            detail = f"the commit {head} carries no good signature of a key on the list" if signer is None else \
+                f"the commit {head} is signed by {signer}, which is not a human key"
+        except ValueError as exc:
+            detail = f"the list of signers at {before} cannot be read: {exc}"
+    human = signer is not None and signer.endswith("@role-human")
+    results.append((names[1], human, f"signed by {signer}" if human else detail))
+
+    # 3. and 4. need the shipped files of the named commit of the factory
+    listed = _git(factory_repo, "ls-tree", "-r", f"{factory_commit}^{{commit}}", "--", shipped_prefix.rstrip("/"))
+    shipped: dict[str, str] = {}
+    for line in listed.stdout.decode("utf-8", errors="replace").splitlines():
+        meta, _, path = line.partition("\t")
+        if path.startswith(shipped_prefix) and "__pycache__" not in path:
+            shipped[path[len(shipped_prefix):]] = meta.split()[2]
+    if listed.returncode != 0 or not shipped:
+        why = f"the factory repository {factory_repo} holds no shipped files at the commit {factory_commit}"
+        results += [(names[2], False, f"not checked: {why}"), (names[3], False, f"not checked: {why}")]
+    else:
+        changed = _git(repo_dir, "diff", "--no-renames", "--name-only", before, head).stdout.decode("utf-8", errors="replace").splitlines()
+        other = sorted(path for path in changed if path not in shipped)
+        only = one and not other
+        results.append((names[2], only, f"{len(changed)} files changed" if only else
+                        (f"it also changes {', '.join(other)}" if other else "not one commit on top of the head before")))
+        differ = []
+        for path, blob in sorted(shipped.items()):
+            there = _git(repo_dir, "rev-parse", "--verify", "--quiet", f"{head}:{path}")
+            if there.returncode != 0:
+                differ.append(f"{path} is missing")
+            elif there.stdout.decode().strip() != blob:
+                differ.append(f"{path} differs")
+        results.append((names[3], not differ, f"{len(shipped)} files" if not differ else "; ".join(differ)))
+
+    results.append(protection())
+    return results

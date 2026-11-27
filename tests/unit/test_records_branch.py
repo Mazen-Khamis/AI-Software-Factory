@@ -670,3 +670,104 @@ def test_only_whole_times_in_utc_are_allowed_as_limits_of_a_key(project, option,
         else:
             with pytest.raises(ValueError, match="is not allowed"):
                 parse(text)
+
+
+# ------------------------------------------------ times in the future (ADR-0008, point 2)
+
+@pytest.mark.req("SR-024")
+def test_gc18_commit_dated_far_in_the_future_is_refused_by_core_and_rule_alike(project):
+    import time
+    from factory import merge_rule, records_branch
+    assert merge_rule.FUTURE_TOLERANCE == records_branch.FUTURE_TOLERANCE == 600
+    project.add("workorder.yaml")
+    before = project.head()
+    run = {PATHS["run.yaml"]: fixture("run.yaml")}
+
+    for ahead in (700, 86400, 10 * 365 * 86400):                                                   # correctly signed, but not yet
+        project.commit("factory-records", run, key=project.factory, when=int(time.time()) + ahead)
+        both_refuse(project, "lies in the future")
+        with pytest.raises(RecordsInvalid):                                                        # and nothing is added to it
+            project.records.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], project.factory)
+        project.git("update-ref", "refs/heads/factory-records", before)
+    assert len(both_read(project)) == 1
+    project.commit("factory-records", run, key=project.factory, when=int(time.time()) + 300)       # within the tolerance
+    assert len(both_read(project)) == 2
+
+
+@pytest.mark.req("SR-024")
+def test_gc18_the_time_of_the_check_decides_not_the_time_of_the_commit(project):
+    """The same history is refused while its last time is ahead of the reader, and read once the reader has reached it."""
+    from factory import merge_rule
+    last = project.add("workorder.yaml")
+    stamp = commit_time(project, last)
+    signers = project.tmp / "signers-now"
+    signers.write_bytes(project.git("show", "main:.factory/allowed_signers").encode() + b"\n")
+
+    def rule(now):
+        return merge_rule.read_records(project.repo, "refs/heads/factory-records", signers, ("owner@role-human",), now=now)
+
+    def core(now, name):
+        return RecordsBranch(project.repo, head_file=project.tmp / name / "records-head", clock=lambda: now)
+
+    assert len(rule(stamp - 600)) == 1                                       # exactly the tolerance
+    assert len(core(stamp - 600, "on-time").read_records()) == 1
+    with pytest.raises(merge_rule.RuleError, match="lies in the future"):
+        rule(stamp - 601)
+    with pytest.raises(RecordsInvalid) as info:
+        core(stamp - 601, "early").read_records()
+    assert "lies in the future" in info.value.reason
+
+
+@pytest.mark.req("SR-024")
+def test_writer_waits_instead_of_dating_a_record_forward(project):
+    """The head lies five minutes ahead of the writer's clock: the next record must be later, so the writer waits."""
+    from factory import records_branch
+    last = project.add("workorder.yaml")
+    head_time = commit_time(project, last)
+
+    class Time:
+        def __init__(self, now):
+            self.now, self.waits = now, []
+
+        def clock(self):
+            return self.now
+
+        def sleep(self, seconds):
+            assert seconds > 0
+            self.waits.append(seconds)
+            self.now += seconds
+
+    time = Time(head_time - 300)
+    slow = RecordsBranch(project.repo, head_file=project.tmp / "slow-state" / "records-head", clock=time.clock, sleep=time.sleep)
+    written = slow.write_record(project.source("run.yaml"), PATHS["run.yaml"], project.factory)
+    assert commit_time(project, written) == head_time + 1                    # one second after its parent, no further
+    assert sum(time.waits) == 300 + 1 - records_branch.WRITE_AHEAD           # it waited until that is at most a minute ahead
+    assert commit_time(project, written) - time.now <= records_branch.WRITE_AHEAD
+
+    time.waits.clear()                                                       # a head within a minute: no wait
+    time.now = commit_time(project, written) - 30
+    second = slow.write_record(project.source("blocker.yaml"), PATHS["blocker.yaml"], project.factory)
+    assert time.waits == [] and commit_time(project, second) == commit_time(project, written) + 1
+    time.now += 3600                                                         # a head in the past: the present time
+    third = slow.write_record(project.source("decision.yaml"), PATHS["decision.yaml"], project.human)
+    assert time.waits == [] and commit_time(project, third) == int(time.now)
+
+
+@pytest.mark.req("SR-024", "DR-002")
+def test_gc16_after_a_key_is_retired_every_record_it_signed_before_still_verifies(project):
+    """Both keys are retired at the time of their last record; nothing of the history is lost, for core and rule."""
+    commits = [project.add(name) for name in ("workorder.yaml", "run.yaml", "blocker.yaml", "decision.yaml")]
+    earlier = both_read(project)
+    assert [signer for _, signer in earlier] == ["factory@role-factory"] * 3 + ["owner@role-human"]
+    new_factory, new_human = keygen(project.keys, "factory-2"), keygen(project.keys, "human-2")
+    limit = utc(commit_time(project, commits[-1]))
+    signers = (f'owner@role-human valid-before="{limit}" {public(project.human)}\n'
+               f'factory@role-factory valid-before="{limit}" {public(project.factory)}\n'
+               f"owner@role-human {public(new_human)}\n"
+               f"factory@role-factory {public(new_factory)}\n").encode()
+    project.commit("main", {".factory/allowed_signers": signers})
+    assert both_read(project) == earlier                                     # every record, with the signer it had
+    head = project.head()
+    with pytest.raises(WriteRefused):                                        # and the retired key adds nothing
+        project.records.write_record(project.source("approval-states.yaml"), PATHS["approval-states.yaml"], project.human)
+    assert project.head() == head
