@@ -87,8 +87,8 @@ Every access to a model provider that the factory uses, as the [model provider s
 
 | Identifier | Project repository | Provider | Made on | Paid usage beyond the subscription confirmed off (date) | Revoked on | Reason | Revocation tried (MP-07) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
-| | | | | | | | |
+| CRED-e1-1 | factory-e1-sandbox | anthropic | E1 | – | 28 Nov 2026 | end of experiment E1 (plan of stage A, decision 3) | not tried |
+| CRED-e1-2 | factory-e1-private | openai | E1 | – | 28 Nov 2026 | end of experiment E1; best available way, not verified | not tried |
 | | | | | | | | |
 
 Terms of use: the owner records here the date and the result of his check of Anthropic's terms for unattended use of a subscription token through the factory, before the release of stage A (model provider, section 9). Not recorded yet.

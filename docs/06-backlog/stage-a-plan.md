@@ -154,7 +154,7 @@ Packages 05 and 03 can run side by side after 02. Packages 08 to 11 need a publi
 | --- | --- | --- |
 | 1 | Integration repository | A new public repository `factory-stage-a-integration`, set up by hand by the owner before package 08 (section 3). `factory-e1-sandbox` stays as the record of E1. |
 | 2 | Test 1.24 | Repeated on 2 Dec 2026 in `factory-e1-sandbox`, where the policy of E1 exists: open one pull request and check that `verify-trusted` and `approval-gate` actually run. Package 08 does not rely on `pull_request_target` before that. |
-| 3 | Test credentials of E1 | Must be removed and revoked before package 11: the secret `CLAUDE_CODE_OAUTH_TOKEN` of `factory-e1-sandbox` and `CODEX_AUTH_JSON` of `factory-e1-private`, and the credentials behind them at the provider, because deleting a secret does not invalidate a copy of it. The owner confirms completion here. |
+| 3 | Test credentials of E1 | Must be removed and revoked before package 11: the secret `CLAUDE_CODE_OAUTH_TOKEN` of `factory-e1-sandbox` and `CODEX_AUTH_JSON` of `factory-e1-private`, and the credentials behind them at the provider, because deleting a secret does not invalidate a copy of it. The owner confirms completion here. Done by the owner on 28 Nov 2026: both secrets deleted; Claude authorization tokens revoked at claude.ai; ChatGPT "Log out all" and password changed, which is the best available way for the Codex login and is not verified. |
 | 4 | FR-143, FR-144, stages C and D | Decided at the move to stage B, from the results of the walking skeleton. |
 
 ## 6. Coverage of the active stage A requirements
