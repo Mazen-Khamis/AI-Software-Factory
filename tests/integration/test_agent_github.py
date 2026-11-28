@@ -73,7 +73,14 @@ class Live:
         self.name = url.removesuffix(".git").split("github.com")[-1].lstrip(":/")
         self.records = RecordsBranch(self.repo, head_file=tmp / "records-head").read_records()
         self.platform = GhPlatform(self.name)
-        self.adapter = get_adapter("claude-code", repo=self.name, working_directory=tmp)
+        # The work orders come from the records that were read above, so `collect` finds the one of a run;
+        # the working directory stays a temporary folder, so a lock file is never written into the clone.
+        self.adapter = get_adapter("claude-code", repo=self.name, working_directory=tmp, work_orders=self.work_order)
+
+    def work_order(self, run_id):
+        """The work order of a run on the local records branch, or None: what the adapter asks for."""
+        orders = [r.data for r in self.records if r.kind == "workorder" and r.data["run"] == run_id]
+        return orders[0] if orders else None
 
     def run(self, variable):
         """The run the owner named in a variable, with its work order. Skips if the variable is not set."""
