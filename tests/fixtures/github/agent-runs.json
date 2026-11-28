@@ -118,6 +118,46 @@
       "updated_at": "2026-11-28T00:00:00Z"
     }
   },
+  "after a re-run": {
+    "note": "Recorded on 28 Nov 2026 with GET requests, from a run of factory-agent.yml that ended with success in its first attempt and was re-run once (gh run rerun); the second attempt failed in its first step and uploaded nothing. Values are replaced as in the rest of this file. The first attempt had uploaded two artifacts; its log names them.",
+    "GET repos/{owner}/{repo}/actions/runs/{run}": {
+      "id": 1000000001,
+      "name": "agent RUN-20261128T121648Z-e24795",
+      "path": ".github/workflows/factory-agent.yml",
+      "display_title": "agent RUN-20261128T121648Z-e24795",
+      "run_number": 1,
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-11-28T12:16:56Z",
+      "updated_at": "2026-11-28T13:11:28Z",
+      "run_attempt": 2,
+      "run_started_at": "2026-11-28T13:11:21Z",
+      "previous_attempt_url": "https://api.github.com/repos/owner/trusscalc/actions/runs/1000000001/attempts/1"
+    },
+    "GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1": {
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-28T12:17:36Z",
+      "run_attempt": 1,
+      "previous_attempt_url": null
+    },
+    "GET repos/{owner}/{repo}/actions/runs/{run}/artifacts": {
+      "total_count": 0,
+      "artifacts": []
+    },
+    "GET repos/{owner}/{repo}/actions/artifacts/{artifact of the first attempt}": {
+      "error_of_gh": "gh: Not Found (HTTP 404)",
+      "answer": {
+        "message": "Not Found",
+        "documentation_url": "https://docs.github.com/rest/actions/artifacts#get-an-artifact",
+        "status": "404"
+      }
+    },
+    "GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1/artifacts": {
+      "error_of_gh": "gh: Not Found (HTTP 404)"
+    }
+  },
   "fields_left_out": {
     "run": [
       "node_id",

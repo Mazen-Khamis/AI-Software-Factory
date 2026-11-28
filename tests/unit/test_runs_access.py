@@ -204,6 +204,76 @@ def test_mp03_model_pattern_holds_for_the_real_agent_only():
     assert form_problem({**other, "adapter": "test", "model_requested": "not-used-by-the-test-adapter"}) is None
 
 
+# ------------------------------------------------- a re-run of the platform run
+
+def core_that_starts_after(factory, tmp_path):
+    """A second core for the same project and platform, whose adapter has read nothing yet."""
+    (tmp_path / "core-2").mkdir()
+    adapter = get_adapter("claude-code", clock=factory.clock, platform=factory.platform, working_directory=tmp_path / "core-2",
+                          sleep=lambda seconds: None)
+    return RunController(factory.project.repo, factory.project.records, adapter, factory.project.factory, factory.clock,
+                         scan=scanner(), credential=lambda: factory.github.variable(VARIABLE))
+
+
+@pytest.mark.req("IR-007", "IR-008", "FR-066")
+def test_ct17_rerun_before_the_core_collected_gives_a_blocker_status_unknown_and_no_run_record(tmp_path):
+    """Finding of 28 Nov 2026: a re-run makes the artifacts of the first attempt unreadable. The core then
+    records no outcome: not `completed`, and not `failed` either."""
+    factory = AgentFactory(tmp_path)
+    started = factory.start()
+    factory.clock.advance(2)                                              # the job ended with success
+    (run,) = factory.platform.platform_runs(started.run_id)
+    factory.platform.rerun(run.id)                                        # before the core looked
+    step = factory.controller.advance(started.run_id)
+    assert step.action == "blocker written: the status is unknown"
+    assert factory.project.of_kind("run") == []
+    (blocker,) = factory.project.of_kind("blocker")
+    assert step.written == (blocker.id,)
+    assert blocker.data["reason"] == {
+        "code": "status_unknown",
+        "text": "The status of the run could not be established: a re-run replaced the artifacts of the first attempt"}
+    assert blocker.data["affects"] == {"task": TASK, "run": started.run_id}
+    assert blocker.data["event"] == {"kind": "status_unknown", "ref": started.run_id}
+    assert remote_refs(factory.remote).keys() == {"refs/heads/main"}      # no task branch was pushed
+    # looking again writes nothing more, and nothing new is started for the task
+    assert factory.controller.advance(started.run_id).action == "nothing: the status is unknown and a blocker says so"
+    assert len(factory.project.of_kind("blocker")) == 1 and factory.project.of_kind("run") == []
+    again = factory.controller.start_task(TASK, factory.project.main)
+    assert isinstance(again, Refused) and any("open run" in reason for reason in again.reasons)
+    assert factory.platform.executions(started.run_id) == 1 and len(factory.platform.dispatches) == 1
+
+
+@pytest.mark.req("IR-008", "DR-026")
+def test_ct17_run_record_written_before_the_rerun_stays_and_nothing_is_written_after_it(tmp_path):
+    factory = AgentFactory(tmp_path)
+    started = factory.start()
+    factory.clock.advance(2)
+    assert factory.controller.advance(started.run_id).action.endswith("run record written: completed")
+    before = (factory.run_record(started.run_id), remote_refs(factory.remote), len(factory.project.read()))
+    (run,) = factory.platform.platform_runs(started.run_id)
+    factory.platform.rerun(run.id)
+    factory.clock.advance(5)
+    for controller in (factory.controller, core_that_starts_after(factory, tmp_path)):
+        assert controller.advance(started.run_id).action == "nothing: the run has its run record"
+    assert (factory.run_record(started.run_id), remote_refs(factory.remote), len(factory.project.read())) == before
+    assert factory.run_record(started.run_id)["outcome"] == "completed"
+    assert factory.project.of_kind("blocker") == []
+
+
+@pytest.mark.req("IR-007", "FR-066")
+def test_ct17_core_that_starts_after_the_rerun_writes_the_same_blocker(tmp_path):
+    factory = AgentFactory(tmp_path)
+    started = factory.start()
+    factory.clock.advance(2)
+    (run,) = factory.platform.platform_runs(started.run_id)
+    factory.platform.rerun(run.id)
+    step = core_that_starts_after(factory, tmp_path).advance(started.run_id)
+    (blocker,) = factory.project.of_kind("blocker")
+    assert step.written == (blocker.id,) and blocker.data["reason"]["code"] == "status_unknown"
+    assert blocker.data["reason"]["text"].endswith("a re-run replaced the artifacts of the first attempt")
+    assert factory.project.of_kind("run") == []
+
+
 # ---------------------------------------------- a job that refuses the access
 
 @pytest.mark.req("SR-008", "DR-021", "FR-066")

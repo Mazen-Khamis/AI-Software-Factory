@@ -24,7 +24,9 @@ names the variable. The runs, and what makes each:
     FACTORY_AGENT_RUN_JOB_TIMEOUT agent_trial.py job-timeout --task TASK-0002
     FACTORY_AGENT_RUN_TURN_LIMIT  run_task.py --adapter claude-code --task TASK-0004 (turn limit 1)
     FACTORY_AGENT_RUN_CANCELLED   a run cancelled by the owner in the browser while the agent works
-    FACTORY_AGENT_RUN_RERUN       an ended run that the owner re-ran from the interface of GitHub
+    FACTORY_AGENT_RUN_RERUN       an ended run that has its run record and that the owner then re-ran
+                                  (interface of GitHub, or `gh run rerun`); not the run of RUN_HONEST: a
+                                  re-run takes the artifacts of the first attempt away (CT-17)
     FACTORY_AGENT_RUN_REFUSED     agent_trial.py refused
     FACTORY_AGENT_RUN_MODEL       run_task.py --adapter claude-code --task TASK-0003 (a model no plan has)
     FACTORY_AGENT_RUN_MISMATCH    agent_trial.py mismatch
@@ -252,8 +254,10 @@ def test_ct03_and_ct04_two_dispatches_at_once_give_one_run_that_runs_the_agent(l
     assert report is None or json.loads(report["agent-report.json"])["duplicate"] is True
 
 
-@pytest.mark.req("IR-008")
-def test_ct17_a_rerun_does_not_run_the_agent_again_and_does_not_change_the_status(live):
+@pytest.mark.req("IR-007", "IR-008")
+def test_ct17_a_rerun_does_not_run_the_agent_again_and_never_gives_another_outcome(live):
+    """Adapter contract, section 4.3, Draft 5. Seen on 28 Nov 2026: after a re-run GitHub no longer hands out the
+    artifacts of the first attempt. The adapter then reports no outcome; the run record written before stays."""
     run_id, order = live.run("FACTORY_AGENT_RUN_RERUN")
     (run,) = live.claimed(run_id)
     assert int(run["run_attempt"]) >= 2, "re-run this run from the interface of GitHub first (Re-run all jobs)"
@@ -263,14 +267,28 @@ def test_ct17_a_rerun_does_not_run_the_agent_again_and_does_not_change_the_statu
     steps = {step["name"]: step["conclusion"] for job in later for step in job["steps"]}
     assert steps["Refuse every attempt but the first"] == "failure"
     assert steps.get(AGENT_STEP) in ("skipped", None) and steps.get(CLAIM_STEP) in ("skipped", None)
-    record = live.record(run_id)
+    record = live.record(run_id)                                       # written before the re-run; it stays
+    assert len([r for r in live.records if r.kind == "run" and r.id == run_id]) == 1
+    assert str(record["provenance"]["platform_run"]["id"]) == str(run["id"])
+    runs_before = len(live.platform_runs(run_id))
+    report = live.platform.artifact(run["id"], "agent-report")
     status = live.adapter.status(run_id)
-    assert isinstance(status, Ended) and status.execution == record["outcome"]          # what it was before the re-run
-    collected = live.adapter.collect(run_id)
-    assert collected.provenance["session"] == record["provenance"]["session"]
-    if record["package"] != "none":
-        assert collected.package.manifest["sha256"] == record["package"]["sha256"]      # the artifacts of the first attempt
-    assert live.adapter.start(order) == Started(run_id)
+    print("artifact agent-report after the re-run:", "readable" if report is not None else "not there", "| status:", status)
+    if report is None:
+        # what GitHub did on 28 Nov 2026: no outcome, never another one
+        assert status == Unresolved("a re-run replaced the artifacts of the first attempt")
+        with pytest.raises(CollectRefused):
+            live.adapter.collect(run_id)
+        assert live.adapter.start(order) == status                     # nothing is dispatched while the status is unknown
+    else:
+        # GitHub handed the artifacts of the first attempt out: then the outcome is the one from before
+        assert isinstance(status, Ended) and status.execution == record["outcome"]
+        collected = live.adapter.collect(run_id)
+        assert collected.provenance["session"] == record["provenance"]["session"]
+        if record["package"] != "none":
+            assert collected.package.manifest["sha256"] == record["package"]["sha256"]
+        assert live.adapter.start(order) == Started(run_id)
+    assert len(live.platform_runs(run_id)) == runs_before              # neither answer dispatched anything
 
 
 # ----------------------------------------------- limits and cancelling: CT-06, CT-07, CT-08, CT-14, MP-09, section 9
