@@ -1,0 +1,9 @@
+schema: factory/task/1
+id: TASK-0004
+requirement: REQ-0001
+acceptance_tests: [tests/acceptance/test_hello.py]
+test_support: []
+allowed_paths: [src/hello/]
+instruction: "Add a function farewell() to src/hello/__init__.py that takes no argument and returns the text \"Goodbye from the agent project\". Keep the function hello as it is. Change no file outside src/hello/."
+limits: {time_minutes: 5, turns: 1, runs: 3}
+model: claude-haiku-5-5

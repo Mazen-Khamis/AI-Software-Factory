@@ -1,6 +1,6 @@
 # Rights and Credentials
 
-Status: Draft 1, 27 Nov 2026, written by the coding agent with work package 10 and not yet reviewed by the owner. The document that SR-007 asks to inspect: who acts for the factory, with which credential, and what that credential permits. It restates [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 1, [ADR-0005](../03-architecture/adr/ADR-0005-approvals-and-merge.md) and [ADR-0007](../03-architecture/adr/ADR-0007-coding-agents-and-access.md) in one place and adds nothing to them. Where this document and a decision record differ, the decision record holds and this document is wrong.
+Status: Draft 2, 28 Nov 2026, written by the coding agent with work packages 10 and 11 and not yet reviewed by the owner. Draft 2 adds the agent job to sections 1, 2 and 5 and the register of accesses, section 6, with empty rows. The document that SR-007 asks to inspect: who acts for the factory, with which credential, and what that credential permits. It restates [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 1, the [model provider specification](../03-architecture/spec/model-provider.md), sections 2 and 3, [ADR-0005](../03-architecture/adr/ADR-0005-approvals-and-merge.md) and [ADR-0007](../03-architecture/adr/ADR-0007-coding-agents-and-access.md) in one place and adds nothing to them. Where this document and a decision record differ, the decision record holds and this document is wrong.
 
 The test `tests/security/test_rights.py` reads the tables of section 2 and compares them with the workflows the factory ships. It fails if a workflow gains a permission, a secret or a checkout that is not written here.
 
@@ -12,7 +12,9 @@ The test `tests/security/test_rights.py` reads the tables of section 2 and compa
 | Recording key | SSH key of the factory, role `role-factory` | on the owner's machine; in a codespace as a Codespaces secret of the owner (section 4); never in a job | the core | sign work orders, run records, evidence records, blockers and the commit of a task branch |
 | Login of `gh` | the owner's login to GitHub | the credential store of `gh` on the machine where the core runs | the core, and every process of that user | read and write the repository, open and merge pull requests, read the settings; the protection rule of the default branch holds for it as for everyone |
 | `GITHUB_TOKEN` of a job | token of one run of a workflow | made by GitHub for the job, gone when it ends | the steps of that job | what the table of section 2 says for the job, and nothing else |
-| `CLAUDE_CODE_OAUTH_TOKEN` | credential of the coding agent at its provider | secret of the repository | one step of the agent job (work package 11) | call the model; it permits nothing in the repository |
+| `CLAUDE_CODE_OAUTH_TOKEN` | credential of the coding agent at its provider: a token of the owner's subscription, made with `claude setup-token` for one project repository and for nothing else | secret of the project repository, and nowhere else | the step `Run the agent` of `factory-agent.yml`, and the code the agent runs in that step (ADR-0007) | call the model, anywhere, until it is revoked; it permits nothing in the repository |
+
+The identifier of an access, `CRED-<project>-<n>`, is not a credential and not secret. It is kept in the repository variable `FACTORY_CREDENTIAL_ID`, read by the core when it writes a work order, and listed in the register of section 6.
 
 No credential is written into a file of a repository, a commit, a record or a log (AGENTS.md, rule 4). The scripts of the owner take a key as a path on the command line and never read its content; `ssh-keygen`, started by Git, reads it.
 
@@ -25,14 +27,14 @@ The permissions are those of the `GITHUB_TOKEN`. "Checks out" names what the job
 | `verify-trusted.yml` | `verify-trusted` | `contents: read` | none | the default branch at the commit of the run; the head of the pull request | yes |
 | `verify-trusted.yml` | `attest` | `contents: read`, `id-token: write`, `attestations: write` | none | nothing | no |
 | `approval-gate.yml` | `approval-gate` | `contents: read`, `actions: read`, `attestations: read` | none | the default branch; the records branch | no |
-
-The workflow of the agent job, `factory-agent.yml`, is written with work package 11 and gets its row then.
+| `factory-agent.yml` | `agent` | `contents: read`, `actions: read` | `CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only | the default branch at the commit of the run; the records branch; the base commit of the work order | no |
 
 What follows from the table:
 
 - The only job that runs code written by the agent is `verify-trusted`. Its token can read the repository and nothing else: it cannot write to a branch, cannot sign an attestation, cannot reach a secret. It holds neither key.
 - The job that signs the result file, `attest`, checks out nothing and runs no command of the repository. It is the only one with `id-token: write`.
 - `approval-gate` reads; it runs the gate script of the default branch, never anything of the task branch.
+- `agent` is the only job with a secret, and the secret is in the environment of one step. That step is reached only in the first attempt of the authoritative run, and only if the access identifier of the repository is the one of the work order. The agent in it has file tools only: it reads and writes files of the checked-out base commit and runs no command, so the job runs no code of a task branch. Its token can read the repository and the runs, and nothing else; it has no `id-token`. The runner has network access, which the agent needs to reach its provider; code that reached execution in that step could read the secret and reach the network, a risk that ADR-0007 accepts.
 - No job holds the human key or the recording key. A job therefore cannot write a record, and no record a job could forge would carry a signature that counts.
 
 ## 3. What code written by the agent can reach
@@ -76,3 +78,17 @@ Inspected for SR-007, each time a workflow or this document changes:
 3. No file under `src/` or `tools/` holds a path to a human key, and nothing starts or asks a key agent. Automated in the same test.
 4. On GitHub, the settings of section 7 of the specification hold for the project. The core reads them before work and before a merge (`factory.project_setup.check_project`); the event policy is read through the API and compared with the table of section 7.3 like the other settings.
 5. The owner's machine: the human key has a passphrase, and no key agent holds it. Not automated; the owner confirms it.
+6. The secret of the agent job is named in one step of one workflow, and that step comes after the check of the access identifier. Automated in the same test.
+7. The register of section 6 holds a row for every access that was ever made, and no secret. That it holds no secret is automated in the same test; that it is complete is confirmed by the owner.
+
+## 6. Register of accesses
+
+Every access to a model provider that the factory uses, as the [model provider specification](../03-architecture/spec/model-provider.md), section 2, asks. The owner fills it; a coding agent may add the empty columns and nothing else. It holds identifiers and dates, never a token or a part of one.
+
+| Identifier | Project repository | Provider | Made on | Paid usage beyond the subscription confirmed off (date) | Revoked on | Reason | Revocation tried (MP-07) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | |
+| | | | | | | | |
+| | | | | | | | |
+
+Terms of use: the owner records here the date and the result of his check of Anthropic's terms for unattended use of a subscription token through the factory, before the release of stage A (model provider, section 9). Not recorded yet.

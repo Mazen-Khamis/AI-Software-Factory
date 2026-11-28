@@ -13,3 +13,4 @@ allowed_paths: [src/trusscalc/]
 limits: {time_minutes: 20, turns: 30}
 adapter: claude-code
 model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1

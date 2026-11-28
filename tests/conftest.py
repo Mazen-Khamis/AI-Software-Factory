@@ -13,7 +13,7 @@ pytest_plugins = ["pytester"]
 
 # The minimal project of the integration tests has an acceptance test of its own. It belongs
 # to that project, is copied to the integration repository, and is not a test of the factory.
-collect_ignore = ["integration/project"]
+collect_ignore = ["integration/project", "integration/project-agent"]
 
 REQUIREMENT_ID = re.compile(r"^(FR|IR|DR|SR|QR|CR)-[0-9]{3}$")
 

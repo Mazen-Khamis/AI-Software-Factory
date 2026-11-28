@@ -1,0 +1,165 @@
+{
+  "recorded": "28 Nov 2026, with GET requests, from a run of verify-trusted in the integration repository",
+  "changed": "The names of the fields are as GitHub answered. Every value that names the repository, an account, a commit or a run is replaced; fields the adapter does not read are left out of `run` and `job` and listed under `fields_left_out`. No run of factory-agent.yml existed when this was recorded: the tests build the runs of the agent job from these forms.",
+  "GET repos/{owner}/{repo}/actions/workflows/{workflow}/runs": {
+    "total_count": 1,
+    "workflow_runs": [
+      {
+        "id": 1000000001,
+        "name": "verify-trusted",
+        "path": ".github/workflows/verify-trusted.yml",
+        "display_title": "verify-trusted pr-1 0000000000000000000000000000000000000000",
+        "run_number": 18,
+        "event": "pull_request_target",
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/owner/trusscalc/actions/runs/1000000001",
+        "created_at": "2026-11-27T09:32:57Z",
+        "updated_at": "2026-11-27T09:33:38Z",
+        "run_attempt": 1,
+        "run_started_at": "2026-11-27T09:32:57Z",
+        "previous_attempt_url": null
+      }
+    ]
+  },
+  "GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1": {
+    "id": 1000000001,
+    "name": "verify-trusted",
+    "path": ".github/workflows/verify-trusted.yml",
+    "display_title": "verify-trusted pr-1 0000000000000000000000000000000000000000",
+    "run_number": 18,
+    "event": "pull_request_target",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/owner/trusscalc/actions/runs/1000000001",
+    "created_at": "2026-11-27T09:32:57Z",
+    "updated_at": "2026-11-27T09:33:38Z",
+    "run_attempt": 1,
+    "run_started_at": "2026-11-27T09:32:57Z",
+    "previous_attempt_url": null
+  },
+  "GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1/jobs": {
+    "total_count": 1,
+    "jobs": [
+      {
+        "id": 2000000001,
+        "run_id": 1000000001,
+        "run_attempt": 1,
+        "workflow_name": "verify-trusted",
+        "html_url": "https://github.com/owner/trusscalc/actions/runs/1000000001/job/2000000001",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T09:32:57Z",
+        "started_at": "2026-11-27T09:32:59Z",
+        "completed_at": "2026-11-27T09:33:21Z",
+        "name": "verify-trusted",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T09:33:00Z",
+            "completed_at": "2026-11-27T09:33:02Z"
+          },
+          {
+            "name": "Check the name of the head branch",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T09:33:02Z",
+            "completed_at": "2026-11-27T09:33:02Z"
+          }
+        ]
+      }
+    ]
+  },
+  "GET repos/{owner}/{repo}/actions/runs/{run}/artifacts": {
+    "total_count": 1,
+    "artifacts": [
+      {
+        "id": 3000000001,
+        "name": "result",
+        "size_in_bytes": 519,
+        "expired": false,
+        "created_at": "2026-11-27T09:33:19Z",
+        "updated_at": "2026-11-27T09:33:19Z",
+        "expires_at": "2027-02-25T09:32:57Z",
+        "workflow_run": {
+          "id": 1000000001,
+          "repository_id": 1100000001,
+          "head_repository_id": 1100000001,
+          "head_branch": "factory/TASK-0001/RUN-20261127T093149Z-b1889c",
+          "head_sha": "0000000000000000000000000000000000000000"
+        }
+      }
+    ]
+  },
+  "GET repos/{owner}/{repo}/check-runs/{job}/annotations": {
+    "note": "The run that was recorded has no annotation: the answer was an empty list. The message below is the one experiment E1, test 1.8, saw on a job that reached its time limit; the names of the fields around it are from GitHub's documentation, not from a recorded answer.",
+    "answer_recorded": [],
+    "annotation_of_a_time_limit": {
+      "path": ".github",
+      "start_line": 1,
+      "end_line": 1,
+      "annotation_level": "failure",
+      "title": "",
+      "message": "The job has exceeded the maximum execution time of 1m0s",
+      "raw_details": ""
+    }
+  },
+  "GET repos/{owner}/{repo}/actions/variables/{name}": {
+    "note": "The variable FACTORY_CREDENTIAL_ID did not exist when this was recorded: GitHub answered 404, and the list of variables was {\"variables\": [], \"total_count\": 0}. The form of an existing variable is from GitHub's documentation, not from a recorded answer.",
+    "answer_recorded_for_a_missing_variable": "gh: Not Found (HTTP 404)",
+    "form_of_a_variable": {
+      "name": "FACTORY_CREDENTIAL_ID",
+      "value": "CRED-trusscalc-1",
+      "created_at": "2026-11-28T00:00:00Z",
+      "updated_at": "2026-11-28T00:00:00Z"
+    }
+  },
+  "fields_left_out": {
+    "run": [
+      "node_id",
+      "head_branch",
+      "head_sha",
+      "workflow_id",
+      "check_suite_id",
+      "check_suite_node_id",
+      "url",
+      "pull_requests",
+      "actor",
+      "referenced_workflows",
+      "triggering_actor",
+      "jobs_url",
+      "logs_url",
+      "check_suite_url",
+      "artifacts_url",
+      "cancel_url",
+      "rerun_url",
+      "workflow_url",
+      "head_commit",
+      "repository",
+      "head_repository"
+    ],
+    "job": [
+      "head_branch",
+      "run_url",
+      "node_id",
+      "head_sha",
+      "url",
+      "check_run_url",
+      "labels",
+      "runner_id",
+      "runner_name",
+      "runner_group_id",
+      "runner_group_name"
+    ],
+    "artifact": [
+      "node_id",
+      "url",
+      "archive_download_url",
+      "digest"
+    ]
+  }
+}

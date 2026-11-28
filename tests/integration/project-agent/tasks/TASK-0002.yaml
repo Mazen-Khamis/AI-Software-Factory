@@ -1,0 +1,9 @@
+schema: factory/task/1
+id: TASK-0002
+requirement: REQ-0001
+acceptance_tests: [tests/acceptance/test_hello.py]
+test_support: []
+allowed_paths: [src/hello/]
+instruction: "Write 200 files src/hello/part_001.py to src/hello/part_200.py, one after the other, each with a function of its own and a docstring of at least 40 lines. Read every file again after you wrote it. Change no file outside src/hello/."
+limits: {time_minutes: 1, turns: 200, runs: 3}
+model: claude-haiku-5-5

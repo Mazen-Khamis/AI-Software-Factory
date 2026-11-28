@@ -70,21 +70,34 @@ def load_record(path: Path | str, schema_dir: Path | None = None) -> dict[str, A
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         raise RecordError(path, f"is not valid YAML: {exc}") from None
+    reason = form_problem(data, schema_dir)
+    if reason:
+        raise RecordError(path, reason)
+    return data
+
+
+def form_problem(data: Any, schema_dir: Path | None = None) -> str | None:
+    """Why the content of a project file does not conform to its format, or None if it does (FR-007).
+
+    The same check as `load_record` applies to a file, for content that is not
+    written yet: the core asks before it writes a work order.
+    """
+    schema_dir = schema_dir or SCHEMA_DIR
     if not isinstance(data, dict):
-        raise RecordError(path, "must contain a mapping of fields")
+        return "must contain a mapping of fields"
     value = data.get("schema")
     match = _SCHEMA_VALUE.match(value) if isinstance(value, str) else None
     if not match:
-        raise RecordError(path, "field 'schema' is missing or not of the form factory/<kind>/<version>")
+        return "field 'schema' is missing or not of the form factory/<kind>/<version>"
     kind, version = match.groups()
     try:
         validator = _validator(kind, version, schema_dir)
     except FileNotFoundError:
-        raise RecordError(path, f"unknown kind or version in field 'schema': {value}") from None
+        return f"unknown kind or version in field 'schema': {value}"
     errors = sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path))
     if errors:
-        raise RecordError(path, "; ".join(_describe(e) for e in errors))
-    return data
+        return "; ".join(_describe(e) for e in errors)
+    return None
 
 
 def state_id(entries: Iterable[tuple[str, str, str]]) -> str:

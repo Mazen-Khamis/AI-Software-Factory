@@ -1,6 +1,10 @@
 # Specification: Record Formats
 
-Status: Draft 5, 26 Nov 2026. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
+Status: Draft 6, 28 Nov 2026, proposed by the coding agent with work package 11, not reviewed. Draft 5 was the last draft the owner reviewed. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
+
+Changes from Draft 5, for the [model provider specification](model-provider.md), Draft 3: the work order holds the access identifier `credential`, and for the adapter `claude-code` its model name has a fixed form; the provenance of a run record gains `credential` and `report`; `usage` keeps reported tokens, the estimate of the tool and what was billed apart and names its source. The schemas `factory/workorder/1` and `factory/run/1` keep their version: the new fields are added so that every record written before stays valid (6).
+
+Added to Draft 6 on 28 Nov 2026 by the coding agent, after the first real results of Claude Code, not reviewed: the provenance of a run record gains `credential_expires_at` and `terminal_reason`, both optional in the schema.
 
 Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, written by the human (FR-034); the rule for a merge gains that no rejection exists for the commit (2, 3, 6).
 
@@ -163,7 +167,10 @@ allowed_paths: [src/trusscalc/]
 limits: {time_minutes: 20, turns: 30}
 adapter: claude-code
 model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1         # identifier of the access, not a secret; read by the core from the repository variable
 ```
+
+`credential` is the value of the repository variable `FACTORY_CREDENTIAL_ID` at the moment the core writes the work order (model provider, section 2); its form is `CRED-<project>-<n>`. A work order for the adapter `claude-code` must hold it, and its `model_requested` must match `^claude-[a-z0-9.-]{1,60}$` (model provider, section 4). A work order of the test adapter needs neither, and work orders written before Draft 6 hold no `credential`.
 
 **Run record** (`runs/RUN-….yaml`), written after the end is confirmed (DR-026, DR-021, IR-005)
 
@@ -177,18 +184,29 @@ provenance:
   adapter: {name: claude-code, version: "1"}
   agent: {name: Claude Code, version: "2.1.331"}
   provider: anthropic
+  credential: CRED-trusscalc-1       # from the work order, never from the job; "not reported" if the work order names none
+  credential_expires_at: "2026-12-01T10:41:40.757Z"   # when the access of the run ends, as the agent reports it, or "not reported"
   model_requested: claude-sonnet-5-5
-  model_reported: claude-sonnet-5-5  # or "not reported"
-  parameters: {max_turns: 30, allowed_tools: [Read, Edit, Write, Glob, Grep]}
-  usage:                             # as the agent reports it, or "not reported"
-    tokens: {input: 8, output: 387, cache_read: 71932, cache_creation: 6534}
-    cost_usd: 0.0372
-    cost_is_estimate: true
+  model_reported: claude-sonnet-5-5  # only if the result names exactly one model; otherwise "not reported"
+  parameters: {max_turns: 30, allowed_tools: [Read, Edit, Write, Glob, Grep], restricted: true, permission_prompts: none}
+  usage:                             # "not reported" if the run left no result; then nothing is known, not zero
+    billing: subscription            # subscription | api | none (the test adapter)
+    source: reported by Claude Code in the job   # not confirmed by the provider
+    models:                          # every model the result reports, with its tokens per kind, or "not reported"
+      claude-sonnet-5-5: {input: 8, output: 387, cache_creation: 6534, cache_read: 71932}
+    tokens: {input: 8, output: 387, cache_creation: 6534, cache_read: 71932}   # the totals; each kind may be "not reported"
+    estimated_cost_usd: 0.0372       # the estimate of the agent's tool, or "not reported"; not a price and not a payment
+    billed_cost_usd: null            # null: a run under a subscription has no cost of its own
+    turns: 3                         # or "not reported"
+  report: ok                         # ok | missing (no report artifact) | invalid (a report or result that cannot be read)
+  terminal_reason: completed         # why the agent stopped, in the word of the agent, or "not reported"
   session: e6688ffc-…                # identifier the agent reports, or "not reported"
   platform_run: {id: "45472727831", url: "https://github.com/…/actions/runs/45472727831"}
 package: {sha256: "…", files: [src/trusscalc/forces.py]}   # or "none"
 implementation_commit: "<40 hex>"  # commit the core wrote to the task branch from the package, or "none"
 ```
+
+**Usage.** A value the agent did not report is `not reported`, and `not reported` is never zero: a reported `0` stays `0`, and a run without a result has `usage: not reported` as a whole. A value that cannot be a count (a negative number, a text, a fraction of a token) is `not reported` too. With `report: missing` or `report: invalid`, every field of the agent is `not reported`. `credential_expires_at` and `terminal_reason` are copied from the result if they have the form of a time and of a short name, and are `not reported` otherwise; neither decides the outcome of the run. Run records written before Draft 6 have no `credential`, no `report`, no `credential_expires_at` and no `terminal_reason`, and their `usage` has the fields `tokens`, `cost_usd` and `cost_is_estimate`; they stay valid, and the two forms of `usage` are never mixed in one record.
 
 Reason codes: `none`, `start_failed`, `time_limit`, `turn_limit`, `agent_error`, `package_rejected`, `cancelled`. Outcome `completed` has reason `none`; `failed` and `interrupted` never do (IR-005).
 

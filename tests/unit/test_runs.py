@@ -338,9 +338,11 @@ def test_run_a_human_declared_ended_still_blocks_while_the_adapter_sees_it_runni
 
 # ----------------------------------------------------------- DR-026, DR-021
 
-def _filled_or_not_reported(value):
+def _filled_or_not_reported(value, name=""):
     if isinstance(value, dict):
-        return all(_filled_or_not_reported(v) for v in value.values())
+        return all(_filled_or_not_reported(v, key) for key, v in value.items())
+    if name == "billed_cost_usd" and value is None:
+        return True                    # filled: null says that the run has no cost of its own
     return value == NOT_REPORTED or value not in ("", None)
 
 

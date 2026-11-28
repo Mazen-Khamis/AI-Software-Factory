@@ -18,11 +18,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 OWNER = ROOT / "tools" / "owner"
 GUIDE = ROOT / "docs" / "04-engineering-process" / "integration-setup.md"
-SCRIPTS = ("approve.py", "approve_change.py", "decide.py", "forge_evidence.py", "merge.py", "reject_change.py",
+SCRIPTS = ("agent_trial.py", "approve.py", "approve_change.py", "decide.py", "forge_evidence.py", "merge.py", "reject_change.py",
            "run_task.py", "verify_step.py")
 HUMAN_KEY_SCRIPTS = ("approve.py", "approve_change.py", "decide.py", "reject_change.py")
 
 sys.path.insert(0, str(OWNER))
+import agent_trial        # noqa: E402
 import approve            # noqa: E402
 import approve_change     # noqa: E402
 import common             # noqa: E402
@@ -52,7 +53,11 @@ def refuses(module, *arguments):
 
 @pytest.mark.support
 def test_scripts_take_the_arguments_the_guide_gives_them_in_the_order_it_gives_them():
-    assert vars(parse(run_task, "rec", REPO)) == {"repo_dir": ".", "key": "rec", "repo": REPO, "task": "TASK-0001", "wait": 30}
+    assert vars(parse(run_task, "rec", REPO)) == {"repo_dir": ".", "key": "rec", "repo": REPO, "task": "TASK-0001", "wait": 30,
+                                                  "adapter": "test"}
+    assert parse(run_task, "rec", REPO, "--adapter", "claude-code").adapter == "claude-code"
+    assert vars(parse(agent_trial, "twice", "rec", REPO)) == {"repo_dir": ".", "trial": "twice", "key": "rec", "repo": REPO,
+                                                             "task": "TASK-0001", "wait": 30}
     assert vars(parse(verify_step, "rec", REPO, RUN)) == {"repo_dir": ".", "key": "rec", "repo": REPO, "run": RUN, "wait": 30}
     assert vars(parse(approve, "hum")) == {"repo_dir": ".", "key": "hum", "task": "TASK-0001",
                                            "note": "Approval for the integration tests."}
@@ -69,6 +74,7 @@ def test_scripts_take_the_arguments_the_guide_gives_them_in_the_order_it_gives_t
 @pytest.mark.support
 @pytest.mark.parametrize("module,arguments", [
     (run_task, ("rec",)), (verify_step, ("rec", REPO)), (approve, ()), (decide, ("hum", "BLK-1", "retry")),
+    (run_task, ("rec", REPO, "--adapter", "codex")), (agent_trial, ("rec", REPO)), (agent_trial, ("anything", "rec", REPO)),
     (approve_change, ("hum", REPO)), (reject_change, ("hum", REPO, RUN)), (merge_script, ("rec", REPO)), (forge_evidence, ("rec",)),
     (approve_change, ("hum", REPO, "RUN-1")), (merge_script, ("rec", REPO, "TASK-0001")), (forge_evidence, ("rec", RUN.lower())),
     (reject_change, ("hum", REPO, "20261126T224700Z-eac8f1", "x")), (verify_step, ("rec", REPO, RUN + "x")),
@@ -120,7 +126,8 @@ def test_owner_command_has_status_and_runs_and_nothing_that_approves_rejects_dec
     monkeypatch.setenv("FACTORY_REPO", "factory")
     parser = owner.build_parser()
     commands = next(a for a in parser._actions if a.dest == "command").choices
-    assert set(commands) == {"status", "runs", "shipped"}
+    assert set(commands) == {"status", "runs", "shipped", "use"}
+    assert vars(parser.parse_args(["use"])) == {"command": "use", "repo_dir": ".", "repo": None}
     assert vars(parser.parse_args(["shipped", "--before", "a" * 40, "--factory", "b" * 40])) == {
         "command": "shipped", "repo_dir": ".", "repo": None, "before": "a" * 40, "factory": "b" * 40, "factory_repo": "factory"}
     for bad in (["shipped"], ["shipped", "--before", "a" * 40], ["shipped", "--before", "main", "--factory", "b" * 40],
@@ -438,3 +445,153 @@ def test_guide_calls_the_scripts_from_tools_owner_and_holds_no_copy_of_their_cod
     agent = text.split("## 15. The human key in a key agent")[1].split("## Open")[0]
     assert "every process that runs as your user can sign with it" in agent and "ADR-0005" in agent
     assert os.sep not in "".join(SCRIPTS)
+
+
+# ------------------------------------------------- work package 11: use, trials
+
+@pytest.mark.req("CR-009")
+def test_owner_use_prints_the_sums_of_the_run_records_of_the_local_records_branch(monkeypatch):
+    import yaml
+    import factory.records_branch
+
+    run = yaml.safe_load((ROOT / "tests" / "fixtures" / "records" / "valid" / "run.yaml").read_text(encoding="utf-8"))
+    unknown = yaml.safe_load((ROOT / "tests" / "fixtures" / "records" / "valid" / "run-start-failed.yaml").read_text(encoding="utf-8"))
+    asked = []
+
+    class Records:
+        def __init__(self, repo_dir):
+            asked.append(repo_dir)
+
+        def read_records(self):
+            return [SimpleNamespace(kind="run", data=run), SimpleNamespace(kind="run", data=unknown),
+                    SimpleNamespace(kind="blocker", data={})]
+
+    monkeypatch.setattr(factory.records_branch, "RecordsBranch", Records)
+    printed = []
+    assert owner.use(SimpleNamespace(repo_dir="clone", repo=None), printed.append) == 0
+    assert asked == ["clone"]
+    lines = printed[0].splitlines()
+    assert lines[2].split()[:8] == ["CRED-trusscalc-1", "claude-sonnet-5-5", "2", "1", "8", "387", "6534", "71932"]
+    assert lines[2].split()[8] == "0.0372"
+    assert "their use is not zero, it is not known" in printed[0] and "not a payment" in printed[0]
+
+
+class TrialProject:
+    """A project for the adapter `claude-code`, and what the scripts of the owner build, replaced by what needs no GitHub."""
+
+    def __init__(self, tmp_path, monkeypatch, scenario="success"):
+        from datetime import datetime, timezone
+
+        import factory.adapters
+        import factory.verification
+        from factory.adapters import FakeClock
+        from factory.adapters.claude_code import ClaudeCodeAdapter
+        from helpers.fake_github import FakeGitHub
+        from helpers.fake_platform import FakePlatform
+        from helpers.packages import add_remote
+        from helpers.records_project import FRAME
+        from helpers.task_project import TaskProject
+
+        self.project = TaskProject(tmp_path, frame=FRAME)
+        self.remote = add_remote(self.project)
+        self.project.git("push", "--quiet", "origin", "refs/heads/factory-records:refs/heads/factory-records")
+        self.clock = FakeClock(datetime.now(timezone.utc).replace(microsecond=0))
+        self.orders, self.options = {}, {}
+        self.platform = FakePlatform(self.clock, work_orders=self.orders)
+        self.platform.default_scenario = scenario
+        github = FakeGitHub()
+        github.variables["FACTORY_CREDENTIAL_ID"] = "CRED-trusscalc-1"
+        outer = self
+
+        class Adapter(ClaudeCodeAdapter):
+            def start(self, work_order):
+                outer.orders[work_order["run"]] = work_order
+                return super().start(work_order)
+
+        def get_adapter(name, **options):
+            assert name == "claude-code"
+            outer.options = options
+            return Adapter(clock=outer.clock, platform=outer.platform, working_directory=tmp_path / "core",
+                           sleep=lambda seconds: None, setup_margin_minutes=options.get("setup_margin_minutes", 10))
+
+        (tmp_path / "core").mkdir()
+        monkeypatch.setattr(factory.adapters, "get_adapter", get_adapter)
+        monkeypatch.setattr(factory.verification, "GhCli", lambda name: github)
+        monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+        self.printed = []
+
+    def trial(self, name, task="TASK-0001"):
+        self.project.approve(task)
+        return agent_trial.trial(name, self.project.repo, REPO, self.project.factory, task, 0, self.printed.append,
+                                 sleep=lambda seconds: self.clock.advance(2))
+
+    def records(self, kind):
+        return [r.data for r in self.project.records.read_records() if r.kind == kind]
+
+
+@pytest.mark.req("IR-008")
+def test_trial_twice_sends_two_dispatches_for_one_run_identifier_and_the_agent_runs_once(tmp_path, monkeypatch):
+    made = TrialProject(tmp_path, monkeypatch)
+    run_id = made.trial("twice")
+    assert len(made.platform.dispatches) == 2 and made.platform.dispatches[0] == made.platform.dispatches[1]
+    assert len(made.platform.platform_runs(run_id)) == 2 and made.platform.executions(run_id) == 1
+    (run,) = made.records("run")
+    assert run["outcome"] == "completed" and run["provenance"]["credential"] == "CRED-trusscalc-1"
+    assert made.printed[-1] == f"run of the trial twice: {run_id}"
+    assert made.options["repo"] == REPO                                   # the adapter is asked for by its name, for this repository
+
+
+@pytest.mark.req("IR-008")
+def test_trial_again_sends_a_second_start_that_dispatches_nothing(tmp_path, monkeypatch):
+    made = TrialProject(tmp_path, monkeypatch)
+    run_id = made.trial("again")
+    assert len(made.platform.dispatches) == 1 and f"second start: Started(run_id='{run_id}')" in made.printed
+    assert made.records("run")[0]["outcome"] == "completed"
+
+
+@pytest.mark.req("SR-008", "DR-021")
+def test_trial_mismatch_writes_a_work_order_with_another_access_than_the_repository_holds(tmp_path, monkeypatch):
+    """The job of a real run refuses such a work order; here the simulated job is told to behave so."""
+    made = TrialProject(tmp_path, monkeypatch, scenario="order_refused")
+    run_id = made.trial("mismatch")
+    (order,) = made.records("workorder")
+    assert order["credential"] == agent_trial.OTHER_ACCESS != "CRED-trusscalc-1"
+    (run,) = made.records("run")
+    assert (run["id"], run["outcome"], run["reason"]["code"], run["started"]) == (run_id, "failed", "start_failed", "not started")
+    assert [b["reason"]["code"] for b in made.records("blocker")] == ["start_failed"]
+
+
+@pytest.mark.req("IR-006")
+def test_trial_job_timeout_gives_the_job_no_margin_over_the_step(tmp_path, monkeypatch):
+    made = TrialProject(tmp_path, monkeypatch, scenario="slow")
+    made.trial("job-timeout")
+    assert made.options["setup_margin_minutes"] == 0
+    assert made.platform.dispatches[0]["job_minutes"] == made.platform.dispatches[0]["agent_minutes"] == "20"
+
+
+@pytest.mark.req("FR-066")
+def test_trial_refused_dispatches_on_a_branch_without_the_workflow(tmp_path, monkeypatch):
+    made = TrialProject(tmp_path, monkeypatch)
+    made.platform.refuse_dispatch = True
+    run_id = made.trial("refused")
+    assert made.options["default_branch"] == "factory-records"
+    (run,) = made.records("run")
+    assert (run["id"], run["reason"]["code"]) == (run_id, "start_failed")
+    assert [b["event"]["kind"] for b in made.records("blocker")] == ["start_refused"]
+
+
+@pytest.mark.support
+def test_two_dispatches_at_once_fail_only_if_both_fail():
+    sent = []
+    platform = SimpleNamespace(dispatch=lambda inputs: sent.append(inputs))
+    agent_trial.dispatching_twice(platform)
+    platform.dispatch({"run_id": RUN})
+    assert sent == [{"run_id": RUN}] * 2
+
+    def failing(inputs):
+        raise ConnectionError("refused")
+
+    platform = SimpleNamespace(dispatch=failing)
+    agent_trial.dispatching_twice(platform)
+    with pytest.raises(ConnectionError):
+        platform.dispatch({"run_id": RUN})

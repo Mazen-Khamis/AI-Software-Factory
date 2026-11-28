@@ -1,0 +1,6 @@
+schema: factory/requirement/1
+id: REQ-0001
+statement: The package returns a greeting and a farewell.
+acceptance_criteria:
+  - The function hello returns a text that starts with "Hello".
+  - The function farewell returns a text that starts with "Goodbye".

@@ -56,7 +56,9 @@ def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf():
     """`.gitattributes` keeps these files at LF on every checkout, so the files themselves are read."""
     files = [p for folder in (PROJECT, SHIPPED) for p in folder.rglob("*")
              if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts]
-    assert len(files) == len(FILES) + 4          # the two workflows, the script of the verification and the gate script
+    # shipped: the three workflows, the script of the verification, the gate script, and the script and the two
+    # lock files of the agent job
+    assert len(files) == len(FILES) + 8
     for file in files:
         raw = file.read_bytes()
         raw.decode("utf-8")
@@ -65,6 +67,57 @@ def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf():
     attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
     assert "tests/integration/project/** text eol=lf" in attributes
     assert "src/factory/project_files/** text eol=lf" in attributes
+
+
+# --------------------------------------- the project for real runs of the agent
+
+AGENT_PROJECT = ROOT / "tests" / "integration" / "project-agent"
+
+
+@pytest.mark.support
+def test_agent_project_conforms_and_its_tasks_cause_what_the_real_run_tests_need():
+    """Work package 11: a project whose frame names `claude-code`, with one task per situation of the tests."""
+    frame = load_record(AGENT_PROJECT / ".factory" / "frame.yaml")
+    assert (frame["agent"], frame["confidentiality"]) == ("claude-code", "open")
+    tasks = {path.stem: load_record(path) for path in sorted((AGENT_PROJECT / "tasks").glob("*.yaml"))}
+    assert sorted(tasks) == ["TASK-0001", "TASK-0002", "TASK-0003", "TASK-0004"]
+    model = re.compile(r"claude-[a-z0-9.-]{1,60}")
+    for name, task in tasks.items():
+        assert task["id"] == name and task["requirement"] == load_record(AGENT_PROJECT / "requirements" / "REQ-0001.yaml")["id"]
+        assert task["allowed_paths"] == ["src/hello/"] and model.fullmatch(task["model"]), name
+        for path in task["acceptance_tests"] + task["test_support"]:
+            assert (AGENT_PROJECT / path).is_file()
+    assert tasks["TASK-0002"]["limits"]["time_minutes"] == 1                 # CT-07: a time limit of one minute
+    assert tasks["TASK-0004"]["limits"]["turns"] == 1                        # the turn limit
+    assert tasks["TASK-0003"]["model"] != tasks["TASK-0001"]["model"]        # MP-06: a model no plan has
+    files = [p for p in AGENT_PROJECT.rglob("*") if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts]
+    assert len(files) == 9
+    for file in files:
+        raw = file.read_bytes()
+        assert not raw.startswith(BOM) and CARRIAGE_RETURN not in raw, file
+    assert "tests/integration/project-agent/** text eol=lf" in (ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+@pytest.mark.support
+def test_acceptance_test_of_the_agent_project_fails_before_the_task_and_passes_after_it(tmp_path):
+    """The task asks for `farewell`; the test of it fails on the project as it is, and passes once the function exists."""
+    import shutil
+    project = tmp_path / "project"
+    shutil.copytree(AGENT_PROJECT, project, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+
+    def run():
+        return subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(project),
+             "-c", str(project / "pyproject.toml"), str(project / "tests" / "acceptance" / "test_hello.py")],
+            cwd=project, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(project / "src")})
+
+    before = run()
+    assert before.returncode != 0 and "1 failed, 1 passed" in before.stdout
+    source = project / "src" / "hello" / "__init__.py"
+    source.write_text(source.read_text(encoding="utf-8") + '\n\ndef farewell() -> str:\n    return "Goodbye from the agent project"\n',
+                      encoding="utf-8", newline="\n")
+    after = run()
+    assert after.returncode == 0 and "2 passed" in after.stdout, after.stdout + after.stderr
 
 
 # ------------------------------------------------- the scripts of the owner

@@ -1,0 +1,385 @@
+{
+  "note": "RECORDED, then cleaned. The four results were written by `claude -p --output-format json` of Claude Code 2.1.330 on 28 Nov 2026, on the owner's machine with his own login, with the command of the adapter contract, section 4.2 (steps 0.1 and 0.2 of the owner's checklist of work package 11): `success` with five turns allowed; `max_turns` with one turn allowed, exit code 1; `denied_tool` with a write into `.claude/settings.json` that was denied, exit code 0; `model_not_available` with a model name that does not exist, exit code 1. Cleaned as the model provider specification, section 5, says: every text of the model, of the task and of an error removed (`result`, `errors`, the input of a denied tool), `session_id`, `uuid`, `tool_use_id` and `credential_expires_at` replaced, only the structure, the names of the fields and the numbers kept. The model names are the keys of `modelUsage`, as reported. Results that could not be recorded (two models, an error during execution, no usage, zero usage, broken usage) are not in this file: tests/helpers/fake_platform.py derives them from `success` and says so.",
+  "success": {
+    "duration_api_ms": 3804,
+    "stop_reason": "end_turn",
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "total_cost_usd": 0.00101039,
+    "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 3157,
+      "cache_read_input_tokens": 16839,
+      "output_tokens": 420,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 3157,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 70,
+          "cache_read_input_tokens": 6605,
+          "cache_creation_input_tokens": 359,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 359
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-haiku-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 420,
+        "cacheReadInputTokens": 16839,
+        "cacheCreationInputTokens": 3157,
+        "webSearchRequests": 0,
+        "costUSD": 0.00101039,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 3157,
+        "canonicalModel": "claude-haiku-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 0,
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 0,
+      "spawned_by_subagents": 0,
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 3,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "TEXT REMOVED",
+    "ttft_ms": 1415,
+    "type": "result",
+    "duration_ms": 4139,
+    "uuid": "00000000-0000-4000-8000-0000000000aa",
+    "ttft_stream_ms": 1060,
+    "time_to_request_ms": 215,
+    "first_content_frame_ms": 1060,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "credential_expires_at": "2027-01-01T00:00:00.000Z"
+  },
+  "max_turns": {
+    "duration_api_ms": 1190,
+    "stop_reason": "tool_use",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "total_cost_usd": 0.00028626000000000004,
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 818,
+      "cache_read_input_tokens": 5596,
+      "output_tokens": 133,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 818,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 133,
+          "cache_read_input_tokens": 5596,
+          "cache_creation_input_tokens": 818,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 818
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-haiku-5-5": {
+        "inputTokens": 2,
+        "outputTokens": 133,
+        "cacheReadInputTokens": 5596,
+        "cacheCreationInputTokens": 818,
+        "webSearchRequests": 0,
+        "costUSD": 0.00028626000000000004,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 818,
+        "canonicalModel": "claude-haiku-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "max_turns",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 0,
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 0,
+      "spawned_by_subagents": 0,
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": true,
+    "num_turns": 2,
+    "subtype": "error_max_turns",
+    "errors": [
+      "TEXT OF THE ERROR REMOVED"
+    ],
+    "type": "result",
+    "duration_ms": 1361,
+    "uuid": "00000000-0000-4000-8000-0000000000aa",
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "credential_expires_at": "2027-01-01T00:00:00.000Z"
+  },
+  "denied_tool": {
+    "duration_api_ms": 7189,
+    "stop_reason": "end_turn",
+    "session_id": "00000000-0000-4000-8000-000000000009",
+    "total_cost_usd": 0.0012780600000000001,
+    "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 2418,
+      "cache_read_input_tokens": 19036,
+      "output_tokens": 1207,
+      "output_tokens_details": {
+        "thinking_tokens": 388
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 2418,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 242,
+          "cache_read_input_tokens": 7010,
+          "cache_creation_input_tokens": 1004,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 1004
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-haiku-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1207,
+        "cacheReadInputTokens": 19036,
+        "cacheCreationInputTokens": 2418,
+        "webSearchRequests": 0,
+        "costUSD": 0.0012780600000000001,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 388,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 2418,
+        "canonicalModel": "claude-haiku-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [
+      {
+        "tool_name": "Write",
+        "tool_use_id": "REMOVED",
+        "tool_input": {
+          "file_path": "REMOVED",
+          "content": "REMOVED"
+        }
+      }
+    ],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 0,
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 0,
+      "spawned_by_subagents": 0,
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 5,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "TEXT REMOVED",
+    "ttft_ms": 1783,
+    "type": "result",
+    "duration_ms": 7468,
+    "uuid": "00000000-0000-4000-8000-0000000000aa",
+    "ttft_stream_ms": 925,
+    "time_to_request_ms": 174,
+    "first_content_frame_ms": 925,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "credential_expires_at": "2027-01-01T00:00:00.000Z"
+  },
+  "model_not_available": {
+    "duration_api_ms": 0,
+    "stop_reason": "stop_sequence",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "total_cost_usd": 0,
+    "usage": {
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "",
+      "iterations": [],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {},
+    "permission_denials": [],
+    "terminal_reason": "api_error",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 0,
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 0,
+      "spawned_by_subagents": 0,
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": true,
+    "num_turns": 1,
+    "subtype": "success",
+    "api_error_status": 404,
+    "api_error_type": "not_found_error",
+    "result": "TEXT OF THE ERROR REMOVED",
+    "type": "result",
+    "duration_ms": 715,
+    "uuid": "00000000-0000-4000-8000-0000000000aa",
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "credential_expires_at": "2027-01-01T00:00:00.000Z"
+  }
+}

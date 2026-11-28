@@ -1,6 +1,6 @@
 # Setting Up the Integration Repository
 
-Status: Draft 5, 27 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new.
+Status: Draft 6, 28 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new. Draft 6, by the coding agent with work package 11 and not reviewed: section 16 names the four files of the agent job, which the factory ships since that package, and section 17 is new.
 
 Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in sections 10 to 14 has been run on GitHub yet. Their commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
@@ -369,7 +369,7 @@ If you use it all the same: load the key only for the minutes you need, never wh
 
 ## 16. Bringing a new version of the shipped files into the integration repository
 
-The factory ships four files to a project: `.github/workflows/verify-trusted.yml`, `.github/workflows/approval-gate.yml`, `.factory/verify/make_result.py` and `.factory/gate/approval_gate.py`. When a merged change of the factory changes one of them, the core refuses work on the integration repository until its `main` holds the new version, and the rule of section 12 lets no change onto `main` by hand. ADR-0008, point 5, decides how they are replaced in stage A: by you alone, on your machine, with one setting lifted for minutes (specification, section 8.6). Do the five steps in one sitting and in this order. Nothing here has been run yet; the first run is its test.
+The factory ships eight files to a project: `.github/workflows/verify-trusted.yml`, `.github/workflows/approval-gate.yml`, `.factory/verify/make_result.py` and `.factory/gate/approval_gate.py`, and since work package 11 the agent job, `.github/workflows/factory-agent.yml`, `.factory/agent/agent_job.py`, `.factory/agent/package.json` and `.factory/agent/package-lock.json`. A project needs all eight, also one whose frame names the test adapter. When a merged change of the factory changes one of them, the core refuses work on the integration repository until its `main` holds the new version, and the rule of section 12 lets no change onto `main` by hand. ADR-0008, point 5, decides how they are replaced in stage A: by you alone, on your machine, with one setting lifted for minutes (specification, section 8.6). Do the five steps in one sitting and in this order. Nothing here has been run yet; the first run is its test.
 
 Open a command prompt, run `factory-env.bat` (section 0.1), and have no coding agent working in a terminal while the setting is lifted.
 
@@ -405,11 +405,11 @@ git diff --stat
 
 **Step 2: lift one setting.** In the browser: the repository, then **Settings → Branches**. Under **Branch protection rules**, choose **Edit** for the rule of `main`. Untick **Do not allow bypassing the above settings**. **Save changes**. Change nothing else.
 
-**Step 3: one commit, signed with the human key, and push.** Add only the files `git status --short` listed in step 1; the line below names all four, which adds those of them that changed.
+**Step 3: one commit, signed with the human key, and push.** Add only the files `git status --short` listed in step 1; the line below names all eight, which adds those of them that changed or are new.
 
 ```
-git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .factory/verify/make_result.py .factory/gate/approval_gate.py
-git ls-files --eol .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .factory/verify/make_result.py .factory/gate/approval_gate.py
+git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .github/workflows/factory-agent.yml .factory/verify/make_result.py .factory/gate/approval_gate.py .factory/agent/agent_job.py .factory/agent/package.json .factory/agent/package-lock.json
+git ls-files --eol .github/workflows .factory/verify .factory/gate .factory/agent
 git -c gpg.format=ssh -c user.signingkey=%HUM% commit -S -m "Shipped files of factory commit %F%, head before %B%"
 git push origin main
 ```
@@ -441,6 +441,36 @@ echo %ERRORLEVEL%
 - approve the states again before the next start (section 5);
 - a pull request that was open before is no longer up to date and will not be merged; leave it, and start a new run;
 - the core compares `main` with the shipped files of the factory it runs from. Step 1 left the factory repository at commit `F`; if you move it to another commit that changes a shipped file, the core refuses work again until this section is repeated.
+
+## 17. Real runs of the adapter `claude-code`
+
+Written with work package 11 by the coding agent. Nothing in this section has been run.
+
+The integration repository of sections 0 to 16 cannot run the agent as it is: its frame names the adapter `test`, and its task names no real model. The core starts a run of `claude-code` only for a project whose frame names that adapter. The files of such a project are under `tests/integration/project-agent/` of the factory repository: a frame with `agent: claude-code`, and four tasks, one per situation the tests need (an honest task, a time limit of one minute, a model no plan has, a turn limit of one). Whether it becomes a second repository or a change of the first is the owner's decision; the exception of section 16 covers shipped files only.
+
+A project for the agent also needs what the [model provider specification](../03-architecture/spec/model-provider.md), section 3, says: the secret `CLAUDE_CODE_OAUTH_TOKEN`, the variable `FACTORY_CREDENTIAL_ID` and the row of the register.
+
+One run, to its evidence, with `R` set to that project and from its clone:
+
+```
+python %S%\run_task.py %REC% %R% --adapter claude-code
+```
+
+This calls the model with the access of the project. The work order names the access identifier, and the records branch is pushed before the job is dispatched, because the job reads its work order there. The situations the real-run tests need, each on purpose:
+
+```
+python %S%\agent_trial.py again %REC% %R%
+python %S%\agent_trial.py twice %REC% %R%
+python %S%\agent_trial.py mismatch %REC% %R%
+python %S%\agent_trial.py job-timeout %REC% %R% --task TASK-0002
+python %S%\agent_trial.py refused %REC% %R%
+```
+
+Each prints the run at its end. The tests are `tests/integration/test_agent_github.py`; its head names the variable for each run. They only look at runs you name. The use the factory observed, per access identifier and model:
+
+```
+python %S%\owner.py use
+```
 
 ## Open
 

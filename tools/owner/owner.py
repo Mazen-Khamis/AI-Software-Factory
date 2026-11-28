@@ -4,6 +4,7 @@
     python owner.py runs <n>             start n runs of the test adapter one after the other, each to its evidence
     python owner.py shipped --before <commit> --factory <commit>
                                          the check after shipped files were replaced by hand (ADR-0008, point 5)
+    python owner.py use                  the use of every access, per model, summed from the run records
 
 `status` only reads: the local records branch as it is (fetch it first) and,
 with GET requests, the pull requests and check runs on GitHub. `runs` uses the
@@ -11,6 +12,9 @@ recording key, named by `--key` or by the variable FACTORY_RECORDING_KEY.
 `shipped` only reads: the local clone (fetch it first), the factory repository
 and, with GET requests, the default branch and its protection rule on GitHub.
 It prints one line per check and ends with 0 only if all of them hold.
+`use` only reads the local records branch (fetch it first): the sums are the
+use the factory observed, and a run that reported no usage counts as unknown,
+never as zero (model provider, section 6).
 
 No subcommand uses the human key. Approvals, rejections, decisions and merges
 stay separate commands that the owner types himself: approve.py, decide.py,
@@ -59,6 +63,7 @@ def build_parser():
                          help="the merged commit of the factory repository the files were taken from")
     shipped.add_argument("--factory-repo", default=os.environ.get("FACTORY_REPO") or str(Path(__file__).resolve().parents[2]),
                          metavar="FOLDER", help="the local clone of the factory repository (default: FACTORY_REPO, or the one of this script)")
+    commands.add_parser("use", parents=[shared], help="the use per access identifier and model; reads only")
     return parser
 
 
@@ -225,9 +230,19 @@ def shipped(args, github=None, out=print):
     return 0 if all(holds for _, holds, _ in results) else 1
 
 
+# ---------------------------------------------------------------------- use
+
+def use(args, out=print):
+    from factory.records_branch import RecordsBranch
+    from factory.use import use_by_access, use_table
+
+    out(use_table(use_by_access(RecordsBranch(args.repo_dir).read_records())))
+    return 0
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    return {"status": status, "runs": runs, "shipped": shipped}[args.command](args)
+    return {"status": status, "runs": runs, "shipped": shipped, "use": use}[args.command](args)
 
 
 if __name__ == "__main__":
