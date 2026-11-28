@@ -105,7 +105,10 @@ def test_steps_of_the_verification_job_are_in_the_order_of_the_specification():
              "Check out the head of the pull request", "Set up Python", "Compute the test state",
              "Scan the commits of the pull request for secrets", "Copy the approved tests over the candidate and run them",
              "Write result.json", "Upload result.json", "Say that the result exists", "Fail unless the result is passed"]
-    assert names == order
+    # two more steps, for an owner branch only (ADR-0009); see the tests of the owner branch below
+    owner_only = ["Install PyYAML in the pinned version", "Judge the owner change"]
+    assert [name for name in names if name not in owner_only] == order
+    assert names.index(owner_only[0]) < names.index("Scan the commits of the pull request for secrets") < names.index(owner_only[1])
     by_name = {step["name"]: step for step in job}
     # the branch name reaches the shell only through the environment
     assert JOBS["verify-trusted"]["env"]["HEAD_REF"] == "${{ github.event.pull_request.head.ref }}"
@@ -115,6 +118,8 @@ def test_steps_of_the_verification_job_are_in_the_order_of_the_specification():
     assert by_name[order[6]]["continue-on-error"] is True
     assert by_name[order[7]]["if"] == "always() && steps.state.outcome == 'success'"
     assert by_name[order[8]]["with"]["name"] == "result"
+    # for a task branch, the steps of the tests run; for an owner branch, they do not
+    assert by_name[order[4]]["if"] == by_name[order[6]]["if"] == "steps.kind.outputs.kind == 'task'"
     # the job is red unless the result is passed
     assert by_name[order[10]]["if"] == "always()" and 'test "$RESULT" = "passed"' in by_name[order[10]]["run"]
     assert by_name["Set up Python"]["with"] == {"python-version": "3.12.16"}
@@ -360,3 +365,32 @@ def test_actionlint_is_pinned_to_the_same_version_and_checksum_everywhere():
     assert f'ACTIONLINT_EXPECTED="{version}"' in check
     assert "sha256sum -c -" in ci.split("actionlint.tar.gz")[2]
     assert "src/factory/project_files/.github/workflows/*.yml" in ci
+
+
+# ------------------------------------------------------------ owner branch (ADR-0009)
+
+@pytest.mark.req("FR-033", "SR-007")
+def test_owner_branch_is_judged_by_the_gate_script_of_the_default_branch_and_runs_no_code_of_the_pull_request():
+    """ADR-0009, decision point 4: code and data of the trusted copy only; no acceptance test."""
+    job = steps("verify-trusted")
+    by_name = {step["name"]: step for step in job}
+    first = by_name["Check the name of the head branch"]
+    assert first["id"] == "kind" and "owner/[A-Za-z0-9][A-Za-z0-9._-]{0,99}" in first["run"]
+    assert first["run"].count("exit 1") == 1 and "neither a task branch of the factory nor an owner branch" in first["run"]
+    judge = by_name["Judge the owner change"]
+    assert judge["run"] == ("python trusted/.factory/gate/approval_gate.py --owner-verify result.json "
+                            "--trusted trusted --candidate candidate")
+    assert judge["if"] == "always() && steps.kind.outputs.kind == 'owner' && steps.pyyaml.outcome == 'success'"
+    assert judge["env"] == {"SCAN_OUTCOME": "${{ steps.scan.outcome }}"}
+    install = by_name["Install PyYAML in the pinned version"]
+    assert install["if"] == "steps.kind.outputs.kind == 'owner'" and "--require-hashes" in install["run"]
+    gate = (SHIPPED / ".github" / "workflows" / "approval-gate.yml").read_text(encoding="utf-8")
+    assert install["env"]["PYYAML"] in gate                              # the same pinned package as the gate
+    # the steps that run code of the pull request are those of a task branch only
+    runs_code = [step["name"] for step in job if "./candidate" in step.get("run", "") or "cd candidate" in step.get("run", "")]
+    assert runs_code == ["Copy the approved tests over the candidate and run them"]
+    assert by_name[runs_code[0]]["if"] == "steps.kind.outputs.kind == 'task'"
+    # the result is uploaded and judged whichever of the two steps wrote it
+    assert by_name["Upload result.json"]["if"] == "always() && (steps.result.outcome == 'success' || steps.owner.outcome == 'success')"
+    assert by_name["Fail unless the result is passed"]["env"] == {
+        "RESULT": "${{ steps.result.outputs.result || steps.owner.outputs.result }}"}

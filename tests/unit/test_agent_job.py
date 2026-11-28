@@ -20,6 +20,7 @@ import yaml
 
 from factory.records import load_record
 from helpers.fake_platform import FORMS, agent_result, job_script, written_report
+from helpers.records_project import IDENTITY, keygen, public
 
 ROOT = Path(__file__).resolve().parents[2]
 SHIPPED = ROOT / "src" / "factory" / "project_files"
@@ -379,20 +380,42 @@ def test_job_refuses_a_work_order_that_does_not_fit(change, word):
     assert script.order_problem(["not", "a", "mapping"], INPUTS, "CRED-trusscalc-1")
 
 
-def records_folder(tmp_path, *orders):
+def records_git(tmp_path, *args, key=None):
+    """Git in the records checkout of a test; a commit is signed with `key` if one is given."""
+    sign = ["-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", "-c", "commit.gpgsign=true"] if key else ["-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "-C", str(tmp_path / "records"), "-c", "core.autocrlf=false", *sign, *args], check=True,
+                   capture_output=True, env={**__import__("os").environ, **IDENTITY})
+
+
+def records_folder(tmp_path, *orders, signed_by="factory"):
+    """A checkout of a records branch whose work orders one commit added, signed with the recording key
+    unless the test asks for another signer; and the list of signers of the default branch."""
+    keys = tmp_path / "keys"
+    keys.mkdir(exist_ok=True)
+    found = {name: (keys / name if (keys / name).is_file() else keygen(keys, name)) for name in ("factory", "human", "stranger")}
+    (tmp_path / "allowed_signers").write_bytes(f"factory@role-factory {public(found['factory'])}\n"
+                                                f"owner@role-human {public(found['human'])}\n".encode())
     folder = tmp_path / "records" / "workorders"
     folder.mkdir(parents=True)
+    records_git(tmp_path, "init", "--quiet", "--initial-branch=factory-records")
     for number, order in enumerate(orders):
-        (folder / f"WO-{number}.yaml").write_text(yaml.safe_dump(order, sort_keys=False), encoding="utf-8")
+        (folder / f"WO-{number}.yaml").write_bytes(yaml.safe_dump(order, sort_keys=False).encode("utf-8"))
     (folder / "broken.yaml").write_bytes(b"\xff: [")
+    records_git(tmp_path, "add", "--all")
+    records_git(tmp_path, "commit", "--quiet", "-m", "Add work orders", key=found.get(signed_by))
     return tmp_path / "records"
+
+
+def order_step(tmp_path, records, work=None):
+    return script.main(["order", "--records", str(records), "--signers", str(tmp_path / "allowed_signers"),
+                        "--work", str(work or tmp_path / "work")])
 
 
 @pytest.mark.req("FR-007", "DR-024")
 def test_order_step_hands_over_base_commit_model_and_instruction(job_env, tmp_path):
     other = {**ORDER, "run": "RUN-20261124T201503Z-ffffff"}
     work = tmp_path / "work"
-    assert script.main(["order", "--records", str(records_folder(tmp_path, other, ORDER)), "--work", str(work)]) == 0
+    assert order_step(tmp_path, records_folder(tmp_path, other, ORDER), work) == 0
     assert outputs(tmp_path) == {"base_commit": ORDER["base_commit"], "model": "claude-sonnet-5-5"}
     assert (work / "instruction.txt").read_bytes() == ORDER["instruction"].encode("utf-8")
     assert json.loads((work / "order.json").read_text(encoding="utf-8")) == ORDER
@@ -403,7 +426,7 @@ def test_order_step_hands_over_base_commit_model_and_instruction(job_env, tmp_pa
 def test_mp10_order_step_fails_and_leaves_nothing_the_agent_step_could_run_with(job_env, monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("CREDENTIAL_ID", "CRED-trusscalc-2")               # the access was replaced after the dispatch
     work = tmp_path / "work"
-    assert script.main(["order", "--records", str(records_folder(tmp_path, ORDER)), "--work", str(work)]) == 1
+    assert order_step(tmp_path, records_folder(tmp_path, ORDER), work) == 1
     assert outputs(tmp_path) == {}                                        # no base commit, no model: nothing to check out or run
     assert not (work / "instruction.txt").exists() and not (work / "order.json").exists()
     reason = (work / "start-failed.txt").read_text(encoding="utf-8")
@@ -421,8 +444,54 @@ def test_mp10_order_step_fails_and_leaves_nothing_the_agent_step_could_run_with(
 @pytest.mark.parametrize("count", [0, 2])
 def test_order_step_refuses_unless_exactly_one_work_order_names_the_run(job_env, tmp_path, count):
     records = records_folder(tmp_path, *([ORDER] * count))
-    assert script.main(["order", "--records", str(records), "--work", str(tmp_path / "work")]) == 1
+    assert order_step(tmp_path, records) == 1
     assert f"holds {count} work orders" in (tmp_path / "work" / "start-failed.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.req("SR-020", "SR-007")
+@pytest.mark.parametrize("signed_by,word", [(None, "no good signature"), ("stranger", "no good signature"),
+                                            ("human", "not with the recording key")])
+def test_order_step_refuses_a_work_order_whose_commit_is_not_signed_with_the_recording_key(job_env, tmp_path, signed_by, word):
+    """The work order decides what the agent runs and with which access: the job takes it only from a commit
+    of the records branch that the recording key of the default branch signed."""
+    records = records_folder(tmp_path, ORDER, signed_by=signed_by)
+    assert order_step(tmp_path, records) == 1
+    assert word in (tmp_path / "work" / "start-failed.txt").read_text(encoding="utf-8")
+    assert outputs(tmp_path) == {} and not (tmp_path / "work" / "instruction.txt").exists()
+
+
+@pytest.mark.req("SR-020")
+def test_order_step_refuses_a_work_order_that_a_later_commit_or_the_checkout_changed(job_env, tmp_path):
+    records = records_folder(tmp_path, ORDER)
+    file = records / "workorders" / "WO-0.yaml"
+    changed = {**ORDER, "instruction": "Do something else."}
+    file.write_bytes(yaml.safe_dump(changed, sort_keys=False).encode("utf-8"))         # changed in the checkout only
+    assert order_step(tmp_path, records) == 1
+    assert "not what its signed commit holds" in (tmp_path / "work" / "start-failed.txt").read_text(encoding="utf-8")
+    records_git(tmp_path, "commit", "--quiet", "--all", "-m", "Change a work order")      # and by an unsigned commit
+    assert order_step(tmp_path, records) == 1
+    assert not (tmp_path / "work" / "instruction.txt").exists()
+
+
+@pytest.mark.req("SR-020")
+def test_order_step_refuses_without_the_list_of_signers_or_without_the_history(job_env, tmp_path):
+    records = records_folder(tmp_path, ORDER)
+    (tmp_path / "allowed_signers").unlink()
+    assert order_step(tmp_path, records) == 1
+    assert "list of signers" in (tmp_path / "work" / "start-failed.txt").read_text(encoding="utf-8")
+    plain = tmp_path / "plain" / "records" / "workorders"
+    plain.mkdir(parents=True)                                              # a folder that is no checkout at all
+    (plain / "WO-0.yaml").write_bytes(yaml.safe_dump(ORDER, sort_keys=False).encode("utf-8"))
+    (tmp_path / "allowed_signers").write_bytes(b"")
+    assert script.main(["order", "--records", str(plain.parent), "--signers", str(tmp_path / "allowed_signers"),
+                        "--work", str(tmp_path / "work2")]) == 1
+    assert "cannot be found" in (tmp_path / "work2" / "start-failed.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.req("SR-020")
+def test_workflow_gives_the_order_step_the_history_of_the_records_and_the_trusted_list_of_signers():
+    assert STEPS["Check out the records branch"]["with"]["fetch-depth"] == 0
+    assert "--signers trusted/.factory/allowed_signers" in STEPS["Read the work order"]["run"]
 
 
 # ------------------------------------------------------------------ the report

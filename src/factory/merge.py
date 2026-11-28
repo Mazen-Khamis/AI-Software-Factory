@@ -26,6 +26,7 @@ everyone (FR-033).
 
 from __future__ import annotations
 
+import calendar
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -264,6 +265,63 @@ class Merge:
                                            f"implementation commit {pull.head} is {wanted}; this cannot be undone automatically",),
                              merged=True)
         return MergeStep(run_id, f"merged: {default} is at {after['sha']} with the tree of the implementation commit",
+                         (), pull.number, merged=True)
+
+    # ---------------------------------------------------------- owner change
+
+    def merge_owner_change(self, branch: str) -> MergeStep:
+        """Merge the pull request of an owner branch (ADR-0009, decision point 6).
+
+        The core checks points 2 and 3 of that decision a third time, with the
+        rule that `verify-trusted` and `approval-gate` ran: every commit from
+        the head of the default branch to the head of the pull request carries
+        a signature of the owner's key that is valid now, and the change holds
+        what an owner change may hold. The branch must lie on top of the
+        default branch as GitHub has it, the checks of the project of section
+        8.3 must hold, and both required checks must have passed on the head.
+
+        Then `gh pr merge <n> --merge --match-head-commit <commit>`, and
+        afterwards the tree of the default branch must equal the tree of the
+        head, as for a task. Needs no key and writes no record: the signatures
+        of the commits are the owner's approval.
+
+        Raises ChangeRefused if the branch is not an owner branch with an open
+        pull request. `run_id` of the step that is returned holds the branch.
+        """
+        if not merge_rule.OWNER_BRANCH.fullmatch(branch or ""):
+            raise ChangeRefused(f"{branch!r} is not an owner branch (owner/<topic>)")
+        pulls = self.github.open_pull_requests(branch)
+        if not pulls:
+            raise ChangeRefused(f"the owner branch {branch} has no open pull request")
+        pull = PullRequest(int(pulls[0]["number"]), pulls[0]["head"]["sha"], pulls[0].get("html_url", ""))
+        default = self.github.repository()["default_branch"]
+        base = self.github.branch(default)["sha"]
+        local = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}"],
+                               stdin=subprocess.DEVNULL, capture_output=True).stdout.decode().strip()
+        if local != base:
+            return MergeStep(branch, "nothing merged: the local default branch is not the one of GitHub", (), pull.number,
+                             (f"the local branch {default} is at {local or '(missing)'}, GitHub has it at {base}; "
+                              "bring them together first",))
+        now = calendar.timegm(self.clock.now().utctimetuple())
+        reasons = merge_rule.check_owner_change(self.repo, base, pull.head, now)
+        if not reasons:
+            reasons = list(project_setup.check_project(self.repo, self.github, base).problems)
+            reasons += self._check_problems(pull.head)
+        if reasons:
+            return MergeStep(branch, "nothing merged: a condition for the merge of an owner change does not hold", (),
+                             pull.number, tuple(reasons))
+        wanted = self._tree(pull.head)
+        try:
+            self.github.merge_pull_request(pull.number, pull.head)
+        except GitHubError as exc:
+            return MergeStep(branch, "nothing merged: GitHub refused the merge", (), pull.number, (str(exc),))
+        after = self.github.branch(default)
+        if after["tree"] != wanted:
+            return MergeStep(branch, "merged, but the default branch is not the state the owner signed", (), pull.number,
+                             (f"the tree of {default} at {after['sha']} is {after['tree']}, the tree of the head "
+                              f"{pull.head} is {wanted}; this cannot be undone automatically",), merged=True)
+        return MergeStep(branch, f"merged: {default} is at {after['sha']} with the tree of the owner's head {pull.head}; "
+                                 "the states of the tasks need a new approval if the change touched them",
                          (), pull.number, merged=True)
 
     # ------------------------------------------------------- the conditions
