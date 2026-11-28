@@ -1,6 +1,8 @@
 # Specification: GitHub and CI
 
-Status: Draft 6, 27 Nov 2026, reviewed by the owner. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md) and [ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+Status: Draft 7, 27 Nov 2026, proposed by the coding agent, not reviewed. Draft 6 was reviewed by the owner. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md) and [ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+
+Changes from Draft 6: GC-15 showed on 27 Nov 2026 that the event policy of Actions can be read through the API for a personal account. The check of 8.3 now compares it with the table of 7.3 and fails, with a blocker `rule_missing`, if it does not match, is not active or cannot be read; it is no longer a note confirmed by the owner (8.3). 7.3 states the form in which the API reports a policy and what follows for the table. GC-15 reworded; the open point on the endpoint removed.
 
 Changes from Draft 5: the owner decided the three open points of Draft 5 with ADR-0008, which sections 6.2 and 8.4 now name; a committer time of the records branch must not lie more than 10 minutes after the time of the check, and the core waits instead of dating a record forward (6.2, 8.4); new section 8.6 on replacing shipped files in stage A; the checks of the records branch are point 3 of ADR-0006, not point 2; GC-18 and GC-19 added.
 
@@ -181,7 +183,7 @@ Ruleset `records` on `factory-records`, no bypass: restrict deletions, block for
   | `.github/workflows/approval-gate.yml` | `pull_request_target` |
   | `.github/workflows/factory-agent.yml` | `workflow_dispatch` |
 
-  If one policy cannot hold different events per workflow, there is one policy per row.
+  The API reports a policy with one list of workflow paths and one list of allowed events for all of them (answer recorded on 27 Nov 2026, `tests/fixtures/github/actions-policies.json`). One policy therefore cannot hold different events per workflow: there is one policy per row, or one for the two rows with `pull_request_target` and one for `factory-agent.yml`. A single policy that names all three workflows and allows both events lets `workflow_dispatch` start `verify-trusted` and `approval-gate`, and is not this table.
 
 ### 7.4 Private projects
 
@@ -221,9 +223,17 @@ Before work on a project starts and before every merge, the core checks through 
 | the three workflows and the gate script on `main` equal the version the factory ships | blob identifiers compared with the factory's copies |
 | owner and first frame as in 8.2 | 8.2 |
 | a `restricted` project is on a plan with protection rules | the plan of the owner |
-| event policy of 7.3 active, with the workflows and events of its table | REST endpoints for Actions policies (`…/actions/policies`, with policies of higher levels) |
+| event policy of 7.3 active, with the workflows, events and actor of its table | `GET /repos/{o}/{r}/actions/policies`, then `GET /repos/{o}/{r}/actions/policies/{id}` for each policy listed |
 
-GitHub documents REST endpoints for Actions policies. Whether the repository-level endpoint answers for a personal account with the core's token is tried in GC-15; until it does, the owner confirms the policy once per project, and the confirmation is recorded in the frame approval. The check therefore reports the event policy as a note, not as a failure: an endpoint that does not answer refuses no work and writes no blocker. Every other row of the table is a failure if it does not hold or cannot be read.
+Every row of the table is a failure if it does not hold or cannot be read.
+
+**The event policy.** The repository-level endpoint answers for a personal account with the core's token (GC-15, 27 Nov 2026). The list names the policies; `enforcement`, the workflow paths (`conditions.workflow_path`) and the rules (`restrict_action_events` with `allowed_events`, `restrict_actions_actors` with `allowed_actors`) are in the answer for one policy. The check holds if, for every workflow of the table of 7.3:
+
+- at least one policy with `enforcement: active` names the path of the workflow;
+- every active policy that names it allows exactly the events of its row, no more and no fewer. How GitHub combines two policies for one workflow is not known to the factory, so none of them may allow more;
+- every such policy restricts the actor to exactly one account, the user that owns the repository.
+
+It fails, too, if a policy cannot be read, if its answer has another form than the recorded one, or if an active policy selects workflows by a pattern or an exclusion instead of naming each path: the factory does not judge what it cannot read exactly. A policy with another enforcement than `active` counts as absent. Policies of higher levels than the repository are judged only as far as this endpoint lists them.
 
 A blocker `rule_missing` names every check that failed. Before a start it affects the task and no run; before a merge it affects the task and the run. While one is open for the same task and run, no second one is written.
 
@@ -321,7 +331,7 @@ The repository of the factory itself has the workflow of [development-workflow.m
 | GC-12 | The rule that a branch must be up to date refuses a merge after the default branch moved, also through the GitHub interface | FR-032 (ADR-0005, untested in E1) |
 | GC-13 | For a commit with a failed and a later passed attempt of `verify-trusted`, the core and `approval-gate` both refuse | FR-081, FR-033 |
 | GC-14 | Integration: the core finds the run of `verify-trusted` for a pull request by its run name, and the attested result names that pull request and its head; a run for another pull request or head is not matched | IR-042, FR-081 |
-| GC-15 | Integration: the core reads the event policy of the project through the API, or reports that it cannot | ADR-0003 |
+| GC-15 | The core reads the event policy of the project through the API and refuses with `rule_missing` unless it is active and holds the workflows, events and actor of 7.3; integration: the answer of GitHub has the form the core reads, and the policy of the project is that of 7.3 | ADR-0003, SR-023 |
 | GC-16 | A record signed with a retired key after its limit, or dated back before it, is refused; the records it signed before stay valid | SR-024, ADR-0006 |
 | GC-17 | A start and a merge are refused while the local default branch is not the one of the remote | FR-032 |
 | GC-18 | A record whose committer time lies more than 10 minutes after the time of the check is refused, by the core and by the rule; the core waits instead of dating a record forward | SR-024, ADR-0008 |
@@ -334,8 +344,9 @@ The repository of the factory itself has the workflow of [development-workflow.m
 
 ## Open
 
-- Test 1.24 on or after 2 Dec 2026: do `verify-trusted` and `approval-gate` still run with the event policy? Not tested: the restriction of the actor, and whether one policy holds different events per workflow.
+- Test 1.24 on or after 2 Dec 2026: do `verify-trusted` and `approval-gate` still run with the event policy? Not tested: that GitHub enforces the restriction of the actor and of the events; the check of 8.3 reads what is set, not what GitHub does with it.
+- How GitHub combines two active policies that name the same workflow, and whether a policy of a higher level than the repository appears in the list of the repository. Until this is known, the check of 8.3 asks every policy that names a workflow to hold its row exactly.
+- The policy `factory-workflows` of the integration repository, as recorded on 27 Nov 2026, names all three workflows and allows both events. With Draft 7 the core refuses work there until the owner splits it as 7.3 says.
 - Whether the permission `attestations: read` is enough for `gh attestation verify` in `approval-gate`, or the job needs no token at all for a public repository.
-- Whether the repository-level endpoint for Actions policies works for a personal account (GC-15).
 - That the run name of a run started by `pull_request_target` carries what 6.1 expects (GC-14); tried first when the workflows are built.
 - Until GC-01 to GC-15 have run on GitHub, the enforcement by `verify-trusted`, `approval-gate` and the protection rules is designed, not shown.

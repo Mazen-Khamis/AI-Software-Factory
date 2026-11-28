@@ -40,6 +40,10 @@ from factory.records import new_record_id
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH, RecordsBranch, WriteRefused
 
 REQUIRED_CHECKS = ("verify-trusted", "approval-gate")
+# Section 7.3: the workflows of a project and the only events that may start each.
+EVENT_POLICY = {".github/workflows/verify-trusted.yml": ("pull_request_target",),
+                ".github/workflows/approval-gate.yml": ("pull_request_target",),
+                ".github/workflows/factory-agent.yml": ("workflow_dispatch",)}
 RECORDS_RULES = {"deletion": "restrict deletions", "non_fast_forward": "block force pushes",
                  "required_linear_history": "require linear history"}
 SHIPPED = Path(__file__).resolve().parent / "project_files"
@@ -252,6 +256,65 @@ def shipped_problems(repo_dir: Path | str, default: str, commit: str) -> list[st
     return problems
 
 
+def event_policy_problems(github, owner_id: Any) -> list[str]:
+    """Why the event policy of Actions is not the one of section 7.3; empty if it is.
+
+    For every workflow of the table EVENT_POLICY there must be an active
+    policy that names the workflow, allows exactly the events of its row and
+    restricts the actor to the account `owner_id`, which owns the repository.
+    Every active policy that names the workflow must do so: how GitHub
+    combines two policies for one workflow is not known to the factory, so
+    none of them may allow more. A policy that cannot be read, has another
+    form than the one recorded on 27 Nov 2026, or selects workflows by a
+    pattern or an exclusion is a failure, not a pass.
+    """
+    try:
+        policies = github.event_policies()
+    except GitHubError as exc:
+        return [f"the event policy of Actions could not be read: {exc}"]
+    read: list[tuple[Any, str, list[str], set[str] | None, set[tuple[Any, Any]] | None]] = []
+    problems: list[str] = []
+    try:
+        for policy in policies:
+            if policy.get("target", "actions") != "actions":
+                continue
+            number, paths = policy["id"], policy["conditions"]["workflow_path"]
+            include, exclude = list(paths["include"]), list(paths.get("exclude") or [])
+            events = actors = None
+            for rule in policy["rules"]:
+                if rule["type"] == "restrict_action_events":
+                    events = set(rule["parameters"]["allowed_events"])
+                elif rule["type"] == "restrict_actions_actors":
+                    actors = {(actor["type"], actor["id"]) for actor in rule["parameters"]["allowed_actors"]}
+            if not all(isinstance(path, str) for path in include + exclude) or not isinstance(policy["enforcement"], str):
+                raise TypeError("a workflow path or the enforcement is not text")
+            if policy["enforcement"] == "active" and (exclude or any(c in path for path in include for c in "*?[~")):
+                problems.append(f"the event policy {number} selects workflows by a pattern or an exclusion; "
+                                "the factory judges only policies that name each workflow by its path")
+            read.append((number, policy["enforcement"], include, events, actors))
+    except (KeyError, TypeError, AttributeError) as exc:
+        return [f"the event policy of Actions could not be read: its answer has another form than expected ({type(exc).__name__}: {exc})"]
+
+    for workflow, expected in EVENT_POLICY.items():
+        naming = [entry for entry in read if workflow in entry[2]]
+        active = [entry for entry in naming if entry[1] == "active"]
+        if not naming:
+            problems.append(f"no event policy of Actions names {workflow}")
+        elif not active:
+            states = ", ".join(sorted({entry[1] for entry in naming}))
+            problems.append(f"the event policy of Actions for {workflow} is not active (enforcement: {states})")
+        for number, _, _, events, actors in active:
+            allowed = " and ".join(expected)
+            if events is None:
+                problems.append(f"the event policy {number} does not restrict the events of {workflow}; section 7.3 allows only {allowed}")
+            elif events != set(expected):
+                problems.append(f"the event policy {number} allows {workflow} the events {', '.join(sorted(events)) or 'none'}; "
+                                f"section 7.3 allows only {allowed}")
+            if actors != {("User", owner_id)} or owner_id is None:
+                problems.append(f"the event policy {number} does not restrict the actor for {workflow} to the account that owns the repository")
+    return problems
+
+
 def check_project(repo_dir: Path | str, github, commit: str | None = None) -> SetupReport:
     """The checks of section 8.3, before work on a project starts and before every merge.
 
@@ -319,12 +382,7 @@ def check_project(repo_dir: Path | str, github, commit: str | None = None) -> Se
     else:
         problems.append(f"the frame has the confidentiality level {level!r}; the factory works on open and restricted projects")
 
-    try:                                                                                 # 7.3, event policy
-        github.event_policies()
-        notes.append("the event policy of Actions was read through the API; its content is not checked by the factory yet, "
-                     "the owner confirms it (section 8.3)")
-    except GitHubError as exc:
-        notes.append(f"the event policy of Actions could not be read through the API ({exc}); the owner confirms it (section 8.3)")
+    problems += event_policy_problems(github, (repository.get("owner") or {}).get("id"))  # 7.3, event policy
     return SetupReport(tuple(problems), tuple(notes))
 
 

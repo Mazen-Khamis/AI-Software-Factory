@@ -7,8 +7,9 @@ Run by the owner, never by the CI of the factory:
     FACTORY_INTEGRATION_REPO    the local clone of the integration repository, `main` pulled
 
 The tests only read: GET requests to GitHub, and Git in the local clone. They
-write no record and change no setting. They were written from GitHub's
-documentation of its API and have not been run; where an answer of GitHub has
+write no record and change no setting. GC-09 and GC-10 were written from
+GitHub's documentation of its API; GC-15 was written from the answer recorded
+in tests/fixtures/github/actions-policies.json. Where an answer of GitHub has
 another form than the core expects, the check reports that it could not read
 it, and the test that fails names the check.
 """
@@ -19,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from factory.project_setup import check_project, owner_problems, protection_problems
-from factory.verification import GhCli, GitHubError
+from factory.project_setup import EVENT_POLICY, check_project, event_policy_problems, owner_problems, protection_problems
+from factory.verification import GhCli
 
 pytestmark = pytest.mark.integration
 
@@ -97,17 +98,31 @@ def test_gc10_the_check_reads_every_rule_of_the_project_and_names_what_is_missin
     assert unexpected == [], "the project is not set up as section 7 asks, or the check reads GitHub wrongly"
 
 
-@pytest.mark.req("SR-023")
-def test_gc15_the_core_reads_the_event_policy_through_the_api_or_reports_that_it_cannot(live):
-    try:
-        answer = live.github.event_policies()
-        print("the API answered:", str(answer)[:500])
-        readable = True
-    except GitHubError as exc:
-        print("the API did not answer:", exc)
-        readable = False
+@pytest.mark.req("SR-023", "SR-007")
+def test_gc15_the_core_reads_the_event_policy_in_the_form_it_expects(live):
+    """The answer of GitHub has the fields the check reads. Says nothing about whether the policy is the right one."""
+    policies = live.github.event_policies()
+    print("policies of Actions:", len(policies))
+    assert policies, "the repository has no policy of Actions"
+    for policy in policies:
+        print(f"policy {policy['id']} {policy['name']!r}: enforcement {policy['enforcement']}, "
+              f"workflows {policy['conditions']['workflow_path']['include']}, "
+              f"rules {[(rule['type'], rule['parameters']) for rule in policy['rules']]}")
+        assert isinstance(policy["enforcement"], str) and isinstance(policy["conditions"]["workflow_path"]["include"], list)
+        assert {rule["type"] for rule in policy["rules"]} <= {"restrict_action_events", "restrict_actions_actors"}, \
+            "a kind of rule the check does not know"
+    problems = event_policy_problems(live.github, live.repository["owner"]["id"])
+    assert not any("could not be read" in problem for problem in problems), problems
+
+
+@pytest.mark.req("SR-023", "SR-007")
+def test_gc15_the_event_policy_of_the_project_is_the_one_of_section_7_3(live):
+    """Every workflow of the table has an active policy with exactly its events, for the owner's account only."""
+    problems = event_policy_problems(live.github, live.repository["owner"]["id"])
+    for problem in problems:
+        print("problem:", problem)
+    assert set(EVENT_POLICY) == {".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml",
+                                 ".github/workflows/factory-agent.yml"}
+    assert problems == [], "the event policy of the project is not the one of section 7.3"
     report = check_project(live.repo, live.github, live.head)
-    (note,) = [n for n in report.notes if "event policy" in n]
-    assert ("was read through the API" in note) is readable
-    assert "the owner confirms it" in note
-    assert not any("event policy" in problem for problem in report.problems)      # it refuses no work either way
+    assert not any("event policy" in problem for problem in report.problems) and report.notes == ()

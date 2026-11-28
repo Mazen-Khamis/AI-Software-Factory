@@ -5,6 +5,7 @@ Every key is a throwaway key. The tests against the real platform are in
 tests/integration/.
 """
 
+import copy
 import subprocess
 
 import pytest
@@ -13,14 +14,16 @@ import yaml
 from factory import project_setup
 from factory.adapters import FakeClock, get_adapter
 from factory.project_setup import (
-    SetupReport, check_project, create_records_branch, default_branch_problems, owner_problems, project_files,
+    EVENT_POLICY, SetupReport, check_project, create_records_branch, default_branch_problems, event_policy_problems,
+    owner_problems, project_files,
     shipped_files, write_project_files, write_rule_missing,
 )
 from factory.records import load_record
 from factory.records_branch import RecordsBranch, WriteRefused
 from factory.runs import Refused, RunController, StartedRun
 from factory.status import check_project as check_level
-from helpers.fake_github import FakeGitHub
+from factory.verification import GitHubError
+from helpers.fake_github import FakeGitHub, policies_of_section_7_3, recorded_policy
 from helpers.packages import add_remote, scanner
 from helpers.records_project import Project, keygen, public
 from helpers.task_project import TASK, TaskProject
@@ -56,14 +59,150 @@ def setup(shared):
 # ------------------------------------------------------------ section 8.3
 
 @pytest.mark.req("SR-023", "SR-040")
-def test_project_that_is_set_up_completely_passes_and_the_event_policy_is_a_note(setup):
+def test_project_that_is_set_up_completely_passes_with_the_event_policy_of_section_7_3(setup):
     report = setup.check()
-    assert report.problems == () and report.passed
-    assert len(report.notes) == 1 and "could not be read through the API" in report.notes[0]     # GC-15: it says so
-    setup.github.policies = [{"workflow": ".github/workflows/verify-trusted.yml", "events": ["pull_request_target"]}]
-    report = setup.check()
-    assert report.passed and "was read through the API" in report.notes[0] and "the owner confirms it" in report.notes[0]
+    assert report.problems == () and report.passed and report.notes == ()
+    assert "event_policies" in setup.github.calls                                # GC-15: the policy is read and judged
     assert not any(call.startswith(("add_", "remove_", "merge_", "close_", "comment", "create_")) for call in setup.github.calls)
+
+
+# ------------------------------------------------- the event policy (7.3, GC-15)
+
+VERIFY, GATE, AGENT = (f".github/workflows/{name}.yml" for name in ("verify-trusted", "approval-gate", "factory-agent"))
+OWNER_ID = 1100000002
+
+
+class Policies:
+    def __init__(self, policies):
+        self.policies = policies
+
+    def event_policies(self):
+        if self.policies is None:
+            raise GitHubError("HTTP 404: Not Found")
+        return self.policies
+
+
+def policy_problems(policies, owner_id=OWNER_ID):
+    return event_policy_problems(Policies(policies), owner_id)
+
+
+def events_of(policy):
+    return next(rule for rule in policy["rules"] if rule["type"] == "restrict_action_events")["parameters"]
+
+
+@pytest.mark.req("SR-023", "SR-007")
+def test_gc15_recorded_answer_of_github_is_read_and_one_policy_per_row_passes():
+    """The fixture is the answer of GitHub for the integration repository; the fake builds its policies from it."""
+    recorded = recorded_policy()
+    assert recorded["enforcement"] == "active" and set(recorded) >= {"id", "conditions", "rules", "target"}
+    assert recorded["conditions"]["workflow_path"]["include"] == [VERIFY, GATE, AGENT]
+    assert policy_problems(policies_of_section_7_3()) == []
+    assert set(EVENT_POLICY) == {VERIFY, GATE, AGENT}
+    assert EVENT_POLICY[VERIFY] == EVENT_POLICY[GATE] == ("pull_request_target",) and EVENT_POLICY[AGENT] == ("workflow_dispatch",)
+    two = policies_of_section_7_3()                                             # one policy may hold both rows of one event
+    two[0]["conditions"]["workflow_path"]["include"] = [VERIFY, GATE]
+    assert policy_problems([two[0], two[2]]) == []
+
+
+@pytest.mark.req("SR-023", "SR-007")
+def test_gc15_recorded_policy_of_the_integration_repository_allows_every_workflow_both_events_and_is_refused():
+    """As recorded on 27 Nov 2026: one policy, three workflows, one list of two events. That is more than the table allows."""
+    problems = policy_problems([recorded_policy()])
+    assert problems == [
+        f"the event policy 17727 allows {VERIFY} the events pull_request_target, workflow_dispatch; section 7.3 allows only pull_request_target",
+        f"the event policy 17727 allows {GATE} the events pull_request_target, workflow_dispatch; section 7.3 allows only pull_request_target",
+        f"the event policy 17727 allows {AGENT} the events pull_request_target, workflow_dispatch; section 7.3 allows only workflow_dispatch",
+    ]
+
+
+def spoil(policies, what):
+    """One way in which the policies are not the ones of section 7.3. Returns the policies to judge."""
+    verify, gate, agent = policies
+    if what == "unreadable":
+        return None
+    if what == "none":
+        return []
+    if what == "one workflow not named":
+        return [verify, agent]
+    if what == "not active":
+        gate["enforcement"] = "disabled"
+    elif what == "evaluate only":
+        gate["enforcement"] = "evaluate"
+    elif what == "one more event":
+        events_of(verify)["allowed_events"].append("push")
+    elif what == "another event":
+        events_of(agent)["allowed_events"] = ["schedule"]
+    elif what == "events not restricted":
+        verify["rules"] = [rule for rule in verify["rules"] if rule["type"] != "restrict_action_events"]
+    elif what == "actor not restricted":
+        gate["rules"] = [rule for rule in gate["rules"] if rule["type"] != "restrict_actions_actors"]
+    elif what == "another actor":
+        next(r for r in gate["rules"] if r["type"] == "restrict_actions_actors")["parameters"]["allowed_actors"].append({"id": 7, "type": "User"})
+    elif what == "a second policy that allows more":
+        wide = copy.deepcopy(verify)
+        wide["id"] = 99
+        events_of(wide)["allowed_events"] = ["pull_request_target", "pull_request"]
+        return [verify, gate, agent, wide]
+    elif what == "pattern":
+        verify["conditions"]["workflow_path"]["include"] = [".github/workflows/*.yml"]
+    elif what == "exclusion":
+        gate["conditions"]["workflow_path"]["exclude"] = [GATE]
+    elif what == "another form":
+        del agent["conditions"]
+    elif what == "not a list of policies":
+        return {"total_count": 3}
+    return policies
+
+
+POLICY_CASES = [
+    ("unreadable", "the event policy of Actions could not be read: HTTP 404"),
+    ("none", f"no event policy of Actions names {VERIFY}"),
+    ("one workflow not named", f"no event policy of Actions names {GATE}"),
+    ("not active", f"the event policy of Actions for {GATE} is not active (enforcement: disabled)"),
+    ("evaluate only", f"the event policy of Actions for {GATE} is not active (enforcement: evaluate)"),
+    ("one more event", f"the event policy 1 allows {VERIFY} the events pull_request_target, push"),
+    ("another event", f"the event policy 3 allows {AGENT} the events schedule; section 7.3 allows only workflow_dispatch"),
+    ("events not restricted", f"the event policy 1 does not restrict the events of {VERIFY}"),
+    ("actor not restricted", f"the event policy 2 does not restrict the actor for {GATE} to the account that owns the repository"),
+    ("another actor", f"the event policy 2 does not restrict the actor for {GATE} to the account that owns the repository"),
+    ("a second policy that allows more", f"the event policy 99 allows {VERIFY} the events pull_request, pull_request_target"),
+    ("pattern", "the event policy 1 selects workflows by a pattern or an exclusion"),
+    ("exclusion", "the event policy 2 selects workflows by a pattern or an exclusion"),
+    ("another form", "its answer has another form than expected"),
+    ("not a list of policies", "its answer has another form than expected"),
+]
+
+
+@pytest.mark.req("SR-023", "SR-007")
+@pytest.mark.parametrize("what,word", POLICY_CASES)
+def test_gc15_event_policy_that_is_not_the_one_of_section_7_3_is_a_failure_that_names_it(setup, what, word):
+    problems = policy_problems(spoil(policies_of_section_7_3(), what))
+    assert any(word in problem for problem in problems), problems
+    setup.github.policies = spoil(policies_of_section_7_3(), what)               # and the check of 8.3 reports the same
+    report = setup.check()
+    assert not report.passed and list(report.problems) == problems and report.notes == ()
+
+
+@pytest.mark.req("SR-023", "SR-007")
+def test_gc15_actor_must_be_the_account_that_owns_the_repository():
+    assert policy_problems(policies_of_section_7_3(), owner_id=OWNER_ID) == []
+    for other in (OWNER_ID + 1, None, str(OWNER_ID)):
+        problems = policy_problems(policies_of_section_7_3(), owner_id=other)
+        assert len(problems) == 3 and all("does not restrict the actor" in problem for problem in problems)
+
+
+@pytest.mark.req("SR-023", "FR-066")
+def test_gc15_start_is_refused_with_a_blocker_rule_missing_while_the_event_policy_does_not_match(tmp_path):
+    factory = Factory(tmp_path)
+    factory.setup.github.policies = [recorded_policy()]
+    refused = factory.controller().start_task(TASK, factory.project.main)
+    assert isinstance(refused, Refused) and len(refused.reasons) == 3 and all("the event policy 17727 allows" in r for r in refused.reasons)
+    (blocker,) = factory.project.of_kind("blocker")
+    assert refused.blocker_id == blocker.id and blocker.data["reason"]["code"] == "rule_missing"
+    assert factory.project.of_kind("workorder") == []                            # nothing was started
+    factory.setup.github.policies = None                                         # cannot be read: a failure too
+    again = factory.controller().start_task(TASK, factory.project.main)
+    assert isinstance(again, Refused) and "could not be read" in again.reasons[0]
 
 
 def change(github, what):

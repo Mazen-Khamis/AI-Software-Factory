@@ -11,11 +11,35 @@ what was not called.
 import copy
 import json
 import subprocess
+from pathlib import Path
 
 from factory.verification import GitHub, GitHubError
 
+POLICY_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "github" / "actions-policies.json"
+
+
+def recorded_policy():
+    """The policy of the integration repository in full, as GitHub answered on 27 Nov 2026."""
+    recorded = json.loads(POLICY_FIXTURE.read_text(encoding="utf-8"))
+    return recorded["GET repos/{owner}/{repo}/actions/policies/17727"]
+
+
+def policies_of_section_7_3():
+    """One policy per row of the table of section 7.3, each in the recorded form."""
+    rows = ((".github/workflows/verify-trusted.yml", "pull_request_target"),
+            (".github/workflows/approval-gate.yml", "pull_request_target"),
+            (".github/workflows/factory-agent.yml", "workflow_dispatch"))
+    made = []
+    for number, (workflow, event) in enumerate(rows, start=1):
+        policy = recorded_policy()
+        policy["id"], policy["name"] = number, f"factory-{number}"
+        policy["conditions"]["workflow_path"]["include"] = [workflow]
+        next(r for r in policy["rules"] if r["type"] == "restrict_action_events")["parameters"]["allowed_events"] = [event]
+        made.append(policy)
+    return made
+
 REPOSITORY = {"id": 1100000001, "full_name": "owner/trusscalc", "default_branch": "main", "private": False,
-              "owner": {"login": "owner"},
+              "owner": {"login": "owner", "id": 1100000002},
               "security_and_analysis": {"secret_scanning": {"status": "enabled"},
                                         "secret_scanning_push_protection": {"status": "enabled"}}}
 IDENTITY = "https://github.com/owner/trusscalc/.github/workflows/verify-trusted.yml@refs/heads/main"
@@ -47,7 +71,7 @@ class FakeGitHub(GitHub):
         self.permissions = {}                 # default permissions of workflows
         self.keys = {}                        # account -> public SSH signing keys ("ssh-ed25519 AAAA…")
         self.plan = "free"
-        self.policies = None                  # the policies of Actions; None: the API does not answer
+        self.policies = None                  # the policies of Actions in full; None: the API does not answer
 
     def _called(self, name):
         self.calls.append(name)
@@ -216,6 +240,7 @@ class FakeGitHub(GitHub):
         self.rules = {"factory-records": [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "required_linear_history"}]}
         self.permissions = {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False}
         self.keys = {"owner": [human_public_key]}
+        self.policies = policies_of_section_7_3()
 
     def add_check(self, commit, name, conclusion="success", status="completed", started="2026-11-25T10:05:00Z",
                   app="github-actions"):

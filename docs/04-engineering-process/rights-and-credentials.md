@@ -74,5 +74,5 @@ Inspected for SR-007, each time a workflow or this document changes:
 1. Section 2 equals the shipped workflows: permissions, secrets, checkouts. Automated in `tests/security/test_rights.py`.
 2. The job that runs the agent's code has no permission but `contents: read` and no secret. Automated in the same test.
 3. No file under `src/` or `tools/` holds a path to a human key, and nothing starts or asks a key agent. Automated in the same test.
-4. On GitHub, the settings of section 7 of the specification hold for the project. The core reads them before work and before a merge (`factory.project_setup.check_project`); the event policy is confirmed by the owner while the API does not report it.
+4. On GitHub, the settings of section 7 of the specification hold for the project. The core reads them before work and before a merge (`factory.project_setup.check_project`); the event policy is read through the API and compared with the table of section 7.3 like the other settings.
 5. The owner's machine: the human key has a passphrase, and no key agent holds it. Not automated; the owner confirms it.
