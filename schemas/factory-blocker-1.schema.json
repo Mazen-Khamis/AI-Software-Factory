@@ -33,7 +33,8 @@
             "verification_failed",
             "verification_not_executable",
             "rule_missing",
-            "base_moved"
+            "base_moved",
+            "run_limit"
           ]
         },
         "text": {
@@ -83,7 +84,8 @@
             "verification_failed",
             "verification_not_executable",
             "rule_missing",
-            "base_moved"
+            "base_moved",
+            "run_limit"
           ]
         },
         "ref": {
