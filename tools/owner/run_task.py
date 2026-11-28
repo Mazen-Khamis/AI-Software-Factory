@@ -88,6 +88,7 @@ def run_one(repo_dir, name, key, task="TASK-0001", wait=30, out=print, adapter_n
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    common.require_released_checkout()
     step = run_one(args.repo_dir, args.repo, args.key, args.task, args.wait, adapter_name=args.adapter)
     return 0 if step is not None else 1
 

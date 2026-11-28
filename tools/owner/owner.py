@@ -242,6 +242,8 @@ def use(args, out=print):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    if args.command == "runs":                          # the one subcommand that takes a key
+        common.require_released_checkout()
     return {"status": status, "runs": runs, "shipped": shipped, "use": use}[args.command](args)
 
 

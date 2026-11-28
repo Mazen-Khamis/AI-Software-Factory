@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -136,11 +137,32 @@ def test_decide_script_of_the_owner_writes_a_decision_signed_with_the_key_it_is_
     project.add("blocker.yaml")
     project.git("push", "--quiet", "origin", "refs/heads/factory-records:refs/heads/factory-records")
     blocker = "BLK-20261124T204000Z-4a5b6c"
-    script = OWNER / "decide.py"
+    # The scripts with a key run only from a clean checkout of main that the Python environment takes the
+    # factory from. These tests run on a work branch, so the script runs from such a checkout made here:
+    # the scripts and the package of this working copy, committed on a branch main of their own.
+    released = tmp_path / "released"
+    ignore = shutil.ignore_patterns("__pycache__", "*.bat")
+    shutil.copytree(OWNER, released / "tools" / "owner", ignore=ignore)
+    shutil.copytree(ROOT / "src" / "factory", released / "src" / "factory", ignore=ignore)
+    shutil.copytree(ROOT / "schemas", released / "schemas")          # the package reads its schemas from there
+    (released / ".gitignore").write_bytes(b"__pycache__/\n")
+    for command in (["init", "-q", "-b", "main"], ["add", "-A"],
+                    ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                     "commit", "-q", "-m", "the released state"]):
+        subprocess.run(["git", "-C", str(released), *command], check=True, capture_output=True)
+    script = released / "tools" / "owner" / "decide.py"
+    environment = {**os.environ, "XDG_STATE_HOME": str(tmp_path / "state"), "PYTHONPATH": str(released / "src")}
 
     def decide(*args):
         return subprocess.run([sys.executable, str(script), *map(str, args)], cwd=project.repo, capture_output=True,
-                              text=True, env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "state")})
+                              text=True, env=environment)
+
+    # from a checkout that is not on main, the script stops before it reads anything
+    subprocess.run(["git", "-C", str(released), "checkout", "-q", "-b", "wp/some-work"], check=True, capture_output=True)
+    stopped = decide(project.human, blocker, "retry", "From a work branch.")
+    assert stopped.returncode != 0 and "REFUSED" in stopped.stderr and "not on main" in stopped.stderr
+    assert project.records.read_records()[-1].kind == "blocker"
+    subprocess.run(["git", "-C", str(released), "checkout", "-q", "main"], check=True, capture_output=True)
 
     assert "must be retry or abandon" in decide(project.human, blocker, "maybe", "x").stderr
     assert "no blocker" in decide(project.human, "BLK-20261124T204000Z-ffffff", "retry", "x").stderr

@@ -432,6 +432,206 @@ def test_environment_script_adds_the_github_cli_to_the_path_after_the_activation
     assert path[0] < next(i for i, line in enumerate(commands) if line.startswith("where gh "))
 
 
+# ------------------------------------------- only from a clean checkout of main
+
+KEY_SCRIPTS = SCRIPTS                      # every script that takes a key, the human one or the recording one
+
+
+def git(folder, *args):
+    done = subprocess.run(["git", "-C", str(folder), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                           "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", *args], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    """A repository that looks like a clean checkout of main of the factory: one commit, the scripts of the owner in it."""
+    folder = tmp_path / "factory"
+    (folder / "tools" / "owner").mkdir(parents=True)
+    (folder / "src" / "factory").mkdir(parents=True)
+    (folder / "src" / "factory" / "__init__.py").write_bytes(b"")
+    (folder / ".gitignore").write_bytes(b"__pycache__/\n")
+    (folder / ".gitattributes").write_bytes(b"*.bat text eol=crlf\n")
+    script = (OWNER / "factory-env.bat").read_bytes().decode("ascii")
+    # nothing of this machine is activated by the tests: the environment of the copy does not exist
+    venv = re.search(r'^set "FACTORY_VENV=.*"\r?$', script, flags=re.M).group(0).strip()
+    script = script.replace(venv, f'set "FACTORY_VENV={tmp_path / "no-such-environment"}"')
+    (folder / "tools" / "owner" / "factory-env.bat").write_bytes(script.encode("ascii"))
+    git(tmp_path, "init", "-q", "-b", "main", str(folder))
+    git(folder, "add", "-A")
+    git(folder, "commit", "-q", "-m", "the released state")
+    return folder
+
+
+CHANGES = {
+    "another branch": lambda folder: git(folder, "checkout", "-q", "-b", "wp/11-run-limit"),
+    "detached HEAD": lambda folder: git(folder, "checkout", "-q", "--detach", "HEAD"),
+    "changed file": lambda folder: (folder / "src" / "factory" / "__init__.py").write_bytes(b"CHANGED = True\n"),
+    "staged change": lambda folder: ((folder / "src" / "factory" / "__init__.py").write_bytes(b"CHANGED = True\n"),
+                                     git(folder, "add", "-A")),
+    "new file": lambda folder: (folder / "src" / "factory" / "new_module.py").write_bytes(b"NEW = True\n"),
+    "deleted file": lambda folder: (folder / ".gitattributes").unlink(),
+}
+SAYS = {"another branch": "not on main", "detached HEAD": "on no branch", "changed file": "not committed",
+        "staged change": "not committed", "new file": "not committed", "deleted file": "not committed"}
+
+
+@pytest.mark.req("SR-006")
+def test_clean_checkout_of_main_is_accepted_and_ignored_files_do_not_count(checkout):
+    assert common.checkout_problem(checkout) is None
+    (checkout / "src" / "factory" / "__pycache__").mkdir()
+    (checkout / "src" / "factory" / "__pycache__" / "x.pyc").write_bytes(b"x")
+    assert common.checkout_problem(checkout) is None
+
+
+@pytest.mark.req("SR-006")
+@pytest.mark.parametrize("change", sorted(CHANGES))
+def test_checkout_that_is_not_main_or_not_clean_is_refused_with_its_reason(checkout, change):
+    """The finding of 28 Nov 2026: a script of the owner ran the uncommitted code of a work branch."""
+    CHANGES[change](checkout)
+    assert SAYS[change] in common.checkout_problem(checkout)
+    with pytest.raises(SystemExit) as stopped:
+        common.require_released_checkout(checkout)
+    assert str(stopped.value).startswith("REFUSED: the factory checkout") and "Nothing was done" in str(stopped.value)
+
+
+@pytest.mark.req("SR-006")
+def test_detached_head_is_refused_also_at_the_commit_of_main(checkout):
+    git(checkout, "checkout", "-q", "--detach", "main")
+    assert git(checkout, "rev-parse", "HEAD") == git(checkout, "rev-parse", "main")
+    assert "detached HEAD" in common.checkout_problem(checkout)
+
+
+@pytest.mark.req("SR-006")
+def test_folder_that_is_no_repository_or_only_lies_inside_one_is_refused(checkout, tmp_path):
+    assert "not the top folder" in common.checkout_problem(tmp_path / "nothing-here")
+    assert "not the top folder" in common.checkout_problem(checkout / "tools")
+
+
+@pytest.mark.req("SR-006")
+def test_python_environment_that_takes_the_factory_from_another_folder_is_refused(checkout, monkeypatch):
+    """The environment of the owner installs the factory from his clone. One that points at another clone runs other code."""
+    import factory
+    assert common.package_problem(ROOT) is None                         # these tests run the code of their own checkout
+    assert "takes the package factory from" in common.package_problem(checkout)
+    with pytest.raises(SystemExit, match="takes the package factory from"):
+        common.require_released_checkout(checkout)                       # the checkout itself is clean and on main
+    monkeypatch.setattr(factory, "__path__", [str(checkout / "src" / "factory")])
+    assert common.package_problem(checkout) is None
+    common.require_released_checkout(checkout)                           # both hold: nothing is raised
+
+
+@pytest.mark.req("SR-006")
+@pytest.mark.parametrize("module,arguments", [
+    (approve, ("hum",)), (decide, ("hum", "BLK-20261125T235619Z-f8e271", "retry", "Start once more.")),
+    (approve_change, ("hum", REPO, RUN)), (reject_change, ("hum", REPO, RUN, "Not wanted.")),
+    (merge_script, ("rec", REPO, RUN)), (forge_evidence, ("rec", RUN)), (verify_step, ("rec", REPO, RUN)),
+    (run_task, ("rec", REPO)), (agent_trial, ("twice", "rec", REPO)), (owner, ("runs", "1", "--key", "rec")),
+])
+def test_every_script_that_takes_a_key_stops_before_it_does_anything_when_the_checkout_is_refused(
+        module, arguments, checkout, tmp_path, monkeypatch):
+    """Human key or recording key: with the checkout on a work branch, no script reads a record or asks GitHub."""
+    git(checkout, "checkout", "-q", "-b", "wp/11-run-limit")
+    monkeypatch.setattr(common, "FACTORY", checkout)
+    monkeypatch.chdir(tmp_path)                                          # not a repository: a script that went on would fail otherwise
+    with pytest.raises(SystemExit) as stopped:
+        module.main(list(arguments))
+    assert "REFUSED" in str(stopped.value) and "not on main" in str(stopped.value)
+
+
+@pytest.mark.req("SR-006")
+def test_the_guard_is_the_first_thing_every_script_with_a_key_does_and_help_still_works():
+    for name in KEY_SCRIPTS:
+        text = (OWNER / name).read_text(encoding="utf-8")
+        body = text.split("def main(argv=None):\n")[1]
+        assert body.startswith("    args = build_parser().parse_args(argv)\n    common.require_released_checkout()\n"), name
+    text = (OWNER / "owner.py").read_text(encoding="utf-8")
+    assert 'if args.command == "runs":' in text and text.count("common.require_released_checkout()") == 1
+    for name in ("status", "shipped", "use"):                           # they take no key
+        assert f'args.command == "{name}"' not in text
+    with pytest.raises(SystemExit) as stopped:                          # the help text is shown from any checkout
+        approve.main(["--help"])
+    assert stopped.value.code == 0
+
+
+def environment_script(checkout, tmp_path):
+    """Call the copy of factory-env.bat of a checkout in a command prompt. Returns (output, variables after it)."""
+    caller = tmp_path / "call-it.cmd"
+    caller.write_bytes(("@echo off\r\n"
+                        'set "S=left over"\r\nset "HUM=left over"\r\nset "REC=left over"\r\n'
+                        f'call "{checkout}\\tools\\owner\\factory-env.bat"\r\n'
+                        "echo EXIT=[%ERRORLEVEL%]\r\necho S=[%S%]\r\necho HUM=[%HUM%]\r\necho REC=[%REC%]\r\n"
+                        "echo FACTORY_REPO=[%FACTORY_REPO%]\r\necho VIRTUAL_ENV=[%VIRTUAL_ENV%]\r\necho R=[%R%]\r\n").encode("ascii"))
+    environment = {k: v for k, v in os.environ.items() if k.upper() != "VIRTUAL_ENV"}
+    done = subprocess.run(["cmd", "/d", "/c", str(caller)], capture_output=True, text=True, env=environment, timeout=120,
+                          stdin=subprocess.DEVNULL)
+    values = dict(re.findall(r"^(\w+)=\[(.*)\]$", done.stdout, flags=re.M))
+    return done.stdout + done.stderr, values
+
+
+windows_only = pytest.mark.skipif(os.name != "nt", reason="factory-env.bat runs in the command prompt of Windows only")
+
+
+@windows_only
+@pytest.mark.req("SR-006")
+def test_environment_script_sets_its_variables_from_a_clean_checkout_of_main(checkout, tmp_path):
+    output, values = environment_script(checkout, tmp_path)
+    assert "ok       factory checkout on main, nothing uncommitted" in output and "REFUSED" not in output
+    assert values["EXIT"] == "0"
+    assert values["S"] == str(checkout / "tools" / "owner") and values["FACTORY_REPO"] == str(checkout)
+    assert values["HUM"].endswith("factory_human") and values["VIRTUAL_ENV"] == ""
+    # no integration repository next to this checkout: the script says so and still ends (it ended with a syntax error before)
+    assert "MISSING  R:" in output and values["R"] == ""
+    integration = tmp_path / "factory-stage-a-integration"
+    git(tmp_path, "init", "-q", "-b", "main", str(integration))
+    git(integration, "remote", "add", "origin", "https://github.com/owner/trusscalc.git")
+    output, values = environment_script(checkout, tmp_path)
+    assert (values["EXIT"], values["R"]) == ("0", "owner/trusscalc") and "ok       R=owner/trusscalc" in output
+
+
+@windows_only
+@pytest.mark.req("SR-006")
+@pytest.mark.parametrize("change", sorted(CHANGES))
+def test_environment_script_refuses_and_sets_nothing_unless_the_checkout_is_clean_and_on_main(checkout, tmp_path, change):
+    CHANGES[change](checkout)
+    output, values = environment_script(checkout, tmp_path)
+    assert output.count("REFUSED") == 1 and "Nothing was set" in output, output
+    assert values == {"EXIT": "1", "S": "", "HUM": "", "REC": "", "FACTORY_REPO": "", "VIRTUAL_ENV": "", "R": ""}
+    assert "ok       git" not in output                                  # it stopped before anything else
+
+
+@windows_only
+@pytest.mark.req("SR-006")
+def test_environment_script_never_runs_or_prints_the_name_of_a_branch(checkout, tmp_path):
+    git(checkout, "checkout", "-q", "-b", "x&echo.INJECTED&rem")
+    output, values = environment_script(checkout, tmp_path)
+    assert values["EXIT"] == "1" and "INJECTED" not in output and "another branch than main" in output
+
+
+@pytest.mark.req("SR-006")
+def test_environment_script_checks_the_checkout_before_it_activates_or_sets_anything_for_the_scripts():
+    text = (OWNER / "factory-env.bat").read_bytes().decode("ascii")
+    commands = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().lower().startswith("rem")]
+    refusal = commands.index("exit /b 1")
+    assert commands[refusal + 1] == ":released"
+    assert all("activate.bat" not in line and not line.lower().startswith("where ") for line in commands[:refusal])
+    cleared = commands[commands.index('set "FACTORY_REFUSED="', commands.index("if not defined FACTORY_REFUSED goto :released")):refusal]
+    assert {'set "S="', 'set "HUM="', 'set "REC="', 'set "FACTORY_RECORDING_KEY="', 'set "FACTORY_REPO="'} <= set(cleared)
+    assert "symbolic-ref --short -q HEAD" in text and "status --porcelain" in text
+    assert "%FACTORY_BRANCH%" not in text                               # the name of the branch is never expanded
+
+
+@pytest.mark.support
+def test_agents_file_binds_the_agent_to_its_own_clone_and_the_workflow_says_why():
+    rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    rule = next(line for line in rules.splitlines() if line.startswith("9. "))
+    assert "AI-Software-Factory-agent" in rule and "never in the owner's clone" in rule
+    workflow = (ROOT / "docs" / "04-engineering-process" / "development-workflow.md").read_text(encoding="utf-8")
+    assert "**Two working copies**" in workflow and "rule 9 of `AGENTS.md`" in workflow
+    assert "REFUSED" in GUIDE.read_text(encoding="utf-8")
+
+
 # ------------------------------------------------------------------ the guide
 
 @pytest.mark.support

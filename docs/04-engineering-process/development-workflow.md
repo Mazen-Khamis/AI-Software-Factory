@@ -15,6 +15,18 @@ Everything any AI writes reaches the default branch through a pull request that 
 
 **Credentials.** A coding agent works in the devcontainer without access to the owner's human signing key, the recording key of the factory, or any credential that permits privileged operations on a repository. The devcontainer mounts no SSH keys, and forwarding of the SSH agent and of Git credentials from the host is switched off. The agent commits on its branch without signing; pushing, signing, approving and merging are done by the owner outside the agent's session (ADR-0005). Every session in which an AI changes the repository gets a row in [docs/ai-use-log.md](../ai-use-log.md).
 
+**Two working copies** (added on 28 Nov 2026 on the owner's decision, written by the coding agent, not reviewed). The repository is cloned twice on the owner's machine, and each clone has its own Python environment:
+
+| | Owner's clone | Agent's clone |
+| --- | --- | --- |
+| Folder | `AI-Software-Factory` | `AI-Software-Factory-agent`, next to it |
+| Branch | always `main`; only `git pull` and the owner's own commits | the branches of the work packages |
+| Python environment | `venvs\factory`, installed from the owner's clone | `venvs\factory-agent`, installed from the agent's clone |
+| Scripts of `tools\owner`, recording key, human key | here only | never |
+| Coding agent | never works here | works here only |
+
+The reason is a finding of 28 Nov 2026: with one working copy, a script of the owner ran the uncommitted code of a work branch the agent had checked out, and wrote a record that `main` could not read. Two guards keep the separation from resting on discipline alone. `tools\owner\factory-env.bat` and every script under `tools\owner` that takes a key refuse unless the checkout they lie in is on `main` (a detached HEAD is refused) with nothing uncommitted; the scripts also refuse when the Python environment takes the package `factory` from another folder. And rule 9 of `AGENTS.md` binds every coding agent to its own clone. The guards compare with the local `main`; they do not ask GitHub whether `main` is up to date.
+
 ## 2. Work packages
 
 The work of a stage is cut into work packages under [docs/06-backlog/](../06-backlog/). Each package names:

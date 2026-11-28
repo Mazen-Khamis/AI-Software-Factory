@@ -24,6 +24,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    common.require_released_checkout()
     from factory.merge import Merge
     from factory.records_branch import RecordsBranch
     from factory.verification import GhCli
