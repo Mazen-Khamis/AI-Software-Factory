@@ -4,8 +4,9 @@ The answers have the form GitHub gave on 28 Nov 2026 (tests/fixtures/github/agen
 run, job, step and artifact is built from the recorded form, with the values of the agent job put in.
 The report of a run is written by the script the factory ships for the job (`agent_job.py`), from the
 files the job would leave behind, so the adapter is tested against what the job really writes. The
-result of the agent comes from tests/fixtures/agent/results.json, which is not recorded from a real
-run; the first real run of work package 11 replaces it.
+result of the agent comes from tests/fixtures/agent/results.json, recorded from Claude Code 2.1.330 on
+28 Nov 2026 and cleaned. Results that could not be recorded are derived from the recorded `success`
+in `_derived` below; they show how the mapping treats a form, not that the agent writes that form.
 
 A run behaves by its scenario, on a clock the tests move:
 
@@ -84,9 +85,55 @@ def job_script():
     return module
 
 
+RECORDED_MODEL = "claude-haiku-5-5"       # the model of the recorded results
+OTHER_MODEL = "claude-sonnet-5-5"         # a second model, in a derived result only
+
+
+def _derived() -> dict[str, Any]:
+    """Results that were not recorded, each made from the recorded `success` by the change its name says."""
+    def success(number: int) -> dict[str, Any]:
+        result = copy.deepcopy(RESULTS["success"])
+        result["session_id"] = f"00000000-0000-4000-8000-{number:012d}"
+        return result
+
+    two = success(2)                       # a second model with its own counts; the totals raised by them
+    two["modelUsage"][OTHER_MODEL] = {**two["modelUsage"][RECORDED_MODEL], "inputTokens": 512, "outputTokens": 40,
+                                      "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0, "costUSD": 0.0039,
+                                      "canonicalModel": OTHER_MODEL}
+    two["usage"]["input_tokens"] += 512
+    two["usage"]["output_tokens"] += 40
+    two["total_cost_usd"] += 0.0039
+
+    error = copy.deepcopy(RESULTS["max_turns"])     # the recorded error result under the other subtype
+    error.update(subtype="error_during_execution", session_id="00000000-0000-4000-8000-000000000005")
+    del error["terminal_reason"]
+
+    without = success(6)                   # no count, no model, no cost
+    for name in ("usage", "modelUsage", "num_turns", "total_cost_usd"):
+        del without[name]
+
+    zero = success(7)                      # every count reported as 0
+    zero.update(num_turns=0, total_cost_usd=0)
+    for name in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"):
+        zero["usage"][name] = 0
+    for name in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "costUSD"):
+        zero["modelUsage"][RECORDED_MODEL][name] = 0
+
+    broken = success(8)                    # values that cannot be counts
+    broken.update(num_turns="three", total_cost_usd=-5)
+    broken["usage"].update(input_tokens=-8, cache_creation_input_tokens="3157", cache_read_input_tokens=16839.5)
+    broken["modelUsage"][RECORDED_MODEL].update(inputTokens=None, cacheReadInputTokens=True, cacheCreationInputTokens=[1])
+    return {"two_models": two, "error_during_execution": error, "without_usage": without, "zero_usage": zero,
+            "broken_usage": broken}
+
+
+RECORDED = ("success", "max_turns", "denied_tool", "model_not_available")
+DERIVED = _derived()
+
+
 def agent_result(name: str) -> dict[str, Any]:
-    """An example result of the agent, as a copy."""
-    return copy.deepcopy(RESULTS[name])
+    """A result of the agent, as a copy: recorded (`RECORDED`), or derived from a recorded one."""
+    return copy.deepcopy(RESULTS[name] if name in RECORDED else DERIVED[name])
 
 
 _ENVIRONMENT = threading.Lock()

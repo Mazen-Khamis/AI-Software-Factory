@@ -73,6 +73,9 @@ STALE_LOCK_SECONDS = 600
 RUN_ID = re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}")
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@\[\]-]{0,99}")
 SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]{7,99}")
+# What the result says of the end of the agent and of the access it used (model provider, section 5).
+TERMINAL_REASON = re.compile(r"[a-z][a-z0-9_]{0,39}")
+EXPIRES_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z")
 AGENT_VERSION = re.compile(r"(\d+\.\d+\.\d+)\b")
 
 # kind of token in a run record -> name of the field in the result of Claude Code
@@ -315,18 +318,23 @@ def provenance_of(order: dict[str, Any], report: dict[str, Any] | None, state: s
     result = usable["result"] if usable else None
     version = AGENT_VERSION.match(usable["agent"]["version"] or "") if usable else None
     session = result.get("session_id") if result else None
+    expires = result.get("credential_expires_at") if result else None
+    terminal = result.get("terminal_reason") if result else None
     usage, model = usage_of(result, billing)
     return {
         "adapter": {"name": NAME, "version": VERSION},
         "agent": {"name": AGENT, "version": version.group(1) if version else NOT_REPORTED},
         "provider": PROVIDER,
         "credential": order.get("credential", NOT_REPORTED),
+        # as the agent reported it: when the access of the run ends, never the access itself
+        "credential_expires_at": expires if isinstance(expires, str) and EXPIRES_AT.fullmatch(expires) else NOT_REPORTED,
         "model_requested": order["model_requested"],
         "model_reported": model,
         "parameters": {"max_turns": order["limits"]["turns"], "allowed_tools": list(TOOLS),
                        "restricted": True, "permission_prompts": "none"},
         "usage": usage,
         "report": state,
+        "terminal_reason": terminal if isinstance(terminal, str) and TERMINAL_REASON.fullmatch(terminal) else NOT_REPORTED,
         "session": session if isinstance(session, str) and SESSION.fullmatch(session) else NOT_REPORTED,
         "platform_run": platform_run,
     }

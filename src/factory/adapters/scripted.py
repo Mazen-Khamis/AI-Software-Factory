@@ -231,6 +231,7 @@ class ScriptedAdapter(AgentAdapter):
             "agent": {"name": description.agent, "version": VERSION if reported else NOT_REPORTED},
             "provider": "none",
             "credential": run.work_order.get("credential", NOT_REPORTED),
+            "credential_expires_at": NOT_REPORTED,
             "model_requested": run.work_order["model_requested"],
             "model_reported": NOT_REPORTED,
             "parameters": {"max_turns": run.work_order["limits"]["turns"], "scenario": run.scenario},
@@ -239,6 +240,7 @@ class ScriptedAdapter(AgentAdapter):
                        "tokens": {"input": 0, "output": 0}, "estimated_cost_usd": 0, "billed_cost_usd": None, "turns": 0}
                       if reported else NOT_REPORTED),
             "report": "ok" if reported else "missing",
+            "terminal_reason": NOT_REPORTED,
             "session": f"scripted-{run.work_order['run']}" if reported else NOT_REPORTED,
             "platform_run": NOT_REPORTED,
         }

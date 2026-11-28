@@ -434,10 +434,17 @@ def test_summary_keeps_numbers_and_names_and_drops_every_text_of_the_model():
     result["usage"]["note"] = "A TEXT INSIDE THE USAGE"
     kept = script.summary_of(result)
     assert "ANSWER" not in json.dumps(kept) and "TEXT" not in json.dumps(kept) and "result" not in kept
-    assert kept["subtype"] == "success" and kept["num_turns"] == 3 and kept["total_cost_usd"] == 0.0372
-    assert kept["usage"] == {"input_tokens": 8, "cache_creation_input_tokens": 6534, "cache_read_input_tokens": 71932,
-                             "output_tokens": 387, "server_tool_use": {"web_search_requests": 0}}
-    assert kept["modelUsage"] == {"claude-sonnet-5-5": {k: v for k, v in result["modelUsage"]["claude-sonnet-5-5"].items()}}
+    assert kept["subtype"] == "success" and kept["num_turns"] == 3 and kept["total_cost_usd"] == 0.00101039
+    counts = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+    assert [kept["usage"][name] for name in counts] == [6, 3157, 16839, 420]
+    assert kept["usage"]["server_tool_use"] == {"web_search_requests": 0, "web_fetch_requests": 0}
+    # the names the result holds as text inside its counts are dropped with every other text
+    assert "service_tier" not in kept["usage"] and "iterations" not in kept["usage"]
+    reported = result["modelUsage"]["claude-haiku-5-5"]
+    assert kept["modelUsage"] == {"claude-haiku-5-5": {k: v for k, v in reported.items() if not isinstance(v, str)}}
+    assert kept["modelUsage"]["claude-haiku-5-5"]["outputTokens"] == 420
+    # how the agent ended and when its access ends, as the result names them (model provider, section 5)
+    assert kept["terminal_reason"] == "completed" and kept["credential_expires_at"] == "2027-01-01T00:00:00.000Z"
     assert kept["permission_denials"] == [] and "error_text" not in kept
     assert script.summary_of("text") is None and script.summary_of(None) is None
 
@@ -449,9 +456,12 @@ def test_summary_keeps_the_short_text_of_an_error_and_the_names_of_denied_tools_
     kept = script.summary_of(error)
     assert kept["error_text"].startswith("The model is not available on this plan. x") and len(kept["error_text"]) == 500
     assert script.summary_of(agent_result("error_during_execution"))["error_text"] == "TEXT OF THE ERROR REMOVED"
-    assert script.summary_of(agent_result("max_turns"))["error_text"] == ""
+    limit = script.summary_of(agent_result("max_turns"))
+    assert limit["error_text"] == "TEXT OF THE ERROR REMOVED" and limit["terminal_reason"] == "max_turns"
+    assert "result" not in agent_result("max_turns")              # as recorded: a result at the turn limit has no answer
     denied = script.summary_of(agent_result("denied_tool"))
-    assert denied["permission_denials"] == ["Bash"] and "REMOVED" not in json.dumps(denied)
+    assert denied["permission_denials"] == ["Write"] and "REMOVED" not in json.dumps(denied)
+    assert denied["subtype"] == "success" and denied["is_error"] is False     # as recorded: the run went on
 
 
 @pytest.mark.req("IR-040", "IR-005")

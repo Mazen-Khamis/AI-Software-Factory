@@ -406,11 +406,13 @@ class RunController:
             "agent": {"name": description.agent, "version": NOT_REPORTED},
             "provider": NOT_REPORTED,
             "credential": order.get("credential", NOT_REPORTED),
+            "credential_expires_at": NOT_REPORTED,
             "model_requested": order["model_requested"],
             "model_reported": NOT_REPORTED,
             "parameters": {"max_turns": order["limits"]["turns"]},
             "usage": NOT_REPORTED,
             "report": "missing",
+            "terminal_reason": NOT_REPORTED,
             "session": NOT_REPORTED,
             "platform_run": NOT_REPORTED,
         }

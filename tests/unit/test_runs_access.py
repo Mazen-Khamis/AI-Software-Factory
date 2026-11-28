@@ -82,7 +82,11 @@ def test_mp01_run_record_of_a_run_takes_every_field_from_its_source(tmp_path):
     provenance = run["provenance"]
     assert tuple(provenance) == PROVENANCE_FIELDS
     assert provenance["provider"] == "anthropic" and provenance["credential"] == "CRED-trusscalc-1"
-    assert provenance["model_requested"] == provenance["model_reported"] == "claude-sonnet-5-5"
+    # the simulated platform answers with the recorded result, whose model is not the one the task asked for:
+    # the record keeps both as they are, the requested from the work order, the reported from the result
+    assert (provenance["model_requested"], provenance["model_reported"]) == ("claude-sonnet-5-5", "claude-haiku-5-5")
+    assert provenance["terminal_reason"] == "completed"
+    assert provenance["credential_expires_at"] == agent_result("success")["credential_expires_at"]
     expected = agent_result("success")
     assert provenance["usage"]["tokens"] == {"input": expected["usage"]["input_tokens"], "output": expected["usage"]["output_tokens"],
                                             "cache_creation": expected["usage"]["cache_creation_input_tokens"],

@@ -59,7 +59,8 @@ TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,80}")
 REPOSITORY = re.compile(r"[\w.-]+/[\w.-]+")
 
 # The fields of the result of the agent that the report copies. Everything else stays in the job.
-RESULT_VALUES = ("type", "subtype", "is_error", "num_turns", "session_id", "total_cost_usd", "duration_ms", "duration_api_ms")
+RESULT_VALUES = ("type", "subtype", "is_error", "num_turns", "session_id", "total_cost_usd", "duration_ms", "duration_api_ms",
+                 "terminal_reason", "credential_expires_at")
 RESULT_COUNTS = ("usage", "modelUsage")
 
 

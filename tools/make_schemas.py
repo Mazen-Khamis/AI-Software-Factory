@@ -93,9 +93,12 @@ usage_now = obj({"billing": {"enum": ["subscription", "api", "none"]},
                  "billed_cost_usd": {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 0}]},
                  "turns": amount})
 usage = {"oneOf": [NR, usage_before, usage_now]}
-# `credential` and `report` are written by every run record since work package 11; older ones lack them.
+# `credential`, `report`, `credential_expires_at` and `terminal_reason` are written by every run record since
+# work package 11; older ones lack them.
 prov = obj({"adapter": obj({"name": txt, "version": txt}), "agent": obj({"name": txt, "version": txt}),
-            "provider": txt, "credential": {"oneOf": [NR, s(CRED)]}, "model_requested": txt, "model_reported": txt,
+            "provider": txt, "credential": {"oneOf": [NR, s(CRED)]},
+            "credential_expires_at": {"oneOf": [NR, s(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$")]},
+            "terminal_reason": {"oneOf": [NR, s(r"^[a-z][a-z0-9_]{0,39}$")]}, "model_requested": txt, "model_reported": txt,
             "parameters": {"type": "object"}, "usage": usage, "report": {"enum": ["ok", "missing", "invalid"]},
             "session": txt, "platform_run": {"oneOf": [NR, obj({"id": txt, "url": s(r"^https://")})]}},
            req=["adapter", "agent", "provider", "model_requested", "model_reported", "parameters", "usage", "session", "platform_run"])

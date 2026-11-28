@@ -1,6 +1,8 @@
 # Specification: Model Provider
 
-Status: Draft 3, 28 Nov 2026, written by Claude (claude.ai), not yet reviewed by the owner. Follows [ADR-0007](../adr/ADR-0007-coding-agents-and-subscriptions.md). Works with the [adapter contract](adapter-contract.md), section 4, and the [record formats](record-formats.md).
+Status: Draft 3, 28 Nov 2026, written by Claude (claude.ai), not yet reviewed by the owner. Follows [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md). Works with the [adapter contract](adapter-contract.md), section 4, and the [record formats](record-formats.md).
+
+**Changed after Draft 3 by the coding agent (Claude Code), 28 Nov 2026, on the owner's request; these changes are not reviewed.** (a) The link to ADR-0007 in the line above named a file that does not exist (`ADR-0007-coding-agents-and-subscriptions.md`); it now names `ADR-0007-coding-agents-and-access.md`. (b) Section 5 gains two rows, `provenance.credential_expires_at` and `provenance.terminal_reason`, and a paragraph on the recorded fixture. Each place is marked "not reviewed". Nothing else of Draft 3 is changed.
 
 Changes from Draft 2, after a second review: the job refuses to run when the access identifier differs from the work order, and no token is replaced while a run may use it (2, 3); the terms of use of a subscription are a condition of the release of stage A (2, 9); billing kind and amounts kept apart (5); a broken report is told apart from an error of the agent (5); usage is labelled as reported by Claude Code, not confirmed by the provider (5); MP-10 and MP-11 added.
 
@@ -81,8 +83,12 @@ The adapter takes the agent's values only from the result of `claude -p --output
 | `provenance.report` | `ok`, `missing` (no report artifact) or `invalid` (a report or result that cannot be read); with `missing` or `invalid` every agent field is `not reported` |
 | `provenance.usage.turns` | the number of turns of the result |
 | `provenance.session` | the session identifier of the result |
+| `provenance.credential_expires_at` | *added after Draft 3, not reviewed:* `credential_expires_at` of the result: when the access the run used ends, as Claude Code reports it; a time, never the access itself. `not reported` if the result does not hold it or holds it in another form |
+| `provenance.terminal_reason` | *added after Draft 3, not reviewed:* `terminal_reason` of the result: why the agent stopped, in Claude Code's own word (seen: `completed`, `max_turns`, `api_error`). Recorded as reported; the outcome of the run is not taken from it (adapter contract, 4.3). `not reported` if the result does not hold it or holds it in another form |
 
 The exact field names of Claude Code's result are not fixed here. The first real run of package 11 keeps its result as a fixture under `tests/fixtures/`, **cleaned before it is committed**: every text of the model and of the task removed, the session identifier replaced, only the structure, the names of the fields and the numbers kept. The mapping is written and tested against that fixture, including a result with more than one model.
+
+*Added after Draft 3, not reviewed:* results of Claude Code 2.1.330 were recorded on 28 Nov 2026 on the owner's machine, with the command of the adapter contract, section 4.2, outside the job, and cleaned as above into `tests/fixtures/agent/results.json`: a success, a run at its turn limit, a run with a denied tool, and a model name that does not exist. In them the names of the fields are `subtype`, `is_error`, `num_turns`, `session_id`, `total_cost_usd`, `usage` (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`), `modelUsage` (one entry per model with `inputTokens`, `outputTokens`, `cacheReadInputTokens`, `cacheCreationInputTokens`), `permission_denials`, `terminal_reason` and `credential_expires_at`. `total_cost_usd` is filled under a subscription too; the result calls its basis `list`, a list price. A result with more than one model, and a result of the job itself, are not recorded yet; the first is derived in the tests from the recorded success.
 
 **Nothing else of the run goes into a record**: no prompt beyond the instruction of the task, no answer text of the model, no file contents. The job prints only the summary fields above, never the full result.
 

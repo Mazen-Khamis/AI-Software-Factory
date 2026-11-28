@@ -1,8 +1,10 @@
 # Specification: Adapter Contract
 
-Status: Draft 3, 24 Nov 2026. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
+Status: Draft 4, 28 Nov 2026, proposed by the coding agent (Claude Code) with work package 11 on the owner's request, not reviewed. Draft 3 of 24 Nov 2026 was the draft before it. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
 
 Contract version: **1**.
+
+Changes from Draft 3, to say what the [model provider specification](model-provider.md), Draft 3, decides and what work package 11 built: the job compares the access identifier of the repository with the one of the work order before the step that holds the secret, and checks the model name (4.1, 4.2); the job checks the fields of the work order it uses, without a schema library (4.2); the report and the run record hold the new fields of use, the state of the report, and how the agent ended (4.2, 4.3, 5); `model_reported` only if the result names exactly one model (5); what was tried with Claude Code 2.1.330 on 28 Nov 2026 and what is still not tested (9). The operations of section 2 are unchanged, so the contract version stays 1.
 
 Changes from Draft 2: only the first attempt of a platform run may run the agent, and the adapter reads that attempt only (4.1, 4.2, 4.3); Claude Code runs in restricted mode and denies every permission prompt, so project settings and hooks are not loaded (4.2); CT-17 added; the open point on `.claude/` is closed.
 
@@ -76,6 +78,8 @@ The workflow has:
 - `permissions: contents: read, actions: read`; no `id-token`, no write right (ADR-0002, ADR-0003);
 - `timeout-minutes` of the job from `job_minutes`, and of the agent step from `agent_minutes`, so the platform ends the job even when the core is away (E1, test 1.8). The workflow refuses `job_minutes` above a fixed ceiling (default 120);
 - the secret `CLAUDE_CODE_OAUTH_TOKEN` only in the step that runs the agent (ADR-0007);
+- the repository variable `FACTORY_CREDENTIAL_ID` read in the step that reads the work order, which comes before the step that holds the secret: a job whose access identifier differs from the one of its work order ends as `start_failed` and never has the secret in reach (model provider, sections 2 and 3);
+- a check that the job runs from the default branch, in the first step;
 - a first step that ends the job unless `GITHUB_RUN_ATTEMPT` is `1`. A re-run of a platform run keeps its run number and raises the attempt; it is refused before the secret is in reach and runs nothing. A new execution needs a new run identifier from the core.
 
 The event policy of the repository must allow `workflow_dispatch` for `factory-agent.yml`, started by the owner only. The specification of GitHub and CI sets this together with the policy for `verify-trusted.yml` and `approval-gate.yml`.
@@ -84,7 +88,7 @@ The event policy of the repository must allow `workflow_dispatch` for `factory-a
 
 1. **First attempt only.** If `GITHUB_RUN_ATTEMPT` is not `1`, end at once (4.1).
 2. **Claim.** Using `actions: read`, list the other runs named `agent <run_id>` and their steps. If one of them has a successful claim step, this run is a duplicate: it writes `agent-report.json` with `duplicate: true`, runs nothing else and ends. Otherwise this run's claim step succeeds and it is the **authoritative run** for the identifier. Because the concurrency group serialises the runs, no two claims are checked at the same time. A run that the concurrency group cancelled while waiting never claimed and does not count.
-3. **Read the work order.** Fetch the records branch read-only and load the entry of `workorders/` whose `run` is `run_id`; check it against its schema (FR-007). Check that `turns` and `agent_minutes` equal the limits of the work order; otherwise end as `start_failed`. Check out its `base_commit`, with `persist-credentials: false`.
+3. **Read the work order.** Fetch the records branch read-only and load the entry of `workorders/` whose `run` is `run_id`; check the form of every field the job uses, as the schema of the work order gives it (FR-007). The job has no schema library, so it checks these fields itself; the core has checked the whole work order against its schema before it wrote it. Check that `turns` and `agent_minutes` equal the limits of the work order, that `model_requested` matches the pattern of the model provider specification, section 4, and that `credential` equals the repository variable `FACTORY_CREDENTIAL_ID`; if one of these does not hold, or the variable is missing, end as `start_failed`. The step that runs the agent checks the model name and the turns once more before it puts them on the command line. Check out its `base_commit`, with `persist-credentials: false`.
 4. **Run the agent.** Write the instruction of the work order to a file and pass it on standard input, never through shell interpolation:
 
    ```
@@ -96,7 +100,7 @@ The event policy of the repository must allow `workflow_dispatch` for `factory-a
 
    `--tools` restricts which built-in tools exist for the agent; `--allowedTools` lets those run without a prompt; `--strict-mcp-config` without `--mcp-config` gives no MCP server. `--restricted` ignores user, project and local settings files, so no settings or hooks from `.claude/` in the checked-out repository are loaded; it also keeps file tools inside the working directory and refuses `bypassPermissions`. `--permission-prompts none` denies anything that would wait for a prompt. Both need Claude Code 2.1.259 or later; the workflow installs a pinned version at or above it and the report records it. `CLAUDE.md` is still read as instruction text; it cannot run anything. No shell tool is available, so the reference task of stage A must be solvable with file tools alone.
 5. **Make the package.** Stage only the paths in `allowed_paths`, then `git diff --cached --binary <base_commit>` into `change.patch`. Scan it with the secret scanner named in the specification of GitHub and CI; a finding means no package and `secret_found: true` in the report. Write `manifest.json` with `run_id`, `base_commit`, the SHA-256 and size of `change.patch`, and the list of changed files.
-6. **Write the report.** `agent-report.json`, in a step that runs also after a failure or a step timeout of step 4: exit code, the subtype of Claude Code's result (`success`, `error_max_turns`, `error_during_execution`), agent version, model, usage, session, and whether a package was made. When the whole job is ended by its timeout, this step does not run; section 4.3 covers that case.
+6. **Write the report.** `agent-report.json`, in a step that runs also after a failure or a step timeout of step 4: exit code, the subtype of Claude Code's result (`success`, `error_max_turns`, `error_during_execution`) and its `is_error`, agent version, the counts of `usage` and `modelUsage` under the names the result gives them, the cost estimate, session, `terminal_reason`, `credential_expires_at`, the names of denied tools, and whether a package was made. No answer text of the model is kept; of an error, the first 500 characters of its text (model provider, section 5). The report also says whether the result could be read. When the whole job is ended by its timeout, this step does not run; section 4.3 covers that case.
 7. **Upload.** Two artifacts: `change-package` (`change.patch`, `manifest.json`) and `agent-report`.
 
 ### 4.3 How the adapter maps the platform to `status`
@@ -108,9 +112,10 @@ The adapter looks only at the first attempt of each platform run (GitHub's endpo
 | no run named `agent <run_id>` | `NotFound` |
 | queued, or in progress before the claim | `Pending` |
 | authoritative run in progress | `Running`, with the time the job started |
-| completed, report says `success` | `Ended(completed, none)` |
+| completed, report says `success`, without `is_error`, exit code 0 | `Ended(completed, none)` |
 | completed, report says `error_max_turns` | `Ended(failed, turn_limit)` |
-| completed, report says another error | `Ended(failed, agent_error)` |
+| completed, report says another error, also subtype `success` with `is_error` (seen for a model name that does not exist) | `Ended(failed, agent_error)` |
+| completed, the report or the result in it cannot be read | `Ended(failed, agent_error)`, with `provenance.report: invalid` (section 5) |
 | completed, report says `secret_found` | `Ended(completed, none)`; `collect` then finds no package (section 5) |
 | conclusion `timed_out`, or `cancelled` with the annotation for the maximum execution time, with or without a report | `Ended(interrupted, time_limit)` |
 | cancelled after `terminate` | `Ended(interrupted, cancelled)`, or `time_limit` if `terminate` was sent for the time limit |
@@ -160,16 +165,20 @@ The core writes the run record once, after this table has been applied. Its fiel
 | `provenance.adapter` | `describe()` |
 | `provenance.agent` | `Claude Code`, version from `claude --version` in the report |
 | `provenance.provider` | `anthropic` |
+| `provenance.credential` | the work order, where the core wrote it from `FACTORY_CREDENTIAL_ID` at dispatch; never from the job |
+| `provenance.credential_expires_at` | `credential_expires_at` of the result, or `not reported` |
 | `provenance.model_requested` | the work order |
-| `provenance.model_reported` | the model named in the usage of the result, or `not reported` |
+| `provenance.model_reported` | the model of the result only if the result names exactly one model; otherwise `not reported` |
 | `provenance.parameters` | max turns, tools |
-| `provenance.usage` | tokens per kind and the cost estimate from the result, `cost_is_estimate: true`; or `not reported` |
+| `provenance.usage` | `billing`, `source`, `models`, `tokens`, `estimated_cost_usd`, `billed_cost_usd`, `turns`, as the model provider specification, section 5, defines them; `not reported` as a whole if the run left no result, and `not reported` is never zero |
+| `provenance.report` | `ok`, `missing` or `invalid` |
+| `provenance.terminal_reason` | `terminal_reason` of the result, or `not reported`; recorded only, the outcome is not taken from it |
 | `provenance.session` | `session_id` of the result, or `not reported` |
 | `provenance.platform_run` | identifier and address of the authoritative job |
 | `package` | SHA-256 and files from the manifest, or `none` |
 | `implementation_commit` | the core's commit on the task branch, only for `completed` |
 
-The adapter fills only what the agent or the platform reported. A field it cannot fill is `not reported` (IR-040). Without a report, all agent fields are `not reported`.
+The adapter fills only what the agent or the platform reported. A field it cannot fill is `not reported` (IR-040). Without a report, or with a report that cannot be read, all agent fields are `not reported`. The model provider specification, section 5, is the place where these fields are defined; this table only names them.
 
 ## 6. Time limit
 
@@ -241,14 +250,22 @@ The failure cases that IR-004 names are those of section 7: a start that is refu
 
 ## 9. Not tested yet
 
-Not yet tried with Claude Code, and tried first in the package of this adapter, before the mapping of 4.3 is fixed:
+**Tried on 28 Nov 2026** with Claude Code 2.1.330 and the command of 4.2, on the owner's machine (Windows) with his own login and the smallest model, outside the job. Each is to be seen once more in the job, on the runner, by the real-run tests:
 
-- what `claude -p` reports when it reaches its turn limit, its step timeout, or is cancelled from outside;
-- that `--restricted` with `--tools` and `--strict-mcp-config` leaves only the five file tools, checked from the tools list in the result, and that a hook placed in `.claude/settings.json` of the checked-out repository does not run;
-- that `--permission-prompts none` denies, and the run goes on;
-- that the prompt is read from standard input as intended;
+- `--max-turns` is accepted, although `claude --help` of this version does not list it;
+- the prompt is read from standard input: the file named in the instruction was changed as asked, exit code 0;
+- at its turn limit `claude -p` ends with exit code 1 and a result with subtype `error_max_turns`, `is_error: true`, `terminal_reason: max_turns`, and no field `result`; the counts of use are there;
+- `--restricted` with `--tools` and `--strict-mcp-config` leaves exactly `Edit`, `Glob`, `Grep`, `Read`, `Write` and no MCP server, read from the first line of the stream output (the result of `--output-format json` holds no tools list);
+- a hook placed in `.claude/settings.json` of the working directory did not run; the same hook ran when `--restricted` was left out, so the trial could tell the difference;
+- `--permission-prompts none` denies and the run goes on: a write into `.claude/settings.json` was denied and named in `permission_denials`, the file was unchanged, the rest of the instruction was done, subtype `success`, exit code 0;
+- a model name that does not exist ends with exit code 1 and a result with subtype `success` and `is_error: true`, `terminal_reason: api_error`, no tokens.
+
+**Not tried yet**, and tried first in the real runs of the package of this adapter:
+
+- what `claude -p` reports when it reaches its step timeout, or is cancelled from outside;
 - that the concurrency group and the claim step give one authoritative run for two dispatches sent at once;
-- whether a job timeout is reported as `timed_out` or as `cancelled` with an annotation.
+- whether a job timeout is reported as `timed_out` or as `cancelled` with an annotation;
+- everything above once more in the job: on Linux, with the token of the repository instead of a login.
 
 ## Open
 

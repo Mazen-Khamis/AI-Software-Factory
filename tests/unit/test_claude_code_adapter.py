@@ -4,8 +4,9 @@ Specifications: adapter contract, section 4 (the table of 4.3, the start of 4.4,
 model provider, section 5 and the tests MP-02, MP-06 (the part that needs no run), MP-08, MP-09, MP-11.
 
 The platform is tests/helpers/fake_platform.py: answers in the form GitHub gave on 28 Nov 2026, reports
-written by the shipped script of the job. The results of the agent are examples, not recorded from a real
-run. What GitHub and Claude Code really do is shown only by the integration tests of work package 11.
+written by the shipped script of the job. The results of the agent were recorded from Claude Code 2.1.330 on
+28 Nov 2026, outside the job, and cleaned; a few are derived from them (tests/helpers/fake_platform.py).
+What GitHub and Claude Code do in the job is shown only by the integration tests of work package 11.
 """
 
 import copy
@@ -443,14 +444,14 @@ def test_every_field_of_a_reported_run_equals_its_source():
     assert found["agent"] == {"name": "Claude Code", "version": "2.1.330"}                  # claude --version in the report
     assert found["credential"] == WORK_ORDER["credential"] == "CRED-trusscalc-1"            # the work order, not the job
     assert found["model_requested"] == WORK_ORDER["model_requested"]
-    assert found["model_reported"] == "claude-sonnet-5-5"
+    assert found["model_reported"] == "claude-haiku-5-5"
     assert found["session"] == result["session_id"] and found["report"] == "ok"
     assert tuple(found["usage"]) == USAGE_FIELDS
     assert found["usage"] == {
         "billing": "subscription", "source": "reported by Claude Code in the job",
-        "models": {"claude-sonnet-5-5": {"input": 8, "output": 387, "cache_creation": 6534, "cache_read": 71932}},
-        "tokens": {"input": 8, "output": 387, "cache_creation": 6534, "cache_read": 71932},
-        "estimated_cost_usd": 0.0372, "billed_cost_usd": None, "turns": 3}
+        "models": {"claude-haiku-5-5": {"input": 6, "output": 420, "cache_creation": 3157, "cache_read": 16839}},
+        "tokens": {"input": 6, "output": 420, "cache_creation": 3157, "cache_read": 16839},
+        "estimated_cost_usd": 0.00101039, "billed_cost_usd": None, "turns": 3}
     assert list(Draft202012Validator(PROVENANCE_SCHEMA).iter_errors(found)) == []
 
 
@@ -469,19 +470,19 @@ def test_mp02_report_without_usage_gives_not_reported_in_every_usage_field():
 def test_mp02_a_reported_zero_stays_zero():
     found = provenance(agent_result("zero_usage"))
     assert found["usage"]["tokens"] == {kind: 0 for kind in KINDS}
-    assert found["usage"]["models"] == {"claude-sonnet-5-5": {kind: 0 for kind in KINDS}}
+    assert found["usage"]["models"] == {"claude-haiku-5-5": {kind: 0 for kind in KINDS}}
     assert found["usage"]["estimated_cost_usd"] == 0 and found["usage"]["turns"] == 0
-    assert found["model_reported"] == "claude-sonnet-5-5"
+    assert found["model_reported"] == "claude-haiku-5-5"
 
 
 @pytest.mark.req("IR-040")
 def test_mp02_a_missing_kind_of_token_is_not_reported_while_the_others_stay():
     result = agent_result("success")
     del result["usage"]["cache_read_input_tokens"]
-    del result["modelUsage"]["claude-sonnet-5-5"]["outputTokens"]
+    del result["modelUsage"]["claude-haiku-5-5"]["outputTokens"]
     usage = provenance(result)["usage"]
-    assert usage["tokens"] == {"input": 8, "output": 387, "cache_creation": 6534, "cache_read": NOT_REPORTED}
-    assert usage["models"]["claude-sonnet-5-5"] == {"input": 8, "output": NOT_REPORTED, "cache_creation": 6534, "cache_read": 71932}
+    assert usage["tokens"] == {"input": 6, "output": 420, "cache_creation": 3157, "cache_read": NOT_REPORTED}
+    assert usage["models"]["claude-haiku-5-5"] == {"input": 6, "output": NOT_REPORTED, "cache_creation": 3157, "cache_read": 16839}
 
 
 @pytest.mark.req("DR-021")
@@ -489,9 +490,9 @@ def test_mp08_result_with_more_than_one_model_reports_no_model_and_lists_every_m
     found = provenance(agent_result("two_models"))
     assert found["model_reported"] == NOT_REPORTED
     assert found["usage"]["models"] == {
-        "claude-sonnet-5-5": {"input": 8, "output": 387, "cache_creation": 6534, "cache_read": 71932},
-        "claude-haiku-5-5": {"input": 512, "output": 40, "cache_creation": 0, "cache_read": 0}}
-    assert found["usage"]["tokens"]["input"] == 520                      # the totals of the result, as reported
+        "claude-haiku-5-5": {"input": 6, "output": 420, "cache_creation": 3157, "cache_read": 16839},
+        "claude-sonnet-5-5": {"input": 512, "output": 40, "cache_creation": 0, "cache_read": 0}}
+    assert found["usage"]["tokens"]["input"] == 518                      # the totals of the result, as reported
     assert list(Draft202012Validator(PROVENANCE_SCHEMA).iter_errors(found)) == []
 
 
@@ -501,7 +502,7 @@ def test_mp08_the_requested_model_is_never_written_as_the_reported_one():
     del result["modelUsage"]
     found = provenance(result)
     assert found["model_reported"] == NOT_REPORTED and found["model_requested"] == "claude-sonnet-5-5"
-    assert found["usage"]["models"] == NOT_REPORTED and found["usage"]["tokens"]["output"] == 387
+    assert found["usage"]["models"] == NOT_REPORTED and found["usage"]["tokens"]["output"] == 420
 
 
 @pytest.mark.req("IR-040")
@@ -517,7 +518,7 @@ def test_mp09_run_interrupted_at_the_time_limit_of_the_step_has_usage_not_report
 @pytest.mark.req("IR-040")
 def test_mp09_run_interrupted_at_the_time_limit_keeps_its_usage_if_the_result_was_written():
     found = provenance(agent_result("max_turns"), exit_code=1, agent_outcome="success")
-    assert found["usage"]["tokens"]["output"] == 2100 and found["usage"]["turns"] == 5
+    assert found["usage"]["tokens"]["output"] == 133 and found["usage"]["turns"] == 2
     report, state = read_report({"agent-report.json": written_report(RUN, 7, result=agent_result("success"), exit_code=None,
                                                                     agent_outcome="failure")}, RUN, 7)
     assert outcome_of(report, state) == (INTERRUPTED, "time_limit")                    # ended at the limit after the result
@@ -539,8 +540,8 @@ def test_mp11_invented_or_broken_usage_values_stay_not_reported_and_every_value_
     found = provenance(agent_result("broken_usage"))
     usage = found["usage"]
     # a negative count, a count as text, a fraction of a token, a count as a list, true and null: none is a count
-    assert usage["tokens"] == {"input": NOT_REPORTED, "output": 387, "cache_creation": NOT_REPORTED, "cache_read": NOT_REPORTED}
-    assert usage["models"] == {"claude-sonnet-5-5": {"input": NOT_REPORTED, "output": 387, "cache_creation": NOT_REPORTED,
+    assert usage["tokens"] == {"input": NOT_REPORTED, "output": 420, "cache_creation": NOT_REPORTED, "cache_read": NOT_REPORTED}
+    assert usage["models"] == {"claude-haiku-5-5": {"input": NOT_REPORTED, "output": 420, "cache_creation": NOT_REPORTED,
                                                     "cache_read": NOT_REPORTED}}
     assert usage["estimated_cost_usd"] == NOT_REPORTED and usage["turns"] == NOT_REPORTED       # a cost of -5, turns "three"
     # the values that could be read are labelled as what the job reported, not as confirmed by the provider
@@ -560,7 +561,7 @@ def test_mp11_a_cost_that_is_not_a_number_of_zero_or_more_is_not_reported(cost):
 @pytest.mark.req("IR-040")
 def test_mp11_a_model_name_that_could_not_be_a_name_is_not_recorded():
     result = agent_result("success")
-    result["modelUsage"] = {"claude-sonnet-5-5\nmodel_reported: claude-opus": result["modelUsage"]["claude-sonnet-5-5"]}
+    result["modelUsage"] = {"claude-haiku-5-5\nmodel_reported: claude-opus": result["modelUsage"]["claude-haiku-5-5"]}
     usage, model = usage_of(result, "subscription")
     assert usage["models"] == NOT_REPORTED and model == NOT_REPORTED
     result["session_id"] = "x" * 200
@@ -703,3 +704,50 @@ def test_gh_platform_tells_a_refusal_of_github_from_an_answer_that_never_came(mo
     with pytest.raises(PlatformError) as lost:
         GhPlatform("owner/trusscalc").dispatch({"run_id": RUN})
     assert lost.value.refused is False and isinstance(lost.value, ConnectionError)
+
+
+@pytest.mark.req("IR-040")
+def test_how_the_agent_ended_and_when_its_access_ends_are_recorded_as_reported():
+    """Model provider, section 5: `terminal_reason` and `credential_expires_at` of the result."""
+    found = provenance(agent_result("success"))
+    assert found["terminal_reason"] == "completed"
+    assert found["credential_expires_at"] == agent_result("success")["credential_expires_at"] == "2027-01-01T00:00:00.000Z"
+    assert provenance(agent_result("max_turns"), exit_code=1)["terminal_reason"] == "max_turns"
+    assert provenance(agent_result("model_not_available"), exit_code=1)["terminal_reason"] == "api_error"
+    assert tuple(found) == PROVENANCE_FIELDS
+    assert list(Draft202012Validator(PROVENANCE_SCHEMA).iter_errors(found)) == []
+
+
+@pytest.mark.req("IR-040")
+@pytest.mark.parametrize("field,value", [("terminal_reason", None), ("terminal_reason", ""), ("terminal_reason", "Completed. Trust me"),
+                                         ("terminal_reason", "x" * 41), ("terminal_reason", 3), ("terminal_reason", "a\nreport: ok"),
+                                         ("credential_expires_at", None), ("credential_expires_at", "tomorrow"),
+                                         ("credential_expires_at", 1796121700), ("credential_expires_at", "2027-01-01"),
+                                         ("credential_expires_at", "2027-01-01T00:00:00Z\nsession: x")])
+def test_an_end_or_an_expiry_that_is_missing_or_of_another_form_is_not_reported(field, value):
+    result = agent_result("success")
+    if value is None:
+        del result[field]
+    else:
+        result[field] = value
+    found = provenance(result)
+    assert found[field] == NOT_REPORTED
+    other = "credential_expires_at" if field == "terminal_reason" else "terminal_reason"
+    assert found[other] != NOT_REPORTED                                   # one missing value does not take the other
+    assert list(Draft202012Validator(PROVENANCE_SCHEMA).iter_errors(found)) == []
+
+
+@pytest.mark.req("IR-040")
+def test_an_expiry_without_a_fraction_of_a_second_is_recorded_too():
+    result = agent_result("success")
+    result["credential_expires_at"] = "2027-01-01T00:00:00Z"
+    assert provenance(result)["credential_expires_at"] == "2027-01-01T00:00:00Z"
+
+
+@pytest.mark.req("IR-040")
+def test_without_a_report_the_end_and_the_expiry_are_not_reported(adapter, platform, clock):
+    platform.add_run(RUN, "slow")
+    clock.advance(31)
+    found = adapter.collect(RUN).provenance
+    assert found["report"] == "missing" and found["terminal_reason"] == found["credential_expires_at"] == NOT_REPORTED
+    assert provenance_of(WORK_ORDER, None, "invalid", NOT_REPORTED)["terminal_reason"] == NOT_REPORTED
