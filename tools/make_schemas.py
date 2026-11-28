@@ -12,6 +12,9 @@ S = r"^sha256:[0-9a-f]{64}$"
 HUMAN = r"^[^@\s]+@role-human$"
 PATH = r"^(?!/)(?!.*(^|/)\.\.(/|$))[^\s].*$"
 NR = {"const": "not reported"}
+# Model provider, sections 2 and 4: the identifier of an access, which is not secret, and the name of a model.
+CRED = r"^CRED-[a-z0-9][a-z0-9-]*-[1-9][0-9]*$"
+MODEL = r"^claude-[a-z0-9.-]{1,60}$"
 def rid(kind): return {"type": "string", "pattern": rf"^{kind}-\d{{8}}T\d{{6}}Z-[0-9a-f]{{6}}$"}
 def s(p): return {"type": "string", "pattern": p}
 txt = {"type": "string", "minLength": 1}
@@ -62,18 +65,40 @@ rejects_change = {"type": "array", "minItems": 1, "maxItems": 1,
 schema("rejection", {"covers": rejects_change, "reason": {"type": "string", "pattern": r"\S"}}, by=human)
 limits2 = obj({k: {"type": "integer", "minimum": 1} for k in ("time_minutes","turns")})
 states4 = obj({k: s(S) for k in ("frame","requirement","task","tests")})
+# `credential` is the access identifier the core read when it wrote the work order. A work order for
+# the adapter claude-code needs it, and its model name has the form of section 4 of the model provider
+# specification; work orders written before work package 11, and those of other adapters, have neither rule.
 schema("workorder", {"run": rid("RUN"), "task": s(r"^TASK-\d{4}$"), "base_commit": s(C),
         "starts_from": obj({"approval": rid("APR"), "states": states4}),
         "instruction": txt, "allowed_paths": paths, "limits": limits2,
-        "adapter": txt, "model_requested": txt}, by=factory)
+        "adapter": txt, "model_requested": txt, "credential": s(CRED)},
+       req=["run", "task", "base_commit", "starts_from", "instruction", "allowed_paths", "limits", "adapter", "model_requested"],
+       by=factory,
+       extra_rules=[{"if": {"properties": {"adapter": {"const": "claude-code"}}, "required": ["adapter"]},
+                     "then": {"required": ["credential"], "properties": {"model_requested": s(MODEL)}}}])
 RUN_CODES = ["none","start_failed","time_limit","turn_limit","agent_error","package_rejected","cancelled"]
-usage = {"oneOf": [NR, obj({"tokens": {"oneOf": [NR, {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}]},
-                            "cost_usd": {"oneOf": [NR, {"type": "number", "minimum": 0}]},
-                            "cost_is_estimate": {"type": "boolean"}})]}
+# Usage has two forms. The first is the one of run records written before work package 11. The second
+# is the one of the model provider specification, section 5: reported tokens, the estimate of the tool and
+# what was billed are kept apart, and every value names its source. `not reported` is never zero.
+usage_before = obj({"tokens": {"oneOf": [NR, {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}]},
+                    "cost_usd": {"oneOf": [NR, {"type": "number", "minimum": 0}]},
+                    "cost_is_estimate": {"type": "boolean"}})
+amount = {"oneOf": [NR, {"type": "integer", "minimum": 0}]}
+per_kind = {"type": "object", "minProperties": 1, "additionalProperties": amount}
+usage_now = obj({"billing": {"enum": ["subscription", "api", "none"]},
+                 "source": txt,
+                 "models": {"oneOf": [NR, {"type": "object", "minProperties": 1, "additionalProperties": per_kind}]},
+                 "tokens": {"oneOf": [NR, per_kind]},
+                 "estimated_cost_usd": {"oneOf": [NR, {"type": "number", "minimum": 0}]},
+                 "billed_cost_usd": {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 0}]},
+                 "turns": amount})
+usage = {"oneOf": [NR, usage_before, usage_now]}
+# `credential` and `report` are written by every run record since work package 11; older ones lack them.
 prov = obj({"adapter": obj({"name": txt, "version": txt}), "agent": obj({"name": txt, "version": txt}),
-            "provider": txt, "model_requested": txt, "model_reported": txt,
-            "parameters": {"type": "object"}, "usage": usage, "session": txt,
-            "platform_run": {"oneOf": [NR, obj({"id": txt, "url": s(r"^https://")})]}})
+            "provider": txt, "credential": {"oneOf": [NR, s(CRED)]}, "model_requested": txt, "model_reported": txt,
+            "parameters": {"type": "object"}, "usage": usage, "report": {"enum": ["ok", "missing", "invalid"]},
+            "session": txt, "platform_run": {"oneOf": [NR, obj({"id": txt, "url": s(r"^https://")})]}},
+           req=["adapter", "agent", "provider", "model_requested", "model_reported", "parameters", "usage", "session", "platform_run"])
 schema("run", {"work_order": rid("WO"), "started": {"oneOf": [s(T), {"const": "not started"}]}, "ended": s(T),
         "outcome": {"enum": ["completed","failed","interrupted"]},
         "reason": obj({"code": {"enum": RUN_CODES}, "text": {"type": "string"}}),

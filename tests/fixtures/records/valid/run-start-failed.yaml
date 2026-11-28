@@ -11,10 +11,12 @@ provenance:
   adapter: {name: claude-code, version: "1"}
   agent: {name: Claude Code, version: not reported}
   provider: anthropic
+  credential: CRED-trusscalc-1
   model_requested: claude-sonnet-5-5
   model_reported: not reported
   parameters: {}
   usage: not reported
+  report: missing
   session: not reported
   platform_run: not reported
 package: none

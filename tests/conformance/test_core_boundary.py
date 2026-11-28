@@ -8,13 +8,26 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "factory"
 ADAPTERS = SRC / "adapters"
+# The files the factory ships for the agent job of the adapter `claude-code`. They run in the job on
+# the platform, where the agent is, and never in the core; the core only copies them to a project.
+AGENT_JOB = SRC / "project_files" / ".factory" / "agent"
 # The name of an agent, but not the folder `.claude/` or `.codex/`: the core may protect
 # such a folder of a project (SR-020) without calling the agent.
 AGENT_EXECUTABLE = re.compile(r"(?<![.\w-])(claude|codex)\b", re.IGNORECASE)
 
 
 def core_modules():
-    return [p for p in sorted(SRC.rglob("*.py")) if ADAPTERS not in p.parents]
+    return [p for p in sorted(SRC.rglob("*.py")) if ADAPTERS not in p.parents and AGENT_JOB not in p.parents]
+
+
+@pytest.mark.req("IR-001", "CR-023")
+def test_the_files_of_the_agent_job_are_the_only_shipped_code_outside_the_inspection():
+    """The gate script and the script of the verification stay inside it: neither may name an agent."""
+    shipped = sorted(p.relative_to(SRC).as_posix() for p in (SRC / "project_files").rglob("*.py"))
+    inspected = {p.relative_to(SRC).as_posix() for p in core_modules()}
+    assert [p for p in shipped if p not in inspected] == ["project_files/.factory/agent/agent_job.py"]
+    assert not any((SRC / name).exists() and "agent_job" in (SRC / name).read_text(encoding="utf-8")
+                   for name in ("runs.py", "status.py", "merge.py", "verification.py", "records_branch.py"))
 
 
 def problems_of(source, name="<source>"):

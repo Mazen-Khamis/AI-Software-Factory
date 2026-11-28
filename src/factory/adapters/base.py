@@ -28,8 +28,11 @@ EXECUTIONS = (COMPLETED, FAILED, INTERRUPTED)
 STATUS_REASONS = ("none", "start_failed", "time_limit", "turn_limit", "agent_error", "cancelled")
 
 # Exactly the fields of the provenance of a run record (factory/run/1).
-PROVENANCE_FIELDS = ("adapter", "agent", "provider", "model_requested", "model_reported",
-                     "parameters", "usage", "session", "platform_run")
+PROVENANCE_FIELDS = ("adapter", "agent", "provider", "credential", "model_requested", "model_reported",
+                     "parameters", "usage", "report", "session", "platform_run")
+
+# `provenance.report`: whether the report of the run could be read (model provider, section 5).
+REPORT_OK, REPORT_MISSING, REPORT_INVALID = "ok", "missing", "invalid"
 
 MAX_PATCH_BYTES = 1024 * 1024   # size limit of a change package (section 4.6)
 

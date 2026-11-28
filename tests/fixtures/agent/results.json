@@ -1,0 +1,274 @@
+{
+  "note": "NOT RECORDED FROM A REAL RUN. Written by the coding agent for work package 11 from the values of experiment E1, test 2.4 (tokens per kind and the cost estimate of one run), and from the form of the result of `claude -p --output-format json` as the coding agent knows it. The names of the fields are to be confirmed by the first real run, whose result replaces this file, cleaned as the model provider specification, section 5, says: every text of the model and of the task removed, the session identifier replaced, only the structure, the names of the fields and the numbers kept.",
+  "success": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "duration_ms": 41250,
+    "duration_api_ms": 39800,
+    "num_turns": 3,
+    "result": "TEXT REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "total_cost_usd": 0.0372,
+    "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 6534,
+      "cache_read_input_tokens": 71932,
+      "output_tokens": 387,
+      "server_tool_use": {
+        "web_search_requests": 0
+      },
+      "service_tier": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 387,
+        "cacheReadInputTokens": 71932,
+        "cacheCreationInputTokens": 6534,
+        "webSearchRequests": 0,
+        "costUSD": 0.0372,
+        "contextWindow": 200000
+      }
+    },
+    "permission_denials": [],
+    "uuid": "00000000-0000-4000-8000-0000000000aa"
+  },
+  "two_models": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "duration_ms": 41250,
+    "duration_api_ms": 39800,
+    "num_turns": 3,
+    "result": "TEXT REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000002",
+    "total_cost_usd": 0.0411,
+    "usage": {
+      "input_tokens": 520,
+      "cache_creation_input_tokens": 6534,
+      "cache_read_input_tokens": 71932,
+      "output_tokens": 427,
+      "server_tool_use": {
+        "web_search_requests": 0
+      },
+      "service_tier": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 387,
+        "cacheReadInputTokens": 71932,
+        "cacheCreationInputTokens": 6534,
+        "webSearchRequests": 0,
+        "costUSD": 0.0372,
+        "contextWindow": 200000
+      },
+      "claude-haiku-5-5": {
+        "inputTokens": 512,
+        "outputTokens": 40,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "webSearchRequests": 0,
+        "costUSD": 0.0039,
+        "contextWindow": 200000
+      }
+    },
+    "permission_denials": [],
+    "uuid": "00000000-0000-4000-8000-0000000000aa"
+  },
+  "max_turns": {
+    "type": "result",
+    "subtype": "error_max_turns",
+    "is_error": true,
+    "duration_ms": 120000,
+    "duration_api_ms": 118000,
+    "num_turns": 5,
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "total_cost_usd": 0.0911,
+    "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 6534,
+      "cache_read_input_tokens": 71932,
+      "output_tokens": 2100,
+      "server_tool_use": {
+        "web_search_requests": 0
+      },
+      "service_tier": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 387,
+        "cacheReadInputTokens": 71932,
+        "cacheCreationInputTokens": 6534,
+        "webSearchRequests": 0,
+        "costUSD": 0.0372,
+        "contextWindow": 200000
+      }
+    },
+    "permission_denials": [],
+    "errors": []
+  },
+  "model_not_available": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "duration_ms": 900,
+    "duration_api_ms": 0,
+    "num_turns": 1,
+    "result": "TEXT OF THE ERROR REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000004",
+    "total_cost_usd": 0,
+    "usage": {
+      "input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 0
+    },
+    "modelUsage": {},
+    "permission_denials": []
+  },
+  "error_during_execution": {
+    "type": "result",
+    "subtype": "error_during_execution",
+    "is_error": true,
+    "duration_ms": 5000,
+    "duration_api_ms": 4000,
+    "num_turns": 2,
+    "session_id": "00000000-0000-4000-8000-000000000005",
+    "total_cost_usd": 0.004,
+    "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 6534,
+      "cache_read_input_tokens": 71932,
+      "output_tokens": 387,
+      "server_tool_use": {
+        "web_search_requests": 0
+      },
+      "service_tier": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 387,
+        "cacheReadInputTokens": 71932,
+        "cacheCreationInputTokens": 6534,
+        "webSearchRequests": 0,
+        "costUSD": 0.0372,
+        "contextWindow": 200000
+      }
+    },
+    "permission_denials": [],
+    "errors": [
+      "TEXT OF THE ERROR REMOVED"
+    ]
+  },
+  "without_usage": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "duration_ms": 41250,
+    "duration_api_ms": 39800,
+    "result": "TEXT REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000006",
+    "permission_denials": []
+  },
+  "zero_usage": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "duration_ms": 10,
+    "duration_api_ms": 0,
+    "num_turns": 0,
+    "result": "TEXT REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000007",
+    "total_cost_usd": 0,
+    "usage": {
+      "input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 0
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "costUSD": 0
+      }
+    },
+    "permission_denials": []
+  },
+  "broken_usage": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "duration_ms": 41250,
+    "duration_api_ms": 39800,
+    "num_turns": "three",
+    "result": "TEXT REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000008",
+    "total_cost_usd": -5,
+    "usage": {
+      "input_tokens": -8,
+      "cache_creation_input_tokens": "6534",
+      "cache_read_input_tokens": 71932.5,
+      "output_tokens": 387
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": null,
+        "outputTokens": 387,
+        "cacheReadInputTokens": true,
+        "cacheCreationInputTokens": [
+          1
+        ]
+      }
+    },
+    "permission_denials": []
+  },
+  "denied_tool": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "duration_ms": 41250,
+    "duration_api_ms": 39800,
+    "num_turns": 3,
+    "result": "TEXT REMOVED",
+    "session_id": "00000000-0000-4000-8000-000000000009",
+    "total_cost_usd": 0.0372,
+    "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 6534,
+      "cache_read_input_tokens": 71932,
+      "output_tokens": 387,
+      "server_tool_use": {
+        "web_search_requests": 0
+      },
+      "service_tier": "standard"
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 387,
+        "cacheReadInputTokens": 71932,
+        "cacheCreationInputTokens": 6534,
+        "webSearchRequests": 0,
+        "costUSD": 0.0372,
+        "contextWindow": 200000
+      }
+    },
+    "permission_denials": [
+      {
+        "tool_name": "Bash",
+        "tool_use_id": "REMOVED",
+        "tool_input": {
+          "command": "REMOVED"
+        }
+      }
+    ],
+    "uuid": "00000000-0000-4000-8000-0000000000aa"
+  }
+}

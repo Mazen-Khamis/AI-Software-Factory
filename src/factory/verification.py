@@ -173,6 +173,13 @@ class GitHub(ABC):
         """Every policy of Actions of the repository in full, as the API reports each one, with its
         `enforcement`, `conditions` and `rules`. Raises GitHubError if one of them cannot be read."""
 
+    # What a work order needs (factory.runs; model provider, section 2). It only reads.
+
+    @abstractmethod
+    def variable(self, name: str) -> str:
+        """The value of a variable of Actions of the repository. A variable is not a secret.
+        Raises GitHubError if the variable does not exist or cannot be read."""
+
 
 class GhCli(GitHub):
     """`GitHub` through `gh` with the login the owner gave `gh`: REST, and `gh pr merge` for the merge."""
@@ -327,6 +334,14 @@ class GhCli(GitHub):
         except (KeyError, TypeError, ValueError) as exc:
             raise GitHubError(f"the list of policies of Actions has another form than expected: {type(exc).__name__}") from None
         return [self._get(f"repos/{self.repo}/actions/policies/{number}") for number in numbers]
+
+    def variable(self, name: str) -> str:
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
+            raise ValueError(f"{name!r} is not the name of a variable")
+        found = self._get(f"repos/{self.repo}/actions/variables/{name}")
+        if not isinstance(found, dict) or not isinstance(found.get("value"), str):
+            raise GitHubError(f"the answer for the variable {name} has another form than expected")
+        return found["value"]
 
 
 # -------------------------------------------------------------------- results

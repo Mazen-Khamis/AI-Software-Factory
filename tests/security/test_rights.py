@@ -41,7 +41,9 @@ def shipped():
             checkouts = [step["with"] for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
             jobs[(file.name, name)] = {
                 "permissions": job.get("permissions", workflow.get("permissions")),
-                "secrets": "secrets." in text or "secrets[" in text,
+                "secrets": set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text)) | ({"?"} if "secrets[" in text else set()),
+                "secret steps": [step.get("name") for step in job["steps"] if "secrets." in str(step)],
+                "steps": [step.get("name") for step in job["steps"]],
                 "checkouts": [c.get("ref", "") for c in checkouts],
                 "persisted": [c for c in checkouts if c.get("persist-credentials") is not False],
                 "run": "\n".join(step.get("run", "") for step in job["steps"]),
@@ -52,10 +54,49 @@ def shipped():
 @pytest.mark.req("SR-007")
 def test_document_names_every_job_of_every_shipped_workflow_with_exactly_its_permissions():
     stated, real = documented(), shipped()
-    assert set(stated) == set(real) and len(real) == 3
+    assert set(stated) == set(real) and len(real) == 4
     for job, row in stated.items():
         assert row["permissions"] == real[job]["permissions"], job
-        assert row["secrets"] == "none" and real[job]["secrets"] is False, job
+        named = set() if row["secrets"] == "none" else set(re.findall(r"`([A-Z][A-Z0-9_]+)`", row["secrets"]))
+        assert named == real[job]["secrets"], job
+    with_a_secret = [job for job in real if real[job]["secrets"]]
+    assert with_a_secret == [("factory-agent.yml", "agent")]
+    assert stated[with_a_secret[0]]["secrets"] == "`CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only"
+
+
+@pytest.mark.req("SR-007", "SR-008")
+def test_the_agent_job_holds_its_secret_in_one_step_that_comes_after_the_check_of_the_access():
+    """Model provider, section 2: the job compares the access identifier before the step that holds the secret."""
+    job = shipped()[("factory-agent.yml", "agent")]
+    assert job["permissions"] == {"contents": "read", "actions": "read"}
+    assert job["secret steps"] == ["Run the agent"]
+    order = job["steps"]
+    assert order.index("Refuse every attempt but the first") == 0
+    assert order.index("Claim the run") < order.index("Read the work order") < order.index("Run the agent")
+    text = (WORKFLOWS / "factory-agent.yml").read_text(encoding="utf-8")
+    workflow = yaml.safe_load(text)
+    steps = {step["name"]: step for step in workflow["jobs"]["agent"]["steps"]}
+    # the step with the secret runs only after the work order was read and accepted, and the agent was installed
+    assert steps["Run the agent"]["if"] == "steps.install.outcome == 'success'"
+    assert steps["Install the agent in the pinned version"]["if"] == "steps.order.outcome == 'success'"
+    assert steps["Read the work order"]["if"] == "steps.claim.outcome == 'success'"
+    # the token of the job is given to the one step that asks GitHub, and to no other
+    assert [name for name, step in steps.items() if "github.token" in str(step)] == ["Look for an earlier claim"]
+    assert len(re.findall(r"secrets\.\w", text)) == 1 and "secrets[" not in text
+    assert "id-token" not in text and "GITHUB_TOKEN" not in text
+
+
+@pytest.mark.req("SR-007", "SR-008")
+def test_the_register_of_accesses_has_the_columns_of_the_specification_and_holds_no_secret():
+    register = DOCUMENT.read_text(encoding="utf-8").split("## 6. Register of accesses")[1]
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in register.splitlines() if line.startswith("|")]
+    assert rows[0] == ["Identifier", "Project repository", "Provider", "Made on",
+                       "Paid usage beyond the subscription confirmed off (date)", "Revoked on", "Reason", "Revocation tried (MP-07)"]
+    assert all(len(row) == 8 for row in rows)
+    for row in rows[2:]:
+        assert row[0] == "" or re.fullmatch(r"CRED-[a-z0-9][a-z0-9-]*-[1-9][0-9]*", row[0]), row
+    # no token of the provider and nothing that looks like one: such a token starts with `sk-`
+    assert not re.search(r"sk-[A-Za-z0-9_-]{8,}", register) and "oat01" not in register
 
 
 @pytest.mark.req("SR-007")
@@ -64,7 +105,7 @@ def test_the_job_that_runs_code_of_the_agent_can_only_read_and_holds_no_secret()
     running = [job for job, row in stated.items() if row["runs code"] == "yes"]
     assert running == [("verify-trusted.yml", "verify-trusted")]
     job = real[running[0]]
-    assert job["permissions"] == {"contents": "read"} and job["secrets"] is False and job["persisted"] == []
+    assert job["permissions"] == {"contents": "read"} and job["secrets"] == set() and job["persisted"] == []
     # every other job runs nothing of the task branch: it checks out no head of a pull request, or nothing at all
     for name, other in real.items():
         if name not in running:
@@ -86,6 +127,10 @@ def test_checkouts_of_the_document_are_the_checkouts_of_the_workflows():
     assert real[("approval-gate.yml", "approval-gate")]["checkouts"] == [
         "${{ github.event.repository.default_branch }}", "factory-records"]
     assert stated[("approval-gate.yml", "approval-gate")]["checks out"] == "the default branch; the records branch"
+    assert real[("factory-agent.yml", "agent")]["checkouts"] == [
+        "${{ github.sha }}", "factory-records", "${{ steps.order.outputs.base_commit }}"]
+    assert stated[("factory-agent.yml", "agent")]["checks out"] == (
+        "the default branch at the commit of the run; the records branch; the base commit of the work order")
     assert all(job["persisted"] == [] for job in real.values())            # no checkout leaves a credential behind
 
 

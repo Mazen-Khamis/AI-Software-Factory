@@ -43,6 +43,14 @@ INVALID = {
     "approval-by-factory.yaml": "by",
     "result-wrong-commit.json": "implementation_commit",
     "rejection-without-reason.yaml": "reason",
+    # work package 11: the access identifier and the model name of a work order for a real agent,
+    # and the two forms of usage, which do not mix
+    "workorder-without-credential.yaml": "credential",
+    "workorder-credential-is-a-secret.yaml": "credential",
+    "workorder-model-outside-pattern.yaml": "model_requested",
+    "run-usage-of-both-forms.yaml": "usage",
+    "run-usage-zero-as-text.yaml": "usage",
+    "run-report-unknown-state.yaml": "report",
 }
 
 

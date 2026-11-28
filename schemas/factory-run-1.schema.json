@@ -111,6 +111,17 @@
           "type": "string",
           "minLength": 1
         },
+        "credential": {
+          "oneOf": [
+            {
+              "const": "not reported"
+            },
+            {
+              "type": "string",
+              "pattern": "^CRED-[a-z0-9][a-z0-9-]*-[1-9][0-9]*$"
+            }
+          ]
+        },
         "model_requested": {
           "type": "string",
           "minLength": 1
@@ -165,7 +176,121 @@
                 "cost_is_estimate"
               ],
               "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "billing": {
+                  "enum": [
+                    "subscription",
+                    "api",
+                    "none"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "models": {
+                  "oneOf": [
+                    {
+                      "const": "not reported"
+                    },
+                    {
+                      "type": "object",
+                      "minProperties": 1,
+                      "additionalProperties": {
+                        "type": "object",
+                        "minProperties": 1,
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "const": "not reported"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "tokens": {
+                  "oneOf": [
+                    {
+                      "const": "not reported"
+                    },
+                    {
+                      "type": "object",
+                      "minProperties": 1,
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "const": "not reported"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "estimated_cost_usd": {
+                  "oneOf": [
+                    {
+                      "const": "not reported"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  ]
+                },
+                "billed_cost_usd": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  ]
+                },
+                "turns": {
+                  "oneOf": [
+                    {
+                      "const": "not reported"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "billing",
+                "source",
+                "models",
+                "tokens",
+                "estimated_cost_usd",
+                "billed_cost_usd",
+                "turns"
+              ],
+              "additionalProperties": false
             }
+          ]
+        },
+        "report": {
+          "enum": [
+            "ok",
+            "missing",
+            "invalid"
           ]
         },
         "session": {

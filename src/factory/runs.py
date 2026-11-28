@@ -44,7 +44,7 @@ from factory.adapters import (
 from factory.package_check import Rejected as PackageRejected
 from factory.package_check import check_package_tree, scan_with_gitleaks
 from factory.project_setup import default_branch_problems, write_rule_missing
-from factory.records import new_record_id
+from factory.records import form_problem, new_record_id
 from factory.records_branch import Record, RecordsBranch
 from factory.status import Permitted, Waiting, check_project, read_task, start_permission
 from factory.task_branch import BaseMoved, BranchExists, branch_name, task_branch_heads, write_task_branch
@@ -119,7 +119,9 @@ class RunController:
                  setup_margin_minutes: float = SETUP_MARGIN_MINUTES, remote: str = "origin",
                  default_branch: str = "main",
                  scan: Callable[[bytes], str | None] = scan_with_gitleaks,
-                 project_check: Callable[[], Any] | None = None) -> None:
+                 project_check: Callable[[], Any] | None = None,
+                 credential: Callable[[], str] | None = None,
+                 publish_records: Callable[[], None] | None = None) -> None:
         self.repo = Path(project_repo)
         self.records = records_branch
         self.adapter = adapter
@@ -133,6 +135,15 @@ class RunController:
         # returns a report with `problems`, for example project_setup.check_project with its arguments
         # bound. The commands of the factory pass it; without it, the rules of the project are not asked.
         self.project_check = project_check
+        # The identifier of the access the agent of the project uses (model provider, section 2): a callable
+        # that reads the repository variable FACTORY_CREDENTIAL_ID through the API, for example
+        # GhCli.variable with its argument bound. It is not a secret. The core asks when it writes a work
+        # order, and the work order holds the answer. Without it a work order names no access.
+        self.credential = credential
+        # An agent that runs on the platform reads its work order from the records branch there. A callable
+        # that pushes the records branch, for example RecordsBranch.push_records with its arguments bound,
+        # is called after the work order is written and before the adapter is asked to start (DR-024).
+        self.publish_records = publish_records
         self._lock = threading.Lock()      # starts of one core never overtake each other (CR-024)
 
     # ------------------------------------------------------------ derived
@@ -175,6 +186,11 @@ class RunController:
         not the one of the remote. Returns `Refused` with a blocker
         `rule_missing` if the check of the project fails (github-and-ci.md,
         section 8.3); the check is asked only if the controller was given one.
+
+        Returns `Refused`, and writes nothing, if the access identifier cannot
+        be read, or if the work order would not conform to its format: for the
+        adapter of a real agent that is a model name outside the pattern of
+        the model provider specification, section 4, or no access identifier.
 
         Returns `Waiting` if the current states are not approved, and writes
         nothing then (FR-030, FR-028). Returns `Refused` if the task has an open
@@ -227,6 +243,14 @@ class RunController:
                 "adapter": frame["agent"],
                 "model_requested": task["model"],
             }
+            if self.credential is not None:
+                try:
+                    order["credential"] = self.credential()
+                except Exception as exc:                    # whatever the reading call raises: nothing is dispatched
+                    return Refused((f"the access identifier of the project (FACTORY_CREDENTIAL_ID) could not be read: {exc}",))
+            unfit = form_problem(order)
+            if unfit:
+                return Refused((f"the work order of {task_id} would not conform to its format: {unfit}",))
             self._write(order, f"workorders/{order['id']}.yaml")
             return self._request_start(order)
 
@@ -273,6 +297,12 @@ class RunController:
     def _request_start(self, order: dict[str, Any]) -> StartedRun | Refused:
         """Ask the adapter to start the run of a written work order, and record what cannot wait."""
         run_id = order["run"]
+        if self.publish_records is not None:
+            try:
+                self.publish_records()
+            except Exception as exc:                        # nothing was dispatched; `advance` tries again
+                return Refused((f"the work order {order['id']} is written, but the records branch could not be published: "
+                                f"{exc}; nothing was started",), run_id, order["id"])
         try:
             answer = self.adapter.start(order)
         except ConnectionError as exc:
@@ -313,6 +343,8 @@ class RunController:
         if isinstance(status, NotFound):
             # The start is idempotent: asking again costs nothing if the first answer was lost (IR-008).
             result = self._request_start(order)
+            if isinstance(result, Refused) and result.blocker_id is None:
+                return Step(run_id, f"not started: {result.reasons[0]}")
             if isinstance(result, Refused):
                 return Step(run_id, "start refused by the platform", (run_id, result.blocker_id))
             if result.unresolved:
@@ -340,8 +372,10 @@ class RunController:
         reason = collected.reason
         if reason == "cancelled" and collected.ended - collected.started >= self._limit(order):
             reason = "time_limit"          # the core ended it for its time limit (adapter contract, 4.3)
-        run = self._run_record(order, collected.execution, reason, _time(collected.started),
-                               collected.ended, collected.provenance)
+        # A job that refused to run the agent never started the run (adapter contract, section 5).
+        started = "not started" if reason == "start_failed" else _time(collected.started)
+        run = self._run_record(order, collected.execution, reason, started,
+                               collected.ended, self._provenance(order, collected.provenance))
         self._write(run, f"runs/{run_id}.yaml")
         blocker = self._blocker(records, order, reason, "run_ended")
         return Step(run_id, f"run record and blocker written: {collected.execution}, {reason}", (run_id, blocker))
@@ -371,13 +405,21 @@ class RunController:
             "adapter": {"name": description.name, "version": description.version},
             "agent": {"name": description.agent, "version": NOT_REPORTED},
             "provider": NOT_REPORTED,
+            "credential": order.get("credential", NOT_REPORTED),
             "model_requested": order["model_requested"],
             "model_reported": NOT_REPORTED,
             "parameters": {"max_turns": order["limits"]["turns"]},
             "usage": NOT_REPORTED,
+            "report": "missing",
             "session": NOT_REPORTED,
             "platform_run": NOT_REPORTED,
         }
+
+    @staticmethod
+    def _provenance(order: dict[str, Any], reported: dict[str, Any]) -> dict[str, Any]:
+        """The provenance of a run record: what the adapter collected, with the access identifier of the
+        work order. The identifier comes from the core, never from the job (model provider, section 2)."""
+        return {**reported, "credential": order.get("credential", NOT_REPORTED)}
 
     def _finish_completed(self, records: list[Record], order: dict[str, Any], collected: Collected) -> Step:
         """Fix the final outcome of a run whose platform run ended `completed` (adapter contract, section 5)."""
@@ -385,7 +427,7 @@ class RunController:
 
         def rejected(detail: str, code: str = "package_rejected", event: str = "run_ended") -> Step:
             run = self._run_record(order, "failed", "package_rejected", _time(collected.started),
-                                   collected.ended, collected.provenance, detail=detail)
+                                   collected.ended, self._provenance(order, collected.provenance), detail=detail)
             self._write(run, f"runs/{run_id}.yaml")
             blocker = self._blocker(records, order, code, event, detail)
             return Step(run_id, f"run record and blocker written: failed, package_rejected ({detail})",
@@ -417,7 +459,7 @@ class RunController:
                 return rejected(f"the task branch {branch} exists already, {where}; it is not overwritten")
         manifest = collected.package.manifest
         run = self._run_record(order, COMPLETED, "none", _time(collected.started), collected.ended,
-                               collected.provenance,
+                               self._provenance(order, collected.provenance),
                                package={"sha256": manifest["sha256"], "files": list(checked.files)},
                                implementation_commit=commit)
         self._write(run, f"runs/{run_id}.yaml")

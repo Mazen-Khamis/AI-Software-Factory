@@ -2,8 +2,15 @@
 
 Specification: docs/03-architecture/spec/adapter-contract.md, section 8.
 Every adapter passes the same tests (IR-002). They take the adapter through a
-harness that knows how to cause each situation for that adapter; for now the
-only adapter is `test`.
+harness that knows how to cause each situation for that adapter.
+
+The adapter `claude-code` is taken through a simulated platform
+(tests/helpers/fake_platform.py): its answers have the form GitHub gave, and
+the reports are written by the script the factory ships for the agent job.
+This shows that the adapter keeps the contract for every answer the
+specification names. It does not show what GitHub and Claude Code really do;
+that is the work of the integration tests in
+tests/integration/test_agent_github.py, which need real runs.
 
 CT-11 and CT-13 are named in the specification with ADR-0002 only, which is not
 a requirement identifier; they carry `support`. CT-05, CT-10 and CT-16 need the
@@ -27,7 +34,9 @@ from factory.adapters import (
     FakeClock, NotFound, Package, Running, StartRefused, Started, TerminationRequested, Unresolved,
     get_adapter,
 )
+from factory.adapters.scripted import OTHER_RUN, OUTSIDE_PATH, PROTECTED_PATH, make_package
 from factory.records import load_record
+from helpers.fake_platform import FakePlatform
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK_ORDER = load_record(ROOT / "tests" / "fixtures" / "records" / "valid" / "workorder.yaml")
@@ -67,8 +76,14 @@ class TestAdapterHarness:
     def pass_time_limit(self, order):
         self.clock.advance(order["limits"]["time_minutes"] + self.setup_margin)
 
-    def drop_next_start_answer(self):
+    def start_whose_answer_is_lost(self, order):
+        """The run is registered and the answer of `start` never arrives: here, an error of the connection."""
         self.adapter.drop_next_start_answer()
+        with pytest.raises(ConnectionError):
+            self.adapter.start(order)
+
+    def set_package(self, run_id, package):
+        self.adapter.set_scenario(run_id, "success", package)
 
     def disconnect(self):
         self.adapter.set_platform_reachable(False)
@@ -83,7 +98,71 @@ class TestAdapterHarness:
         return self.adapter.executions(run_id)
 
 
-HARNESSES = {"test": TestAdapterHarness}
+class ClaudeCodeHarness:
+    """Causes the situations of the conformance tests for the adapter `claude-code`, on a simulated platform."""
+
+    __test__ = False
+    setup_margin = 10
+    termination_timeout = 5
+    # scenario of the contract (section 7) -> how the simulated agent job behaves
+    JOB = {"success": "success", "start_refused": "start_refused", "agent_error": "agent_error", "turn_limit": "max_turns",
+           "slow": "slow", "ignores_terminate": "ignores_terminate", "lost": "lost", "no_report": "no_report",
+           "protected_change": "success", "outside_paths": "success", "wrong_manifest": "success"}
+
+    def __init__(self, working_directory=None):
+        self.clock = FakeClock()
+        self.orders = {}
+        self.platform = FakePlatform(self.clock, work_orders=self.orders)
+        self.adapter = get_adapter("claude-code", clock=self.clock, platform=self.platform,
+                                   working_directory=working_directory, sleep=lambda seconds: None)
+        self._numbers = itertools.count(1)
+
+    def work_order(self, scenario, package=None):
+        order = copy.deepcopy(WORK_ORDER)
+        number = next(self._numbers)
+        order["run"] = run_id = f"RUN-20261124T2015{number:02d}Z-{number:06x}"
+        self.orders[run_id] = order
+        self.platform.scenarios[run_id] = self.JOB[scenario]
+        prepared = {"protected_change": (run_id, PROTECTED_PATH), "outside_paths": (run_id, OUTSIDE_PATH),
+                    "wrong_manifest": (OTHER_RUN, "src/trusscalc/changed.txt")}.get(scenario)
+        if package is None and prepared is not None:
+            package = make_package(prepared[0], order["base_commit"], prepared[1], f"prepared change of scenario {scenario}\n")
+        if package is not None:
+            self.set_package(run_id, package)
+        return order
+
+    def advance(self, minutes):
+        self.clock.advance(minutes)
+
+    def let_it_end(self):
+        self.clock.advance(1)
+
+    def pass_time_limit(self, order):
+        self.clock.advance(order["limits"]["time_minutes"] + self.setup_margin)
+
+    def start_whose_answer_is_lost(self, order):
+        """The run is dispatched and the answer never arrives: the adapter says that it does not know."""
+        self.platform.lose_next_dispatch_answer = True
+        assert isinstance(self.adapter.start(order), Unresolved)
+
+    def set_package(self, run_id, package):
+        self.platform.packages[run_id] = (package.patch, package.manifest)
+
+    def disconnect(self):
+        self.platform.reachable = False
+
+    def reconnect(self):
+        self.platform.reachable = True
+
+    def rerun(self, run_id):
+        for run in self.platform.platform_runs(run_id):
+            self.platform.rerun(run.id)
+
+    def executions(self, run_id):
+        return self.platform.executions(run_id)
+
+
+HARNESSES = {"test": TestAdapterHarness, "claude-code": ClaudeCodeHarness}
 
 
 @pytest.fixture(params=sorted(HARNESSES))
@@ -144,9 +223,7 @@ def test_ct03_two_starts_at_the_same_time_give_one_run_that_runs_the_agent(harne
 @pytest.mark.req("IR-007", "IR-008")
 def test_ct04_run_is_found_after_the_answer_to_start_was_dropped(harness):
     order = harness.work_order("slow")
-    harness.drop_next_start_answer()
-    with pytest.raises(ConnectionError):
-        harness.adapter.start(order)
+    harness.start_whose_answer_is_lost(order)
     assert isinstance(harness.adapter.status(order["run"]), Running)
     assert harness.adapter.start(order) == Started(order["run"])     # the repeated start starts nothing
     assert harness.executions(order["run"]) == 1
@@ -263,7 +340,7 @@ def test_ct11_package_whose_manifest_names_another_run_or_base_is_refused(harnes
     run = "RUN-20261124T201599Z-999999" if wrong == "run" else None
     base = "1" * 40 if wrong == "base" else WORK_ORDER["base_commit"]
     order = harness.work_order("success")
-    harness.adapter.set_scenario(order["run"], "success", _package(run or order["run"], base))
+    harness.set_package(order["run"], _package(run or order["run"], base))
     harness.adapter.start(order)
     harness.let_it_end()
     result = harness.adapter.collect(order["run"])
@@ -271,15 +348,17 @@ def test_ct11_package_whose_manifest_names_another_run_or_base_is_refused(harnes
     assert ("run" if wrong == "run" else "base commit") in result.package_refused
 
     matching = harness.work_order("success")
-    harness.adapter.set_scenario(matching["run"], "success", _package(matching["run"], WORK_ORDER["base_commit"]))
+    harness.set_package(matching["run"], _package(matching["run"], WORK_ORDER["base_commit"]))
     harness.adapter.start(matching)
     harness.let_it_end()
     assert harness.adapter.collect(matching["run"]).package_refused is None
 
 
-def _filled_or_not_reported(value):
+def _filled_or_not_reported(value, name=""):
     if isinstance(value, dict):
-        return all(_filled_or_not_reported(v) for v in value.values())
+        return all(_filled_or_not_reported(v, key) for key, v in value.items())
+    if name == "billed_cost_usd" and value is None:
+        return True                    # filled: null says that a run under a subscription has no cost of its own
     return value == NOT_REPORTED or value not in ("", None)
 
 

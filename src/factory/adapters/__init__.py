@@ -3,7 +3,7 @@
 The core gets an adapter only from here, by its name (IR-001): it imports this
 package and nothing below it. The contract types are re-exported for that.
 
-Stage A knows the adapter `test`; `claude-code` is added by its work package.
+Stage A knows the adapters `test` and `claude-code`.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ __all__ = [
 # name of the adapter -> (module, class). The module is imported only when the adapter is asked for.
 _REGISTRY = {
     "test": ("factory.adapters.scripted", "ScriptedAdapter"),
+    "claude-code": ("factory.adapters.claude_code", "ClaudeCodeAdapter"),
 }
 
 

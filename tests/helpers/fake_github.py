@@ -72,6 +72,7 @@ class FakeGitHub(GitHub):
         self.keys = {}                        # account -> public SSH signing keys ("ssh-ed25519 AAAA…")
         self.plan = "free"
         self.policies = None                  # the policies of Actions in full; None: the API does not answer
+        self.variables = {}                   # the variables of Actions of the repository; none is a secret
 
     def _called(self, name):
         self.calls.append(name)
@@ -101,6 +102,12 @@ class FakeGitHub(GitHub):
     def account(self):
         self._called("account")
         return {"login": "owner", "plan": {"name": self.plan}}
+
+    def variable(self, name):
+        self._called("variable")
+        if name not in self.variables:
+            raise GitHubError("gh api failed: gh: Not Found (HTTP 404)")
+        return self.variables[name]
 
     def event_policies(self):
         self._called("event_policies")
