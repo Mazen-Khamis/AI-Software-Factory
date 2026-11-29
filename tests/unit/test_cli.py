@@ -137,7 +137,7 @@ def test_cl02_inbox_lists_the_change_that_waits_for_approval_after_a_passed_veri
     made.pull_main()
     made.factory("approve", "task", OTHER_TASK)
     last = made.factory("inbox")
-    assert last.out == "Nothing waits for you.\nNext: Nothing waits for you.\n" and last.code == 0
+    assert last.out == "Next: Nothing waits for you.\n" and last.code == 0     # said once (finding F6)
 
 
 @pytest.mark.req("FR-146")
@@ -980,3 +980,155 @@ def test_wrapper_scripts_still_write_what_they_wrote_before(made, monkeypatch, c
         decide.main([str(made.project.human), "BLK-20261125T235619Z-f8e271", "retry", "Why.", "--repo-dir", repo])
     assert yaml.safe_load(made.project.git("show", f"factory-records:approvals/states/{made.records('approval')[1].id}.yaml"))["by"] \
         == "owner@role-human"
+
+
+# ------------------------------- findings of the owner's first use, 29 Nov 2026
+
+NOT_SIGNED = ('the commit could not be signed: error: Load key "C:/keys/human": '
+              "incorrect passphrase supplied to decrypt private key")
+
+
+@pytest.mark.req("FR-146")
+def test_f2_status_without_a_local_records_branch_names_the_command_that_fetches_it(made):
+    """It said "Nothing waits for you": the refusal fell back to an inbox that could not be read either."""
+    made.project.git("update-ref", "-d", "refs/heads/factory-records")
+    for arguments in (["status"], ["inbox"], ["chain", "REQ-0001"], ["use"]):
+        answer = made.factory(*arguments)
+        assert answer.code == 3 and "has no local branch factory-records" in answer.err, answer
+        assert answer.next == "git fetch origin factory-records:factory-records"
+    assert made.factory("status", "--json").json["next"] == {"command": "git fetch origin factory-records:factory-records"}
+
+
+@pytest.mark.req("FR-034", "FR-146")
+def test_f2_after_a_refused_signature_next_names_the_repair_and_not_the_opposite_of_what_the_owner_did(made, monkeypatch):
+    """`factory reject` was refused for the passphrase and proposed `factory approve change` for the same run."""
+    run = made.to_evidence()
+    write = factory.records_branch.RecordsBranch.write_record
+
+    def not_signed(self, record, path, key):
+        if path.startswith(("rejections/", "approvals/changes/")):
+            raise factory.records_branch.WriteRefused(NOT_SIGNED)
+        return write(self, record, path, key)
+
+    monkeypatch.setattr(factory.records_branch.RecordsBranch, "write_record", not_signed)
+    before = made.ids()
+    for arguments in (["reject", run, "--reason", "Not wanted."], ["approve", "change", run]):
+        answer = made.factory(*arguments)
+        assert answer.code == 1 and "REFUSED (signature_failed)" in answer.out, answer
+        assert "incorrect passphrase supplied to decrypt private key" in answer.out and "nothing was written" in answer.out
+        assert answer.next.startswith(f"run the same command again and type the passphrase of the key {made.project.human}")
+        assert f'ssh-keygen -y -f "{made.project.human}"' in answer.next
+        assert "factory approve change" not in answer.next and "factory reject" not in answer.next
+        as_json = made.factory(*arguments, "--json").json
+        assert as_json["error"]["code"] == "signature_failed" and list(as_json["next"]) == ["action"]
+    assert made.ids() == before and made.github.events == []
+
+
+@pytest.mark.req("FR-146")
+def test_f2_no_refusal_ends_with_the_inbox_each_names_what_lifts_it(made):
+    refused = []
+
+    def collect(answer):
+        assert answer.code == 1 and "REFUSED" in answer.out, answer
+        refused.append(answer)
+        return answer.next
+
+    made.factory("approve", "task", TASK)
+    made.factory("approve", "task", OTHER_TASK)
+    assert made.factory("run", TASK, "--no-wait").code == 0
+    open_run = made.run_id()
+    # a start that is refused because another run is open: follow that run
+    assert collect(made.factory("run", OTHER_TASK)) == f"factory resume {open_run}"
+    # a change whose run is still open cannot be approved, rejected or merged: follow the run
+    for arguments in (["approve", "change", open_run], ["reject", open_run, "--reason", "No."], ["merge", open_run]):
+        assert collect(made.factory(*arguments)) == f"factory resume {open_run}"
+    made.factory("resume", open_run)
+    made.factory("reject", open_run, "--reason", "Not wanted.")
+    # a rejected change is final: the next step is a new attempt of the task, said in words
+    after = collect(made.factory("approve", "change", open_run))
+    assert after == f"a rejection is not taken back; a new attempt of the task starts with: factory run {TASK}"
+    for answer in refused:
+        assert answer.next and "Nothing waits" not in answer.out
+        assert answer.next not in (f"factory approve task {TASK}", f"factory approve task {OTHER_TASK}")
+        assert [line for line in answer.out.splitlines() if line.startswith("Next: ")] == [f"Next: {answer.next}"]
+    assert len(refused) == 5
+
+
+@pytest.mark.support
+def test_f2_every_kind_of_refusal_of_the_core_carries_its_own_next():
+    from factory.merge import ChangeRefused
+    from factory.records import RecordError
+    from factory.records_branch import RecordsInvalid, WriteRefused
+    from factory.status import ArtifactError, ProjectRefused
+
+    errors = [RecordsInvalid("a" * 40, "the signature does not verify"), WriteRefused("the key is not on the list"),
+              RecordError("x.yaml", "unknown field"), ArtifactError("tasks/TASK-0001.yaml", "does not exist"),
+              ProjectRefused("local only"), ChangeRefused("no open pull request"), factory.adapters.UnknownAdapter("unknown adapter 'x'")]
+    for error in errors:
+        translated = app._translate(error)
+        assert translated.outcome == "refused" and translated.next, error
+    assert app._translate(WriteRefused(NOT_SIGNED)).code == "signature_failed"
+    assert set(app.NEXT_AFTER) == {"refused", "usage", "environment", "platform"}      # no stop is left without a next step
+
+
+@pytest.mark.support
+def test_f3_steps_of_the_core_are_printed_as_sentences_one_line_each():
+    from factory.merge import MergeStep
+    from factory.runs import Step
+    from factory.verification import VerificationStep
+
+    assert commands.step_lines(MergeStep("RUN-1", "approval written; approval-gate started again", ("APR-1",), 7)) == [
+        "approval written; approval-gate started again", "records written: APR-1", "pull request: 7"]
+    assert commands.step_lines(MergeStep("RUN-1", "nothing merged: a condition for the merge does not hold", (), 7, ("a", "b"))) == [
+        "nothing merged: a condition for the merge does not hold", "pull request: 7", "  - a", "  - b"]
+    assert commands.step_lines(Step("RUN-1", "nothing: the run is running")) == ["nothing: the run is running"]
+    assert commands.step_lines(Step("RUN-1", "task branch b and run record written: completed", ("RUN-1",), "factory/TASK-0001/RUN-1")) == [
+        "task branch b and run record written: completed", "records written: RUN-1", "task branch: factory/TASK-0001/RUN-1"]
+    assert commands.step_lines(VerificationStep("RUN-1", "evidence written: passed", ("EV-1",), 7)) == [
+        "evidence written: passed", "records written: EV-1", "pull request: 7"]
+
+
+@pytest.mark.support
+def test_f3_wrapper_scripts_print_the_action_the_records_and_the_pull_request_not_the_object(made, monkeypatch, capsys):
+    sys.path.insert(0, str(OWNER))
+    import approve_change
+    import common
+    import merge as merge_script
+    import reject_change
+    import run_task
+    import verify_step
+    monkeypatch.setattr(common, "require_released_checkout", lambda folder=None: None)
+    repo, human, recording = str(made.project.repo), str(made.project.human), str(made.project.factory)
+    made.factory("approve", "task", TASK)
+    printed = []
+    step = run_task.run_one(repo, REPO, recording, TASK, 0, printed.append, sleep=made.pause)
+    run = made.run_id()
+    text = "\n".join(printed)
+    assert step.action == "evidence written: passed"
+    assert printed[0] == f"started: run {run}, work order {made.records('workorder')[0].id}"
+    assert f"records written: {run}\ntask branch: factory/{TASK}/{run}" in text
+    assert f"evidence written: passed\nrecords written: {made.records('evidence')[0].id}\npull request: 7" in text
+    capsys.readouterr()
+    assert verify_step.main([recording, REPO, run, "--repo-dir", repo, "--wait", "0"]) == 0
+    assert capsys.readouterr().out == "nothing: the verification of this run is recorded\n"
+    assert approve_change.main([human, REPO, run, "--repo-dir", repo]) == 0
+    approval = made.records("approval")[-1].id
+    assert capsys.readouterr().out == f"approval written; approval-gate started again\nrecords written: {approval}\npull request: 7\n"
+    assert merge_script.main([recording, REPO, run, "--repo-dir", repo]) == 0
+    merged = capsys.readouterr().out.splitlines()
+    assert merged[0].startswith("merged: main is at ") and merged[1:] == ["pull request: 7"]
+    made.pull_main()
+    made.factory("approve", "task", OTHER_TASK)
+    printed.clear()
+    run_task.run_one(repo, REPO, recording, OTHER_TASK, 0, printed.append, sleep=made.pause)
+    other = made.run_id()
+    capsys.readouterr()
+    assert reject_change.main([human, REPO, other, "Not wanted.", "--repo-dir", repo]) == 0
+    rejection = made.records("rejection")[0].id
+    assert capsys.readouterr().out == f"rejection written; pull request closed\nrecords written: {rejection}\npull request: 8\n"
+    printed.clear()
+    made.project.commit("main", {"README.md": b"the local default branch moves\n"})       # a start the core refuses
+    assert run_task.run_one(repo, REPO, recording, OTHER_TASK, 0, printed.append, sleep=made.pause) is None
+    assert len(printed) == 1 and printed[0].startswith("not started: the local branch main is at ")
+    for line in text.splitlines() + printed + merged:
+        assert "Step(" not in line and "StartedRun(" not in line and "MergeStep(" not in line, line
