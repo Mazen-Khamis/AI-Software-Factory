@@ -1,0 +1,118 @@
+# Specification: Command Line
+
+Status: Draft 2, 29 Nov 2026, written by Claude (claude.ai), not yet reviewed by the owner. Work package 12 of the plan of stage A. Works with the [record formats](record-formats.md), the [adapter contract](adapter-contract.md), [github-and-ci.md](github-and-ci.md) and the [model provider specification](model-provider.md).
+
+Changes from Draft 1, after an external review: what "can be repeated" means (2); one life of a run for `run`, `resume` and `verify` (4.1); the JSON form and the channels of output, and no signature without a terminal (5); which checkout the guard checks (2); "Next:" may be an action outside the command line (5); CL-03 sharpened, CL-11 to CL-13 added (6).
+
+## 1. What this covers
+
+One command, `factory`, through which the owner does everything stage A needs, without a graphical interface. It replaces the scripts under `tools/owner/` for daily work. It adds no new rule of the factory: every subcommand calls the core that exists, and every check of the core still applies.
+
+Requirements: IR-020 (everything through the command line), FR-060 (one command starts a task), FR-120 (one command shows the chain), FR-146 (one command shows what waits for the owner). It also takes up what the trials of packages 08 to 11 showed was missing: following a run again after an interruption, one view of everything open, fewer typed identifiers, and output a person reads at a glance.
+
+## 2. Principles
+
+1. **The core decides, the command line shows.** No subcommand checks less than the core; none writes a record the core would not write.
+2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the owner authorised (a decision `retry`, a new approval) and gets a new identity. Reading commands show the state as it is now, which may have changed.
+3. **A refused or blocked command says why, and what to do next**, as the exact command to type.
+4. **Nothing secret is ever printed**: no token, no key, no passphrase, no text of the model.
+5. **The human key is used only by the subcommands that need it**, each shows what it signs before it asks for the passphrase, and none of them runs unless the package `factory` is loaded from a checkout of the factory that is a clean `main` (the guard of `tools/owner/common.py`, reused, not rewritten). The project repository is checked by the core as before (local `main` equals the remote, github-and-ci.md 8.5).
+6. **Readable by people, readable by programs.** Tables, colour and progress in a terminal; plain text when the output is not a terminal; JSON on request.
+
+## 3. Installation and configuration
+
+- `factory` is a console script of the package (`[project.scripts]` in `pyproject.toml`), installed with the factory into the owner's environment.
+- New dependency: `rich`, pinned to one exact version in `pyproject.toml`. Nothing else.
+- Configuration, none of it secret, from (first found wins): command options; environment variables `FACTORY_PROJECT`, `FACTORY_HUMAN_KEY`, `FACTORY_RECORDING_KEY`, `FACTORY_GH`; the file `%USERPROFILE%\.factory\config.toml` (paths only). The repository on GitHub is read from the remote `origin` of the project.
+- `factory-env.bat` stays for the integration tests; the command line does not need it.
+
+## 4. Subcommands
+
+The project is the current folder unless `--project` names another. Identifiers may be shortened to their last six characters when exactly one record matches (`factory resume 003f81`).
+
+| Subcommand | Key | What it does | Requirement |
+| --- | --- | --- | --- |
+| `factory doctor` | – | checks the environment and the project: git, gh, gitleaks and their versions, the factory checkout clean on `main`, both keys present (not read), the project's rules of github-and-ci.md 8.3 and the shipped files; one line per check | IR-020 |
+| `factory inbox` | – | everything that waits for the owner, each with its reason and the command that resolves it: states to approve, changes with passed evidence and no approval, open blockers, changes approved and ready to merge, open runs | FR-146 |
+| `factory status` | – | the table of runs of today's `owner.py status`, shorter by default, `--all` for every run | – |
+| `factory chain REQ-…` | – | the chain of a requirement: requirement → tasks → approved states → work orders and runs → evidence → approval of the change → merge commit, each with the state or commit it refers to, as a tree | FR-120 |
+| `factory approve task TASK-…` | human | approves the states of a task (today `approve.py`) | FR-030 |
+| `factory run TASK-…` | recording | writes the work order, starts the agent and follows the run to its evidence or blocker (today `run_task.py`); `--no-wait` returns after the start | FR-060 |
+| `factory resume RUN-…` | recording | follows a run that was started and not followed to its end, to its evidence or blocker (new) | – |
+| `factory verify RUN-…` | recording | follows the verification of a completed run to its evidence (today `verify_step.py`) | – |
+| `factory approve change RUN-…` | human | approves the change of a run with its evidence (today `approve_change.py`) | FR-033 |
+| `factory reject RUN-… --reason "…"` | human | rejects the change of a run (today `reject_change.py`) | FR-034 |
+| `factory decide BLK-… retry\|… --note "…"` | human | decides a blocker, with the decisions the record formats allow (today `decide.py`) | FR-066 |
+| `factory merge RUN-…` | recording | merges an approved change (today `merge.py`) | FR-032 |
+| `factory merge owner owner/…` | – | merges an owner change (ADR-0009; today `merge_owner.py`) | – |
+| `factory shipped --before … --factory …` | – | the check after replacing shipped files (ADR-0008) | – |
+| `factory use` | – | use per access and model: reported tokens, estimated cost, runs with usage `not reported` counted as unknown | CR-009 |
+
+### 4.1 The life of a run
+
+| Phase | Entered by | Left when |
+| --- | --- | --- |
+| agent: pending, running | `run` (writes the work order and dispatches once) | the run has its run record, or a blocker |
+| verification | the core, when the run completed with a package | evidence is written, or a blocker |
+| ready for review | evidence `passed` | the owner approves or rejects the change |
+| needs a decision | a blocker | the owner decides it |
+
+`resume RUN-…` continues a run in whatever phase it is: it asks the core for the run's state, follows the agent if the run has no run record, then follows the verification if there is no evidence; it never dispatches again and never starts a second verification run (the core finds an existing dispatch by the run's name, adapter contract 4.4, and an existing verification run by its name, github-and-ci.md 4.3). `verify RUN-…` is `resume` limited to the verification phase, kept because the guide uses it. `run` waits by default; `--no-wait` returns after the dispatch with the command to `resume`.
+
+`agent_trial.py` and `forge_evidence.py` stay test tools under `tools/owner/` and are not part of the command line. The other scripts of `tools/owner/` become thin wrappers that call the same functions, so that the guide and the integration tests keep working; they are removed after stage A.
+
+## 5. Behaviour
+
+**Exit codes**, the same for every subcommand:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | done, or nothing to do because it was done before |
+| 1 | refused or blocked by a rule of the factory; the output names the rule and the next command |
+| 2 | wrong use: unknown subcommand, missing argument, an identifier that matches no record or more than one |
+| 3 | environment: a tool missing, the checkout not clean, a key file missing, the project not set up |
+| 4 | platform: GitHub did not answer, or answered in a form the core does not read |
+| 130 | interrupted by the owner (Ctrl+C) |
+
+**Interrupted.** Ctrl+C never leaves a half-written record: the core writes each record in one commit. After an interruption the command says what exists and prints the command that continues, for example `factory resume RUN-20261129T082811Z-bba8f9`.
+
+**Waiting.** `run`, `resume` and `verify` show one line that changes in place: the run identifier, the phase (pending, running, collecting, verifying), the time since the start and the time limit of the task, and a spinner. Every change of phase is written as a line of its own, so that the history stays readable afterwards.
+
+**Next step.** Every command ends with one line "Next:": the command the owner most likely types next, or, where no command helps, the action in words (for example "set FACTORY_CREDENTIAL_ID of the project" or "renew the token of the project, model-provider.md section 3"), or "Nothing waits for you." Where the factory refuses, "Next:" names what lifts the refusal.
+
+**Before a signature.** Each subcommand with the human key prints what it signs (states with their hashes, or the change with its head commit and evidence), then asks for the passphrase through `ssh-keygen` as today. There is no option that signs without showing, and a subcommand with the human key refuses with exit 3 when standard input is not a terminal, also with `--json`.
+
+**Output.** In a terminal: tables with a frame, colour for outcomes (green completed and passed, yellow open and waiting, red failed and refused), short identifiers. When the output is not a terminal, or `NO_COLOR` is set, or with `--plain`: the same content without colour, frames or spinner. With `--json`: standard output holds exactly one JSON object; progress and hints go to standard error. The object always has this form, and `data` has one schema per subcommand under `schemas/cli/`:
+
+```json
+{"schema": "factory/cli/1", "command": "inbox", "outcome": "done", "data": {}, "next": null, "error": null}
+```
+
+`outcome` is one of `done`, `nothing_to_do`, `refused`, `usage`, `environment`, `platform`, `interrupted`, matching the exit codes; `error`, when set, is `{"code": "...", "text": "..."}` with a stable code; `next` is `{"command": "..."}` or `{"action": "..."}`. Identifiers are always in full.
+
+## 6. Tests
+
+| No. | Test | Requirement |
+| --- | --- | --- |
+| CL-01 | The run-through of the walking skeleton with the test adapter, through `factory` only: approve task, run, approve change, merge; then `chain` shows requirement, acceptance test and evidence, each with its state | IR-020, FR-060, FR-120 |
+| CL-02 | After a failed verification `inbox` lists the blocker with its reason from its record; after a passed one it lists the change waiting for approval | FR-146 |
+| CL-03 | Every writing subcommand run twice on the same state: the second writes no record, dispatches nothing and merges nothing, and exits 0 with "exists already" or "nothing to do"; `run` twice on the same task while its run is open starts no second agent | FR-066 |
+| CL-04 | Each exit code of section 5 is produced by at least one case | – |
+| CL-05 | `run` interrupted while the run is open; `resume` follows it to its run record; no record is written twice | – |
+| CL-06 | A subcommand with a key, started from a checkout on a work branch or with uncommitted changes, stops with exit 3 before it reads a record | – |
+| CL-07 | Every subcommand with the human key prints what it signs before the passphrase is asked | FR-030, FR-033 |
+| CL-08 | `--json` of every reading subcommand validates against its schema; `--plain` and a pipe give no colour codes | – |
+| CL-09 | No output of any subcommand contains a token prefix, a private key header or the text of a model result (recorded results with such text as input) | SR-001 |
+| CL-11 | `run` interrupted right after the dispatch, before any answer: `resume` finds the dispatched run and starts no second agent | – |
+| CL-12 | With `--json`, standard output is one valid object in every case; a subcommand with the human key and no terminal on standard input signs nothing and exits 3 | – |
+| CL-13 | `resume` of a run whose verification is running follows it to its evidence without a second verification run | – |
+| CL-10 | A shortened identifier that matches two records is refused with exit 2 and lists both | – |
+
+All tests run against the test adapter and the fake platform; none calls a model. Against GitHub, the owner repeats CL-01 and CL-02 once on `factory-stage-a-agent` with the agent and records it in the verification record of the package.
+
+## 7. Out
+
+- The dashboard (stage C).
+- A full-screen terminal interface (for example Textual); the output of section 5 is the step before it.
+- Codex as a second agent (after stage A, ADR-0007).
+- Setting up a new project with one command (github-and-ci.md 8.1); the steps stay in the guide for stage A and are a candidate for stage B.
