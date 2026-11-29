@@ -1,6 +1,6 @@
 # Setting Up the Integration Repository
 
-Status: Draft 6, 28 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new. Draft 6, by the coding agent with work package 11 and not reviewed: section 16 names the four files of the agent job, which the factory ships since that package, and section 17 is new.
+Status: Draft 7, 29 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new. Draft 6, by the coding agent with work package 11 and not reviewed: section 16 names the four files of the agent job, which the factory ships since that package, and section 17 is new. Draft 7, by the coding agent with work package 12 and not reviewed: section 0.2 is new, and the commands of `factory` stand next to the scripts in sections 5, 6, 9, 11, 14, 16, 17 and 18. None of them has been run against GitHub.
 
 Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in sections 10 to 14 has been run on GitHub yet. Their commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
@@ -42,6 +42,52 @@ python %S%\owner.py runs 4
 ```
 
 `status` prints one table with every run: its pull request, head, evidence, approval, rejection, blocker, and the latest conclusions of `verify-trusted` and `approval-gate`. It only reads; fetch the records branch first (`git fetch origin factory-records:factory-records`). `runs 4` starts four runs of the test adapter one after the other, each as `run_task.py` does, and stops at the first that does not end with passed evidence. Neither uses the human key. Approvals, rejections, decisions and merges stay separate commands that you type.
+
+### 0.2 The command `factory`
+
+Added by the coding agent with work package 12, not reviewed. Nothing in this section has been run against GitHub; the tests of the command run against the test adapter and a fake of GitHub. The [specification of the command line](../03-architecture/spec/command-line.md) is Draft 2 and not reviewed either.
+
+`factory` is installed with the factory: `python -m pip install -e ".[dev]"` puts it into the Python environment that `factory-env.bat` activates (after a pull that brings this package, run that install once more, so that the command and its dependency `rich` are there). It does what the scripts of `tools\owner` do. The scripts are thin wrappers over the same functions now, so both ways stay usable, and the sections below give the command of `factory` next to each script.
+
+It works on the project in the working directory: run it from `<integration>`, or give `--project <integration>`. The repository on GitHub is read from the remote `origin`. A key is a path, never its content:
+
+```
+set FACTORY_HUMAN_KEY=%HUM%
+factory doctor
+factory inbox
+```
+
+`FACTORY_RECORDING_KEY` is set by `factory-env.bat` already. Instead of the variables, `--human-key` and `--recording-key` name the paths for one call, or the file `%USERPROFILE%\.factory\config.toml` holds them (`project`, `human_key`, `recording_key`, `gh`; paths only). `factory doctor` prints one line per check of the environment and of the project and reads no key.
+
+| Script | With `factory` |
+| --- | --- |
+| – | `factory doctor`: git, gh, gitleaks, the factory checkout, both key files, the shipped files and the rules of the project |
+| – | `factory inbox`: everything that waits for you, each with its reason and the command that resolves it |
+| – | `factory chain REQ-0001`: requirement, tasks, approved states, work orders and runs, evidence, approval of the change, merge commit |
+| `owner.py status` | `factory status`, with `--all` for every run |
+| `approve.py %HUM%` | `factory approve task TASK-0001` |
+| `run_task.py %REC% %R%`, also with `--adapter claude-code` | `factory run TASK-0001`; the adapter is the one the frame of the project names |
+| `verify_step.py %REC% %R% <RUN-…>` | `factory verify <RUN-…>`; `factory resume <RUN-…>` follows a run in whatever phase it is |
+| `decide.py %HUM% <BLK-…> retry "<reason>"` | `factory decide <BLK-…> retry --note "<reason>"` |
+| `approve_change.py %HUM% %R% <RUN-…>` | `factory approve change <RUN-…>` |
+| `reject_change.py %HUM% %R% <RUN-…> "<reason>"` | `factory reject <RUN-…> --reason "<reason>"` |
+| `merge.py %REC% %R% <RUN-…>` | `factory merge <RUN-…>` |
+| `merge_owner.py %R% owner/<topic>` | `factory merge owner owner/<topic>` |
+| `owner.py shipped --before %B% --factory %F%` | `factory shipped --before %B% --factory %F%` |
+| `owner.py use` | `factory use` |
+| `owner.py runs 4`, `agent_trial.py`, `forge_evidence.py` | none: they stay scripts |
+
+What differs from the scripts:
+
+- **The same guard.** A subcommand with a key, and `factory merge owner`, stops with exit code 3 unless the factory checkout is on `main` with nothing uncommitted, as the scripts do with `REFUSED`.
+- **A run or a blocker may be named by the last six characters of its identifier** (`factory resume bba8f9`), as long as exactly one matches.
+- **Every command ends with a line `Next:`**: the command you most likely type next, or what lifts a refusal.
+- **Exit codes:** 0 done, or nothing to do because it was done before; 1 refused or blocked by a rule of the factory; 2 wrong use; 3 environment (a tool or a key file missing, the checkout not clean, no terminal for a signature); 4 GitHub did not answer; 130 interrupted.
+- **A repeated command writes nothing and says so.** `factory approve task` twice gives one approval (`approve.py` writes one every time). `factory run` starts a run only as a new attempt: after a decision `retry`, after a rejection of the change, or after a new approval of the states. The four runs of section 13, which start from one approval, are therefore still made with `owner.py runs 4`.
+- **`factory run` asks the checks of the project first** (specification of GitHub and CI, section 8.3), which `run_task.py` does not. On a repository where one of them does not hold, for example the ruleset of the records branch or the event policy, it writes a blocker `rule_missing` and starts nothing; `factory doctor` shows the same checks without writing.
+- **After Ctrl+C** the command says what exists and prints `factory resume <RUN-…>`, which follows the run without a second dispatch and without a second verification run.
+- **The subcommands with the human key** (`approve task`, `approve change`, `reject`, `decide`) print what they sign before the passphrase is asked, and sign only with a terminal on standard input.
+- **`--json`** writes one JSON object to standard output (schemas under `schemas/cli/`) and everything else to standard error; **`--plain`** leaves out colour, frames and the spinner.
 
 ## 1. The files
 
@@ -130,6 +176,8 @@ python %S%\approve.py %HUM%
 
 Read the four states it approves before you run it: the approval is your statement that these files are what you want implemented and tested.
 
+With `factory` (work package 12, not reviewed): `factory approve task TASK-0001`. It prints the four states with their hashes before the passphrase is asked; a second call for the same states writes nothing.
+
 ## 6. Run one task with the test adapter
 
 The test adapter makes no model call. Its prepared change adds one text file under `src/hello/`; the acceptance test of the project passes with and without it. From `<integration>`:
@@ -137,6 +185,8 @@ The test adapter makes no model call. Its prepared change adds one text file und
 ```
 python %S%\run_task.py %REC% %R%
 ```
+
+With `factory` (work package 12, not reviewed): `factory run TASK-0001`. It shows the run with its phase (pending, running, collecting, verifying) while it waits, ends with `evidence … written: passed` and exit code 0, or with the blocker and exit code 1, and after an interruption `factory resume <RUN-…>` goes on.
 
 What should happen: a branch `factory/TASK-0001/RUN-…` with one commit appears on GitHub; a pull request is opened; the workflow `verify-trusted` runs with the run name `verify-trusted pr-<number> <commit>`; its job `attest` signs `result.json`; the script prints `evidence written: passed`, and `evidence/EV-…/` with four files is on `factory-records`.
 
@@ -185,9 +235,11 @@ git show origin/factory-records:blockers/<BLK-…>.yaml
 python %S%\decide.py %HUM% <BLK-…> retry "<reason>"
 ```
 
+With `factory` (work package 12, not reviewed): `factory inbox` lists the open blockers with their reasons, and `factory decide <BLK-…> retry --note "<reason>"` decides one.
+
 The script refuses a blocker that does not exist and one that has a decision already. The blocker record itself is never changed.
 
-A run whose verification never produced a result has no blocker yet: it waits. It gets its blocker when `verify-trusted` has run for its pull request, for example after the pull request was closed and opened again, and the verification of step 6 was asked once more (`Verification(...).advance(<run id>)`). Only then is there something to decide on.
+A run whose verification never produced a result has no blocker yet: it waits. It gets its blocker when `verify-trusted` has run for its pull request, for example after the pull request was closed and opened again, and the verification of step 6 was asked once more (`Verification(...).advance(<run id>)`; with `factory` (work package 12, not reviewed): `factory verify <RUN-…>`). Only then is there something to decide on.
 
 ## 10. The approval gate on `main`, signed with the human key
 
@@ -242,6 +294,16 @@ python %S%\merge.py %REC% %R% <RUN-…>
 ```
 
 It merges only if every condition of the specification, section 9, holds, and says which one does not. If `main` has moved since the work order, it writes a blocker `base_moved` with the recording key and merges nothing.
+
+With `factory` (work package 12, not reviewed), in the same order:
+
+```
+factory approve change <RUN-…>
+factory reject <RUN-…> --reason "<reason>"
+factory merge <RUN-…>
+```
+
+`factory merge` ends with exit code 0 only after a merge whose tree is the verified one, and then prints `Next: git pull --ff-only origin main`. A refusal ends with exit code 1, names the conditions that do not hold, and says under `Next:` what lifts it.
 
 ## 12. The protection rule of `main`, in the browser
 
@@ -308,6 +370,8 @@ python %S%\forge_evidence.py %REC% <RUN-…>
 ## 14. The order of the tests
 
 In the environment of the factory, from the factory repository, with `FACTORY_INTEGRATION_REPO` and `FACTORY_RECORDING_KEY` set as in section 8. In `<integration>`, `main` and `factory-records` must be pulled before each call (`git pull` on `main`, `git fetch origin factory-records:factory-records`).
+
+With `factory` (work package 12, not reviewed): in the steps of the table below, `approve_change.py`, `merge.py`, `reject_change.py` and `decide.py` may be replaced by `factory approve change`, `factory merge`, `factory reject` and `factory decide`; the four runs of step 1 and `forge_evidence.py` stay scripts (section 0.2). `factory status` and `factory inbox` show where each run is.
 
 **The tests choose no run by themselves.** You name the four runs:
 
@@ -428,6 +492,8 @@ python %S%\owner.py shipped --before %B% --factory %F%
 echo %ERRORLEVEL%
 ```
 
+With `factory` (work package 12, not reviewed): `factory shipped --before %B% --factory %F%`, from `<integration>`; it prints the same lines and ends with exit code 0 only if all of them hold.
+
 | Line | It fails if |
 | --- | --- |
 | the default branch is exactly one commit ahead of the head before | `main` gained no commit, more than one, or was replaced |
@@ -458,6 +524,8 @@ One run, to its evidence, with `R` set to that project and from its clone:
 python %S%\run_task.py %REC% %R% --adapter claude-code
 ```
 
+With `factory` (work package 12, not reviewed): `factory run TASK-0001`, from the clone of that project. It takes the adapter from the frame, so no option names it; `factory resume <RUN-…>` follows a run of the agent that was started and not followed to its end, and finds the dispatched run by its name.
+
 This calls the model with the access of the project. The work order names the access identifier, and the records branch is pushed before the job is dispatched, because the job reads its work order there. The situations the real-run tests need, each on purpose:
 
 ```
@@ -473,6 +541,8 @@ Each prints the run at its end. The tests are `tests/integration/test_agent_gith
 ```
 python %S%\owner.py use
 ```
+
+With `factory` (work package 12, not reviewed): `factory use`.
 
 ## 18. A change of the owner through an owner branch (ADR-0009)
 
@@ -504,6 +574,8 @@ Both checks start by themselves. `verify-trusted` runs no test for an owner bran
 python %S%\merge_owner.py %R% owner/<topic>
 git pull
 ```
+
+With `factory` (work package 12, not reviewed): `factory merge owner owner/<topic>`, then `git pull`.
 
 See: `merged: main is at … with the tree of the owner's head …`. No approval record is written: the signatures of the commits are the approval. If the change touched the frame, the list of signers, a requirement, a task or a test, the states of the tasks need a new approval before the next start (section 5).
 
