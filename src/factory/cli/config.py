@@ -3,6 +3,11 @@
 None of it is secret: a key is only ever a path that is passed on. The first
 found wins: an option of the command, then an environment variable, then the
 file `.factory/config.toml` in the home folder of the user (paths only).
+
+The project has one source more, between the variable and the file: the
+working directory, if it is a project of the factory. A file in the home
+folder must not move a command that is typed inside one project to another
+one. Every call says which project it works on and where that came from.
 """
 
 from __future__ import annotations
@@ -48,14 +53,55 @@ def read_file(path: Path | None = None) -> dict[str, str]:
     return found
 
 
+# where the project of a call came from, as the JSON form names it
+OPTION, VARIABLE, WORKING_DIRECTORY, FILE = "--project", "FACTORY_PROJECT", "working directory", "configuration file"
+PROJECT_SOURCES = (OPTION, VARIABLE, WORKING_DIRECTORY, FILE)
+RECORDS_BRANCH = "factory-records"
+
+
+def project_here(folder: Path | str = ".") -> Path | None:
+    """The top folder of the project of the factory this folder lies in, or None.
+
+    A project of the factory is a Git repository with a branch
+    `factory-records`, local or on `origin` as it was fetched last. Nothing
+    is asked of the remote.
+    """
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    try:
+        top = git("rev-parse", "--show-toplevel")
+        if top.returncode != 0 or not top.stdout.strip():
+            return None
+        for ref in (f"refs/heads/{RECORDS_BRANCH}", f"refs/remotes/origin/{RECORDS_BRANCH}"):
+            if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode == 0:
+                return Path(top.stdout.strip())
+    except OSError:
+        return None
+    return None
+
+
 @dataclass(frozen=True)
 class Config:
     project: Path
+    project_source: str                 # one of PROJECT_SOURCES
     project_option: str | None          # the project as the owner typed it with --project, for "Next:"
     human_key: str | None
     recording_key: str | None
     gh: str | None
     repo: str | None                    # owner/name, if the owner named it
+
+    def project_line(self) -> str:
+        """The first line of every output: the project, and where it came from."""
+        where = {OPTION: "--project", VARIABLE: "FACTORY_PROJECT", WORKING_DIRECTORY: "the working directory",
+                 FILE: f"the configuration file {config_file()}"}[self.project_source]
+        return f"project: {self.project_folder()} ({where})"
+
+    def project_folder(self) -> str:
+        try:
+            return str(self.project.resolve())
+        except OSError:
+            return str(self.project)
 
     def key(self, role: str) -> str:
         """The path of the human or the recording key. Stops with exit 3 if none is configured or the file is missing."""
@@ -71,7 +117,12 @@ class Config:
 
 
 def load(options) -> Config:
-    """The configuration of one call: options first, then the environment, then the file."""
+    """The configuration of one call: options first, then the environment, then the file.
+
+    The project: `--project`, then FACTORY_PROJECT, then the working directory
+    if it is a project of the factory, then the file. If none of them names
+    one, it is the working directory, and the command says what it lacks.
+    """
     from_file = None
 
     def value(name: str) -> str | None:
@@ -88,7 +139,22 @@ def load(options) -> Config:
     repo = getattr(options, "repo", None)
     if repo and not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise Usage("repository_malformed", f"{repo!r} is not a repository of the form owner/name")
-    return Config(project=Path(value("project") or "."), project_option=getattr(options, "project", None),
+    option = getattr(options, "project", None)
+    if option:
+        project, source = Path(option), OPTION
+    elif os.environ.get(VARIABLES["project"]):
+        project, source = Path(os.environ[VARIABLES["project"]]), VARIABLE
+    else:
+        here = project_here()
+        if from_file is None:
+            from_file = read_file()
+        if here is not None:
+            project, source = here, WORKING_DIRECTORY
+        elif from_file.get("project"):
+            project, source = Path(from_file["project"]), FILE
+        else:
+            project, source = Path("."), WORKING_DIRECTORY
+    return Config(project=project, project_source=source, project_option=option,
                   human_key=value("human_key"), recording_key=value("recording_key"), gh=value("gh"), repo=repo)
 
 

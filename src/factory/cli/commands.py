@@ -114,6 +114,31 @@ def github_of(name: str, executable: str | None = None):
     return factory.verification.GhCli(name, executable) if executable else factory.verification.GhCli(name)
 
 
+def unpushed(repo_dir, branch: str = "factory-records", remote: str = REMOTE) -> bool:
+    """Whether the local records branch holds a commit that `origin` does not have, as far as this clone knows.
+
+    Compared with the remote-tracking branch, which every push and fetch of
+    the records branch moves; nothing is asked of the remote. Without a
+    remote-tracking branch there is nothing to compare with, and the answer is no.
+    """
+    counted = subprocess.run(["git", "-C", str(repo_dir), "rev-list", "--count",
+                              f"refs/remotes/{remote}/{branch}..refs/heads/{branch}"],
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return counted.returncode == 0 and counted.stdout.strip() not in ("", "0")
+
+
+def push_if_ahead(records, repo_dir) -> bool:
+    """Push the records branch only if it has something to push. Returns whether it pushed.
+
+    A command that wrote nothing does not touch the remote; a record that an
+    earlier call wrote and could not push goes out with the repeat.
+    """
+    if not unpushed(repo_dir):
+        return False
+    records.push_records(REMOTE)
+    return True
+
+
 def _write(records, data: dict[str, Any], path: str, key) -> str:
     with tempfile.TemporaryDirectory(prefix="factory-cli-") as tmp:
         file = Path(tmp) / "record.yaml"
@@ -173,8 +198,8 @@ def approve_states(repo_dir, key, task: str, note: str | None = None, show: Call
     records, found, head, states, existing = states_to_approve(repo_dir, task)
     covers = [{"kind": kind, "ref": states.refs()[kind], "state": state} for kind, state in states.as_dict().items()]
     if existing and not again:
-        records.push_records(REMOTE)
-        return {"task": task, "approval": existing, "written": False, "commit": None, "covers": covers}
+        return {"task": task, "approval": existing, "written": False, "commit": None, "covers": covers,
+                "pushed": push_if_ahead(records, repo_dir)}
     principal = _human(records, key)
     show(f"signs: approval of the states of {task} at the commit {head} of the default branch, as {principal}")
     for cover in covers:
@@ -186,7 +211,7 @@ def approve_states(repo_dir, key, task: str, note: str | None = None, show: Call
         approval["note"] = note
     commit = _write(records, approval, f"approvals/states/{approval['id']}.yaml", key)
     records.push_records(REMOTE)
-    return {"task": task, "approval": approval["id"], "written": True, "commit": commit, "covers": covers}
+    return {"task": task, "approval": approval["id"], "written": True, "commit": commit, "covers": covers, "pushed": True}
 
 
 def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
@@ -212,8 +237,7 @@ def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
         if decided[0].data["decision"] != decision:
             raise Refused("decided_otherwise", f"the blocker {blocker_id} has a decision already: "
                                                f"{decided[0].data['decision']} ({decided[0].id}); a decision is not changed")
-        records.push_records(REMOTE)
-        return {**result, "record": decided[0].id, "written": False, "commit": None}
+        return {**result, "record": decided[0].id, "written": False, "commit": None, "pushed": push_if_ahead(records, repo_dir)}
     principal = _human(records, key)
     show(f"signs: the decision {decision} on the blocker {blocker_id}, as {principal}")
     show(f"blocker: {blocker['reason']['code']} - {blocker['reason']['text']}")
@@ -224,7 +248,7 @@ def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
               "by": principal, "blocker": blocker_id, "decision": decision, "reason": reason.strip()}
     commit = _write(records, record, f"decisions/{record['id']}.yaml", key)
     records.push_records(REMOTE)
-    return {**result, "record": record["id"], "written": True, "commit": commit}
+    return {**result, "record": record["id"], "written": True, "commit": commit, "pushed": True}
 
 
 def approve_change(repo_dir, github, key, run: str, note: str | None = None):
@@ -719,10 +743,17 @@ def approve_task(session: Session, args) -> Result:
     data = {key_: done[key_] for key_ in ("task", "approval", "written", "covers")}
     go_on = command(session.command(f"run {task}"))
     if not done["written"]:
-        session.out.show(f"approval {done['approval']} of the current states of {task} exists already; nothing was written")
+        session.out.show(f"approval {done['approval']} of the current states of {task} exists already; nothing was written"
+                         + _pushed_or_not(done["pushed"]))
         return Result("nothing_to_do", data, go_on)
     session.out.show(f"approval {done['approval']} written in commit {done['commit']}; the records branch is pushed", "green")
     return Result("done", data, go_on)
+
+
+def _pushed_or_not(pushed: bool) -> str:
+    """What a repeated command says about the remote: it is touched only for a record that was not pushed yet."""
+    return ("; the records branch was ahead of origin and is pushed now" if pushed else
+            "; nothing to push, the remote was not touched")
 
 
 def approve_change_command(session: Session, args) -> Result:
@@ -732,6 +763,12 @@ def approve_change_command(session: Session, args) -> Result:
     view = session.view(run)
     passed = view.passed
     existing = [a for a in view.approvals if passed and a.data["covers"][0].get("evidence") == passed[-1].id]
+    if existing and not unpushed(session.project):
+        # Written and pushed before: the repeat writes nothing and does not touch GitHub, not even to start the
+        # gate again. A record that was written and not pushed goes on below: the core pushes it and starts the gate.
+        session.out.show(f"approval {existing[-1].id} of the change of {run} exists already; nothing was written"
+                         + _pushed_or_not(False))
+        return Result("nothing_to_do", _change_data(view, existing[-1].id, False, None), _next_of_phase(session, view, session.phase(view)))
     if view.head and passed and not existing and not view.rejections:
         principal = _human(session.records, key)
         session.out.note(f"signs: approval of the change of {run} ({view.task}), as {principal}")
@@ -764,8 +801,14 @@ def reject(session: Session, args) -> Result:
     run = _run_of(session, args.run)
     view = session.view(run)
     if view.rejections:
-        session.out.show(f"rejection {view.rejections[-1].id} of the commit {view.head} exists already; nothing was written")
-        return Result("nothing_to_do", _change_data(view, view.rejections[-1].id, False, None), session.next_from_inbox())
+        pushed = push_if_ahead(session.records, session.project)
+        session.out.show(f"rejection {view.rejections[-1].id} of the commit {view.head} exists already; nothing was written"
+                         + _pushed_or_not(pushed))
+        go_on = session.next_from_inbox()
+        if pushed:                                         # the call that wrote it stopped before it closed the pull request
+            session.out.show("the rejection was written by a call that did not finish: its pull request may still be open")
+            go_on = command(session.command("status"))
+        return Result("nothing_to_do", _change_data(view, view.rejections[-1].id, False, None), go_on)
     if view.head:
         principal = _human(session.records, key)
         session.out.note(f"signs: rejection of the change of {run} ({view.task}), as {principal}")
@@ -788,7 +831,8 @@ def decide(session: Session, args) -> Result:
     data = {name: done[name] for name in ("blocker", "decision", "record", "written", "task", "run")}
     go_on = command(session.command(f"run {done['task']}" if args.decision == "retry" else f"approve task {done['task']}"))
     if not done["written"]:
-        session.out.show(f"the decision {done['record']} ({args.decision}) on {blocker} exists already; nothing was written")
+        session.out.show(f"the decision {done['record']} ({args.decision}) on {blocker} exists already; nothing was written"
+                         + _pushed_or_not(done["pushed"]))
         return Result("nothing_to_do", data, go_on)
     session.out.show(f"decision {done['record']} written in commit {done['commit']}; the records branch is pushed", "green")
     return Result("done", data, go_on)

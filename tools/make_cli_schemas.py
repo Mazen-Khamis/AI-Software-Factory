@@ -101,6 +101,15 @@ DATA = {
 # an interrupted `run` or `resume` names what exists
 INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})
 NOTHING = {"type": "object", "maxProperties": 0}
+# which project the call worked on, and where that came from (added on 29 Nov 2026)
+PROJECT = obj({"folder": text, "source": {"enum": ["--project", "FACTORY_PROJECT", "working directory", "configuration file"]}})
+
+
+def with_project(schema):
+    """The forms of a data schema, each with the field `project` first."""
+    forms = schema["anyOf"] if "anyOf" in schema else [schema]
+    return [{**form, "properties": {"project": PROJECT, **form["properties"]}, "required": ["project", *form["required"]]}
+            for form in forms]
 
 
 def file_name(command):
@@ -116,7 +125,9 @@ def schemas():
                "next": maybe({"oneOf": [obj({"command": text}), obj({"action": text})]}),
                "error": maybe(obj({"code": s(r"^[a-z][a-z0-9_]*$"), "text": text}))})}}
     for command in COMMANDS:
-        variants = [DATA[command], NOTHING] + ([INTERRUPTED] if command in ("run", "resume", "verify") else [])
+        variants = [DATA[command], obj({})] + ([INTERRUPTED] if command in ("run", "resume", "verify") else [])
+        # every form of the data names the project; only a stop before the project is known has none
+        variants = [form for variant in variants for form in with_project(variant)] + [NOTHING]
         made[file_name(command)] = {
             "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": f"cli/{file_name(command)}",
             "title": f"data of `factory {command} --json`", "anyOf": variants}
