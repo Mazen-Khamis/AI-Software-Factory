@@ -1,14 +1,15 @@
 """What docs/04-engineering-process/walking-skeleton.md says the commands do, shown against the test adapter.
 
-The document is written from the code and has not been run against GitHub.
-These tests hold the claims of it that the owner relies on before he has run
-it: how a second pass on the same task starts (its point G2), what a run that
-ends at its turn limit leaves behind (its section 3.4), and that every
-command it names exists. No model, no GitHub, throwaway keys only.
+The document is written from the code and has not been run by its writer
+against GitHub. These tests hold the claims of it that the owner relies on:
+how another pass on the same task starts (`factory approve task --again`),
+what stays the same from pass to pass (the reading of "the same initial
+state" for stage A), what a run that ends at its turn limit leaves behind,
+and that every command the document names exists. No model, no GitHub,
+throwaway keys only.
 """
 
 import re
-import sys
 
 import pytest
 
@@ -17,7 +18,7 @@ from helpers.cli_project import ROOT, CliProject
 from helpers.task_project import TASK
 
 DOCUMENT = ROOT / "docs" / "04-engineering-process" / "walking-skeleton.md"
-OWNER = ROOT / "tools" / "owner"
+ONE_PASS = ["approval", "workorder", "run", "evidence", "approval"]
 
 
 @pytest.fixture
@@ -37,38 +38,45 @@ def one_pass(made):
     return run
 
 
-@pytest.mark.req("QR-003", "FR-060")
-def test_second_pass_on_the_same_task_starts_only_after_a_new_approval_which_only_the_script_writes(made, monkeypatch, capsys):
+def approved_states(made):
+    """The states each approval of states names, oldest first."""
+    return [{c["kind"]: c["state"] for c in r.data["covers"]} for r in made.records("approval")
+            if r.data["covers"][0]["kind"] != "change"]
+
+
+@pytest.mark.req("QR-003", "FR-060", "FR-030")
+def test_three_passes_on_the_same_task_each_started_by_the_owner_with_again(made):
+    """Section 2.3: another pass is the owner's explicit decision, given with `factory approve task --again`."""
     assert made.factory("approve", "task", TASK).code == 0
-    first = one_pass(made)
+    runs = [one_pass(made)]
+    for number in (2, 3):
+        # without --again the commands answer that the pass was done, and nothing starts
+        again = made.factory("approve", "task", TASK)
+        assert again.code == 0 and "exists already; nothing was written" in again.out
+        refused = made.factory("run", TASK)
+        assert refused.code == 0 and f"the run {runs[-1]} of {TASK} exists already (merged); nothing was started" in refused.out
+        assert len(made.records("workorder")) == number - 1
 
-    # with `factory` alone the pass cannot be repeated: both commands answer that it was done
-    again = made.factory("approve", "task", TASK)
-    assert again.code == 0 and "exists already; nothing was written" in again.out
-    refused = made.factory("run", TASK)
-    assert refused.code == 0 and f"the run {first} of {TASK} exists already (merged); nothing was started" in refused.out
-    assert len(made.records("workorder")) == 1
+        approved = made.factory("approve", "task", TASK, "--again", "--note", f"Walking skeleton, pass {number}.")
+        assert approved.code == 0 and "written in commit" in approved.out, approved
+        assert f"asked for with --again: the next run of {TASK} is a new attempt" in approved.out
+        assert approved.next == f"factory run {TASK}"
+        runs.append(one_pass(made))
+    assert len(set(runs)) == 3
 
-    # the script writes a new approval of the same states, and the next pass starts
-    sys.path.insert(0, str(OWNER))
-    import approve
-    import common
-    monkeypatch.setattr(common, "require_released_checkout", lambda folder=None: None)
-    assert approve.main([str(made.project.human), "--task", TASK, "--note", "Walking skeleton, pass 2.",
-                         "--repo-dir", str(made.project.repo)]) == 0
-    assert "approved in commit" in capsys.readouterr().out
-    states = [r for r in made.records("approval") if r.data["covers"][0]["kind"] != "change"]
-    assert len(states) == 2 and states[0].data["covers"] == states[1].data["covers"]      # the same states, approved again
-    second = one_pass(made)
-    assert second != first
-
-    # each pass gave the same kinds of records in the same order, with new identifiers
-    kinds = [r.kind for r in made.records()]
-    assert kinds == ["approval", "workorder", "run", "evidence", "approval"] * 2
-    assert [e.data["result"] for e in made.records("evidence")] == ["passed", "passed"]
+    # the same initial state: the same approved states of frame, requirement, task and tests in every pass
+    states = approved_states(made)
+    assert len(states) == 3 and states[0] == states[1] == states[2] and set(states[0]) == {"frame", "requirement", "task", "tests"}
+    # the same decisions and the same kinds of records, in the same order, with new identifiers
+    assert [r.kind for r in made.records()] == ONE_PASS * 3
+    assert [e.data["result"] for e in made.records("evidence")] == ["passed"] * 3
+    assert len({r.id for r in made.records()}) == 15
+    # code merged by earlier passes is not reset: each run started from the main the pass before left
+    bases = [o.data["base_commit"] for o in made.records("workorder")]
+    assert len(set(bases)) == 3
     chain = made.factory("chain", "REQ-0001")
-    assert chain.out.count("  completed  ") == 2 and chain.out.count("merge commit ") == 2
-    assert f"task {TASK}  verified" in chain.out
+    assert chain.out.count("  completed  ") == 3 and chain.out.count("merge commit ") == 3
+    assert chain.out.count("  current  ") == 3 and f"task {TASK}  verified" in chain.out
     assert [i for i in made.factory("inbox", "--json").json["data"]["items"] if i["task"] == TASK] == []
 
 
@@ -108,7 +116,7 @@ def test_run_that_ends_at_its_turn_limit_leaves_a_recorded_blocker_and_no_change
 
 
 @pytest.mark.support
-def test_document_of_the_walking_skeleton_names_only_commands_that_exist_and_is_marked_not_reviewed():
+def test_document_of_the_walking_skeleton_names_only_commands_that_exist_and_no_script():
     text = DOCUMENT.read_text(encoding="utf-8")
     assert "**Not reviewed.**" in text.split("\n")[2]
     parser = app.build_parser()
@@ -119,9 +127,22 @@ def test_document_of_the_walking_skeleton_names_only_commands_that_exist_and_is_
         with pytest.raises(SystemExit) as stopped:                     # --help of the subcommand the words name
             parser.parse_args([*arguments[:2 if arguments[0] == "approve" else 1], "--help"])
         assert stopped.value.code == 0, words
-    scripts = set(re.findall(r"tools\\owner\\([\w-]+\.(?:py|bat))", text))
-    assert scripts == {"approve.py", "factory-env.bat"}                 # the one script of the steps, and the file that is not used
+    assert "factory approve task TASK-0001 --again" in text
+    assert parser.parse_args(["approve", "task", TASK, "--again"]).again is True
+    # no step uses a script of tools/owner; the folder is named once, where the facts for the record ask for findings
+    scripts = sorted(p.name for p in (ROOT / "tools" / "owner").glob("*.py"))
+    assert "approve.py" in scripts and [name for name in scripts if name in text] == []
+    assert text.count("tools/owner") == 1 and "tools\\owner" not in text
     for criterion in ("runs through completely from a fresh clone every time", "ends in a correctly recorded blocker",
                       "One command shows the chain"):
         assert criterion in text
-    assert "approvals.md" not in text and "Only you write that file" in text
+    # the readings of stage A the owner decided, and the order he ran
+    for reading in ("The same approved states of frame, requirement, task and tests", "is not reset",
+                    "Resetting a project is open for stage B", "Stays open for stage A", "python -m pytest tests/acceptance",
+                    "Three passes with the test adapter, one of them from a second fresh clone"):
+        assert reading in text, reading
+    order = [text.index(step) for step in ("### 3.1 Step 0: the shipped files are current", "### 3.2 Step 1: the owner change",
+                                           "### 3.3 Step 2: `TASK-0001` to the merge", "### 3.4 Step 3: `TASK-0002`",
+                                           "## 4. The chain")]
+    assert order == sorted(order)
+    assert "Only you write that file" in text
