@@ -6,12 +6,12 @@
 approval of its states. Writes the decision record and pushes the records
 branch. Refuses a blocker that does not exist and one that has a decision
 already. The blocker record itself is never changed.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`decide_blocker` of `factory.cli.commands`, which the command `factory decide` calls as well.
 """
 
-import pathlib
 import sys
-import tempfile
-from datetime import datetime, timezone
 
 import common
 
@@ -28,37 +28,16 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    import yaml
-    from factory.records import new_record_id
-    from factory.records_branch import RecordsBranch
+    from factory.cli import commands
+    from factory.cli.errors import CommandError
 
-    if args.decision not in ("retry", "abandon"):
-        sys.exit("the decision must be retry or abandon")
-    records = RecordsBranch(args.repo_dir)
-    found = records.read_records()
-    blockers = [r for r in found if r.kind == "blocker" and r.id == args.blocker]
-    if not blockers:
-        sys.exit(f"no blocker {args.blocker} on the records branch")
-    if any(r.kind == "decision" and r.data["blocker"] == args.blocker for r in found):
+    try:
+        done = commands.decide_blocker(args.repo_dir, args.key, args.blocker, args.decision, args.reason)
+    except CommandError as exc:
+        sys.exit(exc.text)
+    if not done["written"]:
         sys.exit(f"the blocker {args.blocker} has a decision already")
-    blocker = blockers[0].data
-    print("blocker:", blocker["reason"]["code"], "-", blocker["reason"]["text"])
-    print("affects:", blocker["affects"])
-    now = datetime.now(timezone.utc)
-    record = {
-        "schema": "factory/decision/1",
-        "id": new_record_id("DEC", [r.id for r in found], now),
-        "created": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "by": "owner@role-human",
-        "blocker": args.blocker,
-        "decision": args.decision,
-        "reason": args.reason,
-    }
-    with tempfile.TemporaryDirectory() as tmp:
-        file = pathlib.Path(tmp) / "decision.yaml"
-        file.write_bytes(yaml.safe_dump(record, sort_keys=False).encode("utf-8"))
-        print("decided in commit", records.write_record(file, f"decisions/{record['id']}.yaml", args.key))
-    records.push_records("origin")
+    print("decided in commit", done["commit"])
     return 0
 
 

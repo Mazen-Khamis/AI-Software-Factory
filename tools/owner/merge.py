@@ -6,6 +6,9 @@ Merges only if every condition of the specification of GitHub and CI,
 section 9, holds, and says which one does not. If `main` has moved since the
 work order, it writes a blocker `base_moved` with the recording key and merges
 nothing. Exit code 0 only after a merge whose tree is the verified one.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`merge_change` of `factory.cli.commands`, which the command `factory merge` calls as well.
 """
 
 import sys
@@ -24,11 +27,9 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    from factory.merge import Merge
-    from factory.records_branch import RecordsBranch
-    from factory.verification import GhCli
+    from factory.cli import commands
 
-    step = Merge(args.repo_dir, RecordsBranch(args.repo_dir), GhCli(args.repo)).merge(args.run, args.key)
+    step = commands.merge_change(args.repo_dir, commands.github_of(args.repo), args.key, args.run)
     print(step.action)
     for reason in step.reasons:
         print("  -", reason)

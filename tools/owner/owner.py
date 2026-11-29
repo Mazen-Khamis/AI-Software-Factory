@@ -19,10 +19,13 @@ never as zero (model provider, section 6).
 No subcommand uses the human key. Approvals, rejections, decisions and merges
 stay separate commands that the owner types himself: approve.py, decide.py,
 approve_change.py, reject_change.py and merge.py in this folder.
+
+Since work package 12 `status`, `shipped` and `use` are thin wrappers over the
+functions of `factory.cli`, which the commands `factory status`, `factory
+shipped` and `factory use` call as well.
 """
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -85,97 +88,25 @@ def _count(text):
 
 # ------------------------------------------------------------------- status
 
-def _short(identifier, full):
-    """`EV-20261126T224016Z-195f06` -> `EV…195f06`, so that the table fits a window."""
-    if full or not identifier or "-" not in identifier:
-        return identifier
-    kind, *_, tail = identifier.split("-")
-    return f"{kind}…{tail}"
-
-
-def _latest(checks, name):
-    """Conclusion of the latest check run of that name by GitHub Actions, or its status while it runs."""
-    mine = [c for c in checks if c.get("name") == name and (c.get("app") or {}).get("slug") == "github-actions"]
-    if not mine:
-        return "-"
-    latest = max(mine, key=lambda c: (c.get("started_at") or "", c.get("id") or 0))
-    return latest.get("conclusion") or latest.get("status") or "-"
-
-
 def status_rows(records, pulls, checks, full=False):
-    """One row per work order, oldest first.
+    """One row per work order, oldest first, from recorded data alone: `factory.cli.views.status_rows`."""
+    from factory.cli import views
 
-    `records` are the records of the records branch (objects with `kind`,
-    `id` and `data`), `pulls` maps a task branch to its pull request as the
-    API reports it, and `checks` maps a commit to its check runs. Nothing is
-    asked of anyone here, so the table can be made from recorded data.
-    """
-    by_kind = {}
-    for record in records:
-        by_kind.setdefault(record.kind, []).append(record)
-    decided = {r.data["blocker"]: r.data["decision"] for r in by_kind.get("decision", [])}
-    runs = {r.id: r.data for r in by_kind.get("run", [])}
-    rows = []
-    for order in by_kind.get("workorder", []):
-        run_id, task = order.data["run"], order.data["task"]
-        run = runs.get(run_id)
-        head = run["implementation_commit"] if run and run["implementation_commit"] != "none" else None
-        pull = pulls.get(f"factory/{task}/{run_id}")
-        evidence = [r for r in by_kind.get("evidence", []) if r.data["agent_run"] == run_id]
-        approvals = [r for r in by_kind.get("approval", []) if r.data["covers"][0].get("kind") == "change"
-                     and r.data["covers"][0].get("commit") == head]
-        rejections = [r for r in by_kind.get("rejection", []) if r.data["covers"][0].get("commit") == head]
-        blockers = [r for r in by_kind.get("blocker", []) if r.data["affects"]["run"] == run_id]
-        if pull is None:
-            state = "-"
-        elif pull.get("merged_at"):
-            state = "merged"
-        else:
-            state = pull.get("state") or "-"
-        commit_checks = checks.get(head, []) if head else []
-        rows.append({
-            "run": run_id,
-            "outcome": run["outcome"] if run else "open",
-            "pr": str(pull["number"]) if pull else "-",
-            "state": state,
-            "head": (head if full else head[:7]) if head else "-",
-            "evidence": ", ".join(f"{_short(e.id, full)} {e.data['result']}" for e in evidence) or "-",
-            "approval": ", ".join(_short(a.id, full) for a in approvals) or "-",
-            "rejection": ", ".join(_short(r.id, full) for r in rejections) or "-",
-            "blocker": ", ".join(f"{_short(b.id, full)} {b.data['reason']['code']} ({decided.get(b.id, 'open')})"
-                                 for b in blockers) or "-",
-            "verify-trusted": _latest(commit_checks, "verify-trusted"),
-            "approval-gate": _latest(commit_checks, "approval-gate"),
-        })
-    return rows
+    return views.status_rows(records, pulls, checks, full)
 
 
 def table(rows):
-    """The rows as text, one line per run under one line of headings."""
-    if not rows:
-        return "no run on the records branch"
-    widths = {c: max(len(c), *(len(row[c]) for row in rows)) for c in COLUMNS}
-    lines = ["  ".join(c.ljust(widths[c]) for c in COLUMNS).rstrip(),
-             "  ".join("-" * widths[c] for c in COLUMNS)]
-    lines += ["  ".join(row[c].ljust(widths[c]) for c in COLUMNS).rstrip() for row in rows]
-    return "\n".join(lines)
+    """The rows as text, one line per run under one line of headings: `factory.cli.views.table`."""
+    from factory.cli import views
+
+    return views.table(rows, COLUMNS)
 
 
 def collect(repo_dir, name):
     """Read the records branch and, with GET requests only, the pull requests and check runs on GitHub."""
-    from factory.records_branch import RecordsBranch
-    from factory.verification import GhCli
+    from factory.cli import commands
 
-    github = GhCli(name)
-    records = RecordsBranch(repo_dir).read_records()
-    pages = json.loads(github._run("api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
-                                   f"repos/{name}/pulls", "-f", "state=all", "-F", "per_page=100"))
-    pulls = {}
-    for pull in sorted((p for page in pages for p in page), key=lambda p: p["number"]):
-        pulls[pull["head"]["ref"]] = pull                      # the latest pull request of a branch
-    heads = {r.data["implementation_commit"] for r in records if r.kind == "run"} - {"none"}
-    checks = {head: github.check_runs(head) for head in sorted(heads)}
-    return records, pulls, checks
+    return commands.collect(repo_dir, commands.github_of(name))
 
 
 def status(args):
@@ -208,24 +139,14 @@ def runs(args, run_one=run_task.run_one, out=print):
 
 # ------------------------------------------------------------------ shipped
 
-def shipped_lines(results):
-    """One line per check of ADR-0008, point 5, step 5, and one last line that says whether all hold."""
-    lines = [f"{'ok      ' if holds else 'FAILED  '} {check}{': ' + detail if detail else ''}" for check, holds, detail in results]
-    failed = sum(1 for _, holds, _ in results if not holds)
-    lines.append("all checks hold: keep this output with the verification record" if not failed else
-                 f"{failed} of {len(results)} checks failed: the factory refuses work on this project until they hold")
-    return lines
-
-
 def shipped(args, github=None, out=print):
-    from factory.project_setup import replacement_checks
-    from factory.verification import GhCli
+    from factory.cli import commands
 
-    github = github or GhCli(common.repository_name(args.repo_dir, args.repo))
-    results = replacement_checks(args.repo_dir, github, args.before, args.factory_repo, args.factory)
+    github = github or commands.github_of(common.repository_name(args.repo_dir, args.repo))
+    results = commands.shipped_checks(args.repo_dir, github, args.before, args.factory_repo, args.factory)
     out(f"head before: {args.before}")
     out(f"commit of the factory: {args.factory}")
-    for line in shipped_lines(results):
+    for line in commands.shipped_lines(results):
         out(line)
     return 0 if all(holds for _, holds, _ in results) else 1
 
@@ -233,10 +154,10 @@ def shipped(args, github=None, out=print):
 # ---------------------------------------------------------------------- use
 
 def use(args, out=print):
-    from factory.records_branch import RecordsBranch
-    from factory.use import use_by_access, use_table
+    from factory.cli import commands
+    from factory.use import use_table
 
-    out(use_table(use_by_access(RecordsBranch(args.repo_dir).read_records())))
+    out(use_table(commands.use_rows(args.repo_dir)))
     return 0
 
 

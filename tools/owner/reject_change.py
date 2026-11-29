@@ -6,6 +6,9 @@ Writes `rejections/changes/<commit>/REJ-….yaml` with your reason, pushes the
 records branch, writes a comment that names the record, and closes the pull
 request. The task branch stays. A rejection is not taken back: that commit is
 never merged.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`reject_change` of `factory.cli.commands`, which the command `factory reject` calls as well.
 """
 
 import sys
@@ -25,11 +28,9 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    from factory.merge import Merge
-    from factory.records_branch import RecordsBranch
-    from factory.verification import GhCli
+    from factory.cli import commands
 
-    print(Merge(args.repo_dir, RecordsBranch(args.repo_dir), GhCli(args.repo)).reject_change(args.run, args.key, args.reason))
+    print(commands.reject_change(args.repo_dir, commands.github_of(args.repo), args.key, args.run, args.reason))
     return 0
 
 

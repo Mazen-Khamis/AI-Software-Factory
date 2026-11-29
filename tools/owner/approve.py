@@ -7,13 +7,13 @@ they are on `main`, and pushes the records branch. The passphrase of the human
 key is asked for once. Read the four states it prints before you confirm with
 the passphrase: the approval is your statement that these files are what you
 want implemented and tested.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`approve_states` of `factory.cli.commands`, which the command `factory approve task` calls as well.
+Unlike that command it writes a new approval every time it is called.
 """
 
-import pathlib
-import subprocess
 import sys
-import tempfile
-from datetime import datetime, timezone
 
 import common
 
@@ -29,32 +29,10 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    import yaml
-    from factory.records import new_record_id
-    from factory.records_branch import RecordsBranch
-    from factory.status import current_states
+    from factory.cli import commands
 
-    repo = args.repo_dir
-    main_head = subprocess.run(["git", "-C", repo, "rev-parse", "refs/heads/main"],
-                               capture_output=True, text=True, check=True).stdout.strip()
-    records = RecordsBranch(repo)
-    states = current_states(repo, main_head, args.task)
-    now = datetime.now(timezone.utc)
-    approval = {
-        "schema": "factory/approval/1",
-        "id": new_record_id("APR", [r.id for r in records.read_records()], now),
-        "created": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "by": "owner@role-human",
-        "covers": [{"kind": k, "ref": states.refs()[k], "state": s} for k, s in states.as_dict().items()],
-        "note": args.note,
-    }
-    for cover in approval["covers"]:
-        print("approves:", cover["kind"], cover["ref"], cover["state"])
-    with tempfile.TemporaryDirectory() as tmp:
-        file = pathlib.Path(tmp) / "approval.yaml"
-        file.write_bytes(yaml.safe_dump(approval, sort_keys=False).encode("utf-8"))
-        print("approved in commit", records.write_record(file, f"approvals/states/{approval['id']}.yaml", args.key))
-    records.push_records("origin")
+    done = commands.approve_states(args.repo_dir, args.key, args.task, args.note, again=True)
+    print("approved in commit", done["commit"])
     return 0
 
 

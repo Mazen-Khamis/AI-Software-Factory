@@ -20,15 +20,14 @@ from pathlib import Path
 FACTORY = Path(__file__).resolve().parents[2]      # the checkout of the factory this script lies in
 RELEASED_BRANCH = "main"
 
-REMOTE = re.compile(r"github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
-
 
 def name_from_remote(url: str) -> str:
-    """`owner/name` from the address of a remote on GitHub. Raises ValueError for any other address."""
-    match = REMOTE.search(url.strip())
-    if not match:
-        raise ValueError(f"{url.strip()!r} is not the address of a repository on GitHub")
-    return match.group(1)
+    """`owner/name` from the address of a remote on GitHub. Raises ValueError for any other address.
+
+    The function of `factory.cli.config`, which the command `factory` uses as well.
+    """
+    from factory.cli.config import name_from_remote as read
+    return read(url)
 
 
 def repository_name(repo_dir: Path | str, given: str | None = None) -> str:
