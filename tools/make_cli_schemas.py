@@ -1,0 +1,132 @@
+"""Generate the JSON Schemas of the output of `factory --json` under schemas/cli/.
+
+Specification: docs/03-architecture/spec/command-line.md, section 5.
+Run: python tools/make_cli_schemas.py schemas/cli
+The generated files are committed; edit this script, not the files.
+
+`envelope.schema.json` is the object every subcommand writes. Its field
+`data` has one schema per subcommand, in the file named after the subcommand
+(`approve task` -> `approve-task.schema.json`). `data` is the empty object
+where a subcommand stopped before it had anything to say: wrong use, the
+environment, the platform.
+"""
+import json
+import os
+import sys
+
+RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
+COMMIT = r"^[0-9a-f]{40}$"
+STATE = r"^sha256:[0-9a-f]{64}$"
+OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
+COMMANDS = ["doctor", "inbox", "status", "chain", "approve task", "run", "resume", "verify", "approve change", "reject",
+            "decide", "merge", "shipped", "use"]
+PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
+
+text = {"type": "string"}
+number = {"type": "integer", "minimum": 0}
+flag = {"type": "boolean"}
+
+
+def s(pattern):
+    return {"type": "string", "pattern": pattern}
+
+
+def rid(kind):
+    return s(rf"^{kind}-\d{{8}}T\d{{6}}Z-[0-9a-f]{{6}}$")
+
+
+def maybe(schema):
+    return {"anyOf": [schema, {"type": "null"}]}
+
+
+def obj(props, required=None):
+    return {"type": "object", "properties": props, "required": list(props) if required is None else required,
+            "additionalProperties": False}
+
+
+def many(schema):
+    return {"type": "array", "items": schema}
+
+
+task, requirement = s(r"^TASK-\d{4}$"), s(r"^REQ-\d{4}$")
+check = obj({"name": text, "ok": flag, "detail": text})
+follow = obj({"task": task, "run": maybe(s(RUN)), "work_order": maybe(rid("WO")), "phase": maybe({"enum": PHASES}),
+              "steps": many(obj({"action": text, "written": many(text)})), "evidence": maybe(rid("EV")),
+              "blocker": maybe(rid("BLK"))})
+change = obj({"run": s(RUN), "task": task, "commit": maybe(s(COMMIT)), "record": maybe(text), "written": flag,
+              "evidence": maybe(rid("EV")), "pull_request": maybe(number)})
+run_of_chain = obj({
+    "run": s(RUN), "task": task, "work_order": rid("WO"), "base_commit": s(COMMIT), "approval_of_states": rid("APR"),
+    "outcome": {"enum": ["open", "completed", "failed", "interrupted"]}, "phase": {"enum": PHASES},
+    "implementation_commit": maybe(s(COMMIT)),
+    "evidence": many(obj({"id": rid("EV"), "result": text, "test_state": s(STATE), "implementation_commit": s(COMMIT)})),
+    "approvals": many(obj({"id": rid("APR"), "commit": s(COMMIT), "evidence": rid("EV")})),
+    "rejections": many(obj({"id": rid("REJ"), "commit": s(COMMIT)})),
+    "blockers": many(obj({"id": rid("BLK"), "code": text, "decision": maybe({"enum": ["retry", "abandon"]})})),
+    "merge_commit": maybe(s(COMMIT))})
+
+DATA = {
+    "doctor": obj({"checks": many(check), "failed": number}),
+    "inbox": obj({"items": many(obj({
+        "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
+        "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text)})), "count": number}),
+    "status": obj({"runs": many(obj({"task": task, "run": s(RUN), **{column: text for column in (
+        "outcome", "pr", "state", "head", "evidence", "approval", "rejection", "blocker", "verify-trusted", "approval-gate")}})),
+        "total": number}),
+    "chain": obj({"requirement": obj({"id": requirement, "state": s(STATE)}), "commit": s(COMMIT), "tasks": many(obj({
+        "id": task, "state": s(STATE), "status": {"enum": ["not approved", "approved", "implemented", "verified", "stale"]},
+        "frame_state": s(STATE),
+        "tests": obj({"state": s(STATE), "acceptance_tests": many(text), "test_support": many(text)}),
+        "approvals": many(obj({"id": rid("APR"), "states": {"type": "object", "additionalProperties": s(STATE)}, "current": flag})),
+        "runs": many(run_of_chain)}))}),
+    "approve task": obj({"task": task, "approval": rid("APR"), "written": flag, "covers": many(obj({
+        "kind": {"enum": ["frame", "requirement", "task", "tests"]}, "ref": text, "state": s(STATE)}))}),
+    "run": follow,
+    "resume": follow,
+    "verify": follow,
+    "approve change": change,
+    "reject": change,
+    "decide": obj({"blocker": rid("BLK"), "decision": {"enum": ["retry", "abandon"]}, "record": rid("DEC"), "written": flag,
+                   "task": task, "run": {"anyOf": [s(RUN), {"const": "none"}]}}),
+    "merge": {"anyOf": [
+        obj({"run": s(RUN), "task": task, "merged": flag, "action": text, "reasons": many(text), "written": many(text),
+             "pull_request": maybe(number), "merge_commit": maybe(s(COMMIT))}),
+        obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
+    "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
+    "use": obj({"rows": many(obj({
+        "access": text, "model": text, "runs": number, "unknown_runs": number,
+        "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
+        "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
+}
+# an interrupted `run` or `resume` names what exists
+INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})
+NOTHING = {"type": "object", "maxProperties": 0}
+
+
+def file_name(command):
+    return f"{command.replace(' ', '-')}.schema.json"
+
+
+def schemas():
+    """File name -> schema, for every file under schemas/cli/."""
+    made = {"envelope.schema.json": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "cli/envelope.schema.json", "title": "factory/cli/1",
+        **obj({"schema": {"const": "factory/cli/1"}, "command": {"enum": COMMANDS + [""]}, "outcome": {"enum": OUTCOMES},
+               "data": {"type": "object"},
+               "next": maybe({"oneOf": [obj({"command": text}), obj({"action": text})]}),
+               "error": maybe(obj({"code": s(r"^[a-z][a-z0-9_]*$"), "text": text}))})}}
+    for command in COMMANDS:
+        variants = [DATA[command], NOTHING] + ([INTERRUPTED] if command in ("run", "resume", "verify") else [])
+        made[file_name(command)] = {
+            "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": f"cli/{file_name(command)}",
+            "title": f"data of `factory {command} --json`", "anyOf": variants}
+    return made
+
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    for name, schema in schemas().items():
+        with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(schema, f, indent=2, ensure_ascii=False)
+            f.write("\n")

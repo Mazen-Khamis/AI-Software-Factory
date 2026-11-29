@@ -14,6 +14,11 @@ with the access of the project and uses the owner's subscription. The work
 order then names the access identifier, read from the repository variable
 FACTORY_CREDENTIAL_ID, and the records branch is pushed before the dispatch,
 because the job reads its work order there.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`controller_of`, `follow_agent` and `follow_verification` of `factory.cli.commands`, which the command `factory run` calls as well.
+Unlike that command it starts a new run every time the core permits one, and
+it does not ask the checks of the project before the start.
 """
 
 import subprocess
@@ -43,45 +48,28 @@ def build_parser():
 
 def run_one(repo_dir, name, key, task="TASK-0001", wait=30, out=print, adapter_name="test", sleep=time.sleep):
     """Start one run and follow it to its evidence or blocker. Returns the last step, or None if nothing started."""
-    from factory.adapters import get_adapter
-    from factory.records_branch import RecordsBranch
-    from factory.runs import RunController, StartedRun
-    from factory.verification import GhCli, Verification
+    from factory.cli import commands
+    from factory.runs import StartedRun
+    from factory.verification import Verification
 
     main = subprocess.run(["git", "-C", str(repo_dir), "rev-parse", "refs/heads/main"],
                           capture_output=True, text=True, check=True).stdout.strip()
-    records = RecordsBranch(repo_dir)
-    github = GhCli(name)
-    if adapter_name == "test":
-        adapter = get_adapter("test", default_scenario="success", run_minutes=0)
-        controller = RunController(repo_dir, records, adapter, key)
-    else:
-        adapter = get_adapter(adapter_name, repo=name, working_directory=repo_dir)
-        controller = RunController(repo_dir, records, adapter, key,
-                                   credential=lambda: github.variable(CREDENTIAL_VARIABLE),
-                                   publish_records=lambda: records.push_records("origin", signing_key=key))
+    records = commands.records_of(repo_dir)
+    github = commands.github_of(name)
+    controller = commands.controller_of(repo_dir, records, github, name, key, adapter_name)
 
     started = controller.start_task(task, main)
     out(started)
     if not isinstance(started, StartedRun):
         return None
-    while True:                                         # until the run has ended: package, task branch, run record
-        step = controller.advance(started.run_id)
-        out(step)
-        if not step.action.startswith(STILL_OPEN):
-            break
-        sleep(wait)
+    # until the run has ended: package, task branch, run record
+    step = commands.follow_agent(controller, started.run_id, wait, out, sleep)
     records.push_records("origin", signing_key=key)
     if step.branch is None:                             # no task branch: the run did not complete, nothing to verify
         return step
 
-    verification = Verification(repo_dir, records, github, key)
-    while True:                                         # opens the pull request, then waits for verify-trusted
-        step = verification.advance(started.run_id)
-        out(step)
-        if not step.action.startswith("waiting"):
-            break
-        time.sleep(wait)
+    # opens the pull request, then waits for verify-trusted
+    step = commands.follow_verification(Verification(repo_dir, records, github, key), started.run_id, wait, out, sleep)
     records.push_records("origin", signing_key=key)
     return step
 

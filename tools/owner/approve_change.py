@@ -7,6 +7,9 @@ of the run and its latest passed evidence, pushes the records branch and adds
 the label `factory-recheck`, which starts `approval-gate` again. Run a second
 time for the same run, it writes no second approval and only starts the gate
 again. Read the change first: `gh pr diff <number> --repo <owner>/<repository>`.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`approve_change` of `factory.cli.commands`, which the command `factory approve change` calls as well.
 """
 
 import sys
@@ -26,11 +29,9 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    from factory.merge import Merge
-    from factory.records_branch import RecordsBranch
-    from factory.verification import GhCli
+    from factory.cli import commands
 
-    print(Merge(args.repo_dir, RecordsBranch(args.repo_dir), GhCli(args.repo)).approve_change(args.run, args.key, note=args.note))
+    print(commands.approve_change(args.repo_dir, commands.github_of(args.repo), args.key, args.run, args.note))
     return 0
 
 

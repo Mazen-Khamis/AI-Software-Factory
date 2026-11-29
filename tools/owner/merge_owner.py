@@ -9,6 +9,9 @@ lies on top of `main`, and `verify-trusted` and `approval-gate` passed on its
 head; it says which condition does not hold. Exit code 0 only after a merge
 whose tree is the one the owner signed. Runs only from a clean checkout of
 `main`, like the scripts with a key.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`merge_owner_change` of `factory.cli.commands`, which the command `factory merge owner` calls as well.
 """
 
 import sys
@@ -26,12 +29,11 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    from factory.merge import ChangeRefused, Merge
-    from factory.records_branch import RecordsBranch
-    from factory.verification import GhCli
+    from factory.cli import commands
+    from factory.merge import ChangeRefused
 
     try:
-        step = Merge(args.repo_dir, RecordsBranch(args.repo_dir), GhCli(args.repo)).merge_owner_change(args.branch)
+        step = commands.merge_owner_change(args.repo_dir, commands.github_of(args.repo), args.branch)
     except ChangeRefused as exc:
         print(f"nothing merged: {exc}")
         return 1

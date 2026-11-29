@@ -5,10 +5,12 @@
 Opens the pull request if there is none, waits while `verify-trusted` runs,
 then writes the evidence or a blocker and pushes the records branch. A run
 whose verification is recorded already is left alone.
+
+Since work package 12 this script is a thin wrapper: what it does is the function
+`follow_verification` of `factory.cli.commands`, which the command `factory verify` calls as well.
 """
 
 import sys
-import time
 
 import common
 
@@ -26,17 +28,11 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
-    from factory.records_branch import RecordsBranch
-    from factory.verification import GhCli, Verification
+    from factory.cli import commands
+    from factory.verification import Verification
 
-    records = RecordsBranch(args.repo_dir)
-    verification = Verification(args.repo_dir, records, GhCli(args.repo), args.key)
-    while True:
-        step = verification.advance(args.run)
-        print(step)
-        if not step.action.startswith("waiting"):
-            break
-        time.sleep(args.wait)
+    records = commands.records_of(args.repo_dir)
+    commands.follow_verification(Verification(args.repo_dir, records, commands.github_of(args.repo), args.key), args.run, args.wait)
     records.push_records("origin", signing_key=args.key)
     return 0
 

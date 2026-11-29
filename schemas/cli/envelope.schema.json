@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/envelope.schema.json",
+  "title": "factory/cli/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/cli/1"
+    },
+    "command": {
+      "enum": [
+        "doctor",
+        "inbox",
+        "status",
+        "chain",
+        "approve task",
+        "run",
+        "resume",
+        "verify",
+        "approve change",
+        "reject",
+        "decide",
+        "merge",
+        "shipped",
+        "use",
+        ""
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "done",
+        "nothing_to_do",
+        "refused",
+        "usage",
+        "environment",
+        "platform",
+        "interrupted"
+      ]
+    },
+    "data": {
+      "type": "object"
+    },
+    "next": {
+      "anyOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "command",
+    "outcome",
+    "data",
+    "next",
+    "error"
+  ],
+  "additionalProperties": false
+}

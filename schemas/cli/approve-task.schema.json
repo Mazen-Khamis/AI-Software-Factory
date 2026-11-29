@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/approve-task.schema.json",
+  "title": "data of `factory approve task --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "pattern": "^TASK-\\d{4}$"
+        },
+        "approval": {
+          "type": "string",
+          "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "covers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "frame",
+                  "requirement",
+                  "task",
+                  "tests"
+                ]
+              },
+              "ref": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "kind",
+              "ref",
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "task",
+        "approval",
+        "written",
+        "covers"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}
