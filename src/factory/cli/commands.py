@@ -736,15 +736,11 @@ def shipped(session: Session, args) -> Result:
 # ------------------------------------------------------------ the human key
 
 def approve_task(session: Session, args) -> Result:
-    """Approves the states of a task (FR-030).
-
-    With `--again` it writes a new approval of the current states even if one
-    exists. That is the owner's explicit decision for another attempt of the
-    task: `run` starts a new attempt once the newest approval of the current
-    states is another one than the one the latest run started from. What is
-    signed is shown as for every signature.
-    """
+    """Approves the states of a task (FR-030); with `--again` also when an approval of these states exists."""
     key = _with_key(session, "human")
+    # `--again` is the owner's explicit decision for another attempt of the task: `run` starts a new attempt
+    # once the newest approval of the current states is another one than the one the latest run started from.
+    # What is signed is shown as for every signature.
     task = _task(args.task)
     again = bool(getattr(args, "again", False))
     done = approve_states(session.project, key, task, args.note, show=session.out.note, again=again)
