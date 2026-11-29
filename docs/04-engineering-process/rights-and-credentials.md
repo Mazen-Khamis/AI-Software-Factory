@@ -91,5 +91,6 @@ Every access to a model provider that the factory uses, as the [model provider s
 | CRED-e1-2 | factory-e1-private | openai | E1 | – | 28 Nov 2026 | end of experiment E1; best available way, not verified | not tried |
 | CRED-agent-1 | Mazen-Khamis/factory-stage-a-agent | anthropic | 28 Nov 2026 | 28 Nov 2026 (Nutzungsguthaben off) | 29 Nov 2026 | MP-07 | yes: RUN-20261129T082811Z-bba8f9 failed with "OAuth token revoked" |
 | CRED-agent-2 | Mazen-Khamis/factory-stage-a-agent | anthropic | 29 Nov 2026 | 28 Nov 2026 (Nutzungsguthaben off) | | | |
+| CRED-trusscalc-1 | Mazen-Khamis/trusscalc | anthropic | 29 Nov 2026 | 28 Nov 2026 (Nutzungsguthaben off) | | | |
 
 Terms of use: the owner records here the date and the result of his check of Anthropic's terms for unattended use of a subscription token through the factory, before the release of stage A (model provider, section 9). Not recorded yet.
