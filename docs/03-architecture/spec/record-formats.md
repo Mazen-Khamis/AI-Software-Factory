@@ -4,6 +4,8 @@ Status: Draft 6, 28 Nov 2026, proposed by the coding agent with work package 11,
 
 Changes from Draft 5, for the [model provider specification](model-provider.md), Draft 3: the work order holds the access identifier `credential`, and for the adapter `claude-code` its model name has a fixed form; the provenance of a run record gains `credential` and `report`; `usage` keeps reported tokens, the estimate of the tool and what was billed apart and names its source. The schemas `factory/workorder/1` and `factory/run/1` keep their version: the new fields are added so that every record written before stays valid (6).
 
+Added to Draft 6 on 28 Nov 2026 by the coding agent, after a finding of the first real runs, not reviewed: the limit `runs` of a task was enforced nowhere. A start beyond it is now refused with a blocker of the new reason `run_limit` and the new event kind `run_limit`; the count runs per approval of the states (5, task; 6, life of a run and blocker). The schema `factory/blocker/1` keeps its version: the two values are added to its lists.
+
 Added to Draft 6 on 28 Nov 2026 by the coding agent, after the first real results of Claude Code, not reviewed: the provenance of a run record gains `credential_expires_at` and `terminal_reason`, both optional in the schema.
 
 Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, written by the human (FR-034); the rule for a merge gains that no rejection exists for the commit (2, 3, 6).
@@ -101,6 +103,8 @@ instruction: Implement the axial-force calculation so that the acceptance tests 
 limits: {time_minutes: 20, turns: 30, runs: 3}   # SR-008
 model: claude-sonnet-5-5             # always set explicitly (ADR-0007)
 ```
+
+**Limit of runs** (SR-008; added to Draft 6, not reviewed). `limits.runs` is the number of work orders the factory writes for the task from one approval of its states. Before a start the core counts the work orders of the task whose `starts_from.approval` is the approval that permits the start. Every work order counts, whatever became of its run: completed, failed, interrupted, refused by the platform, or still open. A start the core refused before it wrote a work order does not count. If the count has reached `limits.runs`, the core writes no work order and a blocker with the reason `run_limit`. A decision `retry` closes that blocker and leaves the count as it is. **A new approval of the states starts the count again**, also when it approves the same states once more: the human who approves decides that the task gets further runs.
 
 ## 6. Records
 
@@ -218,6 +222,7 @@ A run record exists only when the end of the run is confirmed. The life of a run
 | Run ended, `completed` | run record |
 | Run ended, `failed` or `interrupted` | run record and a blocker |
 | Start refused by the platform | run record with outcome `failed`, reason `start_failed`, and a blocker |
+| Start refused by the limit of runs of the task (not reviewed) | a blocker with reason `run_limit` and `run: none`; **no work order and no run record** |
 | Status of the run cannot be established | a blocker with reason `status_unknown` that names the run and the work order; **no run record**. The run stays open until its end is confirmed. |
 
 **Evidence** (`evidence/EV-…/`), four files (DR-022, DR-025, ADR-0004)
@@ -248,10 +253,12 @@ attestation: {verified: true, signer_workflow: "…", repository_id: "…"}
 **Blocker** (`blockers/BLK-….yaml`) (DR-027)
 
 ```yaml
-reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved. Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
+reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit. Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
 affects: {task: TASK-0001, run: RUN-…}   # run may be "none"
-event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved
+event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit
 ```
+
+A blocker `run_limit` (not reviewed) has `run: none`, because no run exists; its text names the task, the limit, the count and the approval, and its event is `{kind: run_limit, ref: APR-…}`, the approval whose count is used up.
 
 **Decision that closes a blocker** (`decisions/DEC-….yaml`) (FR-066, DR-027)
 

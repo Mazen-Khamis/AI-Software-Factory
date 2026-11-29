@@ -120,10 +120,10 @@ schema("evidence", {"task": s(r"^TASK-\d{4}$"), "work_order": rid("WO"), "agent_
                              "seeds": {"oneOf": [{"const": "none"}, {"type": "array", "items": {"type": ["integer","string"]}, "minItems": 1}]}}),
         "result": {"enum": ["passed","failed","not executable"]},
         "attestation": obj({"verified": {"type": "boolean"}, "signer_workflow": txt, "repository_id": txt})}, by=factory)
-BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved"]
+BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit"]
 schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
         "affects": obj({"task": s(r"^TASK-\d{4}$"), "run": {"oneOf": [rid("RUN"), {"const": "none"}]}}),
-        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved"]}, "ref": txt})}, by=factory)
+        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit"]}, "ref": txt})}, by=factory)
 schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt}, by=human)
 # Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
 # is written by the workflow without the factory; read with the same loader.

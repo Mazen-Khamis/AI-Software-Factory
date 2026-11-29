@@ -9,6 +9,7 @@ import hashlib
 import threading
 
 import pytest
+import yaml
 
 from factory.adapters import (
     COMPLETED, NOT_REPORTED, PROVENANCE_FIELDS, AgentAdapter, FakeClock, Running, Unresolved,
@@ -512,6 +513,134 @@ def test_no_record_is_written_while_a_run_is_only_running(factory):
         factory.controller.open_blockers()
     assert (factory.project.head(), factory.project.main) == (head, main)
     assert factory.project.git("status", "--porcelain") == status     # index and working tree as before
+
+
+# ------------------------------------------------------- the limit of runs (SR-008)
+
+RUNS = 3            # limits.runs of the task of the test project
+
+
+def run_to_its_end(factory, scenario):
+    """One start of the task with this scenario, to the end of its run, and whatever keeps the next start
+    waiting is closed by the owner with `retry`. Returns the answer to the start."""
+    factory.adapter.set_default_scenario(scenario)
+    answer = factory.start()
+    if isinstance(answer, StartedRun):
+        factory.clock.advance(1)
+        step = factory.controller.advance(answer.run_id)
+        if step.branch is not None:
+            # A completed run keeps the next start waiting until its verification has ended. Here it ends
+            # with a blocker of the factory, as after a failed verification.
+            now = factory.clock.now().strftime("%Y%m%dT%H%M%SZ")
+            blocker = {"schema": "factory/blocker/1", "id": f"BLK-{now}-{len(factory.project.read()):06x}",
+                       "created": factory.clock.now().strftime("%Y-%m-%dT%H:%M:%SZ"), "by": "factory",
+                       "reason": {"code": "verification_failed", "text": "The acceptance tests failed."},
+                       "affects": {"task": TASK, "run": answer.run_id},
+                       "event": {"kind": "verification_failed", "ref": answer.run_id}}
+            source = factory.project.tmp / "input" / f"{blocker['id']}.yaml"
+            source.parent.mkdir(exist_ok=True)
+            source.write_bytes(yaml.safe_dump(blocker, sort_keys=False).encode("utf-8"))
+            factory.project.records.write_record(source, f"blockers/{blocker['id']}.yaml", factory.project.factory)
+    for blocker in factory.controller.open_blockers():
+        factory.project.decide(blocker.id, "retry")
+    factory.clock.advance(1)
+    return answer
+
+
+OUTCOMES = {"success": ("completed", "none"), "agent_error": ("failed", "agent_error"), "start_refused": ("failed", "start_failed")}
+
+
+@pytest.mark.req("SR-008")
+@pytest.mark.parametrize("scenarios", [("success",) * RUNS, ("agent_error",) * RUNS, ("start_refused",) * RUNS,
+                                       ("success", "agent_error", "start_refused")],
+                         ids=["completed", "failed", "refused", "one of each"])
+def test_start_beyond_the_limit_of_runs_is_refused_with_a_blocker_whatever_became_of_the_runs(tmp_path, scenarios):
+    factory = Factory(tmp_path)
+    approval = factory.project.approve()
+    for scenario in scenarios:
+        answer = run_to_its_end(factory, scenario)
+        assert isinstance(answer, Refused if scenario == "start_refused" else StartedRun), answer
+        assert answer.work_order_id is not None                    # each of them has a work order, and so counts
+    runs = factory.project.of_kind("run")
+    assert [(r.data["outcome"], r.data["reason"]["code"]) for r in runs] == [OUTCOMES[s] for s in scenarios]
+    assert len(factory.project.of_kind("workorder")) == RUNS and factory.controller.open_blockers() == []
+
+    factory.adapter.set_default_scenario("success")
+    before = len(factory.project.read())
+    refused = factory.start()
+    assert isinstance(refused, Refused) and refused.run_id is None and refused.work_order_id is None
+    assert len(factory.project.of_kind("workorder")) == RUNS           # no fourth work order
+    assert len(factory.project.read()) == before + 1                    # one record: the blocker
+    (blocker,) = factory.controller.open_blockers()
+    assert blocker.id == refused.blocker_id and blocker.signer == "factory@role-factory"
+    assert blocker.data["reason"]["code"] == "run_limit"
+    assert blocker.data["affects"] == {"task": TASK, "run": "none"}
+    assert blocker.data["event"] == {"kind": "run_limit", "ref": approval}
+    # the blocker names the limit and the count
+    text = blocker.data["reason"]["text"]
+    assert text == refused.reasons[0]
+    assert f"limit of {RUNS} runs" in text and f"{RUNS} work orders" in text and approval in text and TASK in text
+
+
+@pytest.mark.req("SR-008", "FR-066")
+def test_limit_of_runs_is_not_lifted_by_asking_again_or_by_a_retry(tmp_path):
+    factory = Factory(tmp_path)
+    factory.project.approve()
+    for _ in range(RUNS):
+        run_to_its_end(factory, "agent_error")
+    first = factory.start()
+    assert isinstance(first, Refused) and first.blocker_id is not None
+    # while the blocker is open, a start is refused for the blocker, and no second blocker is written
+    again = factory.start()
+    assert isinstance(again, Refused) and again.blocker_id is None and first.blocker_id in again.reasons[0]
+    assert [b.id for b in factory.controller.open_blockers()] == [first.blocker_id]
+    # `retry` closes the blocker, not the count: the next start reaches the limit again
+    factory.project.decide(first.blocker_id, "retry")
+    factory.clock.advance(1)
+    second = factory.start()
+    assert isinstance(second, Refused) and second.blocker_id not in (None, first.blocker_id)
+    assert "limit of 3 runs" in second.reasons[0]
+    assert len(factory.project.of_kind("workorder")) == RUNS
+
+
+@pytest.mark.req("SR-008", "FR-030")
+def test_new_approval_of_the_states_starts_the_count_of_runs_again(tmp_path):
+    factory = Factory(tmp_path)
+    first = factory.project.approve()
+    for _ in range(RUNS):
+        run_to_its_end(factory, "agent_error")
+    refused = factory.start()
+    assert isinstance(refused, Refused)
+    factory.project.decide(refused.blocker_id, "retry")
+    factory.clock.advance(1)
+
+    second = factory.project.approve()                              # the same states, approved once more
+    records = factory.project.read()
+    assert (RunController.runs_from(records, TASK, first), RunController.runs_from(records, TASK, second)) == (RUNS, 0)
+    for number in range(1, RUNS + 1):
+        started = run_to_its_end(factory, "agent_error")
+        assert isinstance(started, StartedRun), started
+        assert RunController.runs_from(factory.project.read(), TASK, second) == number
+    assert len(factory.project.of_kind("workorder")) == 2 * RUNS
+    assert all(o.data["starts_from"]["approval"] == second for o in factory.project.of_kind("workorder")[RUNS:])
+    again = factory.start()                                         # and the new count has the same limit
+    assert isinstance(again, Refused) and second in again.reasons[0]
+    assert factory.project.of_kind("blocker")[-1].data["event"] == {"kind": "run_limit", "ref": second}
+
+
+@pytest.mark.req("SR-008")
+def test_start_the_core_refused_without_a_work_order_does_not_count_and_runs_of_another_task_do_not_either(tmp_path):
+    factory = Factory(tmp_path)
+    assert isinstance(factory.start(), Waiting)                     # not approved: nothing is written, nothing counts
+    approval = factory.project.approve()
+    factory.adapter.set_default_scenario("slow")
+    started = factory.start()
+    for _ in range(4):
+        assert isinstance(factory.start(), Refused)                 # the open run refuses; no work order is written
+    assert RunController.runs_from(factory.project.read(), TASK, approval) == 1
+    assert RunController.runs_from(factory.project.read(), OTHER_TASK, approval) == 0
+    assert [b for b in factory.controller.open_blockers() if b.data["reason"]["code"] == "run_limit"] == []
+    assert isinstance(started, StartedRun)
 
 
 @pytest.mark.support

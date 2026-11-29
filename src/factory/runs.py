@@ -63,6 +63,10 @@ _REASON_TEXT = {
     "base_moved": "The default branch has moved since the work order: {detail}",
 }
 
+# The blocker of a start that the limit `runs` of the task refused (SR-008). It names the limit and the count.
+RUN_LIMIT_TEXT = ("The task {task} has reached its limit of {limit} runs: {count} work orders start from the approval "
+                  "{approval} of its states. A new start needs a new approval of the states of the task.")
+
 
 @dataclass(frozen=True)
 class Refused:
@@ -200,6 +204,12 @@ class RunController:
         added to the rule of one executing run by the work package of
         verification and evidence.
 
+        Returns `Refused` with a blocker `run_limit`, and writes no work
+        order, if as many work orders of the task start from the current
+        approval of its states as its limit `runs` allows (SR-008). Every
+        work order counts, whatever became of its run. A new approval of
+        the states starts the count again.
+
         The work order is on the records branch before the adapter is asked to
         start (DR-024).
         """
@@ -226,6 +236,11 @@ class RunController:
                 return Refused(tuple(reasons))
 
             task = read_task(self.repo, base_commit, task_id)
+            count = self.runs_from(records, task_id, permission.approval_id)
+            if count >= task["limits"]["runs"]:
+                text = RUN_LIMIT_TEXT.format(task=task_id, limit=task["limits"]["runs"], count=count,
+                                             approval=permission.approval_id)
+                return Refused((text,), blocker_id=self._run_limit_blocker(records, task_id, permission.approval_id, text))
             now = self.clock.now()
             ids = {r.id for r in records}
             order = {
@@ -253,6 +268,32 @@ class RunController:
                 return Refused((f"the work order of {task_id} would not conform to its format: {unfit}",))
             self._write(order, f"workorders/{order['id']}.yaml")
             return self._request_start(order)
+
+    @staticmethod
+    def runs_from(records: list[Record], task_id: str, approval_id: str) -> int:
+        """How many work orders of the task start from this approval of its states.
+
+        Every work order counts: one whose run completed, failed, was
+        interrupted, was refused by the platform, or is still open. A start
+        the core refused before it wrote a work order does not count.
+        """
+        return sum(1 for r in records if r.kind == "workorder" and r.data["task"] == task_id
+                   and r.data["starts_from"]["approval"] == approval_id)
+
+    def _run_limit_blocker(self, records: list[Record], task_id: str, approval_id: str, text: str) -> str:
+        """Write the blocker of a start that the limit of runs refused. No run exists, so it names none."""
+        now = self.clock.now()
+        blocker = {
+            "schema": "factory/blocker/1",
+            "id": new_record_id("BLK", {r.id for r in records}, now),
+            "created": _time(now),
+            "by": "factory",
+            "reason": {"code": "run_limit", "text": text},
+            "affects": {"task": task_id, "run": "none"},
+            "event": {"kind": "run_limit", "ref": approval_id},
+        }
+        self._write(blocker, f"blockers/{blocker['id']}.yaml")
+        return blocker["id"]
 
     def _reasons_against_a_start(self, records: list[Record], task_id: str, permission: Permitted) -> list[str]:
         reasons = []
