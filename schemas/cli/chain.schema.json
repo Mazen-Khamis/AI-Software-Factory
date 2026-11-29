@@ -1,0 +1,336 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/chain.schema.json",
+  "title": "data of `factory chain --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "requirement": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^REQ-\\d{4}$"
+            },
+            "state": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$"
+              },
+              "state": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "status": {
+                "enum": [
+                  "not approved",
+                  "approved",
+                  "implemented",
+                  "verified",
+                  "stale"
+                ]
+              },
+              "frame_state": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "tests": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "acceptance_tests": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "test_support": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "acceptance_tests",
+                  "test_support"
+                ],
+                "additionalProperties": false
+              },
+              "approvals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    "states": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    },
+                    "current": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "states",
+                    "current"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "string",
+                      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    "task": {
+                      "type": "string",
+                      "pattern": "^TASK-\\d{4}$"
+                    },
+                    "work_order": {
+                      "type": "string",
+                      "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    "base_commit": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}$"
+                    },
+                    "approval_of_states": {
+                      "type": "string",
+                      "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    "outcome": {
+                      "enum": [
+                        "open",
+                        "completed",
+                        "failed",
+                        "interrupted"
+                      ]
+                    },
+                    "phase": {
+                      "enum": [
+                        "agent",
+                        "verification",
+                        "ready_for_review",
+                        "needs_decision",
+                        "ready_to_merge",
+                        "merged",
+                        "rejected",
+                        "ended",
+                        "closed"
+                      ]
+                    },
+                    "implementation_commit": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{40}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "result": {
+                            "type": "string"
+                          },
+                          "test_state": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          },
+                          "implementation_commit": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "result",
+                          "test_state",
+                          "implementation_commit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "approvals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "commit": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$"
+                          },
+                          "evidence": {
+                            "type": "string",
+                            "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "commit",
+                          "evidence"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rejections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^REJ-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "commit": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "commit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "decision": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "retry",
+                                  "abandon"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "decision"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "merge_commit": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{40}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "task",
+                    "work_order",
+                    "base_commit",
+                    "approval_of_states",
+                    "outcome",
+                    "phase",
+                    "implementation_commit",
+                    "evidence",
+                    "approvals",
+                    "rejections",
+                    "blockers",
+                    "merge_commit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "status",
+              "frame_state",
+              "tests",
+              "approvals",
+              "runs"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "requirement",
+        "commit",
+        "tasks"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

@@ -6,7 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "ai-software-factory"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["pyyaml>=6", "jsonschema>=4.20"]
+# rich draws the output of the command line (command-line.md, section 3) and is pinned to one exact version.
+dependencies = ["pyyaml>=6", "jsonschema>=4.20", "rich==15.0.0"]
+
+[project.scripts]
+factory = "factory.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/decide.schema.json",
+  "title": "data of `factory decide --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "blocker": {
+          "type": "string",
+          "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "decision": {
+          "enum": [
+            "retry",
+            "abandon"
+          ]
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^DEC-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "task": {
+          "type": "string",
+          "pattern": "^TASK-\\d{4}$"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "const": "none"
+            }
+          ]
+        }
+      },
+      "required": [
+        "blocker",
+        "decision",
+        "record",
+        "written",
+        "task",
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

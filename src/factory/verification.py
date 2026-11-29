@@ -81,6 +81,10 @@ class GitHub(ABC):
         """The open pull requests whose head is this branch of the repository."""
 
     @abstractmethod
+    def pull_requests(self) -> list[dict[str, Any]]:
+        """Every pull request of the repository, open, closed or merged, as the API reports it. It only reads."""
+
+    @abstractmethod
     def create_pull_request(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]:
         """Open a pull request. Returns it, with `number`, `html_url` and `head.sha`."""
 
@@ -209,6 +213,11 @@ class GhCli(GitHub):
     def open_pull_requests(self, branch: str) -> list[dict[str, Any]]:
         owner = self.repo.split("/")[0]
         return self._api("/pulls", "--method", "GET", "-f", "state=open", "-f", f"head={owner}:{branch}")
+
+    def pull_requests(self) -> list[dict[str, Any]]:
+        pages = json.loads(self._run("api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
+                                     f"repos/{self.repo}/pulls", "-f", "state=all", "-F", "per_page=100"))
+        return [pull for page in pages for pull in page]
 
     def create_pull_request(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]:
         return self._api("/pulls", "--method", "POST", "-f", f"head={branch}", "-f", f"base={base}",

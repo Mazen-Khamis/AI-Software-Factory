@@ -119,6 +119,10 @@ class FakeGitHub(GitHub):
         self._called("open_pull_requests")
         return [p for p in self.pulls if p["head"]["ref"] == branch and p["state"] == "open"]
 
+    def pull_requests(self):
+        self._called("pull_requests")
+        return copy.deepcopy(self.pulls)
+
     def create_pull_request(self, branch, base, title, body):
         self._called("create_pull_request")
         pull = {"number": 7 + len(self.pulls), "state": "open", "title": title, "body": body, "base": {"ref": base},

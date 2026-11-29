@@ -1,0 +1,1011 @@
+"""What each subcommand of `factory` does (command-line.md, section 4).
+
+Two layers. The functions of the first half take a project folder, a key
+path and what else they need, call the core, and return what the core
+returned; the scripts of `tools/owner` call the same functions. The
+functions of the second half, one per subcommand, add what the command line
+adds: the answer to a repeated command (principle 2), what is shown before a
+signature, and the next step (section 5).
+
+No function checks less than the core. The core is asked every time; what a
+command adds, it adds before the core is asked, and it never writes a record
+the core would not write.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+import yaml
+
+import factory.adapters
+import factory.records_branch
+import factory.verification
+from factory import project_setup, use as use_module
+from factory.cli import guard, views
+from factory.cli.config import Config, repository_name
+from factory.cli.errors import Environment, Refused, Usage, action, command
+from factory.cli.output import Output
+from factory.merge import ChangeRefused, Merge
+from factory.records import new_record_id
+from factory.records_branch import ROLE_HUMAN, role_of
+from factory.runs import RunController, StartedRun
+from factory.runs import Refused as StartRefused
+from factory.status import Permitted, Waiting, current_states, read_task, start_permission
+from factory.verification import GH_MINIMUM, Verification, awaiting_verification
+
+TEST_ADAPTER = "test"
+CREDENTIAL_VARIABLE = "FACTORY_CREDENTIAL_ID"
+REMOTE = "origin"
+DECISIONS = ("retry", "abandon")                     # the decisions the record formats allow
+# what `RunController.advance` says while a run has not ended
+STILL_OPEN = ("nothing: the run is pending", "nothing: the run is running", "start requested again",
+              "termination requested", "not started")
+RUNNING = ("nothing: the run is running", "termination requested")
+STATUS_ROWS = 10                                     # how many runs `status` shows unless --all is given
+
+_FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}")}
+_SHORT = re.compile(r"[0-9a-f]{6}")
+_NAMES = {"RUN": "run", "BLK": "blocker"}
+
+
+# ------------------------------------------------- seams the tests replace
+
+def sleep(seconds: float) -> None:
+    """The pause between two looks at a run."""
+    time.sleep(seconds)
+
+
+def new_clock():
+    """The clock of the core and of the adapter."""
+    return factory.adapters.Clock()
+
+
+def stdin_is_terminal() -> bool:
+    """Whether a person sits at standard input. A subcommand with the human key signs nothing otherwise."""
+    import sys
+    try:
+        return bool(sys.stdin is not None and sys.stdin.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def package_scanner():
+    """The secret scanner of the package check; None is the one of the core (Gitleaks)."""
+    return None
+
+
+def tool_version(executable: str, *arguments: str) -> str | None:
+    """The first line a tool prints about its version, or None if it cannot be run."""
+    try:
+        done = subprocess.run([executable, *arguments], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = (done.stdout or done.stderr).strip().splitlines()
+    return lines[0].strip() if done.returncode == 0 and lines else None
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _time(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# =================================================================== layer 1
+# What the scripts of tools/owner and the subcommands share.
+
+def records_of(repo_dir):
+    """The records branch of a project."""
+    return factory.records_branch.RecordsBranch(repo_dir)
+
+
+def github_of(name: str, executable: str | None = None):
+    """GitHub for a repository, through `gh` with the login the owner gave it."""
+    return factory.verification.GhCli(name, executable) if executable else factory.verification.GhCli(name)
+
+
+def _write(records, data: dict[str, Any], path: str, key) -> str:
+    with tempfile.TemporaryDirectory(prefix="factory-cli-") as tmp:
+        file = Path(tmp) / "record.yaml"
+        file.write_bytes(yaml.safe_dump(data, sort_keys=False, allow_unicode=True).encode("utf-8"))
+        return records.write_record(file, path, key)
+
+
+def _human(records, key) -> str:
+    """The principal of a human key. A record only a human signs is never written with another key (SR-006).
+
+    Raises WriteRefused, as the records branch does for a record signed with the wrong key.
+    """
+    principal = records.principal_of(key)
+    if role_of(principal) != ROLE_HUMAN:
+        raise factory.records_branch.WriteRefused(
+            f"an approval, a rejection or a decision is signed with a human key, not with the key of {principal}")
+    return principal
+
+
+def states_to_approve(repo_dir, task: str):
+    """(records branch, its records, head of the default branch, current states, approval that covers them or None).
+
+    The approval that is returned is one after which a start is still
+    possible as far as approvals go: it covers exactly the current states,
+    no decision `abandon` on the task is newer than it, and fewer work orders
+    start from it than the limit `runs` of the task allows. Otherwise a new
+    approval is the transition the owner authorises (principle 2), and None is returned.
+    """
+    head = views.default_head(repo_dir)
+    records = records_of(repo_dir)
+    found = records.read_records()
+    states = current_states(repo_dir, head, task)
+    permission = start_permission(found, repo_dir, head, task)
+    existing = None
+    if isinstance(permission, Permitted):
+        existing = permission.approval_id
+        position = {r.id: index for index, r in enumerate(found)}
+        blockers = {r.id: r for r in found if r.kind == "blocker"}
+        for decision in (r for r in found if r.kind == "decision" and r.data["decision"] == "abandon"):
+            blocker = blockers.get(decision.data["blocker"])
+            if blocker is not None and blocker.data["affects"]["task"] == task and position[existing] < position[decision.id]:
+                existing = None
+                break
+        if existing and RunController.runs_from(found, task, existing) >= read_task(repo_dir, head, task)["limits"]["runs"]:
+            existing = None
+    return records, found, head, states, existing
+
+
+def approve_states(repo_dir, key, task: str, note: str | None = None, show: Callable[[str], None] = print,
+                   again: bool = False) -> dict[str, Any]:
+    """Approve the current states of a task with the human key, and push the records branch (FR-030).
+
+    Shows the four states before the record is written. Writes nothing if an
+    approval of exactly these states exists after which a start is still
+    possible, unless `again` asks for a new one in every case.
+    """
+    records, found, head, states, existing = states_to_approve(repo_dir, task)
+    covers = [{"kind": kind, "ref": states.refs()[kind], "state": state} for kind, state in states.as_dict().items()]
+    if existing and not again:
+        records.push_records(REMOTE)
+        return {"task": task, "approval": existing, "written": False, "commit": None, "covers": covers}
+    principal = _human(records, key)
+    show(f"signs: approval of the states of {task} at the commit {head} of the default branch, as {principal}")
+    for cover in covers:
+        show(f"approves: {cover['kind']} {cover['ref']} {cover['state']}")
+    now = _now()
+    approval = {"schema": "factory/approval/1", "id": new_record_id("APR", [r.id for r in found], now),
+                "created": _time(now), "by": principal, "covers": covers}
+    if note:
+        approval["note"] = note
+    commit = _write(records, approval, f"approvals/states/{approval['id']}.yaml", key)
+    records.push_records(REMOTE)
+    return {"task": task, "approval": approval["id"], "written": True, "commit": commit, "covers": covers}
+
+
+def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
+                   show: Callable[[str], None] = print) -> dict[str, Any]:
+    """Decide on a blocker with the human key, and push the records branch (FR-066).
+
+    Shows the blocker before the record is written. Writes nothing if the
+    blocker has this decision already; refuses if it has another one.
+    """
+    if decision not in DECISIONS:
+        raise Usage("decision_unknown", f"the decision must be {' or '.join(DECISIONS)}")
+    if not isinstance(reason, str) or not reason.strip():
+        raise Usage("reason_missing", "a decision needs a reason")
+    records = records_of(repo_dir)
+    found = records.read_records()
+    blockers = [r for r in found if r.kind == "blocker" and r.id == blocker_id]
+    if not blockers:
+        raise Usage("identifier_unknown", f"no blocker {blocker_id} on the records branch")
+    blocker = blockers[0].data
+    result = {"blocker": blocker_id, "decision": decision, "task": blocker["affects"]["task"], "run": blocker["affects"]["run"]}
+    decided = [r for r in found if r.kind == "decision" and r.data["blocker"] == blocker_id]
+    if decided:
+        if decided[0].data["decision"] != decision:
+            raise Refused("decided_otherwise", f"the blocker {blocker_id} has a decision already: "
+                                               f"{decided[0].data['decision']} ({decided[0].id}); a decision is not changed")
+        records.push_records(REMOTE)
+        return {**result, "record": decided[0].id, "written": False, "commit": None}
+    principal = _human(records, key)
+    show(f"signs: the decision {decision} on the blocker {blocker_id}, as {principal}")
+    show(f"blocker: {blocker['reason']['code']} - {blocker['reason']['text']}")
+    show(f"affects: {blocker['affects']}")
+    show(f"reason: {reason.strip()}")
+    now = _now()
+    record = {"schema": "factory/decision/1", "id": new_record_id("DEC", [r.id for r in found], now), "created": _time(now),
+              "by": principal, "blocker": blocker_id, "decision": decision, "reason": reason.strip()}
+    commit = _write(records, record, f"decisions/{record['id']}.yaml", key)
+    records.push_records(REMOTE)
+    return {**result, "record": record["id"], "written": True, "commit": commit}
+
+
+def approve_change(repo_dir, github, key, run: str, note: str | None = None):
+    """Approve the change of a run with the human key (FR-033). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github).approve_change(run, key, note=note)
+
+
+def reject_change(repo_dir, github, key, run: str, reason: str):
+    """Reject the change of a run with the human key (FR-034). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github).reject_change(run, key, reason)
+
+
+def merge_change(repo_dir, github, key, run: str):
+    """Merge the approved change of a run, by the core (FR-032). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github).merge(run, key)
+
+
+def merge_owner_change(repo_dir, github, branch: str):
+    """Merge a change of the owner (ADR-0009). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch)
+
+
+def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, *, clock=None, gh: str | None = None,
+                  check_project: bool = False, base: str | None = None, scan=None) -> RunController:
+    """The controller of the runs of a project, with the adapter the frame or the work order names.
+
+    The test adapter calls no model and needs nothing of GitHub. Every other
+    adapter runs its agent on the platform: the work order then names the
+    access identifier, read from the repository variable, and the records
+    branch is pushed before the dispatch, because the job reads its work
+    order there. With `check_project` the checks of github-and-ci.md, section
+    8.3, are asked before a start.
+    """
+    options: dict[str, Any] = {"clock": clock} if clock is not None else {}
+    more: dict[str, Any] = {}
+    if adapter_name == TEST_ADAPTER:
+        adapter = factory.adapters.get_adapter(TEST_ADAPTER, default_scenario="success", run_minutes=0, **options)
+    else:
+        if gh:
+            options["executable"] = gh
+        adapter = factory.adapters.get_adapter(adapter_name, repo=name, working_directory=repo_dir, **options)
+        more = {"credential": lambda: github.variable(CREDENTIAL_VARIABLE),
+                "publish_records": lambda: records.push_records(REMOTE, signing_key=key)}
+    if check_project:
+        more["project_check"] = lambda: project_setup.check_project(repo_dir, github, base)
+    if scan is not None:
+        more["scan"] = scan
+    return RunController(repo_dir, records, adapter, key, clock, **more)
+
+
+def follow_agent(controller: RunController, run: str, wait: float = 30, on_step: Callable[[Any], None] = print,
+                 pause: Callable[[float], None] | None = None, keep_waiting: bool = True):
+    """Look at a run until it has ended: package, task branch, run record, or a blocker. Returns the last step.
+
+    Never dispatches a second time: the core asks the adapter for the run by
+    its identifier, and the adapter finds a dispatched run by its name
+    (adapter contract, 4.4). With `keep_waiting` false it looks once.
+    """
+    while True:
+        step = controller.advance(run)
+        on_step(step)
+        if not step.action.startswith(STILL_OPEN) or not keep_waiting:
+            return step
+        (pause or sleep)(wait)
+
+
+def follow_verification(verification: Verification, run: str, wait: float = 30, on_step: Callable[[Any], None] = print,
+                        pause: Callable[[float], None] | None = None, keep_waiting: bool = True):
+    """Look at the verification of a completed run until it is recorded: evidence, or a blocker. Returns the last step.
+
+    Never starts a second verification run: the core opens the pull request
+    only if none is open, and finds the run of `verify-trusted` by its name
+    (github-and-ci.md, 4.3).
+    """
+    while True:
+        step = verification.advance(run)
+        on_step(step)
+        if not step.action.startswith("waiting") or not keep_waiting:
+            return step
+        (pause or sleep)(wait)
+
+
+def collect(repo_dir, github):
+    """Read the records branch and, with GET requests only, the pull requests and check runs on GitHub."""
+    records = records_of(repo_dir).read_records()
+    pulls = {}
+    for pull in sorted(github.pull_requests(), key=lambda p: p["number"]):
+        pulls[pull["head"]["ref"]] = pull                      # the latest pull request of a branch
+    heads = {r.data["implementation_commit"] for r in records if r.kind == "run"} - {"none"}
+    checks = {head: github.check_runs(head) for head in sorted(heads)}
+    return records, pulls, checks
+
+
+def shipped_lines(results) -> list[str]:
+    """One line per check of ADR-0008, point 5, step 5, and one last line that says whether all hold."""
+    lines = [f"{'ok      ' if holds else 'FAILED  '} {check}{': ' + detail if detail else ''}" for check, holds, detail in results]
+    failed = sum(1 for _, holds, _ in results if not holds)
+    lines.append("all checks hold: keep this output with the verification record" if not failed else
+                 f"{failed} of {len(results)} checks failed: the factory refuses work on this project until they hold")
+    return lines
+
+
+def shipped_checks(repo_dir, github, before: str, factory_repo, factory_commit: str):
+    """The check after the owner replaced shipped files by hand (ADR-0008, point 5). Reads only."""
+    return project_setup.replacement_checks(repo_dir, github, before, factory_repo, factory_commit)
+
+
+def use_rows(repo_dir):
+    """The use per access identifier and model, from the run records of the local records branch (CR-009)."""
+    return use_module.use_by_access(records_of(repo_dir).read_records())
+
+
+# =================================================================== layer 2
+# One function per subcommand.
+
+@dataclass
+class Result:
+    """What a subcommand answers: the JSON form of section 5 without its fixed fields."""
+    outcome: str = "done"
+    data: dict[str, Any] = field(default_factory=dict)
+    next: dict[str, str] | None = None
+    error: dict[str, str] | None = None
+
+
+class Session:
+    """One call of `factory`: the project, the configuration, the output, and what is made from them once."""
+
+    def __init__(self, config: Config, out: Output) -> None:
+        self.config, self.out = config, out
+        self.project = config.project
+        self.clock = new_clock()
+        self._records = self._found = self._head = self._github = self._name = None
+        self._controllers: dict[str, RunController] = {}
+        self.task: str | None = None           # the task a start was asked for, until its run is known
+        self.run: str | None = None            # the run this call follows
+        self.known_runs: set[str] = set()
+
+    def command(self, text: str) -> str:
+        """The text of a command of `factory` for this project, as the owner types it."""
+        return f"factory {text}" + (f' --project "{self.config.project_option}"' if self.config.project_option else "")
+
+    def git_command(self, text: str) -> str:
+        return (f'git -C "{self.config.project_option}" {text}' if self.config.project_option else f"git {text}")
+
+    @property
+    def head(self) -> str:
+        return views.default_head(self.project)
+
+    @property
+    def records(self):
+        if self._records is None:
+            views.default_head(self.project)               # a folder that is no project stops here, with exit 3
+            self._records = records_of(self.project)
+        return self._records
+
+    def read(self) -> list:
+        """The records of the local records branch as they are now.
+
+        The branch is read and checked in full whenever its head has moved
+        since the last look of this call; the same head holds the same records.
+        """
+        records = self.records
+        head = subprocess.run(["git", "-C", str(self.project), "rev-parse", "--verify", "--quiet",
+                               f"refs/heads/{records.branch}"], stdin=subprocess.DEVNULL, capture_output=True).stdout.strip()
+        if self._found is None or not head or head != self._head:
+            self._found, self._head = records.read_records(), head
+        return self._found
+
+    @property
+    def name(self) -> str:
+        if self._name is None:
+            self._name = repository_name(self.project, self.config.repo)
+        return self._name
+
+    @property
+    def github(self):
+        if self._github is None:
+            self._github = github_of(self.name, self.config.gh)
+        return self._github
+
+    def controller(self, adapter_name: str, key, *, check_project: bool = False) -> RunController:
+        if adapter_name not in self._controllers:
+            test = adapter_name == TEST_ADAPTER
+            self._controllers[adapter_name] = controller_of(
+                self.project, self.records, None if test and not check_project else self.github,
+                "" if test else self.name, key, adapter_name, clock=self.clock, gh=self.config.gh,
+                check_project=check_project, base=self.head if check_project else None, scan=package_scanner())
+        return self._controllers[adapter_name]
+
+    def view(self, run: str) -> views.RunView:
+        return next(view for view in views.run_views(self.read()) if view.run == run)
+
+    def phase(self, view: views.RunView) -> str:
+        return views.phase_of(view, views.merge_commit(self.project, view) is not None)
+
+    def next_from_inbox(self) -> dict[str, str] | None:
+        """What waits for the owner and is nearest to its end, as the next step; None if nothing waits."""
+        return _first_step(views.inbox(self.project, self.read(), self.command))
+
+
+# What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
+NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
+
+
+def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
+    for kind in NEXT_ORDER:
+        for item in items:
+            if item["kind"] == kind and item["command"]:
+                return command(item["command"])
+    return None
+
+
+def resolve(text: str, kind: str, candidates) -> str:
+    """The full identifier for what the owner typed: a full identifier, or its last six characters.
+
+    Stops with exit 2 if it matches no record, or more than one; then it lists them.
+    """
+    name = _NAMES[kind]
+    candidates = sorted(set(candidates))
+    if _FULL[kind].fullmatch(text):
+        matches = [c for c in candidates if c == text]
+    elif _SHORT.fullmatch(text):
+        matches = [c for c in candidates if c.endswith(f"-{text}")]
+    else:
+        raise Usage("identifier_malformed", f"{text!r} is not the identifier of a {name} ({kind}-…), "
+                                            "and not the last six characters of one")
+    if not matches:
+        raise Usage("identifier_unknown", f"no {name} {text} on the records branch")
+    if len(matches) > 1:
+        raise Usage("identifier_ambiguous", f"{text} matches {len(matches)} {name}s: {', '.join(matches)}; give the whole identifier")
+    return matches[0]
+
+
+def _task(text: str) -> str:
+    if not re.fullmatch(r"TASK-\d{4}", text):
+        raise Usage("identifier_malformed", f"{text!r} is not the identifier of a task (TASK-0001)")
+    return text
+
+
+def _run_of(session: Session, text: str) -> str:
+    return resolve(text, "RUN", [r.data["run"] for r in session.read() if r.kind == "workorder"])
+
+
+def _with_key(session: Session, role: str) -> str:
+    """The first thing every subcommand with a key does: the guard, then the terminal, then the path of the key.
+
+    Nothing is read before the guard has passed. A subcommand with the human
+    key signs nothing without a person at standard input, also with --json.
+    """
+    guard.require()
+    if role == "human" and not stdin_is_terminal():
+        raise Environment("no_terminal", "a subcommand with the human key signs only with a terminal on standard input; "
+                                         "nothing was signed",
+                          action("run this command yourself, in a terminal"))
+    return session.config.key(role)
+
+
+def _blocker_text(session: Session, blocker_id: str) -> tuple[str, str]:
+    blocker = next(r for r in session.read() if r.kind == "blocker" and r.id == blocker_id)
+    return blocker.data["reason"]["code"], blocker.data["reason"]["text"]
+
+
+def _decide_command(session: Session, blocker_id: str) -> dict[str, str]:
+    return command(session.command(f'decide {blocker_id} retry --note "<why>"'))
+
+
+def _next_of_phase(session: Session, view: views.RunView, phase: str) -> dict[str, str] | None:
+    """What the owner most likely does next with a run in this phase."""
+    if phase in (views.AGENT, views.VERIFICATION):
+        return command(session.command(f"resume {view.run}"))
+    if phase == views.REVIEW:
+        return command(session.command(f"approve change {view.run}"))
+    if phase == views.TO_MERGE:
+        return command(session.command(f"merge {view.run}"))
+    if phase == views.DECISION:
+        return _decide_command(session, view.open_blockers[0].id)
+    return session.next_from_inbox()
+
+
+# ------------------------------------------------------------------ reading
+
+def doctor(session: Session, args) -> Result:
+    """Checks the environment and the project, one line per check."""
+    config, checks = session.config, []
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    for tool, executable, arguments in (("git", "git", ("--version",)), ("gh", config.gh or "gh", ("--version",)),
+                                        ("gitleaks", "gitleaks", ("version",))):
+        found = tool_version(shutil.which(executable) or executable, *arguments)
+        detail = found or "cannot be run"
+        if tool == "gh" and found:
+            numbers = re.search(r"(\d+)\.(\d+)\.(\d+)", found)
+            if not numbers or tuple(int(n) for n in numbers.groups()) < GH_MINIMUM:
+                found, detail = None, f"{detail}; attestations need {'.'.join(map(str, GH_MINIMUM))} or later"
+        check(tool, found is not None, detail)
+    try:
+        refused = guard.problem()
+    except Environment as exc:
+        refused = exc.text
+    check("factory checkout clean on main", refused is None, refused or str(guard.FACTORY))
+    for role, path in (("human", config.human_key), ("recording", config.recording_key)):
+        present = bool(path) and Path(path).is_file()
+        check(f"{role} key present (not read)", present, path if present else f"{path or 'no path configured'}: no such file")
+    try:
+        head = session.head
+        check("project", True, f"{session.project.resolve()} at {head[:7]}")
+    except Environment as exc:
+        head = None
+        check("project", False, exc.text)
+    if head is not None:
+        shipped = project_setup.shipped_problems(session.project, "main", head)
+        check("shipped files", not shipped, "; ".join(shipped))
+        try:
+            problems = [p for p in project_setup.check_project(session.project, session.github, head).problems if p not in shipped]
+        except Environment as exc:
+            problems = [exc.text]
+        check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))
+    session.out.table(("check", "", "detail"), [(c["name"], "ok" if c["ok"] else "MISSING", c["detail"]) for c in checks])
+    failed = [c for c in checks if not c["ok"]]
+    data = {"checks": checks, "failed": len(failed)}
+    if failed:
+        text = f"{len(failed)} of {len(checks)} checks failed: {', '.join(c['name'] for c in failed)}"
+        return Result("environment", data, action(f"repair: {failed[0]['name']} ({failed[0]['detail']})"),
+                      {"code": "doctor_failed", "text": text})
+    return Result("done", data, session.next_from_inbox())
+
+
+def inbox(session: Session, args) -> Result:
+    """Everything that waits for the owner, each with its reason and the command that resolves it (FR-146)."""
+    items = views.inbox(session.project, session.read(), session.command)
+    words = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
+             "merge": "ready to merge", "open_run": "open run"}
+    session.out.table(("waits", "task", "run", "reason", "command"),
+                      [(words[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
+                       for i in items],
+                      empty="Nothing waits for you.")
+    return Result("done", {"items": items, "count": len(items)}, _first_step(items))
+
+
+def status(session: Session, args) -> Result:
+    """The table of runs: what the records and GitHub say about each."""
+    records, pulls, checks = collect(session.project, session.github)
+    rows = views.status_rows(records, pulls, checks, full=True)
+    tasks = {r.data["run"]: r.data["task"] for r in records if r.kind == "workorder"}
+    shown = rows if args.all else rows[-STATUS_ROWS:]
+    brief = views.status_rows(records, pulls, checks)[-len(shown):] if shown else []
+    session.out.table(views.COLUMNS, [[views.short(row["run"]), *(row[c] for c in views.COLUMNS[1:])] for row in brief],
+                      empty="no run on the records branch")
+    if len(shown) < len(rows):
+        session.out.show(f"the latest {len(shown)} of {len(rows)} runs; --all shows every run")
+    return Result("done", {"runs": [{"task": tasks[row["run"]], **row} for row in shown], "total": len(rows)},
+                  session.next_from_inbox())
+
+
+def _state(text: str) -> str:
+    return text[:19] + "…" if text.startswith("sha256:") else text
+
+
+def chain(session: Session, args) -> Result:
+    """The chain of a requirement, as a tree (FR-120)."""
+    if not re.fullmatch(r"REQ-\d{4}", args.requirement):
+        raise Usage("identifier_malformed", f"{args.requirement!r} is not the identifier of a requirement (REQ-0001)")
+    data = views.chain(session.project, session.read(), args.requirement)
+    tasks = []
+    for task in data["tasks"]:
+        tests = (["acceptance tests  state ", _state(task["tests"]["state"])],
+                 [([path], []) for path in task["tests"]["acceptance_tests"] + task["tests"]["test_support"]])
+        below = [tests]
+        for approval in task["approvals"]:
+            below.append(([f"approval of the states {approval['id']}  ", ("current" if approval["current"] else "stale", None),
+                           "  " + "  ".join(f"{kind} {_state(state)}" for kind, state in approval["states"].items())], []))
+        for run in task["runs"]:
+            links = [([f"evidence {e['id']}  ", (e["result"], None), f"  test state {_state(e['test_state'])}"
+                       f"  commit {e['implementation_commit'][:7]}"], []) for e in run["evidence"]]
+            links += [([f"approval of the change {a['id']}  commit {a['commit'][:7]}  evidence {a['evidence']}"], [])
+                      for a in run["approvals"]]
+            links += [([f"rejection {r['id']}  commit {r['commit'][:7]}  ", ("rejected", None)], []) for r in run["rejections"]]
+            links += [([f"blocker {b['id']}  {b['code']}  ", (b["decision"] or "open", None)], []) for b in run["blockers"]]
+            if run["merge_commit"]:
+                links.append(([f"merge commit {run['merge_commit'][:7]} on the default branch  ", ("merged", None)], []))
+            commit = f"  commit {run['implementation_commit'][:7]}" if run["implementation_commit"] else ""
+            below.append(([f"work order {run['work_order']}  base {run['base_commit'][:7]}  from {run['approval_of_states']}"],
+                          [([f"run {run['run']}  ", (run["outcome"], None), commit, "  ",
+                             (views.PHASE_TEXT[run["phase"]], None)], links)]))
+        tasks.append(([f"task {task['id']}  ", (task["status"], None), f"  state {_state(task['state'])}"], below))
+    if not tasks:
+        tasks = [(["no task names this requirement"], [])]
+    session.out.tree(([f"requirement {data['requirement']['id']}  state {_state(data['requirement']['state'])}"
+                       f"  at {data['commit'][:7]}"], tasks))
+    return Result("done", data, session.next_from_inbox())
+
+
+def use(session: Session, args) -> Result:
+    """Use per access and model; a run that reported no usage counts as unknown, never as zero (CR-009)."""
+    rows = use_module.use_by_access(session.read())
+    text = use_module.use_table(rows)
+    if session.out.fancy and rows:
+        lines = text.splitlines()
+        session.out.table(use_module.COLUMNS, [line.split("  ") for line in _cells(lines[2:lines.index("")])])
+        for line in lines[lines.index("") + 1:]:
+            session.out.show(line)
+    else:
+        for line in text.splitlines():
+            session.out.show(line)
+    data = [{"access": r.credential, "model": r.model, "runs": r.runs, "unknown_runs": r.unknown_runs, "tokens": dict(r.tokens),
+             "lower_bound": sorted(r.lower_bound), "estimated_cost_usd": r.estimated_cost_usd,
+             "cost_unknown_runs": r.cost_unknown_runs} for r in rows]
+    return Result("done", {"rows": data}, session.next_from_inbox())
+
+
+def _cells(lines: list[str]) -> list[str]:
+    """The lines of an aligned text table with exactly two spaces between their cells."""
+    return [re.sub(r" {2,}", "  ", line.strip()) for line in lines]
+
+
+def shipped(session: Session, args) -> Result:
+    """The check after shipped files were replaced by hand (ADR-0008, point 5). Reads only."""
+    factory_repo = args.factory_repo or str(guard.FACTORY)
+    results = shipped_checks(session.project, session.github, args.before, factory_repo, args.factory)
+    session.out.show(f"head before: {args.before}")
+    session.out.show(f"commit of the factory: {args.factory}")
+    lines = shipped_lines(results)
+    for line in lines:
+        session.out.show(line)
+    data = {"before": args.before, "factory": args.factory,
+            "checks": [{"name": name, "ok": bool(holds), "detail": detail} for name, holds, detail in results]}
+    if all(holds for _, holds, _ in results):
+        return Result("done", data, session.next_from_inbox())
+    failed = next(name for name, holds, _ in results if not holds)
+    return Result("refused", data, action(f"repair: {failed}; then run this command again"),
+                  {"code": "shipped_check_failed", "text": lines[-1]})
+
+
+# ------------------------------------------------------------ the human key
+
+def approve_task(session: Session, args) -> Result:
+    """Approves the states of a task (FR-030)."""
+    key = _with_key(session, "human")
+    task = _task(args.task)
+    done = approve_states(session.project, key, task, args.note, show=session.out.note)
+    data = {key_: done[key_] for key_ in ("task", "approval", "written", "covers")}
+    go_on = command(session.command(f"run {task}"))
+    if not done["written"]:
+        session.out.show(f"approval {done['approval']} of the current states of {task} exists already; nothing was written")
+        return Result("nothing_to_do", data, go_on)
+    session.out.show(f"approval {done['approval']} written in commit {done['commit']}; the records branch is pushed", "green")
+    return Result("done", data, go_on)
+
+
+def approve_change_command(session: Session, args) -> Result:
+    """Approves the change of a run with its evidence (FR-033)."""
+    key = _with_key(session, "human")
+    run = _run_of(session, args.run)
+    view = session.view(run)
+    passed = view.passed
+    existing = [a for a in view.approvals if passed and a.data["covers"][0].get("evidence") == passed[-1].id]
+    if view.head and passed and not existing and not view.rejections:
+        principal = _human(session.records, key)
+        session.out.note(f"signs: approval of the change of {run} ({view.task}), as {principal}")
+        session.out.note(f"approves: change {view.task} commit {view.head} evidence {passed[-1].id}")
+        session.out.note(f"read the change first: gh pr diff --repo {session.name} <number of its pull request>")
+    try:
+        step = approve_change(session.project, session.github, key, run, args.note)
+    except ChangeRefused as exc:
+        if existing:                                       # approved before, and its pull request is no longer open
+            session.out.show(f"approval {existing[-1].id} exists already; {exc}")
+            return Result("nothing_to_do", _change_data(view, existing[-1].id, False, None), _next_of_phase(session, view, session.phase(view)))
+        raise Refused("change_refused", str(exc), session.next_from_inbox()) from None
+    view = session.view(run)
+    approval = step.written[0] if step.written else view.approvals[-1].id
+    session.out.show(step.action, "green" if step.written else None)
+    data = _change_data(view, approval, bool(step.written), step.pull_request)
+    go_on = command(session.command(f"merge {run}"))
+    session.out.show("approval-gate runs again on the pull request; the merge needs it green")
+    return Result("done" if step.written else "nothing_to_do", data, go_on)
+
+
+def _change_data(view: views.RunView, record: str | None, written: bool, pull_request: int | None) -> dict[str, Any]:
+    return {"run": view.run, "task": view.task, "commit": view.head, "record": record, "written": written,
+            "evidence": view.passed[-1].id if view.passed else None, "pull_request": pull_request}
+
+
+def reject(session: Session, args) -> Result:
+    """Rejects the change of a run (FR-034)."""
+    key = _with_key(session, "human")
+    run = _run_of(session, args.run)
+    view = session.view(run)
+    if view.rejections:
+        session.out.show(f"rejection {view.rejections[-1].id} of the commit {view.head} exists already; nothing was written")
+        return Result("nothing_to_do", _change_data(view, view.rejections[-1].id, False, None), session.next_from_inbox())
+    if view.head:
+        principal = _human(session.records, key)
+        session.out.note(f"signs: rejection of the change of {run} ({view.task}), as {principal}")
+        session.out.note(f"rejects: change {view.task} commit {view.head}"
+                         + (f" evidence {view.passed[-1].id}" if view.passed else ""))
+        session.out.note(f"reason: {args.reason.strip()}")
+    try:
+        step = reject_change(session.project, session.github, key, run, args.reason)
+    except ChangeRefused as exc:
+        raise Refused("change_refused", str(exc), session.next_from_inbox()) from None
+    session.out.show(step.action, "green")
+    return Result("done", _change_data(view, step.written[0], True, step.pull_request), session.next_from_inbox())
+
+
+def decide(session: Session, args) -> Result:
+    """Decides a blocker (FR-066)."""
+    key = _with_key(session, "human")
+    blocker = resolve(args.blocker, "BLK", [r.id for r in session.read() if r.kind == "blocker"])
+    done = decide_blocker(session.project, key, blocker, args.decision, args.note, show=session.out.note)
+    data = {name: done[name] for name in ("blocker", "decision", "record", "written", "task", "run")}
+    go_on = command(session.command(f"run {done['task']}" if args.decision == "retry" else f"approve task {done['task']}"))
+    if not done["written"]:
+        session.out.show(f"the decision {done['record']} ({args.decision}) on {blocker} exists already; nothing was written")
+        return Result("nothing_to_do", data, go_on)
+    session.out.show(f"decision {done['record']} written in commit {done['commit']}; the records branch is pushed", "green")
+    return Result("done", data, go_on)
+
+
+# -------------------------------------------------------- the recording key
+
+class Follower:
+    """Tells the owner where a run is while the core is asked again and again (section 5, "Waiting")."""
+
+    def __init__(self, session: Session, line) -> None:
+        self.session, self.line, self.steps = session, line, []
+
+    def __call__(self, step) -> None:
+        written = list(getattr(step, "written", ()))
+        if not self.steps or self.steps[-1]["action"] != step.action or written:
+            self.steps.append({"action": step.action, "written": written})
+        action_ = step.action
+        if action_.startswith("waiting"):
+            self.line.to("verifying", action_.removeprefix("waiting: "))
+        elif action_.startswith(RUNNING):
+            self.line.to("running", "" if action_.endswith("running") else action_)
+        elif action_.startswith(STILL_OPEN):
+            self.line.to("pending", "" if action_.endswith("pending") else action_)
+        elif getattr(step, "branch", None):
+            self.line.to("collecting", action_)
+        else:
+            self.line.line(f"{step.run_id}  {action_}")
+
+
+def _follow(session: Session, key, run: str, *, agent: bool, wait: float) -> Result:
+    """Continue a run in whatever phase it is, to its evidence or blocker (section 4.1)."""
+    session.run = run
+    view = session.view(run)
+    phase = session.phase(view)
+    order = view.order.data
+    if phase not in (views.AGENT, views.VERIFICATION) or (phase == views.AGENT and not agent):
+        return _followed(session, view, phase, [], moved=False, agent=agent)
+    started = datetime.strptime(order["created"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    with session.out.waiting(run, order["limits"]["time_minutes"], started) as line:
+        follower = Follower(session, line)
+        try:
+            if phase == views.AGENT:
+                controller = session.controller(order["adapter"], key)
+                follow_agent(controller, run, wait, follower)
+                view = session.view(run)
+            if view.record is not None and any(r.id == run for r in awaiting_verification(session.read())):
+                verification = Verification(session.project, session.records, session.github, key, session.clock)
+                follow_verification(verification, run, wait, follower)
+        finally:
+            line.stop()
+    session.records.push_records(REMOTE, signing_key=key)
+    view = session.view(run)
+    return _followed(session, view, session.phase(view), follower.steps, moved=True, agent=agent)
+
+
+def _followed(session: Session, view: views.RunView, phase: str, steps: list, *, moved: bool, agent: bool) -> Result:
+    """The answer of `run`, `resume` and `verify` for a run in this phase."""
+    out, run = session.out, view.run
+    blocker = view.open_blockers[0].id if view.open_blockers else None
+    data = {"task": view.task, "run": run, "work_order": view.order.id, "phase": phase, "steps": steps,
+            "evidence": view.passed[-1].id if view.passed else None, "blocker": blocker}
+    go_on = _next_of_phase(session, view, phase)
+    if phase == views.AGENT and not agent:
+        raise Refused("no_run_record", f"the run {run} has no run record yet; there is nothing to verify", go_on, data)
+    if not moved:
+        out.show(f"the run {run} of {view.task} is {views.PHASE_TEXT[phase]}; there is nothing to follow, nothing was done")
+        return Result("nothing_to_do", data, go_on)
+    if phase == views.DECISION:
+        code, text = _blocker_text(session, blocker)
+        out.show(f"blocker {blocker} written: {code}", "red")
+        out.show(text)
+        return Result("refused", data, go_on, {"code": code, "text": text})
+    if phase == views.REVIEW:
+        out.show(f"evidence {data['evidence']} written: passed; the change {view.head} of {view.task} waits for your approval", "green")
+    else:
+        out.show(f"the run {run} of {view.task} is {views.PHASE_TEXT[phase]}")
+    return Result("done", data, go_on)
+
+
+def _earlier_attempt(session: Session, found: list, task: str, permission) -> views.RunView | None:
+    """The run of the task a new start would only repeat, or None if a start is a new attempt (principle 2).
+
+    A start is a new attempt if the task has no work order, if the approval
+    of its current states is another one than the one its latest work order
+    starts from, or if the owner decided `retry` on a blocker of that run or
+    rejected its change.
+    """
+    earlier = [view for view in views.run_views(found) if view.task == task]
+    if not earlier or not isinstance(permission, Permitted):
+        return None
+    latest = earlier[-1]
+    if latest.order.data["starts_from"]["approval"] != permission.approval_id:
+        return None
+    if latest.rejections or any(d is not None and d.data["decision"] == "retry" for _, d in latest.blockers):
+        return None
+    return latest
+
+
+def run(session: Session, args) -> Result:
+    """Writes the work order, starts the agent and follows the run to its evidence or blocker (FR-060)."""
+    key = _with_key(session, "recording")
+    task = _task(args.task)
+    head = session.head
+    found = session.read()
+    session.known_runs = {r.data["run"] for r in found if r.kind == "workorder"}
+    permission = start_permission(found, session.project, head, task)
+    earlier = _earlier_attempt(session, found, task, permission)
+    if earlier is not None:
+        phase = session.phase(earlier)
+        session.out.show(f"the run {earlier.run} of {task} exists already ({views.PHASE_TEXT[phase]}); nothing was started. "
+                         "A new start needs a decision retry, a rejection of its change, or a new approval of the states.")
+        data = {"task": task, "run": earlier.run, "work_order": earlier.order.id, "phase": phase, "steps": [],
+                "evidence": earlier.passed[-1].id if earlier.passed else None,
+                "blocker": earlier.open_blockers[0].id if earlier.open_blockers else None}
+        go_on = _next_of_phase(session, earlier, phase)
+        if phase == views.ENDED or phase == views.CLOSED:      # decided `abandon`: only a new approval starts it again
+            go_on = command(session.command(f"approve task {task}"))
+        return Result("nothing_to_do", data, go_on)
+
+    frame = yaml.safe_load(subprocess.run(["git", "-C", str(session.project), "show", f"{head}:.factory/frame.yaml"],
+                                          stdin=subprocess.DEVNULL, capture_output=True).stdout.decode("utf-8", errors="replace"))
+    adapter_name = frame.get("agent") if isinstance(frame, dict) else None
+    if not isinstance(adapter_name, str):
+        raise Refused("frame_unreadable", "the frame of the project names no adapter (.factory/frame.yaml, agent)")
+    session.task = task
+    started = session.controller(adapter_name, key, check_project=True).start_task(task, head)
+    if isinstance(started, Waiting):
+        raise Refused("not_approved", f"the task {task} waits for an approval of its states: " + "; ".join(started.reasons),
+                      command(session.command(f"approve task {task}")))
+    if isinstance(started, StartRefused):
+        if started.blocker_id:
+            go_on = _decide_command(session, started.blocker_id)
+        elif any("bring them together" in reason for reason in started.reasons):
+            go_on = command(session.git_command("pull --ff-only origin main"))
+        else:
+            go_on = session.next_from_inbox()
+        raise Refused("start_refused", f"the start of {task} was refused: " + "; ".join(started.reasons), go_on,
+                      {"task": task, "run": started.run_id, "work_order": started.work_order_id, "phase": views.DECISION
+                       if started.blocker_id else None, "steps": [], "evidence": None, "blocker": started.blocker_id})
+    assert isinstance(started, StartedRun)
+    session.run = started.run_id
+    session.out.note(f"work order {started.work_order_id} written; run {started.run_id} of {task} dispatched once")
+    if started.unresolved:
+        session.out.note(f"the answer to the start is not known yet (blocker {started.unresolved})", "yellow")
+    if args.no_wait:
+        view = session.view(started.run_id)
+        return Result("done", {"task": task, "run": view.run, "work_order": view.order.id, "phase": session.phase(view),
+                               "steps": [], "evidence": None, "blocker": started.unresolved},
+                      command(session.command(f"resume {view.run}")))
+    return _follow(session, key, started.run_id, agent=True, wait=args.poll)
+
+
+def resume(session: Session, args) -> Result:
+    """Follows a run that was started and not followed to its end, to its evidence or blocker."""
+    key = _with_key(session, "recording")
+    return _follow(session, key, _run_of(session, args.run), agent=True, wait=args.poll)
+
+
+def verify(session: Session, args) -> Result:
+    """Follows the verification of a completed run to its evidence: `resume`, limited to the verification phase."""
+    key = _with_key(session, "recording")
+    return _follow(session, key, _run_of(session, args.run), agent=False, wait=args.poll)
+
+
+def merge(session: Session, args) -> Result:
+    """Merges an approved change (FR-032), or with `owner` a change of the owner (ADR-0009)."""
+    if args.target[0] == "owner":
+        if len(args.target) != 2:
+            raise Usage("argument_missing", "merge owner needs the owner branch: factory merge owner owner/<topic>")
+        return _merge_owner(session, args.target[1])
+    if len(args.target) != 1:
+        raise Usage("argument_unexpected", "merge takes one run (factory merge RUN-…), or: factory merge owner owner/<topic>")
+    key = _with_key(session, "recording")
+    run = _run_of(session, args.target[0])
+    view = session.view(run)
+    pull = command(session.git_command("pull --ff-only origin main"))
+
+    def merged_before() -> Result | None:
+        commit = views.merge_commit(session.project, view)
+        if commit is None:
+            return None
+        session.out.show(f"the change {view.head} of {run} is merged already, in {commit}; nothing was merged")
+        return Result("nothing_to_do", {"run": run, "task": view.task, "merged": True, "action": "merged already", "reasons": [],
+                                        "written": [], "pull_request": None, "merge_commit": commit},
+                      pull if not _is_local(session, commit) else session.next_from_inbox())
+
+    if (before := merged_before()) is not None:
+        return before
+    try:
+        step = merge_change(session.project, session.github, key, run)
+    except ChangeRefused as exc:
+        subprocess.run(["git", "-C", str(session.project), "fetch", "--quiet", "--no-tags", REMOTE, "main"],
+                       stdin=subprocess.DEVNULL, capture_output=True)
+        if (before := merged_before()) is not None:
+            return before
+        raise Refused("change_refused", str(exc), session.next_from_inbox()) from None
+    data = {"run": run, "task": view.task, "merged": step.merged, "action": step.action, "reasons": list(step.reasons),
+            "written": list(step.written), "pull_request": step.pull_request, "merge_commit": None}
+    session.out.show(step.action, "green" if step.merged and not step.reasons else "red")
+    for reason in step.reasons:
+        session.out.show(f"  - {reason}")
+    if step.merged and not step.reasons:
+        return Result("done", data, pull)
+    if step.written:
+        code = step.action.removeprefix("blocker written: ")
+        return Result("refused", data, _decide_command(session, step.written[0]), {"code": code, "text": "; ".join(step.reasons)})
+    return Result("refused", data, _after_refused_merge(session, step, f"merge {run}"),
+                  {"code": "merged_tree_differs" if step.merged else "merge_refused",
+                   "text": f"{step.action}: " + "; ".join(step.reasons)})
+
+
+def _is_local(session: Session, commit: str) -> bool:
+    return subprocess.run(["git", "-C", str(session.project), "merge-base", "--is-ancestor", commit, "refs/heads/main"],
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+
+
+def _after_refused_merge(session: Session, step, again: str) -> dict[str, str] | None:
+    """What lifts the refusal of a merge."""
+    text = " ".join(step.reasons)
+    if "bring them together" in text:
+        return command(session.git_command("pull --ff-only origin main"))
+    if "is still running" in text or "has not run" in text:
+        return action(f"wait until verify-trusted and approval-gate are green on the pull request, then: {session.command(again)}")
+    blocker = re.search(r"the blocker (BLK-\S+) says", step.action)
+    if blocker:
+        return _decide_command(session, blocker.group(1))
+    return command(session.command("status"))
+
+
+def _merge_owner(session: Session, branch: str) -> Result:
+    guard.require()                                        # it takes no key, but it merges
+    try:
+        step = merge_owner_change(session.project, session.github, branch)
+    except ChangeRefused as exc:
+        raise Refused("change_refused", f"nothing merged: {exc}", session.next_from_inbox()) from None
+    data = {"branch": branch, "merged": step.merged, "action": step.action, "reasons": list(step.reasons),
+            "pull_request": step.pull_request}
+    session.out.show(step.action, "green" if step.merged and not step.reasons else "red")
+    for reason in step.reasons:
+        session.out.show(f"  - {reason}")
+    if step.merged and not step.reasons:
+        return Result("done", data, command(session.git_command("pull --ff-only origin main")))
+    return Result("refused", data, _after_refused_merge(session, step, f"merge owner {branch}"),
+                  {"code": "merge_refused", "text": f"{step.action}: " + "; ".join(step.reasons)})
+
+
+def interrupted(session: Session) -> Result:
+    """What exists after Ctrl+C, and the command that continues (section 5, "Interrupted")."""
+    run = session.run
+    try:
+        found = session.read()
+        if run is None and session.task is not None:       # interrupted during the start: is its work order written?
+            new = [r.data["run"] for r in found if r.kind == "workorder" and r.data["task"] == session.task
+                   and r.data["run"] not in session.known_runs]
+            run = new[-1] if new else None
+        if run is not None:
+            view = next(view for view in views.run_views(found) if view.run == run)
+            has = "its run record" if view.record is not None else "its work order and no run record yet"
+            text = f"interrupted. The run {run} of {view.task} has {has}; no record is half written."
+            return Result("interrupted", {"run": run, "task": view.task}, command(session.command(f"resume {run}")),
+                          {"code": "interrupted", "text": text})
+    except Exception:                                      # what exists could not be read: say only what is known
+        pass
+    text = "interrupted. No record is half written."
+    if session.task is not None:
+        return Result("interrupted", {"run": None, "task": session.task}, command(session.command(f"run {session.task}")),
+                      {"code": "interrupted", "text": text + f" No work order of {session.task} was written."})
+    return Result("interrupted", {}, command(session.command("inbox")), {"code": "interrupted", "text": text})

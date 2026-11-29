@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/resume.schema.json",
+  "title": "data of `factory resume --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "pattern": "^TASK-\\d{4}$"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "work_order": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "enum": [
+                "agent",
+                "verification",
+                "ready_for_review",
+                "needs_decision",
+                "ready_to_merge",
+                "merged",
+                "rejected",
+                "ended",
+                "closed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "written": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "action",
+              "written"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocker": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "task",
+        "run",
+        "work_order",
+        "phase",
+        "steps",
+        "evidence",
+        "blocker"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    },
+    {
+      "type": "object",
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task": {
+          "type": "string",
+          "pattern": "^TASK-\\d{4}$"
+        }
+      },
+      "required": [
+        "run",
+        "task"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

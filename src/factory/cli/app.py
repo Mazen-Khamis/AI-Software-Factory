@@ -1,0 +1,252 @@
+"""The console script `factory`: arguments, exit codes and the JSON form (command-line.md, sections 4 and 5).
+
+Every subcommand ends the same way: one of the exit codes of section 5, one
+line "Next:", and with --json exactly one JSON object on standard output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from factory.cli import commands, config
+from factory.cli.errors import EXIT_CODES, CommandError, Environment, PlatformProblem, Refused, Usage, action, command
+from factory.cli.output import Output, scrubbed
+
+SCHEMA = "factory/cli/1"
+
+DESCRIPTION = """The command line of the AI Software Factory.
+
+  factory doctor                          check the environment and the project
+  factory inbox                           everything that waits for you
+  factory status [--all]                  the table of runs
+  factory chain REQ-…                     the chain of a requirement, as a tree
+  factory approve task TASK-…             approve the states of a task          (human key)
+  factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
+  factory resume RUN-…                    follow a run again                    (recording key)
+  factory verify RUN-…                    follow the verification of a run      (recording key)
+  factory approve change RUN-…            approve the change of a run           (human key)
+  factory reject RUN-… --reason "…"       reject the change of a run            (human key)
+  factory decide BLK-… retry --note "…"   decide a blocker                      (human key)
+  factory merge RUN-…                     merge an approved change              (recording key)
+  factory merge owner owner/…             merge a change of the owner
+  factory shipped --before … --factory …  the check after replacing shipped files
+  factory use                             use per access and model
+
+The project is the current folder unless --project names another. A run or a
+blocker may be named by the last six characters of its identifier. A key is
+only ever a path: --human-key and --recording-key, or the variables
+FACTORY_HUMAN_KEY and FACTORY_RECORDING_KEY, or the file .factory/config.toml
+in your home folder. Exit codes: 0 done, 1 refused or blocked, 2 wrong use,
+3 environment, 4 platform, 130 interrupted.
+"""
+
+
+# What lifts a stop for which the subcommand itself named nothing.
+NEXT_AFTER = {
+    "usage": lambda label: command(f"factory {label} --help" if label else "factory --help"),
+    "environment": lambda label: command("factory doctor"),
+    "platform": lambda label: action("try the same command again; it repeats nothing that was done"),
+}
+
+
+class Parser(argparse.ArgumentParser):
+    """A parser that reports wrong use as every other error is reported, instead of ending the process."""
+
+    def error(self, message: str):
+        raise Usage("wrong_use", f"{message}\n{self.format_usage().strip()}", command(f"{self.prog} --help"))
+
+
+def _commit(text: str) -> str:
+    import re
+    if not re.fullmatch(r"[0-9a-f]{40}", text):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a full commit identifier (40 hexadecimal digits)")
+    return text
+
+
+def _seconds(text: str) -> float:
+    try:
+        number = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds") from None
+    if number < 0:
+        raise argparse.ArgumentTypeError("the pause cannot be negative")
+    return number
+
+
+def build_parser() -> Parser:
+    shared = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
+    group = shared.add_argument_group("options of every subcommand")
+    group.add_argument("--project", metavar="FOLDER", help="the local clone of the project (default: FACTORY_PROJECT, or the current folder)")
+    group.add_argument("--repo", metavar="OWNER/NAME", help="the repository on GitHub (default: read from the remote origin of the project)")
+    group.add_argument("--human-key", metavar="PATH", dest="human_key", help="path of your human key (default: FACTORY_HUMAN_KEY)")
+    group.add_argument("--recording-key", metavar="PATH", dest="recording_key",
+                       help="path of the recording key of the factory (default: FACTORY_RECORDING_KEY)")
+    group.add_argument("--gh", metavar="PATH", help="the command line of GitHub (default: FACTORY_GH, or gh on the PATH)")
+    group.add_argument("--json", action="store_true", dest="json", help="one JSON object on standard output; progress on standard error")
+    group.add_argument("--plain", action="store_true", help="no colour, no frames, no spinner")
+
+    parser = Parser(prog="factory", description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter,
+                    parents=[shared])
+    subs = parser.add_subparsers(dest="command", metavar="SUBCOMMAND", required=True)
+
+    def add(name: str, function, text: str, into=subs, label: str | None = None) -> Parser:
+        made = into.add_parser(name, parents=[shared], help=text, description=text,
+                               formatter_class=argparse.RawDescriptionHelpFormatter)
+        made.set_defaults(function=function, label=label or name)
+        return made
+
+    poll = dict(type=_seconds, default=30, metavar="SECONDS", help="pause between two looks at the run (default: 30)")
+
+    add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
+    add("inbox", commands.inbox, "Everything that waits for you, each with its reason and the command that resolves it. "
+                                 "Reads the local clone only; fetch first.")
+    made = add("status", commands.status, "The table of runs: what the records and GitHub say about each. Reads only.")
+    made.add_argument("--all", action="store_true", default=False, help="every run, not only the latest")
+    made = add("chain", commands.chain, "The chain of a requirement as a tree: requirement, tasks, approved states, work orders "
+                                        "and runs, evidence, approval of the change, merge commit. Reads the local clone only.")
+    made.add_argument("requirement", metavar="REQ-…", help="identifier of the requirement")
+
+    approve = subs.add_parser("approve", help="approve the states of a task, or the change of a run (human key)",
+                              description="Approve with the human key. What is signed is shown before the passphrase is asked.")
+    kinds = approve.add_subparsers(dest="what", metavar="task|change", required=True)
+    made = add("task", commands.approve_task, "Approve the current states of a task: frame, requirement, task and tests "
+                                              "as they are on main. Human key.", into=kinds, label="approve task")
+    made.add_argument("task", metavar="TASK-…", help="the task whose states are approved")
+    made.add_argument("--note", default=None, help="a note for the approval record")
+    made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
+                                                          "its latest passed evidence. Human key.", into=kinds, label="approve change")
+    made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
+    made.add_argument("--note", default=None, help="a note for the approval record")
+
+    made = add("run", commands.run, "Write the work order of a task, start its agent once and follow the run to its evidence or "
+                                    "blocker. Recording key.")
+    made.add_argument("task", metavar="TASK-…", help="the task to run")
+    made.add_argument("--no-wait", action="store_true", default=False, dest="no_wait",
+                      help="return after the dispatch, with the command that follows the run")
+    made.add_argument("--poll", **poll)
+    for name, function, text in (
+            ("resume", commands.resume, "Follow a run that was started and not followed to its end, in whatever phase it is, "
+                                        "to its evidence or blocker. Dispatches nothing. Recording key."),
+            ("verify", commands.verify, "Follow the verification of a completed run to its evidence: resume, limited to the "
+                                        "verification phase. Recording key.")):
+        made = add(name, function, text)
+        made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
+        made.add_argument("--poll", **poll)
+
+    made = add("reject", commands.reject, "Reject the change of a run, with your reason, and close its pull request. "
+                                          "A rejection is not taken back. Human key.")
+    made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
+    made.add_argument("--reason", required=True, help="why you reject the change")
+    made = add("decide", commands.decide, "Decide a blocker: retry allows a new start of the task, abandon allows one only "
+                                          "after a new approval of its states. Human key.")
+    made.add_argument("blocker", metavar="BLK-…", help="the blocker, or the last six characters of its identifier")
+    made.add_argument("decision", choices=commands.DECISIONS, help="the decision")
+    made.add_argument("--note", required=True, help="why you decide so; it is the reason of the decision record")
+    made = add("merge", commands.merge, "Merge the approved change of a run, only if every condition of the factory holds "
+                                        "(recording key). With `owner`: merge the pull request of an owner branch (ADR-0009).")
+    made.add_argument("target", nargs="+", metavar="RUN-… | owner owner/TOPIC", help="the run, or the word owner and the owner branch")
+    made = add("shipped", commands.shipped, "The check after shipped files were replaced by hand (ADR-0008, point 5). Reads only.")
+    made.add_argument("--before", required=True, type=_commit, metavar="COMMIT",
+                      help="the head of the default branch of the project before the exception")
+    made.add_argument("--factory", required=True, type=_commit, metavar="COMMIT",
+                      help="the merged commit of the factory repository the files were taken from")
+    made.add_argument("--factory-repo", default=None, dest="factory_repo", metavar="FOLDER",
+                      help="the local clone of the factory repository (default: the one this command is installed from)")
+    add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
+                             "reported usage counted as unknown. Reads the local clone only.")
+    return parser
+
+
+def _translate(exc: Exception) -> CommandError:
+    """An error of the core as an error of the command line, with the exit code of its kind."""
+    from factory.adapters import UnknownAdapter
+    from factory.merge import ChangeRefused
+    from factory.merge_rule import GitHubError
+    from factory.records import RecordError
+    from factory.records_branch import PushFailed, RecordsInvalid, WriteRefused
+    from factory.status import ArtifactError, ProjectRefused
+
+    text = str(exc)
+    if isinstance(exc, CommandError):
+        return exc
+    if isinstance(exc, (GitHubError, ConnectionError)):
+        if "could not be run: FileNotFoundError" in text or "could not be run: PermissionError" in text:
+            return Environment("tool_missing", f"the command line of GitHub cannot be run: {text}",
+                               action("install gh 2.102.0 or later, or name it with --gh or FACTORY_GH"))
+        return PlatformProblem("github_error", f"GitHub did not answer as expected: {text}",
+                               action("try the same command again; it repeats nothing that was done"))
+    if isinstance(exc, PushFailed):
+        return PlatformProblem("push_failed", f"the records branch could not be pushed: {text}",
+                               action("try the same command again; what is written locally is pushed then"))
+    if isinstance(exc, RecordsInvalid):
+        return Refused("records_invalid", f"the records branch is not valid: {text}")
+    if isinstance(exc, WriteRefused):
+        return Refused("write_refused", f"the record was not written: {text}")
+    if isinstance(exc, RecordError):
+        return Refused("record_invalid", f"a record does not conform to its format: {text}")
+    if isinstance(exc, ArtifactError):
+        return Refused("artifact_invalid", f"an artifact of the project is missing or does not conform: {text}")
+    if isinstance(exc, ProjectRefused):
+        return Refused("project_refused", text)
+    if isinstance(exc, ChangeRefused):
+        return Refused("change_refused", text)
+    if isinstance(exc, UnknownAdapter):
+        return Refused("adapter_unknown", text)
+    if isinstance(exc, FileNotFoundError):
+        return Environment("tool_missing", f"a tool the factory needs cannot be run: {exc.filename or text}",
+                           command("factory doctor"))
+    return Environment("unexpected_error", f"the command ended with an error it does not know: {type(exc).__name__}: {text}",
+                       command("factory doctor"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one subcommand. Returns the exit code of section 5."""
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
+    label, session = "", None
+    try:
+        try:
+            args = build_parser().parse_args(arguments)
+            label = args.label
+            session = commands.Session(config.load(args), out)
+            result = args.function(session, args)
+        except KeyboardInterrupt:
+            result = commands.interrupted(session) if session is not None else commands.Result(
+                "interrupted", {}, command("factory inbox"), {"code": "interrupted", "text": "interrupted. No record is half written."})
+        except SystemExit:                                 # --help: argparse has written the text
+            raise
+        except Exception as exc:
+            error = _translate(exc)
+            result = commands.Result(error.outcome, error.data or {}, error.next, {"code": error.code, "text": error.text})
+            if result.next is None and session is not None and error.outcome == "refused":
+                try:
+                    result.next = session.next_from_inbox()
+                except Exception:
+                    result.next = None
+    except KeyboardInterrupt:                              # a second Ctrl+C while the first is answered
+        result = commands.Result("interrupted", {}, command("factory inbox"), {"code": "interrupted", "text": "interrupted."})
+
+    if result.next is None and result.outcome in NEXT_AFTER:
+        result.next = NEXT_AFTER[result.outcome](label)
+    if result.error and result.outcome not in ("done", "nothing_to_do"):
+        # Wrong use, the environment and the platform are reported on standard error. A refusal of the
+        # factory and what exists after an interruption are the answer of the command.
+        apart = result.outcome in ("usage", "environment", "platform")
+        text = result.error["text"]
+        if result.outcome == "refused":
+            text = f"REFUSED ({result.error['code']}): {text}"
+        elif apart:
+            text = f"{result.outcome}: {text}"
+        if not (result.outcome == "refused" and result.data.get("steps")):     # a run that reached its blocker has said so
+            out.error(text, own_channel=apart)
+    out.next(result.next)
+    if out.json_mode:
+        print(json.dumps(scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": result.data,
+                                   "next": result.next, "error": result.error})), file=out.stdout, flush=True)
+    return EXIT_CODES[result.outcome]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

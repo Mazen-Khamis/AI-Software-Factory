@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/reject.schema.json",
+  "title": "data of `factory reject --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "task": {
+          "type": "string",
+          "pattern": "^TASK-\\d{4}$"
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "run",
+        "task",
+        "commit",
+        "record",
+        "written",
+        "evidence",
+        "pull_request"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/status.schema.json",
+  "title": "data of `factory status --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "task": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$"
+              },
+              "run": {
+                "type": "string",
+                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "pr": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "approval": {
+                "type": "string"
+              },
+              "rejection": {
+                "type": "string"
+              },
+              "blocker": {
+                "type": "string"
+              },
+              "verify-trusted": {
+                "type": "string"
+              },
+              "approval-gate": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "task",
+              "run",
+              "outcome",
+              "pr",
+              "state",
+              "head",
+              "evidence",
+              "approval",
+              "rejection",
+              "blocker",
+              "verify-trusted",
+              "approval-gate"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "runs",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}
