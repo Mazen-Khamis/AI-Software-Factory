@@ -13,7 +13,7 @@ Requirements: IR-020 (everything through the command line), FR-060 (one command 
 ## 2. Principles
 
 1. **The core decides, the command line shows.** No subcommand checks less than the core; none writes a record the core would not write.
-2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the owner authorised (a decision `retry`, a new approval) and gets a new identity. A rejection of the change of a run is such a transition as well: after it, `run` starts a new attempt of the task (added on 29 Nov 2026, not reviewed). Reading commands show the state as it is now, which may have changed.
+2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the owner authorised (a decision `retry`, a new approval) and gets a new identity. A rejection of the change of a run is such a transition as well: after it, `run` starts a new attempt of the task (added on 29 Nov 2026, not reviewed). Reading commands show the state as it is now, which may have changed. A command that wrote nothing does not touch GitHub: `approve task`, `approve change`, `reject` and `decide` push the records branch only when the local branch is ahead of `origin`, so a repeat pushes only a record that an earlier call wrote and could not push (added on 29 Nov 2026, not reviewed).
 3. **A refused or blocked command says why, and what to do next**, as the exact command to type.
 4. **Nothing secret is ever printed**: no token, no key, no passphrase, no text of the model.
 5. **The human key is used only by the subcommands that need it**, each shows what it signs before it asks for the passphrase, and none of them runs unless the package `factory` is loaded from a checkout of the factory that is a clean `main` (the guard of `tools/owner/common.py`, reused, not rewritten). The project repository is checked by the core as before (local `main` equals the remote, github-and-ci.md 8.5).
@@ -24,11 +24,12 @@ Requirements: IR-020 (everything through the command line), FR-060 (one command 
 - `factory` is a console script of the package (`[project.scripts]` in `pyproject.toml`), installed with the factory into the owner's environment.
 - New dependency: `rich`, pinned to one exact version in `pyproject.toml`. Nothing else.
 - Configuration, none of it secret, from (first found wins): command options; environment variables `FACTORY_PROJECT`, `FACTORY_HUMAN_KEY`, `FACTORY_RECORDING_KEY`, `FACTORY_GH`; the file `%USERPROFILE%\.factory\config.toml` (paths only). The repository on GitHub is read from the remote `origin` of the project.
+- Which project is used, first found wins: `--project`; `FACTORY_PROJECT`; the working directory, if it is a project of the factory, that is, a repository with a branch `factory-records`, local or on `origin`; the project of the file `config.toml`. The file therefore never moves a command that is typed inside one project to another one. If none of them names a project, it is the working directory, and the command says what it lacks (added on 29 Nov 2026, not reviewed).
 - `factory-env.bat` stays for the integration tests; the command line does not need it.
 
 ## 4. Subcommands
 
-The project is the current folder unless `--project` names another. Identifiers may be shortened to their last six characters when exactly one record matches (`factory resume 003f81`).
+The project is the current folder unless `--project` names another; section 3 gives the whole order (added on 29 Nov 2026, not reviewed). Identifiers may be shortened to their last six characters when exactly one record matches (`factory resume 003f81`).
 
 | Subcommand | Key | What it does | Requirement |
 | --- | --- | --- | --- |
@@ -83,6 +84,8 @@ A rejected change ends the life of its run, and the task is free for a new attem
 **Next step.** Every command ends with one line "Next:": the command the owner most likely types next, or, where no command helps, the action in words (for example "set FACTORY_CREDENTIAL_ID of the project" or "renew the token of the project, model-provider.md section 3"), or "Nothing waits for you." Where the factory refuses, "Next:" names what lifts the refusal.
 
 **Before a signature.** Each subcommand with the human key prints what it signs (states with their hashes, or the change with its head commit and evidence), then asks for the passphrase through `ssh-keygen` as today. There is no option that signs without showing, and a subcommand with the human key refuses with exit 3 when standard input is not a terminal, also with `--json`.
+
+**The project.** Every output names the project in its first line, with where it came from: `project: <folder> (<--project | FACTORY_PROJECT | the working directory | the configuration file …>)`. With `--json` it is the field `project` of `data`, with `folder` and `source` (added on 29 Nov 2026, not reviewed).
 
 **Output.** In a terminal: tables with a frame, colour for outcomes (green completed and passed, yellow open and waiting, red failed and refused), short identifiers. When the output is not a terminal, or `NO_COLOR` is set, or with `--plain`: the same content without colour, frames or spinner. With `--json`: standard output holds exactly one JSON object; progress and hints go to standard error. The object always has this form, and `data` has one schema per subcommand under `schemas/cli/`:
 
