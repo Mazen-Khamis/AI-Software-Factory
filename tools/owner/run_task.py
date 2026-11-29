@@ -58,18 +58,27 @@ def run_one(repo_dir, name, key, task="TASK-0001", wait=30, out=print, adapter_n
     github = commands.github_of(name)
     controller = commands.controller_of(repo_dir, records, github, name, key, adapter_name)
 
+    def say(step):
+        """One step as a sentence per line, not as the object the core returned."""
+        out("\n".join(commands.step_lines(step)))
+
     started = controller.start_task(task, main)
-    out(started)
     if not isinstance(started, StartedRun):
+        reasons = getattr(started, "reasons", ())
+        out("not started: " + ("; ".join(reasons) or "the core gave no reason"))
+        if getattr(started, "blocker_id", None):
+            out(f"records written: {started.blocker_id}")
         return None
+    out(f"started: run {started.run_id}, work order {started.work_order_id}"
+        + (f"; the answer to the start is not known yet (blocker {started.unresolved})" if started.unresolved else ""))
     # until the run has ended: package, task branch, run record
-    step = commands.follow_agent(controller, started.run_id, wait, out, sleep)
+    step = commands.follow_agent(controller, started.run_id, wait, say, sleep)
     records.push_records("origin", signing_key=key)
     if step.branch is None:                             # no task branch: the run did not complete, nothing to verify
         return step
 
     # opens the pull request, then waits for verify-trusted
-    step = commands.follow_verification(Verification(repo_dir, records, github, key), started.run_id, wait, out, sleep)
+    step = commands.follow_verification(Verification(repo_dir, records, github, key), started.run_id, wait, say, sleep)
     records.push_records("origin", signing_key=key)
     return step
 

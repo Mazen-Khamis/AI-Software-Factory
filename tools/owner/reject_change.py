@@ -30,7 +30,8 @@ def main(argv=None):
     common.require_released_checkout()
     from factory.cli import commands
 
-    print(commands.reject_change(args.repo_dir, commands.github_of(args.repo), args.key, args.run, args.reason))
+    step = commands.reject_change(args.repo_dir, commands.github_of(args.repo), args.key, args.run, args.reason)
+    print("\n".join(commands.step_lines(step)))
     return 0
 
 

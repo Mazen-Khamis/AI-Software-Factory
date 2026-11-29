@@ -30,9 +30,7 @@ def main(argv=None):
     from factory.cli import commands
 
     step = commands.merge_change(args.repo_dir, commands.github_of(args.repo), args.key, args.run)
-    print(step.action)
-    for reason in step.reasons:
-        print("  -", reason)
+    print("\n".join(commands.step_lines(step)))
     return 0 if step.merged and not step.reasons else 1
 
 

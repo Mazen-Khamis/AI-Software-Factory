@@ -145,14 +145,18 @@ class Output:
 
     # --------------------------------------------------------------- tables
 
-    def table(self, columns: Iterable[str], rows: Iterable[Iterable[str]], empty: str = "nothing") -> None:
-        """A table of the result: with a frame and coloured outcomes in a terminal, aligned text otherwise."""
+    def table(self, columns: Iterable[str], rows: Iterable[Iterable[str]], empty: str | None = "nothing") -> None:
+        """A table of the result: with a frame and coloured outcomes in a terminal, aligned text otherwise.
+
+        Without rows it is the one line `empty`, or nothing at all if that is None.
+        """
         if self.json_mode:
             return
         columns = list(columns)
         rows = [[scrub(str(cell)) for cell in row] for row in rows]
         if not rows:
-            self.note(empty)
+            if empty is not None:
+                self.note(empty)
             return
         if self.fancy:
             from rich import box

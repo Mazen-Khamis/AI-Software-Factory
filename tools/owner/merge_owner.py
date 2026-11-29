@@ -37,9 +37,7 @@ def main(argv=None):
     except ChangeRefused as exc:
         print(f"nothing merged: {exc}")
         return 1
-    print(step.action)
-    for reason in step.reasons:
-        print("  -", reason)
+    print("\n".join(commands.step_lines(step)))
     return 0 if step.merged and not step.reasons else 1
 
 
