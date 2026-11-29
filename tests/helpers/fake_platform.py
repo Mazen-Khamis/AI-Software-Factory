@@ -62,6 +62,7 @@ RUN_FORM = FORMS["GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1"]
 JOB_FORM = FORMS["GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1/jobs"]["jobs"][0]
 STEP_FORM = JOB_FORM["steps"][0]
 ARTIFACT_FORM = FORMS["GET repos/{owner}/{repo}/actions/runs/{run}/artifacts"]["artifacts"][0]
+RERUN_FORM = FORMS["after a re-run"]              # what GitHub answered for a run that was re-run
 ANNOTATION_FORM = FORMS["GET repos/{owner}/{repo}/check-runs/{job}/annotations"]["annotation_of_a_time_limit"]
 
 # scenario -> the result of the agent it ends with (a name in results.json), or None if it writes none
@@ -297,7 +298,11 @@ class FakePlatform(Platform):
             return sim
 
     def rerun(self, platform_run: int) -> None:
-        """Someone re-runs an ended platform run: a later attempt, refused in its first step, that uploads nothing."""
+        """Someone re-runs an ended platform run: a later attempt, refused in its first step, that uploads nothing.
+
+        As GitHub did on 28 Nov 2026 (tests/fixtures/github/agent-runs.json, "after a re-run"): the run, the
+        job and the steps of the first attempt stay as they were, and its artifacts are not handed out any more.
+        """
         with self._lock:
             sim = self._sim(platform_run)
             if self._state(sim)[0] != "completed":
@@ -361,8 +366,9 @@ class FakePlatform(Platform):
                       updated_at=_time(ended or self.clock.now()), run_started_at=_time(sim.created), run_attempt=1)
         if latest and sim.rerun_attempts:
             # the list of runs shows the latest attempt: refused in its first step
-            answer.update(run_attempt=1 + sim.rerun_attempts, status="completed", conclusion="failure",
-                          updated_at=_time(self.clock.now()),
+            later = RERUN_FORM["GET repos/{owner}/{repo}/actions/runs/{run}"]
+            answer.update(run_attempt=1 + sim.rerun_attempts, status=later["status"], conclusion=later["conclusion"],
+                          updated_at=_time(self.clock.now()), run_started_at=_time(self.clock.now()),
                           previous_attempt_url=f"https://api.github.com/repos/{REPO}/actions/runs/{sim.id}/attempts/{sim.rerun_attempts}")
         return answer
 
@@ -405,7 +411,7 @@ class FakePlatform(Platform):
                 return "queued", None
             if not by_itself:
                 return "completed", "cancelled" if name != "Complete job" else "success"
-            artifacts = self._artifacts(sim)
+            artifacts = self._uploaded(sim)
             if name == "Make the package":
                 return "completed", "skipped" if sim.scenario == "step_timeout" else "success"
             if name == "Upload the change package":
@@ -429,7 +435,16 @@ class FakePlatform(Platform):
         return [job]
 
     def _artifacts(self, sim: SimulatedRun) -> dict[str, dict[str, bytes]]:
-        """What the first attempt uploaded. Nothing before it ended; nothing if the job itself was ended."""
+        """What the first attempt uploaded, as far as GitHub hands it out now.
+
+        Nothing before it ended; nothing if the job itself was ended; nothing after a re-run.
+        """
+        if sim.rerun_attempts:
+            return {}                                     # the recorded list of artifacts after a re-run is empty
+        return self._uploaded(sim)
+
+    def _uploaded(self, sim: SimulatedRun) -> dict[str, dict[str, bytes]]:
+        """What the first attempt uploaded."""
         state, conclusion, _ = self._state(sim)
         if state != "completed" or sim.scenario in ("queued", "cancelled_waiting", "no_report"):
             return {}

@@ -12,7 +12,11 @@ job. Everything the adapter asks of GitHub goes through the interface
 
 How the platform is read (section 4.3):
 
-- only the first attempt of each platform run, so that a re-run changes nothing;
+- only the first attempt of each platform run, so that a re-run changes nothing
+  of the run, its job and its steps. The artifacts are the exception: after a
+  re-run GitHub no longer hands out those of the first attempt (finding of
+  28 Nov 2026). A run that needs them and cannot read them has no outcome
+  here: its status is `Unresolved`;
 - of the runs named `agent <run_id>`, the authoritative one: the run whose step
   "Claim the run" succeeded. While none has claimed, a run that has not ended
   is `Pending`; when all have ended without a claim, the start failed.
@@ -69,6 +73,9 @@ USAGE_SOURCE = "reported by Claude Code in the job"
 RECORDS_BRANCH = "factory-records"
 MAX_ARTIFACT_FILE = 2 * 1024 * 1024
 STALE_LOCK_SECONDS = 600
+# Finding of 28 Nov 2026: after a re-run of a platform run, GitHub lists no artifact of its first attempt
+# and answers 404 for each of them. Without them the outcome of the run cannot be told.
+RERUN_REPLACED = "a re-run replaced the artifacts of the first attempt"
 
 RUN_ID = re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}")
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@\[\]-]{0,99}")
@@ -98,13 +105,15 @@ class PlatformError(ConnectionError):
 class Platform(ABC):
     """What the adapter needs from GitHub. Implemented by `GhPlatform`, and by a fake in the unit tests.
 
-    Every reading call looks at the first attempt of a platform run. A call
-    that cannot be answered raises PlatformError.
+    Every reading call looks at the first attempt of a platform run, except
+    `runs`, whose entries are as GitHub lists them: of the latest attempt,
+    with its number in `run_attempt`. A call that cannot be answered raises
+    PlatformError.
     """
 
     @abstractmethod
     def runs(self, run_id: str) -> list[dict[str, Any]]:
-        """The platform runs of `factory-agent.yml` named `agent <run_id>`, each with its `id` and `created_at`."""
+        """The platform runs of `factory-agent.yml` named `agent <run_id>`, each with its `id`, `created_at` and `run_attempt`."""
 
     @abstractmethod
     def attempt(self, platform_run: int) -> dict[str, Any]:
@@ -190,7 +199,8 @@ class GhPlatform(Platform):
             raise PlatformError("the list of artifacts has another form than expected") from None
         if not named:
             return None
-        # The first attempt uploads; a re-run is refused in its first step and uploads nothing.
+        # The first attempt uploads; a re-run is refused in its first step and uploads nothing. After a
+        # re-run this list is empty (finding of 28 Nov 2026); the adapter then reports no outcome.
         first = min(named, key=lambda a: (a.get("created_at", ""), a.get("id", 0)))
         archive = self._run("api", f"repos/{self.repo}/actions/artifacts/{int(first['id'])}/zip", binary=True)
         try:
@@ -485,9 +495,13 @@ class ClaudeCodeAdapter(AgentAdapter):
         return run_id
 
     def _artifact(self, platform_run: int, name: str) -> dict[str, bytes] | None:
-        """An artifact of a platform run that has completed. It does not change any more, so it is fetched once."""
+        """An artifact of a platform run that has completed. One that was read is kept and not fetched again.
+
+        An artifact that was not there is asked for again: it does not appear later, but the answer
+        "none" is only as old as the last look, so a re-run in between is seen.
+        """
         key = (int(platform_run), name)
-        if key not in self._artifacts:
+        if self._artifacts.get(key) is None:
             self._artifacts[key] = self.platform.artifact(platform_run, name)
         return self._artifacts[key]
 
@@ -528,11 +542,21 @@ class ClaudeCodeAdapter(AgentAdapter):
         if "cancelled" in conclusions:
             limit = any(TIMEOUT_ANNOTATION in str(note.get("message", "")) for note in self.platform.annotations(job["id"]))
             return _View(Ended(INTERRUPTED, "time_limit" if limit else "cancelled"), **view)
-        report, state = read_report(self._artifact(run["id"], REPORT_ARTIFACT), run_id, run["id"])
+        # From here on the outcome is read from the artifacts of the first attempt. After a re-run GitHub
+        # does not hand them out any more; then no outcome is reported, whatever the steps say.
+        rerun = int(run.get("run_attempt", 1)) > 1
+        files = self._artifact(run["id"], REPORT_ARTIFACT)
+        if rerun and files is None:
+            return _View(Unresolved(RERUN_REPLACED), **view)
+        report, state = read_report(files, run_id, run["id"])
         if (_step(job, ORDER_STEP) or {}).get("conclusion") != "success":
             # step 3 failed, or was never reached; the report, if there is one, says why
             return _View(Ended(FAILED, "start_failed"), report=report, report_state=state, **view)
-        return _View(Ended(*outcome_of(report, state)), report=report, report_state=state, **view)
+        outcome = outcome_of(report, state)
+        if (rerun and outcome[0] == COMPLETED and report["package"]["made"]
+                and self._artifact(run["id"], PACKAGE_ARTIFACT) is None):
+            return _View(Unresolved(RERUN_REPLACED), **view)       # the report was read before the re-run, the package not
+        return _View(Ended(*outcome), report=report, report_state=state, **view)
 
     def _order(self, run_id: str) -> dict[str, Any]:
         """The work order of a run: the one given to `start`, or the one of the records branch."""
