@@ -1,8 +1,10 @@
 # Specification: Adapter Contract
 
-Status: Draft 4, 28 Nov 2026, proposed by the coding agent (Claude Code) with work package 11 on the owner's request, not reviewed. Draft 3 of 24 Nov 2026 was the draft before it. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
+Status: Draft 5, 28 Nov 2026, proposed by the coding agent (Claude Code) on the owner's decision about the finding of the same day on re-runs, not reviewed. Draft 4, also of 28 Nov 2026, was the draft before it, proposed with work package 11 and not reviewed either. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
 
 Contract version: **1**.
+
+Changes from Draft 4, not reviewed: a re-run does change what the adapter can read, because GitHub no longer hands out the artifacts of the first attempt. A run that needs them and cannot read them has no outcome: `Unresolved`, a blocker `status_unknown`, no run record (4.3, with the finding of 28 Nov 2026; CT-17 and the list of real runs in section 8). The operations of section 2 are unchanged, so the contract version stays 1.
 
 Changes from Draft 3, to say what the [model provider specification](model-provider.md), Draft 3, decides and what work package 11 built: the job compares the access identifier of the repository with the one of the work order before the step that holds the secret, and checks the model name (4.1, 4.2); the job checks the fields of the work order it uses, without a schema library (4.2); the report and the run record hold the new fields of use, the state of the report, and how the agent ended (4.2, 4.3, 5); `model_reported` only if the result names exactly one model (5); what was tried with Claude Code 2.1.330 on 28 Nov 2026 and what is still not tested (9). The operations of section 2 are unchanged, so the contract version stays 1.
 
@@ -105,7 +107,7 @@ The event policy of the repository must allow `workflow_dispatch` for `factory-a
 
 ### 4.3 How the adapter maps the platform to `status`
 
-The adapter looks only at the first attempt of each platform run (GitHub's endpoint for a given attempt), so a re-run cannot change what it sees. Of those, it looks at the authoritative run, the one whose claim step succeeded. While no run has claimed, it looks at the earliest run that is still queued or in progress.
+The adapter looks only at the first attempt of each platform run (GitHub's endpoint for a given attempt), so a re-run cannot change what it sees of the run, its job and its steps. The artifacts are the exception; see "After a re-run" below. Of those, it looks at the authoritative run, the one whose claim step succeeded. While no run has claimed, it looks at the earliest run that is still queued or in progress.
 
 | Platform | `status` |
 | --- | --- |
@@ -121,9 +123,29 @@ The adapter looks only at the first attempt of each platform run (GitHub's endpo
 | cancelled after `terminate` | `Ended(interrupted, cancelled)`, or `time_limit` if `terminate` was sent for the time limit |
 | every run ended without a successful claim, or step 3 failed | `Ended(failed, start_failed)` |
 | completed or failed, but no report artifact, and no timeout | `Ended(failed, agent_error)` |
+| the platform run has an attempt after the first (`run_attempt` above 1), the outcome would be read from an artifact (the six rows from "completed, report says `success`" to "completed, report says `secret_found`", the row "no report artifact", and step 3 failed), and an artifact it needs cannot be read | `Unresolved`, with the reason "a re-run replaced the artifacts of the first attempt" |
 | the platform does not answer, or the answer contradicts itself | `Unresolved` |
 
 E1 (test 1.8) saw a job timeout reported as `cancelled` with an annotation; GitHub also documents the conclusion `timed_out`. The adapter accepts both.
+
+**After a re-run** (Draft 5, not reviewed). Finding of 28 Nov 2026, in the project `factory-stage-a-agent`: a platform run of the agent job had ended with success and uploaded `change-package` and `agent-report`. It was re-run once with `gh run rerun`. The second attempt failed in its first step, as 4.1 asks, and ran nothing. After that:
+
+- the first attempt, its job and its steps read as before (`…/attempts/1`, `…/attempts/1/jobs`);
+- the list of artifacts of the run was empty (`total_count: 0`);
+- both artifacts of the first attempt answered 404 by their own identifiers;
+- GitHub has no endpoint for the artifacts of one attempt (`…/attempts/1/artifacts` answered 404).
+
+The answers are recorded in `tests/fixtures/github/agent-runs.json`, "after a re-run". So a re-run, even one that runs nothing, takes away what the outcome of the first attempt is read from. Drafts 3 and 4 said that a re-run cannot change what the adapter sees; for the artifacts that was wrong, and the adapter of Draft 4 reported such a run as `failed`, `agent_error`, which it was not.
+
+The rule, decided by the owner on 28 Nov 2026:
+
+1. When the authoritative platform run has `run_attempt` above 1 and an artifact of the first attempt that the outcome needs cannot be read, the adapter reports no outcome. `status` returns `Unresolved` with the reason "a re-run replaced the artifacts of the first attempt", `collect` is refused, and `start` dispatches nothing (4.4, step 2). The artifacts it needs are `agent-report` and, for a run whose report says that a package was made, `change-package`.
+2. The core then does what it does for every `Unresolved` (section 3): it writes a blocker `status_unknown` whose text carries that reason, and no run record. The run stays open until the human decides on the blocker.
+3. A run record written before the re-run stays. The core does not ask the adapter about a run that has its run record, so nothing is written for it after a re-run.
+4. An outcome that needs no artifact is not affected: `interrupted` (`time_limit`, `cancelled`) and "every run ended without a successful claim" are read from the first attempt alone.
+5. An adapter that read the artifacts before the re-run may keep what it read; it does not have to ask again.
+
+The direction of the error is safe either way: a run is lost and nothing unverified gets in. What the rule adds is that the records never name an outcome that nobody saw. Who may re-run a workflow of the project is a question of rights on GitHub, not of this contract; the owner can, and the event policy does not stop him.
 
 ### 4.4 `start`
 
@@ -231,7 +253,7 @@ Every adapter passes the same tests (IR-002). They live in `tests/conformance/`,
 | CT-14 | A run that ends without a report gets an explicit outcome, and its agent fields are `not reported` | IR-005, IR-040 |
 | CT-15 | `start` while the status is `Unresolved` dispatches nothing | IR-007, IR-008 |
 | CT-16 | A run that ended `completed` but whose package is refused ends `failed`, `package_rejected` | IR-005, ADR-0002 |
-| CT-17 | A re-run of the authoritative platform run does not run the agent again and does not change the status | IR-008 |
+| CT-17 | A re-run of the authoritative platform run does not run the agent again and never gives the run another outcome: the adapter reports the outcome from before, or, when it can no longer read what the first attempt produced, none (`Unresolved`); a run record written before stays | IR-007, IR-008 |
 
 All seventeen run against the test adapter on every pull request.
 
@@ -242,7 +264,7 @@ Against `claude-code` they need model calls and run on the release candidate of 
 - two dispatches with the same identifier sent at once, checking that exactly one run claims and runs the agent (CT-03);
 - a run with a time limit of one minute (CT-07, and CT-14 if the job timeout ends it before the report);
 - a run cancelled from outside (CT-08 where the platform confirms);
-- a re-run of an ended run from the GitHub interface (CT-17).
+- a re-run of an ended run that has its run record, from the GitHub interface or with `gh run rerun` (CT-17). Use a run of its own for this: the re-run takes the artifacts of the first attempt away, so the same run can no longer serve as the honest run.
 
 CT-04, CT-11, CT-15 and CT-16 are covered for `claude-code` by tests of its mapping with recorded platform answers.
 

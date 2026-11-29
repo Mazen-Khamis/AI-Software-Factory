@@ -186,19 +186,113 @@ def test_answer_of_another_form_is_unresolved(adapter, platform, clock, monkeypa
     assert isinstance(adapter.status(RUN), Unresolved)
 
 
-@pytest.mark.req("IR-008")
-def test_a_rerun_changes_nothing_the_adapter_reads(adapter, platform, clock):
-    """CT-17 for the mapping: the list shows the later attempt as failed; the adapter reads the first attempt."""
+def fresh_adapter(clock, platform):
+    """An adapter that has read nothing yet, as a core that starts after the re-run."""
+    return ClaudeCodeAdapter(clock=clock, platform=platform, work_orders=lambda run_id: WORK_ORDER)
+
+
+def rerun(platform, clock, scenario="success"):
+    """A run of the scenario that ended and was then re-run. Returns the simulated platform run."""
+    run = platform.add_run(RUN, scenario)
+    clock.advance(2)
+    platform.rerun(run.id)
+    clock.advance(5)
+    return run
+
+
+@pytest.mark.req("IR-007", "IR-008")
+def test_ct17_after_a_rerun_the_artifacts_cannot_be_read_and_the_adapter_reports_no_outcome(adapter, platform, clock):
+    """CT-17 for the mapping, with the answers GitHub gave on 28 Nov 2026 after a re-run."""
+    run = platform.add_run(RUN, "success")
+    clock.advance(2)
+    assert fresh_adapter(clock, platform).status(RUN) == Ended(COMPLETED, "none")
+    platform.rerun(run.id)
+    clock.advance(5)
+    listed = platform.runs(RUN)[0]
+    assert (listed["run_attempt"], listed["conclusion"]) == (2, "failure")
+    assert (platform.attempt(run.id)["run_attempt"], platform.attempt(run.id)["conclusion"]) == (1, "success")
+    assert platform.artifact(run.id, "agent-report") is None and platform.artifact(run.id, "change-package") is None
+    fresh = fresh_adapter(clock, platform)
+    status = fresh.status(RUN)
+    assert status == Unresolved("a re-run replaced the artifacts of the first attempt")
+    with pytest.raises(CollectRefused) as refused:
+        fresh.collect(RUN)
+    assert refused.value.status == status
+    assert platform.executions(RUN) == 1                                 # the re-run ran nothing
+
+
+@pytest.mark.req("IR-007")
+@pytest.mark.parametrize("scenario", ["success", "max_turns", "agent_error", "secret_found", "no_report", "invalid_report",
+                                      "result_unreadable", "step_timeout", "order_refused", "install_failed"])
+def test_after_a_rerun_no_run_whose_outcome_is_read_from_an_artifact_gets_an_outcome(platform, clock, scenario):
+    """Also a run that had no report before: with the artifacts gone, "no report" and "report replaced" look the same."""
+    rerun(platform, clock, scenario)
+    assert fresh_adapter(clock, platform).status(RUN) == Unresolved(claude_code.RERUN_REPLACED)
+
+
+@pytest.mark.req("IR-006", "IR-007")
+def test_after_a_rerun_an_outcome_that_needs_no_artifact_stays(platform, clock):
+    """A cancelled run, a job at its time limit and a start that never claimed are read from the first attempt alone."""
+    run = platform.add_run(RUN, "slow")
+    clock.advance(2)
+    platform.cancel(run.id)
+    platform.rerun(run.id)
+    assert fresh_adapter(clock, platform).status(RUN) == Ended(INTERRUPTED, "cancelled")
+    other = "RUN-20261124T201503Z-ffffff"
+    waiting = platform.add_run(other, "cancelled_waiting")
+    platform.rerun(waiting.id)
+    late = ClaudeCodeAdapter(clock=clock, platform=platform, work_orders=lambda run_id: {**WORK_ORDER, "run": other})
+    assert late.status(other) == Ended(FAILED, "start_failed")
+
+
+@pytest.mark.req("IR-007")
+def test_a_run_that_was_not_rerun_and_has_no_report_keeps_its_outcome(adapter, platform, clock):
+    assert ended(adapter, platform, clock, "no_report") == Ended(FAILED, "agent_error")
+    assert platform.runs(RUN)[0]["run_attempt"] == 1
+
+
+@pytest.mark.req("IR-007")
+def test_adapter_that_read_the_report_before_the_rerun_and_not_the_package_reports_no_outcome(adapter, platform, clock):
+    """`status` read the report; the re-run came before `collect` asked for the package."""
+    run = platform.add_run(RUN, "success")
+    clock.advance(2)
+    assert adapter.status(RUN) == Ended(COMPLETED, "none")
+    platform.rerun(run.id)
+    assert adapter.status(RUN) == Unresolved(claude_code.RERUN_REPLACED)
+    with pytest.raises(CollectRefused):
+        adapter.collect(RUN)
+
+
+@pytest.mark.req("IR-007")
+def test_adapter_that_read_both_artifacts_before_the_rerun_keeps_what_it_read(adapter, platform, clock):
     run = platform.add_run(RUN, "success")
     clock.advance(2)
     before, collected = adapter.status(RUN), adapter.collect(RUN)
     platform.rerun(run.id)
     clock.advance(5)
-    assert platform.runs(RUN)[0]["run_attempt"] == 2 and platform.runs(RUN)[0]["conclusion"] == "failure"
-    fresh = ClaudeCodeAdapter(clock=clock, platform=platform, work_orders=lambda run_id: WORK_ORDER)
-    assert fresh.status(RUN) == before == Ended(COMPLETED, "none")
-    assert fresh.collect(RUN) == collected
-    assert platform.executions(RUN) == 1
+    assert adapter.status(RUN) == before == Ended(COMPLETED, "none")
+    assert adapter.collect(RUN) == collected
+
+
+@pytest.mark.req("IR-007")
+def test_a_number_of_attempts_that_is_not_a_number_is_unresolved(adapter, platform, clock, monkeypatch):
+    platform.add_run(RUN, "success")
+    clock.advance(2)
+    listed = platform.runs(RUN)
+    listed[0]["run_attempt"] = None
+    monkeypatch.setattr(platform, "runs", lambda run_id: listed)
+    assert isinstance(adapter.status(RUN), Unresolved)
+
+
+@pytest.mark.support
+def test_simulated_rerun_answers_as_github_was_recorded_to_answer():
+    recorded = FORMS["after a re-run"]
+    run = recorded["GET repos/{owner}/{repo}/actions/runs/{run}"]
+    first = recorded["GET repos/{owner}/{repo}/actions/runs/{run}/attempts/1"]
+    assert (run["run_attempt"], run["status"], run["conclusion"]) == (2, "completed", "failure")
+    assert (first["run_attempt"], first["status"], first["conclusion"]) == (1, "completed", "success")
+    assert recorded["GET repos/{owner}/{repo}/actions/runs/{run}/artifacts"] == {"total_count": 0, "artifacts": []}
+    assert "HTTP 404" in recorded["GET repos/{owner}/{repo}/actions/artifacts/{artifact of the first attempt}"]["error_of_gh"]
 
 
 @pytest.mark.req("IR-007")

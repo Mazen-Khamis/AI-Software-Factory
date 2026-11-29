@@ -94,6 +94,12 @@ class TestAdapterHarness:
     def rerun(self, run_id):
         self.adapter.rerun(run_id)
 
+    # The test adapter keeps what a run produced; a re-run takes nothing away.
+    rerun_takes_the_results_away = False
+
+    def adapter_that_looks_only_now(self):
+        return self.adapter
+
     def executions(self, run_id):
         return self.adapter.executions(run_id)
 
@@ -157,6 +163,14 @@ class ClaudeCodeHarness:
     def rerun(self, run_id):
         for run in self.platform.platform_runs(run_id):
             self.platform.rerun(run.id)
+
+    # GitHub does not hand out the artifacts of the first attempt after a re-run (finding of 28 Nov 2026).
+    rerun_takes_the_results_away = True
+
+    def adapter_that_looks_only_now(self):
+        """An adapter that has read nothing of the run: a core that looks for the first time after the re-run."""
+        return get_adapter("claude-code", clock=self.clock, platform=self.platform, sleep=lambda seconds: None,
+                           work_orders=self.orders.get)
 
     def executions(self, run_id):
         return self.platform.executions(run_id)
@@ -459,14 +473,31 @@ def test_ct16_completed_run_whose_package_is_refused_reports_the_refusal(harness
     assert "manifest names the run" in result.package_refused
 
 
-@pytest.mark.req("IR-008")
-def test_ct17_rerun_does_not_run_the_agent_again_and_does_not_change_the_status(harness):
+@pytest.mark.req("IR-007", "IR-008")
+def test_ct17_rerun_does_not_run_the_agent_again_and_never_gives_another_outcome(harness):
+    """After a re-run the outcome is the one from before, or none (`Unresolved`), never another one.
+
+    None is the case of an adapter whose platform no longer hands out what the first attempt produced
+    (adapter contract, section 4.3): it then reports no outcome, and `collect` is refused.
+    """
     order, status = ended(harness, "success")
     collected = harness.adapter.collect(order["run"])
     harness.rerun(order["run"])
     harness.advance(5)
     assert harness.executions(order["run"]) == 1
+    # the adapter that collected before the re-run keeps what it read
     assert harness.adapter.status(order["run"]) == status
     assert harness.adapter.collect(order["run"]) == collected
     assert harness.adapter.start(order) == Started(order["run"])
+    # an adapter that looks for the first time after the re-run
+    late = harness.adapter_that_looks_only_now()
+    after = late.status(order["run"])
+    if harness.rerun_takes_the_results_away:
+        assert after == Unresolved("a re-run replaced the artifacts of the first attempt")
+        with pytest.raises(CollectRefused):
+            late.collect(order["run"])
+        assert late.start(order) == after                  # CT-15: nothing is dispatched while the status is unknown
+    else:
+        assert after == status and late.collect(order["run"]) == collected
+        assert late.start(order) == Started(order["run"])
     assert harness.executions(order["run"]) == 1
