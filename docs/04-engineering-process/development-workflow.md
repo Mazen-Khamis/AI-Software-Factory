@@ -25,7 +25,7 @@ Everything any AI writes reaches the default branch through a pull request that 
 | Scripts of `tools\owner`, recording key, human key | here only | never |
 | Coding agent | never works here | works here only |
 
-The reason is a finding of 28 Nov 2026: with one working copy, a script of the owner ran the uncommitted code of a work branch the agent had checked out, and wrote a record that `main` could not read. Two guards keep the separation from resting on discipline alone. `tools\owner\factory-env.bat` and every script under `tools\owner` that takes a key refuse unless the checkout they lie in is on `main` (a detached HEAD is refused) with nothing uncommitted; the scripts also refuse when the Python environment takes the package `factory` from another folder. And rule 9 of `AGENTS.md` binds every coding agent to its own clone. The guards compare with the local `main`; they do not ask GitHub whether `main` is up to date.
+The reason is a finding of 28 Nov 2026: with one working copy, a script of the owner ran the uncommitted code of a work branch the agent had checked out, and wrote a record that `main` could not read. Two guards keep the separation from resting on discipline alone. `tools\owner\factory-env.bat` and every script under `tools\owner` that takes a key, and `merge_owner.py`, which takes none but merges, refuse unless the checkout they lie in is on `main` (a detached HEAD is refused) with nothing uncommitted; the scripts also refuse when the Python environment takes the package `factory` from another folder. And rule 9 of `AGENTS.md` binds every coding agent to its own clone. The guards compare with the local `main`; they do not ask GitHub whether `main` is up to date.
 
 ## 2. Work packages
 

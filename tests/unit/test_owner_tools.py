@@ -31,6 +31,7 @@ import common             # noqa: E402
 import decide             # noqa: E402
 import forge_evidence     # noqa: E402
 import merge as merge_script   # noqa: E402
+import merge_owner        # noqa: E402
 import owner              # noqa: E402
 import reject_change      # noqa: E402
 import run_task           # noqa: E402
@@ -435,7 +436,8 @@ def test_environment_script_adds_the_github_cli_to_the_path_after_the_activation
 
 # ------------------------------------------- only from a clean checkout of main
 
-KEY_SCRIPTS = SCRIPTS                      # every script that takes a key, the human one or the recording one
+# every script that takes a key, the human one or the recording one, and merge_owner.py, which takes none but merges
+KEY_SCRIPTS = SCRIPTS
 
 
 def git(folder, *args):
@@ -529,10 +531,11 @@ def test_python_environment_that_takes_the_factory_from_another_folder_is_refuse
     (approve_change, ("hum", REPO, RUN)), (reject_change, ("hum", REPO, RUN, "Not wanted.")),
     (merge_script, ("rec", REPO, RUN)), (forge_evidence, ("rec", RUN)), (verify_step, ("rec", REPO, RUN)),
     (run_task, ("rec", REPO)), (agent_trial, ("twice", "rec", REPO)), (owner, ("runs", "1", "--key", "rec")),
+    (merge_owner, (REPO, "owner/new-task")),
 ])
 def test_every_script_that_takes_a_key_stops_before_it_does_anything_when_the_checkout_is_refused(
         module, arguments, checkout, tmp_path, monkeypatch):
-    """Human key or recording key: with the checkout on a work branch, no script reads a record or asks GitHub."""
+    """Human key, recording key, or no key but a merge: on a work branch, no script reads a record or asks GitHub."""
     git(checkout, "checkout", "-q", "-b", "wp/11-run-limit")
     monkeypatch.setattr(common, "FACTORY", checkout)
     monkeypatch.chdir(tmp_path)                                          # not a repository: a script that went on would fail otherwise
