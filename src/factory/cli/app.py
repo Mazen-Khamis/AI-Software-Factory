@@ -230,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             args = build_parser().parse_args(arguments)
             label = args.label
             session = commands.Session(config.load(args), out)
+            out.show(session.config.project_line())        # the first line of every output: which project, and why
             result = args.function(session, args)
         except KeyboardInterrupt:
             result = commands.interrupted(session) if session is not None else commands.Result(
@@ -259,6 +260,9 @@ def main(argv: list[str] | None = None) -> int:
             out.error(text, own_channel=apart)
     out.next(result.next)
     if out.json_mode:
+        if session is not None:                            # with --json the project is a field of the data
+            result.data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source},
+                           **result.data}
         print(json.dumps(scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": result.data,
                                    "next": result.next, "error": result.error})), file=out.stdout, flush=True)
     return EXIT_CODES[result.outcome]

@@ -6,6 +6,27 @@
     {
       "type": "object",
       "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
         "run": {
           "type": "string",
           "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
@@ -62,6 +83,7 @@
         }
       },
       "required": [
+        "project",
         "run",
         "task",
         "commit",
@@ -69,6 +91,36 @@
         "written",
         "evidence",
         "pull_request"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
       ],
       "additionalProperties": false
     },

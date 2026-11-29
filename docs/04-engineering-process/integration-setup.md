@@ -49,7 +49,7 @@ Added by the coding agent with work package 12, not reviewed. Nothing in this se
 
 `factory` is installed with the factory: `python -m pip install -e ".[dev]"` puts it into the Python environment that `factory-env.bat` activates (after a pull that brings this package, run that install once more, so that the command and its dependency `rich` are there). It does what the scripts of `tools\owner` do. The scripts are thin wrappers over the same functions now, so both ways stay usable, and the sections below give the command of `factory` next to each script.
 
-It works on the project in the working directory: run it from `<integration>`, or give `--project <integration>`. The repository on GitHub is read from the remote `origin`. A key is a path, never its content:
+It works on the project in the working directory: run it from `<integration>`, or give `--project <integration>`. The order is `--project`, then `FACTORY_PROJECT`, then the working directory if it is a project of the factory, then the project of the configuration file; the first line of every output says which project is used and where it came from, for example `project: C:\…\factory-stage-a-agent (the working directory)` (added with the branch `wp/12-project-and-push` on 29 Nov 2026, not reviewed). The repository on GitHub is read from the remote `origin`. A key is a path, never its content:
 
 ```
 set FACTORY_HUMAN_KEY=%HUM%
@@ -83,6 +83,7 @@ What differs from the scripts:
 - **A run or a blocker may be named by the last six characters of its identifier** (`factory resume bba8f9`), as long as exactly one matches.
 - **Every command ends with a line `Next:`**: the command you most likely type next, or what lifts a refusal.
 - **Exit codes:** 0 done, or nothing to do because it was done before; 1 refused or blocked by a rule of the factory; 2 wrong use; 3 environment (a tool or a key file missing, the checkout not clean, no terminal for a signature); 4 GitHub did not answer; 130 interrupted.
+- **A command that wrote nothing does not touch GitHub** (added on 29 Nov 2026, not reviewed). A repeated `approve task`, `approve change`, `reject` or `decide` pushes the records branch only if it is ahead of `origin`. A repeated `factory approve change` therefore no longer starts `approval-gate` again; where the guide needs that (section 13, item 4), use `approve_change.py`, which still does.
 - **A repeated command writes nothing and says so.** `factory approve task` twice gives one approval (`approve.py` writes one every time). `factory run` starts a run only as a new attempt: after a decision `retry`, after a rejection of the change, or after a new approval of the states. The four runs of section 13, which start from one approval, are therefore still made with `owner.py runs 4`.
 - **`factory run` asks the checks of the project first** (specification of GitHub and CI, section 8.3), which `run_task.py` does not. On a repository where one of them does not hold, for example the ruleset of the records branch or the event policy, it writes a blocker `rule_missing` and starts nothing; `factory doctor` shows the same checks without writing.
 - **After Ctrl+C** the command says what exists and prints `factory resume <RUN-…>`, which follows the run without a second dispatch and without a second verification run.

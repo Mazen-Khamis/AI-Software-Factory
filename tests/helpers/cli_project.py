@@ -16,6 +16,7 @@ of the test instead of waiting.
 """
 
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -99,7 +100,14 @@ class Answer:
     """What one call of `factory` gave back."""
 
     def __init__(self, code, out, err, arguments):
-        self.code, self.out, self.err, self.arguments = code, out, err, arguments
+        self.code, self.raw_out, self.err, self.arguments = code, out, err, arguments
+        # The first line of every output names the project. It is kept apart, so that a test of what a
+        # subcommand says looks at `out` as before; `project_line` and `json_project` hold what was taken off.
+        first, _, rest = out.partition("\n")
+        named = re.sub(r"\x1b\[[0-9;]*m", "", first).startswith("project: ")
+        self.project_line = re.sub(r"\x1b\[[0-9;]*m", "", first) if named else None
+        self.out = rest if named else out
+        self.json_project = None
 
     @property
     def text(self):
@@ -116,8 +124,9 @@ class Answer:
     def json(self):
         """The one JSON object of standard output, checked against the schemas of schemas/cli/."""
         made = json.loads(self.out)               # fails if standard output is anything but one JSON object
-        assert len(self.out.strip().splitlines()) == 1
+        assert len(self.out.strip().splitlines()) == 1 and self.project_line is None
         check_json(made)
+        self.json_project = made["data"].pop("project", None)     # with --json the project is a field of the data
         return made
 
     def __repr__(self):
