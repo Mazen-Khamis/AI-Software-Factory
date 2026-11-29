@@ -1327,3 +1327,43 @@ def test_record_that_was_written_and_not_pushed_goes_out_with_the_repeat(made, m
     assert again.code == 0 and pushes.since() == 1 and "is pushed now" in again.out, again
     assert "its pull request may still be open" in again.out and again.next == "factory status"
     assert len(made.records("rejection")) == 1 and remote_records(made) == made.project.head()
+
+
+# ------------------------------------------------------ approve task --again
+
+@pytest.mark.req("FR-030", "SR-006")
+def test_approve_task_again_writes_a_new_approval_of_the_same_states_and_shows_what_it_signs(made, monkeypatch, capsys):
+    """The owner's explicit decision for another attempt; without --again the command stays as it is."""
+    first = made.factory("approve", "task", TASK, "--json")
+    assert first.code == 0 and first.json["data"]["again"] is False and first.json["data"]["written"] is True
+    plain = made.factory("approve", "task", TASK, "--json")
+    assert plain.json["outcome"] == "nothing_to_do" and plain.json["data"]["written"] is False
+
+    shown_before, write = [], factory.records_branch.RecordsBranch.write_record
+
+    def signing(self, record, path, key):
+        shown_before.append((path, capsys.readouterr().out))
+        return write(self, record, path, key)
+
+    monkeypatch.setattr(factory.records_branch.RecordsBranch, "write_record", signing)
+    again = made.factory("approve", "task", TASK, "--again", "--note", "Another pass.")
+    assert again.code == 0 and again.next == f"factory run {TASK}", again
+    (path, text), = shown_before                                    # one record, and what is signed stood above it
+    one, two = made.records("approval")
+    assert path == f"approvals/states/{two.id}.yaml" and "signs: approval of the states of TASK-0001" in text
+    for cover in two.data["covers"]:
+        assert f"approves: {cover['kind']} {cover['ref']} {cover['state']}" in text
+    assert one.data["covers"] == two.data["covers"] and one.id != two.id and two.data["note"] == "Another pass."
+    assert two.signer == "owner@role-human"
+    monkeypatch.setattr(factory.records_branch.RecordsBranch, "write_record", write)
+
+    as_json = made.factory("approve", "task", TASK, "--again", "--json")          # every call with --again writes one
+    assert as_json.json["outcome"] == "done" and as_json.json["data"]["again"] is True
+    assert as_json.json["data"]["approval"] == made.records("approval")[-1].id and len(made.records("approval")) == 3
+    assert "signs: approval of the states" in as_json.err
+    # it is a subcommand with the human key like the others: no signature without a terminal
+    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    refused = made.factory("approve", "task", TASK, "--again")
+    assert refused.code == 3 and len(made.records("approval")) == 3
+    other = made.factory("approve", "change", "abcdef", "--again")                # the option belongs to `approve task` only
+    assert other.code == 2 and "unrecognized arguments: --again" in other.err

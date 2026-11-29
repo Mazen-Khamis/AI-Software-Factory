@@ -37,7 +37,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 | `factory inbox` | – | everything that waits for the owner, each with its reason and the command that resolves it: states to approve, changes with passed evidence and no approval, open blockers, changes approved and ready to merge, open runs | FR-146 |
 | `factory status` | – | the table of runs of today's `owner.py status`, shorter by default, `--all` for every run | – |
 | `factory chain REQ-…` | – | the chain of a requirement: requirement → tasks → approved states → work orders and runs → evidence → approval of the change → merge commit, each with the state or commit it refers to, as a tree | FR-120 |
-| `factory approve task TASK-…` | human | approves the states of a task (today `approve.py`) | FR-030 |
+| `factory approve task TASK-…` | human | approves the states of a task (today `approve.py`); with `--again` it writes a new approval of the current states even if one exists (added on 29 Nov 2026, not reviewed) | FR-030 |
 | `factory run TASK-…` | recording | writes the work order, starts the agent and follows the run to its evidence or blocker (today `run_task.py`); `--no-wait` returns after the start | FR-060 |
 | `factory resume RUN-…` | recording | follows a run that was started and not followed to its end, to its evidence or blocker (new) | – |
 | `factory verify RUN-…` | recording | follows the verification of a completed run to its evidence (today `verify_step.py`) | – |
@@ -59,6 +59,8 @@ The project is the current folder unless `--project` names another; section 3 gi
 | needs a decision | a blocker | the owner decides it |
 
 `resume RUN-…` continues a run in whatever phase it is: it asks the core for the run's state, follows the agent if the run has no run record, then follows the verification if there is no evidence; it never dispatches again and never starts a second verification run (the core finds an existing dispatch by the run's name, adapter contract 4.4, and an existing verification run by its name, github-and-ci.md 4.3). `verify RUN-…` is `resume` limited to the verification phase, kept because the guide uses it. `run` waits by default; `--no-wait` returns after the dispatch with the command to `resume`.
+
+`approve task TASK-… --again` is the owner's explicit decision for another attempt of a task whose states did not change, for example another pass of the walking skeleton after a merge: it writes a new approval of the current states even if one exists, and shows what it signs like every subcommand with the human key. It is the "new approval" of principle 2: the next `run` starts a new attempt, because the newest approval of the current states is another one than the one the latest run started from. Without `--again` the command is as before and writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
 
 A rejected change ends the life of its run, and the task is free for a new attempt: `run TASK-…` then writes a new work order with a new run identifier, from the approval of the states that still holds. Without this rule a task would be stuck after a rejection, because a rejection leaves no blocker to decide `retry` on, and `approve task` writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
 

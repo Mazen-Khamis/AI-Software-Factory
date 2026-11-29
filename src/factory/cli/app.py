@@ -119,6 +119,9 @@ def build_parser() -> Parser:
                                               "as they are on main. Human key.", into=kinds, label="approve task")
     made.add_argument("task", metavar="TASK-…", help="the task whose states are approved")
     made.add_argument("--note", default=None, help="a note for the approval record")
+    made.add_argument("--again", action="store_true", default=False,
+                      help="write a new approval of the current states even if one exists: your decision for another "
+                           "attempt of the task, for example another pass of the walking skeleton")
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
                                                           "its latest passed evidence. Human key.", into=kinds, label="approve change")
     made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
