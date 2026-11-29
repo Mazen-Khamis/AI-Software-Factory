@@ -4,12 +4,21 @@ Every script runs in the environment of the factory. The project repository is
 the working directory unless `--repo-dir` names it; its name on GitHub is
 `--repo owner/name`, or is read from the remote `origin` of that folder.
 Nothing here reads a key: a key is only ever a path that a script passes on.
+
+A script that takes a key runs the code of the checkout it lies in. It calls
+`require_released_checkout` first and stops unless that checkout is on the
+branch `main` with nothing uncommitted, and the package `factory` it would
+import is the one of that checkout (finding of 28 Nov 2026: a script of the
+owner ran the uncommitted code of a work branch).
 """
 
 import argparse
 import re
 import subprocess
 from pathlib import Path
+
+FACTORY = Path(__file__).resolve().parents[2]      # the checkout of the factory this script lies in
+RELEASED_BRANCH = "main"
 
 REMOTE = re.compile(r"github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
@@ -33,6 +42,63 @@ def repository_name(repo_dir: Path | str, given: str | None = None) -> str:
         return name_from_remote(shown.stdout)
     except ValueError as exc:
         raise SystemExit(f"{exc}; name the repository with --repo owner/name") from None
+
+
+def checkout_problem(folder: Path | str | None = None) -> str | None:
+    """Why the scripts of the owner must not run from this checkout of the factory, or None.
+
+    Allowed is only: the top folder of a Git repository, on the branch `main`
+    (a detached HEAD is refused, also one at the commit of `main`), with no
+    change that is not committed and no file Git does not know. Ignored
+    files do not count.
+    """
+    folder = Path(folder) if folder is not None else FACTORY
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    try:
+        top = git("rev-parse", "--show-toplevel")
+        if top.returncode != 0 or Path(top.stdout.strip()).resolve() != folder.resolve():
+            return "it is not the top folder of a Git repository"
+        branch = git("symbolic-ref", "--short", "-q", "HEAD")
+        if branch.returncode != 0:
+            return "it is on no branch (detached HEAD)"
+        if branch.stdout.strip() != RELEASED_BRANCH:
+            return f"it is on the branch {branch.stdout.strip()!r}, not on {RELEASED_BRANCH}"
+        status = git("status", "--porcelain", "--untracked-files=all")
+        if status.returncode != 0:
+            return "git status failed"
+        changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]
+    except OSError as exc:
+        return f"git could not be run ({type(exc).__name__})"
+    if changed:
+        more = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
+        return f"it has changes that are not committed: {', '.join(changed[:3])}{more}"
+    return None
+
+
+def package_problem(folder: Path | str | None = None) -> str | None:
+    """Why the package `factory` of this Python environment is not the one of this checkout, or None."""
+    folder = Path(folder) if folder is not None else FACTORY
+    try:
+        import factory
+        imported = Path(next(iter(factory.__path__))).resolve()
+    except Exception as exc:                            # not installed, or installed in a form without a folder
+        return f"the package factory cannot be found ({type(exc).__name__})"
+    expected = (folder / "src" / "factory").resolve()
+    if imported != expected:
+        return f"this Python environment takes the package factory from {imported}, not from {expected}"
+    return None
+
+
+def require_released_checkout(folder: Path | str | None = None) -> None:
+    """End the script unless it runs from a clean checkout of `main` and imports the factory of that checkout."""
+    folder = Path(folder) if folder is not None else FACTORY
+    problem = checkout_problem(folder) or package_problem(folder)
+    if problem:
+        raise SystemExit(f"REFUSED: the factory checkout {folder}: {problem}.\n"
+                         f"The scripts of the owner run only from a clean checkout of {RELEASED_BRANCH}. Nothing was done.")
 
 
 def parser(description: str) -> argparse.ArgumentParser:

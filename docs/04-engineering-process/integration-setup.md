@@ -23,6 +23,8 @@ call <factory repository>\tools\owner\factory-env.bat
 
 It puts `gh` on the PATH, activates the Python environment of the factory, and sets the variables the commands below use. The five paths at the top of the file are yours to change. It prints one line per check and reads no key: `REC` and `HUM` are paths only.
 
+It refuses with one line that starts with `REFUSED`, and sets nothing, unless the factory repository it lies in is on the branch `main` with nothing uncommitted (`git status` shows nothing; a detached HEAD is refused). Every script of `tools/owner` that takes a key, and `merge_owner.py`, which takes none but merges, checks the same again when it starts, and also that the Python environment takes the package `factory` from this repository. The scripts run the code of the checkout they lie in, so they run only from the state that was merged ([development workflow](development-workflow.md), section 1, "Two working copies"). Added on 28 Nov 2026, not reviewed.
+
 | Variable | Meaning |
 | --- | --- |
 | `R` | the integration repository on GitHub, `<owner>/factory-stage-a-integration`, read from the remote of the clone |

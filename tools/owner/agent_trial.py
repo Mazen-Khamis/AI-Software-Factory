@@ -118,6 +118,7 @@ def trial(name, repo_dir, repository, key, task="TASK-0001", wait=30, out=print,
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    common.require_released_checkout()
     return 0 if trial(args.trial, args.repo_dir, args.repo, args.key, args.task, args.wait) else 1
 
 

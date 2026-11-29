@@ -10,3 +10,4 @@ Rules for coding agents working in this repository.
 6. Find each place to change by its content. If it is not there, change nothing and report it.
 7. Add one row to `docs/ai-use-log.md` for every session in which you change the repository.
 8. Follow `docs/04-engineering-process/development-workflow.md`: work on a branch of a work package, write tests that name their requirement, and open a pull request; the owner merges.
+9. Work only in the agent's own clone of this repository (`AI-Software-Factory-agent`), never in the owner's clone: do not switch its branch, do not change, add or delete a file in it, and do not run its scripts. If you find yourself in the owner's clone, stop and say so.

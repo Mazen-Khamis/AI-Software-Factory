@@ -7,7 +7,8 @@ every commit of the branch carries a signature of the owner's key that is
 valid now, the change holds only what an owner change may hold, the branch
 lies on top of `main`, and `verify-trusted` and `approval-gate` passed on its
 head; it says which condition does not hold. Exit code 0 only after a merge
-whose tree is the one the owner signed.
+whose tree is the one the owner signed. Runs only from a clean checkout of
+`main`, like the scripts with a key.
 """
 
 import sys
@@ -24,6 +25,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    common.require_released_checkout()
     from factory.merge import ChangeRefused, Merge
     from factory.records_branch import RecordsBranch
     from factory.verification import GhCli
