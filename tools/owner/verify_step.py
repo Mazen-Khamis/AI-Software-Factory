@@ -32,7 +32,8 @@ def main(argv=None):
     from factory.verification import Verification
 
     records = commands.records_of(args.repo_dir)
-    commands.follow_verification(Verification(args.repo_dir, records, commands.github_of(args.repo), args.key), args.run, args.wait)
+    commands.follow_verification(Verification(args.repo_dir, records, commands.github_of(args.repo), args.key), args.run, args.wait,
+                                 on_step=lambda step: print("\n".join(commands.step_lines(step))))
     records.push_records("origin", signing_key=args.key)
     return 0
 

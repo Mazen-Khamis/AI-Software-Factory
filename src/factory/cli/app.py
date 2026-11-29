@@ -45,10 +45,13 @@ in your home folder. Exit codes: 0 done, 1 refused or blocked, 2 wrong use,
 
 # What lifts a stop for which the subcommand itself named nothing.
 NEXT_AFTER = {
+    "refused": lambda label: action("lift what the refusal names, then run the same command again"),
     "usage": lambda label: command(f"factory {label} --help" if label else "factory --help"),
     "environment": lambda label: command("factory doctor"),
     "platform": lambda label: action("try the same command again; it repeats nothing that was done"),
 }
+HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide")
+NOT_SIGNED = "the commit could not be signed"          # how the records branch starts its refusal of a signature
 
 
 class Parser(argparse.ArgumentParser):
@@ -181,24 +184,40 @@ def _translate(exc: Exception) -> CommandError:
         return PlatformProblem("push_failed", f"the records branch could not be pushed: {text}",
                                action("try the same command again; what is written locally is pushed then"))
     if isinstance(exc, RecordsInvalid):
-        return Refused("records_invalid", f"the records branch is not valid: {text}")
+        return Refused("records_invalid", f"the records branch is not valid: {text}",
+                       action("nothing is written until the records branch is valid again: look at the commit the refusal "
+                              "names, and bring the local branch back to the one of the remote"))
     if isinstance(exc, WriteRefused):
-        return Refused("write_refused", f"the record was not written: {text}")
+        if text.startswith(NOT_SIGNED):
+            return Refused("signature_failed", f"the record was not signed, and nothing was written: {text}")
+        return Refused("write_refused", f"the record was not written: {text}",
+                       action("correct what the refusal names (the key, its role, or the record), then run the same command again"))
     if isinstance(exc, RecordError):
-        return Refused("record_invalid", f"a record does not conform to its format: {text}")
+        return Refused("record_invalid", f"a record does not conform to its format: {text}",
+                       action("correct the file the refusal names, then run the same command again"))
     if isinstance(exc, ArtifactError):
-        return Refused("artifact_invalid", f"an artifact of the project is missing or does not conform: {text}")
+        return Refused("artifact_invalid", f"an artifact of the project is missing or does not conform: {text}",
+                       action("correct the file the refusal names on the default branch of the project (an owner change), "
+                              "then run the same command again"))
     if isinstance(exc, ProjectRefused):
-        return Refused("project_refused", text)
+        return Refused("project_refused", text, action("the factory does not work on this project as its frame is; "
+                                                       "the frame is changed by an owner change"))
     if isinstance(exc, ChangeRefused):
-        return Refused("change_refused", text)
+        return Refused("change_refused", text, command("factory status"))
     if isinstance(exc, UnknownAdapter):
-        return Refused("adapter_unknown", text)
+        return Refused("adapter_unknown", text, action("name an adapter the factory knows in .factory/frame.yaml (an owner change)"))
     if isinstance(exc, FileNotFoundError):
         return Environment("tool_missing", f"a tool the factory needs cannot be run: {exc.filename or text}",
                            command("factory doctor"))
     return Environment("unexpected_error", f"the command ended with an error it does not know: {type(exc).__name__}: {text}",
                        command("factory doctor"))
+
+
+def _after_a_failed_signature(session, label: str) -> dict[str, str]:
+    """What lifts a refused signature: the same command again, and how the key is checked by itself."""
+    key = session.config.human_key if label in HUMAN_KEY_COMMANDS else session.config.recording_key
+    return action(f'run the same command again and type the passphrase of the key {key}; nothing was written. '
+                  f'To check the key and its passphrase by themselves, in this window: ssh-keygen -y -f "{key}"')
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -220,11 +239,8 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             error = _translate(exc)
             result = commands.Result(error.outcome, error.data or {}, error.next, {"code": error.code, "text": error.text})
-            if result.next is None and session is not None and error.outcome == "refused":
-                try:
-                    result.next = session.next_from_inbox()
-                except Exception:
-                    result.next = None
+            if error.code == "signature_failed" and session is not None:
+                result.next = _after_a_failed_signature(session, label)
     except KeyboardInterrupt:                              # a second Ctrl+C while the first is answered
         result = commands.Result("interrupted", {}, command("factory inbox"), {"code": "interrupted", "text": "interrupted."})
 

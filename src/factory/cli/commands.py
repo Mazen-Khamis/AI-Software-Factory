@@ -247,6 +247,23 @@ def merge_owner_change(repo_dir, github, branch: str):
     return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch)
 
 
+def step_lines(step) -> list[str]:
+    """What one step of the core did, as lines for the owner: the action, the records written, the pull request.
+
+    A line is left out when there is nothing to say on it; the reasons of a refusal follow, one line each.
+    """
+    lines = [step.action]
+    written = tuple(getattr(step, "written", ()) or ())
+    if written:
+        lines.append(f"records written: {', '.join(written)}")
+    if getattr(step, "branch", None):
+        lines.append(f"task branch: {step.branch}")
+    if getattr(step, "pull_request", None) is not None:
+        lines.append(f"pull request: {step.pull_request}")
+    lines += [f"  - {reason}" for reason in getattr(step, "reasons", ())]
+    return lines
+
+
 def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, *, clock=None, gh: str | None = None,
                   check_project: bool = False, base: str | None = None, scan=None) -> RunController:
     """The controller of the runs of a project, with the adapter the frame or the work order names.
@@ -491,6 +508,37 @@ def _decide_command(session: Session, blocker_id: str) -> dict[str, str]:
     return command(session.command(f'decide {blocker_id} retry --note "<why>"'))
 
 
+def _after_a_refused_change(session: Session, view: views.RunView, text: str) -> dict[str, str]:
+    """What lifts the refusal of an approval, a rejection or a merge of the change of a run.
+
+    Never the inbox: the next step is about this run. A run that is still
+    followed or blocked is followed or decided first; a rejected change is
+    final; for everything else the table of runs shows what the refusal names.
+    """
+    phase = session.phase(view)
+    if phase in (views.AGENT, views.VERIFICATION, views.DECISION):
+        return _next_of_phase(session, view, phase)
+    if "was rejected" in text or phase == views.REJECTED:
+        return action(f"a rejection is not taken back; a new attempt of the task starts with: {session.command('run ' + view.task)}")
+    return command(session.command("status"))
+
+
+def _after_a_refused_start(session: Session, task: str, reasons) -> dict[str, str]:
+    """What lifts the refusal of a start, read from its first reason that names something to do."""
+    for reason in reasons:
+        blocker = re.search(r"open blocker (BLK-\d{8}T\d{6}Z-[0-9a-f]{6})", reason)
+        if blocker:
+            return _decide_command(session, blocker.group(1))
+        run = re.search(r"\b(RUN-\d{8}T\d{6}Z-[0-9a-f]{6})\b", reason)
+        if run:
+            return command(session.command(f"resume {run.group(1)}"))
+        if "was abandoned" in reason:
+            return command(session.command(f"approve task {task}"))
+        if "bring them together" in reason:
+            return command(session.git_command("pull --ff-only origin main"))
+    return action("lift what the refusal names, then run the same command again")
+
+
 def _next_of_phase(session: Session, view: views.RunView, phase: str) -> dict[str, str] | None:
     """What the owner most likely does next with a run in this phase."""
     if phase in (views.AGENT, views.VERIFICATION):
@@ -562,12 +610,13 @@ def inbox(session: Session, args) -> Result:
     session.out.table(("waits", "task", "run", "reason", "command"),
                       [(words[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
                        for i in items],
-                      empty="Nothing waits for you.")
+                      empty=None)                          # an empty inbox is said once, by the line Next:
     return Result("done", {"items": items, "count": len(items)}, _first_step(items))
 
 
 def status(session: Session, args) -> Result:
     """The table of runs: what the records and GitHub say about each."""
+    session.records                                        # a folder that is no project of the factory stops here
     records, pulls, checks = collect(session.project, session.github)
     rows = views.status_rows(records, pulls, checks, full=True)
     tasks = {r.data["run"]: r.data["task"] for r in records if r.kind == "workorder"}
@@ -694,7 +743,7 @@ def approve_change_command(session: Session, args) -> Result:
         if existing:                                       # approved before, and its pull request is no longer open
             session.out.show(f"approval {existing[-1].id} exists already; {exc}")
             return Result("nothing_to_do", _change_data(view, existing[-1].id, False, None), _next_of_phase(session, view, session.phase(view)))
-        raise Refused("change_refused", str(exc), session.next_from_inbox()) from None
+        raise Refused("change_refused", str(exc), _after_a_refused_change(session, view, str(exc))) from None
     view = session.view(run)
     approval = step.written[0] if step.written else view.approvals[-1].id
     session.out.show(step.action, "green" if step.written else None)
@@ -726,7 +775,7 @@ def reject(session: Session, args) -> Result:
     try:
         step = reject_change(session.project, session.github, key, run, args.reason)
     except ChangeRefused as exc:
-        raise Refused("change_refused", str(exc), session.next_from_inbox()) from None
+        raise Refused("change_refused", str(exc), _after_a_refused_change(session, view, str(exc))) from None
     session.out.show(step.action, "green")
     return Result("done", _change_data(view, step.written[0], True, step.pull_request), session.next_from_inbox())
 
@@ -873,10 +922,8 @@ def run(session: Session, args) -> Result:
     if isinstance(started, StartRefused):
         if started.blocker_id:
             go_on = _decide_command(session, started.blocker_id)
-        elif any("bring them together" in reason for reason in started.reasons):
-            go_on = command(session.git_command("pull --ff-only origin main"))
         else:
-            go_on = session.next_from_inbox()
+            go_on = _after_a_refused_start(session, task, started.reasons)
         raise Refused("start_refused", f"the start of {task} was refused: " + "; ".join(started.reasons), go_on,
                       {"task": task, "run": started.run_id, "work_order": started.work_order_id, "phase": views.DECISION
                        if started.blocker_id else None, "steps": [], "evidence": None, "blocker": started.blocker_id})
@@ -936,7 +983,7 @@ def merge(session: Session, args) -> Result:
                        stdin=subprocess.DEVNULL, capture_output=True)
         if (before := merged_before()) is not None:
             return before
-        raise Refused("change_refused", str(exc), session.next_from_inbox()) from None
+        raise Refused("change_refused", str(exc), _after_a_refused_change(session, view, str(exc))) from None
     data = {"run": run, "task": view.task, "merged": step.merged, "action": step.action, "reasons": list(step.reasons),
             "written": list(step.written), "pull_request": step.pull_request, "merge_commit": None}
     session.out.show(step.action, "green" if step.merged and not step.reasons else "red")
@@ -975,7 +1022,8 @@ def _merge_owner(session: Session, branch: str) -> Result:
     try:
         step = merge_owner_change(session.project, session.github, branch)
     except ChangeRefused as exc:
-        raise Refused("change_refused", f"nothing merged: {exc}", session.next_from_inbox()) from None
+        raise Refused("change_refused", f"nothing merged: {exc}",
+                      action(f"an owner change needs an open pull request of a branch owner/<topic>: gh pr list --repo {session.name}")) from None
     data = {"branch": branch, "merged": step.merged, "action": step.action, "reasons": list(step.reasons),
             "pull_request": step.pull_request}
     session.out.show(step.action, "green" if step.merged and not step.reasons else "red")

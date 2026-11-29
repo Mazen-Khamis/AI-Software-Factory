@@ -13,7 +13,7 @@ Requirements: IR-020 (everything through the command line), FR-060 (one command 
 ## 2. Principles
 
 1. **The core decides, the command line shows.** No subcommand checks less than the core; none writes a record the core would not write.
-2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the owner authorised (a decision `retry`, a new approval) and gets a new identity. Reading commands show the state as it is now, which may have changed.
+2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the owner authorised (a decision `retry`, a new approval) and gets a new identity. A rejection of the change of a run is such a transition as well: after it, `run` starts a new attempt of the task (added on 29 Nov 2026, not reviewed). Reading commands show the state as it is now, which may have changed.
 3. **A refused or blocked command says why, and what to do next**, as the exact command to type.
 4. **Nothing secret is ever printed**: no token, no key, no passphrase, no text of the model.
 5. **The human key is used only by the subcommands that need it**, each shows what it signs before it asks for the passphrase, and none of them runs unless the package `factory` is loaded from a checkout of the factory that is a clean `main` (the guard of `tools/owner/common.py`, reused, not rewritten). The project repository is checked by the core as before (local `main` equals the remote, github-and-ci.md 8.5).
@@ -58,6 +58,8 @@ The project is the current folder unless `--project` names another. Identifiers 
 | needs a decision | a blocker | the owner decides it |
 
 `resume RUN-…` continues a run in whatever phase it is: it asks the core for the run's state, follows the agent if the run has no run record, then follows the verification if there is no evidence; it never dispatches again and never starts a second verification run (the core finds an existing dispatch by the run's name, adapter contract 4.4, and an existing verification run by its name, github-and-ci.md 4.3). `verify RUN-…` is `resume` limited to the verification phase, kept because the guide uses it. `run` waits by default; `--no-wait` returns after the dispatch with the command to `resume`.
+
+A rejected change ends the life of its run, and the task is free for a new attempt: `run TASK-…` then writes a new work order with a new run identifier, from the approval of the states that still holds. Without this rule a task would be stuck after a rejection, because a rejection leaves no blocker to decide `retry` on, and `approve task` writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
 
 `agent_trial.py` and `forge_evidence.py` stay test tools under `tools/owner/` and are not part of the command line. The other scripts of `tools/owner/` become thin wrappers that call the same functions, so that the guide and the integration tests keep working; they are removed after stage A.
 
