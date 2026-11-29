@@ -80,7 +80,8 @@ DATA = {
         "approvals": many(obj({"id": rid("APR"), "states": {"type": "object", "additionalProperties": s(STATE)}, "current": flag})),
         "runs": many(run_of_chain)}))}),
     "approve task": obj({"task": task, "approval": rid("APR"), "written": flag, "covers": many(obj({
-        "kind": {"enum": ["frame", "requirement", "task", "tests"]}, "ref": text, "state": s(STATE)}))}),
+        "kind": {"enum": ["frame", "requirement", "task", "tests"]}, "ref": text, "state": s(STATE)})),
+        "again": flag}),                                   # asked for with --again (added on 29 Nov 2026)
     "run": follow,
     "resume": follow,
     "verify": follow,

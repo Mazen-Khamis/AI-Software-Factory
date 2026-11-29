@@ -736,17 +736,23 @@ def shipped(session: Session, args) -> Result:
 # ------------------------------------------------------------ the human key
 
 def approve_task(session: Session, args) -> Result:
-    """Approves the states of a task (FR-030)."""
+    """Approves the states of a task (FR-030); with `--again` also when an approval of these states exists."""
     key = _with_key(session, "human")
+    # `--again` is the owner's explicit decision for another attempt of the task: `run` starts a new attempt
+    # once the newest approval of the current states is another one than the one the latest run started from.
+    # What is signed is shown as for every signature.
     task = _task(args.task)
-    done = approve_states(session.project, key, task, args.note, show=session.out.note)
-    data = {key_: done[key_] for key_ in ("task", "approval", "written", "covers")}
+    again = bool(getattr(args, "again", False))
+    done = approve_states(session.project, key, task, args.note, show=session.out.note, again=again)
+    data = {**{key_: done[key_] for key_ in ("task", "approval", "written", "covers")}, "again": again}
     go_on = command(session.command(f"run {task}"))
     if not done["written"]:
         session.out.show(f"approval {done['approval']} of the current states of {task} exists already; nothing was written"
                          + _pushed_or_not(done["pushed"]))
         return Result("nothing_to_do", data, go_on)
     session.out.show(f"approval {done['approval']} written in commit {done['commit']}; the records branch is pushed", "green")
+    if again:
+        session.out.show(f"asked for with --again: the next run of {task} is a new attempt")
     return Result("done", data, go_on)
 
 

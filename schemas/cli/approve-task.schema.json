@@ -66,6 +66,9 @@
             ],
             "additionalProperties": false
           }
+        },
+        "again": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -73,7 +76,8 @@
         "task",
         "approval",
         "written",
-        "covers"
+        "covers",
+        "again"
       ],
       "additionalProperties": false
     },
