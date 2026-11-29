@@ -117,19 +117,23 @@ jobs:
         run: python trusted/.factory/agent/agent_job.py duplicate --out "$WORK/report"
 
       # 3. The work order, from the records branch. The run is refused here
-      # unless the limits, the model name and the access identifier match.
+      # unless the limits, the model name and the access identifier match, and
+      # unless the commit that added the work order is signed with the recording
+      # key of the list of signers of the default branch. The whole history is
+      # fetched, so that this commit can be found.
       - name: Check out the records branch
         if: steps.claim.outcome == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: factory-records
           path: records
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Read the work order
         id: order
         if: steps.claim.outcome == 'success'
-        run: python trusted/.factory/agent/agent_job.py order --records records --work "$WORK"
+        run: python trusted/.factory/agent/agent_job.py order --records records --signers trusted/.factory/allowed_signers --work "$WORK"
 
       - name: Check out the base commit of the work order
         if: steps.order.outcome == 'success'

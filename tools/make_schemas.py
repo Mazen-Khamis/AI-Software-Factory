@@ -135,4 +135,12 @@ schema("result", {"repository_id": {"type": "integer", "minimum": 1},
         "result": {"enum": ["passed","failed","not executable"]},
         "environment": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}},
         "tests": obj({k: count for k in ("total","failed","errors","skipped")})}, record=False)
+# Result file of the verification run for an owner branch (ADR-0009, decision point 4). No task, no tests:
+# it names the base and the head that were judged. Its own schema, so that it is never read as a result of a task.
+schema("owner-result", {"kind": {"const": "owner_change"}, "repository_id": {"type": "integer", "minimum": 1},
+        "run": obj({"id": {"type": "integer", "minimum": 1}, "attempt": {"type": "integer", "minimum": 1}}),
+        "pull_request": {"type": "integer", "minimum": 1},
+        "base_commit": s(C), "head_commit": s(C), "definition_commit": s(C),
+        "result": {"enum": ["passed","failed","not executable"]},
+        "problems": {"type": "array", "items": {"type": "string"}}}, record=False)
 print("ok")
