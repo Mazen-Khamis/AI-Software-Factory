@@ -26,14 +26,14 @@ The permissions are those of the `GITHUB_TOKEN`. "Checks out" names what the job
 | --- | --- | --- | --- | --- | --- |
 | `verify-trusted.yml` | `verify-trusted` | `contents: read` | none | the default branch at the commit of the run; the head of the pull request | yes |
 | `verify-trusted.yml` | `attest` | `contents: read`, `id-token: write`, `attestations: write` | none | nothing | no |
-| `approval-gate.yml` | `approval-gate` | `contents: read`, `actions: read`, `attestations: read` | none | the default branch; the records branch | no |
+| `approval-gate.yml` | `approval-gate` | `contents: read`, `actions: read`, `attestations: read` | none | the default branch; the records branch; for an owner branch only, the head of the pull request, read and never run | no |
 | `factory-agent.yml` | `agent` | `contents: read`, `actions: read` | `CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only | the default branch at the commit of the run; the records branch; the base commit of the work order | no |
 
 What follows from the table:
 
 - The only job that runs code written by the agent is `verify-trusted`. Its token can read the repository and nothing else: it cannot write to a branch, cannot sign an attestation, cannot reach a secret. It holds neither key.
 - The job that signs the result file, `attest`, checks out nothing and runs no command of the repository. It is the only one with `id-token: write`.
-- `approval-gate` reads; it runs the gate script of the default branch, never anything of the task branch.
+- `approval-gate` reads; it runs the gate script of the default branch, never anything of the task branch. Proposed with the build of ADR-0009 and not reviewed: for a branch named `owner/…` it fetches the commits of the pull request, so that the gate script can check the signatures of the owner and what the change touches. Nothing of that checkout is run or installed. A task branch is still never checked out by this job.
 - `agent` is the only job with a secret, and the secret is in the environment of one step. That step is reached only in the first attempt of the authoritative run, and only if the access identifier of the repository is the one of the work order. The agent in it has file tools only: it reads and writes files of the checked-out base commit and runs no command, so the job runs no code of a task branch. Its token can read the repository and the runs, and nothing else; it has no `id-token`. The runner has network access, which the agent needs to reach its provider; code that reached execution in that step could read the secret and reach the network, a risk that ADR-0007 accepts.
 - No job holds the human key or the recording key. A job therefore cannot write a record, and no record a job could forge would carry a signature that counts.
 

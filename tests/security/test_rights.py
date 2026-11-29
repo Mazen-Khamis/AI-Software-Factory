@@ -107,10 +107,17 @@ def test_the_job_that_runs_code_of_the_agent_can_only_read_and_holds_no_secret()
     job = real[running[0]]
     assert job["permissions"] == {"contents": "read"} and job["secrets"] == set() and job["persisted"] == []
     # every other job runs nothing of the task branch: it checks out no head of a pull request, or nothing at all
+    # The one exception (ADR-0009): the gate fetches the commits of an owner branch, as data for its script.
+    gate = ("approval-gate.yml", "approval-gate")
     for name, other in real.items():
         if name not in running:
-            assert not any("head" in ref for ref in other["checkouts"]), name
-            assert "candidate" not in other["run"], name
+            heads = [ref for ref in other["checkouts"] if "head" in ref]
+            assert heads == (["${{ github.event.pull_request.head.sha }}"] if name == gate else []), name
+            assert "candidate" not in other["run"].replace("--candidate candidate", ""), name
+    workflow = yaml.safe_load((ROOT / "src" / "factory" / "project_files" / ".github" / "workflows" / gate[0]).read_text(encoding="utf-8"))
+    fetched = [step for step in workflow["jobs"][gate[1]]["steps"] if "head.sha" in str(step.get("with", {}))]
+    assert [step["if"] for step in fetched] == ["startsWith(github.event.pull_request.head.ref, 'owner/')"]
+    assert not any(word in real[gate]["run"] for word in ("pip install ./", "pytest", "cd candidate", "candidate/"))
     assert real[("verify-trusted.yml", "attest")]["checkouts"] == []
     assert [name for name, job in real.items() if (job["permissions"] or {}).get("id-token") == "write"] == [
         ("verify-trusted.yml", "attest")]
@@ -125,8 +132,9 @@ def test_checkouts_of_the_document_are_the_checkouts_of_the_workflows():
         "${{ github.sha }}", "${{ github.event.pull_request.head.sha }}"]
     assert "head of the pull request" in stated[("verify-trusted.yml", "verify-trusted")]["checks out"]
     assert real[("approval-gate.yml", "approval-gate")]["checkouts"] == [
-        "${{ github.event.repository.default_branch }}", "factory-records"]
-    assert stated[("approval-gate.yml", "approval-gate")]["checks out"] == "the default branch; the records branch"
+        "${{ github.event.repository.default_branch }}", "factory-records", "${{ github.event.pull_request.head.sha }}"]
+    assert stated[("approval-gate.yml", "approval-gate")]["checks out"] == (
+        "the default branch; the records branch; for an owner branch only, the head of the pull request, read and never run")
     assert real[("factory-agent.yml", "agent")]["checkouts"] == [
         "${{ github.sha }}", "factory-records", "${{ steps.order.outputs.base_commit }}"]
     assert stated[("factory-agent.yml", "agent")]["checks out"] == (

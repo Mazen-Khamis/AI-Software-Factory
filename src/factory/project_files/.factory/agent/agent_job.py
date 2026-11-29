@@ -237,8 +237,48 @@ def order_problem(order: Any, inputs: dict[str, Any], credential: str) -> str | 
     return None
 
 
-def find_order(records: Path, run_id: str) -> Any:
-    """The one work order of the records branch that names this run."""
+GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
+
+
+def signed_order(records: Path, path: str, signers: Path) -> Any:
+    """The work order as the commit that added it holds it, if that commit is signed with the recording key.
+
+    The work order tells the job what to run and with which access, and it
+    comes from a branch that the job only reads. So the job takes it only
+    from a commit that carries a good signature of a key of the role
+    `factory` on the list of signers of the default branch, which is the
+    trusted checkout of the job. A file that a later commit changed is not
+    read: the content comes from the signed commit itself.
+    """
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(records), *args], env=dict(os.environ, LC_ALL="C", TZ="UTC"),
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    listed = git("log", "--diff-filter=A", "--format=%H", "HEAD", "--", path)
+    commits = listed.stdout.decode("ascii", errors="replace").split()
+    if listed.returncode != 0 or len(commits) != 1:
+        raise Refused(f"the commit of the records branch that added {path} cannot be found; "
+                      "the records branch must be checked out with its whole history")
+    if not signers.is_file():
+        raise Refused("the list of signers of the default branch cannot be read")
+    verified = git("-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={signers.resolve()}",
+                   "-c", "gpg.minTrustLevel=fully", "verify-commit", commits[0])
+    match = GOOD_SIGNATURE.search((verified.stderr + b"\n" + verified.stdout).decode("utf-8", errors="replace"))
+    if verified.returncode != 0 or not match:
+        raise Refused(f"the commit {commits[0]} that added {path} has no good signature of a key on the list of "
+                      "signers of the default branch")
+    if not (match.group(1).endswith("@role-factory") and len(match.group(1)) > len("@role-factory")):
+        raise Refused(f"the commit {commits[0]} that added {path} is signed by {match.group(1)}, "
+                      "not with the recording key of the factory")
+    shown = git("show", f"{commits[0]}:{path}")
+    try:
+        return yaml.safe_load(shown.stdout.decode("utf-8")) if shown.returncode == 0 else None
+    except (UnicodeDecodeError, yaml.YAMLError):
+        return None
+
+
+def find_order(records: Path, run_id: str, signers: Path) -> Any:
+    """The one work order of the records branch that names this run, from the signed commit that added it."""
     found = []
     for file in sorted((records / "workorders").glob("*.yaml")):
         try:
@@ -246,17 +286,21 @@ def find_order(records: Path, run_id: str) -> Any:
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             continue
         if isinstance(data, dict) and data.get("run") == run_id:
-            found.append(data)
+            found.append((data, file))
     if len(found) != 1:
         raise Refused(f"the records branch holds {len(found)} work orders for {run_id}, not one")
-    return found[0]
+    data, file = found[0]
+    signed = signed_order(records, file.relative_to(records).as_posix(), signers)
+    if signed != data:
+        raise Refused(f"{file.name} of the records branch is not what its signed commit holds")
+    return signed
 
 
 def order(args) -> int:
     work = Path(args.work)
     try:
         inputs = checked_inputs()
-        found = find_order(Path(args.records), inputs["run_id"])
+        found = find_order(Path(args.records), inputs["run_id"], Path(args.signers))
         problem = order_problem(found, inputs, env("CREDENTIAL_ID"))
         if problem:
             raise Refused(problem)
@@ -457,6 +501,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_argument("--out", required=True)
     sub = commands.add_parser("order")
     sub.add_argument("--records", required=True)
+    sub.add_argument("--signers", required=True)
     sub.add_argument("--work", required=True)
     sub = commands.add_parser("package")
     for name in ("--project", "--git-dir", "--work", "--gitleaks", "--out"):

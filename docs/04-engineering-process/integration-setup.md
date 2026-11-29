@@ -474,6 +474,41 @@ Each prints the run at its end. The tests are `tests/integration/test_agent_gith
 python %S%\owner.py use
 ```
 
+## 18. A change of the owner through an owner branch (ADR-0009)
+
+Added by the coding agent with the build of ADR-0009, not reviewed. ADR-0009 is proposed, not accepted: nothing here is to be relied on before the owner accepted the decision and OC-01 and OC-05 ran against GitHub.
+
+It needs the workflows and the gate script of this version on `main` of the project, brought in once more by the exception of ADR-0008 (section 16): the two workflows, the gate script and the script of the agent job changed.
+
+What the owner does, in his own window, for a change of the frame, the list of signers, a requirement, a task or a test:
+
+```
+cd /d %FACTORY_INTEGRATION_REPO%
+git switch main
+git pull
+git switch -c owner/<topic>
+```
+
+Change the files. Not `.github\`, and nothing under `.factory\gate\`, `.factory\verify\` or `.factory\agent\`. Then commit, signed with the human key, and push **(human key)**:
+
+```
+git add --all
+git -c gpg.format=ssh -c user.signingkey=%HUM% commit -S -m "<what changes>"
+git push -u origin owner/<topic>
+gh pr create --repo %R% --base main --head owner/<topic> --title "<what changes>" --body ""
+```
+
+Both checks start by themselves. `verify-trusted` runs no test for an owner branch; it checks the signatures and what the change touches. `approval-gate` waits up to six minutes for it and then checks the same again. When both are green:
+
+```
+python %S%\merge_owner.py %R% owner/<topic>
+git pull
+```
+
+See: `merged: main is at … with the tree of the owner's head …`. No approval record is written: the signatures of the commits are the approval. If the change touched the frame, the list of signers, a requirement, a task or a test, the states of the tasks need a new approval before the next start (section 5).
+
+The tests against GitHub, written and not run: `python -m pytest -m integration tests\integration\test_owner_change_github.py -v -s`, with the variables its head names.
+
 ## Open
 
 - Whether `gh attestation verify` reports the fields of the certificate under the names the core reads (`subjectAlternativeName`, `sourceRepositoryIdentifier`, `runInvocationURI`, `runnerEnvironment`). If one differs, GC-02 fails with a message that names the field.
