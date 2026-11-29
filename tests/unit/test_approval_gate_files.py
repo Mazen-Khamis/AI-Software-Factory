@@ -36,7 +36,12 @@ def test_workflow_is_started_by_pull_request_target_also_by_a_label_with_the_run
 @pytest.mark.req("FR-033")
 def test_job_always_runs_so_that_a_skipped_job_can_never_count_as_a_passed_check():
     """GitHub reports a skipped job as a success of a required check."""
-    assert "if" not in JOB and not any("if" in step for step in STEPS)
+    assert "if" not in JOB
+    # One step has a condition: the checkout of the commits of an owner branch (ADR-0009). A step that is
+    # skipped does not skip the job, and the step that applies the rule, the last one, has no condition.
+    assert {step["name"]: step["if"] for step in STEPS if "if" in step} == {
+        "Check out the head of an owner branch": "startsWith(github.event.pull_request.head.ref, 'owner/')"}
+    assert "if" not in STEPS[-1] and STEPS[-1]["name"] == "Apply the rule for a merge"
     assert not any(step.get("continue-on-error") for step in STEPS) and "continue-on-error" not in JOB
 
 
@@ -63,22 +68,30 @@ def test_no_code_and_no_checkout_of_the_task_branch():
     assert [(c["with"]["path"], c["with"]["ref"]) for c in checkouts] == [
         ("trusted", "${{ github.event.repository.default_branch }}"),
         ("records", "factory-records"),
+        ("candidate", "${{ github.event.pull_request.head.sha }}"),
     ]
     assert all(c["with"]["persist-credentials"] is False for c in checkouts)
     assert checkouts[1]["with"]["fetch-depth"] == 0                    # the whole history of the records is checked
-    assert "head.ref" not in TEXT and "head_ref" not in TEXT.lower()
-    # the head of the pull request is a value the script compares, read through the environment; it is never checked out
-    assert JOB["env"] == {"HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+    # A task branch is never checked out: the one checkout of a head is for an owner branch only (ADR-0009),
+    # whose commits the rule reads and never runs. The name of the branch reaches the script through the
+    # environment and is used in that one condition, nowhere else.
+    assert checkouts[2]["name"] == "Check out the head of an owner branch" and "if" in checkouts[2]
+    assert TEXT.count("head.ref") == 2 and TEXT.count("HEAD_REF") == 1 and "github.head_ref" not in TEXT
+    code = [step.get("run", "") for step in STEPS]
+    assert not any("candidate/" in run or "cd candidate" in run or "pip install" in run and "candidate" in run for run in code)
+    assert JOB["env"] == {"HEAD_REF": "${{ github.event.pull_request.head.ref }}",
+                          "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
                           "PULL_REQUEST": "${{ github.event.pull_request.number }}",
                           "DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}"}
     assert "${{" not in "".join(step.get("run", "") for step in STEPS)
-    assert not any("head.sha" in json.dumps(step.get("with", {})) for step in STEPS)
+    assert [step["name"] for step in STEPS if "head.sha" in json.dumps(step.get("with", {}))] == [
+        "Check out the head of an owner branch"]
 
 
 @pytest.mark.req("SR-021")
 def test_every_action_is_pinned_to_a_full_commit_and_to_the_commits_verify_trusted_uses():
     lines = [line.strip() for line in TEXT.splitlines() if "uses:" in line]
-    assert len(lines) == 3
+    assert len(lines) == 4
     for line in lines:
         assert re.search(r"uses: actions/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), line
     other = (SHIPPED / ".github" / "workflows" / "verify-trusted.yml").read_text(encoding="utf-8")
@@ -100,7 +113,8 @@ def test_gh_is_installed_in_the_pinned_version_with_the_checksum_of_the_devconta
     assert run.index("sha256sum -c -") < run.index("tar -xzf") < run.index("--version")
     assert 'echo "GATE=$RUNNER_TEMP/gate" >> "$GITHUB_ENV"' in run
     assert "runner." not in json.dumps(JOB["env"])
-    assert STEPS[-1]["run"] == 'python trusted/.factory/gate/approval_gate.py --records records --trusted trusted --gh "$GATE/bin/gh"'
+    assert STEPS[-1]["run"] == ('python trusted/.factory/gate/approval_gate.py --records records --trusted trusted '
+                                '--candidate candidate --gh "$GATE/bin/gh"')
 
 
 @pytest.mark.req("FR-033")
@@ -117,7 +131,7 @@ def test_pyyaml_is_installed_in_one_pinned_version_with_require_hashes_and_nothi
 def test_steps_are_in_the_order_of_the_specification():
     assert [step["name"] for step in STEPS] == [
         "Install gh in the pinned version", "Check out the default branch", "Check out the records branch",
-        "Set up Python", "Install PyYAML in the pinned version", "Apply the rule for a merge"]
+        "Check out the head of an owner branch", "Set up Python", "Install PyYAML in the pinned version", "Apply the rule for a merge"]
 
 
 @pytest.mark.support

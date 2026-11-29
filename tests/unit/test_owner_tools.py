@@ -18,7 +18,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 OWNER = ROOT / "tools" / "owner"
 GUIDE = ROOT / "docs" / "04-engineering-process" / "integration-setup.md"
-SCRIPTS = ("agent_trial.py", "approve.py", "approve_change.py", "decide.py", "forge_evidence.py", "merge.py", "reject_change.py",
+SCRIPTS = ("agent_trial.py", "approve.py", "approve_change.py", "decide.py", "forge_evidence.py", "merge.py", "merge_owner.py",
+           "reject_change.py",
            "run_task.py", "verify_step.py")
 HUMAN_KEY_SCRIPTS = ("approve.py", "approve_change.py", "decide.py", "reject_change.py")
 

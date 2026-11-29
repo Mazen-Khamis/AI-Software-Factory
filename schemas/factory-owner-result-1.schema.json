@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-owner-result-1.schema.json",
+  "title": "factory/owner-result/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/owner-result/1"
+    },
+    "kind": {
+      "const": "owner_change"
+    },
+    "repository_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "attempt"
+      ],
+      "additionalProperties": false
+    },
+    "pull_request": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "base_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "head_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "definition_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "result": {
+      "enum": [
+        "passed",
+        "failed",
+        "not executable"
+      ]
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "repository_id",
+    "run",
+    "pull_request",
+    "base_commit",
+    "head_commit",
+    "definition_commit",
+    "result",
+    "problems"
+  ],
+  "additionalProperties": false
+}
