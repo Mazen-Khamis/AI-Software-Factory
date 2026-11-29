@@ -81,7 +81,8 @@ def _seconds(text: str) -> float:
 def build_parser() -> Parser:
     shared = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
     group = shared.add_argument_group("options of every subcommand")
-    group.add_argument("--project", metavar="FOLDER", help="the local clone of the project (default: FACTORY_PROJECT, or the current folder)")
+    group.add_argument("--project", metavar="FOLDER", help="the local clone of the project (default: FACTORY_PROJECT, then the current folder if it is "
+                                                                 "a project of the factory, then the configuration file)")
     group.add_argument("--repo", metavar="OWNER/NAME", help="the repository on GitHub (default: read from the remote origin of the project)")
     group.add_argument("--human-key", metavar="PATH", dest="human_key", help="path of your human key (default: FACTORY_HUMAN_KEY)")
     group.add_argument("--recording-key", metavar="PATH", dest="recording_key",
