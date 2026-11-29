@@ -398,7 +398,9 @@ def test_cl06_subcommand_with_a_key_stops_with_exit_3_before_it_reads_a_record(n
             assert answer["outcome"] == "environment" and answer["error"]["code"] == "checkout_not_released"
             assert says in answer["error"]["text"] and "action" in answer["next"]
         else:
-            assert says in shown.err and "Nothing was done" in shown.err and shown.out.startswith("Next: bring the factory checkout")
+            first, then = shown.out.splitlines()[:2]              # the project is named, and no record of it was read
+            assert first.startswith("project: ") and then.startswith("Next: bring the factory checkout")
+            assert says in shown.err and "Nothing was done" in shown.err
 
 
 @pytest.mark.req("SR-006")
@@ -1132,3 +1134,196 @@ def test_f3_wrapper_scripts_print_the_action_the_records_and_the_pull_request_no
     assert len(printed) == 1 and printed[0].startswith("not started: the local branch main is at ")
     for line in text.splitlines() + printed + merged:
         assert "Step(" not in line and "StartedRun(" not in line and "MergeStep(" not in line, line
+
+
+# ------------------------- which project is used, and no push without something to push
+
+def config_naming(tmp_path, folder):
+    """A configuration file in the home folder of the test that names this folder as the project."""
+    home = tmp_path / "home" / ".factory"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "config.toml").write_text(f"project = '{folder}'\n", encoding="utf-8")
+    return home / "config.toml"
+
+
+@pytest.mark.req("IR-020")
+def test_project_is_the_option_then_the_variable_then_the_working_directory_then_the_file(made, tmp_path, monkeypatch):
+    repo = made.project.repo.resolve()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    def used(*arguments):
+        answer = made.factory("inbox", *arguments)
+        as_json = made.factory("inbox", *arguments, "--json")
+        as_json.json
+        assert answer.project_line.startswith(f"project: {as_json.json_project['folder']} (")
+        return answer.code, answer.project_line, as_json.json_project["source"]
+
+    # in the folder of a project, that project is used: a file in the home folder does not move the command away
+    file = config_naming(tmp_path, elsewhere)
+    assert used() == (0, f"project: {repo} (the working directory)", "working directory")
+    (repo / "inside").mkdir()
+    monkeypatch.chdir(repo / "inside")                               # also from a folder inside it
+    assert used() == (0, f"project: {repo} (the working directory)", "working directory")
+    # the file counts where the working directory is no project of the factory
+    monkeypatch.chdir(tmp_path)
+    assert used() == (3, f"project: {elsewhere.resolve()} (the configuration file {file})", "configuration file")
+    config_naming(tmp_path, repo)
+    assert used() == (0, f"project: {repo} (the configuration file {file})", "configuration file")
+    # the variable comes before the working directory, and the option before the variable
+    config_naming(tmp_path, elsewhere)
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("FACTORY_PROJECT", str(elsewhere))
+    assert used() == (3, f"project: {elsewhere.resolve()} (FACTORY_PROJECT)", "FACTORY_PROJECT")
+    assert used("--project", repo) == (0, f"project: {repo} (--project)", "--project")
+    monkeypatch.delenv("FACTORY_PROJECT")
+    # no project anywhere: the working directory, and the command says what it lacks
+    (tmp_path / "home" / ".factory" / "config.toml").unlink()
+    monkeypatch.chdir(elsewhere)
+    assert used() == (3, f"project: {elsewhere.resolve()} (the working directory)", "working directory")
+
+
+@pytest.mark.req("IR-020")
+def test_clone_that_has_the_records_branch_only_on_origin_is_a_project_of_the_factory(made, tmp_path, monkeypatch):
+    clone = tmp_path / "second-clone"
+    subprocess.run(["git", "clone", "--quiet", str(made.remote), str(clone)], check=True, capture_output=True)
+    assert config.project_here(clone) == clone.resolve() and config.project_here(tmp_path) is None
+    config_naming(tmp_path, made.project.repo)
+    monkeypatch.chdir(clone)
+    answer = made.factory("inbox")
+    assert answer.project_line == f"project: {clone.resolve()} (the working directory)"
+    assert answer.code == 3 and answer.next == "git fetch origin factory-records:factory-records"     # and it says what it lacks
+
+
+@pytest.mark.req("IR-020")
+def test_every_output_names_the_project_in_its_first_line_and_as_json_in_its_data(made, monkeypatch):
+    repo = made.project.repo.resolve()
+    line = f"project: {repo} (the working directory)"
+    field = {"folder": str(repo), "source": "working directory"}
+    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
+    calls = [["doctor"], ["inbox"], ["status"], ["chain", "REQ-0001"], ["use"],                     # reading
+             ["approve", "task", TASK], ["approve", "task", TASK], ["run", OTHER_TASK],             # done, repeated, refused
+             ["resume", "abcdef"], ["chain", "REQ-0009"], ["decide", "abcdef", "retry", "--note", "x"]]   # wrong use
+    for arguments in calls:
+        answer = made.factory(*arguments)
+        assert answer.project_line == line and answer.raw_out.startswith(line + "\n"), answer
+        as_json = made.factory(*arguments, "--json")
+        as_json.json
+        assert as_json.json_project == field, as_json
+    made.in_a_terminal()
+    assert made.factory("inbox").project_line == line                 # also in the form for a terminal
+    unread = made.factory("launch")                                   # arguments that could not be read name no project
+    assert unread.code == 2 and unread.project_line is None
+    assert made.factory("launch", "--json").json["data"] == {}
+
+
+class Pushes:
+    """Counts the pushes of the records branch, and can let them fail as when GitHub does not answer."""
+
+    def __init__(self, monkeypatch):
+        self.count, self.fail = 0, False
+        push = factory.records_branch.RecordsBranch.push_records
+        outer = self
+
+        def counted(records, remote, signing_key=None):
+            if outer.fail:
+                raise factory.records_branch.PushFailed("the remote did not answer")
+            outer.count += 1
+            return push(records, remote, signing_key)
+
+        monkeypatch.setattr(factory.records_branch.RecordsBranch, "push_records", counted)
+
+    def since(self):
+        count, self.count = self.count, 0
+        return count
+
+
+def remote_records(made):
+    return subprocess.run(["git", "-C", str(made.remote), "rev-parse", "refs/heads/factory-records"],
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.mark.req("FR-030", "FR-033", "FR-034")
+def test_command_that_wrote_nothing_does_not_push_and_does_not_touch_github(made, monkeypatch):
+    pushes = Pushes(monkeypatch)
+    assert made.factory("approve", "task", TASK).code == 0 and pushes.since() == 1
+    again = made.factory("approve", "task", TASK)
+    assert again.code == 0 and pushes.since() == 0, again
+    assert "exists already; nothing was written; nothing to push, the remote was not touched" in again.out
+
+    made.factory("run", TASK)
+    run = made.run_id()
+    assert made.factory("approve", "change", run).code == 0
+    assert remote_records(made) == made.project.head()
+    pushes.since()
+    made.github.calls.clear()
+    events = list(made.github.events)
+    again = made.factory("approve", "change", run)                    # no push, no label, no question to GitHub
+    assert again.code == 0 and "exists already; nothing was written; nothing to push" in again.out, again
+    assert pushes.since() == 0 and made.github.calls == [] and made.github.events == events
+    assert again.next == f"factory merge {run}"
+
+    made.factory("merge", run)
+    made.pull_main()
+    made.factory("approve", "task", OTHER_TASK)
+    made.factory("run", OTHER_TASK)
+    other = made.run_id()
+    assert made.factory("reject", other, "--reason", "Not wanted.").code == 0
+    pushes.since()
+    made.github.calls.clear()
+    again = made.factory("reject", other, "--reason", "Not wanted.")
+    assert again.code == 0 and "exists already; nothing was written; nothing to push" in again.out, again
+    assert pushes.since() == 0 and made.github.calls == []
+    assert commands.unpushed(made.project.repo) is False and remote_records(made) == made.project.head()
+
+
+@pytest.mark.req("FR-066")
+def test_repeated_decision_does_not_push(failing, monkeypatch):
+    made = failing
+    made.to_evidence()
+    blocker = made.records("blocker")[0].id
+    pushes = Pushes(monkeypatch)
+    assert made.factory("decide", blocker, "retry", "--note", "Once more.").code == 0 and pushes.since() == 1
+    again = made.factory("decide", blocker, "retry", "--note", "Once more.")
+    assert again.code == 0 and pushes.since() == 0 and "nothing to push, the remote was not touched" in again.out
+
+
+@pytest.mark.req("FR-030", "FR-033", "FR-034")
+def test_record_that_was_written_and_not_pushed_goes_out_with_the_repeat(made, monkeypatch):
+    """The push is left out only when there is nothing to push: what an earlier call could not push is pushed."""
+    pushes = Pushes(monkeypatch)
+    before = remote_records(made)
+    pushes.fail = True
+    failed = made.factory("approve", "task", TASK)
+    assert failed.code == 4 and "could not be pushed" in failed.err, failed
+    assert len(made.records("approval")) == 1 and remote_records(made) == before and commands.unpushed(made.project.repo)
+    pushes.fail = False
+    again = made.factory("approve", "task", TASK)
+    assert again.code == 0 and pushes.since() == 1, again
+    assert "exists already; nothing was written; the records branch was ahead of origin and is pushed now" in again.out
+    assert len(made.records("approval")) == 1 and remote_records(made) == made.project.head()
+
+    made.factory("run", TASK)
+    run = made.run_id()
+    pushes.since()
+    pushes.fail = True
+    assert made.factory("approve", "change", run).code == 4 and made.github.events == []      # written, not pushed, gate not started
+    pushes.fail = False
+    again = made.factory("approve", "change", run)                    # the core pushes it and starts the gate, and writes nothing
+    assert again.code == 0 and pushes.since() == 1 and "exists already; approval-gate started again" in again.out, again
+    assert [e[0] for e in made.github.events] == ["labeled"] and len(made.records("approval")) == 2
+    assert remote_records(made) == made.project.head()
+
+    made.factory("merge", run)
+    made.pull_main()
+    made.factory("approve", "task", OTHER_TASK)
+    made.factory("run", OTHER_TASK)
+    other = made.run_id()
+    pushes.since()
+    pushes.fail = True
+    assert made.factory("reject", other, "--reason", "Not wanted.").code == 4
+    pushes.fail = False
+    again = made.factory("reject", other, "--reason", "Not wanted.")
+    assert again.code == 0 and pushes.since() == 1 and "is pushed now" in again.out, again
+    assert "its pull request may still be open" in again.out and again.next == "factory status"
+    assert len(made.records("rejection")) == 1 and remote_records(made) == made.project.head()
