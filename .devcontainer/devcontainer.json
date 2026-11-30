@@ -21,6 +21,12 @@
   // set to the UID of the runner), and the user could then no longer write to
   // an environment made at build time.
   //
+  // Packages: postStartCommand installs the project again at every start, so
+  // that a container made before a dependency was added to pyproject.toml gets
+  // it without a rebuild (finding of stage A: a container without `rich`).
+  // tools/check_devcontainer.sh then compares the environment with
+  // pyproject.toml (tools/check_packages.py).
+  //
   // PATH: the login shell of the image puts its own Python first. Setting PATH
   // here keeps the virtual environment first for postStartCommand, for
   // terminals and for CI.
@@ -29,5 +35,5 @@
     "PATH": "/home/vscode/.venv/bin:${containerEnv:PATH}"
   },
   "postCreateCommand": "/usr/local/bin/python -m venv /home/vscode/.venv && /home/vscode/.venv/bin/python -m pip install -e \".[dev]\"",
-  "postStartCommand": "bash tools/check_devcontainer.sh"
+  "postStartCommand": "/home/vscode/.venv/bin/python -m pip install --quiet -e \".[dev]\" && bash tools/check_devcontainer.sh"
 }
