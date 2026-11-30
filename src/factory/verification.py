@@ -49,6 +49,7 @@ from typing import Any
 
 import yaml
 
+from factory import gh_call
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, attempts_of, certificate_problem, run_name, signer_identity
 from factory.records import RecordError, load_record, new_record_id
@@ -199,9 +200,9 @@ class GhCli(GitHub):
             result = subprocess.run([self.executable, *args], cwd=cwd, stdin=subprocess.DEVNULL,
                                     capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise GitHubError(f"gh {args[0]} could not be run: {type(exc).__name__}") from None
+            raise GitHubError(gh_call.not_run(args, exc)) from None
         if result.returncode != 0:
-            raise GitHubError(f"gh {' '.join(args[:2])} failed: {result.stderr.decode('utf-8', errors='replace').strip()}")
+            raise GitHubError(gh_call.failed(args, result.returncode, result.stderr))
         return result.stdout if binary else result.stdout.decode("utf-8", errors="replace")
 
     def _api(self, path: str, *args: str) -> Any:
@@ -283,7 +284,7 @@ class GhCli(GitHub):
             self._run("api", "--method", "DELETE", "-H", "Accept: application/vnd.github+json",
                       f"repos/{self.repo}/issues/{int(pull_request)}/labels/{urllib.parse.quote(label, safe='')}")
         except GitHubError as exc:
-            if "404" not in str(exc):
+            if "HTTP 404" not in str(exc):                 # not "404" alone: the message names the endpoint
                 raise
 
     def comment(self, pull_request: int, body: str) -> None:
@@ -306,7 +307,7 @@ class GhCli(GitHub):
         try:
             return self._api(f"/branches/{urllib.parse.quote(branch, safe='')}/protection")
         except GitHubError as exc:
-            if "404" in str(exc):
+            if "HTTP 404" in str(exc):
                 return None
             raise
 
