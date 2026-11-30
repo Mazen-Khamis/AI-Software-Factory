@@ -49,6 +49,7 @@ from typing import Any, Callable
 
 import yaml
 
+from factory import gh_call
 from factory.adapters.base import (
     COMPLETED, CONTRACT_VERSION, FAILED, INTERRUPTED, NOT_REPORTED, REPORT_INVALID, REPORT_MISSING, REPORT_OK,
     AgentAdapter, Clock, CollectRefused, Collected, Description, Ended, NotFound, Package, Pending, Running,
@@ -154,10 +155,10 @@ class GhPlatform(Platform):
         try:
             result = subprocess.run([self.executable, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise PlatformError(f"gh {args[0]} could not be run: {type(exc).__name__}") from None
+            raise PlatformError(gh_call.not_run(args, exc)) from None
         if result.returncode != 0:
-            error = result.stderr.decode("utf-8", errors="replace").strip()
-            raise PlatformError(f"gh {' '.join(args[:2])} failed: {error}", refused=bool(re.search(r"HTTP 4\d\d", error)))
+            error = result.stderr.decode("utf-8", errors="replace")       # what gh said, not the endpoint: a number in it is no status
+            raise PlatformError(gh_call.failed(args, result.returncode, result.stderr), refused=bool(re.search(r"HTTP 4\d\d", error)))
         return result.stdout if binary else result.stdout.decode("utf-8", errors="replace")
 
     def _get(self, path: str, *args: str) -> Any:

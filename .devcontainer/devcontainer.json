@@ -21,6 +21,14 @@
   // set to the UID of the runner), and the user could then no longer write to
   // an environment made at build time.
   //
+  // Packages: at every start postStartCommand compares the environment with
+  // pyproject.toml (tools/check_packages.py, which needs no network). Only if
+  // it finds a difference is the project installed again, so that a container
+  // made before a dependency was added gets it without a rebuild (finding
+  // O-11 of stage A: a container without `rich`). A start without network
+  // works while nothing is missing. tools/check_devcontainer.sh then checks
+  // the environment, the packages among it, and says what is still missing.
+  //
   // PATH: the login shell of the image puts its own Python first. Setting PATH
   // here keeps the virtual environment first for postStartCommand, for
   // terminals and for CI.
@@ -29,5 +37,5 @@
     "PATH": "/home/vscode/.venv/bin:${containerEnv:PATH}"
   },
   "postCreateCommand": "/usr/local/bin/python -m venv /home/vscode/.venv && /home/vscode/.venv/bin/python -m pip install -e \".[dev]\"",
-  "postStartCommand": "bash tools/check_devcontainer.sh"
+  "postStartCommand": "/home/vscode/.venv/bin/python tools/check_packages.py >/dev/null 2>&1 || /home/vscode/.venv/bin/python -m pip install --quiet -e \".[dev]\"; bash tools/check_devcontainer.sh"
 }

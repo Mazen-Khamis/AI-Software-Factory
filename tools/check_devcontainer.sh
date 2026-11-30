@@ -73,6 +73,15 @@ elif [ "${actionlint_version}" != "${ACTIONLINT_EXPECTED}" ]; then
   problems+=("actionlint is ${actionlint_version}; exactly ${ACTIONLINT_EXPECTED} is required.")
 fi
 
+# The packages of pyproject.toml, with the development packages. A container
+# made before a dependency was added does not have it until the project is
+# installed again.
+packages="$(python "$(dirname "$0")/check_packages.py" 2>&1)"
+if [ "$?" -ne 0 ]; then
+  problems+=("The Python environment does not have the packages of pyproject.toml; run: python -m pip install -e \".[dev]\"
+${packages}")
+fi
+
 for warning in ${warnings[@]+"${warnings[@]}"}; do
   echo "check_devcontainer: warning: ${warning}" >&2
 done
