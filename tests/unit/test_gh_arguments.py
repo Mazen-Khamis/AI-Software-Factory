@@ -320,6 +320,39 @@ LISTED = {
 }
 EVERY_CALL = [pytest.param(name, call, id=f"{name}.{call.name}") for name, entry in LISTED.items() for call in entry[4]]
 
+# `GhCommand` of the rule for a merge, which the gate script holds as a copy. `asked` is not used: its
+# message is that of the shipped file and changes with the next release of the shipped files (finding O-30).
+GH_COMMAND_CALLS = [
+    Call("repository", lambda gh: gh.repository(), [], True, None),              # from the environment of the job, no call
+    Call("gh_version", lambda gh: gh.gh_version(), [["--version"]], True, None),
+    Call("workflow_runs", lambda gh: gh.workflow_runs("verify-trusted.yml"),
+         [[*PAGES, f"{R}/actions/workflows/verify-trusted.yml/runs", "-f", "event=pull_request_target", "-F", "per_page=100"]],
+         True, None),
+    Call("run_attempt", lambda gh: gh.run_attempt(RUN, 2), [["api", *ACCEPT, f"{R}/actions/runs/{RUN}/attempts/2"]], True, None),
+    Call("result_file", lambda gh: gh.result_file(RUN),
+         [[*GET, f"{R}/actions/runs/{RUN}/artifacts", "-F", "per_page=100"], ["api", f"{R}/actions/artifacts/7/zip"]], True, None),
+    Call("attestation_verify", lambda gh: gh.attestation_verify(FILE, REPO, IDENTITY, bundle=BUNDLE, trusted_root=ROOT_FILE),
+         [["attestation", "verify", str(FILE), "--repo", REPO, "--cert-identity", IDENTITY, "--deny-self-hosted-runners",
+           "--format", "json", "--bundle", str(BUNDLE), "--custom-trusted-root", str(ROOT_FILE)]], True, None),
+]
+
+
+@pytest.mark.req("FR-033")
+@pytest.mark.parametrize("load", [lambda: merge_rule, load_copy], ids=["the rule for a merge", "the gate script"])
+def test_every_call_of_gh_command_passes_gh_exactly_the_listed_arguments(load, monkeypatch):
+    """The module and the copy the job `approval-gate` runs; the list names every public method of the class."""
+    module = load()
+    made = module.GhCommand
+    assert {name for name in vars(made) if not name.startswith("_")} == {call.name for call in GH_COMMAND_CALLS}
+    for call in GH_COMMAND_CALLS:
+        gh = RecordedGh()
+        monkeypatch.setattr(module.subprocess, "run", gh)
+        call.make(made(REPO, 1100000001, "main"))
+        assert gh.commands == call.commands, call.name
+        for args in call.commands:
+            if args[0] == "api":
+                assert gh_call.api_method(args) == "GET", f"gh {' '.join(args)} reads and would be sent as POST"
+
 
 @pytest.mark.req("IR-041", "IR-008")
 @pytest.mark.parametrize("name", list(LISTED))

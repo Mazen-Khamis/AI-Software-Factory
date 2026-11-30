@@ -2,9 +2,10 @@
 
 Finding of stage A: the devcontainer installed the project when it was created
 and never again. A container made before `rich` became a dependency failed
-four tests of the command line with "No module named 'rich'". Now the
-container installs the project at every start, and `tools/check_packages.py`
-compares an environment with `pyproject.toml`.
+four tests of the command line with "No module named 'rich'" (finding O-11).
+Now `tools/check_packages.py` compares an environment with `pyproject.toml`,
+and the container runs it at every start and installs the project again only
+if it finds a difference.
 """
 
 import importlib.util
@@ -42,7 +43,13 @@ def test_devcontainer_installs_the_project_with_its_development_packages_when_ma
     started = re.search(r'^\s*"postStartCommand": "(.*)",?$', text, re.MULTILINE).group(1)
     for command in (created, started):
         assert '/home/vscode/.venv/bin/python -m pip install' in command and r'-e \".[dev]\"' in command
-    assert started.index("pip install") < started.index("bash tools/check_devcontainer.sh")      # install, then check
+    # At a start: check first, install only if the check finds a difference, and check the environment in any case.
+    # So a start without network works while nothing is missing (decision of the owner, 30 Nov 2026).
+    compare, rest = started.split(" || ", 1)
+    install, check_all = rest.split("; ", 1)
+    assert compare == "/home/vscode/.venv/bin/python tools/check_packages.py >/dev/null 2>&1"
+    assert install.startswith("/home/vscode/.venv/bin/python -m pip install") and "&&" not in started
+    assert check_all == "bash tools/check_devcontainer.sh"
     check = (ROOT / "tools" / "check_devcontainer.sh").read_text(encoding="utf-8")
     assert 'check_packages.py' in check and INSTALL.replace('"', '\\"') in check
     ci = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
