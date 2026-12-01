@@ -39,7 +39,6 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 
 | # | Document | Purpose |
 |---|----------|---------|
-| 00 | [Course Assignment](docs/00-research/course-assignment.md) | What the pages of the course say, so that each course constraint of the vision can be confirmed or corrected. |
 | 01 | [Vision](docs/01-vision/vision.md) | Why the project exists, what it aims to achieve, and how success is measured. |
 | 02 | [Requirements](docs/02-requirements/README.md) | Verifiable requirements derived from the vision, split by category. |
 | 03 | [Architecture Principles](docs/03-architecture/principles.md) | Reuse what works, build only what creates value, validate what is uncertain; every architecture decision refers to these principles. |
@@ -56,7 +55,6 @@ Detailed scope and non-goals are maintained in the [vision document](docs/01-vis
 ```text
 .
 ├── README.md
-├── 00-pitch/
 ├── docs/
 │   ├── 00-research/
 │   ├── 01-vision/
