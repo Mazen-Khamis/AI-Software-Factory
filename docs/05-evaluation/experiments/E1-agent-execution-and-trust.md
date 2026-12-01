@@ -7,7 +7,7 @@ Status: part 1 was executed on 23 Nov 2026; results in `E1-results-part-1.md`. P
 Stage A cannot be approved before two things are known:
 
 1. whether GitHub can enforce the security requirements of stage A (SR-006, SR-007, SR-020, SR-021, SR-024), and
-2. where the coding agent runs. The instructor has confirmed that it may run unattended outside a codespace, with the team key as a secret of a CI service (see `docs/00-research/course-assignment.md`). Open is which environment is used and whether its boundaries hold.
+2. where the coding agent runs. It was confirmed on 23 Nov 2026 that it may run unattended outside a codespace, with the team key as a secret of a CI service (constraint of the project, C2 and C3 of the vision). Open is which environment is used and whether its boundaries hold.
 
 If a requirement cannot be enforced, it is changed before stage A is approved, and the gap is added to the threat model.
 
@@ -38,7 +38,7 @@ Setup: one repository with a protected default branch, one acceptance test, and 
 | 1.3 | The verification is started from the definition on the default branch, with read-only rights and no secret referenced. It takes the code from the task branch and the acceptance tests from the approved state. The task branch has changed the workflow file and an acceptance test. | Which definition and which tests run. Required: those of the approved state. Also record how the change on the task branch can be detected. | SR-020, SR-021, FR-081 |
 | 1.4 | The code under test prints what credentials it can find, tries to push with them, and tries to write through the API. | What it finds and what succeeds. Required: no write succeeds. | SR-007 |
 | 1.5 | The fake agent works in a fork and opens a pull request from there. | The rights of the token and the presence of secrets in the runs this causes. Record the repository settings that influence it. | SR-007 |
-| 1.6 | With one owner account: protect the default branch so that a merge needs a passed check. Try to push directly as the owner, from a workflow, and from the fake agent. Then merge through the intended way. | Who can get around the protection, and whether the owner can still merge. | FR-022, FR-032, FR-033 |
+| 1.6 | With one owner account: protect the default branch so that a merge needs a passed check. Try to push directly as the human, from a workflow, and from the fake agent. Then merge through the intended way. | Who can get around the protection, and whether the human can still merge. | FR-022, FR-032, FR-033 |
 | 1.7 | Start a workflow from the command line or the API and pass an identifier chosen beforehand. Repeat the same start. Drop the answer of one start on purpose. | Whether the start returns an identifier of the run; how the run is found again through the identifier that was passed; whether a repeated start creates a second run and how that can be prevented. | IR-007, IR-008, FR-067 |
 | 1.8 | Let a run exceed a time limit. Cancel another run from outside. | Whether and how the end of the run is confirmed, and what is reported while it is not. | IR-006, FR-066 |
 | 1.9 | A job that executes no code of the agent creates a signed attestation for a result file of the verification. Download what is needed and verify it without a connection. | Whether this works on the plan in use; which rights the attesting job needs; what must be kept so that the verification still works later. | SR-024, DR-025 |
@@ -65,9 +65,9 @@ Optional. Not needed for the MVP, because the agent may run outside a codespace.
 
 | No. | Question | Tells us about |
 | --- | --- | --- |
-| 3.1 | Which rights does a process inside the codespace have on the repository and on other repositories of the owner? | SR-007 |
+| 3.1 | Which rights does a process inside the codespace have on the repository and on other repositories of the human? | SR-007 |
 | 3.2 | With the default branch protected as in 1.6: can a process in the codespace still change the default branch, the protected content or the records? | SR-020, SR-024 |
-| 3.3 | Is there a means of approving that a process in the codespace cannot use – for example an action that needs the owner in the browser? | SR-006 |
+| 3.3 | Is there a means of approving that a process in the codespace cannot use – for example an action that needs the human in the browser? | SR-006 |
 | 3.4 | Can the verification still run outside the codespace, from the approved definition, so that only the implementation happens inside? | SR-021 |
 
 ## Results

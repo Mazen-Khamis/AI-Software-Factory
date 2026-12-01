@@ -1,6 +1,6 @@
 # Specification: Record Formats
 
-Status: Draft 6, 28 Nov 2026, proposed by the coding agent with work package 11, not reviewed. Draft 5 was the last draft the owner reviewed. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
+Status: Draft 6, 28 Nov 2026, proposed by the coding agent with work package 11, not reviewed. Draft 5 was the last draft the human reviewed. Defines the formats that [03-data.md](../../02-requirements/03-data.md), "Record Formats Required for Stage A", asks for. Adds no scope. Follows [ADR-0005](../adr/ADR-0005-approvals-and-merge.md) and [ADR-0006](../adr/ADR-0006-records-branch.md).
 
 Changes from Draft 5, for the [model provider specification](model-provider.md), Draft 3: the work order holds the access identifier `credential`, and for the adapter `claude-code` its model name has a fixed form; the provenance of a run record gains `credential` and `report`; `usage` keeps reported tokens, the estimate of the tool and what was billed apart and names its source. The schemas `factory/workorder/1` and `factory/run/1` keep their version: the new fields are added so that every record written before stays valid (6).
 

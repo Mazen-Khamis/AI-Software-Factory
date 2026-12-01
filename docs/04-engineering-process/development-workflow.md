@@ -6,26 +6,26 @@ Status: Version 1.0, 24 Nov 2026. How the factory itself is developed in this re
 
 | Role | Who | Does | Never |
 | --- | --- | --- | --- |
-| Owner | Mazen Khamis | Decides; approves requirements, changes and decision records; records manual verifications; merges; pushes the default branch | – |
-| Coding agent | Claude Code or Codex on the owner's machine, in the devcontainer | Writes code, tests and documents from a prompt, on a branch of a work package | Pushes the default branch; merges; changes `approvals.md` or `verification.md`; accepts a decision |
-| Assistant | Claude in claude.ai | Writes specifications, plans and prompts; reviews pull requests (section 3, step 8); writes parts of the code when the owner asks | The same as the coding agent |
-| Second reviewer | another AI tool, chosen by the owner | Reviews documents and decisions on request | – |
+| Human | the one person who approves and decides | Decides; approves requirements, changes and decision records; records manual verifications; merges; pushes the default branch | – |
+| Coding agent | Claude Code or Codex on the human's machine, in the devcontainer | Writes code, tests and documents from a prompt, on a branch of a work package | Pushes the default branch; merges; changes `approvals.md` or `verification.md`; accepts a decision |
+| Assistant | Claude in claude.ai | Writes specifications, plans and prompts; reviews pull requests (section 3, step 8); writes parts of the code when the human asks | The same as the coding agent |
+| Second reviewer | another AI tool, chosen by the human | Reviews documents and decisions on request | – |
 
-Everything any AI writes reaches the default branch through a pull request that the owner merges.
+Everything any AI writes reaches the default branch through a pull request that the human merges.
 
-**Credentials.** A coding agent works in the devcontainer without access to the owner's human signing key, the recording key of the factory, or any credential that permits privileged operations on a repository. The devcontainer mounts no SSH keys, and forwarding of the SSH agent and of Git credentials from the host is switched off. The agent commits on its branch without signing; pushing, signing, approving and merging are done by the owner outside the agent's session (ADR-0005). Every session in which an AI changes the repository gets a row in [docs/ai-use-log.md](../ai-use-log.md).
+**Credentials.** A coding agent works in the devcontainer without access to the human signing key, the recording key of the factory, or any credential that permits privileged operations on a repository. The devcontainer mounts no SSH keys, and forwarding of the SSH agent and of Git credentials from the host is switched off. The agent commits on its branch without signing; pushing, signing, approving and merging are done by the human outside the agent's session (ADR-0005). Every session in which an AI changes the repository gets a row in [docs/ai-use-log.md](../ai-use-log.md).
 
-**Two working copies** (added on 28 Nov 2026 on the owner's decision, written by the coding agent, not reviewed). The repository is cloned twice on the owner's machine, and each clone has its own Python environment:
+**Two working copies** (added on 28 Nov 2026 on the human's decision, written by the coding agent, not reviewed). The repository is cloned twice on the human's machine, and each clone has its own Python environment:
 
-| | Owner's clone | Agent's clone |
+| | Human's clone | Agent's clone |
 | --- | --- | --- |
 | Folder | `AI-Software-Factory` | `AI-Software-Factory-agent`, next to it |
-| Branch | always `main`; only `git pull` and the owner's own commits | the branches of the work packages |
-| Python environment | `venvs\factory`, installed from the owner's clone | `venvs\factory-agent`, installed from the agent's clone |
+| Branch | always `main`; only `git pull` and the human's own commits | the branches of the work packages |
+| Python environment | `venvs\factory`, installed from the human's clone | `venvs\factory-agent`, installed from the agent's clone |
 | Scripts of `tools\owner`, recording key, human key | here only | never |
 | Coding agent | never works here | works here only |
 
-The reason is a finding of 28 Nov 2026: with one working copy, a script of the owner ran the uncommitted code of a work branch the agent had checked out, and wrote a record that `main` could not read. Two guards keep the separation from resting on discipline alone. `tools\owner\factory-env.bat` and every script under `tools\owner` that takes a key, and `merge_owner.py`, which takes none but merges, refuse unless the checkout they lie in is on `main` (a detached HEAD is refused) with nothing uncommitted; the scripts also refuse when the Python environment takes the package `factory` from another folder. And rule 9 of `AGENTS.md` binds every coding agent to its own clone. The guards compare with the local `main`; they do not ask GitHub whether `main` is up to date.
+The reason is a finding of 28 Nov 2026: with one working copy, a script of the human ran the uncommitted code of a work branch the agent had checked out, and wrote a record that `main` could not read. Two guards keep the separation from resting on discipline alone. `tools\owner\factory-env.bat` and every script under `tools\owner` that takes a key, and `merge_owner.py`, which takes none but merges, refuse unless the checkout they lie in is on `main` (a detached HEAD is refused) with nothing uncommitted; the scripts also refuse when the Python environment takes the package `factory` from another folder. And rule 9 of `AGENTS.md` binds every coding agent to its own clone. The guards compare with the local `main`; they do not ask GitHub whether `main` is up to date.
 
 ## 2. Work packages
 
@@ -47,9 +47,9 @@ A package is small enough for one pull request. A package that grows is split, n
 5. **Locally green.** All tests pass in the devcontainer before the pull request is opened.
 6. **Pull request.** Title: the package. Description: the requirements covered, the tests added, what is open, and every point where the specification was unclear and the reading chosen.
 7. **CI.** The workflow `tests` runs on every pull request (section 5).
-8. **Review.** The assistant reviews the pull request against the specification and the requirements: it reads the branch when the repository is attached to its session, otherwise the owner gives it the diff. The owner puts the findings into the pull request and decides. A change that touches only wording of documents, with no requirement, decision or code affected, may be merged without this review.
-9. **Merge.** The owner merges only a pull request whose checks are green and whose review findings are resolved or accepted.
-10. **Verification records.** Requirements verified by inspection, demonstration or measurement are recorded by the owner in [verification.md](../02-requirements/verification.md). Until the tool of section 4 exists, the owner also records there, for each merged package, the commit, the CI run, its result and the requirement IDs its tests name; this is an interim record, because the report of a CI run is kept by GitHub for a limited time only.
+8. **Review.** The assistant reviews the pull request against the specification and the requirements: it reads the branch when the repository is attached to its session, otherwise the human gives it the diff. The human puts the findings into the pull request and decides. A change that touches only wording of documents, with no requirement, decision or code affected, may be merged without this review.
+9. **Merge.** The human merges only a pull request whose checks are green and whose review findings are resolved or accepted.
+10. **Verification records.** Requirements verified by inspection, demonstration or measurement are recorded by the human in [verification.md](../02-requirements/verification.md). Until the tool of section 4 exists, the human also records there, for each merged package, the commit, the CI run, its result and the requirement IDs its tests name; this is an interim record, because the report of a CI run is kept by GitHub for a limited time only.
 
 A package is done when it is merged, its tests pass on the default branch, its manual verifications are recorded, and the documents it affects are updated.
 
@@ -65,23 +65,23 @@ The overview of the requirements says: the test names the requirement ID, the ru
 ## 5. CI of this repository
 
 - One workflow, `tests`, on every push to a branch and on every pull request: it installs the package with its development dependencies in the image of the devcontainer and runs pytest with the JUnit report.
-- A second job, `protected-files`, detects a pull request that changes `docs/02-requirements/approvals.md` or `docs/02-requirements/verification.md`, or sets a decision record to "accepted", and fails. The owner makes these changes in his own commits outside pull requests. On this private repository on GitHub Free, the owner enforces the rule by looking at the check before merging: a procedural control, not a restriction the repository enforces (rule 4 of [rules-from-requirements.md](rules-from-requirements.md); section 7).
-- A pull request that changes a file under `.github/workflows/` is marked by `protected-files` for the owner's attention, because it could change the checks themselves.
+- A second job, `protected-files`, detects a pull request that changes `docs/02-requirements/approvals.md` or `docs/02-requirements/verification.md`, or sets a decision record to "accepted", and fails. The human makes these changes in their own commits outside pull requests. On this private repository on GitHub Free, the human enforces the rule by looking at the check before merging: a procedural control, not a restriction the repository enforces (rule 4 of [rules-from-requirements.md](rules-from-requirements.md); section 7).
+- A pull request that changes a file under `.github/workflows/` is marked by `protected-files` for the human's attention, because it could change the checks themselves.
 - No secret is used by the CI of this repository.
 
 ## 6. Dependencies and environment
 
 - The supported environment is the devcontainer (IR-043). The coding agent works inside it.
-- One command installs the packages everywhere: `python -m pip install -e ".[dev]"`. The devcontainer runs it when it is created, CI builds the same devcontainer, and the owner runs it in his own environment after a pull that changes `pyproject.toml`. `python tools/check_packages.py` compares an environment with `pyproject.toml` and names what is missing; it needs no network. The devcontainer runs it at every start and installs again only if it finds a difference, so a start without network works while nothing is missing; a test runs it with the suite.
+- One command installs the packages everywhere: `python -m pip install -e ".[dev]"`. The devcontainer runs it when it is created, CI builds the same devcontainer, and the human runs it in their own environment after a pull that changes `pyproject.toml`. `python tools/check_packages.py` compares an environment with `pyproject.toml` and names what is missing; it needs no network. The devcontainer runs it at every start and installs again only if it finds a difference, so a start without network works while nothing is missing; a test runs it with the suite.
 - A new dependency is added only with a reason in the pull request, with a lower version bound in `pyproject.toml`, and with a licence that allows use in this project.
 - Generated files are changed through their source and their generator. Files that are maintained by hand, including a schema that is itself the definition, are edited directly. The schemas under `schemas/` are generated by `tools/make_schemas.py` for now.
 
 ## 7. Limits of this workflow
 
-- This repository is private on GitHub Free. Its default branch cannot be protected, so a red check does not stop a merge; the owner does. With a paid plan, `tests` and `protected-files` would become required checks.
-- `protected-files` cannot tell a commit of the owner from one of an agent outside a pull request. It protects the path through pull requests, not every push.
-- The devcontainer is not a security boundary against the owner's machine. The rule on credentials in section 1 keeps privileged credentials out of the agent's reach; it does not isolate the agent from everything else on the machine.
+- This repository is private on GitHub Free. Its default branch cannot be protected, so a red check does not stop a merge; the human does. With a paid plan, `tests` and `protected-files` would become required checks.
+- `protected-files` cannot tell a commit of the human from one of an agent outside a pull request. It protects the path through pull requests, not every push.
+- The devcontainer is not a security boundary against the human's machine. The rule on credentials in section 1 keeps privileged credentials out of the agent's reach; it does not isolate the agent from everything else on the machine.
 
 ## Open
 
-- Whether the owner moves to a paid GitHub plan, so that the checks of section 5 become required.
+- Whether the human moves to a paid GitHub plan, so that the checks of section 5 become required.

@@ -1,6 +1,6 @@
 # Specification: Adapter Contract
 
-Status: Draft 5, 28 Nov 2026, proposed by the coding agent (Claude Code) on the owner's decision about the finding of the same day on re-runs, not reviewed. Draft 4, also of 28 Nov 2026, was the draft before it, proposed with work package 11 and not reviewed either. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
+Status: Draft 5, 28 Nov 2026, proposed by the coding agent (Claude Code) on the human's decision about the finding of the same day on re-runs, not reviewed. Draft 4, also of 28 Nov 2026, was the draft before it, proposed with work package 11 and not reviewed either. Defines the contract that [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks for, for IR-001 to IR-008. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) and [ADR-0007](../adr/ADR-0007-coding-agents-and-access.md); uses the formats of [record-formats.md](record-formats.md).
 
 Contract version: **1**.
 
@@ -18,14 +18,14 @@ The core of the factory reaches a coding agent only through this contract (IR-00
 
 | Adapter | Agent | Runs the agent in | Model calls |
 | --- | --- | --- | --- |
-| `claude-code` | Claude Code | a job of GitHub Actions in the project repository | yes, with the owner's subscription |
+| `claude-code` | Claude Code | a job of GitHub Actions in the project repository | yes, with the human's subscription |
 | `test` | none; replays prepared scenarios | the process of the core | none (IR-004) |
 
 The Codex adapter follows after stage A under the same contract (ADR-0007).
 
 The adapter runs in the core, in the human zone. It starts and observes the agent's job and fetches what the job produced; it never writes to a repository. Applying and checking the package and committing it to the task branch are the core's steps (ADR-0002).
 
-Stage A assumes one core per project, on the owner's machine.
+Stage A assumes one core per project, on the human's machine.
 
 ## 2. Operations
 
@@ -84,7 +84,7 @@ The workflow has:
 - a check that the job runs from the default branch, in the first step;
 - a first step that ends the job unless `GITHUB_RUN_ATTEMPT` is `1`. A re-run of a platform run keeps its run number and raises the attempt; it is refused before the secret is in reach and runs nothing. A new execution needs a new run identifier from the core.
 
-The event policy of the repository must allow `workflow_dispatch` for `factory-agent.yml`, started by the owner only. The specification of GitHub and CI sets this together with the policy for `verify-trusted.yml` and `approval-gate.yml`.
+The event policy of the repository must allow `workflow_dispatch` for `factory-agent.yml`, started by the human only. The specification of GitHub and CI sets this together with the policy for `verify-trusted.yml` and `approval-gate.yml`.
 
 ### 4.2 Steps of the job
 
@@ -137,7 +137,7 @@ E1 (test 1.8) saw a job timeout reported as `cancelled` with an annotation; GitH
 
 The answers are recorded in `tests/fixtures/github/agent-runs.json`, "after a re-run". So a re-run, even one that runs nothing, takes away what the outcome of the first attempt is read from. Drafts 3 and 4 said that a re-run cannot change what the adapter sees; for the artifacts that was wrong, and the adapter of Draft 4 reported such a run as `failed`, `agent_error`, which it was not.
 
-The rule, decided by the owner on 28 Nov 2026:
+The rule, decided by the human on 28 Nov 2026:
 
 1. When the authoritative platform run has `run_attempt` above 1 and an artifact of the first attempt that the outcome needs cannot be read, the adapter reports no outcome. `status` returns `Unresolved` with the reason "a re-run replaced the artifacts of the first attempt", `collect` is refused, and `start` dispatches nothing (4.4, step 2). The artifacts it needs are `agent-report` and, for a run whose report says that a package was made, `change-package`.
 2. The core then does what it does for every `Unresolved` (section 3): it writes a blocker `status_unknown` whose text carries that reason, and no run record. The run stays open until the human decides on the blocker.
@@ -145,7 +145,7 @@ The rule, decided by the owner on 28 Nov 2026:
 4. An outcome that needs no artifact is not affected: `interrupted` (`time_limit`, `cancelled`) and "every run ended without a successful claim" are read from the first attempt alone.
 5. An adapter that read the artifacts before the re-run may keep what it read; it does not have to ask again.
 
-The direction of the error is safe either way: a run is lost and nothing unverified gets in. What the rule adds is that the records never name an outcome that nobody saw. Who may re-run a workflow of the project is a question of rights on GitHub, not of this contract; the owner can, and the event policy does not stop him.
+The direction of the error is safe either way: a run is lost and nothing unverified gets in. What the rule adds is that the records never name an outcome that nobody saw. Who may re-run a workflow of the project is a question of rights on GitHub, not of this contract; the human can, and the event policy does not stop them.
 
 ### 4.4 `start`
 
@@ -272,7 +272,7 @@ The failure cases that IR-004 names are those of section 7: a start that is refu
 
 ## 9. Not tested yet
 
-**Tried on 28 Nov 2026** with Claude Code 2.1.330 and the command of 4.2, on the owner's machine (Windows) with his own login and the smallest model, outside the job. Each is to be seen once more in the job, on the runner, by the real-run tests:
+**Tried on 28 Nov 2026** with Claude Code 2.1.330 and the command of 4.2, on the human's machine (Windows) with their own login and the smallest model, outside the job. Each is to be seen once more in the job, on the runner, by the real-run tests:
 
 - `--max-turns` is accepted, although `claude --help` of this version does not list it;
 - the prompt is read from standard input: the file named in the instruction was changed as asked, exit code 0;

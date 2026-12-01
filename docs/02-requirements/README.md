@@ -13,7 +13,7 @@ This folder contains the verifiable individual requirements for the factory. The
 | [03-data.md](03-data.md) | DR | Project files, operational state, derived verification status, provenance |
 | [04-quality.md](04-quality.md) | QR | Reproducibility, traceability, usability, effort and cost, exchangeability |
 | [05-security.md](05-security.md) | SR | Secrets, accounts, confidentiality levels, independence of verification, limits for agents |
-| [06-constraints.md](06-constraints.md) | CR | Constraints from the course, fixed tools, dates, scope of the MVP, non-goals |
+| [06-constraints.md](06-constraints.md) | CR | Constraints of the project, fixed tools, dates, scope of the MVP, non-goals |
 | [approvals.md](approvals.md) | – | Approval history: which requirements were approved in which version, when and by whom |
 | [changes.md](changes.md) | RC | Change records for approved requirements |
 | [verification.md](verification.md) | VR | Verification records for the methods demonstration, inspection and measurement |
@@ -21,7 +21,7 @@ This folder contains the verifiable individual requirements for the factory. The
 
 ## Rules
 
-1. **Every requirement can be traced to the vision.** Its source names at least one goal (G), principle (P), course constraint (C), fixed rule (R) or stop condition (H). A requirement that states what the factory must not be or do may name a non-goal (N) or one of the things the factory never does (X) instead. Success criteria (S), journey steps (J) and sections of the vision are added where they apply, but they do not replace that reference.
+1. **Every requirement can be traced to the vision.** Its source names at least one goal (G), principle (P), constraint of the project (C), fixed rule (R) or stop condition (H). A requirement that states what the factory must not be or do may name a non-goal (N) or one of the things the factory never does (X) instead. Success criteria (S), journey steps (J) and sections of the vision are added where they apply, but they do not replace that reference.
 2. **A requirement may be derived.** If it follows from an approved requirement, a recorded risk or an architecture decision rather than directly from the vision, its source names both: what it is derived from, and the identifier of the vision at the end of that chain. If none can be named, either the requirement does not belong in the factory or the vision has a gap. In the second case the vision is extended first (vision, section 19).
 3. **Every requirement is verifiable.** The verification criterion names the method and the condition for passing.
 4. **Every requirement is stated exactly once.** If it touches several categories, it is placed in the most fitting one and the others refer to its ID.
@@ -85,7 +85,7 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 
 ## Coverage
 
-[coverage.md](coverage.md) lists, for every goal, principle, course constraint, non-goal, fixed rule, stop condition and X statement of the vision, the requirements that refer to it. An identifier without a requirement is either covered by a requirement of a later stage or named there as a gap.
+[coverage.md](coverage.md) lists, for every goal, principle, constraint of the project, non-goal, fixed rule, stop condition and X statement of the vision, the requirements that refer to it. An identifier without a requirement is either covered by a requirement of a later stage or named there as a gap.
 
 ## Use
 
@@ -101,6 +101,6 @@ Stages A to D are described in the vision, section 11. Requirements of stage A a
 - **What the engineering process must take over** under [04-engineering-process](../04-engineering-process/): the enforcement of rule 11 (an instruction to an agent is not enforcement; to be tried together with experiment E1); the rule that a stage begins only when the previous one is complete (moved from CR-021); the change control for the scope of the MVP (moved from CR-022); the rule that every extension shows its benefit in a measurement (moved from QR-082); when the conformance tests against the adapter of IR-003 run; the licence check and generated format definitions under `schemas/` that the structure plan of the repository mentions.
 - **Supported environment.** For the MVP, the devcontainer is the supported environment (IR-043). CI on three operating systems, which the structure plan mentions, is not required.
 - **Risks.** Threats are listed in the threat model of [05-security.md](05-security.md). A requirement that is derived from a threat names it there. An accepted risk is recorded as a decision under `docs/03-architecture/adr/`.
-- **Approvers.** The capstone is a team project (C7). Who in the team may approve is an open question of the vision (section 18). Until it is settled, the approvers are named in the frame of each project (SR-005).
+- **Approvers.** The project is a team project (C7). Who in the team may approve is an open question of the vision (section 18). Until it is settled, the approvers are named in the frame of each project (SR-005).
 - The three process levels (P4) are not described further in the vision and are not planned for the MVP. P4 has no requirement before the stage "later".
 - Two further open questions of the vision (section 18) affect the requirements: whether the hosted operating mode satisfies C1, and which licence applies.
