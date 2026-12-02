@@ -2,11 +2,11 @@
 
 Status: Draft 7, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
-Constraints bound the project: what is prescribed for the project and what the MVP may contain. Unlike the other five files, most of them are checked by inspection, not by a test of the system.
+Constraints bound the project: what was set from outside the project and what the MVP may contain. Unlike the other five files, most of them are checked by inspection, not by a test of the system.
 
-The constraints C1 to C9 of the vision are constraints of the project. They were last checked against their source on 23 Nov 2026; the source is not part of this repository. How they are assessed in detail is still outstanding.
+The constraints C1 to C9 of the vision were set from outside the project when it started. They were last checked against their source on 23 Nov 2026; the source is not part of this repository. Some no longer match later decisions of the project; they are candidates for a change record. How they are assessed in detail is still outstanding.
 
-## 1. Constraints of the Project
+## 1. External Constraints
 
 | ID | Constraint | Source | Stage | State | Verification criterion |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ Which requirements enforce which non-goal is listed in [coverage.md](coverage.md
 
 ## Open Points
 
-- **Open questions on the constraints of the project.** How the constraints are assessed in detail is not yet known. Three questions were answered on 23 Nov 2026: the agent may run outside a codespace, other keys and models are allowed, and a sign-in for invited users counts as public. Two questions are open: the cap of the team key and the form of the specification.
+- **Open questions on the external constraints.** How the constraints are assessed in detail is not yet known. Three questions were answered on 23 Nov 2026: the agent may run outside a codespace, other keys and models are allowed, and a sign-in for invited users counts as public. Two questions are open: the cap of the team key and the form of the specification.
 - **Form of the specification (CR-007).** Vision and requirements are taken as the documented specification until something else is asked for.
 - **Cap of the team key.** Its amount is not known. CR-009 needs it for its second condition, that the usage of the model key provided to the project stays below its cap. Until it is known, the cap of the personal key is the planning basis.
 - **Size of stage A.** Many requirements of stage A describe the same few functions from different sides, so their number is not reduced for its own sake. Instead they are grouped into work packages with their dependencies: feasibility of the infrastructure; data and approvals; agent execution; independent verification; controlled merge and traceability. These are packages within stage A, not further stages.

@@ -7,7 +7,7 @@ Status: part 1 was executed on 23 Nov 2026; results in `E1-results-part-1.md`. P
 Stage A cannot be approved before two things are known:
 
 1. whether GitHub can enforce the security requirements of stage A (SR-006, SR-007, SR-020, SR-021, SR-024), and
-2. where the coding agent runs. It was confirmed on 23 Nov 2026 that it may run unattended outside a codespace, with the team key as a secret of a CI service (constraint of the project, C2 and C3 of the vision). Open is which environment is used and whether its boundaries hold.
+2. where the coding agent runs. It was confirmed on 23 Nov 2026 that it may run unattended outside a codespace, with the team key as a secret of a CI service (external constraint, C2 and C3 of the vision). Open is which environment is used and whether its boundaries hold.
 
 If a requirement cannot be enforced, it is changed before stage A is approved, and the gap is added to the threat model.
 

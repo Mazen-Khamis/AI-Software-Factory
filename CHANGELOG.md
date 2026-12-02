@@ -43,7 +43,7 @@ The verification records VR-009 to VR-014 in `docs/02-requirements/verification.
 - `README.md` rewritten for readers who do not know the project.
 - `LICENSE` (MIT) and this file added; version `0.1.0` in `pyproject.toml`.
 - Neutral wording in the documents: "the human" for the person who approves and decides. Identifiers that carry the word "owner" are unchanged.
-- The constraints C1 to C9 of the vision and the requirements that named their source now say "constraint of the project"; the vision records this in its change history.
+- The constraints C1 to C9 of the vision and the requirements that named their source now say "external constraint"; C2 and C7 say what was suggested and foreseen from outside, not what the project does; the vision records this in its change history.
 - Material without a purpose for the public tree was removed.
 - Records of approval and verification, change records, accepted decision records and the rows of the AI use log keep their wording.
 - `docs/releases/v0.1.0-report.md` lists what was changed, what was left, and why.
