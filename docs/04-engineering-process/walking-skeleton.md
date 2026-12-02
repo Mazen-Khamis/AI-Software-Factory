@@ -1,8 +1,8 @@
 # The Walking Skeleton, Step by Step
 
-Status: Draft 2, 29 Nov 2026, written by the coding agent (Claude Code) with work package 14, part 1. **Not reviewed.** The coding agent has run no step of it: it is written from the code and the documents on `main`. Draft 2 takes in the owner's decisions on the gaps of Draft 1: the repetition with `factory approve task --again`, the reading of "the same initial state", QR-001 left open for stage A, and the order of section 3 as the owner ran it on `trusscalc` on 29 Nov 2026. Where a step does not work as written, the step is wrong, not the reader.
+Status: Draft 2, 29 Nov 2026, written by the coding agent (Claude Code) with work package 14, part 1. **Not reviewed.** The coding agent has run no step of it: it is written from the code and the documents on `main`. Draft 2 takes in the human's decisions on the gaps of Draft 1: the repetition with `factory approve task --again`, the reading of "the same initial state", QR-001 left open for stage A, and the order of section 3 as the human ran it on `trusscalc` on 29 Nov 2026. Where a step does not work as written, the step is wrong, not the reader.
 
-The steps the owner follows, from a fresh clone of the factory, to meet the three criteria of the [plan of stage A](../06-backlog/stage-a-plan.md), section 1:
+The steps the human follows, from a fresh clone of the factory, to meet the three criteria of the [plan of stage A](../06-backlog/stage-a-plan.md), section 1:
 
 1. With the test adapter, the walking skeleton runs through completely from a fresh clone every time (section 2).
 2. With Claude Code it is executed twice from a fresh clone; at least one execution reaches the merge, and one that does not ends in a correctly recorded blocker (section 3).
@@ -12,7 +12,7 @@ Every step is a command of `factory` ([command-line.md](../03-architecture/spec/
 
 ## 0. Readings chosen for stage A, and what the code on `main` does not do
 
-**The readings**, decided by the owner on 29 Nov 2026:
+**The readings**, decided by the human on 29 Nov 2026:
 
 | Point | Reading for stage A |
 | --- | --- |
@@ -25,7 +25,7 @@ Every step is a command of `factory` ([command-line.md](../03-architecture/spec/
 | No. | What | Where | What the steps do instead |
 | --- | --- | --- | --- |
 | G1 | The environment file `factory-env.bat` of the guide cannot serve a fresh clone with an environment of its own. Its five paths are fixed lines at its top, among them `FACTORY_VENV=C:\Mazen\venvs\factory`, and it refuses a checkout with a changed file, so the line cannot be changed for the trial either. | 1 | The environment is activated by hand. `factory` does not need the file (command-line.md, section 3). |
-| G2 | The owner change of step 3.2 uses ADR-0009, which is **proposed, not accepted** on `main`. Only the owner accepts a decision record. | 3.2 | The step is written as integration-setup.md, section 18, gives it, and as the owner ran it on 29 Nov 2026. |
+| G2 | The owner change of step 3.2 uses ADR-0009, which is **proposed, not accepted** on `main`. Only the human accepts a decision record. | 3.2 | The step is written as integration-setup.md, section 18, gives it, and as the human ran it on 29 Nov 2026. |
 | G3 | Whether `factory-stage-a-integration` passes the checks of the project today is not known to the writer. `factory run` and `factory merge` ask them (github-and-ci.md, section 8.3) and write a blocker `rule_missing` if one fails. The files the factory ships changed after the last replacement that is recorded for that repository (VR-010): the agent job came with package 11, the owner branch with ADR-0009, and the gate script changed again on 29 Nov 2026. | 2.1 | `factory doctor` shows the checks without writing anything. If "shipped files" fails, integration-setup.md, section 16, replaces them. |
 | G4 | Finding F1 is open: `factory reject` refused the right passphrase twice on Windows, and the cause was not found (VR-012). | 2, 3 | If a subcommand with the human key refuses a passphrase that is right, note it as a finding; its `Next:` says how to check the key by itself in the same window. |
 
@@ -33,11 +33,11 @@ Every step is a command of `factory` ([command-line.md](../03-architecture/spec/
 
 Nothing is taken from the existing clone of the factory or from its Python environment. Taken from before are only: your two keys, the login of `gh`, and the tools `git`, `gh` and `gitleaks`.
 
-In a new command prompt. The folder `C:\Mazen\skeleton` stands for any new, empty folder.
+In a new command prompt. The folder `C:\work\skeleton` stands for any new, empty folder.
 
 ```
-mkdir C:\Mazen\skeleton
-cd /d C:\Mazen\skeleton
+mkdir C:\work\skeleton
+cd /d C:\work\skeleton
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 python -m venv venv
 call venv\Scripts\activate.bat
@@ -46,7 +46,7 @@ python -m pip install -e ".[dev]"
 cd ..
 ```
 
-Check: pip ends with `Successfully installed`, and the list after it holds `ai-software-factory` and `rich-15.0.0`; `where factory` prints `C:\Mazen\skeleton\venv\Scripts\factory.exe` first; `git -C factory status` says `On branch main` and `nothing to commit`. A subcommand with a key runs only from a clean checkout of `main` whose package this environment uses.
+Check: pip ends with `Successfully installed`, and the list after it holds `ai-software-factory` and `rich-15.0.0`; `where factory` prints `C:\work\skeleton\venv\Scripts\factory.exe` first; `git -C factory status` says `On branch main` and `nothing to commit`. A subcommand with a key runs only from a clean checkout of `main` whose package this environment uses.
 
 `factory-env.bat` is not called (G1). What it would set is set by hand, in this window:
 
@@ -76,19 +76,19 @@ The second line of each pair is needed once: a clone has the records branch only
 Then the check of the environment and of each project:
 
 ```
-cd /d C:\Mazen\skeleton\integration
+cd /d C:\work\skeleton\integration
 factory doctor
-cd /d C:\Mazen\skeleton\trusscalc
+cd /d C:\work\skeleton\trusscalc
 factory doctor
 ```
 
-Expected, each time: nine lines, each with `ok`, and exit code 0 (`echo %ERRORLEVEL%`). The lines are: `git`, `gh` (2.102.0 or later), `gitleaks`, `factory checkout clean on main` (it names `C:\Mazen\skeleton\factory`), `human key present (not read)`, `recording key present (not read)`, `project`, `shipped files`, `rules of the project (github-and-ci.md, 8.3)`.
+Expected, each time: nine lines, each with `ok`, and exit code 0 (`echo %ERRORLEVEL%`). The lines are: `git`, `gh` (2.102.0 or later), `gitleaks`, `factory checkout clean on main` (it names `C:\work\skeleton\factory`), `human key present (not read)`, `recording key present (not read)`, `project`, `shipped files`, `rules of the project (github-and-ci.md, 8.3)`.
 
 If a line says `MISSING`, repair it before anything else; `doctor` writes nothing. For the integration repository see G3; for `trusscalc` see step 0 of section 3.
 
 ## 2. With the test adapter, on `factory-stage-a-integration` (criterion 1)
 
-All commands in `C:\Mazen\skeleton\integration`. The frame of that project names the adapter `test`, so no model is called; the prepared change adds one file under `src/hello/` whose name carries the run identifier.
+All commands in `C:\work\skeleton\integration`. The frame of that project names the adapter `test`, so no model is called; the prepared change adds one file under `src/hello/` whose name carries the run identifier.
 
 Three passes, one of them from a second fresh clone of the factory (section 0).
 
@@ -141,9 +141,9 @@ If a pass ends in a blocker instead of evidence, that is a finding, not a repeti
 
 ## 3. With Claude Code, on `Mazen-Khamis/trusscalc` (criterion 2)
 
-All commands in `C:\Mazen\skeleton\trusscalc`. The frame names the adapter of the agent, so `factory run` dispatches the agent job of the project: it calls the model with the access of the project and uses your subscription.
+All commands in `C:\work\skeleton\trusscalc`. The frame names the adapter of the agent, so `factory run` dispatches the agent job of the project: it calls the model with the access of the project and uses your subscription.
 
-The order is the one the owner ran on 29 Nov 2026:
+The order is the one the human ran on 29 Nov 2026:
 
 | Order | What | Section |
 | --- | --- | --- |
@@ -239,7 +239,7 @@ Whether you decide the blocker afterwards is yours. `factory decide <BLK-…> ab
 
 ## 4. The chain (criterion 3)
 
-In `C:\Mazen\skeleton\trusscalc`, after 3.4:
+In `C:\work\skeleton\trusscalc`, after 3.4:
 
 ```
 factory chain REQ-0001
@@ -248,7 +248,7 @@ factory chain REQ-0001 --json > chain-REQ-0001.json
 
 It reads the local clone only: pull `main` and fetch the records branch first (`git pull --ff-only origin main`, `git fetch origin factory-records:factory-records`).
 
-The output must show, as one tree under the first line `project: C:\Mazen\skeleton\trusscalc (the working directory)`:
+The output must show, as one tree under the first line `project: C:\work\skeleton\trusscalc (the working directory)`:
 
 | Line | Must show |
 | --- | --- |
@@ -273,7 +273,7 @@ The JSON form holds the same with every identifier and state in full; `chain-REQ
 QR-001 asks that build and verification of a state with evidence can be repeated from a fresh clone with one command and with the same verdict. No command of `factory` on `main` does that, and stage A leaves it open (section 0). What can be done by hand, for the state the chain shows as merged:
 
 ```
-cd /d C:\Mazen\skeleton
+cd /d C:\work\skeleton
 git clone https://github.com/Mazen-Khamis/trusscalc.git trusscalc-check
 cd trusscalc-check
 python -m pip install .
@@ -289,7 +289,7 @@ Only you write that file. The facts to record, so that the record can be checked
 **The setting**
 
 - the date, and that the run followed this document, in which draft;
-- the commit of `main` of the factory the fresh clone was at (`git -C C:\Mazen\skeleton\factory rev-parse HEAD`), and that the environment was made new (Python version, `pip install -e ".[dev]"`);
+- the commit of `main` of the factory the fresh clone was at (`git -C C:\work\skeleton\factory rev-parse HEAD`), and that the environment was made new (Python version, `pip install -e ".[dev]"`);
 - that `factory doctor` gave nine of nine for each project, or which line did not and what repaired it;
 - the head of `main` of each project before the first step and after the last.
 

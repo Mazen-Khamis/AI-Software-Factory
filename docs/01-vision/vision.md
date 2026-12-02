@@ -223,7 +223,7 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 | Project type | Engineering tool in Python with a command line; the reference project is a truss calculator |
 | Journey | J1 to J9 for a new project |
 | Roles | Analyst, Architect, Planner, Test Designer, Reviewer, Verifier and one Implementer |
-| Coding agent | One coding agent, started automatically in a cloud environment. Which one is decided in the architecture; OpenCode is the candidate of the course |
+| Coding agent | One coding agent, started automatically in a cloud environment. Which one is decided in the architecture; OpenCode is a candidate |
 | Agent interface | Standardised adapter interface with conformance tests; one adapter for the chosen agent and a test adapter that passes the same tests |
 | Verification | Independent in CI, against acceptance tests fixed beforehand, which the agent can read but not change |
 | Project files | In the repository of the project, with derived verification status |
@@ -333,21 +333,21 @@ If S1 and S2 are not reached after the core is built, the approach is reconsider
 | N5 | A commercial product in the first phase. |
 | N6 | Freely configurable agent teams or agent teams that converse among themselves. |
 
-## 17. Constraints From the Course
+## 17. External Constraints
 
-Checked against the pages of the course on 23 Nov 2026, see `docs/00-research/course-assignment.md`. The detailed rubrics are still outstanding.
+C1 to C9 were set from outside the project when it started. They were last checked against their source on 23 Nov 2026; the source is not part of this repository. Some no longer match later decisions of the project; they are candidates for a change record. How they are assessed in detail is still outstanding.
 
 | ID | Constraint | Consequence |
 | --- | --- | --- |
-| C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; the evaluators of the course receive access. The protection of accounts and data is a requirement of this project's own. | Hosted operating mode |
-| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | The first supported agent is chosen in the architecture, with OpenCode as the candidate of the course; the coding agents are Claude Code and Codex with the owner's subscriptions (ADR-0007); the repository has a devcontainer – as a choice in line with the course |
+| C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; those who evaluate the MVP receive access. The protection of accounts and data is a requirement of this project's own. | Hosted operating mode |
+| C2 | Standard setup suggested from outside: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | The first supported agent is chosen in the architecture, with OpenCode as a candidate; the coding agents are Claude Code and Codex with the human's subscriptions (ADR-0007); the repository has a devcontainer – as a choice in line with the standard setup |
 | C3 | Only synthetic or public data. No personal or confidential company data is sent to AI services. A key appears in no file, no prompt, no commit and no log; it is kept only as a secret of the platform that needs it. | Hosted operating mode only for open projects; records name persons by an identifier only |
 | C4 | Evaluation suite. Business case with value in ranges, total cost based on actual token usage, evaluation evidence, a governance and rollout plan, and a recommendation. | Comparison "agent alone" against "agent with factory"; cost log from actual usage |
 | C5 | A log of AI use with every submission: which tools were used and how the results were verified. | `docs/ai-use-log.md` |
-| C6 | Dates: 4 Dec pitch, 11 Dec architecture sketch, 15 Jan MVP v0, 29 Jan MVP v1 and evaluation, 12 Feb business case draft, 26 Feb final MVP and governance, 5 Mar demo day, 19 Mar business case | Determines which part is shown when |
-| C7 | The capstone is a team project of three to four persons. | The approvers of a project can be several persons |
-| C8 | A documented specification and a clean commit history are part of what is graded with the MVP. | Vision and requirements serve as the specification; commits are small and described |
-| C9 | The key of the course is capped. Model use through other keys is allowed. In every case model, token usage and cost are documented from actual usage. | A test adapter without a model; a small default model; cost recorded per key |
+| C6 | Dates: 4 Dec pitch, 11 Dec architecture sketch, 15 Jan MVP v0, 29 Jan MVP v1 and evaluation, 12 Feb business case draft, 26 Feb final MVP and governance, 5 Mar final presentation, 19 Mar business case | Determines which part is shown when |
+| C7 | A team of three to four persons was foreseen. | The approvers of a project can be several persons |
+| C8 | A documented specification and a clean commit history are part of what is assessed with the MVP. | Vision and requirements serve as the specification; commits are small and described |
+| C9 | The model key provided to the project is capped. Model use through other keys is allowed. In every case model, token usage and cost are documented from actual usage. | A test adapter without a model; a small default model; cost recorded per key |
 
 ## 18. Open Questions
 
@@ -357,6 +357,6 @@ Checked against the pages of the course on 23 Nov 2026, see `docs/00-research/co
 
 ## 19. Use of This Document
 
-Requirements refer by identifier to goals (G), principles (P), course constraints (C), non-goals (N), fixed rules (R), stop conditions (H) and things the factory never does (X). A non-goal or an X statement is the source of a requirement that states what the factory must not be or do. Success criteria (S), journey steps (J) and sections are added where they apply, but they do not replace such a reference.
+Requirements refer by identifier to goals (G), principles (P), external constraints (C), non-goals (N), fixed rules (R), stop conditions (H) and things the factory never does (X). A non-goal or an X statement is the source of a requirement that states what the factory must not be or do. Success criteria (S), journey steps (J) and sections are added where they apply, but they do not replace such a reference.
 
 Derived requirements also name what they are derived from; the chain ends at one of these identifiers. A requirement that goes back to none of them does not belong in the factory. If the fitting identifier is missing, the vision is extended first.

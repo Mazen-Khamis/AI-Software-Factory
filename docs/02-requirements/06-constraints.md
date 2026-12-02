@@ -2,11 +2,11 @@
 
 Status: Draft 7, 23 Nov 2026. Structure, rules, and stages are described in the [overview](README.md). Sources refer to the [vision](../01-vision/vision.md).
 
-Constraints bound the project: what the course prescribes and what the MVP may contain. Unlike the other five files, most of them are checked by inspection, not by a test of the system.
+Constraints bound the project: what was set from outside the project and what the MVP may contain. Unlike the other five files, most of them are checked by inspection, not by a test of the system.
 
-The course constraints C1 to C9 of the vision were checked against the pages of the course on 23 Nov 2026, see `docs/00-research/course-assignment.md`. The detailed rubrics are still outstanding.
+The constraints C1 to C9 of the vision were set from outside the project when it started. They were last checked against their source on 23 Nov 2026; the source is not part of this repository. Some no longer match later decisions of the project; they are candidates for a change record. How they are assessed in detail is still outstanding.
 
-## 1. Constraints From the Course
+## 1. External Constraints
 
 | ID | Constraint | Source | Stage | State | Verification criterion |
 | --- | --- | --- | --- | --- | --- |
@@ -16,13 +16,13 @@ The course constraints C1 to C9 of the vision were checked against the pages of 
 | CR-004 | An evaluation and a business case with total cost must be delivered. | C4 | D | active | Inspection: The evaluation reports the comparison according to QR-040 to QR-061. The business case states the total cost on the basis of the cost log (FR-143) and the measured human time (FR-145). |
 | CR-005 | AI use must be documented in `docs/ai-use-log.md`: which tools were used and how the results were verified. | C5 | A | active | Inspection: The file has an entry for every work session in which an AI was used, including the work on vision, requirements and reviews, and it is up to date at every submission. Entries written afterwards are marked as reconstructed. |
 | CR-006 | No personal and no confidential company data must be sent to an AI service. | C3 | A | active | Inspection: Work orders, prompts and records name persons by an identifier only. The reference project and the test fixtures contain no such data. This holds for every use of an AI in the project, not only for the factory. |
-| CR-007 | A documented specification of the MVP must exist in the repository. | C8 | A | active | Inspection: Vision and requirements are in the repository and are named as the specification in its entry page. Whether a single document in a given form is expected is a question to the instructor. |
+| CR-007 | A documented specification of the MVP must exist in the repository. | C8 | A | active | Inspection: Vision and requirements are in the repository and are named as the specification in its entry page. Whether a single document in a given form is expected is open. |
 | CR-008 | The commit history of the repository must be clean. | C8 | A | active | Inspection: Every commit has one purpose and a message that states it. No commit contains a secret. |
-| CR-009 | The use of every model must be documented from actual usage – model, tokens and cost – for every key that is used. | C9, C4 | A | active | Measurement: At the completion of each stage, the documented usage per key matches what the provider reports, and the usage of the key of the course is below its cap. |
+| CR-009 | The use of every model must be documented from actual usage – model, tokens and cost – for every key that is used. | C9, C4 | A | active | Measurement: At the completion of each stage, the documented usage per key matches what the provider reports, and the usage of the model key provided to the project is below its cap. |
 
 ## 2. Dates
 
-The dates of the course (C6) are not part of the requirements. They are kept in the vision only.
+The dates of the project (C6) are not part of the requirements. They are kept in the vision only.
 
 ## 3. Scope of the MVP
 
@@ -42,8 +42,8 @@ Which requirements enforce which non-goal is listed in [coverage.md](coverage.md
 
 ## Open Points
 
-- **Rubrics and questions to the instructor.** The detailed rubrics of the course are not yet published. The instructor answered three questions on 23 Nov 2026, see `docs/00-research/course-assignment.md`: the agent may run outside a codespace, other keys and models are allowed, and a sign-in for invited users counts as public. Two questions are open: the cap of the team key and the form of the specification.
-- **Form of the specification (CR-007).** Vision and requirements are taken as the documented specification until the instructor says otherwise.
-- **Cap of the team key.** Its amount is not known. CR-009 needs it for its second condition, that the usage of the key of the course stays below its cap. Until it is known, the cap of the personal key is the planning basis.
+- **Open questions on the external constraints.** How the constraints are assessed in detail is not yet known. Three questions were answered on 23 Nov 2026: the agent may run outside a codespace, other keys and models are allowed, and a sign-in for invited users counts as public. Two questions are open: the cap of the team key and the form of the specification.
+- **Form of the specification (CR-007).** Vision and requirements are taken as the documented specification until something else is asked for.
+- **Cap of the team key.** Its amount is not known. CR-009 needs it for its second condition, that the usage of the model key provided to the project stays below its cap. Until it is known, the cap of the personal key is the planning basis.
 - **Size of stage A.** Many requirements of stage A describe the same few functions from different sides, so their number is not reduced for its own sake. Instead they are grouped into work packages with their dependencies: feasibility of the infrastructure; data and approvals; agent execution; independent verification; controlled merge and traceability. These are packages within stage A, not further stages.
 - **CR-024 and stage C.** With several projects and invited users, one run at a time means that the others wait. Whether this stays is to be settled when stage C is worked out.
