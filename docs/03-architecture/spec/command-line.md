@@ -1,19 +1,19 @@
 # Specification: Command Line
 
-Status: Draft 2, 29 Nov 2026, written by Claude (claude.ai), not yet reviewed by the owner. Work package 12 of the plan of stage A. Works with the [record formats](record-formats.md), the [adapter contract](adapter-contract.md), [github-and-ci.md](github-and-ci.md) and the [model provider specification](model-provider.md).
+Status: Draft 2, 29 Nov 2026, written by Claude (claude.ai), not yet reviewed by the human. Work package 12 of the plan of stage A. Works with the [record formats](record-formats.md), the [adapter contract](adapter-contract.md), [github-and-ci.md](github-and-ci.md) and the [model provider specification](model-provider.md).
 
 Changes from Draft 1, after an external review: what "can be repeated" means (2); one life of a run for `run`, `resume` and `verify` (4.1); the JSON form and the channels of output, and no signature without a terminal (5); which checkout the guard checks (2); "Next:" may be an action outside the command line (5); CL-03 sharpened, CL-11 to CL-13 added (6).
 
 ## 1. What this covers
 
-One command, `factory`, through which the owner does everything stage A needs, without a graphical interface. It replaces the scripts under `tools/owner/` for daily work. It adds no new rule of the factory: every subcommand calls the core that exists, and every check of the core still applies.
+One command, `factory`, through which the human does everything stage A needs, without a graphical interface. It replaces the scripts under `tools/owner/` for daily work. It adds no new rule of the factory: every subcommand calls the core that exists, and every check of the core still applies.
 
-Requirements: IR-020 (everything through the command line), FR-060 (one command starts a task), FR-120 (one command shows the chain), FR-146 (one command shows what waits for the owner). It also takes up what the trials of packages 08 to 11 showed was missing: following a run again after an interruption, one view of everything open, fewer typed identifiers, and output a person reads at a glance.
+Requirements: IR-020 (everything through the command line), FR-060 (one command starts a task), FR-120 (one command shows the chain), FR-146 (one command shows what waits for the human). It also takes up what the trials of packages 08 to 11 showed was missing: following a run again after an interruption, one view of everything open, fewer typed identifiers, and output a person reads at a glance.
 
 ## 2. Principles
 
 1. **The core decides, the command line shows.** No subcommand checks less than the core; none writes a record the core would not write.
-2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the owner authorised (a decision `retry`, a new approval) and gets a new identity. A rejection of the change of a run is such a transition as well: after it, `run` starts a new attempt of the task (added on 29 Nov 2026, not reviewed). Reading commands show the state as it is now, which may have changed. A command that wrote nothing does not touch GitHub: `approve task`, `approve change`, `reject` and `decide` push the records branch only when the local branch is ahead of `origin`, so a repeat pushes only a record that an earlier call wrote and could not push (added on 29 Nov 2026, not reviewed).
+2. **Commands are safe to repeat.** Repeating an operation that was already done creates no second record, approval, dispatch or merge, and says so ("approval exists already"). A new attempt needs a transition the human authorised (a decision `retry`, a new approval) and gets a new identity. A rejection of the change of a run is such a transition as well: after it, `run` starts a new attempt of the task (added on 29 Nov 2026, not reviewed). Reading commands show the state as it is now, which may have changed. A command that wrote nothing does not touch GitHub: `approve task`, `approve change`, `reject` and `decide` push the records branch only when the local branch is ahead of `origin`, so a repeat pushes only a record that an earlier call wrote and could not push (added on 29 Nov 2026, not reviewed).
 3. **A refused or blocked command says why, and what to do next**, as the exact command to type.
 4. **Nothing secret is ever printed**: no token, no key, no passphrase, no text of the model.
 5. **The human key is used only by the subcommands that need it**, each shows what it signs before it asks for the passphrase, and none of them runs unless the package `factory` is loaded from a checkout of the factory that is a clean `main` (the guard of `tools/owner/common.py`, reused, not rewritten). The project repository is checked by the core as before (local `main` equals the remote, github-and-ci.md 8.5).
@@ -21,7 +21,7 @@ Requirements: IR-020 (everything through the command line), FR-060 (one command 
 
 ## 3. Installation and configuration
 
-- `factory` is a console script of the package (`[project.scripts]` in `pyproject.toml`), installed with the factory into the owner's environment.
+- `factory` is a console script of the package (`[project.scripts]` in `pyproject.toml`), installed with the factory into the human's environment.
 - New dependency: `rich`, pinned to one exact version in `pyproject.toml`. Nothing else.
 - Configuration, none of it secret, from (first found wins): command options; environment variables `FACTORY_PROJECT`, `FACTORY_HUMAN_KEY`, `FACTORY_RECORDING_KEY`, `FACTORY_GH`; the file `%USERPROFILE%\.factory\config.toml` (paths only). The repository on GitHub is read from the remote `origin` of the project.
 - Which project is used, first found wins: `--project`; `FACTORY_PROJECT`; the working directory, if it is a project of the factory, that is, a repository with a branch `factory-records`, local or on `origin`; the project of the file `config.toml`. The file therefore never moves a command that is typed inside one project to another one. If none of them names a project, it is the working directory, and the command says what it lacks (added on 29 Nov 2026, not reviewed).
@@ -34,7 +34,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 | Subcommand | Key | What it does | Requirement |
 | --- | --- | --- | --- |
 | `factory doctor` | – | checks the environment and the project: git, gh, gitleaks and their versions, the factory checkout clean on `main`, both keys present (not read), the project's rules of github-and-ci.md 8.3 and the shipped files; one line per check | IR-020 |
-| `factory inbox` | – | everything that waits for the owner, each with its reason and the command that resolves it: states to approve, changes with passed evidence and no approval, open blockers, changes approved and ready to merge, open runs | FR-146 |
+| `factory inbox` | – | everything that waits for the human, each with its reason and the command that resolves it: states to approve, changes with passed evidence and no approval, open blockers, changes approved and ready to merge, open runs | FR-146 |
 | `factory status` | – | the table of runs of today's `owner.py status`, shorter by default, `--all` for every run | – |
 | `factory chain REQ-…` | – | the chain of a requirement: requirement → tasks → approved states → work orders and runs → evidence → approval of the change → merge commit, each with the state or commit it refers to, as a tree | FR-120 |
 | `factory approve task TASK-…` | human | approves the states of a task (today `approve.py`); with `--again` it writes a new approval of the current states even if one exists (added on 29 Nov 2026, not reviewed) | FR-030 |
@@ -55,12 +55,12 @@ The project is the current folder unless `--project` names another; section 3 gi
 | --- | --- | --- |
 | agent: pending, running | `run` (writes the work order and dispatches once) | the run has its run record, or a blocker |
 | verification | the core, when the run completed with a package | evidence is written, or a blocker |
-| ready for review | evidence `passed` | the owner approves or rejects the change |
-| needs a decision | a blocker | the owner decides it |
+| ready for review | evidence `passed` | the human approves or rejects the change |
+| needs a decision | a blocker | the human decides it |
 
 `resume RUN-…` continues a run in whatever phase it is: it asks the core for the run's state, follows the agent if the run has no run record, then follows the verification if there is no evidence; it never dispatches again and never starts a second verification run (the core finds an existing dispatch by the run's name, adapter contract 4.4, and an existing verification run by its name, github-and-ci.md 4.3). `verify RUN-…` is `resume` limited to the verification phase, kept because the guide uses it. `run` waits by default; `--no-wait` returns after the dispatch with the command to `resume`.
 
-`approve task TASK-… --again` is the owner's explicit decision for another attempt of a task whose states did not change, for example another pass of the walking skeleton after a merge: it writes a new approval of the current states even if one exists, and shows what it signs like every subcommand with the human key. It is the "new approval" of principle 2: the next `run` starts a new attempt, because the newest approval of the current states is another one than the one the latest run started from. Without `--again` the command is as before and writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
+`approve task TASK-… --again` is the human's explicit decision for another attempt of a task whose states did not change, for example another pass of the walking skeleton after a merge: it writes a new approval of the current states even if one exists, and shows what it signs like every subcommand with the human key. It is the "new approval" of principle 2: the next `run` starts a new attempt, because the newest approval of the current states is another one than the one the latest run started from. Without `--again` the command is as before and writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
 
 A rejected change ends the life of its run, and the task is free for a new attempt: `run TASK-…` then writes a new work order with a new run identifier, from the approval of the states that still holds. Without this rule a task would be stuck after a rejection, because a rejection leaves no blocker to decide `retry` on, and `approve task` writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
 
@@ -77,13 +77,13 @@ A rejected change ends the life of its run, and the task is free for a new attem
 | 2 | wrong use: unknown subcommand, missing argument, an identifier that matches no record or more than one |
 | 3 | environment: a tool missing, the checkout not clean, a key file missing, the project not set up |
 | 4 | platform: GitHub did not answer, or answered in a form the core does not read |
-| 130 | interrupted by the owner (Ctrl+C) |
+| 130 | interrupted by the human (Ctrl+C) |
 
 **Interrupted.** Ctrl+C never leaves a half-written record: the core writes each record in one commit. After an interruption the command says what exists and prints the command that continues, for example `factory resume RUN-20261129T082811Z-bba8f9`.
 
 **Waiting.** `run`, `resume` and `verify` show one line that changes in place: the run identifier, the phase (pending, running, collecting, verifying), the time since the start and the time limit of the task, and a spinner. Every change of phase is written as a line of its own, so that the history stays readable afterwards.
 
-**Next step.** Every command ends with one line "Next:": the command the owner most likely types next, or, where no command helps, the action in words (for example "set FACTORY_CREDENTIAL_ID of the project" or "renew the token of the project, model-provider.md section 3"), or "Nothing waits for you." Where the factory refuses, "Next:" names what lifts the refusal.
+**Next step.** Every command ends with one line "Next:": the command the human most likely types next, or, where no command helps, the action in words (for example "set FACTORY_CREDENTIAL_ID of the project" or "renew the token of the project, model-provider.md section 3"), or "Nothing waits for you." Where the factory refuses, "Next:" names what lifts the refusal.
 
 **Before a signature.** Each subcommand with the human key prints what it signs (states with their hashes, or the change with its head commit and evidence), then asks for the passphrase through `ssh-keygen` as today. There is no option that signs without showing, and a subcommand with the human key refuses with exit 3 when standard input is not a terminal, also with `--json`.
 
@@ -115,7 +115,7 @@ A rejected change ends the life of its run, and the task is free for a new attem
 | CL-13 | `resume` of a run whose verification is running follows it to its evidence without a second verification run | – |
 | CL-10 | A shortened identifier that matches two records is refused with exit 2 and lists both | – |
 
-All tests run against the test adapter and the fake platform; none calls a model. Against GitHub, the owner repeats CL-01 and CL-02 once on `factory-stage-a-agent` with the agent and records it in the verification record of the package.
+All tests run against the test adapter and the fake platform; none calls a model. Against GitHub, the human repeats CL-01 and CL-02 once on `factory-stage-a-agent` with the agent and records it in the verification record of the package.
 
 ## 7. Out
 

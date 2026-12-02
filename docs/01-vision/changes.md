@@ -2,6 +2,22 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Wording for the public release v0.1.0 – 1 Dec 2026
+
+Wording only, made by the coding agent for the release and not approved. The version of the vision is still 1.1; whether these changes need a new version and a new approval is the human's decision. The rows below this section are unchanged and keep the wording of their time. The places where a reason was replaced by "constraint of the project" are listed in the [report of the release](../releases/v0.1.0-report.md) as candidates for a change record.
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 17, title and first paragraph | "Constraints From the Course" becomes "Constraints of the Project". The paragraph no longer names the source of C1 to C9 and the file that recorded their check; it says that they are constraints of the project, last checked against their source on 23 Nov 2026, and that the source is not part of the repository. | Public release: the repository names no source outside it. No other reason for these constraints is written in the repository. |
+| 2 | Section 17, C1 | "the evaluators of the course receive access" becomes "those who evaluate the MVP receive access". | As no. 1. |
+| 3 | Section 17, C2 | "Standard setup of the course" becomes "Standard setup of the project"; "OpenCode as the candidate of the course" becomes "OpenCode as a candidate"; "as a choice in line with the course" becomes "as a choice in line with the standard setup"; "the owner's subscriptions" becomes "the human's subscriptions". | As no. 1; "the human" is the term of the release for the person who approves and decides. |
+| 4 | Section 17, C6 | "5 Mar demo day" becomes "5 Mar final presentation". The dates are unchanged. | As no. 1. |
+| 5 | Section 17, C7 | "The capstone is a team project" becomes "The project is a team project". | As no. 1. |
+| 6 | Section 17, C8 | "part of what is graded with the MVP" becomes "part of what is assessed with the MVP". | As no. 1. |
+| 7 | Section 17, C9 | "The key of the course is capped" becomes "The model key provided to the project is capped". | As no. 1. |
+| 8 | Section 11, MVP table, row "Coding agent" | "OpenCode is the candidate of the course" becomes "OpenCode is a candidate". | As no. 1. |
+| 9 | Section 19 | "course constraints (C)" becomes "constraints of the project (C)". The identifiers C1 to C9 are unchanged. | As no. 1. |
+
 ## Version 1.1 – 24 Nov 2026
 
 | No. | Where | Change | Reason |

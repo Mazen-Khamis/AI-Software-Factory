@@ -24,12 +24,12 @@ Only requirements with the state "active" are counted. A requirement appears und
 
 **From the requirements to the vision**
 
-- Every active requirement names at least one goal, principle, course constraint, fixed rule or stop condition, or, where it states what the factory must not do, a non-goal or an X statement. No requirement is without a source.
+- Every active requirement names at least one goal, principle, constraint of the project, fixed rule or stop condition, or, where it states what the factory must not do, a non-goal or an X statement. No requirement is without a source.
 
 **From the vision to the requirements**
 
 - **Without a requirement, on purpose:** P4, C6, N3, N4, N5, X7. P4 comes after the MVP. The dates of C6 are kept in the vision only. N3, N4 and N5 exclude scope; there is nothing to build or to test. X7 belongs to the knowledge base, which comes after the MVP.
-- **Without a requirement in stage A:** G5, P9, C1, N6, R1, R2, R6, H1, H2, H4, H5, H7, X4, X6. This follows from the stages: clarification, roles and change impact come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that the course asks for a public address already with its first MVP milestone; how the stages relate to that is a question for the vision.
+- **Without a requirement in stage A:** G5, P9, C1, N6, R1, R2, R6, H1, H2, H4, H5, H7, X4, X6. This follows from the stages: clarification, roles and change impact come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that a public address is asked for already with the first MVP milestone; how the stages relate to that is a question for the vision.
 - **Covered only in part in this folder:** P8 has two requirements here (CR-020, CR-024); its rules for the project were moved to the engineering process.
 - **Thin in stage A:** G7 is covered only by SR-008 (a limited key), G8 only by IR-020 (the command line), P7 only by CR-020. This fits the stages, but it means stage A proves little about cost, the command center and project profiles.
 
@@ -41,12 +41,12 @@ Only requirements with the state "active" are counted. A requirement appears und
 
 - The stop condition "an agent run does not finish" is now H9 in the vision.
 - The two candidates for missing requirements of stage A are added: FR-007 (faulty project files) and FR-034 (rejection of a change).
-- The course constraints are checked against the pages of the course. C7, C8 and C9 are new and are covered by SR-005, CR-007, CR-008, CR-009, SR-008 and IR-004.
+- The constraints of the project (C) are checked against their source. C7, C8 and C9 are new and are covered by SR-005, CR-007, CR-008, CR-009, SR-008 and IR-004.
 
 **What will change this file**
 
 - Experiment E1 may change the security requirements.
-- The detailed rubrics of the course are outstanding.
+- How the constraints of the project are assessed in detail is outstanding.
 
 ## 3. Goals
 
@@ -76,19 +76,19 @@ Only requirements with the state "active" are counted. A requirement appears und
 | P9 | Every visualisation shows real state | – | – | FR-161, IR-024 | – | – |
 | P10 | Whoever implements does not set the measure | FR-030, FR-062, FR-080, FR-081, SR-020 | FR-042 | – | – | – |
 
-## 5. Course Constraints
+## 5. Constraints of the Project
 
-| ID | Course constraint | A | B | C | D | later |
+| ID | Constraint of the project | A | B | C | D | later |
 | --- | --- | --- | --- | --- | --- | --- |
 | C1 | Publicly reachable MVP | – | – | IR-022, QR-081, SR-002, SR-003, SR-004 | – | – |
-| C2 | Standard setup of the course: GitHub, Codespaces, OpenCode, OpenRouter | IR-003, IR-040, IR-041, IR-042, IR-043 | – | – | – | – |
+| C2 | Standard setup of the project: GitHub, Codespaces, OpenCode, OpenRouter | IR-003, IR-040, IR-041, IR-042, IR-043 | – | – | – | – |
 | C3 | Only synthetic or public data; nothing personal or confidential to AI services; handling of the key | SR-001, SR-007, CR-003, CR-006 | – | SR-041 | – | – |
 | C4 | Evaluation suite and business case with total cost | CR-009 | FR-143 | – | QR-040, CR-004 | – |
 | C5 | Log of AI use with every submission | CR-005 | – | – | – | – |
 | C6 | Dates | None, on purpose. The dates are kept in the vision only. | | | | |
 | C7 | Team project of three to four persons | SR-005 | – | – | – | – |
 | C8 | Documented specification and clean commit history | CR-007, CR-008 | – | – | – | – |
-| C9 | Capped course key; other keys allowed; usage and cost documented | IR-004, SR-008, CR-009 | – | – | – | – |
+| C9 | Capped model key of the project; other keys allowed; usage and cost documented | IR-004, SR-008, CR-009 | – | – | – | – |
 
 ## 6. Non-Goals
 

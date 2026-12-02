@@ -1,10 +1,10 @@
 # Specification: GitHub and CI
 
-Status: Draft 7, 27 Nov 2026, proposed by the coding agent, not reviewed. Draft 6 was reviewed by the owner. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md) and [ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
+Status: Draft 7, 27 Nov 2026, proposed by the coding agent, not reviewed. Draft 6 was reviewed by the human. Defines what [02-interfaces.md](../../02-requirements/02-interfaces.md), "Specifications Required for Stage A", asks of this specification for IR-041, IR-042, FR-032 and FR-081: repository and branch operations, the link between task branch and work order, the identification of a state, the retrieval of verification runs and results, the checks before a merge, and the effect of a changed target branch. Adds no scope. Follows [ADR-0002](../adr/ADR-0002-agent-execution-and-change-package.md) to [ADR-0006](../adr/ADR-0006-records-branch.md) and [ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md); uses [record-formats.md](record-formats.md) and [adapter-contract.md](adapter-contract.md).
 
-Changes from Draft 6: GC-15 showed on 27 Nov 2026 that the event policy of Actions can be read through the API for a personal account. The check of 8.3 now compares it with the table of 7.3 and fails, with a blocker `rule_missing`, if it does not match, is not active or cannot be read; it is no longer a note confirmed by the owner (8.3). 7.3 states the form in which the API reports a policy and what follows for the table. GC-15 reworded; the open point on the endpoint removed.
+Changes from Draft 6: GC-15 showed on 27 Nov 2026 that the event policy of Actions can be read through the API for a personal account. The check of 8.3 now compares it with the table of 7.3 and fails, with a blocker `rule_missing`, if it does not match, is not active or cannot be read; it is no longer a note confirmed by the human (8.3). 7.3 states the form in which the API reports a policy and what follows for the table. GC-15 reworded; the open point on the endpoint removed.
 
-Changes from Draft 5: the owner decided the three open points of Draft 5 with ADR-0008, which sections 6.2 and 8.4 now name; a committer time of the records branch must not lie more than 10 minutes after the time of the check, and the core waits instead of dating a record forward (6.2, 8.4); new section 8.6 on replacing shipped files in stage A; the checks of the records branch are point 3 of ADR-0006, not point 2; GC-18 and GC-19 added.
+Changes from Draft 5: the human decided the three open points of Draft 5 with ADR-0008, which sections 6.2 and 8.4 now name; a committer time of the records branch must not lie more than 10 minutes after the time of the check, and the core waits instead of dating a record forward (6.2, 8.4); new section 8.6 on replacing shipped files in stage A; the checks of the records branch are point 3 of ADR-0006, not point 2; GC-18 and GC-19 added.
 
 Changes from Draft 4: a key is retired with `valid-before` instead of being removed, and the committer times of the records branch must increase (6.2, 8.4); the local default branch must be the one of the remote before work and before a merge (8.5); what the check of 8.3 does while the event policy cannot be read through the API is stated; GC-16 and GC-17 added. The first point adds a check to those of ADR-0006, point 3, and touches ADR-0005, point 7; both are accepted decision records and are not changed here (see "Open").
 
@@ -20,7 +20,7 @@ It also settles what those documents left to it: the secret scanner, the minimum
 
 | Actor | Where | Credential | May |
 | --- | --- | --- | --- |
-| Core | owner's machine, or a codespace (1.1) | the owner's login of `gh`; the recording key | read and write the repository, open and merge pull requests, read the settings |
+| Core | human's machine, or a codespace (1.1) | the human's login of `gh`; the recording key | read and write the repository, open and merge pull requests, read the settings |
 | Agent job (`factory-agent.yml`) | GitHub Actions | `GITHUB_TOKEN` with `contents: read`, `actions: read`; secret `CLAUDE_CODE_OAUTH_TOKEN` in one step | read; nothing else (adapter contract, 4.1) |
 | Verification job (`verify-trusted.yml`, job `verify-trusted`) | GitHub Actions | `GITHUB_TOKEN` with `contents: read` | read; no secret |
 | Attestation job (`verify-trusted.yml`, job `attest`) | GitHub Actions | `contents: read`, `id-token: write`, `attestations: write` | sign the result file; runs no code of the task branch |
@@ -30,15 +30,15 @@ The human signing key is never on GitHub, neither as a secret nor in a job, and 
 
 ### 1.1 Where the core runs
 
-ADR-0005, point 3, signs approvals and decisions only on the owner's own machine and supports a codespace for every other command; IR-043 asks that the walking skeleton can be operated from a codespace once the credentials are supplied. So:
+ADR-0005, point 3, signs approvals and decisions only on the human's own machine and supports a codespace for every other command; IR-043 asks that the walking skeleton can be operated from a codespace once the credentials are supplied. So:
 
-- **On the owner's machine:** every command. The human key and the recording key are there.
-- **In a codespace:** every command that does not approve or decide. The recording key is supplied as a Codespaces secret of the owner, limited to the repository of the factory; this is "the documented way" of IR-043. The human key is never supplied there.
+- **On the human's machine:** every command. The human key and the recording key are there.
+- **In a codespace:** every command that does not approve or decide. The recording key is supplied as a Codespaces secret of the human, limited to the repository of the factory; this is "the documented way" of IR-043. The human key is never supplied there.
 - The core keeps the last head of the records branch it has checked (ADR-0006, point 4) in each place separately; where it has none, it starts from the current head.
 
-A recording key that leaks from a codespace can write false work orders, runs or blockers, but no approval and no evidence that passes `approval-gate` (ADR-0005, remaining risks). The owner revokes it by removing it from `allowed_signers`.
+A recording key that leaks from a codespace can write false work orders, runs or blockers, but no approval and no evidence that passes `approval-gate` (ADR-0005, remaining risks). The human revokes it by removing it from `allowed_signers`.
 
-The core's login of `gh` is the owner's. Everything it could do around the factory is stopped by the rules of section 7, which hold for administrators too (FR-033).
+The core's login of `gh` is the human's. Everything it could do around the factory is stopped by the rules of section 7, which hold for administrators too (FR-033).
 
 ## 2. Identification of states
 
@@ -163,7 +163,7 @@ A branch protection rule, for everyone including administrators, without bypass:
 - branch must be up to date before a merge;
 - no force push, no deletion.
 
-The only exception is the replacement of shipped files in stage A, by the owner, for minutes (8.6).
+The only exception is the replacement of shipped files in stage A, by the human, for minutes (8.6).
 
 ### 7.2 Records branch
 
@@ -175,7 +175,7 @@ Ruleset `records` on `factory-records`, no bypass: restrict deletions, block for
 - Workflows from forks need approval for all outside collaborators.
 - Allowed actions: those by GitHub and the ones the workflows name; every action is pinned to a full commit SHA.
 - Secret scanning and push protection on.
-- Event policy (Settings → Actions → Policies), active, events restricted, actor the owner's account:
+- Event policy (Settings → Actions → Policies), active, events restricted, actor the human's account:
 
   | Workflow | Allowed events |
   | --- | --- |
@@ -191,10 +191,10 @@ A project with confidentiality `restricted` is a private repository. The rules o
 
 ## 8. Setting up a project and checking it
 
-### 8.1 Setup, once, by the owner
+### 8.1 Setup, once, by the human
 
 1. Create the repository with the default branch `main`.
-2. Add the public part of the human key to the owner's GitHub account as an SSH signing key.
+2. Add the public part of the human key to the human's GitHub account as an SSH signing key.
 3. Commit, signed with the human key: `.factory/frame.yaml`, `.factory/allowed_signers` (human and recording key), `.factory/gate/approval_gate.py`, and the three workflows of the version that the factory ships. Push to `main`.
 4. Create `factory-records` as an orphan branch (`git switch --orphan factory-records`), whose first commit adds only a file `README.md` and is signed with the recording key. It shares no history with `main`, so the check of ADR-0006 sees only records.
 5. Set the rules of section 7 and the secret `CLAUDE_CODE_OAUTH_TOKEN`.
@@ -203,12 +203,12 @@ The commands that help with steps 3 and 4 are in the specification of the comman
 
 ### 8.2 Who the owner is (SR-023)
 
-The owner of a project is the GitHub account that owns the repository. The first frame counts only if:
+The owner of a project is the GitHub account that owns the repository. In stage A it is the account of the human, the one person who approves and decides; "owner" is kept in this document where the account is meant, and in the identifiers that carry the word (the principal `owner@role-human`, the placeholder `<owner>`, the branch prefix `owner/`, the scripts under `tools/owner/`). The first frame counts only if:
 
 - the key of role `role-human` in `allowed_signers` is one of the SSH signing keys of that account, as GitHub publishes them (`GET /users/<owner>/ssh_signing_keys`);
 - the commit that added the frame is signed with that key.
 
-This is established independently of the content of the repository: an agent can write a file that names an owner, but not add a key to the owner's account.
+This is established independently of the content of the repository: an agent can write a file that names an owner, but not add a key to the human's account.
 
 ### 8.3 Check before work and before a merge
 
@@ -222,7 +222,7 @@ Before work on a project starts and before every merge, the core checks through 
 | secret scanning and push protection on | `security_and_analysis` of `GET /repos/{o}/{r}` |
 | the three workflows and the gate script on `main` equal the version the factory ships | blob identifiers compared with the factory's copies |
 | owner and first frame as in 8.2 | 8.2 |
-| a `restricted` project is on a plan with protection rules | the plan of the owner |
+| a `restricted` project is on a plan with protection rules | the plan of the human |
 | event policy of 7.3 active, with the workflows, events and actor of its table | `GET /repos/{o}/{r}/actions/policies`, then `GET /repos/{o}/{r}/actions/policies/{id}` for each policy listed |
 
 Every row of the table is a failure if it does not hold or cannot be read.
@@ -250,18 +250,18 @@ factory@role-factory valid-before="20261127120000Z" ssh-ed25519 AAAA…
 - The committer time is written by whoever makes the commit, so a commit could be dated back to a time at which the key still counted. Therefore **the committer time of every commit of the records branch must be later than that of its parent**. A commit added today cannot carry a time before the head it is added to. The core writes every record with a time at least one second after its parent.
 - **A committer time must not lie more than 10 minutes (600 seconds) after the UTC time of the check.** Without this bound, one commit dated far ahead would force every later record to be dated even further ahead, and times would mean nothing. The bound is checked for every commit of the history on every read. When the core writes a record and one second after the parent would lie more than one minute after the present, it waits until it does not, instead of dating the record forward. The bound depends on the clock of the machine or runner that checks.
 - Both checks of the committer time are checks of the records branch in addition to those of ADR-0006, point 3 (ADR-0008, point 2), made in the core and in `approval-gate`.
-- The owner sets `valid-before` to the committer time of the last record the key signed that he accepts (ADR-0008, point 4). From that moment no commit signed with the key can be added: it would need a time later than the head and not later than the limit.
+- The human sets `valid-before` to the committer time of the last record the key signed that they accept (ADR-0008, point 4). From that moment no commit signed with the key can be added: it would need a time later than the head and not later than the limit.
 - The change to `allowed_signers` is a change to the default branch like any other (ADR-0005, point 7, as ADR-0008 adds to it). It changes the frame state, so the next start needs a new approval of the states.
 
-A stolen human key is retired in the same way. An approval it signed before the limit stays valid; whether the owner still stands by it is his decision, made with a rejection of the change.
+A stolen human key is retired in the same way. An approval it signed before the limit stays valid; whether the human still stands by it is their decision, made with a rejection of the change.
 
 ### 8.5 The local default branch
 
-The core reads the artifacts of a project and the list of signers from the local default branch. Before a start and before a merge it checks that this branch is at the same commit as the default branch of the remote. If it is not, it does nothing and says so; it writes no blocker, because nothing is wrong with the project: the owner brings the two together and asks again.
+The core reads the artifacts of a project and the list of signers from the local default branch. Before a start and before a merge it checks that this branch is at the same commit as the default branch of the remote. If it is not, it does nothing and says so; it writes no blocker, because nothing is wrong with the project: the human brings the two together and asks again.
 
 ### 8.6 Replacing shipped files (stage A)
 
-The shipped files of a project are the workflows `verify-trusted.yml` and `approval-gate.yml`, `.factory/verify/make_result.py` and the gate script `.factory/gate/approval_gate.py`. The core refuses work and merges while one of them differs from the version it ships (8.3). The rule of 7.1 lets nothing onto the default branch except through a pull request with a passed `verify-trusted`, and `verify-trusted` passes only for a task branch written by the factory. A newer version of the factory therefore cannot bring its shipped files into a project by itself. In stage A they are replaced by a recorded exception ([ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md), point 5). The owner alone, on his own machine:
+The shipped files of a project are the workflows `verify-trusted.yml` and `approval-gate.yml`, `.factory/verify/make_result.py` and the gate script `.factory/gate/approval_gate.py`. The core refuses work and merges while one of them differs from the version it ships (8.3). The rule of 7.1 lets nothing onto the default branch except through a pull request with a passed `verify-trusted`, and `verify-trusted` passes only for a task branch written by the factory. A newer version of the factory therefore cannot bring its shipped files into a project by itself. In stage A they are replaced by a recorded exception ([ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md), point 5). The human alone, on their own machine:
 
 1. **Name the two commits.** Take the files from a merged commit of the factory repository and name that commit. Note the head of the default branch of the project before the exception.
 2. **Lift one setting.** On GitHub: **Settings → Branches**, under **Branch protection rules** choose **Edit** for the rule of `main`, untick **Do not allow bypassing the above settings**, **Save changes**. Nothing else of the rule is changed.
@@ -276,9 +276,9 @@ The shipped files of a project are the workflows `verify-trusted.yml` and `appro
 
    The command only reads, prints one line per check and ends with 0 only if all five hold. Any other result is a failure.
 
-The signed commit on the default branch and the output of step 5 are the record of the exception; the owner keeps the output with the verification record of the work. The commit changes the frame state, so the next start needs a new approval of the states, and a pull request that was open before it is no longer up to date.
+The signed commit on the default branch and the output of step 5 are the record of the exception; the human keeps the output with the verification record of the work. The commit changes the frame state, so the next start needs a new approval of the states, and a pull request that was open before it is no longer up to date.
 
-What refuses work if the exception went wrong: the check of 8.3 refuses a start and a merge while a shipped file is not the version the core ships or the protection rule is incomplete. That the default branch gained exactly one commit, signed by a human key, that changed nothing else, is shown by step 5 alone; the check of 8.3 does not know the head before. While the setting is lifted, the owner's account could push anything to the default branch; step 5 shows afterwards what was added, it does not prevent it (ADR-0008, remaining risks).
+What refuses work if the exception went wrong: the check of 8.3 refuses a start and a merge while a shipped file is not the version the core ships or the protection rule is incomplete. That the default branch gained exactly one commit, signed by a human key, that changed nothing else, is shown by step 5 alone; the check of 8.3 does not know the head before. While the setting is lifted, the human's account could push anything to the default branch; step 5 shows afterwards what was added, it does not prevent it (ADR-0008, remaining risks).
 
 In a later stage the replacement becomes a task of the factory of its own, verified and approved like any other change, and this exception ends (ADR-0008, point 6).
 
@@ -294,9 +294,9 @@ The core merges only when all of the following hold, checked by itself, not only
 
 It merges with `gh pr merge <number> --merge --match-head-commit <implementation commit>`, so that GitHub refuses the merge if the head moved in between. After the merge it checks that the tree of the default branch equals the tree of the implementation commit. A difference is reported as a failure of FR-032; it cannot be undone automatically.
 
-**If the default branch has moved** since the work order, the change is not merged. The core writes a blocker `base_moved`. A task branch is never updated from the default branch: the update would be a commit that no package produced, and the evidence names the old base. The task is started again on the new base, with a new work order and a new run, after the owner's decision on the blocker (FR-066).
+**If the default branch has moved** since the work order, the change is not merged. The core writes a blocker `base_moved`. A task branch is never updated from the default branch: the update would be a commit that no package produced, and the evidence names the old base. The task is started again on the new base, with a new work order and a new run, after the human's decision on the blocker (FR-066).
 
-This is strict on purpose. In stage A the owner is the only one who changes the default branch, so the case is rare.
+This is strict on purpose. In stage A the human is the only one who changes the default branch, so the case is rare.
 
 ## 10. Versions
 
@@ -323,9 +323,9 @@ The repository of the factory itself has the workflow of [development-workflow.m
 | GC-04 | A failed attempt followed by a passed re-run of `verify-trusted` gives no passed evidence | FR-081 |
 | GC-05 | After the default branch moved, the merge is refused and a blocker `base_moved` is written | FR-032 |
 | GC-06 | After a merge, the tree of the default branch equals the tree of the implementation commit | FR-032 |
-| GC-07 | A push to the default branch with the owner's credentials, around the factory, is refused | FR-033 |
+| GC-07 | A push to the default branch with the human's credentials, around the factory, is refused | FR-033 |
 | GC-08 | A package of the test adapter that contains a secret pattern is rejected before any commit | SR-001 |
-| GC-09 | A frame whose human key is not a signing key of the owner's account is refused | SR-023 |
+| GC-09 | A frame whose human key is not a signing key of the human's account is refused | SR-023 |
 | GC-10 | A project without one of the rules of section 7 is refused with `rule_missing` | ADR-0005, ADR-0006 |
 | GC-11 | `approval-gate` fails for evidence whose online attestation does not match, even when the evidence record is correctly signed | record formats, rule for a merge |
 | GC-12 | The rule that a branch must be up to date refuses a merge after the default branch moved, also through the GitHub interface | FR-032 (ADR-0005, untested in E1) |
@@ -344,15 +344,17 @@ The repository of the factory itself has the workflow of [development-workflow.m
 
 ## 14. Owner changes (ADR-0009)
 
-Added by the coding agent with the build of [ADR-0009](../adr/ADR-0009-owner-changes.md), which is proposed and not accepted. **Not reviewed.** It says how the build reads the decision; where the decision left something open, the choice is marked "choice of the build" and is the owner's to confirm or change.
+An owner change is a change by the human outside a task: to the frame, the list of signers, a requirement, a task or a test, on a branch whose name starts with `owner/` (an owner branch), merged with `factory merge owner`. The word is the one of the identifiers and of ADR-0009.
+
+Added by the coding agent with the build of [ADR-0009](../adr/ADR-0009-owner-changes.md), which is proposed and not accepted. **Not reviewed.** It says how the build reads the decision; where the decision left something open, the choice is marked "choice of the build" and is the human's to confirm or change.
 
 **One rule, one implementation.** The checks of decision points 2 and 3 are `check_owner_change` in `factory.merge_rule`, the module whose copy is the gate script. `verify-trusted` runs it from the trusted checkout (`approval_gate.py --owner-verify`), `approval-gate` runs it again (`check_owner_merge`), and the core runs it a third time before it merges (`Merge.merge_owner_change`, `tools/owner/merge_owner.py`).
 
 **Which branch.** `owner/<topic>`, the topic made of letters, digits, `.`, `_` and `-`, at most 100 characters (choice of the build). The name only chooses the rule. A branch of any other name is judged as before: a task branch, or refused.
 
-**Point 2, signatures.** The base is the head of the default branch: `github.sha` for `verify-trusted`, the checked-out default branch for the gate, the branch as GitHub has it for the core. The head must descend from it. The owner's principal is the field `owner` of the frame at the base. Every commit from the base to the head must have exactly one parent (no merge commit on an owner branch; choice of the build) and a good signature of a key that the list of signers at the base names for that principal and that is valid at the time of the check. To judge at the time of the check and not at the time the commit claims, the rule verifies each commit against a list that holds only the keys of the owner that are valid now, without their time limits.
+**Point 2, signatures.** The base is the head of the default branch: `github.sha` for `verify-trusted`, the checked-out default branch for the gate, the branch as GitHub has it for the core. The head must descend from it. The human's principal is the field `owner` of the frame at the base. Every commit from the base to the head must have exactly one parent (no merge commit on an owner branch; choice of the build) and a good signature of a key that the list of signers at the base names for that principal and that is valid at the time of the check. To judge at the time of the check and not at the time the commit claims, the rule verifies each commit against a list that holds only the keys of the human that are valid now, without their time limits.
 
-**Point 3, content.** Refused: a path under `.github/`, `.factory/gate/`, `.factory/verify/` or `.factory/agent/` (the folders of the shipped files, not only the files that exist today; choice of the build); a file that the change leaves with another mode than 100644 (choice of the build, as for a task); a frame that does not fit its schema; a frame that names another owner (choice of the build: a change of the owner is not an owner change in stage A); a list of signers that cannot be read or holds no key of the owner that is valid now; a requirement or task that the change adds or changes and that does not fit its schema or whose identifier does not fit its file name. The schemas of frame, requirement and task are carried in the module, because the gate script imports nothing of the factory; a test fails if they differ from `schemas/`, and another test compares the module's own check of a form with the validator of the core on the same documents.
+**Point 3, content.** Refused: a path under `.github/`, `.factory/gate/`, `.factory/verify/` or `.factory/agent/` (the folders of the shipped files, not only the files that exist today; choice of the build); a file that the change leaves with another mode than 100644 (choice of the build, as for a task); a frame that does not fit its schema; a frame that names another owner (choice of the build: a change of the human is not an owner change in stage A); a list of signers that cannot be read or holds no key of the human that is valid now; a requirement or task that the change adds or changes and that does not fit its schema or whose identifier does not fit its file name. The schemas of frame, requirement and task are carried in the module, because the gate script imports nothing of the factory; a test fails if they differ from `schemas/`, and another test compares the module's own check of a form with the validator of the core on the same documents.
 
 **Result of `verify-trusted`.** For an owner branch the file `result.json` has the schema `factory/owner-result/1` (`schemas/factory-owner-result-1.schema.json`): `kind: owner_change`, `repository_id`, `run`, `pull_request`, `base_commit`, `head_commit`, `definition_commit` (the base), `result`, `problems`. It is its own schema so that it can never be read as the result of a task. `passed` only if the rule found nothing and the secret scanner, which runs for an owner branch too, found nothing. It is attested by the same job `attest`. No acceptance test runs and no code of the pull request is installed or run.
 
@@ -368,7 +370,7 @@ Added by the coding agent with the build of [ADR-0009](../adr/ADR-0009-owner-cha
 
 - Test 1.24 on or after 2 Dec 2026: do `verify-trusted` and `approval-gate` still run with the event policy? Not tested: that GitHub enforces the restriction of the actor and of the events; the check of 8.3 reads what is set, not what GitHub does with it.
 - How GitHub combines two active policies that name the same workflow, and whether a policy of a higher level than the repository appears in the list of the repository. Until this is known, the check of 8.3 asks every policy that names a workflow to hold its row exactly.
-- The policy `factory-workflows` of the integration repository, as recorded on 27 Nov 2026, names all three workflows and allows both events. With Draft 7 the core refuses work there until the owner splits it as 7.3 says.
+- The policy `factory-workflows` of the integration repository, as recorded on 27 Nov 2026, names all three workflows and allows both events. With Draft 7 the core refuses work there until the human splits it as 7.3 says.
 - Whether the permission `attestations: read` is enough for `gh attestation verify` in `approval-gate`, or the job needs no token at all for a public repository.
 - That the run name of a run started by `pull_request_target` carries what 6.1 expects (GC-14); tried first when the workflows are built.
 - Until GC-01 to GC-15 have run on GitHub, the enforcement by `verify-trusted`, `approval-gate` and the protection rules is designed, not shown.

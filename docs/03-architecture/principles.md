@@ -1,6 +1,6 @@
 # Architecture Principles
 
-Status: Draft 3, 24 Nov 2026. Set by Mazen Khamis. Every architecture decision under [adr/](adr/) refers to these principles.
+Status: Draft 3, 24 Nov 2026. Set by the human. Every architecture decision under [adr/](adr/) refers to these principles.
 
 > **Reuse what works. Build only what creates value. Validate what is uncertain.**
 
@@ -42,7 +42,7 @@ A full decision record under [adr/](adr/) is written for decisions that would be
 
 Every decision record has a status: **proposed**, **accepted** or **superseded**. An accepted record is not rewritten in substance. A fundamental change is a new record that supersedes the earlier one, and the earlier one names it. A correction that does not change the decision, such as a broken link, may be made in place and is noted in the record.
 
-**Who decides.** A decision is proposed by anyone, human or agent. Decisions about the factory itself are accepted, changed or superseded only by the approvers of the factory; until the team of the capstone is formed, this is its owner. Decisions within a project that the factory develops follow the approvers named in the frame of that project (SR-005). A coding agent never sets a decision to "accepted".
+**Who decides.** A decision is proposed by anyone, human or agent. Decisions about the factory itself are accepted, changed or superseded only by the approvers of the factory; until a team is formed (C7 of the vision), this is the human. Decisions within a project that the factory develops follow the approvers named in the frame of that project (SR-005). A coding agent never sets a decision to "accepted".
 
 ## 4. Scope of the architecture work
 

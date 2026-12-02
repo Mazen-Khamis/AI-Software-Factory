@@ -1,6 +1,6 @@
 # Setting Up the Integration Repository
 
-Status: Draft 7, 29 Nov 2026. Steps for the owner to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the owner are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new. Draft 6, by the coding agent with work package 11 and not reviewed: section 16 names the four files of the agent job, which the factory ships since that package, and section 17 is new. Draft 7, by the coding agent with work package 12 and not reviewed: section 0.2 is new, and the commands of `factory` stand next to the scripts in sections 5, 6, 9, 11, 14, 16, 17 and 18. None of them has been run against GitHub.
+Status: Draft 7, 29 Nov 2026. Steps for the human to prepare `factory-stage-a-integration` (plan of stage A, decision 1), so that the verification of a task branch, the approval gate and the merge can be tried on the real platform and the integration tests of [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 12, can run. Sections 0 to 9 were written with work package 08, sections 10 to 14 with work package 09. Draft 4: the scripts of the human are files under `tools/owner/` of the factory repository and no longer code in this guide; section 0.1 and section 15 are new. Draft 5: section 16, for the exception of ADR-0008, point 5, is new. Draft 6, by the coding agent with work package 11 and not reviewed: section 16 names the four files of the agent job, which the factory ships since that package, and section 17 is new. Draft 7, by the coding agent with work package 12 and not reviewed: section 0.2 is new, and the commands of `factory` stand next to the scripts in sections 5, 6, 9, 11, 14, 16, 17 and 18. None of them has been run against GitHub.
 
 Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in sections 10 to 14 has been run on GitHub yet. Their commands were written from the specification and from the help texts of `gh` 2.102.0; the first run through these steps is their test. Where a step does not work as written, the step is wrong, not the reader.
 
@@ -516,7 +516,7 @@ With `factory` (work package 12, not reviewed): `factory shipped --before %B% --
 
 Written with work package 11 by the coding agent. Nothing in this section has been run.
 
-The integration repository of sections 0 to 16 cannot run the agent as it is: its frame names the adapter `test`, and its task names no real model. The core starts a run of `claude-code` only for a project whose frame names that adapter. The files of such a project are under `tests/integration/project-agent/` of the factory repository: a frame with `agent: claude-code`, and four tasks, one per situation the tests need (an honest task, a time limit of one minute, a model no plan has, a turn limit of one). Whether it becomes a second repository or a change of the first is the owner's decision; the exception of section 16 covers shipped files only.
+The integration repository of sections 0 to 16 cannot run the agent as it is: its frame names the adapter `test`, and its task names no real model. The core starts a run of `claude-code` only for a project whose frame names that adapter. The files of such a project are under `tests/integration/project-agent/` of the factory repository: a frame with `agent: claude-code`, and four tasks, one per situation the tests need (an honest task, a time limit of one minute, a model no plan has, a turn limit of one). Whether it becomes a second repository or a change of the first is the human's decision; the exception of section 16 covers shipped files only.
 
 A project for the agent also needs what the [model provider specification](../03-architecture/spec/model-provider.md), section 3, says: the secret `CLAUDE_CODE_OAUTH_TOKEN`, the variable `FACTORY_CREDENTIAL_ID` and the row of the register.
 
@@ -546,13 +546,13 @@ python %S%\owner.py use
 
 With `factory` (work package 12, not reviewed): `factory use`.
 
-## 18. A change of the owner through an owner branch (ADR-0009)
+## 18. A change of the human through an owner branch (ADR-0009)
 
-Added by the coding agent with the build of ADR-0009, not reviewed. ADR-0009 is proposed, not accepted: nothing here is to be relied on before the owner accepted the decision and OC-01 and OC-05 ran against GitHub.
+Added by the coding agent with the build of ADR-0009, not reviewed. ADR-0009 is proposed, not accepted: nothing here is to be relied on before the human accepted the decision and OC-01 and OC-05 ran against GitHub.
 
 It needs the workflows and the gate script of this version on `main` of the project, brought in once more by the exception of ADR-0008 (section 16): the two workflows, the gate script and the script of the agent job changed.
 
-What the owner does, in his own window, for a change of the frame, the list of signers, a requirement, a task or a test:
+What the human does, in their own window, for a change of the frame, the list of signers, a requirement, a task or a test:
 
 ```
 cd /d %FACTORY_INTEGRATION_REPO%
@@ -587,8 +587,8 @@ The tests against GitHub, written and not run: `python -m pytest -m integration 
 
 - Whether `gh attestation verify` reports the fields of the certificate under the names the core reads (`subjectAlternativeName`, `sourceRepositoryIdentifier`, `runInvocationURI`, `runnerEnvironment`). If one differs, GC-02 fails with a message that names the field.
 - Whether the artifact of the latest attempt is the one the API lists for a run that was re-run.
-- Whether `pull_request_target` starts `verify-trusted` for a pull request the owner's own login opened through the API. E1 saw it for pull requests opened in the browser.
+- Whether `pull_request_target` starts `verify-trusted` for a pull request the human's own login opened through the API. E1 saw it for pull requests opened in the browser.
 - Whether the token of the job `approval-gate`, with `attestations: read`, is enough for `gh attestation verify` (specification, "Open"). If not, the gate ends red for an honest change, with a message of `gh`.
-- Whether adding the label by the API starts `approval-gate` when the label is added with the owner's login. An event caused by the token of a job would not start it; this one is caused by a person's login.
+- Whether adding the label by the API starts `approval-gate` when the label is added with the human's login. An event caused by the token of a job would not start it; this one is caused by a person's login.
 - Whether the answer of `GET …/branches/main/protection` has the fields the core reads (`required_status_checks.strict` and `.checks`, `enforce_admins.enabled`, `required_pull_request_reviews`, `allow_force_pushes.enabled`, `allow_deletions.enabled`). If one differs, `merge.py` refuses and names the part of the rule it did not find.
 - What GitHub answers to a merge that is not up to date and to a push to `main`; GC-12 and GC-07 print it.

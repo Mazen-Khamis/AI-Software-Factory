@@ -14,7 +14,7 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0004](adr/ADR-0004-evidence-by-attestation.md) | D3 |
 | [ADR-0005](adr/ADR-0005-approvals-and-merge.md) | D4, D4a, the place of the human zone and the two signing identities |
 | [ADR-0006](adr/ADR-0006-records-branch.md) | D5 |
-| [ADR-0007](adr/ADR-0007-coding-agents-and-access.md) | D8: Claude Code and Codex with the owner's subscriptions (proposed) |
+| [ADR-0007](adr/ADR-0007-coding-agents-and-access.md) | D8: Claude Code and Codex with the human's subscriptions (proposed) |
 | [ADR-0008](adr/ADR-0008-key-retirement-and-shipped-files.md) | How a key leaves the list of signers, the committer times of the records branch, and how the shipped files of a project are replaced in stage A; changes ADR-0006, point 3, and adds to ADR-0005, point 7 (accepted) |
 
 The other decisions are listed in section 7.
@@ -49,7 +49,7 @@ Following [principles.md](principles.md), the factory builds only the layer betw
 | Required status checks of GitHub | Holding the merge to passed tests and a human approval | E1, tests 1.6, 1.21, 1.23 |
 | Actions event policies of GitHub | Allowing `pull_request_target` only for the two trusted workflows | E1, test 1.24, in part |
 | A coding agent with its own tooling | Implementing a task | Claude Code, then Codex; E1, part 2; ADR-0007 |
-| The owner's subscriptions of Anthropic and OpenAI | Model requests of the agents | E1, part 2; ADR-0007 |
+| The human's subscriptions of Anthropic and OpenAI | Model requests of the agents | E1, part 2; ADR-0007 |
 | pytest | Executing acceptance tests | Established; low risk |
 
 | Built | Why it is not reused |
@@ -107,16 +107,16 @@ flowchart LR
 
 | Zone | What runs there | May | Must not be able to |
 | --- | --- | --- | --- |
-| Human zone | Command line and core, in the devcontainer on the owner's own machine. Approvals are signed only here. In the hosted mode of stage C the core runs on a server and approvals need another method, see the check of an approval in section 2. | Read the repository; write records; start and stop runs; write the change package to the task branch; merge | – |
+| Human zone | Command line and core, in the devcontainer on the human's own machine. Approvals are signed only here. In the hosted mode of stage C the core runs on a server and approvals need another method, see the check of an approval in section 2. | Read the repository; write records; start and stop runs; write the change package to the task branch; merge | – |
 | Agent zone | The coding agent in a job of GitHub Actions | Read the project; call the model provider; hand over a change package | Write anything to the repository; reach the signing key or a write credential (SR-006, SR-007) |
 | Verification zone | The approved acceptance tests against the code of the task branch, and a separate job that attests the result | Read the repository; report a result; the attestation job also creates an attestation | Write to the repository; reach a credential that permits a change (SR-007) |
 | Project repository | Nothing runs here | – | – |
 
 ### Where the human zone is
 
-The human zone of stage A is the owner's own machine. The core runs there in the devcontainer of the repository, which is the same devcontainer that GitHub Codespaces uses (IR-043).
+The human zone of stage A is the human's own machine. The core runs there in the devcontainer of the repository, which is the same devcontainer that GitHub Codespaces uses (IR-043).
 
-A codespace is a machine in the cloud. It is supported for developing the factory and for every command that does not approve or decide. Approvals and decisions are signed only on the owner's own machine, where the human signing key is kept. The key is never stored in a codespace, in a secret of the platform or in a CI job.
+A codespace is a machine in the cloud. It is supported for developing the factory and for every command that does not approve or decide. Approvals and decisions are signed only on the human's own machine, where the human signing key is kept. The key is never stored in a codespace, in a secret of the platform or in a CI job.
 
 ### Two signing identities
 
@@ -124,7 +124,7 @@ The core writes records by itself, such as work orders, run records, evidence an
 
 | Identity | Signs | Kept | Used |
 | --- | --- | --- | --- |
-| Human signing key | Approvals, decisions, the frame | On the owner's own machine, protected by a passphrase; not held unlocked by a key agent | Interactively, by the human, for each approval |
+| Human signing key | Approvals, decisions, the frame | On the human's own machine, protected by a passphrase; not held unlocked by a key agent | Interactively, by the human, for each approval |
 | Recording key of the factory | Work orders, run records, evidence, blockers | On the machine where the core runs | By the core, without a human |
 
 The list of permitted signers on the default branch names each key together with its role. The core accepts an approval, a decision or a frame only if it is signed by a key with the human role. A record of the factory signed by a valid key with the factory role is still never an approval. If the recording key is stolen, an attacker can write false work orders or blockers, but no approval, and no evidence without a valid attestation (D3).
@@ -137,9 +137,9 @@ The list of permitted signers on the default branch names each key together with
 | D1a | How the changes reach the task branch, and in which form (with D9) | In its working tree, the agent job runs `git add -A` and hands over the output of `git diff --cached --binary` against the base commit named in the work order, so that new files are included. The core applies it with `git apply --index` in a clean working tree at that commit, then checks the resulting tree: only paths on the allowlist of the task, only regular files, nothing protected. Only then is it committed to the task branch. | Test 1.6; test 1.20 | The check is made on the resulting tree, not on the text of the package. |
 | D2 | How the verification is started | The core opens the pull request of the task branch. This starts the verification through `pull_request_target`, with the workflow definition of the default branch; the approved acceptance tests are copied over those of the task branch. Only the core can open a pull request; the agent holds read rights only. A run started by `pull_request` never counts. | Tests 1.2, 1.3, 1.6, 1.21 | The run started this way is the required check of the merge. A start with `gh workflow run` also uses the right definition (test 1.18) but cannot satisfy a required check; it is kept only for repeating a verification. |
 | D3 | How the origin of evidence is proven | A job that runs no code of the agent attests the result file. The result file names the state of the approved acceptance tests, the state of the task branch and the run. The core verifies the attestation and checks these three against the work order and the approval, then keeps file, bundle and trusted root in the record of the evidence. | Tests 1.9, 1.10 | The core writes the record, not a job (SR-007). A valid attestation proves where a result comes from, not that the tests are correct or complete ([ADR-0001](adr/ADR-0001-risk-acceptance-code-under-test.md)). |
-| D4 | How an approval is tied to a human in stage A | An approval is a commit signed with the owner's human SSH key, on the owner's own machine (section 3). The list of permitted signers is protected content and is read from the default branch. The key has a passphrase. | Tests 1.12 to 1.17 | A key held unlocked by a key agent is not tested. |
+| D4 | How an approval is tied to a human in stage A | An approval is a commit signed with the human SSH key, on the human's own machine (section 3). The list of permitted signers is protected content and is read from the default branch. The key has a passphrase. | Tests 1.12 to 1.17 | A key held unlocked by a key agent is not tested. |
 | D2a | What the trusted workflows may do | `verify-trusted` and `approval-gate` run with `permissions: contents: read` only: no secret, no `id-token`, no write right. Every checkout sets `persist-credentials: false` and keeps the default `allow-unsafe-pr-checkout: false`. The attestation runs in a job of its own that executes no code of the task branch and alone holds `id-token: write` and `attestations: write`. An Actions event policy allows `pull_request_target` and `workflow_dispatch` only for these two workflow files. | Tests 1.1, 1.4, 1.9, 1.24 | GitHub blocks `pull_request_target` in public repositories by default from 2 Dec 2026; without the policy both checks stop. That the policy keeps them running is shown only from that day (test 1.24). If a check is blocked, its run fails with an annotation; the core treats this as a blocker, never as passed. |
-| D4a | What protects the merge | The protection rule of the default branch with two required checks, including administrators: `verify-trusted` for the tests and `approval-gate` for a human approval of exactly the head commit, read from the records branch. Before work on a project starts, the core checks that the rule exists. | Tests 1.6, 1.21, 1.23 | The owner's own account cannot merge without both; an approval names its commit, so a new commit needs a new approval (test 1.23); a valid signature of the recording key does not count. The core checks itself that the default branch is unchanged since the verification (FR-032). After an approval, the core starts `approval-gate` again by adding a label to the pull request. |
+| D4a | What protects the merge | The protection rule of the default branch with two required checks, including administrators: `verify-trusted` for the tests and `approval-gate` for a human approval of exactly the head commit, read from the records branch. Before work on a project starts, the core checks that the rule exists. | Tests 1.6, 1.21, 1.23 | The human's own account cannot merge without both; an approval names its commit, so a new commit needs a new approval (test 1.23); a valid signature of the recording key does not count. The core checks itself that the default branch is unchanged since the verification (FR-032). After an approval, the core starts `approval-gate` again by adding a label to the pull request. |
 
 **D1a.** The alternative is a job that writes the package to the task branch with a write token. It is not proposed: it puts a write token back into the CI service, where E1 showed that it is not limited to one branch, and it is not simpler.
 
@@ -155,9 +155,9 @@ Records must survive the deletion of a task branch (DR-001) and must be written 
 | A records branch of its own, protected against deletion and force push, to which only the core writes | Records are written at once; failed runs are recorded like any other; the default branch stays as protected as it is | A second protection rule; the core reads two branches |
 | Records on the task branch | Nothing new | Lost with the task branch; violates DR-001 |
 
-**Proposed:** a records branch of its own. The agent and the verification hold no write right at all (D1, D2), so the rule of the records branch only has to stop deletion and rewriting, including by the owner by mistake. Records refer to the states of the default branch and the task branch by their identifiers (DR-005), so nothing about the default branch changes.
+**Proposed:** a records branch of its own. The agent and the verification hold no write right at all (D1, D2), so the rule of the records branch only has to stop deletion and rewriting, including by the human by mistake. Records refer to the states of the default branch and the task branch by their identifiers (DR-005), so nothing about the default branch changes.
 
-**Tested (tests 1.19, 1.22).** A ruleset with "Restrict deletions", "Block force pushes" and "Require linear history" refused deletion, force push and merge commits, also for the owner, while a normal push succeeded. It did not refuse a normal commit that changes or deletes an old record. Two checks of the core therefore belong to D5:
+**Tested (tests 1.19, 1.22).** A ruleset with "Restrict deletions", "Block force pushes" and "Require linear history" refused deletion, force push and merge commits, also for the human, while a normal push succeeded. It did not refuse a normal commit that changes or deletes an old record. Two checks of the core therefore belong to D5:
 
 - **Only growth.** Whenever the core reads the records branch, it checks that every commit has one parent and only adds files, and that the branch descends from the head the core saw last ([ADR-0006](adr/ADR-0006-records-branch.md)). Otherwise the records are invalid; the factory stops and reports it without writing to the branch.
 - **Origin.** Every commit on the records branch is signed, with the human key for approvals and decisions and with the recording key for everything else (section 3). The core checks signature and role (SR-024).
@@ -244,7 +244,7 @@ Each goes through the four steps of [principles.md](principles.md): identify, co
 | Verification of attestations | `gh attestation verify` | Proposed: tested in E1 |
 | Tests | pytest | Proposed: established |
 | Coding agent | Claude Code in stage A, Codex after it | ADR-0007 |
-| Model provider | Anthropic and OpenAI through the owner's subscriptions | ADR-0007; IR-040 as changed by RC-001 |
+| Model provider | Anthropic and OpenAI through the human's subscriptions | ADR-0007; IR-040 as changed by RC-001 |
 
 Libraries for the command line and for checking file formats are chosen when the specifications are written. They are established and of low risk, so their documentation suffices (principles.md, section 2).
 
@@ -264,4 +264,4 @@ The interfaces of stage A are chosen so that these can be added without replacin
 ## 10. Next Documents
 
 1. Part 2 of E1 and the decision record for D8.
-2. The five specifications under `spec/` that the requirements name: record formats (written), adapter contract (written), [command line](spec/command-line.md) (written, Draft 2, to be reviewed by the owner), GitHub and CI (written), [model provider](spec/model-provider.md) (written, Draft 3, to be reviewed by the owner).
+2. The five specifications under `spec/` that the requirements name: record formats (written), adapter contract (written), [command line](spec/command-line.md) (written, Draft 2, to be reviewed by the human), GitHub and CI (written), [model provider](spec/model-provider.md) (written, Draft 3, to be reviewed by the human).
