@@ -23,6 +23,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory status [--all]                  the table of runs
   factory chain REQ-…                     the chain of a requirement, as a tree
   factory overview                        the state of the project, with a traffic light
+  factory graph                           the graph of the code, read from a file of Graphify
   factory approve task TASK-…             approve the states of a task          (human key)
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
@@ -165,6 +166,8 @@ def build_parser() -> Parser:
                       help="the local clone of the factory repository (default: the one this command is installed from)")
     add("overview", commands.overview, "The state of the project in one answer: requirements and tasks, the latest runs, "
                                        "what waits, and a traffic light with its reason. Reads the local clone only.")
+    add("graph", commands.graph, "The graph of the code, read from the file graphify-out/graph.json that Graphify wrote into the "
+                                 "project folder with --code-only. The factory never runs that tool. Reads only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
     made = add("serve", commands.serve, "The command center on http://127.0.0.1, read-only, until Ctrl+C. It never signs, "

@@ -70,7 +70,13 @@ def chain(overview_data: dict[str, Any], chain_data: dict[str, Any]) -> dict[str
             "tasks": chain_data["tasks"]}
 
 
-PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "chain": chain}
+def graph(overview_data: dict[str, Any], graph_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `graph` from `factory graph --json`, with the project of the overview."""
+    return {"project": project_of(overview_data), **{key: value for key, value in graph_data.items() if key != "project"}}
+
+
+PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox}
+SECOND_PROJECTIONS = {"chain": chain, "graph": graph}      # they take the answer of a second command
 
 
 def now() -> str:

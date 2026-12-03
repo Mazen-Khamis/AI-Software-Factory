@@ -36,6 +36,7 @@ ROUTES = (
     (re.compile(r"/v0/inbox"), "inbox"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)"), "project"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/chains/(?P<requirement>REQ-\d{4})"), "chain"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/graph"), "graph"),
 )
 
 

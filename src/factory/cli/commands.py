@@ -29,7 +29,7 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import local_cache, project_setup, status as status_module, use as use_module
+from factory import code_graph, local_cache, project_setup, status as status_module, use as use_module
 from factory.cli import guard, views
 from factory.cli.config import Config, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
@@ -684,6 +684,22 @@ def overview(session: Session, args) -> Result:
     out.show(f"{len(data['waiting'])} waiting (factory inbox). Not shown, because only GitHub knows it: "
              + "; ".join(data["needs_github"]))
     return Result("done", data, _first_step(data["waiting"]))
+
+
+def graph(session: Session, args) -> Result:
+    """The graph of the code as an external tool wrote it into the project folder (FR-165, proposed). Runs no tool."""
+    try:
+        data = code_graph.read(session.project)
+    except code_graph.GraphRefused as exc:
+        raise Refused("graph_refused", str(exc), action(f"make the graph again: {code_graph.HOW_TO_MAKE}")) from None
+    if not data["available"]:
+        session.out.show("no graph of the code: the project folder has no graphify-out/graph.json")
+        return Result("nothing_to_do", data, action(f"make a graph: {code_graph.HOW_TO_MAKE}"))
+    origin = data["origin"]
+    session.out.show(f"{len(data['nodes'])} nodes, {len(data['links'])} links, made by {origin['tool']} {origin['version']} "
+                     f"at {origin['generated_at']}, from the commit {origin.get('commit', 'not recorded')[:12]}"
+                     + ("; more than one answer carries, the rest is left out" if data["truncated"] else ""))
+    return Result("done", data, session.next_from_inbox())
 
 
 def serve(session: Session, args) -> Result:

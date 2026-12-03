@@ -4,7 +4,8 @@
     "overview": "warning",
     "project": "warning",
     "inbox": "normal",
-    "chain": "normal"
+    "chain": "normal",
+    "graph": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

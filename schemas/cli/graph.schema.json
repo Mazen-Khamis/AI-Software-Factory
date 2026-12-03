@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/graph.schema.json",
+  "title": "data of `factory graph --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "model_calls": {
+                  "const": false
+                },
+                "generated_at": {
+                  "type": "string"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "required": [
+                "tool",
+                "version",
+                "options",
+                "model_calls",
+                "generated_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "file": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "community": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "kind",
+              "file",
+              "community"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "relation": {
+                "type": "string"
+              },
+              "provenance": {
+                "enum": [
+                  "EXTRACTED",
+                  "INFERRED",
+                  "AMBIGUOUS"
+                ]
+              }
+            },
+            "required": [
+              "source",
+              "target",
+              "relation",
+              "provenance"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project",
+        "available",
+        "origin",
+        "nodes",
+        "links",
+        "truncated"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

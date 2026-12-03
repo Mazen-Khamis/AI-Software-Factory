@@ -23,7 +23,7 @@ from helpers.cli_project import CliProject
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
-         "chain": "/v0/projects/trusscalc/chains/REQ-0001"}
+         "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
@@ -321,7 +321,7 @@ def test_server_serves_the_frontend_and_nothing_outside_its_folder(served):
 @pytest.mark.req("FR-164")
 def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request():
     for path in STATIC.rglob("*.*"):
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")     # a name, never fetched
         assert "http://" not in text and "https://" not in text and "//cdn" not in text, path
         assert "method:" not in text and "POST" not in text and "<form" not in text, path
     assert 'new EventSource("/v0/events")' in (STATIC / "app.js").read_text(encoding="utf-8")       # reconnects by itself

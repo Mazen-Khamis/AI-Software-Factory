@@ -18,7 +18,7 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "approve task", "run", "resume", "verify", "approve change", "reject",
+COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -117,7 +117,17 @@ DATA = {
         "access": text, "model": text, "runs": number, "unknown_runs": number,
         "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
         "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
-    "serve": obj({"address": text, "mock": flag}),     # proposed with RC-003 Draft 5 (IR-025)
+    "serve": obj({"address": text, "mock": flag}),
+    # proposed with RC-006 (FR-165); the form of the resource `graph` of the contract, without its project
+    "graph": obj({
+        "available": flag,
+        "origin": maybe(obj({"tool": text, "version": text, "options": many(text), "model_calls": {"const": False},
+                             "generated_at": text, "commit": s(COMMIT)}, required=["tool", "version", "options", "model_calls",
+                                                                                   "generated_at"])),
+        "nodes": many(obj({"id": text, "label": text, "kind": text, "file": maybe(text), "community": maybe({"type": "integer"})})),
+        "links": many(obj({"source": text, "target": text, "relation": text,
+                           "provenance": {"enum": ["EXTRACTED", "INFERRED", "AMBIGUOUS"]}})),
+        "truncated": flag}),     # proposed with RC-003 Draft 5 (IR-025)
 }
 # an interrupted `run` or `resume` names what exists
 INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})

@@ -22,7 +22,6 @@ main { display: grid; gap: 12px; padding: 16px; max-width: 1280px; margin: 0 aut
 main:focus { outline: none; }
 .panel { background: var(--ed); border: 1px solid var(--rule); border-radius: 4px; padding: 12px; overflow-x: auto; }
 .panel.error { border-color: var(--warn); }
-.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
 .facts dt { color: var(--dim); }
 .facts dd { margin: 0; }
@@ -56,6 +55,14 @@ input { font: 13px var(--m); color: var(--ink); background: var(--bg); border: 1
 .timeline { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px solid var(--rule); }
 .timeline li { display: grid; grid-template-columns: 180px 1fr; gap: 0 12px; padding: 4px 0; }
 .timeline li.run { margin-top: 8px; }
+
+/* the graph of the code: shape and line style carry the meaning, the colour only repeats it */
+.code-graph { display: block; width: 100%; height: auto; max-height: 70vh; }
+.code-graph .link { stroke: var(--dim); stroke-width: 0.4; opacity: 0.45; }
+.code-graph .link.inferred, .code-graph .link.ambiguous { stroke-dasharray: 2 2; }
+.code-graph .node { stroke: var(--fn); stroke-width: 0.8; fill: var(--ed); }
+.code-graph .node.kind-code { fill: var(--fn); }
+.code-graph .node:hover, .code-graph .node:focus { stroke: var(--kw); stroke-width: 2; outline: none; }
 
 .cases { color: var(--dim); display: flex; gap: 8px; }
 dialog { background: var(--ed); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; }

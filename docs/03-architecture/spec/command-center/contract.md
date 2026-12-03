@@ -113,6 +113,8 @@ Whether the command center may ever start what the recording key may do today (`
 
 **Conflict with an approved requirement.** FR-162 (stage C) requires that approvals, rejections and answers can be given in the command center, and IR-021 that every such action has an equivalent command. Hard limit 2 excludes this for the command center described here. The contract does not implement FR-162; [decisions-and-risks.md](decisions-and-risks.md), D-4, says what the human has to decide.
 
+**The resource `graph` in command center v0** (FR-165, proposed with RC-006, added on 4 Dec 2026). The core reads `graphify-out/graph.json` in the project folder (`src/factory/code_graph.py`, the subcommand `factory graph`). The file is written by Graphify, PyPI package `graphifyy`, tried with version 0.9.125 and the option `--code-only`; nobody but a human runs it, in a container without a provider key. The reader takes `graph.schema_version` 1 only and refuses a file in which a link has another `_origin` than `ast` or a node has one that is neither `ast` nor absent. The mapping: `file_type` of a node is its `kind`, `source_file` its `file`, `confidence` of a link its `provenance`. `origin.commit` is there only if the human wrote the commit into `graphify-out/commit`; the file of the tool does not name it. An answer carries at most 2,000 nodes and 6,000 links and says `truncated` otherwise.
+
 ## 7. Event stream
 
 `GET /v0/events` is a stream of Server-Sent Events. Each event is one object of `schemas/event.schema.json`, in the form of CloudEvents 1.0: `specversion`, `id`, `source`, `type`, `time`, `subject`, `data`.

@@ -19,8 +19,8 @@ const screen = document.getElementById("screen");
 const derivedLine = document.getElementById("derived");
 const help = document.getElementById("help");
 
-const theme = new URLSearchParams(location.search).get("theme");
-if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+const options = new URLSearchParams(location.search);       // ?theme=dark|light forces a theme, ?live=off opens no event stream
+if (["dark", "light"].includes(options.get("theme"))) document.documentElement.dataset.theme = options.get("theme");
 
 function showDerived(derived, hashPath) {
   const parts = [derived.source ?? "source not available", derived.at ? `derived ${derived.at}` : "time not available"];
@@ -62,7 +62,7 @@ async function show(quiet = false) {
   const answered = envelope.outcome === "done" || envelope.outcome === "nothing_to_do";
   const content = answered ? module.render(envelope.data, envelope, ...parameters) : [errorPanel(envelope)];
   screen.replaceChildren(...content, ...(cases ? [cases] : []));
-  if (!quiet) screen.focus();
+  if (!quiet) screen.focus({ preventScroll: true });
 }
 
 document.addEventListener("keydown", (event) => {
@@ -86,4 +86,4 @@ function listen() {
 
 window.addEventListener("hashchange", () => show());
 show();
-listen();
+if (options.get("live") !== "off") listen();

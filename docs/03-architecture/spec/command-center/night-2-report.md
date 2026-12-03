@@ -85,3 +85,28 @@ New row: IR-026.
 
 WP3_CHECKS
 
+## WP-4: Graph of the code (Graphify)
+
+**Done.** What to look at first: `src/factory/code_graph.py` (the reader and what it refuses), then the screenshot `night-2-screenshots/night2-live-project-dark.png`.
+
+- **Graphify ran only in a container of my own,** a separate one that held nothing but a copy of `src/factory`: `pip install graphifyy==0.9.125`, then `graphify extract . --code-only` with `GRAPHIFY_BACKEND=none` and no provider key in the environment. It reported "no LLM extraction" and wrote 1,509 nodes, 3,686 links and 74 communities for 46 code files. The container is removed. Nothing was installed on the owner's machine, and the package is not a dependency of the factory.
+- **The core reads the file, the factory never runs the tool.** `code_graph.read` gives the file the form of the contract's resource `graph`; `factory graph` is the subcommand; the server serves `GET /v0/projects/{project}/graph` and notices a newly written file like a moved branch.
+- **The reader is strict.** It takes schema version 1 only, and it refuses a file in which a link is not marked as coming from the code parser, so a graph made with a model is not shown.
+- **The project screen draws it** as SVG written by hand, no library: each community of the file is a round cluster, clusters in rows. Hover or keyboard focus on a dot shows name, kind and file. Filled dots are code, hollow dots other kinds; dashed lines are inferred links. Below it: counts, provenance, tool and version. Without a file the panel says how a graph is made.
+- The test fixture `tests/fixtures/graphify/graph.json` is a cut of the real output (two modules, 25 nodes, 36 links).
+
+Decisions and limits:
+
+- **The commit is not in Graphify's file.** The command shown to the human writes it next to the graph (`git rev-parse HEAD > graphify-out/commit`); without that file the screen says "not available". The time shown is the time the file was written.
+- **How a model-made part is marked was not observed,** because no model was called. The rule is: every link must say `_origin: ast`, and a node may say `ast` or nothing (35 of 1,509 nodes of the real file say nothing). If Graphify marks model parts differently, the rule has to change.
+- **`graphify-out/` lies in the working tree of the project** and is not ignored by Git there; whether it is committed is the human's choice.
+- The layout shows clusters and density, not structure one can read link by link; with 3,686 links the lines are a haze. A layout that reads better needs a real layout algorithm.
+- The first answer for the graph of 1,509 nodes took 1.7 s in the container, repeated 0.01 s; the answer is 0.8 MB.
+- A screenshot with the event stream open never finished in the headless browser, so the frontend got the switch `?live=off`.
+
+New row: FR-165.
+
+### Checks and size
+
+WP4_CHECKS
+

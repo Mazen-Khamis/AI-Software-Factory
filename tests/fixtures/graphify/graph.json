@@ -1,0 +1,699 @@
+{
+ "directed": false,
+ "multigraph": false,
+ "graph": {
+  "schema_version": 1,
+  "graphify_version": "0.9.125"
+ },
+ "hyperedges": [],
+ "nodes": [
+  {
+   "id": "factory_cli_errors_refused",
+   "label": "Refused",
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast",
+   "community": 1,
+   "file_type": "code",
+   "metadata": {
+    "type_path": "Refused"
+   },
+   "norm_label": "refused",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L20"
+  },
+  {
+   "id": "factory_cli_errors_environment",
+   "label": "Environment",
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "code",
+   "metadata": {
+    "type_path": "Environment"
+   },
+   "norm_label": "environment",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L30"
+  },
+  {
+   "id": "factory_cli_errors_commanderror",
+   "label": "CommandError",
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "code",
+   "metadata": {
+    "type_path": "CommandError"
+   },
+   "norm_label": "commanderror",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L10"
+  },
+  {
+   "id": "factory_cli_errors_platformproblem",
+   "label": "PlatformProblem",
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "code",
+   "metadata": {
+    "type_path": "PlatformProblem"
+   },
+   "norm_label": "platformproblem",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L35"
+  },
+  {
+   "id": "factory_cli_errors_usage",
+   "label": "Usage",
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "code",
+   "metadata": {
+    "type_path": "Usage"
+   },
+   "norm_label": "usage",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L25"
+  },
+  {
+   "id": "factory_cli_errors_command",
+   "label": "command()",
+   "_callable": true,
+   "_origin": "ast",
+   "community": 1,
+   "file_type": "code",
+   "norm_label": "command()",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L40"
+  },
+  {
+   "id": "factory_cli_errors_action",
+   "label": "action()",
+   "_callable": true,
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "code",
+   "norm_label": "action()",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L45"
+  },
+  {
+   "id": "factory_cli_guard_common",
+   "label": "_common()",
+   "_callable": true,
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "code",
+   "norm_label": "_common()",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L25"
+  },
+  {
+   "id": "factory_cli_guard_problem",
+   "label": "problem()",
+   "_callable": true,
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "code",
+   "norm_label": "problem()",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L38"
+  },
+  {
+   "id": "factory_cli_guard_require",
+   "label": "require()",
+   "_callable": true,
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "code",
+   "norm_label": "require()",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L45"
+  },
+  {
+   "id": "factory_cli_errors_commanderror_init",
+   "label": ".__init__()",
+   "_callable": true,
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "code",
+   "norm_label": ".__init__()",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L15"
+  },
+  {
+   "id": "factory_cli_errors_rationale_21",
+   "label": "Refused or blocked by a rule of the factory (exit 1).",
+   "_origin": "ast",
+   "community": 1,
+   "file_type": "rationale",
+   "norm_label": "refused or blocked by a rule of the factory (exit 1).",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L21"
+  },
+  {
+   "id": "factory_cli_errors_rationale_41",
+   "label": "`next` as a command the owner types.",
+   "_origin": "ast",
+   "community": 1,
+   "file_type": "rationale",
+   "norm_label": "`next` as a command the owner types.",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L41"
+  },
+  {
+   "id": "factory_cli_guard",
+   "label": "guard.py",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "code",
+   "norm_label": "guard.py",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L1"
+  },
+  {
+   "id": "factory_cli_errors_rationale_31",
+   "label": "A tool is missing, the checkout is not clean, a key file is missing, the\u2026",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "rationale",
+   "norm_label": "a tool is missing, the checkout is not clean, a key file is missing, the...",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L31"
+  },
+  {
+   "id": "factory_cli_errors_rationale_46",
+   "label": "`next` as an action outside the command line, in words.",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "rationale",
+   "norm_label": "`next` as an action outside the command line, in words.",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L46"
+  },
+  {
+   "id": "factory_cli_guard_rationale_1",
+   "label": "The check of the factory checkout before a subcommand uses a key (command-\u2026",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "rationale",
+   "norm_label": "the check of the factory checkout before a subcommand uses a key (command-...",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L1"
+  },
+  {
+   "id": "factory_cli_guard_rationale_26",
+   "label": "The module `tools/owner/common.py` of the checkout of this package.",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "rationale",
+   "norm_label": "the module `tools/owner/common.py` of the checkout of this package.",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L26"
+  },
+  {
+   "id": "factory_cli_guard_rationale_39",
+   "label": "Why a subcommand with a key must not run from this checkout of the factory, or\u2026",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "rationale",
+   "norm_label": "why a subcommand with a key must not run from this checkout of the factory, or...",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L39"
+  },
+  {
+   "id": "factory_cli_guard_rationale_46",
+   "label": "Stop with exit 3 unless the factory runs from a clean checkout of `main`. Reads\u2026",
+   "_origin": "ast",
+   "community": 7,
+   "file_type": "rationale",
+   "norm_label": "stop with exit 3 unless the factory runs from a clean checkout of `main`. reads...",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L46"
+  },
+  {
+   "id": "factory_cli_errors",
+   "label": "errors.py",
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "code",
+   "norm_label": "errors.py",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L1"
+  },
+  {
+   "id": "factory_cli_errors_rationale_1",
+   "label": "Why a command of `factory` did not do what was asked, by exit code (command-\u2026",
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "rationale",
+   "norm_label": "why a command of `factory` did not do what was asked, by exit code (command-...",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L1"
+  },
+  {
+   "id": "factory_cli_errors_rationale_11",
+   "label": "A command stops. `code` is a stable word for programs, `text` is for the owner,\u2026",
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "rationale",
+   "norm_label": "a command stops. `code` is a stable word for programs, `text` is for the owner,...",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L11"
+  },
+  {
+   "id": "factory_cli_errors_rationale_26",
+   "label": "Wrong use: unknown subcommand, missing argument, an identifier that matches no\u2026",
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "rationale",
+   "norm_label": "wrong use: unknown subcommand, missing argument, an identifier that matches no...",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L26"
+  },
+  {
+   "id": "factory_cli_errors_rationale_36",
+   "label": "GitHub did not answer, or answered in a form the core does not read (exit 4).",
+   "_origin": "ast",
+   "community": 8,
+   "file_type": "rationale",
+   "norm_label": "github did not answer, or answered in a form the core does not read (exit 4).",
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L36"
+  }
+ ],
+ "links": [
+  {
+   "source": "factory_cli_guard_common",
+   "target": "factory_cli_errors_environment",
+   "relation": "calls",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "call",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L29",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_common",
+   "target": "factory_cli_errors_action",
+   "relation": "calls",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "call",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L31",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_problem",
+   "target": "factory_cli_guard_common",
+   "relation": "calls",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "call",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L41",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_require",
+   "target": "factory_cli_guard_problem",
+   "relation": "calls",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "call",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L47",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_require",
+   "target": "factory_cli_errors_environment",
+   "relation": "calls",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "call",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L49",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_require",
+   "target": "factory_cli_errors_action",
+   "relation": "calls",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "call",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L52",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard",
+   "target": "factory_cli_errors_action",
+   "relation": "imports",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "import",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L19",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard",
+   "target": "factory_cli_errors_environment",
+   "relation": "imports",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "import",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L19",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard",
+   "target": "factory_cli_errors",
+   "relation": "imports_from",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "context": "import",
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L19",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_commanderror",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L10",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_refused",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L20",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_usage",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L25",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_environment",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L30",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_platformproblem",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L35",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_command",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L40",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors",
+   "target": "factory_cli_errors_action",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L45",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard",
+   "target": "factory_cli_guard_common",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L25",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard",
+   "target": "factory_cli_guard_problem",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L38",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard",
+   "target": "factory_cli_guard_require",
+   "relation": "contains",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L45",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_environment",
+   "target": "factory_cli_errors_commanderror",
+   "relation": "inherits",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L30",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_platformproblem",
+   "target": "factory_cli_errors_commanderror",
+   "relation": "inherits",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L35",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_refused",
+   "target": "factory_cli_errors_commanderror",
+   "relation": "inherits",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L20",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_usage",
+   "target": "factory_cli_errors_commanderror",
+   "relation": "inherits",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L25",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_commanderror",
+   "target": "factory_cli_errors_commanderror_init",
+   "relation": "method",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L15",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_1",
+   "target": "factory_cli_errors",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L1",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_11",
+   "target": "factory_cli_errors_commanderror",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L11",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_21",
+   "target": "factory_cli_errors_refused",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L21",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_26",
+   "target": "factory_cli_errors_usage",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L26",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_31",
+   "target": "factory_cli_errors_environment",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L31",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_36",
+   "target": "factory_cli_errors_platformproblem",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L36",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_41",
+   "target": "factory_cli_errors_command",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L41",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_errors_rationale_46",
+   "target": "factory_cli_errors_action",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/errors.py",
+   "source_location": "L46",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_rationale_1",
+   "target": "factory_cli_guard",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L1",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_rationale_26",
+   "target": "factory_cli_guard_common",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L26",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_rationale_39",
+   "target": "factory_cli_guard_problem",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L39",
+   "weight": 1.0
+  },
+  {
+   "source": "factory_cli_guard_rationale_46",
+   "target": "factory_cli_guard_require",
+   "relation": "rationale_for",
+   "_origin": "ast",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "source_file": "factory/cli/guard.py",
+   "source_location": "L46",
+   "weight": 1.0
+  }
+ ]
+}
