@@ -6,7 +6,7 @@ Status: **proposal, not approved.** Draft 1, 3 Dec 2026. Every element of the [c
 
 | | Implemented | Approved | Proposed | Future | Total |
 | --- | --- | --- | --- | --- | --- |
-| Fields | 205 | 3 | 191 | 12 | 411 |
+| Fields | 208 | 3 | 188 | 12 | 411 |
 | Operations | 7 | 1 | 10 | 1 | 19 |
 | Kinds of event | 0 | 0 | 12 | 1 | 13 |
 
@@ -86,8 +86,8 @@ One row per field of every schema. `[]` marks the items of a list.
 
 | Element | Status | What the core delivers today, or what is missing |
 | --- | --- | --- |
-| `envelope.schema` | Proposed | this proposal; modelled on `factory/cli/1` |
-| `envelope.resource` | Proposed | this proposal; takes the place of `command` in the envelope of the command line |
+| `envelope.schema` | Implemented | sent by the server of `factory serve` on every answer (`factory.center.resources`); modelled on `factory/cli/1` |
+| `envelope.resource` | Implemented | sent by the server of `factory serve` on every answer; takes the place of `command` in the envelope of the command line |
 | `envelope.outcome` | Implemented | `outcome` of `schemas/cli/envelope.schema.json`, the same values |
 | `envelope.data` | Implemented | `data` of the envelope of the command line; one schema per resource |
 | `envelope.next` | Implemented | `next` of the envelope of the command line |
@@ -96,7 +96,7 @@ One row per field of every schema. `[]` marks the items of a list.
 | `envelope.error` | Implemented | `error` of the envelope of the command line, with its stable code |
 | `envelope.error.code` | Implemented | `error` of the envelope of the command line |
 | `envelope.error.text` | Implemented | `error` of the envelope of the command line |
-| `envelope.derived` | Proposed | this proposal; D-contract-needs.md N-2 |
+| `envelope.derived` | Implemented | sent by the server of `factory serve` on every answer, with `source` and `at`; D-contract-needs.md N-2 |
 | `envelope.derived.source` | Proposed | this proposal |
 | `envelope.derived.at` | Proposed | this proposal |
 | `envelope.derived.commits` | Proposed | this proposal |

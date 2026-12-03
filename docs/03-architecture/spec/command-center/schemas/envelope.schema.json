@@ -7,8 +7,8 @@
   "properties": {
     "schema": {
       "const": "factory/command-center/0",
-      "x-status": "Proposed",
-      "x-source": "this proposal; modelled on `factory/cli/1`"
+      "x-status": "Implemented",
+      "x-source": "sent by the server of `factory serve` on every answer (`factory.center.resources`); modelled on `factory/cli/1`"
     },
     "resource": {
       "enum": [
@@ -30,8 +30,8 @@
         "digest",
         ""
       ],
-      "x-status": "Proposed",
-      "x-source": "this proposal; takes the place of `command` in the envelope of the command line"
+      "x-status": "Implemented",
+      "x-source": "sent by the server of `factory serve` on every answer; takes the place of `command` in the envelope of the command line"
     },
     "outcome": {
       "enum": [
@@ -207,15 +207,18 @@
       },
       "required": [],
       "additionalProperties": false,
-      "x-status": "Proposed",
-      "x-source": "this proposal; D-contract-needs.md N-2"
+      "x-status": "Implemented",
+      "x-source": "sent by the server of `factory serve` on every answer, with `source` and `at`; D-contract-needs.md N-2"
     }
   },
   "required": [
+    "schema",
+    "resource",
     "outcome",
     "data",
     "next",
-    "error"
+    "error",
+    "derived"
   ],
   "additionalProperties": false,
   "allOf": [

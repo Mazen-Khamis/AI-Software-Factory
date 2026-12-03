@@ -12,13 +12,15 @@ Only requirements with the state "active" are counted. A requirement appears und
 
 | File | A | B | C | D | later | removed |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01-functional.md | 22 | 28 | 6 | 1 | 0 | 0 |
-| 02-interfaces.md | 13 | 0 | 3 | 0 | 2 | 0 |
+| 01-functional.md | 24 | 28 | 6 | 1 | 0 | 0 |
+| 02-interfaces.md | 14 | 0 | 3 | 0 | 2 | 0 |
 | 03-data.md | 15 | 1 | 1 | 0 | 0 | 1 |
 | 04-quality.md | 2 | 1 | 5 | 4 | 0 | 3 |
 | 05-security.md | 10 | 0 | 4 | 0 | 4 | 1 |
 | 06-constraints.md | 9 | 0 | 0 | 1 | 0 | 4 |
-| **Total** | **71** | **30** | **19** | **6** | **6** | **9** |
+| **Total** | **74** | **30** | **19** | **6** | **6** | **9** |
+
+Three of the rows in column A are FR-147, FR-164 and IR-025, added on 3 Dec 2026 for stage A.1 with RC-003 Draft 5. They take effect only with the approval of the RC-003 row in [changes.md](changes.md); no entry in `approvals.md` covers them.
 
 ## 2. Findings
 
@@ -29,9 +31,9 @@ Only requirements with the state "active" are counted. A requirement appears und
 **From the vision to the requirements**
 
 - **Without a requirement, on purpose:** P4, C6, N3, N4, N5, X7. P4 comes after the MVP. The dates of C6 are kept in the vision only. N3, N4 and N5 exclude scope; there is nothing to build or to test. X7 belongs to the knowledge base, which comes after the MVP.
-- **Without a requirement in stage A:** G5, P9, C1, N6, R1, R2, R6, H1, H2, H4, H5, H7, X4, X6. This follows from the stages: clarification, roles and change impact come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that a public address is asked for already with the first MVP milestone; how the stages relate to that is a question for the vision.
+- **Without a requirement in stage A:** G5, C1, N6, R1, R2, R6, H1, H2, H4, H5, H7, X4, X6. This follows from the stages: clarification, roles and change impact come with stage B, the command center and the public address with stage C, the comparison with stage D. For C1, note that a public address is asked for already with the first MVP milestone; how the stages relate to that is a question for the vision.
 - **Covered only in part in this folder:** P8 has two requirements here (CR-020, CR-024); its rules for the project were moved to the engineering process.
-- **Thin in stage A:** G7 is covered only by SR-008 (a limited key), G8 only by IR-020 (the command line), P7 only by CR-020. This fits the stages, but it means stage A proves little about cost, the command center and project profiles.
+- **Thin in stage A:** G7 is covered only by SR-008 (a limited key), G8 only by IR-020 (the command line) and the three rows of RC-003 Draft 5, which are not approved, P7 only by CR-020. This fits the stages, but it means stage A proves little about cost, the command center and project profiles.
 
 **Statements of the vision still cited by section**
 
@@ -55,11 +57,11 @@ Only requirements with the state "active" are counted. A requirement appears und
 | G1 | Traceability | FR-007, FR-061, FR-067, FR-120, DR-006, DR-024 | FR-005, FR-041, FR-100, FR-121 | QR-020 | – | – |
 | G2 | Reproducibility | IR-005, IR-040, IR-043, DR-005, DR-021, DR-022, DR-024, DR-026, QR-001, QR-003 | – | – | – | – |
 | G3 | Verified instead of claimed | FR-030, FR-032, FR-033, FR-062, FR-066, FR-080, FR-081, FR-082, FR-084, IR-042, DR-020, DR-022, SR-007, SR-020, SR-021, SR-024 | FR-005, FR-042, FR-063 | – | QR-061 | – |
-| G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-034, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
+| G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-034, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024, FR-147 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
 | G5 | Change safety | – | FR-122, FR-123 | – | QR-060 | – |
 | G6 | Independence | FR-060, IR-001, IR-002, IR-003, IR-004, IR-005, DR-001, DR-004, DR-025, DR-026 | – | – | – | IR-010, IR-023 |
 | G7 | Transparency of cost and effort | SR-008 | FR-143, FR-144 | – | FR-145, QR-040, QR-041 | – |
-| G8 | One command center | IR-020 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
+| G8 | One command center | IR-020, FR-147, FR-164, IR-025 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
 
 ## 4. Principles
 
@@ -73,7 +75,7 @@ Only requirements with the state "active" are counted. A requirement appears und
 | P6 | Confidential work stays where its owner allows | SR-040 | – | QR-081, SR-041 | – | SR-042, SR-043, SR-044, SR-045 |
 | P7 | Every project type defines what "verified" means | CR-020 | FR-002, FR-085 | – | – | – |
 | P8 | Simple before sophisticated | CR-020, CR-024 | – | – | – | – |
-| P9 | Every visualisation shows real state | – | – | FR-161, IR-024 | – | – |
+| P9 | Every visualisation shows real state | FR-147, FR-164, IR-025 | – | FR-161, IR-024 | – | – |
 | P10 | Whoever implements does not set the measure | FR-030, FR-062, FR-080, FR-081, SR-020 | FR-042 | – | – | – |
 
 ## 5. External Constraints
@@ -113,7 +115,7 @@ A non-goal is covered by requirements that state what the factory must not be or
 | R4 | Agents propose, humans decide; verified is what an independent run proves | FR-080 | – | – | – | – |
 | R5 | Whoever writes code does not set the measure; criteria and tests exist before | FR-030, SR-020 | – | – | – | – |
 | R6 | Everything the dashboard can do is available through command line and agent interface | – | – | IR-021 | – | IR-023 |
-| R7 | One core, two operating modes | IR-020 | – | QR-081 | – | – |
+| R7 | One core, two operating modes | IR-020, IR-025 | – | QR-081 | – | – |
 | R8 | Every project has a confidentiality level | SR-040 | – | – | – | SR-042 |
 
 ## 8. Stop Conditions
@@ -186,6 +188,9 @@ Requirements whose source names what they are derived from (overview, rule 2).
 | DR-027 | G4, P1 via FR-146 |
 | SR-006 | G4, P3 via FR-023 |
 | SR-024 | G3, G4 via FR-023 and FR-081 |
+| FR-147 | G4, G8, P9 via RC-003 Draft 5 |
+| FR-164 | G8, P9 via FR-161 and RC-003 Draft 5 |
+| IR-025 | G8, R7, P9 via RC-003 Draft 5 |
 
 ## 13. Removed Requirements
 
