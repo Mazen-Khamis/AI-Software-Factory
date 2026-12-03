@@ -65,6 +65,7 @@ run_of_chain = obj({
     "blockers": many(obj({"id": rid("BLK"), "code": text, "decision": maybe({"enum": ["retry", "abandon"]})})),
     "merge_commit": maybe(s(COMMIT))})
 
+LIGHT_RULES = ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress", "nothing_waits"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
 inbox_item = obj({
     "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
@@ -78,9 +79,10 @@ DATA = {
         "frame": obj({"project": text, "confidentiality": {"enum": ["open", "restricted", "local only"]}, "agent": text}),
         "commit": s(COMMIT),
         "light": obj({"status": {"enum": ["blocked", "attention", "ok", "unknown"]},
-                      "rule": {"enum": ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress",
-                                        "nothing_waits"]},
+                      "rule": {"enum": LIGHT_RULES},
                       "text": text, "records": many(text)}),
+        "exceptions": many(obj({"rule": {"enum": LIGHT_RULES[:-1]}, "status": {"enum": ["blocked", "attention", "unknown"]},
+                                "text": text, "record": maybe(text), "command": maybe(text)})),
         "requirements": many(obj({"id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
             "id": task, "status": TASK_STATUS, "runs": number, "latest_run": maybe(s(RUN))}))})),
         "repository": maybe(text), "last_activity": maybe(obj({"at": text, "record": text})),

@@ -67,6 +67,8 @@ def overview_data() -> dict:
             "runs": [run for task in fixture("chain.normal")["data"]["tasks"] for run in task["runs"]],
             "run_counts": entry["runs"], "last_activity": entry["last_activity"],
             "waiting": [{key: item[key] for key in INBOX_ITEM} for item in fixture("inbox.warning")["data"]["items"]],
+            "exceptions": [{"rule": light["rule"], "status": STATUS_OF[light["colour"]], "text": light["text"],
+                            "record": light["records"][0], "command": "factory approve change RUN-20261202T140733Z-a81c27"}],
             "needs_github": ["the pull request"]}
 
 
@@ -97,7 +99,7 @@ def served():
 @pytest.mark.req("FR-164")
 @pytest.mark.parametrize("resource, expected", [
     ("overview", {"projects": [fixture("overview.partial")["data"]["projects"][0] | {"light": fixture("project.warning")["data"]["light"]}],
-                  "totals": {"projects": 1, "waiting": 1}}),
+                  "totals": {"projects": 1, "waiting": 1}, "exceptions": fixture("overview.warning")["data"]["exceptions"][1:]}),
     ("project", fixture("project.warning")["data"] | {"runs": None}),
     ("inbox", fixture("inbox.warning")["data"]),
 ])

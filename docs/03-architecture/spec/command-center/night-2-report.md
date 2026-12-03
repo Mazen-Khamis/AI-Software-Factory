@@ -47,3 +47,18 @@ Breakdown before, from cProfile and a count of `subprocess.run`: 588 `git show`,
 ### Checks and size
 
 WP1_CHECKS
+
+## WP-2: Small fixes
+
+**Done.** What to look at first: `views.exceptions` in `src/factory/cli/views.py`.
+
+- **"Needs you first" in live mode.** `factory overview` has a new field `exceptions`: one entry per waiting item and per thing that could not be read, in the order of the rules of the traffic light, each with its rule, light, reason, record and command. The light of the project is the first of them, so the list and the light cannot disagree. The server passes the list on as the `exceptions` of the contract; the colour of an entry may now also be grey (`unknown`).
+- **Short hashes.** `views.brief` cuts every commit in a reason to seven characters and every state to `sha256:` and twelve, with an ellipsis. It is applied where the reasons of the inbox are made, so `factory inbox`, `factory overview` and the screens show the same text. Identifiers of records and commands are not touched.
+- **RC-003 in `changes.md`.** "Proposed, not in force: a stage A.1 with …" now reads "A stage A.1 with …". Nothing else in the row changed. The same cell still says that the rows "take effect only with the approval of this row"; that is true and now fulfilled, and I left it, because the task names the one phrase only.
+
+No new requirement row: the three changes are within FR-147 and FR-164.
+
+### Checks and size
+
+WP2_CHECKS
+

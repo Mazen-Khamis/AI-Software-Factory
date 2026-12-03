@@ -4,7 +4,7 @@ import { command, el, light, next, panel, shown, table } from "/shared.js";
 
 function exceptions(list) {
   if (!list) return el("p", { class: "not-available" }, "not available: the list across projects is not delivered yet; the status of each project is below");
-  if (!list.length) return el("p", { class: "dim" }, "No exception is reported.");
+  if (!list.length) return el("p", { class: "dim" }, "Nothing waits for you and nothing is blocked.");
   return table(["Status", "Project", "Why", "Since", "Records", "Command to run in a terminal"], list.map((item) => [
     light(item),
     el("a", { href: `#/projects/${item.project}` }, item.project),

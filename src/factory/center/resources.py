@@ -45,7 +45,11 @@ def overview(overview_data: dict[str, Any]) -> dict[str, Any]:
     waiting = len(overview_data["waiting"])
     entry = {"project": project_of(overview_data), "light": light_of(overview_data), "waiting": waiting,
              "runs": overview_data["run_counts"], "last_activity": overview_data["last_activity"]}
-    return {"projects": [entry], "totals": {"projects": 1, "waiting": waiting}}
+    name = entry["project"]["id"]
+    return {"projects": [entry], "totals": {"projects": 1, "waiting": waiting},
+            "exceptions": [{"project": name, "rule": found["rule"], "colour": COLOUR_OF[found["status"]], "text": found["text"],
+                            "records": [found["record"]] if found["record"] else [], "command": found["command"]}
+                           for found in overview_data["exceptions"]]}
 
 
 def project(overview_data: dict[str, Any]) -> dict[str, Any]:

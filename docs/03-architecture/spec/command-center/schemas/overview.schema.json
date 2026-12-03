@@ -313,7 +313,8 @@
           "colour": {
             "enum": [
               "yellow",
-              "red"
+              "red",
+              "grey"
             ],
             "x-status": "Proposed",
             "x-source": "this proposal"

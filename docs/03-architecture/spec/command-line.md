@@ -80,6 +80,8 @@ Proposed with RC-003 Draft 5 (FR-147), not reviewed. The light is computed by th
 | 4 | `run_in_progress` | attention | a run has no run record yet, or its verification is not recorded |
 | 5 | `nothing_waits` | ok | none of the above |
 
+The field `exceptions` holds one entry per waiting item and per thing that could not be read, in the order of the rules, each with its rule, its light, its reason, its record and the command that resolves it; the light of the project is the first of them. In every reason a commit is cut to seven characters and a state to `sha256:` and twelve (WP-2 of RC-006, added on 4 Dec 2026).
+
 `overview` is derived from the local records branch and the local clone, like `inbox` and `chain`; a clone that was not fetched shows an old picture. It leaves out what only GitHub knows and names it in the field `needs_github`: the number and the state of the pull request of a run, and the check runs `verify-trusted` and `approval-gate` as GitHub reports them. What is recorded of the verification is in the answer: each evidence record of a run with its result. `factory status` shows the rest. The field `runs` holds the latest ten runs; `run_counts` counts all of them, those in the phases agent and verification as open, and the merged ones. `repository` is read from the address of the remote `origin` and is null if that is no address on GitHub; `last_activity` is the newest record of the records branch.
 
 ## 5. Behaviour

@@ -13,6 +13,7 @@ ready to merge until it is.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -77,6 +78,14 @@ def snapshot(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
 
 
 # ------------------------------------------------------------------- status
+
+_LONG_HASH = re.compile(r"sha256:[0-9a-f]{64}|\b[0-9a-f]{40}\b")
+
+
+def brief(text: str) -> str:
+    """A text for a person, with every commit cut to seven characters and every state to `sha256:` and twelve."""
+    return _LONG_HASH.sub(lambda found: found[0][:19] + "…" if found[0].startswith("sha256:") else found[0][:7], text)
+
 
 def short(identifier: str, full: bool = False) -> str:
     """`EV-20261126T224016Z-195f06` -> `EV…195f06`, so that a table fits a window."""
@@ -301,7 +310,7 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     items: list[dict[str, Any]] = []
 
     def item(kind: str, task: str, run: str | None, record: str | None, reason: str, text: str) -> None:
-        items.append({"kind": kind, "task": task, "run": run, "record": record, "reason": reason, "command": command(text)})
+        items.append({"kind": kind, "task": task, "run": run, "record": record, "reason": brief(reason), "command": command(text)})
 
     for task in tasks_of(repo, head):
         try:
@@ -390,22 +399,28 @@ LIGHT_RULES = (("blocker_open", "blocked"), ("states_unreadable", "unknown"), ("
 DECISIONS_WAITING = ("approve_states", "approve_change", "merge")
 
 
+def exceptions(items: list[dict[str, Any]], unreadable: list[str]) -> list[dict[str, Any]]:
+    """Everything that keeps the light from `ok`, one entry per waiting item, in the order of the rules of section 4.2."""
+    found = [{"rule": "states_unreadable", "text": text, "record": None, "command": None} for text in unreadable]
+    for item in items:
+        if item["kind"] in DECISIONS_WAITING:
+            rule = "decision_waiting" if item["command"] else "states_unreadable"
+        else:
+            rule = "blocker_open" if item["kind"] == "blocker" else "run_in_progress"
+        found.append({"rule": rule, "text": item["reason"], "record": item["record"], "command": item["command"]})
+    order, status = [rule for rule, _ in LIGHT_RULES], dict(LIGHT_RULES)
+    return [{**entry, "status": status[entry["rule"]]} for entry in sorted(found, key=lambda entry: order.index(entry["rule"]))]
+
+
 def light(items: list[dict[str, Any]], unreadable: list[str]) -> dict[str, Any]:
-    """The traffic light of a project, from what waits (the items of `inbox`) and from what could not be read."""
-    reasons = {
-        "blocker_open": [(i["reason"], i["record"]) for i in items if i["kind"] == "blocker"],
-        "states_unreadable": [(text, None) for text in unreadable]
-                             + [(i["reason"], None) for i in items if i["kind"] in DECISIONS_WAITING and not i["command"]],
-        "decision_waiting": [(i["reason"], i["record"]) for i in items if i["kind"] in DECISIONS_WAITING and i["command"]],
-        "run_in_progress": [(i["reason"], i["record"]) for i in items if i["kind"] == "open_run"],
-    }
-    for rule, status in LIGHT_RULES:
-        found = reasons[rule]
-        if found:
-            more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
-            return {"status": status, "rule": rule, "text": found[0][0] + more,
-                    "records": [record for _, record in found if record]}
-    return {"status": "ok", "rule": "nothing_waits", "text": "nothing waits for the human", "records": []}
+    """The traffic light of a project: the rule of its first exception, with the reason and the records of that rule."""
+    found = exceptions(items, unreadable)
+    if not found:
+        return {"status": "ok", "rule": "nothing_waits", "text": "nothing waits for the human", "records": []}
+    same = [entry for entry in found if entry["rule"] == found[0]["rule"]]
+    more = f" (and {len(same) - 1} more)" if len(same) > 1 else ""
+    return {"status": same[0]["status"], "rule": same[0]["rule"], "text": same[0]["text"] + more,
+            "records": [entry["record"] for entry in same if entry["record"]]}
 
 
 @at_commit
@@ -435,7 +450,7 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
             chained = chain(repo, records, requirement_id, known)
             statement = read_requirement(repo, head, requirement_id)["statement"]
         except (ArtifactError, ProjectRefused) as exc:
-            unreadable.append(f"{requirement_id} cannot be read: {exc}")
+            unreadable.append(brief(f"{requirement_id} cannot be read: {exc}"))
             continue
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement,
                              "tasks": [{"id": task["id"], "status": task["status"], "runs": len(task["runs"]),
@@ -448,7 +463,8 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
     runs = [run_summary(repo, view, known) for view in run_views(records)]
     newest = max(records, key=lambda record: record.data["created"], default=None)
     return {"frame": {key: frame[key] for key in ("project", "confidentiality", "agent")}, "repository": repository,
-            "commit": head, "light": light(items, unreadable), "requirements": requirements, "unreadable": unreadable,
+            "commit": head, "light": light(items, unreadable), "exceptions": exceptions(items, unreadable),
+            "requirements": requirements, "unreadable": unreadable,
             "runs": runs[-LATEST_RUNS:],
             "run_counts": {"total": len(runs), "open": sum(run["phase"] in (AGENT, VERIFICATION) for run in runs),
                            "merged": sum(run["phase"] == MERGED for run in runs)},
