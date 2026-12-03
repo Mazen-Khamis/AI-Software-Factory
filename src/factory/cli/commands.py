@@ -29,7 +29,7 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import project_setup, use as use_module
+from factory import local_cache, project_setup, status as status_module, use as use_module
 from factory.cli import guard, views
 from factory.cli.config import Config, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
@@ -51,6 +51,9 @@ STILL_OPEN = ("nothing: the run is pending", "nothing: the run is running", "sta
               "termination requested", "not started")
 RUNNING = ("nothing: the run is running", "termination requested")
 STATUS_ROWS = 10                                     # how many runs `status` shows unless --all is given
+
+# The code an answer of `overview` was derived with: a changed checkout of the factory derives again.
+_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, status_module, factory.records_branch)))
 
 _FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}")}
 _SHORT = re.compile(r"[0-9a-f]{6}")
@@ -104,9 +107,9 @@ def _time(moment: datetime) -> str:
 # =================================================================== layer 1
 # What the scripts of tools/owner and the subcommands share.
 
-def records_of(repo_dir):
-    """The records branch of a project."""
-    return factory.records_branch.RecordsBranch(repo_dir)
+def records_of(repo_dir, remember_checks: bool = False):
+    """The records branch of a project. A reading command keeps the checks that passed in the local cache."""
+    return factory.records_branch.RecordsBranch(repo_dir, remember_checks=remember_checks)
 
 
 def github_of(name: str, executable: str | None = None):
@@ -393,8 +396,9 @@ class Result:
 class Session:
     """One call of `factory`: the project, the configuration, the output, and what is made from them once."""
 
-    def __init__(self, config: Config, out: Output) -> None:
+    def __init__(self, config: Config, out: Output, reading: bool = False) -> None:
         self.config, self.out = config, out
+        self.reading = reading                 # a reading subcommand: it writes no record and uses no key
         self.project = config.project
         self.clock = new_clock()
         self._records = self._found = self._head = self._github = self._name = None
@@ -418,7 +422,7 @@ class Session:
     def records(self):
         if self._records is None:
             views.default_head(self.project)               # a folder that is no project stops here, with exit 3
-            self._records = records_of(self.project)
+            self._records = records_of(self.project, remember_checks=self.reading)
         return self._records
 
     def read(self) -> list:
@@ -468,6 +472,8 @@ class Session:
 
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
+# The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
+READING = ("inbox", "status", "chain", "overview", "use", "serve")
 
 
 def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
@@ -656,7 +662,12 @@ def status(session: Session, args) -> Result:
 
 def overview(session: Session, args) -> Result:
     """The state of the project in one answer, from local records and the local clone only (FR-147, proposed)."""
-    data = views.overview(session.project, session.read(), session.command)
+    # The answer is kept in the local cache under everything it was derived from, and derived again when any of it moved.
+    key = local_cache.digest(views.snapshot(session.project), session.command(""), _CODE)
+    data = local_cache.load(session.project, "overview").get(key)
+    if data is None:
+        data = views.overview(session.project, session.read(), session.command)
+        local_cache.store(session.project, "overview", {key: data})
     out, light = session.out, data["light"]
     out.show(f"{data['frame']['project']}  {light['status']}  ({light['rule']}): {light['text']}")
     out.table(("requirement", "task", "status", "runs", "latest run"),

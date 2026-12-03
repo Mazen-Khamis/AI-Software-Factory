@@ -236,12 +236,20 @@ def main(argv: list[str] | None = None) -> int:
     """Run one subcommand. Returns the exit code of section 5."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
+    code, made = answer(arguments, out)
+    if out.json_mode:
+        print(json.dumps(made), file=out.stdout, flush=True)
+    return code
+
+
+def answer(arguments: list[str], out: Output) -> tuple[int, dict]:
+    """Run one subcommand and return its exit code and the JSON object of section 5. Writes what a person reads to `out`."""
     label, session = "", None
     try:
         try:
             args = build_parser().parse_args(arguments)
             label = args.label
-            session = commands.Session(config.load(args), out)
+            session = commands.Session(config.load(args), out, reading=label in commands.READING)
             out.show(session.config.project_line())        # the first line of every output: which project, and why
             result = args.function(session, args)
         except KeyboardInterrupt:
@@ -271,13 +279,11 @@ def main(argv: list[str] | None = None) -> int:
         if not (result.outcome == "refused" and result.data.get("steps")):     # a run that reached its blocker has said so
             out.error(text, own_channel=apart)
     out.next(result.next)
-    if out.json_mode:
-        if session is not None:                            # with --json the project is a field of the data
-            result.data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source},
-                           **result.data}
-        print(json.dumps(scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": result.data,
-                                   "next": result.next, "error": result.error})), file=out.stdout, flush=True)
-    return EXIT_CODES[result.outcome]
+    data = result.data
+    if session is not None:                                # in the JSON object the project is a field of the data
+        data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source}, **data}
+    return EXIT_CODES[result.outcome], scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": data,
+                                                 "next": result.next, "error": result.error})
 
 
 if __name__ == "__main__":

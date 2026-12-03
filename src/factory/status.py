@@ -20,6 +20,9 @@ record of the factory that changes it (FR-028).
 
 from __future__ import annotations
 
+import copy
+import functools
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -101,6 +104,33 @@ class Derived:
 
 # ------------------------------------------------------------------ artifacts
 
+_FULL_COMMIT = re.compile(r"[0-9a-f]{40,64}")
+_REMEMBERED_AT_MOST = 4096
+
+
+def at_commit(function):
+    """Remember what a function read at a commit, for the life of this process (FR-148, proposed).
+
+    The content of a commit never changes, so what was read at a full commit
+    identifier is read once. A branch name or a short identifier is read every
+    time, and an error is never remembered. The caller gets its own copy.
+    """
+    remembered: dict[tuple, Any] = {}
+
+    @functools.wraps(function)
+    def read(repo: Path | str, commit: str, *more):
+        if not _FULL_COMMIT.fullmatch(commit):
+            return function(repo, commit, *more)
+        key = (str(repo), commit, *(tuple(part) if isinstance(part, list) else part for part in more))
+        if key not in remembered:
+            if len(remembered) >= _REMEMBERED_AT_MOST:
+                remembered.clear()
+            remembered[key] = function(repo, commit, *more)
+        return copy.deepcopy(remembered[key])
+
+    return read
+
+
 def _show(repo: Path | str, commit: str, path: str) -> bytes:
     result = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:{path}"],
                             stdin=subprocess.DEVNULL, capture_output=True)
@@ -109,6 +139,7 @@ def _show(repo: Path | str, commit: str, path: str) -> bytes:
     return result.stdout
 
 
+@at_commit
 def _artifact(repo: Path | str, commit: str, path: str, kind: str) -> dict[str, Any]:
     """Read one artifact at the commit and check it against its format (FR-007)."""
     content = _show(repo, commit, path)
@@ -125,7 +156,11 @@ def _artifact(repo: Path | str, commit: str, path: str, kind: str) -> dict[str, 
 
 
 def _state(repo: Path | str, commit: str, paths: Iterable[str]) -> str:
-    paths = list(paths)
+    return _state_of_files(repo, commit, list(paths))
+
+
+@at_commit
+def _state_of_files(repo: Path | str, commit: str, paths: list[str]) -> str:
     for path in paths:
         _show(repo, commit, path)             # a missing file is an error that names the file
     try:
@@ -134,6 +169,7 @@ def _state(repo: Path | str, commit: str, paths: Iterable[str]) -> str:
         raise ArtifactError(", ".join(paths), str(exc)) from None
 
 
+@at_commit
 def current_states(repo: Path | str, commit: str, task_id: str) -> States:
     """The four state identifiers of a task at the commit: frame, requirement, task and tests.
 

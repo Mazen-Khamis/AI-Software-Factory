@@ -22,8 +22,8 @@ from factory.cli.config import repository_name
 from factory.cli.errors import Environment, Usage, action
 from factory.records_branch import DEFAULT_BRANCH, RECORDS_BRANCH
 from factory.status import (
-    ArtifactError, ProjectRefused, Waiting, current_states, derived_status, read_frame, read_requirement, read_task,
-    start_permission,
+    ArtifactError, ProjectRefused, Waiting, at_commit, current_states, derived_status, read_frame, read_requirement,
+    read_task, start_permission,
 )
 from factory.verification import VERIFICATION_BLOCKERS
 
@@ -58,6 +58,22 @@ def default_head(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
         raise Environment("project_not_set_up", f"the project {Path(repo).resolve()} has no local branch {RECORDS_BRANCH}",
                           {"command": f"git fetch origin {RECORDS_BRANCH}:{RECORDS_BRANCH}"})
     return found.stdout.strip()
+
+
+def snapshot(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
+    """What a view of a project is derived from, as one text: it changes when a view could change.
+
+    The commits of the local default branch, of the records branch and of
+    `origin/<default branch>` as it was fetched last, and the configuration of
+    the clone, which holds the address of the remote. One call of Git.
+    """
+    refs = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", f"refs/heads/{branch}",
+                f"refs/heads/{RECORDS_BRANCH}", f"refs/remotes/origin/{branch}").stdout
+    try:
+        configuration = (Path(repo) / ".git" / "config").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        configuration = ""
+    return refs + configuration
 
 
 # ------------------------------------------------------------------- status
@@ -190,8 +206,19 @@ def run_views(records) -> list[RunView]:
     return views
 
 
-def merge_commit(repo: Path | str, view: RunView, branch: str = DEFAULT_BRANCH) -> str | None:
-    """The commit of the default branch that merged the change of a run, as far as the local clone knows, or None."""
+def merge_commit(repo: Path | str, view: RunView, branch: str = DEFAULT_BRANCH, known: dict | None = None) -> str | None:
+    """The commit of the default branch that merged the change of a run, as far as the local clone knows, or None.
+
+    `known` keeps the answer per run for one derivation, so that a view made of several views asks Git once.
+    """
+    if known is None:
+        return _merge_commit(repo, view, branch)
+    if view.run not in known:
+        known[view.run] = _merge_commit(repo, view, branch)
+    return known[view.run]
+
+
+def _merge_commit(repo: Path | str, view: RunView, branch: str) -> str | None:
     head = view.head
     if head is None:
         return None
@@ -229,9 +256,9 @@ def phase_of(view: RunView, merged: bool = False) -> str:
     return REVIEW
 
 
-def run_summary(repo: Path | str, view: RunView) -> dict[str, Any]:
+def run_summary(repo: Path | str, view: RunView, known: dict | None = None) -> dict[str, Any]:
     """One run with everything the records say about it, identifiers in full."""
-    merged = merge_commit(repo, view)
+    merged = merge_commit(repo, view, known=known)
     return {
         "run": view.run, "task": view.task, "work_order": view.order.id,
         "base_commit": view.order.data["base_commit"],
@@ -252,6 +279,7 @@ def run_summary(repo: Path | str, view: RunView) -> dict[str, Any]:
 
 # -------------------------------------------------------------------- inbox
 
+@at_commit
 def tasks_of(repo: Path | str, commit: str) -> list[str]:
     """The identifiers of the tasks the project has at the commit."""
     listed = _git(repo, "ls-tree", "--name-only", commit, "tasks/")
@@ -259,7 +287,8 @@ def tasks_of(repo: Path | str, commit: str) -> list[str]:
     return sorted(name[:-5] for name in names if name.startswith("TASK-") and name.endswith(".yaml"))
 
 
-def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text: f"factory {text}") -> list[dict[str, Any]]:
+def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text: f"factory {text}",
+          known: dict | None = None) -> list[dict[str, Any]]:
     """Everything that waits for the owner, each with its reason and the command that resolves it (FR-146).
 
     In this order: states to approve, changes with passed evidence and no
@@ -268,7 +297,7 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     """
     head = default_head(repo)
     views = run_views(records)
-    phases = {view.run: phase_of(view, merge_commit(repo, view) is not None) for view in views}
+    phases = {view.run: phase_of(view, merge_commit(repo, view, known=known) is not None) for view in views}
     items: list[dict[str, Any]] = []
 
     def item(kind: str, task: str, run: str | None, record: str | None, reason: str, text: str) -> None:
@@ -309,7 +338,7 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
 
 # -------------------------------------------------------------------- chain
 
-def chain(repo: Path | str, records, requirement: str) -> dict[str, Any]:
+def chain(repo: Path | str, records, requirement: str, known: dict | None = None) -> dict[str, Any]:
     """The chain of a requirement, each link with the state or commit it refers to (FR-120).
 
     requirement -> tasks -> approved states -> work orders and runs ->
@@ -341,7 +370,7 @@ def chain(repo: Path | str, records, requirement: str) -> dict[str, Any]:
             "tests": {"state": states.tests, "acceptance_tests": list(task["acceptance_tests"]),
                       "test_support": list(task["test_support"])},
             "approvals": approvals,
-            "runs": [run_summary(repo, view) for view in views if view.task == task_id],
+            "runs": [run_summary(repo, view, known) for view in views if view.task == task_id],
         })
     if state_of_requirement is None:                       # no task names it: its state is that of its file alone
         from factory.records import state_of
@@ -379,6 +408,7 @@ def light(items: list[dict[str, Any]], unreadable: list[str]) -> dict[str, Any]:
     return {"status": "ok", "rule": "nothing_waits", "text": "nothing waits for the human", "records": []}
 
 
+@at_commit
 def requirements_of(repo: Path | str, commit: str) -> list[str]:
     """The identifiers of the requirements the project has at the commit."""
     listed = _git(repo, "ls-tree", "--name-only", commit, "requirements/")
@@ -397,11 +427,12 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
     """
     head = default_head(repo)
     frame = read_frame(repo, head)
-    items = inbox(repo, records, command)
+    known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
+    items = inbox(repo, records, command, known)
     requirements, unreadable = [], []
     for requirement_id in requirements_of(repo, head):
         try:
-            chained = chain(repo, records, requirement_id)
+            chained = chain(repo, records, requirement_id, known)
             statement = read_requirement(repo, head, requirement_id)["statement"]
         except (ArtifactError, ProjectRefused) as exc:
             unreadable.append(f"{requirement_id} cannot be read: {exc}")
@@ -414,7 +445,7 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
         repository = repository_name(repo)
     except Environment:
         repository = None
-    runs = [run_summary(repo, view) for view in run_views(records)]
+    runs = [run_summary(repo, view, known) for view in run_views(records)]
     newest = max(records, key=lambda record: record.data["created"], default=None)
     return {"frame": {key: frame[key] for key in ("project", "confidentiality", "agent")}, "repository": repository,
             "commit": head, "light": light(items, unreadable), "requirements": requirements, "unreadable": unreadable,

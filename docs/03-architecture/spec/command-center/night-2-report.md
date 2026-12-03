@@ -1,0 +1,49 @@
+# Night 2: Report
+
+4 Dec 2026, written by the coding agent (Claude Code). Branch `wp/a1-night-2`, made from `origin/main` at `e3baee3`. Not pushed. Six work packages in order, each its own commit. **Built on a proposal:** the requirement rows of this night take effect only when the human approves the row RC-006 in `changes.md`. This text is also meant as the description of the pull request.
+
+SUMMARY_PLACEHOLDER
+
+## WP-1: Speed
+
+**Done.** What to look at first: `src/factory/records_branch.py`, the class `_PassedChecks`, because it decides which signature checks are skipped.
+
+### What was measured
+
+`factory overview --json` on a project made by the test helpers with 6 requirements, 12 tasks and 51 records, in my own container (Linux). The owner's Windows machine was not used; it starts a process far more slowly, so the count of processes is the number to compare.
+
+| | Processes started | Time in the container |
+| --- | --- | --- |
+| Before (`main`) | 1,098 | 4.5 to 5.2 s |
+| After, nothing cached (first run ever) | 285 | 2.3 s |
+| After, checks cached, answer not (after a new record or a pull) | about 130 | 0.9 s |
+| After, repeated with nothing changed | 1 | 0.33 to 0.39 s, of which 0.33 s is the start of Python |
+| Command center, repeated request | 1 | 0.004 s |
+
+Breakdown before, from cProfile and a count of `subprocess.run`: 588 `git show`, 296 `git ls-tree`, 72 `git merge-base`, 52 `git verify-commit`, 52 `git diff-tree`, 30 `git rev-parse`. By function: reading the records with their signatures 1.9 s; `views.overview` 4.3 s, of which the six calls of `chain` 3.3 s; `current_states` was called 48 times for 12 tasks and `read_task` 120 times.
+
+**The expected cause was a third of it.** The signature checks are 156 of the 1,098 processes. The larger part was the same artifacts read again and again: every view read every task, its states and the merge state of every run for itself.
+
+### What was changed
+
+1. **Passed checks of records are kept** in `passed-checks.json` in the state folder of the user, outside the repository. The key of an entry is the commit that holds the record (its identifier is the hash of the record, its parent and its signature); the whole file is valid only for the hash of the allowed signers and the approvers it was made with. A failed check raises before anything is added. The checks of the history as a whole (one parent, rising times, each identifier once, no set-back) run every time.
+2. **Only reading subcommands use it.** A subcommand with a key (`approve`, `run`, `merge` and the others) checks every record itself, as before.
+3. **What is read at a commit is read once per process** (`status.at_commit`): only for a full commit identifier, never for a branch name, and errors are not remembered.
+4. **The merge state of a run is asked of Git once per derivation,** not once per view.
+5. **The answer of `overview` is kept** in `overview.json` under everything it was derived from: the commits of the default branch, the records branch and `origin/main`, the configuration of the clone, the text of the commands, and the code of the factory.
+6. **The server calls the code of the command line in its own process** (`app.answer`) and keeps each answer until one of those commits moves; each request costs one `git for-each-ref`.
+
+### Against the targets
+
+- Repeated `overview` under 1 s and a repeated request under 100 ms: met in the container; on Windows one and one process are started, so both should hold. **Not measured on Windows.**
+- First `overview` under 5 s: met in the container. On Windows the run with nothing cached starts 285 processes, against 1,098 that took about 35 s; by that ratio it takes about 9 s, **over the target**, once per project and after a change of the signers. After a new record it starts about 130, about 4 s by the same ratio. The remaining 156 processes of a first run are the three per record that check it; fewer would mean checking several commits in one process, which changes the check itself and was not done.
+
+### Decisions
+
+- The cache is a file of the same user. A program of that user that can write it could add a false entry; such a program can also replace the factory. To keep the damage of that small, no command that signs or merges reads the cache, and the checks that count for a merge run on GitHub without it. Recorded in `command-line.md`, section 5.
+- New rows: FR-148 (the cache and its limits) and QR-025 (the three times).
+- `app.main` is split into `main` and `answer`, so that the server gets the same JSON object without a second process.
+
+### Checks and size
+
+WP1_CHECKS
