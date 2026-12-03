@@ -1,0 +1,46 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "session",
+  "outcome": "done",
+  "data": {
+    "policy": {
+      "hash": "sha256:9c9294a5d4b5a5fb0f72c1c80083707547f16ddca0a317cde0f96260462a73cd",
+      "signed_by": "owner@role-human",
+      "signature": "invalid",
+      "valid_from": "2026-12-01T08:00:00Z",
+      "allows": [
+        {
+          "decision": "approve_states",
+          "condition": "the acceptance tests of the task did not change since the last approval"
+        },
+        {
+          "decision": "merge",
+          "condition": "the change is approved and both checks passed"
+        }
+      ],
+      "always_passphrase": [
+        "approve the change of a run",
+        "reject",
+        "decide a blocker",
+        "sign a new policy"
+      ]
+    },
+    "session": {
+      "open": false,
+      "opened_at": null,
+      "expires_at": null,
+      "signatures": 0
+    }
+  },
+  "next": {
+    "action": "the policy is not signed by the human key; no session can be opened"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

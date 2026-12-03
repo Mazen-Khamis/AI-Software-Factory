@@ -1,0 +1,61 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "verification",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "run": "RUN-20261201T091502Z-3f9a0c",
+    "task": "TASK-0001",
+    "implementation_commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+    "checks": [
+      {
+        "name": "verify-trusted",
+        "state": "success"
+      },
+      {
+        "name": "approval-gate",
+        "state": "success"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EV-20261201T094120Z-6e2f18",
+        "result": "passed",
+        "test_state": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608",
+        "implementation_commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "attestation": {
+          "verified": true,
+          "signer_workflow": "example-org/trusscalc/.github/workflows/verify-trusted.yml",
+          "repository_id": "901234567"
+        },
+        "verification_run": {
+          "id": "19876543210",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/19876543210"
+        }
+      }
+    ],
+    "approval": "APR-20261201T103344Z-c07e55",
+    "phase": "merged"
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

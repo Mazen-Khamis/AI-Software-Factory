@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/cost.schema.json",
+  "title": "use and estimated cost",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "label": {
+      "const": "estimate, not billed",
+      "x-status": "Proposed",
+      "x-source": "this proposal; research: the figure is computed at list price (sources/0-D-provider-terms-and-cost.md, D.2)"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "model": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "unknown_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "tokens": {
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+              },
+              "output": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+              },
+              "cache_creation": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+              },
+              "cache_read": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+              }
+            },
+            "required": [
+              "input",
+              "output",
+              "cache_creation",
+              "cache_read"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "lower_bound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "estimated_cost_usd": {
+            "type": "number",
+            "minimum": 0,
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          },
+          "cost_unknown_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "x-status": "Implemented",
+            "x-source": "`data.rows[]` of `factory use --json` (`schemas/cli/use.schema.json`); CR-009"
+          }
+        },
+        "required": [
+          "access",
+          "model",
+          "runs",
+          "unknown_runs",
+          "tokens",
+          "lower_bound",
+          "estimated_cost_usd",
+          "cost_unknown_runs"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`data.rows` of `factory use --json`"
+    },
+    "by_task": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0,
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "unknown_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "estimated_cost_usd": {
+            "oneOf": [
+              {
+                "const": "not reported"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              }
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "billing": {
+            "enum": [
+              "subscription",
+              "api",
+              "none",
+              "not reported"
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          }
+        },
+        "required": [
+          "project",
+          "task",
+          "runs",
+          "unknown_runs",
+          "estimated_cost_usd",
+          "billing"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Proposed",
+      "x-source": "this proposal; grouped from the run records (`provenance.usage`); the grouping does not exist in the core"
+    },
+    "by_change": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "merge_commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          },
+          "estimated_cost_usd": {
+            "oneOf": [
+              {
+                "const": "not reported"
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              }
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; FR-160 (cost view, stage C)"
+          }
+        },
+        "required": [
+          "project",
+          "task",
+          "merge_commit",
+          "runs",
+          "estimated_cost_usd"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Proposed",
+      "x-source": "this proposal; one row per merged change with all its attempts"
+    },
+    "budget": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "x-status": "Proposed",
+              "x-source": "this proposal; FR-160 (cost view, stage C)"
+            },
+            "limit_usd": {
+              "type": "number",
+              "minimum": 0,
+              "x-status": "Proposed",
+              "x-source": "this proposal; FR-160 (cost view, stage C)"
+            },
+            "used_usd": {
+              "oneOf": [
+                {
+                  "const": "not reported"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0
+                }
+              ],
+              "x-status": "Proposed",
+              "x-source": "this proposal; FR-160 (cost view, stage C)"
+            }
+          },
+          "required": [
+            "project",
+            "limit_usd",
+            "used_usd"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Approved",
+      "x-source": "FR-144 (a budget per project, stage B); not built"
+    },
+    "human_time": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "operating_minutes": {
+              "type": "number",
+              "minimum": 0,
+              "x-status": "Proposed",
+              "x-source": "this proposal; FR-160 (cost view, stage C)"
+            },
+            "review_minutes": {
+              "type": "number",
+              "minimum": 0,
+              "x-status": "Proposed",
+              "x-source": "this proposal; FR-160 (cost view, stage C)"
+            }
+          },
+          "required": [
+            "operating_minutes",
+            "review_minutes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Approved",
+      "x-source": "FR-145 (active human time, stage D); the time log of the draft of RC-003, outcome 5"
+    }
+  },
+  "required": [
+    "label",
+    "rows",
+    "by_task",
+    "by_change",
+    "budget",
+    "human_time"
+  ],
+  "additionalProperties": false
+}

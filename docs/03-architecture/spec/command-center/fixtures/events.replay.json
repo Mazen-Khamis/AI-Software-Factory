@@ -1,0 +1,188 @@
+[
+  {
+    "specversion": "1.0",
+    "id": "101",
+    "source": "/projects/trusscalc",
+    "type": "record.added",
+    "time": "2026-12-02T14:39:58Z",
+    "subject": "EV-20261202T143958Z-b3a7c4",
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/projects/trusscalc",
+        "/v0/projects/trusscalc/runs/RUN-20261202T140733Z-a81c27/verification"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "102",
+    "source": "/projects/trusscalc",
+    "type": "run.phase_changed",
+    "time": "2026-12-02T14:39:58Z",
+    "subject": "RUN-20261202T140733Z-a81c27",
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/projects/trusscalc",
+        "/v0/activity"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "103",
+    "source": "/projects/trusscalc",
+    "type": "inbox.item_added",
+    "time": "2026-12-02T14:39:58Z",
+    "subject": "EV-20261202T143958Z-b3a7c4",
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/inbox",
+        "/v0/overview"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "104",
+    "source": "/projects/trusscalc",
+    "type": "light.changed",
+    "time": "2026-12-02T14:39:59Z",
+    "subject": null,
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/overview"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "105",
+    "source": "/projects/trusscalc",
+    "type": "check.changed",
+    "time": "2026-12-02T14:41:10Z",
+    "subject": "RUN-20261202T140733Z-a81c27",
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/projects/trusscalc/runs/RUN-20261202T140733Z-a81c27/verification"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "106",
+    "source": "/projects/beamcheck",
+    "type": "record.added",
+    "time": "2026-12-03T08:26:55Z",
+    "subject": "BLK-20261203T082655Z-d4410f",
+    "data": {
+      "project": "beamcheck",
+      "refetch": [
+        "/v0/projects/beamcheck",
+        "/v0/inbox",
+        "/v0/overview"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "107",
+    "source": "/projects/beamcheck",
+    "type": "inbox.item_resolved",
+    "time": "2026-12-03T09:00:30Z",
+    "subject": "BLK-20261203T082655Z-d4410f",
+    "data": {
+      "project": "beamcheck",
+      "refetch": [
+        "/v0/inbox",
+        "/v0/overview"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "108",
+    "source": "/projects/trusscalc",
+    "type": "task.status_changed",
+    "time": "2026-12-03T09:10:00Z",
+    "subject": "TASK-0002",
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/projects/trusscalc"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "109",
+    "source": "/projects/trusscalc",
+    "type": "graph.updated",
+    "time": "2026-12-03T09:12:00Z",
+    "subject": null,
+    "data": {
+      "project": "trusscalc",
+      "refetch": [
+        "/v0/projects/trusscalc/graph"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "110",
+    "source": "/",
+    "type": "session.changed",
+    "time": "2026-12-03T09:15:00Z",
+    "subject": null,
+    "data": {
+      "project": null,
+      "refetch": [
+        "/v0/session"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "111",
+    "source": "/",
+    "type": "utterance.changed",
+    "time": "2026-12-03T09:28:15Z",
+    "subject": "UTT-20261203T092815Z-71d3f2",
+    "data": {
+      "project": null,
+      "refetch": []
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "112",
+    "source": "/",
+    "type": "proposal.changed",
+    "time": "2026-12-03T09:28:18Z",
+    "subject": "PRP-20261203T092818Z-e04b6c",
+    "data": {
+      "project": null,
+      "refetch": [
+        "/v0/proposals"
+      ]
+    }
+  },
+  {
+    "specversion": "1.0",
+    "id": "113",
+    "source": "/",
+    "type": "digest.ready",
+    "time": "2026-12-03T06:00:00Z",
+    "subject": "2026-12-02",
+    "data": {
+      "project": null,
+      "refetch": [
+        "/v0/digest"
+      ]
+    }
+  }
+]

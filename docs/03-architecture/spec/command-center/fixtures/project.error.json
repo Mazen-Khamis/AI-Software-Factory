@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "project",
+  "outcome": "usage",
+  "data": {},
+  "next": {
+    "command": "factory doctor"
+  },
+  "error": {
+    "code": "project_unknown",
+    "text": "no project is named trusscalx"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

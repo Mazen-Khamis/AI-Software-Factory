@@ -1,0 +1,58 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "cost",
+  "outcome": "done",
+  "data": {
+    "label": "estimate, not billed",
+    "rows": [
+      {
+        "access": "CRED-beamcheck-1",
+        "model": "claude-sonnet-5-5",
+        "runs": 1,
+        "unknown_runs": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "cache_creation": 0,
+          "cache_read": 0
+        },
+        "lower_bound": [
+          "tokens",
+          "estimated_cost_usd"
+        ],
+        "estimated_cost_usd": 0,
+        "cost_unknown_runs": 1
+      }
+    ],
+    "by_task": [
+      {
+        "project": "beamcheck",
+        "task": "TASK-0001",
+        "runs": 1,
+        "unknown_runs": 1,
+        "estimated_cost_usd": "not reported",
+        "billing": "not reported"
+      }
+    ],
+    "by_change": [],
+    "budget": null,
+    "human_time": null
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "beamcheck",
+        "records": "c426c41bfa777d7963b0e43d171f7745090dd10b",
+        "default": "61d3e15722753093ec2e55dad065429ecbeb4d44"
+      }
+    ],
+    "stale": false,
+    "partial": [
+      "use"
+    ]
+  }
+}

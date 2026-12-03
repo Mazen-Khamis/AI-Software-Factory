@@ -1,0 +1,221 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "commands",
+  "outcome": "done",
+  "data": {
+    "commands": [
+      {
+        "name": "doctor",
+        "usage": "factory doctor",
+        "summary": "check the environment and the project",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "inbox",
+        "usage": "factory inbox",
+        "summary": "everything that waits for you",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "status",
+        "usage": "factory status [--all]",
+        "summary": "the table of runs",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "chain",
+        "usage": "factory chain REQ-…",
+        "summary": "the chain of a requirement, as a tree",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "approve task",
+        "usage": "factory approve task TASK-…",
+        "summary": "approve the states of a task",
+        "key": "human",
+        "writes": [
+          "approval"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "run",
+        "usage": "factory run TASK-… [--no-wait]",
+        "summary": "start a task and follow its run",
+        "key": "recording",
+        "writes": [
+          "work order",
+          "run",
+          "blocker"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "resume",
+        "usage": "factory resume RUN-…",
+        "summary": "follow a run again",
+        "key": "recording",
+        "writes": [
+          "run",
+          "evidence",
+          "blocker"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "verify",
+        "usage": "factory verify RUN-…",
+        "summary": "follow the verification of a run",
+        "key": "recording",
+        "writes": [
+          "evidence",
+          "blocker"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "approve change",
+        "usage": "factory approve change RUN-…",
+        "summary": "approve the change of a run",
+        "key": "human",
+        "writes": [
+          "approval"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "reject",
+        "usage": "factory reject RUN-… --reason \"…\"",
+        "summary": "reject the change of a run",
+        "key": "human",
+        "writes": [
+          "rejection"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "decide",
+        "usage": "factory decide BLK-… retry --note \"…\"",
+        "summary": "decide a blocker",
+        "key": "human",
+        "writes": [
+          "decision"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "merge",
+        "usage": "factory merge RUN-…",
+        "summary": "merge an approved change",
+        "key": "recording",
+        "writes": [
+          "merge"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "merge owner",
+        "usage": "factory merge owner owner/…",
+        "summary": "merge a change of the owner",
+        "key": "none",
+        "writes": [
+          "merge"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "shipped",
+        "usage": "factory shipped --before … --factory …",
+        "summary": "the check after replacing shipped files",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "use",
+        "usage": "factory use",
+        "summary": "use per access and model",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Implemented"
+      },
+      {
+        "name": "overview",
+        "usage": "factory overview",
+        "summary": "what was done, verified, decided and used",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Proposed"
+      },
+      {
+        "name": "next",
+        "usage": "factory next",
+        "summary": "what waits, whose decision it is, and the one command to run",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Proposed"
+      },
+      {
+        "name": "init",
+        "usage": "factory init <owner>/<name>",
+        "summary": "set up a project",
+        "key": "none",
+        "writes": [
+          "nothing"
+        ],
+        "offered": "shown as text",
+        "status": "Proposed"
+      }
+    ]
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

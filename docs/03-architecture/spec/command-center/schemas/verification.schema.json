@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/verification.schema.json",
+  "title": "the verification state of one run",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "x-status": "Implemented",
+          "x-source": "field `project` of the frame; that it is unique across projects is checked by the command center (this proposal)"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "read from the remote `origin` of the project (command-line.md, section 3)"
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ],
+          "x-status": "Implemented",
+          "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`); SR-040"
+        },
+        "folder": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "`data.project.folder` of every command; local only, never part of the public projection"
+        },
+        "source": {
+          "enum": [
+            "--project",
+            "FACTORY_PROJECT",
+            "working directory",
+            "configuration file"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`data.project.source` of every command"
+        }
+      },
+      "required": [
+        "id",
+        "repository",
+        "confidentiality"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.project` of every command, with the identifier of the frame in place of the folder"
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+      "x-status": "Implemented",
+      "x-source": "`data.runs[].run` of `factory status --json`"
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^TASK-\\d{4}$",
+      "x-status": "Implemented",
+      "x-source": "`data.runs[].task`"
+    },
+    "implementation_commit": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "`implementation_commit` of the run in `factory chain --json`"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": [
+              "verify-trusted",
+              "approval-gate"
+            ],
+            "x-status": "Implemented",
+            "x-source": "the two required checks (`factory.cli.views.CHECKS`)"
+          },
+          "state": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "the columns `verify-trusted` and `approval-gate` of `factory status --json`"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`factory status --json`; read from GitHub, so absent when the platform does not answer"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+            "x-status": "Implemented",
+            "x-source": "`evidence[].id` in `factory chain --json`"
+          },
+          "result": {
+            "enum": [
+              "passed",
+              "failed",
+              "not executable"
+            ],
+            "x-status": "Implemented",
+            "x-source": "field `result` of the evidence record"
+          },
+          "test_state": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "x-status": "Implemented",
+            "x-source": "`evidence[].test_state` in `factory chain --json`"
+          },
+          "implementation_commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "x-status": "Implemented",
+            "x-source": "`evidence[].implementation_commit`"
+          },
+          "attestation": {
+            "type": "object",
+            "properties": {
+              "verified": {
+                "type": "boolean",
+                "x-status": "Implemented",
+                "x-source": "field `attestation` of the evidence record"
+              },
+              "signer_workflow": {
+                "type": "string",
+                "minLength": 1,
+                "x-status": "Implemented",
+                "x-source": "field `attestation` of the evidence record"
+              },
+              "repository_id": {
+                "type": "string",
+                "minLength": 1,
+                "x-status": "Implemented",
+                "x-source": "field `attestation` of the evidence record"
+              }
+            },
+            "required": [
+              "verified",
+              "signer_workflow",
+              "repository_id"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "field `attestation` of the evidence record; on the records branch, not returned by a command today"
+          },
+          "verification_run": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "x-status": "Implemented",
+                "x-source": "field `verification.run` of the evidence record"
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://",
+                "x-status": "Implemented",
+                "x-source": "field `verification.run` of the evidence record"
+              }
+            },
+            "required": [
+              "id",
+              "url"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "field `verification.run` of the evidence record"
+          }
+        },
+        "required": [
+          "id",
+          "result",
+          "test_state",
+          "implementation_commit",
+          "attestation",
+          "verification_run"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "evidence records; `factory chain --json` returns the first four fields"
+    },
+    "approval": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "`approvals[].id` of the run in `factory chain --json`"
+    },
+    "phase": {
+      "enum": [
+        "agent",
+        "verification",
+        "ready_for_review",
+        "needs_decision",
+        "ready_to_merge",
+        "merged",
+        "rejected",
+        "ended",
+        "closed"
+      ],
+      "x-status": "Implemented",
+      "x-source": "`runs[].phase` in `factory chain --json`"
+    }
+  },
+  "required": [
+    "project",
+    "run",
+    "task",
+    "implementation_commit",
+    "checks",
+    "evidence",
+    "approval",
+    "phase"
+  ],
+  "additionalProperties": false
+}

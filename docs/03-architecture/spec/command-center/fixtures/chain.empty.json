@@ -1,0 +1,52 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "chain",
+  "outcome": "nothing_to_do",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "requirement": {
+      "id": "REQ-0002",
+      "state": "sha256:9ca05d967cf5cb07dd5370d2599355c5427b2632f8f30d1fd70e08f4437172c1"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "tasks": [],
+    "graph": {
+      "nodes": [
+        {
+          "id": "REQ-0002",
+          "kind": "requirement",
+          "label": "REQ-0002",
+          "record": null,
+          "at": null,
+          "signed_by": null,
+          "signature": "not a record",
+          "state": "sha256:9ca05d967cf5cb07dd5370d2599355c5427b2632f8f30d1fd70e08f4437172c1"
+        }
+      ],
+      "links": []
+    }
+  },
+  "next": {
+    "action": "write a task for REQ-0002 on an owner branch"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

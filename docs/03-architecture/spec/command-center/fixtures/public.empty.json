@@ -1,0 +1,19 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "public",
+  "outcome": "nothing_to_do",
+  "data": {
+    "generated_at": "2026-12-03T09:30:00Z",
+    "contract": "factory/command-center/0",
+    "projects": []
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

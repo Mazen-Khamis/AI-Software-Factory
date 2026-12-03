@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "graph",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "action": "generate the graph again with the pinned version of the tool"
+  },
+  "error": {
+    "code": "graph_not_conforming",
+    "text": "graph.json does not conform to the schema of the adapter: links[3] has no relation"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

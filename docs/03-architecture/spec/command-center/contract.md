@@ -1,0 +1,204 @@
+# Contract Between the Core and the Command Center
+
+Status: **proposal, not approved.** Draft 1, 3 Dec 2026, written by a coding agent. It becomes normative only when the human approves it with the change request of stage A.1. It rests on research that is not reviewed (`docs/07-optimization/research/`), on the draft of RC-003, which is not approved, and on two change requests that are planned and not written (RC-003 Draft 5; RC-005, approval by signed policy with a key unlocked once per session). Everything that depends on them is tagged **Proposed**.
+
+The contract is the data that a command center reads from the core of the factory: resources, the list of commands, a stream of events, and how errors look. A frontend built against it works with mock data first and with live data later, without a change to the frontend.
+
+Files of the contract, all in this folder:
+
+| File | Content |
+| --- | --- |
+| `contract.md` | this text |
+| [`schemas/`](schemas/) | one JSON Schema (draft 2020-12) per resource, one for the envelope, one for an event |
+| [`openapi.json`](openapi.json) | the operations of the local server (OpenAPI 3.1) |
+| [`fixtures/`](fixtures/) | mock data for every schema, with empty, warning and error cases |
+| [core-mapping.md](core-mapping.md) | every element against what the core delivers today |
+| [ux-blueprint.md](ux-blueprint.md) | the screens and which resources feed them |
+| [frontend-handoff.md](frontend-handoff.md) | what a frontend agent needs to start |
+| [decisions-and-risks.md](decisions-and-risks.md) | decision register and risk register |
+
+## 1. Hard limits
+
+These hold for every version of the contract. A change to one of them is a change to the vision, not to this document.
+
+1. **The core decides; the command center reads.** A resource is a projection of records and artifacts, derived by the core. The command center computes no status of its own (DR-020, DR-043, FR-161).
+2. **No operation creates approval evidence.** No operation writes an approval, a rejection, a decision, evidence, a work order, a run record or a blocker. The server never holds the human key, never asks for a passphrase and never calls a command that needs the human key. In `openapi.json` every operation carries `x-writes-records: false`, and a test asserts it.
+3. **The interface shows, filters and proposes.** Where a human decision is needed, the command center shows the command to run in a terminal. Approval and verification stay with the human and the signed records.
+4. **A voice command or a text command is never approval evidence.** Utterances and proposals carry the field `is_approval_evidence` with the only value `false`. No intent and no kind of proposal approves, rejects, decides or merges.
+5. **Nothing secret leaves the server**, and nothing of a project that is not `open` leaves the machine. Every text passes the removal of token-like text that the command line applies (`factory.cli.output.scrub`, SR-001).
+
+## 2. Classification
+
+Every field, operation and event carries exactly one status, in the schema itself as `x-status`, with `x-source` naming where it comes from. A test asserts that none is missing.
+
+| Status | Meaning | `x-source` names |
+| --- | --- | --- |
+| **Implemented** | the core delivers the data today | the command, file or schema |
+| **Approved** | required by an approved requirement, not built | the requirement and its stage |
+| **Proposed** | depends on a draft or planned change request, or on this proposal | the change request, or "this proposal" |
+| **Future** | stage B or later, and not needed for a first command center | the stage |
+
+Rules of reading: the first that applies wins, from top to bottom. "Implemented" says that the **data** exists in the core; the local server and its operations do not exist, and the server as a whole is Proposed. A container that is Proposed can hold fields that are Implemented (the overview is new, the count of waiting items is not). An approved requirement of stage C that this proposal moves forward stays Approved; that it is moved forward is the proposal.
+
+Counts of the draft: 411 fields (205 Implemented, 3 Approved, 191 Proposed, 12 Future), 19 operations, 13 kinds of event. [core-mapping.md](core-mapping.md) lists each.
+
+## 3. The envelope
+
+Every answer is one object, modelled on the envelope of the command line (`factory/cli/1`, `schemas/cli/envelope.schema.json`), with `resource` in place of `command` and one added member:
+
+```json
+{"schema": "factory/command-center/0", "resource": "inbox", "outcome": "done",
+ "data": {}, "next": null, "error": null,
+ "derived": {"source": "live", "at": "2026-12-03T09:30:00Z",
+             "commits": [{"project": "trusscalc", "records": "…", "default": "…"}],
+             "stale": false, "partial": []}}
+```
+
+- `outcome`, `next` and `error` have the values and forms of the command line. A test asserts that the outcomes are the same list.
+- `data` has one schema per resource. When the outcome is not `done` or `nothing_to_do`, `data` is empty and `error` is set.
+- `derived` says what the picture was made from: per project the head of the records branch and of the default branch, the time, whether the answer came from the mock or the live adapter, whether the clone was not fetched recently (`stale`), and which sources did not answer (`partial`: `platform`, `graph`, `signatures`, `use`).
+- A value that a source did not report is the text `not reported`, never zero and never left out (record formats, rule 4).
+- Times are UTC in the form of the records. Identifiers are always in full.
+
+## 4. Resources
+
+| Resource | Operation | Status of the data | Built from |
+| --- | --- | --- | --- |
+| `overview` | `GET /v0/overview` | Proposed | per project: `inbox`, `status`, `use`; the rules of section 8 of the blueprint. Proposed as the data of `factory overview --json` |
+| `projects` | `GET /v0/projects` | Proposed | the frame of each project; the configuration of the command center |
+| `project` | `GET /v0/projects/{project}` | Proposed; most fields Implemented | `chain` per requirement, `status --all`, the frame |
+| `inbox` | `GET /v0/inbox`, `GET /v0/projects/{project}/inbox` | Implemented per project; Approved across projects (FR-141) | `inbox` |
+| `chain` | `GET /v0/projects/{project}/chains/{requirement}` | Implemented; the member `graph` Proposed | `chain REQ-…` |
+| `graph` | `GET /v0/projects/{project}/graph` | Proposed | a file of an external tool, through an adapter |
+| `verification` | `GET /v0/projects/{project}/runs/{run}/verification` | Implemented | `status`, `chain`, the evidence record |
+| `activity` | `GET /v0/activity` | Implemented | run records and work orders |
+| `cost` | `GET /v0/cost` | Implemented per access and model; groupings Proposed | `use`, run records |
+| `environment` | `GET /v0/projects/{project}/environment` | Implemented | `doctor` |
+| `commands` | `GET /v0/commands` | Implemented | the subcommands of `factory` |
+| `session` | `GET /v0/session` | Proposed (planned RC-005) | nothing exists |
+| `proposals` | `GET /v0/proposals` | Proposed | the server's own memory, not the records branch |
+| `utterance` | `POST /v0/utterances` | Proposed extension | section 9 |
+| `public` | `GET /v0/public` | Proposed | section 10 |
+| `digest` | `GET /v0/digest` | Future | stage B or later |
+
+What each resource holds:
+
+- **`overview`**: one row per project with its traffic light, the count of waiting items, the oldest of them, counts of runs, the newest record and the estimated cost; totals per colour; and the list of exceptions, each with the rule that fired, the records it was derived from and the command a human runs.
+- **`projects`**: per project its reference (identifier, repository, confidentiality, and for the local view the folder), its frame, the version of the factory and the hash of its shipped files.
+- **`project`** (the HUD): the frame; every requirement with its tasks and their derived status; the rows of `status`; a summary of what the factory did; and whether a graph of the code exists.
+- **`inbox`**: the items of the command line, unchanged, each with the project, the time it started to wait, and whose decision it is.
+- **`chain`**: the tree of the command line, unchanged, and the same content as nodes and links. A node of a record says who signed it and whether the core verified the signature in this derivation: `verified`, `invalid`, `not checked`, or `not a record`.
+- **`graph`**: nodes and links of the code, with the tool, its version, its options and the commit it was made from. `model_calls` is always `false`: the adapter accepts only a graph made without a model.
+- **`verification`**: for one run the two required checks, each evidence with its result, test state, attestation and the run of the platform, the approval if there is one, and the phase.
+- **`activity`**: for each run its phase, outcome, start and end, the reason of its end, its limits, the agent, the requested and reported model and the run of the platform. Progress inside a phase does not exist and is not planned.
+- **`cost`**: the rows of `use`; the same grouped per task and per merged change; always with the label `estimate, not billed`. Budget (FR-144) and human time (FR-145) have their place and are null.
+- **`environment`**: the checks of `doctor`.
+- **`commands`**: every subcommand with its usage, the key it needs, the kinds of record it writes, and how the command center offers it: as text to copy, never as a call.
+- **`session`**: the policy in force (hash, signer, what it allows, what always needs the passphrase) and whether a session of the human key is open and until when. Read only.
+- **`proposals`**: what the interface or the assistant proposed: what, why, grounded in which records, the command to run if there is one, and a state. A proposal is not a record of the factory and is not stored on the records branch.
+
+## 5. The project identifier
+
+A project is named by the field `project` of its frame (pattern `^[a-z0-9][a-z0-9-]*$`). The command center refuses to list two projects with the same identifier. The folder of a project is a field of the local view and is never an identifier and never public.
+
+## 6. Commands
+
+The contract carries no command that changes the state of a project. It carries the **list** of the commands of the core (`commands`), so that an item of the inbox, an exception or a proposal can show the exact command, as the command line does in its line "Next:".
+
+Two operations change state of the command center itself and write no record: `POST /v0/proposals/{proposal}/dismiss` and `POST /v0/utterances`. Both are Proposed.
+
+Whether the command center may ever start what the recording key may do today (`run`, `resume`, `verify`, `merge`) is not part of this draft. If it is wanted, it needs its own decision; the place for it would be an operation that calls the same function as the command line and is refused wherever the command line would refuse.
+
+**Conflict with an approved requirement.** FR-162 (stage C) requires that approvals, rejections and answers can be given in the command center, and IR-021 that every such action has an equivalent command. Hard limit 2 excludes this for the command center described here. The contract does not implement FR-162; [decisions-and-risks.md](decisions-and-risks.md), D-4, says what the human has to decide.
+
+## 7. Event stream
+
+`GET /v0/events` is a stream of Server-Sent Events. Each event is one object of `schemas/event.schema.json`, in the form of CloudEvents 1.0: `specversion`, `id`, `source`, `type`, `time`, `subject`, `data`.
+
+- **An event carries no state.** It says what changed (`type`, `subject`) and which resources to fetch again (`data.refetch`). The resources are the only truth; a client that ignores the stream and polls sees the same picture.
+- **`id` is a number that only grows.** A client that reconnects sends `Last-Event-ID`; the server sends what was missed, or `stream.reset`, after which the client loads every resource again.
+- **One stream per client**, for all projects; `source` names the project.
+- The server sends a comment line as keep-alive; `204` ends the stream.
+
+Kinds of event: `record.added`, `check.changed`, `run.phase_changed`, `task.status_changed`, `inbox.item_added`, `inbox.item_resolved`, `light.changed`, `graph.updated`, `session.changed`, `proposal.changed`, `utterance.changed`, `stream.reset` (all Proposed), `digest.ready` (Future).
+
+Where events come from in the live adapter: the server looks at the head of the local records branch and at the checks of the platform at an interval and compares. Nothing in the core emits events. The interval is the "documented update interval" of IR-024.
+
+## 8. Error model
+
+The outcomes of the command line are the classes; the transport status is added.
+
+| `outcome` | Meaning | HTTP status |
+| --- | --- | --- |
+| `done` | the resource | 200 |
+| `nothing_to_do` | the resource, and it is empty for a reason `next` names | 200 |
+| `usage` | an identifier matches nothing, or a parameter is malformed | 404 or 400 |
+| `refused` | a rule of the factory or a hard limit of this contract | 409 |
+| `environment` | the project, a tool or the configuration is not as needed | 503 |
+| `platform` | GitHub did not answer or answered in a form the core does not read | 502 |
+| `interrupted` | not used by the server | – |
+
+`error.code` is the stable code of the core where the error comes from the core. Three states are not errors and a screen has to tell them apart: **empty** (`nothing_to_do`), **stale** (`derived.stale`), **partial** (`derived.partial` not empty; the data from the sources that answered is still returned).
+
+## 9. Proposed extension: assistant, text and voice
+
+The whole section is Proposed and can be left out without touching the rest.
+
+An **utterance** is what the human said or typed to the assistant. It has one of four states:
+
+| State | Meaning | What may happen |
+| --- | --- | --- |
+| `provisional` | recognised so far, may still change | it is shown; nothing acts on it |
+| `corrected` | replaces an earlier utterance (`supersedes`) | everything grounded in the earlier one is withdrawn |
+| `abandoned` | withdrawn without replacement | nothing |
+| `committed` | final | an intent is derived; proposals may follow |
+
+- Only a committed utterance gets an **intent**, one of `read`, `summarise`, `navigate`, `propose`, `none`. The list is closed.
+- A **proposal** names the utterance it is grounded in. When an utterance is corrected or abandoned, its proposals become `superseded`.
+- Reading, summarising and navigating act at once. Anything that would change the state of a project is a proposal of the kind `show_command`: it shows the command, and the human runs it in a terminal.
+- An utterance that asks for an approval is answered with the outcome `refused` and the code `approval_by_voice` (fixture `utterance.error.json`).
+- What goes into a prompt of a model is a projection: identifiers and the fields needed, never whole records, and nothing of a project whose frame is not `open`.
+- The assistant's own use of a model is recorded apart from the use of agent runs. Its form of access is a decision the research leaves to the human.
+
+## 10. Public projection
+
+`public` is the only data that leaves the machine for a public view. Its schema forbids additional properties at every level and holds per project: name, repository, colour, the code of the rule, the commit of the records branch, five counts and the time of the last merge. It holds no folder, no reason in words, no text of a requirement or task, no identifier of a run, no cost, and no graph of the code. Only projects whose frame says `open` are in it (SR-041). The public view is a static export of this resource; there is no public server.
+
+## 11. Versioning
+
+- The name of the contract is `factory/command-center/0`. The `0` says "proposal"; the first approved version is `1`.
+- Within a version only additions are allowed: a new optional field, a new resource, a new kind of event, a new value of `error.code`. A client ignores what it does not know.
+- A removed or renamed field, a changed meaning, or a new value in a closed list a client must handle (outcome, state of an utterance) is a new version, served under a new path prefix (`/v1/`).
+- The contract has its own version, apart from `factory/cli/1` and from the record schemas. A change of the command line's `data` is a change of this contract where a resource takes it over unchanged; the test of the contract fails when the lists differ.
+- The schemas of the contract live in this folder and never under `schemas/` at the root, which holds the record schemas and their tests.
+
+## 12. Mock and live
+
+One interface, two adapters behind it.
+
+| | Mock adapter | Live adapter |
+| --- | --- | --- |
+| Serves | the files of `fixtures/` | projections derived from the core |
+| `derived.source` | `mock` | `live` |
+| Events | replays `fixtures/events.replay.json` | compares the records branch and the checks at an interval |
+| Validated against | the same schemas | the same schemas |
+
+- The frontend knows only the operations of `openapi.json` and the schemas. Which adapter answers is a setting of the server.
+- The live adapter calls the functions of the core that the command line calls, or the command line with `--json`; it derives no status of its own. Which of the two is a point of the draft decision record.
+- Every fixture is validated against its schema in the unit suite (`tests/unit/test_command_center_contract.py`), so fixtures cannot drift. When the live adapter exists, its answers are validated against the same schemas in its own tests.
+- A case selector for the mock (for example a query parameter that picks `warning` or `error`) belongs to the mock server and is not part of the contract.
+
+## 13. The local server
+
+- Listens on the loopback address only. It is for one person on one machine.
+- Reads the local clones of the projects with the rights of the human's user. It holds no key and no token of its own; what it reads from the platform it reads through the core.
+- Serves the frontend and the operations from the same origin, so that no other page can read the answers; it sends no permissive cross-origin header.
+- These points are requirements for the server once it is built; nothing of the server exists.
+
+## 14. Open
+
+1. Where the rules of the traffic light live. This draft assumes the core, so that `factory overview` and the command center show the same.
+2. Whether the signature state of a record is checked on every derivation or kept with the commit.
+3. How the command center learns which projects exist (a configuration file is assumed).
+4. One call of the core that returns all requirements of a project; today `chain` takes one.
+5. The interval of the live adapter and what "stale" means in minutes.

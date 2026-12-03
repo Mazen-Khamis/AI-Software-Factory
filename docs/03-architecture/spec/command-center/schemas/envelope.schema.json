@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/envelope.schema.json",
+  "title": "the envelope of every answer of the command-center contract",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/command-center/0",
+      "x-status": "Proposed",
+      "x-source": "this proposal; modelled on `factory/cli/1`"
+    },
+    "resource": {
+      "enum": [
+        "overview",
+        "projects",
+        "project",
+        "inbox",
+        "chain",
+        "graph",
+        "verification",
+        "activity",
+        "cost",
+        "environment",
+        "commands",
+        "session",
+        "proposals",
+        "utterance",
+        "public",
+        "digest",
+        ""
+      ],
+      "x-status": "Proposed",
+      "x-source": "this proposal; takes the place of `command` in the envelope of the command line"
+    },
+    "outcome": {
+      "enum": [
+        "done",
+        "nothing_to_do",
+        "refused",
+        "usage",
+        "environment",
+        "platform",
+        "interrupted"
+      ],
+      "x-status": "Implemented",
+      "x-source": "`outcome` of `schemas/cli/envelope.schema.json`, the same values"
+    },
+    "data": {
+      "type": "object",
+      "x-status": "Implemented",
+      "x-source": "`data` of the envelope of the command line; one schema per resource"
+    },
+    "next": {
+      "anyOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "x-status": "Implemented",
+                  "x-source": "`next` of the envelope of the command line"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "x-status": "Implemented",
+                  "x-source": "`next` of the envelope of the command line"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "`next` of the envelope of the command line"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "x-status": "Implemented",
+              "x-source": "`error` of the envelope of the command line"
+            },
+            "text": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "`error` of the envelope of the command line"
+            }
+          },
+          "required": [
+            "code",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "`error` of the envelope of the command line, with its stable code"
+    },
+    "derived": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "enum": [
+            "live",
+            "mock"
+          ],
+          "x-status": "Proposed",
+          "x-source": "this proposal"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "x-status": "Proposed",
+          "x-source": "this proposal"
+        },
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "x-status": "Proposed",
+                "x-source": "this proposal"
+              },
+              "records": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; head of the local branch `factory-records` at derivation"
+              },
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "`data.commit` of `factory chain --json`; head of the local default branch"
+              }
+            },
+            "required": [
+              "project",
+              "records",
+              "default"
+            ],
+            "additionalProperties": false
+          },
+          "x-status": "Proposed",
+          "x-source": "this proposal"
+        },
+        "stale": {
+          "type": "boolean",
+          "x-status": "Proposed",
+          "x-source": "this proposal; true when the local clone was not fetched within the interval the server names"
+        },
+        "partial": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "platform",
+              "graph",
+              "signatures",
+              "use"
+            ]
+          },
+          "uniqueItems": true,
+          "x-status": "Proposed",
+          "x-source": "this proposal; which sources did not answer"
+        }
+      },
+      "required": [
+        "source",
+        "at",
+        "commits",
+        "stale",
+        "partial"
+      ],
+      "additionalProperties": false,
+      "x-status": "Proposed",
+      "x-source": "this proposal; D-contract-needs.md N-2"
+    }
+  },
+  "required": [
+    "schema",
+    "resource",
+    "outcome",
+    "data",
+    "next",
+    "error",
+    "derived"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "done",
+              "nothing_to_do"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "error": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

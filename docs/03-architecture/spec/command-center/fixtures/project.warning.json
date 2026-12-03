@@ -1,0 +1,116 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "project",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "light": {
+      "colour": "yellow",
+      "rule": "decision_waiting",
+      "text": "the change of TASK-0002 waits for approval since 2 Dec 2026",
+      "since": "2026-12-02T14:39:58Z",
+      "records": [
+        "EV-20261202T143958Z-b3a7c4"
+      ]
+    },
+    "frame": {
+      "project": "trusscalc",
+      "owner": "owner@role-human",
+      "approvers": [
+        "owner@role-human"
+      ],
+      "confidentiality": "open",
+      "agent": "claude-code"
+    },
+    "requirements": [
+      {
+        "id": "REQ-0001",
+        "state": "sha256:06a3fbb9c4e32c9a5b4264c7ee74094c49d143cf9f4f1ba274f00f06348d5a44",
+        "statement": "The tool must compute the member forces of a planar truss.",
+        "tasks": [
+          {
+            "id": "TASK-0001",
+            "status": "verified",
+            "runs": 1,
+            "latest_run": "RUN-20261201T091502Z-3f9a0c"
+          },
+          {
+            "id": "TASK-0002",
+            "status": "implemented",
+            "runs": 1,
+            "latest_run": "RUN-20261202T140733Z-a81c27"
+          }
+        ]
+      }
+    ],
+    "runs": [
+      {
+        "task": "TASK-0001",
+        "run": "RUN-20261201T091502Z-3f9a0c",
+        "outcome": "completed",
+        "pr": "#4",
+        "state": "merged",
+        "head": "bddba52",
+        "evidence": "passed",
+        "approval": "approved",
+        "rejection": "-",
+        "blocker": "-",
+        "verify-trusted": "success",
+        "approval-gate": "success"
+      },
+      {
+        "task": "TASK-0002",
+        "run": "RUN-20261202T140733Z-a81c27",
+        "outcome": "completed",
+        "pr": "#6",
+        "state": "open",
+        "head": "e8a9f90",
+        "evidence": "passed",
+        "approval": "not approved",
+        "rejection": "-",
+        "blocker": "-",
+        "verify-trusted": "success",
+        "approval-gate": "pending"
+      }
+    ],
+    "summary": {
+      "changes_merged": 1,
+      "changes_verified": 2,
+      "approvals": 3,
+      "rejections": 0,
+      "blocker_decisions": 0,
+      "steps_by_factory": 14
+    },
+    "graph": {
+      "tool": "graphify",
+      "version": "0.9.125",
+      "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+      "generated_at": "2026-12-02T16:00:00Z",
+      "nodes": 6,
+      "links": 6
+    }
+  },
+  "next": {
+    "command": "factory approve change RUN-20261202T140733Z-a81c27"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

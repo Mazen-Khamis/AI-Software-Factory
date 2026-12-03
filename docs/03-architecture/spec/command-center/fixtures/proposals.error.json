@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "proposals",
+  "outcome": "refused",
+  "data": {},
+  "next": {
+    "action": "run the command the proposal shows in a terminal"
+  },
+  "error": {
+    "code": "no_writing_tool",
+    "text": "the assistant has no tool that approves; a proposal can only show a command"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

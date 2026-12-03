@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "1",
+  "source": "/",
+  "type": "stream.reset",
+  "time": "2026-12-03T09:30:00Z",
+  "subject": null,
+  "data": {
+    "project": null,
+    "refetch": [
+      "/v0/overview",
+      "/v0/inbox",
+      "/v0/projects"
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "inbox",
+  "outcome": "platform",
+  "data": {},
+  "next": {
+    "action": "try again; nothing was changed"
+  },
+  "error": {
+    "code": "github_no_answer",
+    "text": "GitHub did not answer"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

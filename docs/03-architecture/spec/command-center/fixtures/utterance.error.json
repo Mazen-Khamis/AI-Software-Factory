@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "utterance",
+  "outcome": "refused",
+  "data": {},
+  "next": {
+    "command": "factory approve change RUN-20261202T140733Z-a81c27"
+  },
+  "error": {
+    "code": "approval_by_voice",
+    "text": "an utterance is never an approval; approve in a terminal with the human key"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

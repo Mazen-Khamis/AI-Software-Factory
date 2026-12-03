@@ -1,0 +1,63 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "verification",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "beamcheck",
+      "repository": "example-org/beamcheck",
+      "confidentiality": "open",
+      "folder": "C:\\work\\beamcheck",
+      "source": "configuration file"
+    },
+    "run": "RUN-20261203T080410Z-0b55de",
+    "task": "TASK-0001",
+    "implementation_commit": "e8a9f901ecdd6e82c50890d677c7f135c03d3bd0",
+    "checks": [
+      {
+        "name": "verify-trusted",
+        "state": "failure"
+      },
+      {
+        "name": "approval-gate",
+        "state": "pending"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EV-20261202T143958Z-b3a7c4",
+        "result": "failed",
+        "test_state": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608",
+        "implementation_commit": "e8a9f901ecdd6e82c50890d677c7f135c03d3bd0",
+        "attestation": {
+          "verified": true,
+          "signer_workflow": "example-org/trusscalc/.github/workflows/verify-trusted.yml",
+          "repository_id": "901234567"
+        },
+        "verification_run": {
+          "id": "19876543210",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/19876543210"
+        }
+      }
+    ],
+    "approval": null,
+    "phase": "needs_decision"
+  },
+  "next": {
+    "command": "factory decide BLK-20261203T082655Z-d4410f retry --note \"…\""
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "beamcheck",
+        "records": "c426c41bfa777d7963b0e43d171f7745090dd10b",
+        "default": "61d3e15722753093ec2e55dad065429ecbeb4d44"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "projects",
+  "outcome": "done",
+  "data": {
+    "projects": [
+      {
+        "project": {
+          "id": "trusscalc",
+          "repository": "example-org/trusscalc",
+          "confidentiality": "open",
+          "folder": "C:\\work\\trusscalc",
+          "source": "configuration file"
+        },
+        "frame": {
+          "project": "trusscalc",
+          "owner": "owner@role-human",
+          "approvers": [
+            "owner@role-human"
+          ],
+          "confidentiality": "open",
+          "agent": "claude-code"
+        },
+        "factory": {
+          "version": "0.1.0",
+          "shipped_files": "sha256:332ec231b7f985ca1d999d5d0ecba80de0e284224a0dc2da8b2eca899e5b41e6"
+        }
+      },
+      {
+        "project": {
+          "id": "beamcheck",
+          "repository": "example-org/beamcheck",
+          "confidentiality": "open",
+          "folder": "C:\\work\\beamcheck",
+          "source": "configuration file"
+        },
+        "frame": {
+          "project": "beamcheck",
+          "owner": "owner@role-human",
+          "approvers": [
+            "owner@role-human"
+          ],
+          "confidentiality": "open",
+          "agent": "claude-code"
+        },
+        "factory": {
+          "version": "0.1.0",
+          "shipped_files": null
+        }
+      }
+    ]
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      },
+      {
+        "project": "beamcheck",
+        "records": "c426c41bfa777d7963b0e43d171f7745090dd10b",
+        "default": "61d3e15722753093ec2e55dad065429ecbeb4d44"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

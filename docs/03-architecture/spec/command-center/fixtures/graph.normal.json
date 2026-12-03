@@ -1,0 +1,123 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "graph",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "available": true,
+    "origin": {
+      "tool": "graphify",
+      "version": "0.9.125",
+      "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+      "generated_at": "2026-12-02T16:00:00Z",
+      "options": [
+        "--code-only"
+      ],
+      "model_calls": false
+    },
+    "nodes": [
+      {
+        "id": "truss/solver.py",
+        "label": "solver.py",
+        "kind": "module",
+        "file": "truss/solver.py",
+        "community": 0
+      },
+      {
+        "id": "truss/solver.py::solve",
+        "label": "solve()",
+        "kind": "function",
+        "file": "truss/solver.py",
+        "community": 0
+      },
+      {
+        "id": "truss/model.py",
+        "label": "model.py",
+        "kind": "module",
+        "file": "truss/model.py",
+        "community": 0
+      },
+      {
+        "id": "truss/model.py::Truss",
+        "label": "Truss",
+        "kind": "class",
+        "file": "truss/model.py",
+        "community": 0
+      },
+      {
+        "id": "truss/cli.py",
+        "label": "cli.py",
+        "kind": "module",
+        "file": "truss/cli.py",
+        "community": 1
+      },
+      {
+        "id": "truss/cli.py::main",
+        "label": "main()",
+        "kind": "function",
+        "file": "truss/cli.py",
+        "community": 1
+      }
+    ],
+    "links": [
+      {
+        "source": "truss/cli.py::main",
+        "target": "truss/solver.py::solve",
+        "relation": "calls",
+        "provenance": "EXTRACTED"
+      },
+      {
+        "source": "truss/solver.py",
+        "target": "truss/model.py",
+        "relation": "imports",
+        "provenance": "EXTRACTED"
+      },
+      {
+        "source": "truss/solver.py::solve",
+        "target": "truss/model.py::Truss",
+        "relation": "references",
+        "provenance": "INFERRED"
+      },
+      {
+        "source": "truss/cli.py",
+        "target": "truss/solver.py",
+        "relation": "imports",
+        "provenance": "EXTRACTED"
+      },
+      {
+        "source": "truss/solver.py",
+        "target": "truss/solver.py::solve",
+        "relation": "method",
+        "provenance": "EXTRACTED"
+      },
+      {
+        "source": "truss/model.py",
+        "target": "truss/model.py::Truss",
+        "relation": "method",
+        "provenance": "EXTRACTED"
+      }
+    ],
+    "truncated": false
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

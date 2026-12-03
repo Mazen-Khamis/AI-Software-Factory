@@ -1,0 +1,41 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "public",
+  "outcome": "done",
+  "data": {
+    "generated_at": "2026-12-03T09:30:00Z",
+    "contract": "factory/command-center/0",
+    "projects": [
+      {
+        "name": "trusscalc",
+        "repository": "example-org/trusscalc",
+        "colour": "yellow",
+        "rule": "decision_waiting",
+        "records_commit": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "counts": {
+          "requirements": 1,
+          "tasks": 2,
+          "tasks_verified": 1,
+          "changes_merged": 1,
+          "waiting": 1
+        },
+        "last_merge_at": "2026-12-01T10:35:02Z"
+      }
+    ]
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}
