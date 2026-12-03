@@ -1,0 +1,58 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "project",
+  "outcome": "nothing_to_do",
+  "data": {
+    "project": {
+      "id": "beamcheck",
+      "repository": "example-org/beamcheck",
+      "confidentiality": "open",
+      "folder": "C:\\work\\beamcheck",
+      "source": "configuration file"
+    },
+    "light": {
+      "colour": "green",
+      "rule": "nothing_waits",
+      "text": "nothing waits",
+      "since": null,
+      "records": []
+    },
+    "frame": {
+      "project": "beamcheck",
+      "owner": "owner@role-human",
+      "approvers": [
+        "owner@role-human"
+      ],
+      "confidentiality": "open",
+      "agent": "claude-code"
+    },
+    "requirements": [],
+    "runs": [],
+    "summary": {
+      "changes_merged": 0,
+      "changes_verified": 0,
+      "approvals": 0,
+      "rejections": 0,
+      "blocker_decisions": 0,
+      "steps_by_factory": 0
+    },
+    "graph": null
+  },
+  "next": {
+    "action": "write the first requirement and task on an owner branch"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "beamcheck",
+        "records": "c426c41bfa777d7963b0e43d171f7745090dd10b",
+        "default": "61d3e15722753093ec2e55dad065429ecbeb4d44"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

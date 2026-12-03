@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/inbox.schema.json",
+  "title": "everything that waits, across projects",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "approve_states",
+              "approve_change",
+              "blocker",
+              "merge",
+              "open_run"
+            ],
+            "x-status": "Implemented",
+            "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
+          },
+          "reason": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Approved",
+            "x-source": "FR-141 (inbox of all projects in one place, stage C)"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; field `created` of the record the item is derived from"
+          },
+          "decision_by": {
+            "enum": [
+              "human",
+              "none"
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; `none` for `open_run`, which waits for no decision"
+          }
+        },
+        "required": [
+          "kind",
+          "task",
+          "run",
+          "record",
+          "reason",
+          "command",
+          "project",
+          "since",
+          "decision_by"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`data.items` of `factory inbox --json`, one call per project"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "x-status": "Implemented",
+      "x-source": "`data.count` of `factory inbox --json`, summed"
+    }
+  },
+  "required": [
+    "items",
+    "count"
+  ],
+  "additionalProperties": false
+}

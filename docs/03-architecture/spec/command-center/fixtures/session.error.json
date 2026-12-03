@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "session",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "action": "start a session in the terminal"
+  },
+  "error": {
+    "code": "agent_unreachable",
+    "text": "the key agent cannot be reached"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

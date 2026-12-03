@@ -1,0 +1,28 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "overview",
+  "outcome": "nothing_to_do",
+  "data": {
+    "projects": [],
+    "totals": {
+      "projects": 0,
+      "waiting": 0,
+      "green": 0,
+      "yellow": 0,
+      "red": 0,
+      "grey": 0
+    },
+    "exceptions": []
+  },
+  "next": {
+    "action": "name a project in the configuration of the command center"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

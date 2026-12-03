@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "environment",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "action": "install git"
+  },
+  "error": {
+    "code": "tool_missing",
+    "text": "git cannot be run"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

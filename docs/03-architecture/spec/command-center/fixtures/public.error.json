@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "public",
+  "outcome": "refused",
+  "data": {},
+  "next": {
+    "action": "nothing; the project stays out of the public view"
+  },
+  "error": {
+    "code": "project_not_open",
+    "text": "the frame of the project says restricted; only open projects are exported"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

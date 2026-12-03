@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "overview",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "command": "factory doctor"
+  },
+  "error": {
+    "code": "project_not_set_up",
+    "text": "the folder C:\\work\\trusscalc has no branch factory-records"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

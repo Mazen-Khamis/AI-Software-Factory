@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/event.schema.json",
+  "title": "one event of the stream",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "specversion": {
+      "const": "1.0",
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9]{1,18}$",
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^/(projects/[a-z0-9][a-z0-9-]*)?$",
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    },
+    "type": {
+      "enum": [
+        "record.added",
+        "check.changed",
+        "run.phase_changed",
+        "task.status_changed",
+        "inbox.item_added",
+        "inbox.item_resolved",
+        "light.changed",
+        "graph.updated",
+        "session.changed",
+        "proposal.changed",
+        "utterance.changed",
+        "stream.reset",
+        "digest.ready"
+      ],
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Proposed",
+          "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+        },
+        "refetch": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/v0/"
+          },
+          "x-status": "Proposed",
+          "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+        }
+      },
+      "required": [
+        "project",
+        "refetch"
+      ],
+      "additionalProperties": false,
+      "x-status": "Proposed",
+      "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "subject",
+    "data"
+  ],
+  "additionalProperties": false,
+  "x-events": {
+    "record.added": {
+      "x-status": "Proposed",
+      "x-source": "a new record on `factory-records`, of any kind"
+    },
+    "check.changed": {
+      "x-status": "Proposed",
+      "x-source": "a required check of the platform changed its state"
+    },
+    "run.phase_changed": {
+      "x-status": "Proposed",
+      "x-source": "the phase of a run changed (`factory chain --json`, `runs[].phase`)"
+    },
+    "task.status_changed": {
+      "x-status": "Proposed",
+      "x-source": "the derived status of a task changed"
+    },
+    "inbox.item_added": {
+      "x-status": "Proposed",
+      "x-source": "something new waits"
+    },
+    "inbox.item_resolved": {
+      "x-status": "Proposed",
+      "x-source": "something no longer waits"
+    },
+    "light.changed": {
+      "x-status": "Proposed",
+      "x-source": "the colour or the rule of a project changed"
+    },
+    "graph.updated": {
+      "x-status": "Proposed",
+      "x-source": "the graph of the code was generated again"
+    },
+    "session.changed": {
+      "x-status": "Proposed",
+      "x-source": "a session of the human key was opened or closed (planned RC-005)"
+    },
+    "proposal.changed": {
+      "x-status": "Proposed",
+      "x-source": "a proposal was made, superseded or dismissed"
+    },
+    "utterance.changed": {
+      "x-status": "Proposed",
+      "x-source": "an utterance changed its state (proposed extension)"
+    },
+    "stream.reset": {
+      "x-status": "Proposed",
+      "x-source": "the client must load every resource again"
+    },
+    "digest.ready": {
+      "x-status": "Future",
+      "x-source": "the digest of a day was written (stage B or later)"
+    }
+  }
+}

@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/activity.schema.json",
+  "title": "what the agents are doing and did",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Proposed",
+            "x-source": "this proposal"
+          },
+          "run": {
+            "type": "string",
+            "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+            "x-status": "Implemented",
+            "x-source": "`runs[].run` in `factory chain --json`"
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "`runs[].task`"
+          },
+          "phase": {
+            "enum": [
+              "agent",
+              "verification",
+              "ready_for_review",
+              "needs_decision",
+              "ready_to_merge",
+              "merged",
+              "rejected",
+              "ended",
+              "closed"
+            ],
+            "x-status": "Implemented",
+            "x-source": "`runs[].phase`"
+          },
+          "outcome": {
+            "enum": [
+              "open",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "x-status": "Implemented",
+            "x-source": "`runs[].outcome`"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                  },
+                  {
+                    "const": "not started"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "field `started` of the run record; null while no run record exists"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "field `ended` of the run record"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "none",
+                      "start_failed",
+                      "time_limit",
+                      "turn_limit",
+                      "agent_error",
+                      "package_rejected",
+                      "cancelled"
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "field `reason` of the run record"
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "field `reason` of the run record"
+                  }
+                },
+                "required": [
+                  "code",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "field `reason` of the run record"
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "time_minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "x-status": "Implemented",
+                "x-source": "field `limits` of the work order"
+              },
+              "turns": {
+                "type": "integer",
+                "minimum": 1,
+                "x-status": "Implemented",
+                "x-source": "field `limits` of the work order"
+              }
+            },
+            "required": [
+              "time_minutes",
+              "turns"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "field `limits` of the work order"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "x-status": "Implemented",
+                    "x-source": "`provenance.agent` of the run record"
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "x-status": "Implemented",
+                    "x-source": "`provenance.agent` of the run record"
+                  }
+                },
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`provenance.agent` of the run record"
+          },
+          "model_requested": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "field `model_requested` of the work order"
+          },
+          "model_reported": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`provenance.model_reported` of the run record"
+          },
+          "platform_run": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "const": "not reported"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-status": "Implemented",
+                        "x-source": "run records"
+                      },
+                      "url": {
+                        "type": "string",
+                        "pattern": "^https://",
+                        "x-status": "Implemented",
+                        "x-source": "run records"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`provenance.platform_run` of the run record"
+          },
+          "role": {
+            "enum": [
+              "implementer"
+            ],
+            "x-status": "Future",
+            "x-source": "stage B: further agent roles; stage A has the implementing agent only"
+          },
+          "definitions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; hash of the agent definitions handed to the run (research: sources/A-F-orchestration-and-trust.md, A2)"
+          }
+        },
+        "required": [
+          "project",
+          "run",
+          "task",
+          "phase",
+          "outcome",
+          "started",
+          "ended",
+          "reason",
+          "limits",
+          "agent",
+          "model_requested",
+          "model_reported",
+          "platform_run"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "run records and work orders on `factory-records`"
+    }
+  },
+  "required": [
+    "runs"
+  ],
+  "additionalProperties": false
+}

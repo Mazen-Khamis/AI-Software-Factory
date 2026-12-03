@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/commands.schema.json",
+  "title": "the commands of the core, as what a human runs in a terminal",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4"
+          },
+          "usage": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4"
+          },
+          "summary": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4"
+          },
+          "key": {
+            "enum": [
+              "human",
+              "recording",
+              "none"
+            ],
+            "x-status": "Implemented",
+            "x-source": "`DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4"
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "approval",
+                "rejection",
+                "decision",
+                "work order",
+                "run",
+                "evidence",
+                "blocker",
+                "merge",
+                "nothing"
+              ]
+            },
+            "x-status": "Implemented",
+            "x-source": "`DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4"
+          },
+          "offered": {
+            "enum": [
+              "shown as text",
+              "not offered"
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; the command center shows a command, it never runs one that signs"
+          },
+          "status": {
+            "enum": [
+              "Implemented",
+              "Approved",
+              "Proposed",
+              "Future"
+            ],
+            "x-status": "Proposed",
+            "x-source": "this proposal; `factory overview`, `factory next` and `factory init` are Proposed (draft of RC-003)"
+          }
+        },
+        "required": [
+          "name",
+          "usage",
+          "summary",
+          "key",
+          "writes",
+          "offered",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4"
+    }
+  },
+  "required": [
+    "commands"
+  ],
+  "additionalProperties": false
+}

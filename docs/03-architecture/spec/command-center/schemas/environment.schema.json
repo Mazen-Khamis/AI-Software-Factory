@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/environment.schema.json",
+  "title": "the checks of the environment and of a project",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "x-status": "Implemented",
+          "x-source": "field `project` of the frame; that it is unique across projects is checked by the command center (this proposal)"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "read from the remote `origin` of the project (command-line.md, section 3)"
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ],
+          "x-status": "Implemented",
+          "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`); SR-040"
+        },
+        "folder": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "`data.project.folder` of every command; local only, never part of the public projection"
+        },
+        "source": {
+          "enum": [
+            "--project",
+            "FACTORY_PROJECT",
+            "working directory",
+            "configuration file"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`data.project.source` of every command"
+        }
+      },
+      "required": [
+        "id",
+        "repository",
+        "confidentiality"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.project` of every command, with the identifier of the frame in place of the folder"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`data.checks[]` of `factory doctor --json`"
+          },
+          "ok": {
+            "type": "boolean",
+            "x-status": "Implemented",
+            "x-source": "`data.checks[]` of `factory doctor --json`"
+          },
+          "detail": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`data.checks[]` of `factory doctor --json`"
+          }
+        },
+        "required": [
+          "name",
+          "ok",
+          "detail"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`data.checks` of `factory doctor --json`"
+    },
+    "failed": {
+      "type": "integer",
+      "minimum": 0,
+      "x-status": "Implemented",
+      "x-source": "`data.failed` of `factory doctor --json`"
+    },
+    "factory_version": {
+      "type": "string",
+      "x-status": "Proposed",
+      "x-source": "this proposal"
+    }
+  },
+  "required": [
+    "project",
+    "checks",
+    "failed",
+    "factory_version"
+  ],
+  "additionalProperties": false
+}

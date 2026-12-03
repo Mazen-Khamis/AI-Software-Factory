@@ -1,0 +1,233 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "chain",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "requirement": {
+      "id": "REQ-0001",
+      "state": "sha256:06a3fbb9c4e32c9a5b4264c7ee74094c49d143cf9f4f1ba274f00f06348d5a44"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "tasks": [
+      {
+        "id": "TASK-0001",
+        "state": "sha256:9c70423078253913200a3450779974e811b32c547d0ef61297546552d8a6f4bf",
+        "status": "verified",
+        "frame_state": "sha256:9dff50df08c635815f4b19da10f756605a34a79a48d4ba48712782502975a70e",
+        "tests": {
+          "state": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608",
+          "acceptance_tests": [
+            "tests/acceptance/test_member_forces.py"
+          ],
+          "test_support": [
+            "tests/acceptance/conftest.py"
+          ]
+        },
+        "approvals": [
+          {
+            "id": "APR-20261201T090012Z-9c1d2e",
+            "states": {
+              "frame": "sha256:9dff50df08c635815f4b19da10f756605a34a79a48d4ba48712782502975a70e",
+              "requirement": "sha256:06a3fbb9c4e32c9a5b4264c7ee74094c49d143cf9f4f1ba274f00f06348d5a44",
+              "task": "sha256:9c70423078253913200a3450779974e811b32c547d0ef61297546552d8a6f4bf",
+              "tests": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608"
+            },
+            "current": true
+          }
+        ],
+        "runs": [
+          {
+            "run": "RUN-20261201T091502Z-3f9a0c",
+            "task": "TASK-0001",
+            "work_order": "WO-20261201T091455Z-11c0aa",
+            "base_commit": "ee16fbe2f1f41c701f550e6a07780237c1dd6be0",
+            "approval_of_states": "APR-20261201T090012Z-9c1d2e",
+            "outcome": "completed",
+            "phase": "merged",
+            "implementation_commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+            "evidence": [
+              {
+                "id": "EV-20261201T094120Z-6e2f18",
+                "result": "passed",
+                "test_state": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608",
+                "implementation_commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf"
+              }
+            ],
+            "approvals": [
+              {
+                "id": "APR-20261201T103344Z-c07e55",
+                "commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+                "evidence": "EV-20261201T094120Z-6e2f18"
+              }
+            ],
+            "rejections": [],
+            "blockers": [],
+            "merge_commit": "554b3e0e4c818151d99f64e44acad50bdf80a945"
+          }
+        ]
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "REQ-0001",
+          "kind": "requirement",
+          "label": "REQ-0001",
+          "record": null,
+          "at": null,
+          "signed_by": null,
+          "signature": "not a record",
+          "state": "sha256:06a3fbb9c4e32c9a5b4264c7ee74094c49d143cf9f4f1ba274f00f06348d5a44"
+        },
+        {
+          "id": "TASK-0001",
+          "kind": "task",
+          "label": "TASK-0001 verified",
+          "record": null,
+          "at": null,
+          "signed_by": null,
+          "signature": "not a record",
+          "state": "sha256:9c70423078253913200a3450779974e811b32c547d0ef61297546552d8a6f4bf"
+        },
+        {
+          "id": "tests:TASK-0001",
+          "kind": "tests",
+          "label": "2 files",
+          "record": null,
+          "at": null,
+          "signed_by": null,
+          "signature": "not a record",
+          "state": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608"
+        },
+        {
+          "id": "APR-20261201T090012Z-9c1d2e",
+          "kind": "approval_of_states",
+          "label": "approval of the states",
+          "record": "APR-20261201T090012Z-9c1d2e",
+          "at": "2026-12-01T09:00:12Z",
+          "signed_by": "owner@role-human",
+          "signature": "verified",
+          "state": null
+        },
+        {
+          "id": "WO-20261201T091455Z-11c0aa",
+          "kind": "work_order",
+          "label": "work order",
+          "record": "WO-20261201T091455Z-11c0aa",
+          "at": "2026-12-01T09:14:55Z",
+          "signed_by": "factory@role-factory",
+          "signature": "verified",
+          "state": null
+        },
+        {
+          "id": "RUN-20261201T091502Z-3f9a0c",
+          "kind": "run",
+          "label": "run completed",
+          "record": "RUN-20261201T091502Z-3f9a0c",
+          "at": "2026-12-01T09:38:40Z",
+          "signed_by": "factory@role-factory",
+          "signature": "verified",
+          "state": null
+        },
+        {
+          "id": "EV-20261201T094120Z-6e2f18",
+          "kind": "evidence",
+          "label": "evidence passed",
+          "record": "EV-20261201T094120Z-6e2f18",
+          "at": "2026-12-01T09:41:20Z",
+          "signed_by": "factory@role-factory",
+          "signature": "invalid",
+          "state": null
+        },
+        {
+          "id": "APR-20261201T103344Z-c07e55",
+          "kind": "approval_of_change",
+          "label": "approval of the change",
+          "record": "APR-20261201T103344Z-c07e55",
+          "at": "2026-12-01T10:33:44Z",
+          "signed_by": "owner@role-human",
+          "signature": "not checked",
+          "state": null
+        },
+        {
+          "id": "554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "kind": "merge_commit",
+          "label": "merged 554b3e0",
+          "record": null,
+          "at": "2026-12-01T10:35:02Z",
+          "signed_by": null,
+          "signature": "not a record",
+          "state": null
+        }
+      ],
+      "links": [
+        {
+          "source": "REQ-0001",
+          "target": "TASK-0001",
+          "relation": "has_task"
+        },
+        {
+          "source": "TASK-0001",
+          "target": "tests:TASK-0001",
+          "relation": "tested_by"
+        },
+        {
+          "source": "APR-20261201T090012Z-9c1d2e",
+          "target": "TASK-0001",
+          "relation": "approves"
+        },
+        {
+          "source": "APR-20261201T090012Z-9c1d2e",
+          "target": "WO-20261201T091455Z-11c0aa",
+          "relation": "starts"
+        },
+        {
+          "source": "WO-20261201T091455Z-11c0aa",
+          "target": "RUN-20261201T091502Z-3f9a0c",
+          "relation": "produces"
+        },
+        {
+          "source": "RUN-20261201T091502Z-3f9a0c",
+          "target": "EV-20261201T094120Z-6e2f18",
+          "relation": "verified_by"
+        },
+        {
+          "source": "APR-20261201T103344Z-c07e55",
+          "target": "EV-20261201T094120Z-6e2f18",
+          "relation": "approves"
+        },
+        {
+          "source": "APR-20261201T103344Z-c07e55",
+          "target": "554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "relation": "merged_as"
+        }
+      ]
+    }
+  },
+  "next": {
+    "action": "do not approve or merge; check the records branch with factory doctor"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": [
+      "signatures"
+    ]
+  }
+}

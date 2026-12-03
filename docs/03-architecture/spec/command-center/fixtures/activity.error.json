@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "activity",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "command": "factory doctor"
+  },
+  "error": {
+    "code": "records_unreadable",
+    "text": "runs/RUN-20261201T091502Z-3f9a0c.yaml does not conform to factory/run/1: outcome is missing"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

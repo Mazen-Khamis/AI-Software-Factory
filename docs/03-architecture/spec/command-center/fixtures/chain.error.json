@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "chain",
+  "outcome": "usage",
+  "data": {},
+  "next": {
+    "command": "factory chain --help"
+  },
+  "error": {
+    "code": "identifier_no_match",
+    "text": "REQ-0009 matches no requirement of the project"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "projects",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "action": "correct the file the message names"
+  },
+  "error": {
+    "code": "configuration_unreadable",
+    "text": "the configuration of the command center cannot be read"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

@@ -1,0 +1,637 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/chain.schema.json",
+  "title": "the chain of a requirement: the tree of the command line, and the same as nodes and links",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "x-status": "Implemented",
+          "x-source": "field `project` of the frame; that it is unique across projects is checked by the command center (this proposal)"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "read from the remote `origin` of the project (command-line.md, section 3)"
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ],
+          "x-status": "Implemented",
+          "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`); SR-040"
+        },
+        "folder": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "`data.project.folder` of every command; local only, never part of the public projection"
+        },
+        "source": {
+          "enum": [
+            "--project",
+            "FACTORY_PROJECT",
+            "working directory",
+            "configuration file"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`data.project.source` of every command"
+        }
+      },
+      "required": [
+        "id",
+        "repository",
+        "confidentiality"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.project` of every command"
+    },
+    "requirement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^REQ-\\d{4}$",
+          "x-status": "Implemented",
+          "x-source": "`data.requirement` of `factory chain --json`"
+        },
+        "state": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "x-status": "Implemented",
+          "x-source": "`data.requirement` of `factory chain --json`"
+        }
+      },
+      "required": [
+        "id",
+        "state"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.requirement` of `factory chain --json`; FR-120"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "x-status": "Implemented",
+      "x-source": "`data.commit` of `factory chain --json`"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          },
+          "state": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          },
+          "status": {
+            "enum": [
+              "not approved",
+              "approved",
+              "implemented",
+              "verified",
+              "stale"
+            ],
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          },
+          "frame_state": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          },
+          "tests": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "x-status": "Implemented",
+                "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+              },
+              "acceptance_tests": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "x-status": "Implemented",
+                "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+              },
+              "test_support": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "x-status": "Implemented",
+                "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+              }
+            },
+            "required": [
+              "state",
+              "acceptance_tests",
+              "test_support"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "states": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "current": {
+                  "type": "boolean",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                }
+              },
+              "required": [
+                "id",
+                "states",
+                "current"
+              ],
+              "additionalProperties": false
+            },
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "type": "string",
+                  "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "task": {
+                  "type": "string",
+                  "pattern": "^TASK-\\d{4}$",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "work_order": {
+                  "type": "string",
+                  "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "base_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "approval_of_states": {
+                  "type": "string",
+                  "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "outcome": {
+                  "enum": [
+                    "open",
+                    "completed",
+                    "failed",
+                    "interrupted"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "phase": {
+                  "enum": [
+                    "agent",
+                    "verification",
+                    "ready_for_review",
+                    "needs_decision",
+                    "ready_to_merge",
+                    "merged",
+                    "rejected",
+                    "ended",
+                    "closed"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "implementation_commit": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "result": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "test_state": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "implementation_commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "result",
+                      "test_state",
+                      "implementation_commit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "approvals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "evidence": {
+                        "type": "string",
+                        "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "commit",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "rejections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^REJ-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "commit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "blockers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "code": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "retry",
+                              "abandon"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "decision"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                },
+                "merge_commit": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+                }
+              },
+              "required": [
+                "run",
+                "task",
+                "work_order",
+                "base_commit",
+                "approval_of_states",
+                "outcome",
+                "phase",
+                "implementation_commit",
+                "evidence",
+                "approvals",
+                "rejections",
+                "blockers",
+                "merge_commit"
+              ],
+              "additionalProperties": false
+            },
+            "x-status": "Implemented",
+            "x-source": "`data.tasks[]` of `factory chain --json` (`schemas/cli/chain.schema.json`)"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "status",
+          "frame_state",
+          "tests",
+          "approvals",
+          "runs"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`data.tasks` of `factory chain --json`, unchanged"
+    },
+    "graph": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "kind": {
+                "enum": [
+                  "requirement",
+                  "task",
+                  "tests",
+                  "approval_of_states",
+                  "work_order",
+                  "run",
+                  "evidence",
+                  "approval_of_change",
+                  "rejection",
+                  "blocker",
+                  "decision",
+                  "merge_commit"
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "label": {
+                "type": "string",
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "record": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "signed_by": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[^@\\s]+@role-(human|factory)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "signature": {
+                "enum": [
+                  "verified",
+                  "invalid",
+                  "not checked",
+                  "not a record"
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "record",
+              "at",
+              "signed_by",
+              "signature",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "x-status": "Proposed",
+          "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "target": {
+                "type": "string",
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              },
+              "relation": {
+                "enum": [
+                  "has_task",
+                  "tested_by",
+                  "approves",
+                  "starts",
+                  "produces",
+                  "verified_by",
+                  "rejects",
+                  "blocks",
+                  "decides",
+                  "merged_as"
+                ],
+                "x-status": "Proposed",
+                "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+              }
+            },
+            "required": [
+              "source",
+              "target",
+              "relation"
+            ],
+            "additionalProperties": false
+          },
+          "x-status": "Proposed",
+          "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
+        }
+      },
+      "required": [
+        "nodes",
+        "links"
+      ],
+      "additionalProperties": false,
+      "x-status": "Proposed",
+      "x-source": "this proposal; FR-160 (traceability and evidence, stage C)"
+    }
+  },
+  "required": [
+    "project",
+    "requirement",
+    "commit",
+    "tasks",
+    "graph"
+  ],
+  "additionalProperties": false
+}
