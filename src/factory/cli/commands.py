@@ -109,7 +109,9 @@ def _time(moment: datetime) -> str:
 
 def records_of(repo_dir, remember_checks: bool = False):
     """The records branch of a project. A reading command keeps the checks that passed in the local cache."""
-    return factory.records_branch.RecordsBranch(repo_dir, remember_checks=remember_checks)
+    if not remember_checks:
+        return factory.records_branch.RecordsBranch(repo_dir)
+    return factory.records_branch.RecordsBranch(repo_dir, remember_checks=True)
 
 
 def github_of(name: str, executable: str | None = None):
