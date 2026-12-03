@@ -43,4 +43,4 @@ The contract (Draft 1) excludes every operation that creates approval evidence. 
 
 | Approved by, date |
 | --- |
-| |
+| Mazen Khamis, 3 Dec 2026 |
