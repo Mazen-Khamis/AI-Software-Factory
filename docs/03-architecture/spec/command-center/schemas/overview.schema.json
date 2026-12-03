@@ -88,6 +88,7 @@
                   "check_failed",
                   "limit_hit",
                   "signature_invalid",
+                  "states_unreadable",
                   "state_stale",
                   "platform_unreachable",
                   "environment_failed",
@@ -124,13 +125,7 @@
                 "x-source": "this proposal; the records the rule was derived from (FR-161)"
               }
             },
-            "required": [
-              "colour",
-              "rule",
-              "text",
-              "since",
-              "records"
-            ],
+            "required": [],
             "additionalProperties": false,
             "x-status": "Proposed",
             "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built; ux-blueprint.md, section 8"
@@ -232,12 +227,9 @@
         },
         "required": [
           "project",
-          "light",
           "waiting",
-          "oldest_waiting_since",
           "runs",
-          "last_activity",
-          "estimated_cost_usd"
+          "last_activity"
         ],
         "additionalProperties": false
       },
@@ -284,14 +276,7 @@
           "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built; FR-160 (portfolio, stage C), FR-163, QR-021"
         }
       },
-      "required": [
-        "projects",
-        "waiting",
-        "green",
-        "yellow",
-        "red",
-        "grey"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Proposed",
       "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built; FR-160 (portfolio, stage C), FR-163, QR-021"
@@ -316,6 +301,7 @@
               "check_failed",
               "limit_hit",
               "signature_invalid",
+              "states_unreadable",
               "state_stale",
               "platform_unreachable",
               "environment_failed",
@@ -372,25 +358,13 @@
             "x-source": "this proposal; the command a human runs, as in the inbox"
           }
         },
-        "required": [
-          "project",
-          "rule",
-          "colour",
-          "text",
-          "since",
-          "records",
-          "command"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Proposed",
       "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built; FR-160 (portfolio, stage C), FR-163, QR-021"
     }
   },
-  "required": [
-    "projects",
-    "totals",
-    "exceptions"
-  ],
+  "required": [],
   "additionalProperties": false
 }

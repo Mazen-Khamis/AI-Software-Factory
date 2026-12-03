@@ -44,7 +44,9 @@ const TONES = {
 
 export function status(word, label = word) {
   if (word === undefined) return el("span", { class: "status unknown" }, "not available");
-  const tone = Object.keys(TONES).find((name) => TONES[name].includes(word)) ?? "unknown";
+  if (word === "-") return shown(null);                                 // the table of runs writes "none" as a dash
+  const last = String(word).replace(/\)$/, "").split(/[ (]/).pop();      // "EV-… passed", "BLK-… turn_limit (open)"
+  const tone = Object.keys(TONES).find((name) => TONES[name].includes(word) || TONES[name].includes(last)) ?? "unknown";
   return el("span", { class: `status ${tone}` }, label);
 }
 
@@ -78,8 +80,4 @@ export function table(headers, rows) {
 
 export function facts(pairs) {
   return el("dl", { class: "facts" }, pairs.map(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
-}
-
-export function projectKey(project) {
-  return project.id ?? "local";                 // a live server addresses its one project as "local"
 }

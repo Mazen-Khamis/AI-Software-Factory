@@ -141,10 +141,7 @@
                 "x-source": "this proposal; hash of the shipped files of the project, `factory shipped` compares them today without returning a hash"
               }
             },
-            "required": [
-              "version",
-              "shipped_files"
-            ],
+            "required": [],
             "additionalProperties": false,
             "x-status": "Proposed",
             "x-source": "this proposal"
@@ -152,8 +149,7 @@
         },
         "required": [
           "project",
-          "frame",
-          "factory"
+          "frame"
         ],
         "additionalProperties": false
       },
@@ -161,8 +157,6 @@
       "x-source": "this proposal; FR-163 (stage C)"
     }
   },
-  "required": [
-    "projects"
-  ],
+  "required": [],
   "additionalProperties": false
 }

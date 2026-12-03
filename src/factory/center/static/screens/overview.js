@@ -1,9 +1,9 @@
 // Overview: what needs the human first, then every project with its traffic light.
 
-import { command, el, light, next, panel, projectKey, shown, table } from "/shared.js";
+import { command, el, light, next, panel, shown, table } from "/shared.js";
 
 function exceptions(list) {
-  if (!list) return el("p", { class: "not-available" }, "not available: the core does not deliver the exceptions yet");
+  if (!list) return el("p", { class: "not-available" }, "not available: the list across projects is not delivered yet; the status of each project is below");
   if (!list.length) return el("p", { class: "dim" }, "No exception is reported.");
   return table(["Status", "Project", "Why", "Since", "Records", "Command to run in a terminal"], list.map((item) => [
     light(item),
@@ -18,7 +18,7 @@ function exceptions(list) {
 function projectRow(entry) {
   const runs = entry.runs;
   return [
-    el("a", { href: `#/projects/${projectKey(entry.project)}`, class: "mono" }, entry.project.id ?? entry.project.folder),
+    el("a", { href: `#/projects/${entry.project.id}`, class: "mono" }, entry.project.id),
     light(entry.light),
     entry.light?.text ?? shown(undefined),
     shown(entry.waiting),

@@ -1,4 +1,4 @@
-"""`factory serve`: the command center on 127.0.0.1, read-only.
+"""The server of `factory serve`: the command center on 127.0.0.1, read-only (IR-025, proposed).
 
 GET only. Four resources of the contract under /v0/, and the static frontend.
 Any other method is answered by the standard library with 501, because no
@@ -7,19 +7,16 @@ handler for it exists.
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Callable
 from urllib.parse import parse_qs, urlsplit
 
 from factory.center import resources
-from factory.center.adapters import FIXTURES, LiveAdapter, MockAdapter
-from factory.cli import config
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
-DEFAULT_PORT = 8787
 STATIC = Path(__file__).resolve().parent / "static"
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".js": "text/javascript; charset=utf-8"}
@@ -76,31 +73,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def make_server(adapter, port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
+def make_server(adapter, port: int) -> ThreadingHTTPServer:
     """The server, bound to 127.0.0.1 and not yet serving."""
     server = ThreadingHTTPServer((HOST, port), Handler)
     server.adapter, server.static = adapter, static_files()
     return server
 
 
-def main(argv: list[str]) -> int:
-    """Run `factory serve` until it is interrupted. Returns the exit code."""
-    parser = argparse.ArgumentParser(prog="factory serve", description="The command center on http://127.0.0.1, read-only. "
-                                     "It never signs, never writes a record and never calls GitHub.")
-    parser.add_argument("--mock", action="store_true", help="serve the fixtures of the contract instead of a project")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"the port on 127.0.0.1 (default: {DEFAULT_PORT})")
-    parser.add_argument("--project", metavar="FOLDER", help="the local clone of the project (default: as for every subcommand)")
-    args = parser.parse_args(argv)
-    if args.mock and not FIXTURES.is_dir():
-        parser.exit(3, f"environment: the fixtures of the contract are not at {FIXTURES}\n")
-    adapter = MockAdapter() if args.mock else LiveAdapter(config.load(args).project)
-    server = make_server(adapter, args.port)
-    what = "the fixtures of the contract" if args.mock else f"the project {adapter.project}"
-    print(f"command center: http://{HOST}:{server.server_address[1]}/  ({what}; read-only; Ctrl+C ends it)", flush=True)
+def serve(adapter, port: int, announce: Callable[[str], None]) -> str:
+    """Serve until interrupted with Ctrl+C. Returns the address that was served."""
+    server = make_server(adapter, port)
+    address = f"http://{HOST}:{server.server_address[1]}/"
+    announce(f"command center: {address}  (read-only; Ctrl+C ends it)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
-    return 0
+    return address

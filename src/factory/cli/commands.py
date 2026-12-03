@@ -673,6 +673,21 @@ def overview(session: Session, args) -> Result:
     return Result("done", data, _first_step(data["waiting"]))
 
 
+def serve(session: Session, args) -> Result:
+    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes nothing."""
+    from factory.center import adapters, server
+    if args.mock and not adapters.FIXTURES.is_dir():
+        raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
+                          action("run factory from a checkout of its repository"))
+    adapter = adapters.MockAdapter() if args.mock else adapters.LiveAdapter(session.project)
+    try:
+        address = server.serve(adapter, args.port, session.out.note)
+    except OSError as exc:
+        raise Environment("port_not_usable", f"the port {args.port} on 127.0.0.1 cannot be used: {exc}",
+                          action("name another port with --port")) from None
+    return Result("done", {"address": address, "mock": args.mock})
+
+
 def _state(text: str) -> str:
     return text[:19] + "…" if text.startswith("sha256:") else text
 

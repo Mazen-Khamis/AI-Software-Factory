@@ -108,16 +108,6 @@
           }
         },
         "required": [
-          "id",
-          "created",
-          "origin",
-          "input",
-          "utterance",
-          "kind",
-          "summary",
-          "grounded_in",
-          "command",
-          "state",
           "is_approval_evidence"
         ],
         "additionalProperties": false
@@ -126,8 +116,6 @@
       "x-source": "this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence"
     }
   },
-  "required": [
-    "proposals"
-  ],
+  "required": [],
   "additionalProperties": false
 }

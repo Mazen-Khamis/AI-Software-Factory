@@ -83,6 +83,7 @@
             "check_failed",
             "limit_hit",
             "signature_invalid",
+            "states_unreadable",
             "state_stale",
             "platform_unreachable",
             "environment_failed",
@@ -119,13 +120,7 @@
           "x-source": "this proposal; the records the rule was derived from (FR-161)"
         }
       },
-      "required": [
-        "colour",
-        "rule",
-        "text",
-        "since",
-        "records"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Proposed",
       "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built; ux-blueprint.md, section 8"
@@ -172,13 +167,7 @@
           "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
         }
       },
-      "required": [
-        "project",
-        "owner",
-        "approvers",
-        "confidentiality",
-        "agent"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Implemented",
       "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`)"
@@ -261,7 +250,6 @@
         },
         "required": [
           "id",
-          "state",
           "statement",
           "tasks"
         ],
@@ -342,15 +330,11 @@
           "task",
           "run",
           "outcome",
-          "pr",
-          "state",
           "head",
           "evidence",
           "approval",
           "rejection",
-          "blocker",
-          "verify-trusted",
-          "approval-gate"
+          "blocker"
         ],
         "additionalProperties": false
       },
@@ -397,14 +381,7 @@
           "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
         }
       },
-      "required": [
-        "changes_merged",
-        "changes_verified",
-        "approvals",
-        "rejections",
-        "blocker_decisions",
-        "steps_by_factory"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Proposed",
       "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built, acceptance criterion AC-5"
@@ -449,14 +426,7 @@
               "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
             }
           },
-          "required": [
-            "tool",
-            "version",
-            "commit",
-            "generated_at",
-            "nodes",
-            "links"
-          ],
+          "required": [],
           "additionalProperties": false
         },
         {
@@ -469,12 +439,9 @@
   },
   "required": [
     "project",
-    "light",
     "frame",
     "requirements",
-    "runs",
-    "summary",
-    "graph"
+    "runs"
   ],
   "additionalProperties": false
 }

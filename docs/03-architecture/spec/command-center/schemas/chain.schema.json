@@ -559,16 +559,7 @@
                 "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
               }
             },
-            "required": [
-              "id",
-              "kind",
-              "label",
-              "record",
-              "at",
-              "signed_by",
-              "signature",
-              "state"
-            ],
+            "required": [],
             "additionalProperties": false
           },
           "x-status": "Proposed",
@@ -606,21 +597,14 @@
                 "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
               }
             },
-            "required": [
-              "source",
-              "target",
-              "relation"
-            ],
+            "required": [],
             "additionalProperties": false
           },
           "x-status": "Proposed",
           "x-source": "this proposal; the same content as `tasks`, as nodes and links; the signature state of a record is checked by the core when it reads the records branch but is not returned as data"
         }
       },
-      "required": [
-        "nodes",
-        "links"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Proposed",
       "x-source": "this proposal; FR-160 (traceability and evidence, stage C)"
@@ -630,8 +614,7 @@
     "project",
     "requirement",
     "commit",
-    "tasks",
-    "graph"
+    "tasks"
   ],
   "additionalProperties": false
 }

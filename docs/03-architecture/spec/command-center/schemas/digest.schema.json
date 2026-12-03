@@ -65,6 +65,7 @@
               "check_failed",
               "limit_hit",
               "signature_invalid",
+              "states_unreadable",
               "state_stale",
               "platform_unreachable",
               "environment_failed",
@@ -121,15 +122,7 @@
             "x-source": "this proposal; the command a human runs, as in the inbox"
           }
         },
-        "required": [
-          "project",
-          "rule",
-          "colour",
-          "text",
-          "since",
-          "records",
-          "command"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Future",

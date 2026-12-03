@@ -167,6 +167,10 @@ def build_parser() -> Parser:
                                        "what waits, and a traffic light with its reason. Reads the local clone only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
+    made = add("serve", commands.serve, "The command center on http://127.0.0.1, read-only, until Ctrl+C. It never signs, "
+                                        "never writes a record and never calls GitHub.")
+    made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
+    made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
     return parser
 
 
@@ -231,9 +235,6 @@ def _after_a_failed_signature(session, label: str) -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     """Run one subcommand. Returns the exit code of section 5."""
     arguments = list(sys.argv[1:] if argv is None else argv)
-    if arguments[:1] == ["serve"]:                         # a proposal (RC-003 Draft 5), not a subcommand of command-line.md
-        from factory.center.server import main as serve
-        return serve(arguments[1:])
     out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
     label, session = "", None
     try:

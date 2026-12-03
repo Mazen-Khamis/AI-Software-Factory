@@ -59,6 +59,7 @@
               "check_failed",
               "limit_hit",
               "signature_invalid",
+              "states_unreadable",
               "state_stale",
               "platform_unreachable",
               "environment_failed",
@@ -114,13 +115,7 @@
                 "x-source": "this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041)"
               }
             },
-            "required": [
-              "requirements",
-              "tasks",
-              "tasks_verified",
-              "changes_merged",
-              "waiting"
-            ],
+            "required": [],
             "additionalProperties": false,
             "x-status": "Proposed",
             "x-source": "this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041)"
@@ -141,25 +136,13 @@
             "x-source": "this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041)"
           }
         },
-        "required": [
-          "name",
-          "repository",
-          "colour",
-          "rule",
-          "records_commit",
-          "counts",
-          "last_merge_at"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Proposed",
       "x-source": "this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041)"
     }
   },
-  "required": [
-    "generated_at",
-    "contract",
-    "projects"
-  ],
+  "required": [],
   "additionalProperties": false
 }

@@ -1,8 +1,10 @@
 """The answers of the reading commands as resources of the contract `factory/command-center/0`.
 
-Every function takes the field `data` of `factory <command> --json` and
-returns the `data` of one resource. Fields are taken over unchanged; a field
-of the contract that no command delivers is left out, never guessed.
+Every function takes the field `data` of `factory overview --json` (and, for
+the chain, of `factory chain --json`) and returns the `data` of one resource.
+Values are taken over or renamed, never judged: the traffic light, the
+statuses and the counts are those of the core. A field of the contract that
+no command delivers is left out.
 """
 
 from __future__ import annotations
@@ -12,34 +14,56 @@ from typing import Any
 
 SCHEMA = "factory/command-center/0"
 ANSWERED = ("done", "nothing_to_do")           # the two outcomes that carry data
+COLOUR_OF = {"blocked": "red", "attention": "yellow", "ok": "green", "unknown": "grey"}   # the contract names colours
 
 
-def project_of(cli_data: dict[str, Any]) -> dict[str, str]:
-    """The project as every command names it: its folder and where the folder came from."""
-    return {"folder": cli_data["project"]["folder"], "source": cli_data["project"]["source"]}
+def project_of(overview_data: dict[str, Any]) -> dict[str, Any]:
+    """The project: its identifier and level from the frame, its repository, and the folder the command read."""
+    frame = overview_data["frame"]
+    return {"id": frame["project"], "repository": overview_data["repository"], "confidentiality": frame["confidentiality"],
+            **overview_data["project"]}
 
 
-def inbox(cli_data: dict[str, Any]) -> dict[str, Any]:
-    """The resource `inbox` from `factory inbox --json`."""
-    return {"items": cli_data["items"], "count": cli_data["count"]}
+def light_of(overview_data: dict[str, Any]) -> dict[str, Any]:
+    """The traffic light as the core computed it, with the colour the contract names for its status."""
+    light = overview_data["light"]
+    return {"colour": COLOUR_OF[light["status"]], "rule": light["rule"], "text": light["text"], "records": light["records"]}
 
 
-def overview(cli_data: dict[str, Any]) -> dict[str, Any]:
-    """The resource `overview` for the one project of this server, from `factory inbox --json`."""
-    waiting = cli_data["count"]
-    return {"projects": [{"project": project_of(cli_data), "waiting": waiting}],
-            "totals": {"projects": 1, "waiting": waiting}}
+def run_row(run: dict[str, Any]) -> dict[str, str]:
+    """One run in the words of the table of runs, without the columns that only GitHub knows."""
+    return {"task": run["task"], "run": run["run"], "outcome": run["outcome"],
+            "head": run["implementation_commit"] or "-",
+            "evidence": ", ".join(f"{e['id']} {e['result']}" for e in run["evidence"]) or "-",
+            "approval": ", ".join(a["id"] for a in run["approvals"]) or "-",
+            "rejection": ", ".join(r["id"] for r in run["rejections"]) or "-",
+            "blocker": ", ".join(f"{b['id']} {b['code']} ({b['decision'] or 'open'})" for b in run["blockers"]) or "-"}
 
 
-def project(cli_data: dict[str, Any]) -> dict[str, Any]:
-    """The resource `project`, as far as a command delivers it today: the project itself."""
-    return {"project": project_of(cli_data)}
+def overview(overview_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `overview` for the one project of this server."""
+    waiting = len(overview_data["waiting"])
+    entry = {"project": project_of(overview_data), "light": light_of(overview_data), "waiting": waiting,
+             "runs": overview_data["run_counts"], "last_activity": overview_data["last_activity"]}
+    return {"projects": [entry], "totals": {"projects": 1, "waiting": waiting}}
 
 
-def chain(cli_data: dict[str, Any]) -> dict[str, Any]:
-    """The resource `chain` from `factory chain REQ-… --json`."""
-    return {"project": project_of(cli_data), "requirement": cli_data["requirement"], "commit": cli_data["commit"],
-            "tasks": cli_data["tasks"]}
+def project(overview_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `project`."""
+    return {"project": project_of(overview_data), "light": light_of(overview_data), "frame": overview_data["frame"],
+            "requirements": overview_data["requirements"], "runs": [run_row(run) for run in overview_data["runs"]]}
+
+
+def inbox(overview_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `inbox`: what waits, each item with the project it belongs to."""
+    name = overview_data["frame"]["project"]
+    return {"items": [{**item, "project": name} for item in overview_data["waiting"]], "count": len(overview_data["waiting"])}
+
+
+def chain(overview_data: dict[str, Any], chain_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `chain` from `factory chain REQ-… --json`, with the project of the overview."""
+    return {"project": project_of(overview_data), "requirement": chain_data["requirement"], "commit": chain_data["commit"],
+            "tasks": chain_data["tasks"]}
 
 
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "chain": chain}
@@ -49,12 +73,14 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def envelope(resource: str, answer: dict[str, Any], at: str) -> dict[str, Any]:
+def envelope(resource: str, answer: dict[str, Any], data: dict[str, Any] | None = None, project: str | None = None,
+             commit: str | None = None) -> dict[str, Any]:
     """The envelope of the contract around the answer of a command; outcome, next and error are the command's."""
-    answered = answer["outcome"] in ANSWERED
-    return {"schema": SCHEMA, "resource": resource, "outcome": answer["outcome"],
-            "data": PROJECTIONS[resource](answer["data"]) if answered else {},
-            "next": answer["next"], "error": answer["error"], "derived": {"source": "live", "at": at}}
+    derived = {"source": "live", "at": now()}
+    if project:
+        derived["commits"] = [{"project": project, "default": commit}]
+    return {"schema": SCHEMA, "resource": resource, "outcome": answer["outcome"], "data": data or {},
+            "next": answer["next"], "error": answer["error"], "derived": derived}
 
 
 def failure(resource: str, outcome: str, code: str, text: str, next_step: dict[str, str], source: str) -> dict[str, Any]:

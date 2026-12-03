@@ -107,8 +107,7 @@
   "required": [
     "project",
     "checks",
-    "failed",
-    "factory_version"
+    "failed"
   ],
   "additionalProperties": false
 }

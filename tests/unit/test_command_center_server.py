@@ -1,13 +1,13 @@
-"""Tests of command center v0, `factory serve` (proposal: RC-003 Draft 5; contract factory/command-center/0).
+"""Tests of command center v0, `factory serve` (IR-025 and FR-164, proposed with RC-003 Draft 5).
 
-No approved requirement names the command center in stage A.1 yet, so these
-are support tests. Nothing here starts a model, calls GitHub or uses a key:
-the live adapter is given a function in place of the command line.
+Nothing here starts a model, calls GitHub or uses a key. The projections are
+checked against the fixtures of the contract; the live adapter is checked
+against a project made by the test helpers, through the real command line.
 """
 
-import copy
 import http.client
 import json
+import socket
 import threading
 from pathlib import Path
 
@@ -15,40 +15,35 @@ import jsonschema
 import pytest
 
 from factory.center import resources
-from factory.center.adapters import LOCAL, LiveAdapter, MockAdapter
+from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import HOST, ROUTES, STATIC, make_server
 from factory.cli import app
 from helpers.cli_project import CliProject
-
-pytestmark = pytest.mark.support
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
          "chain": "/v0/projects/trusscalc/chains/REQ-0001"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
-INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what `factory inbox --json` gives per item
-NO_PROJECT = {"folder": "C:\\work\\trusscalc", "source": "configuration file"}
+INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what the core gives per waiting item
+STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
 
 
 def fixture(name: str) -> dict:
     return json.loads((CONTRACT / "fixtures" / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def schema(name: str, with_required: bool = True) -> dict:
-    """A schema of the contract; without `required` it checks only the fields that are there."""
-    loaded = json.loads((CONTRACT / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8"))
-
-    def strip(node):
-        if isinstance(node, dict):
-            return {key: strip(value) for key, value in node.items() if not (key == "required" and isinstance(value, list))}
-        return [strip(item) for item in node] if isinstance(node, list) else node
-
-    return loaded if with_required else strip(loaded)
+def schema(name: str) -> dict:
+    return json.loads((CONTRACT / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8"))
 
 
 def errors(checked: dict, value) -> list[str]:
     return [error.message for error in jsonschema.Draft202012Validator(checked).iter_errors(value)]
+
+
+def conforms(answer: dict) -> bool:
+    """Whether an answer conforms to the envelope and to the schema of its resource, with nothing stripped."""
+    return errors(schema("envelope"), answer) == [] and errors(schema(answer["resource"]), answer["data"]) == []
 
 
 def is_part_of(part, whole) -> bool:
@@ -60,16 +55,19 @@ def is_part_of(part, whole) -> bool:
     return part == whole
 
 
-def command_data(resource: str, expected: dict) -> dict:
-    """What the command line would have answered for the data of a fixture: only the fields its own schema names."""
-    if resource == "chain":
-        answer = {key: copy.deepcopy(expected[key]) for key in ("requirement", "commit", "tasks")}
-        project = expected["project"]
-    else:
-        waiting = fixture("inbox.warning")["data"]
-        answer = {"items": [{key: item[key] for key in INBOX_ITEM} for item in waiting["items"]], "count": waiting["count"]}
-        project = expected["projects"][0]["project"] if resource == "overview" else expected.get("project", NO_PROJECT)
-    return {"project": {"folder": project["folder"], "source": project["source"]}, **answer}
+def overview_data() -> dict:
+    """What `factory overview --json` would have answered for the project of the fixtures `project.warning` and `overview.partial`."""
+    project, entry = fixture("project.warning")["data"], fixture("overview.partial")["data"]["projects"][0]
+    light = project["light"]
+    return {"project": {"folder": project["project"]["folder"], "source": project["project"]["source"]},
+            "frame": {key: project["frame"][key] for key in ("project", "confidentiality", "agent")},
+            "repository": project["project"]["repository"], "commit": "f" * 40,
+            "light": {"status": STATUS_OF[light["colour"]], "rule": light["rule"], "text": light["text"], "records": light["records"]},
+            "requirements": project["requirements"], "unreadable": [],
+            "runs": [run for task in fixture("chain.normal")["data"]["tasks"] for run in task["runs"]],
+            "run_counts": entry["runs"], "last_activity": entry["last_activity"],
+            "waiting": [{key: item[key] for key in INBOX_ITEM} for item in fixture("inbox.warning")["data"]["items"]],
+            "needs_github": ["the pull request"]}
 
 
 @pytest.fixture
@@ -96,58 +94,79 @@ def served():
 
 # ---------------------------------------------------------------- projections
 
-@pytest.mark.parametrize("resource, case", [("overview", "partial"), ("project", "warning"), ("inbox", "warning"),
-                                             ("chain", "normal"), ("chain", "warning"), ("chain", "empty")])
-def test_projection_delivers_fields_of_the_fixture_unchanged_and_nothing_the_contract_does_not_name(resource, case):
-    expected = fixture(f"{resource}.{case}")["data"]
-    made = resources.PROJECTIONS[resource](command_data(resource, expected))
+@pytest.mark.req("FR-164")
+@pytest.mark.parametrize("resource, expected", [
+    ("overview", {"projects": [fixture("overview.partial")["data"]["projects"][0] | {"light": fixture("project.warning")["data"]["light"]}],
+                  "totals": {"projects": 1, "waiting": 1}}),
+    ("project", fixture("project.warning")["data"] | {"runs": None}),
+    ("inbox", fixture("inbox.warning")["data"]),
+])
+def test_projection_delivers_the_fields_of_the_fixture_unchanged_and_conforms_to_the_contract(resource, expected):
+    made = resources.PROJECTIONS[resource](overview_data())
+    assert errors(schema(resource), made) == []
+    if resource == "project":
+        made = made | {"runs": None}                                  # the fixture writes its runs shorter than the core does
     assert is_part_of(made, expected), made
-    assert errors(schema(resource, with_required=False), made) == []
 
 
-def test_projection_computes_no_status_a_field_the_core_does_not_deliver_is_left_out():
-    overview = resources.overview(command_data("overview", fixture("overview.partial")["data"]))
-    project = resources.project(command_data("project", fixture("project.warning")["data"]))
-    chain = resources.chain(command_data("chain", fixture("chain.normal")["data"]))
-    assert set(overview) == {"projects", "totals"} and set(overview["projects"][0]) == {"project", "waiting"}
-    assert set(project) == {"project"} and "graph" not in chain
-    assert "light" not in json.dumps([overview, project, chain])
+@pytest.mark.req("FR-164")
+@pytest.mark.parametrize("case", ["normal", "warning", "empty"])
+def test_projection_of_the_chain_is_what_the_command_answered_with_the_project_of_the_overview(case):
+    expected = fixture(f"chain.{case}")["data"]
+    answered = {key: expected[key] for key in ("requirement", "commit", "tasks")}
+    made = resources.chain(overview_data(), answered)
+    assert is_part_of(made, expected) and errors(schema("chain"), made) == [] and "graph" not in made
 
 
+@pytest.mark.req("FR-164")
+def test_projection_judges_nothing_the_light_and_the_counts_are_those_of_the_core():
+    data = overview_data()
+    data["light"] = {"status": "unknown", "rule": "states_unreadable", "text": "REQ-0002 cannot be read", "records": []}
+    data["run_counts"] = {"total": 7, "open": 3, "merged": 2}
+    entry = resources.overview(data)["projects"][0]
+    assert entry["light"] == {"colour": "grey", "rule": "states_unreadable", "text": "REQ-0002 cannot be read", "records": []}
+    assert entry["runs"] == data["run_counts"] and resources.project(data)["light"] == entry["light"]
+    (row,) = resources.project(data)["runs"]
+    run = data["runs"][0]
+    assert row == {"task": run["task"], "run": run["run"], "outcome": "completed", "head": run["implementation_commit"],
+                   "evidence": f"{run['evidence'][0]['id']} passed", "approval": run["approvals"][0]["id"],
+                   "rejection": "-", "blocker": "-"}
+    assert not {"pr", "state", "verify-trusted", "approval-gate"} & set(row)      # only GitHub knows them
+
+
+@pytest.mark.support
 def test_envelope_keeps_outcome_next_and_error_of_the_command_and_carries_no_data_after_a_refusal():
     refused = {"outcome": "environment", "data": {"project": {"folder": "x", "source": "--project"}},
                "next": {"command": "factory doctor"}, "error": {"code": "project_not_set_up", "text": "no branch factory-records"}}
-    made = resources.envelope("inbox", refused, "2026-12-03T09:30:00Z")
+    made = resources.envelope("inbox", refused)
     assert made["data"] == {} and made["outcome"] == "environment"
     assert made["next"] == refused["next"] and made["error"] == refused["error"]
-    assert errors(schema("envelope", with_required=False), made) == []
+    assert errors(schema("envelope"), made) == []
 
 
 # ------------------------------------------------------------------- adapters
 
-def test_live_adapter_asks_only_the_two_reading_commands_that_call_neither_github_nor_a_key():
+@pytest.mark.req("IR-025")
+def test_live_adapter_asks_only_overview_and_chain_and_refuses_a_project_it_does_not_serve():
     asked = []
 
     def run(project, *words):
         asked.append(words)
-        expected = fixture("chain.normal")["data"] if words[0] == "chain" else fixture("project.warning")["data"]
-        return {"outcome": "done", "data": command_data("chain" if words[0] == "chain" else "project", expected),
-                "next": None, "error": None}
+        chained = fixture("chain.normal")["data"]
+        data = {key: chained[key] for key in ("requirement", "commit", "tasks")} if words[0] == "chain" else overview_data()
+        return {"outcome": "done", "data": data, "next": None, "error": None}
 
     adapter = LiveAdapter(Path("project"), run)
-    for resource in ("overview", "project", "inbox"):
-        assert adapter.get(resource, project=None if resource != "project" else LOCAL)["outcome"] == "done"
-    answer = adapter.get("chain", project=LOCAL, requirement="REQ-0001")
-    assert asked == [("inbox",), ("inbox",), ("inbox",), ("chain", "REQ-0001")]
-    assert answer["derived"]["source"] == "live" and answer["data"]["requirement"]["id"] == "REQ-0001"
+    answers = [adapter.get("overview"), adapter.get("inbox"), adapter.get("project", project="trusscalc"),
+               adapter.get("chain", project="trusscalc", requirement="REQ-0001")]
+    assert asked == [("overview",), ("overview",), ("overview",), ("overview",), ("chain", "REQ-0001")]
+    assert all(conforms(answer) and answer["derived"]["source"] == "live" for answer in answers)
+    assert answers[3]["derived"]["commits"] == [{"project": "trusscalc", "default": "f" * 40}]
+    other = adapter.get("project", project="beamcheck")
+    assert other["outcome"] == "usage" and other["error"]["code"] == "project_unknown" and other["data"] == {}
 
 
-def test_live_adapter_refuses_a_project_it_was_not_started_for_without_asking_the_core():
-    adapter = LiveAdapter(Path("project"), run=lambda *words: pytest.fail("the core was asked"))
-    answer = adapter.get("project", project="other")
-    assert answer["outcome"] == "usage" and answer["error"]["code"] == "project_unknown" and answer["data"] == {}
-
-
+@pytest.mark.req("IR-025", "FR-164")
 def test_live_adapter_reads_a_project_through_the_command_line_without_github_without_a_key_and_writes_nothing(
         tmp_path, monkeypatch, capsys):
     made = CliProject(tmp_path, monkeypatch, capsys)
@@ -157,19 +176,34 @@ def test_live_adapter_reads_a_project_through_the_command_line_without_github_wi
     monkeypatch.delenv("FACTORY_RECORDING_KEY")
     records_before = made.project.git("rev-parse", "refs/heads/factory-records")
     adapter = LiveAdapter(made.project.repo)
-    inbox = adapter.get("inbox")
-    chain = adapter.get("chain", project=LOCAL, requirement="REQ-0001")
-    unknown = adapter.get("chain", project=LOCAL, requirement="REQ-0999")
-    assert inbox["outcome"] == "done" and "approve_change" in [item["kind"] for item in inbox["data"]["items"]], inbox
-    assert chain["outcome"] == "done" and chain["data"]["tasks"][0]["runs"][0]["evidence"][0]["result"] == "passed", chain
-    assert errors(schema("inbox", with_required=False), inbox["data"]) == []
-    assert errors(schema("chain", with_required=False), chain["data"]) == []
+    overview, inbox = adapter.get("overview"), adapter.get("inbox")
+    name = overview["data"]["projects"][0]["project"]["id"]
+    project = adapter.get("project", project=name)
+    chain = adapter.get("chain", project=name, requirement="REQ-0001")
+    unknown = adapter.get("chain", project=name, requirement="REQ-0999")
+    for answer in (overview, inbox, project, chain):
+        assert answer["outcome"] == "done" and conforms(answer), answer
+    assert overview["data"]["projects"][0]["light"]["colour"] == "yellow"
+    assert "approve_change" in [item["kind"] for item in inbox["data"]["items"]] and inbox["data"]["items"][0]["project"] == name
+    assert project["data"]["requirements"][0]["tasks"][0]["status"] == "verified" and project["data"]["runs"][0]["evidence"].endswith("passed")
+    assert chain["data"]["tasks"][0]["runs"][0]["evidence"][0]["result"] == "passed"
     assert unknown["outcome"] == "usage" and unknown["data"] == {} and unknown["error"]["code"] == "unknown_requirement"
     assert made.project.git("rev-parse", "refs/heads/factory-records") == records_before
 
 
+@pytest.mark.req("IR-025")
+def test_serve_is_a_subcommand_that_stops_with_exit_3_when_its_port_is_taken(tmp_path, monkeypatch, capsys):
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    with socket.socket() as taken:
+        taken.bind((HOST, 0))
+        taken.listen()
+        answer = made.factory("serve", "--mock", "--port", str(taken.getsockname()[1]), "--json")
+    assert answer.code == 3 and answer.json["error"]["code"] == "port_not_usable", answer
+
+
 # --------------------------------------------------------------------- server
 
+@pytest.mark.req("IR-025")
 def test_server_binds_to_127_0_0_1_only_and_serve_has_no_option_for_another_address(capsys):
     server = make_server(MockAdapter(), port=0)
     try:
@@ -182,11 +216,13 @@ def test_server_binds_to_127_0_0_1_only_and_serve_has_no_option_for_another_addr
     assert stopped.value.code == 0 and "--mock" in shown and "--host" not in shown and "--bind" not in shown
 
 
+@pytest.mark.req("IR-025")
 def test_server_answers_another_host_name_with_403(served):
     status, _, _ = served("GET", "/v0/inbox", host="example.org")
     assert status == 403
 
 
+@pytest.mark.req("IR-025")
 def test_no_route_accepts_a_write_method(served):
     for path in [*PATHS.values(), "/", "/app.js", "/v0/unknown"]:
         for method in WRITE_METHODS:
@@ -195,15 +231,17 @@ def test_no_route_accepts_a_write_method(served):
     assert len(PATHS) == len(ROUTES)                                  # every route was asked
 
 
+@pytest.mark.support
 @pytest.mark.parametrize("resource", sorted(PATHS))
 def test_mock_mode_serves_the_fixture_of_each_resource_and_it_conforms_to_the_contract(served, resource):
     status, content_type, body = served("GET", PATHS[resource])
     answer = json.loads(body)
     assert status == 200 and content_type.startswith("application/json")
     assert answer["resource"] == resource and answer["derived"]["source"] == "mock"
-    assert errors(schema("envelope"), answer) == [] and errors(schema(resource), answer["data"]) == []
+    assert conforms(answer)
 
 
+@pytest.mark.support
 def test_mock_mode_serves_the_other_cases_and_refuses_a_case_that_is_no_fixture(served):
     status, _, body = served("GET", "/v0/inbox?case=error")
     assert status == 502 and json.loads(body) == fixture("inbox.error")
@@ -213,6 +251,7 @@ def test_mock_mode_serves_the_other_cases_and_refuses_a_case_that_is_no_fixture(
         assert status == 400 and json.loads(body)["error"]["code"] == "fixture_unknown"
 
 
+@pytest.mark.req("IR-025")
 def test_server_serves_the_frontend_and_nothing_outside_its_folder(served):
     status, content_type, body = served("GET", "/")
     assert status == 200 and content_type.startswith("text/html") and b"Factory command center" in body
@@ -221,6 +260,7 @@ def test_server_serves_the_frontend_and_nothing_outside_its_folder(served):
         assert served("GET", path)[0] == 404, path
 
 
+@pytest.mark.req("FR-164")
 def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request():
     for path in STATIC.rglob("*.*"):
         text = path.read_text(encoding="utf-8")

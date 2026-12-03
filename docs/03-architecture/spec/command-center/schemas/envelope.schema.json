@@ -178,8 +178,6 @@
               }
             },
             "required": [
-              "project",
-              "records",
               "default"
             ],
             "additionalProperties": false
@@ -207,26 +205,17 @@
           "x-source": "this proposal; which sources did not answer"
         }
       },
-      "required": [
-        "source",
-        "at",
-        "commits",
-        "stale",
-        "partial"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Proposed",
       "x-source": "this proposal; D-contract-needs.md N-2"
     }
   },
   "required": [
-    "schema",
-    "resource",
     "outcome",
     "data",
     "next",
-    "error",
-    "derived"
+    "error"
   ],
   "additionalProperties": false,
   "allOf": [

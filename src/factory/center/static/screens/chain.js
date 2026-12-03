@@ -38,7 +38,7 @@ function taskPanel(nodes, task) {
 export function render(data, envelope, projectKey) {
   const nodes = data.graph && Object.fromEntries(data.graph.nodes.map((node) => [node.id, node]));
   const head = panel(`Chain of ${data.requirement.id}`,
-    facts([["Project", el("a", { href: `#/projects/${projectKey}` }, data.project.id ?? data.project.folder)],
+    facts([["Project", el("a", { href: `#/projects/${projectKey}` }, data.project.id)],
            ["State", shown(data.requirement.state, short)], ["Default branch at", shown(data.commit, short)]]),
     next(envelope.next));
   if (!data.tasks.length) {

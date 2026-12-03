@@ -1,11 +1,11 @@
 // Project: its status, its requirements and tasks, the latest runs with their verification, and a place for the graph.
 
-import { el, facts, light, next, panel, projectKey, short, shown, status, table } from "/shared.js";
+import { el, facts, light, next, panel, short, shown, status, table } from "/shared.js";
 
-const NOT_DELIVERED = "not available: no reading command of the core delivers this without calling GitHub";
+const NOT_DELIVERED = "not available: the core does not deliver this yet";
 
 function requirements(list, key) {
-  if (!list) return [el("p", { class: "not-available" }, NOT_DELIVERED), chainForm(key)];
+  if (!list) return [el("p", { class: "not-available" }, NOT_DELIVERED)];
   if (!list.length) return [el("p", { class: "dim" }, "No requirement yet. Requirements and their tasks appear here once they are on the default branch.")];
   return [table(["Requirement", "Statement", "Task", "Status", "Runs", "Latest run"], list.flatMap((requirement) => {
     const link = el("a", { href: `#/projects/${key}/chains/${requirement.id}`, class: "mono" }, requirement.id);
@@ -15,24 +15,12 @@ function requirements(list, key) {
   }))];
 }
 
-// Navigation only: opens the chain of a requirement the human names.
-function chainForm(key) {
-  const input = el("input", { name: "requirement", pattern: "REQ-\\d{4}", placeholder: "REQ-0001", required: "",
-                              "aria-label": "Identifier of a requirement" });
-  const form = el("form", {}, "Open the chain of a requirement: ", input, " ", el("button", { type: "submit" }, "Open"));
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    location.hash = `#/projects/${key}/chains/${input.value}`;
-  });
-  return form;
-}
-
 function runs(list) {
   if (!list) return el("p", { class: "not-available" }, NOT_DELIVERED);
   if (!list.length) return el("p", { class: "dim" }, "No run yet. A run appears here when a task is started.");
   return table(["Run", "Task", "Outcome", "Pull request", "State", "Head", "Evidence", "Approval", "Blocker", "verify-trusted", "approval-gate"],
     list.map((run) => [shown(run.run), shown(run.task), status(run.outcome), shown(run.pr), status(run.state), shown(run.head, short),
-                       status(run.evidence), status(run.approval), shown(run.blocker), status(run["verify-trusted"]),
+                       status(run.evidence), status(run.approval), status(run.blocker), status(run["verify-trusted"]),
                        status(run["approval-gate"])]));
 }
 
@@ -51,9 +39,9 @@ function graph(value) {
 }
 
 export function render(data, envelope) {
-  const key = projectKey(data.project);
+  const key = data.project.id;
   return [
-    panel(`Project ${data.project.id ?? data.project.folder}`,
+    panel(`Project ${data.project.id}`,
       facts([["Status", light(data.light)], ["Why", data.light?.text ?? shown(undefined)],
              ["Repository", shown(data.project.repository)], ["Confidentiality", shown(data.project.confidentiality)],
              ["Folder", shown(data.project.folder)], ["Agent", shown(data.frame?.agent)]]),

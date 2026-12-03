@@ -19,7 +19,7 @@ COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "approve task", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use"]
+            "decide", "merge", "shipped", "use", "serve"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -115,6 +115,7 @@ DATA = {
         "access": text, "model": text, "runs": number, "unknown_runs": number,
         "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
         "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
+    "serve": obj({"address": text, "mock": flag}),     # proposed with RC-003 Draft 5 (IR-025)
 }
 # an interrupted `run` or `resume` names what exists
 INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})

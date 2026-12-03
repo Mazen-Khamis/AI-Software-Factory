@@ -12,12 +12,8 @@ from typing import Any, Callable
 from factory.center import resources
 
 FIXTURES = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
-LOCAL = "local"                                # how the one project of a live server is addressed (no command returns its identifier)
 TIMEOUT_SECONDS = 60
-
-# The fixture a mock answers with (frontend-handoff.md, section 3), and the two identifiers whose fixture is the empty case.
-DEFAULT_CASE = {"overview": "warning", "project": "warning", "inbox": "normal", "chain": "normal"}
-EMPTY_FOR = ("beamcheck", "REQ-0002")
+CASES = "mock/cases.json"                      # which fixture the mock answers with, kept with the fixtures
 CASE = re.compile(r"[a-z]+")
 
 
@@ -28,11 +24,12 @@ class MockAdapter:
 
     def __init__(self, fixtures: Path = FIXTURES) -> None:
         self.fixtures = fixtures
+        self.cases = json.loads((fixtures / CASES).read_text(encoding="utf-8"))
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None) -> dict[str, Any]:
         if case is None:
-            case = "empty" if (requirement or project) in EMPTY_FOR else DEFAULT_CASE[resource]
+            case = self.cases["by_identifier"].get(requirement or project, self.cases["default"][resource])
         path = self.fixtures / f"{resource}.{case}.json"
         if not CASE.fullmatch(case) or not path.is_file():
             return resources.failure(resource, "usage", "fixture_unknown", f"the contract has no fixture {resource}.{case}.json",
@@ -53,7 +50,7 @@ def run_command(project: Path, *words: str) -> dict[str, Any]:
 
 
 class LiveAdapter:
-    """Answers from one project, through the reading commands that neither sign nor call GitHub: inbox and chain."""
+    """Answers from one project, through the reading commands that neither sign nor call GitHub: overview and chain."""
 
     source = "live"
 
@@ -62,9 +59,18 @@ class LiveAdapter:
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None) -> dict[str, Any]:
-        if project not in (None, LOCAL):
+        answer = self.run(self.project, "overview")
+        if answer["outcome"] not in resources.ANSWERED:
+            return resources.envelope(resource, answer)
+        overview = answer["data"]
+        name = overview["frame"]["project"]
+        if project not in (None, name):
             return resources.failure(resource, "usage", "project_unknown",
-                                     f"this server shows one project, addressed as {LOCAL}; no project is named {project}",
+                                     f"this server shows the project {name}; no project is named {project}",
                                      {"action": "open the overview"}, "live")
-        words = ("chain", requirement) if resource == "chain" else ("inbox",)
-        return resources.envelope(resource, self.run(self.project, *words), resources.now())
+        if resource != "chain":
+            return resources.envelope(resource, answer, resources.PROJECTIONS[resource](overview), name, overview["commit"])
+        answer = self.run(self.project, "chain", requirement)
+        if answer["outcome"] not in resources.ANSWERED:
+            return resources.envelope(resource, answer)
+        return resources.envelope(resource, answer, resources.chain(overview, answer["data"]), name, overview["commit"])

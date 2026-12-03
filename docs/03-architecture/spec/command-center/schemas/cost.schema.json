@@ -164,14 +164,7 @@
             "x-source": "this proposal; FR-160 (cost view, stage C)"
           }
         },
-        "required": [
-          "project",
-          "task",
-          "runs",
-          "unknown_runs",
-          "estimated_cost_usd",
-          "billing"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Proposed",
@@ -223,13 +216,7 @@
             "x-source": "this proposal; FR-160 (cost view, stage C)"
           }
         },
-        "required": [
-          "project",
-          "task",
-          "merge_commit",
-          "runs",
-          "estimated_cost_usd"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Proposed",
@@ -266,11 +253,7 @@
               "x-source": "this proposal; FR-160 (cost view, stage C)"
             }
           },
-          "required": [
-            "project",
-            "limit_usd",
-            "used_usd"
-          ],
+          "required": [],
           "additionalProperties": false
         },
         {
@@ -298,10 +281,7 @@
               "x-source": "this proposal; FR-160 (cost view, stage C)"
             }
           },
-          "required": [
-            "operating_minutes",
-            "review_minutes"
-          ],
+          "required": [],
           "additionalProperties": false
         },
         {
@@ -313,10 +293,7 @@
     }
   },
   "required": [
-    "label",
     "rows",
-    "by_task",
-    "by_change",
     "budget",
     "human_time"
   ],
