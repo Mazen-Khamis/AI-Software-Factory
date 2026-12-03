@@ -654,6 +654,25 @@ def status(session: Session, args) -> Result:
                   session.next_from_inbox())
 
 
+def overview(session: Session, args) -> Result:
+    """The state of the project in one answer, from local records and the local clone only (FR-147, proposed)."""
+    data = views.overview(session.project, session.read(), session.command)
+    out, light = session.out, data["light"]
+    out.show(f"{data['frame']['project']}  {light['status']}  ({light['rule']}): {light['text']}")
+    out.table(("requirement", "task", "status", "runs", "latest run"),
+              [(r["id"], t["id"], t["status"], str(t["runs"]), views.short(t["latest_run"] or "-"))
+               for r in data["requirements"] for t in r["tasks"]], empty="no task on the default branch")
+    out.table(("run", "task", "outcome", "phase", "evidence", "approval"),
+              [(views.short(r["run"]), r["task"], r["outcome"], views.PHASE_TEXT[r["phase"]],
+                ", ".join(e["result"] for e in r["evidence"]) or "-", "approved" if r["approvals"] else "-")
+               for r in data["runs"]], empty="no run on the records branch")
+    for text in data["unreadable"]:
+        out.show(text)
+    out.show(f"{len(data['waiting'])} waiting (factory inbox). Not shown, because only GitHub knows it: "
+             + "; ".join(data["needs_github"]))
+    return Result("done", data, _first_step(data["waiting"]))
+
+
 def _state(text: str) -> str:
     return text[:19] + "…" if text.startswith("sha256:") else text
 

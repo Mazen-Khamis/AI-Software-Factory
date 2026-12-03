@@ -37,6 +37,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 | `factory inbox` | – | everything that waits for the human, each with its reason and the command that resolves it: states to approve, changes with passed evidence and no approval, open blockers, changes approved and ready to merge, open runs | FR-146 |
 | `factory status` | – | the table of runs of today's `owner.py status`, shorter by default, `--all` for every run | – |
 | `factory chain REQ-…` | – | the chain of a requirement: requirement → tasks → approved states → work orders and runs → evidence → approval of the change → merge commit, each with the state or commit it refers to, as a tree | FR-120 |
+| `factory overview` | – | the state of the project in one answer: requirements with their tasks and derived states, the latest runs with evidence and approval, what waits for the human, and a traffic light with its reason (section 4.2). Reads the local clone only and never calls GitHub (proposed with RC-003 Draft 5, added on 3 Dec 2026, not reviewed) | FR-147 (proposed) |
 | `factory approve task TASK-…` | human | approves the states of a task (today `approve.py`); with `--again` it writes a new approval of the current states even if one exists (added on 29 Nov 2026, not reviewed) | FR-030 |
 | `factory run TASK-…` | recording | writes the work order, starts the agent and follows the run to its evidence or blocker (today `run_task.py`); `--no-wait` returns after the start | FR-060 |
 | `factory resume RUN-…` | recording | follows a run that was started and not followed to its end, to its evidence or blocker (new) | – |
@@ -65,6 +66,20 @@ The project is the current folder unless `--project` names another; section 3 gi
 A rejected change ends the life of its run, and the task is free for a new attempt: `run TASK-…` then writes a new work order with a new run identifier, from the approval of the states that still holds. Without this rule a task would be stuck after a rejection, because a rejection leaves no blocker to decide `retry` on, and `approve task` writes no second approval of unchanged states (added on 29 Nov 2026, not reviewed).
 
 `agent_trial.py` and `forge_evidence.py` stay test tools under `tools/owner/` and are not part of the command line. The other scripts of `tools/owner/` become thin wrappers that call the same functions, so that the guide and the integration tests keep working; they are removed after stage A.
+
+### 4.2 The traffic light of `factory overview`
+
+Proposed with RC-003 Draft 5 (FR-147), not reviewed. The light is computed by the core, in `views.light`, from what `factory inbox` lists and from what could not be read. The first rule that holds decides; the answer names the rule, the reason of the first item it found, and the records of all of them.
+
+| Order | Rule | Light | Holds when |
+| --- | --- | --- | --- |
+| 1 | `blocker_open` | blocked | a blocker has no decision |
+| 2 | `states_unreadable` | unknown | a requirement or a task on the default branch cannot be read or does not conform to its format |
+| 3 | `decision_waiting` | attention | the states of a task are not approved, a change has passed evidence and no approval, or an approved change is not merged |
+| 4 | `run_in_progress` | attention | a run has no run record yet, or its verification is not recorded |
+| 5 | `nothing_waits` | ok | none of the above |
+
+`overview` is derived from the local records branch and the local clone, like `inbox` and `chain`; a clone that was not fetched shows an old picture. It leaves out what only GitHub knows and names it in the field `needs_github`: the number and the state of the pull request of a run, and the check runs `verify-trusted` and `approval-gate` as GitHub reports them. What is recorded of the verification is in the answer: each evidence record of a run with its result. `factory status` shows the rest. The field `runs` holds the latest ten runs; `run_counts` counts all of them, those in the phases agent and verification as open, and the merged ones. `repository` is read from the address of the remote `origin` and is null if that is no address on GitHub; `last_activity` is the newest record of the records branch.
 
 ## 5. Behaviour
 

@@ -18,10 +18,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from factory.cli.config import repository_name
 from factory.cli.errors import Environment, Usage, action
 from factory.records_branch import DEFAULT_BRANCH, RECORDS_BRANCH
 from factory.status import (
-    ArtifactError, ProjectRefused, Waiting, current_states, derived_status, read_task, start_permission,
+    ArtifactError, ProjectRefused, Waiting, current_states, derived_status, read_frame, read_requirement, read_task,
+    start_permission,
 )
 from factory.verification import VERIFICATION_BLOCKERS
 
@@ -345,3 +347,79 @@ def chain(repo: Path | str, records, requirement: str) -> dict[str, Any]:
         from factory.records import state_of
         state_of_requirement = state_of(repo, head, [f"requirements/{requirement}.yaml"])
     return {"requirement": {"id": requirement, "state": state_of_requirement}, "commit": head, "tasks": tasks}
+
+
+# ----------------------------------------------------------------- overview
+
+LATEST_RUNS = 10
+# What `overview` leaves out, because only GitHub knows it.
+NEEDS_GITHUB = ("the number and the state of the pull request of a run",
+                "the check runs verify-trusted and approval-gate as GitHub reports them")
+# The traffic light of a project (command-line.md, section 4.2): the first rule that holds decides.
+LIGHT_RULES = (("blocker_open", "blocked"), ("states_unreadable", "unknown"), ("decision_waiting", "attention"),
+               ("run_in_progress", "attention"))
+DECISIONS_WAITING = ("approve_states", "approve_change", "merge")
+
+
+def light(items: list[dict[str, Any]], unreadable: list[str]) -> dict[str, Any]:
+    """The traffic light of a project, from what waits (the items of `inbox`) and from what could not be read."""
+    reasons = {
+        "blocker_open": [(i["reason"], i["record"]) for i in items if i["kind"] == "blocker"],
+        "states_unreadable": [(text, None) for text in unreadable]
+                             + [(i["reason"], None) for i in items if i["kind"] in DECISIONS_WAITING and not i["command"]],
+        "decision_waiting": [(i["reason"], i["record"]) for i in items if i["kind"] in DECISIONS_WAITING and i["command"]],
+        "run_in_progress": [(i["reason"], i["record"]) for i in items if i["kind"] == "open_run"],
+    }
+    for rule, status in LIGHT_RULES:
+        found = reasons[rule]
+        if found:
+            more = f" (and {len(found) - 1} more)" if len(found) > 1 else ""
+            return {"status": status, "rule": rule, "text": found[0][0] + more,
+                    "records": [record for _, record in found if record]}
+    return {"status": "ok", "rule": "nothing_waits", "text": "nothing waits for the human", "records": []}
+
+
+def requirements_of(repo: Path | str, commit: str) -> list[str]:
+    """The identifiers of the requirements the project has at the commit."""
+    listed = _git(repo, "ls-tree", "--name-only", commit, "requirements/")
+    names = [Path(line).name for line in listed.stdout.splitlines()]
+    return sorted(name[:-5] for name in names if name.startswith("REQ-") and name.endswith(".yaml"))
+
+
+def overview(repo: Path | str, records, command: Callable[[str], str] = lambda text: f"factory {text}") -> dict[str, Any]:
+    """The state of a project in one answer, from the local records and the local clone only (FR-147, proposed).
+
+    Requirements with their tasks, the latest runs, what waits, and the
+    traffic light. Nothing is asked of GitHub; `needs_github` names what is
+    therefore left out. A requirement or task that cannot be read is named in
+    `unreadable` and turns the light to `unknown`. `repository` is the name in
+    the address of the remote `origin`, or None if that is no address of GitHub.
+    """
+    head = default_head(repo)
+    frame = read_frame(repo, head)
+    items = inbox(repo, records, command)
+    requirements, unreadable = [], []
+    for requirement_id in requirements_of(repo, head):
+        try:
+            chained = chain(repo, records, requirement_id)
+            statement = read_requirement(repo, head, requirement_id)["statement"]
+        except (ArtifactError, ProjectRefused) as exc:
+            unreadable.append(f"{requirement_id} cannot be read: {exc}")
+            continue
+        requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement,
+                             "tasks": [{"id": task["id"], "status": task["status"], "runs": len(task["runs"]),
+                                        "latest_run": task["runs"][-1]["run"] if task["runs"] else None}
+                                       for task in chained["tasks"]]})
+    try:
+        repository = repository_name(repo)
+    except Environment:
+        repository = None
+    runs = [run_summary(repo, view) for view in run_views(records)]
+    newest = max(records, key=lambda record: record.data["created"], default=None)
+    return {"frame": {key: frame[key] for key in ("project", "confidentiality", "agent")}, "repository": repository,
+            "commit": head, "light": light(items, unreadable), "requirements": requirements, "unreadable": unreadable,
+            "runs": runs[-LATEST_RUNS:],
+            "run_counts": {"total": len(runs), "open": sum(run["phase"] in (AGENT, VERIFICATION) for run in runs),
+                           "merged": sum(run["phase"] == MERGED for run in runs)},
+            "last_activity": {"at": newest.data["created"], "record": newest.id} if newest else None,
+            "waiting": items, "needs_github": list(NEEDS_GITHUB)}

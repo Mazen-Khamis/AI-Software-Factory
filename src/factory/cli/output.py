@@ -28,9 +28,10 @@ COLOURS = {
     GREEN: ("completed", "passed", "success", "merged", "ok", "verified", "approved", "implemented", "retry", "current",
             "ready to merge", "approved, ready to merge", "done"),
     YELLOW: ("open", "waiting", "pending", "running", "collecting", "verifying", "in_progress", "queued", "stale",
-             "not approved", "ready for review", "verification", "agent: open", "needs a decision", "nothing to do"),
+             "not approved", "ready for review", "verification", "agent: open", "needs a decision", "nothing to do",
+             "attention"),
     RED: ("failed", "failure", "refused", "rejected", "interrupted", "cancelled", "timed_out", "MISSING", "FAILED",
-          "abandon", "not executable"),
+          "abandon", "not executable", "blocked"),
 }
 _COLOUR_OF = {word: colour for colour, words in COLOURS.items() for word in words}
 

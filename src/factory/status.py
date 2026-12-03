@@ -164,6 +164,16 @@ def read_task(repo: Path | str, commit: str, task_id: str) -> dict[str, Any]:
     return task
 
 
+def read_frame(repo: Path | str, commit: str) -> dict[str, Any]:
+    """The frame at the commit, checked against its format. Raises ArtifactError, naming the file."""
+    return _artifact(repo, commit, FRAME_PATH, "frame")
+
+
+def read_requirement(repo: Path | str, commit: str, requirement_id: str) -> dict[str, Any]:
+    """The requirement at the commit, checked against its format. Raises ArtifactError, naming the file."""
+    return _artifact(repo, commit, f"requirements/{requirement_id}.yaml", "requirement")
+
+
 def check_project(repo: Path | str, commit: str) -> dict[str, Any]:
     """Refuse a project whose confidentiality level the factory does not support (SR-040).
 
@@ -175,7 +185,7 @@ def check_project(repo: Path | str, commit: str) -> dict[str, Any]:
     platform that has the protection rules of ADR-0005 and ADR-0006. That is
     the check of the rules before work starts (package 10).
     """
-    frame = _artifact(repo, commit, FRAME_PATH, "frame")
+    frame = read_frame(repo, commit)
     level = frame["confidentiality"]
     if level not in SUPPORTED_LEVELS:
         raise ProjectRefused(

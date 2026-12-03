@@ -22,6 +22,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory inbox                           everything that waits for you
   factory status [--all]                  the table of runs
   factory chain REQ-…                     the chain of a requirement, as a tree
+  factory overview                        the state of the project, with a traffic light
   factory approve task TASK-…             approve the states of a task          (human key)
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
@@ -162,6 +163,8 @@ def build_parser() -> Parser:
                       help="the merged commit of the factory repository the files were taken from")
     made.add_argument("--factory-repo", default=None, dest="factory_repo", metavar="FOLDER",
                       help="the local clone of the factory repository (default: the one this command is installed from)")
+    add("overview", commands.overview, "The state of the project in one answer: requirements and tasks, the latest runs, "
+                                       "what waits, and a traffic light with its reason. Reads the local clone only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
     return parser
