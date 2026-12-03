@@ -19,7 +19,7 @@ COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve"]
+            "decide", "merge", "shipped", "use", "serve", "export"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -118,6 +118,7 @@ DATA = {
         "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
         "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
     "serve": obj({"address": text, "mock": flag}),
+    "export": obj({"folder": text, "files": many(text)}),      # proposed with RC-006 (FR-166)
     # proposed with RC-006 (FR-165); the form of the resource `graph` of the contract, without its project
     "graph": obj({
         "available": flag,

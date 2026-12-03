@@ -110,3 +110,28 @@ New row: FR-165.
 
 WP4_CHECKS
 
+## WP-5: Minimal public view (static export)
+
+**Done.** What to look at first: `src/factory/center/export.py`, the function `answers`, because it decides what gets out.
+
+- `factory export --public FOLDER` writes `index.html`, two style sheets, `bundle.js`, `data.js`, the answers again as JSON files under `data/`, and a marker file. For the test project with 6 requirements and the real graph: 16 files, 2.0 MB, of which the graph is most.
+- **It opens from the folder.** A browser loads neither modules nor JSON from a folder, so the modules of the frontend are written out as one plain script (`export.bundle`, about 15 lines of text replacement, no build tool) and the answers as one script of data. Opened from the disk in the headless browser of my container; screenshot `night-2-screenshots/night2-export-inbox-from-folder-dark.png`.
+- **Refused for a project that is not `open`,** before anything is written.
+- **What is kept out:** the answers are derived without the folder of the project and with commands that name no path; every text is scrubbed of what has the form of a token or a private key; the frontend in a snapshot opens no event stream and shows a command as text without a copy control. A test puts a token-shaped text into the graph file and finds it nowhere in the export.
+- It writes only into a folder that is empty, new, or holds the marker of an earlier export.
+
+Decisions:
+
+- **"No command to run appears" and "commands are shown as text" are both in the task.** I read them as: a command is shown as text, without a control and without anything of this machine in it. If no command at all should appear in public, `answers` has to drop the fields `command` and `next`; say so.
+- **The snapshot holds more than the public projection of the contract** (section 10: seven fields per project, no free text): it holds reasons, statements of requirements, identifiers of records and the graph of the code. For an `open` project all of that is in the public repository anyway; the contract now says that the two differ.
+- **One frontend, two ways to load it.** The screens are the same modules as in the live command center; only the loading differs. A test fails when a module is added and not named in the bundle, or named before one it imports.
+- `derived.source` got the value `export`.
+
+Not done: no hosting, no automatic update of a published folder, no view across several projects.
+
+New row: FR-166.
+
+### Checks and size
+
+WP5_CHECKS
+

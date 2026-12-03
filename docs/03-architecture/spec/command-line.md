@@ -51,6 +51,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 | `factory shipped --before … --factory …` | – | the check after replacing shipped files (ADR-0008) | – |
 | `factory use` | – | use per access and model: reported tokens, estimated cost, runs with usage `not reported` counted as unknown | CR-009 |
 | `factory serve` | – | serves the command center on `http://127.0.0.1:8787/` until Ctrl+C: four read-only screens from `factory overview` and `factory chain`; `--mock` serves the fixtures of the contract instead of a project, `--port` names another port. An open screen follows the branches of the local clone within 5 seconds, through `GET /v0/events` (IR-026). It listens on 127.0.0.1 only, answers GET only, and never signs, never writes a record and never calls GitHub (proposed with RC-003 Draft 5, added on 3 Dec 2026, not reviewed) | IR-025, FR-164 (proposed) |
+| `factory export --public FOLDER` | – | writes a static, read-only snapshot of the four screens into the folder: one page, its style, one script and the answers it shows, also as JSON files. It opens from the folder without a server and can be hosted anywhere. Only for a project whose confidentiality is `open`; any other is refused and nothing is written. The snapshot holds no folder of this machine, no key and no configuration; a command is shown as text, without a path and without a control. The folder must be empty, new, or written by an export before (proposed with RC-006, added on 4 Dec 2026, not reviewed) | FR-166 |
 
 ### 4.1 The life of a run
 

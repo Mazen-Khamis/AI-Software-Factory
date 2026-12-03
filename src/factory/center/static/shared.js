@@ -1,7 +1,14 @@
 // What every screen shares: fetching a resource, and the few elements that show a value.
 // Nothing here decides anything: a value is shown as the resource gives it, or as "not available".
 
+// In a public snapshot (`factory export --public`) the answers are part of the page: nothing is fetched, nothing is live.
+export const snapshot = globalThis.FACTORY_EXPORT;
+
 export async function fetchResource(path) {
+  if (snapshot) {
+    return snapshot[path.split("?")[0]] ?? { outcome: "usage", data: {}, next: null, derived: { source: "export" },
+                                              error: { code: "not_in_the_snapshot", text: `this snapshot holds no answer for ${path}` } };
+  }
   try {
     const response = await fetch(path, { headers: { Accept: "application/json" } });
     return await response.json();
@@ -62,6 +69,7 @@ export function light(value) {
 
 export function command(text) {
   if (!text) return el("span", { class: "dim" }, "–");
+  if (snapshot) return el("code", {}, text);       // a public snapshot shows a command as text only
   const copy = el("button", { type: "button", "aria-label": `Copy the command ${text}` }, "Copy");
   copy.addEventListener("click", () => navigator.clipboard.writeText(text));
   return el("span", { class: "command" }, el("code", {}, text), copy);

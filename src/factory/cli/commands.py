@@ -475,7 +475,7 @@ class Session:
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
-READING = ("inbox", "status", "chain", "overview", "use", "serve")
+READING = ("inbox", "status", "chain", "overview", "use", "serve", "export")
 
 
 def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
@@ -700,6 +700,17 @@ def graph(session: Session, args) -> Result:
                      f"at {origin['generated_at']}, from the commit {origin.get('commit', 'not recorded')[:12]}"
                      + ("; more than one answer carries, the rest is left out" if data["truncated"] else ""))
     return Result("done", data, session.next_from_inbox())
+
+
+def export(session: Session, args) -> Result:
+    """Write a static, read-only snapshot of the four screens of an open project (FR-166, proposed). Writes no record."""
+    from factory.center import export as public
+    try:
+        files = public.write(args.public, public.answers(session.project, session.read()))
+    except public.ExportRefused as exc:
+        raise Refused("export_refused", str(exc), action("nothing was written")) from None
+    session.out.show(f"{len(files)} files written to {args.public}; open index.html in a browser, or host the folder as it is")
+    return Result("done", {"folder": str(args.public), "files": files}, session.next_from_inbox())
 
 
 def serve(session: Session, args) -> Result:

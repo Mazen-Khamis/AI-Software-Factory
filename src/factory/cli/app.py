@@ -36,6 +36,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory shipped --before … --factory …  the check after replacing shipped files
   factory use                             use per access and model
   factory serve [--mock]                  the command center on 127.0.0.1, read-only (proposal)
+  factory export --public FOLDER          a static snapshot of the command center of an open project
 
 The project is the current folder unless --project names another. A run or a
 blocker may be named by the last six characters of its identifier. A key is
@@ -170,6 +171,9 @@ def build_parser() -> Parser:
                                  "project folder with --code-only. The factory never runs that tool. Reads only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
+    made = add("export", commands.export, "Write a static, read-only snapshot of the four screens of the command center into a "
+                                          "folder that can be hosted anywhere. Only for a project whose confidentiality is open.")
+    made.add_argument("--public", required=True, metavar="FOLDER", help="the folder to write; empty, new, or written by an export before")
     made = add("serve", commands.serve, "The command center on http://127.0.0.1, read-only, until Ctrl+C. It never signs, "
                                         "never writes a record and never calls GitHub.")
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")

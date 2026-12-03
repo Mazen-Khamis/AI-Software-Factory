@@ -1,7 +1,7 @@
 // The shell: which screen the address names, its resource, and the states every screen has
 // (loading, error, and the line that says what the picture was derived from).
 
-import { el, fetchResource, next, panel } from "/shared.js";
+import { el, fetchResource, next, panel, snapshot } from "/shared.js";
 import * as overview from "/screens/overview.js";
 import * as project from "/screens/project.js";
 import * as inbox from "/screens/inbox.js";
@@ -23,7 +23,7 @@ const options = new URLSearchParams(location.search);       // ?theme=dark|light
 if (["dark", "light"].includes(options.get("theme"))) document.documentElement.dataset.theme = options.get("theme");
 
 function showDerived(derived, hashPath) {
-  const parts = [derived.source ?? "source not available", derived.at ? `derived ${derived.at}` : "time not available"];
+  const parts = [derived.source === "export" ? "public snapshot" : derived.source ?? "source not available", derived.at ? `derived ${derived.at}` : "time not available"];
   const warnings = [];
   if (derived.stale) warnings.push("stale");
   if (derived.partial?.length) warnings.push(`partial: ${derived.partial.join(", ")} did not answer`);
@@ -86,4 +86,4 @@ function listen() {
 
 window.addEventListener("hashchange", () => show());
 show();
-if (options.get("live") !== "off") listen();
+if (!snapshot && options.get("live") !== "off") listen();
