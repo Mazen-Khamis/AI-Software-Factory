@@ -98,6 +98,7 @@ Stage A is worked out. The requirements of stages B to D have their stage and me
 | FR-144 | A budget per project must be enforced: at the limit, the factory stops and asks. | G7, H5 | B | active | Test: A run with too small a budget ends with a blocker and does not exceed the limit. |
 | FR-145 | The active human time and the lead time per change must be recorded. | G7, S7 | D | active | Inspection: Both values are available for each of the four comparison changes. |
 | FR-146 | One command must show which approvals are pending and which blockers exist, each with its reason. | G4, J6 | A | active | Test: After a failed verification, the command lists the blocker with its reason, from its record (DR-027). After a passed verification, it lists the pending approval of the change. |
+| FR-147 | One command must show the state of a project in one answer: its requirements with their tasks and derived states, the latest runs with evidence, approval and required checks as recorded, what waits for the human, and one traffic light (blocked, attention, ok, unknown) with its reason, computed by the core by a documented rule from local records only. (Stage A.1, RC-003 Draft 5.) | G4, G8, P9 via RC-003 Draft 5 | A | active | Test: For prepared projects the command returns each of the four lights with the record its reason names; its JSON conforms to its schema; it runs without access to GitHub and without a key, and the records branch is unchanged afterwards. |
 
 ## 9. Command Center
 
@@ -107,6 +108,7 @@ Stage A is worked out. The requirements of stages B to D have their stage and me
 | FR-161 | Every representation must show real state: engineering status from project files and verification runs, operation from the operational state. | P9, P1 | C | active | Inspection: Every displayed value can be traced back to a project file, a verification run, or an entry of the operational state. |
 | FR-162 | It must be possible to give approvals, rejections, and answers to questions in the command center. | G4, G8 | C | active | Demonstration: An invited person goes through J1 to J9 in the browser. |
 | FR-163 | It must be possible to manage several projects side by side, with separate tasks, costs, decisions, and artifacts. | G8, section 6 | C | active | Test: Two projects appear separately in the portfolio. No artifact of one is visible in the other. |
+| FR-164 | A local command center must show four screens, read-only: overview, project, inbox and chain. Every screen must show a normal, an empty, a loading and an error state, show a value the core does not deliver as "not available", and compute no status of its own. No control may approve, sign or write a record. (Stage A.1, RC-003 Draft 5.) | G8, P9 via FR-161 and RC-003 Draft 5 | A | active | Demonstration: The four screens are opened against a project and against the fixtures of the contract, in each state. Inspection: Every status shown is a field of the answer of the core; the frontend sends no writing request. |
 
 ## 10. Noted for After the MVP
 

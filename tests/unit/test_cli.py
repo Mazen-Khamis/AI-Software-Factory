@@ -498,7 +498,7 @@ def _leaves(parser):
 
 # ------------------------------------------------------------------- CL-08
 
-READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["use"])
+READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["use"])
 
 
 @pytest.mark.support
@@ -521,6 +521,71 @@ def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made
         "git", "gh", "gitleaks", "factory checkout clean on main", "human key present (not read)",
         "recording key present (not read)", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)"]
     assert doctor["failed"] == 0
+
+
+# ---------------------------------------------------------------- overview
+
+def waiting(kind, record=None, usable=True):
+    return {"kind": kind, "task": TASK, "run": None, "record": record, "reason": f"reason of {kind}",
+            "command": "factory …" if usable else None}
+
+
+@pytest.mark.req("FR-147")
+@pytest.mark.parametrize("items, unreadable, status, rule, records", [
+    ([], [], "ok", "nothing_waits", []),
+    ([waiting("open_run", "WO-1")], [], "attention", "run_in_progress", ["WO-1"]),
+    ([waiting("open_run", "WO-1"), waiting("approve_change", "EV-1"), waiting("merge", "APR-1")], [],
+     "attention", "decision_waiting", ["EV-1", "APR-1"]),
+    ([waiting("approve_states")], ["REQ-0002 cannot be read"], "unknown", "states_unreadable", []),
+    ([waiting("approve_states", usable=False), waiting("approve_change", "EV-1")], [], "unknown", "states_unreadable", []),
+    ([waiting("approve_change", "EV-1"), waiting("blocker", "BLK-1"), waiting("blocker", "BLK-2")], ["REQ-0002 cannot be read"],
+     "blocked", "blocker_open", ["BLK-1", "BLK-2"]),
+])
+def test_overview_light_is_the_first_rule_of_section_4_2_that_holds_with_its_reason_and_records(
+        items, unreadable, status, rule, records):
+    light = views.light(items, unreadable)
+    assert (light["status"], light["rule"], light["records"]) == (status, rule, records)
+    assert light["text"] and ("(and 1 more)" in light["text"]) == (len(records) == 2)
+
+
+@pytest.mark.req("FR-147")
+def test_overview_shows_requirements_tasks_runs_and_what_waits_without_github_without_a_key_and_writes_nothing(made, monkeypatch):
+    before = made.factory("overview", "--json").json["data"]
+    assert before["light"]["rule"] == "decision_waiting" and before["runs"] == [] and before["run_counts"]["total"] == 0
+    assert before["frame"]["project"] and before["requirements"][0]["tasks"][0] == {
+        "id": TASK, "status": "not approved", "runs": 0, "latest_run": None}
+    run = made.to_evidence()
+    evidence = made.records("evidence")[0].id
+    records_head = made.project.git("rev-parse", "refs/heads/factory-records")
+
+    def no_github(*arguments):
+        raise AssertionError("overview asked for GitHub")
+
+    monkeypatch.setattr(factory.verification, "GhCli", no_github)
+    monkeypatch.delenv("FACTORY_HUMAN_KEY")
+    monkeypatch.delenv("FACTORY_RECORDING_KEY")
+    answer = made.factory("overview", "--json")
+    data = answer.json["data"]
+    assert answer.code == 0 and data["light"] == {
+        "status": "attention", "rule": "decision_waiting", "records": [evidence], "text": data["waiting"][0]["reason"] + " (and 1 more)"}
+    task = next(t for r in data["requirements"] for t in r["tasks"] if t["id"] == TASK)
+    assert task == {"id": TASK, "status": "verified", "runs": 1, "latest_run": run}
+    (shown,) = data["runs"]
+    assert shown["run"] == run and shown["evidence"][0]["id"] == evidence and shown["evidence"][0]["result"] == "passed"
+    assert shown["phase"] == "ready_for_review" and data["run_counts"] == {"total": 1, "open": 0, "merged": 0}
+    assert data["last_activity"]["record"] == evidence and data["repository"] is None and len(data["needs_github"]) == 2
+    assert data["waiting"] == made.factory("inbox", "--json").json["data"]["items"]
+    text = made.factory("overview").out
+    assert "attention  (decision_waiting)" in text and "only GitHub knows it" in text
+    assert made.project.git("rev-parse", "refs/heads/factory-records") == records_head
+
+
+@pytest.mark.req("FR-147")
+def test_overview_is_blocked_by_an_open_blocker_and_names_its_record(failing):
+    failing.to_evidence()
+    blocker = failing.records("blocker")[0].id
+    light = failing.factory("overview", "--json").json["data"]["light"]
+    assert light["status"] == "blocked" and light["rule"] == "blocker_open" and light["records"] == [blocker]
 
 
 @pytest.mark.support
@@ -912,8 +977,8 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     table = (ROOT / "docs" / "03-architecture" / "spec" / "command-line.md").read_text(encoding="utf-8")
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
-    assert named == ["doctor", "inbox", "status", "chain", "approve task", "run", "resume", "verify", "approve change",
-                     "reject", "decide", "merge", "merge owner", "shipped", "use"]
+    assert named == ["doctor", "inbox", "status", "chain", "overview", "approve task", "run", "resume", "verify", "approve change",
+                     "reject", "decide", "merge", "merge owner", "shipped", "use", "serve"]
     for name in named:
         words = name.split() if name != "merge owner" else ["merge"]
         with pytest.raises(SystemExit) as stopped:

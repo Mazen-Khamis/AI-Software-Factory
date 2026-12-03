@@ -85,24 +85,13 @@
           "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
         }
       },
-      "required": [
-        "project",
-        "refetch"
-      ],
+      "required": [],
       "additionalProperties": false,
       "x-status": "Proposed",
       "x-source": "this proposal; IR-024 (changes without reload, stage C); envelope after CloudEvents 1.0 (research: sources/C-command-center-ui.md, entry 9)"
     }
   },
-  "required": [
-    "specversion",
-    "id",
-    "source",
-    "type",
-    "time",
-    "subject",
-    "data"
-  ],
+  "required": [],
   "additionalProperties": false,
   "x-events": {
     "record.added": {

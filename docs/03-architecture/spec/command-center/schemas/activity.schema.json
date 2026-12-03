@@ -255,7 +255,6 @@
           }
         },
         "required": [
-          "project",
           "run",
           "task",
           "phase",

@@ -22,6 +22,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory inbox                           everything that waits for you
   factory status [--all]                  the table of runs
   factory chain REQ-…                     the chain of a requirement, as a tree
+  factory overview                        the state of the project, with a traffic light
   factory approve task TASK-…             approve the states of a task          (human key)
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
@@ -33,6 +34,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory merge owner owner/…             merge a change of the owner
   factory shipped --before … --factory …  the check after replacing shipped files
   factory use                             use per access and model
+  factory serve [--mock]                  the command center on 127.0.0.1, read-only (proposal)
 
 The project is the current folder unless --project names another. A run or a
 blocker may be named by the last six characters of its identifier. A key is
@@ -161,8 +163,14 @@ def build_parser() -> Parser:
                       help="the merged commit of the factory repository the files were taken from")
     made.add_argument("--factory-repo", default=None, dest="factory_repo", metavar="FOLDER",
                       help="the local clone of the factory repository (default: the one this command is installed from)")
+    add("overview", commands.overview, "The state of the project in one answer: requirements and tasks, the latest runs, "
+                                       "what waits, and a traffic light with its reason. Reads the local clone only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
+    made = add("serve", commands.serve, "The command center on http://127.0.0.1, read-only, until Ctrl+C. It never signs, "
+                                        "never writes a record and never calls GitHub.")
+    made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
+    made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
     return parser
 
 

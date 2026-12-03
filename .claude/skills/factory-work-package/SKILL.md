@@ -1,0 +1,47 @@
+---
+name: "factory-work-package"
+description: "Use for every coding task in the AI Software Factory repository: branch, tests, checks, AI use log, report and stop rules, so nightly prompts stay short."
+---
+
+# Factory work package
+
+The standing rules for any task in this repository. A task prompt only has to say WHAT to build; this skill says HOW. AGENTS.md always wins if the two differ.
+
+## Before you start
+- Confirm you are in the agent's own clone, never the owner's clone. If not, stop and report.
+- `FACTORY_HUMAN_KEY` stays empty. Never use the owner's configuration, keys or `gh` login.
+- Fetch with `git -c credential.helper= fetch origin main`. One session per clone.
+- Read the requirement or change request the task names. If the task needs something no requirement or proposed change request covers, build nothing for it and report it.
+- The human may be asleep: do not wait for answers. Decide, and record each decision in the report.
+
+## While you work
+- New branch from `origin/main` (or the base the task names), named `wp/<short-topic>`.
+- Follow the readable-code skill. Small steps, each one green.
+- Every behaviour change gets a test under `tests/unit/` that names its requirement or change request.
+- Never sign with the human key, never create approval or verification evidence, never edit `approvals.md` or `verification.md`, never accept a decision record.
+- No secrets in files, commits, prompts or logs. No personal names in repository content.
+- Nothing new is installed on the owner's machine. Run things only in your own container.
+
+## Checks before the commit (all must pass)
+1. Whole unit suite in your own container built from `.devcontainer/Dockerfile`.
+2. `actionlint` on the workflows.
+3. `tools/check_protected_files.py origin/main HEAD`.
+4. `tools/make_gate_script.py --check` and `tools/check_packages.py`.
+5. Read your own diff top to bottom (the delete pass of readable-code).
+
+## Finish
+- One row in `docs/ai-use-log.md`.
+- Commit with a clear message. Do not push. The owner pushes.
+- Write `report.md` in the folder of the work (or the path the task names). The same text is the pull request description. Keep it short:
+  1. What the human should read first (at most 5 points)
+  2. What was built, with how to run it (one command if possible)
+  3. Decisions you took
+  4. What is uncertain or not done
+  5. Checks with their real output (counts, exit codes)
+  6. Diff size; if over about 400 changed lines, why
+- At the end print the branch name and the push command.
+
+## Stop rules
+- If a check fails and you cannot fix it within the task's scope, stop, commit what is green on the branch, and say so in the report.
+- If the work would need a change to an accepted decision record or an approved requirement, do not make it; describe the needed change in the report.
+- Stop before usage limits make the work half-done: a smaller finished package beats a large broken one.

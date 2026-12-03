@@ -18,8 +18,8 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "inbox", "status", "chain", "approve task", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use"]
+COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "approve task", "run", "resume", "verify", "approve change", "reject",
+            "decide", "merge", "shipped", "use", "serve"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -65,16 +65,33 @@ run_of_chain = obj({
     "blockers": many(obj({"id": rid("BLK"), "code": text, "decision": maybe({"enum": ["retry", "abandon"]})})),
     "merge_commit": maybe(s(COMMIT))})
 
+TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
+inbox_item = obj({
+    "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
+    "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text)})
+
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
-    "inbox": obj({"items": many(obj({
-        "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
-        "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text)})), "count": number}),
+    "inbox": obj({"items": many(inbox_item), "count": number}),
+    # proposed with RC-003 Draft 5 (FR-147); local records only
+    "overview": obj({
+        "frame": obj({"project": text, "confidentiality": {"enum": ["open", "restricted", "local only"]}, "agent": text}),
+        "commit": s(COMMIT),
+        "light": obj({"status": {"enum": ["blocked", "attention", "ok", "unknown"]},
+                      "rule": {"enum": ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress",
+                                        "nothing_waits"]},
+                      "text": text, "records": many(text)}),
+        "requirements": many(obj({"id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
+            "id": task, "status": TASK_STATUS, "runs": number, "latest_run": maybe(s(RUN))}))})),
+        "repository": maybe(text), "last_activity": maybe(obj({"at": text, "record": text})),
+        "unreadable": many(text), "runs": many(run_of_chain),
+        "run_counts": obj({"total": number, "open": number, "merged": number}), "waiting": many(inbox_item),
+        "needs_github": many(text)}),
     "status": obj({"runs": many(obj({"task": task, "run": s(RUN), **{column: text for column in (
         "outcome", "pr", "state", "head", "evidence", "approval", "rejection", "blocker", "verify-trusted", "approval-gate")}})),
         "total": number}),
     "chain": obj({"requirement": obj({"id": requirement, "state": s(STATE)}), "commit": s(COMMIT), "tasks": many(obj({
-        "id": task, "state": s(STATE), "status": {"enum": ["not approved", "approved", "implemented", "verified", "stale"]},
+        "id": task, "state": s(STATE), "status": TASK_STATUS,
         "frame_state": s(STATE),
         "tests": obj({"state": s(STATE), "acceptance_tests": many(text), "test_support": many(text)}),
         "approvals": many(obj({"id": rid("APR"), "states": {"type": "object", "additionalProperties": s(STATE)}, "current": flag})),
@@ -98,6 +115,7 @@ DATA = {
         "access": text, "model": text, "runs": number, "unknown_runs": number,
         "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
         "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
+    "serve": obj({"address": text, "mock": flag}),     # proposed with RC-003 Draft 5 (IR-025)
 }
 # an interrupted `run` or `resume` names what exists
 INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})

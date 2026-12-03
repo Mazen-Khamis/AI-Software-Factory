@@ -109,14 +109,7 @@
               "x-source": "this proposal; research finding on Graphify (sources/C-command-center-ui.md, entry 1); the core has no such data"
             }
           },
-          "required": [
-            "tool",
-            "version",
-            "commit",
-            "generated_at",
-            "options",
-            "model_calls"
-          ],
+          "required": [],
           "additionalProperties": false
         },
         {
@@ -173,13 +166,7 @@
             "x-source": "this proposal; research finding on Graphify (sources/C-command-center-ui.md, entry 1); the core has no such data"
           }
         },
-        "required": [
-          "id",
-          "label",
-          "kind",
-          "file",
-          "community"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Proposed",
@@ -215,12 +202,7 @@
             "x-source": "this proposal; research finding on Graphify (sources/C-command-center-ui.md, entry 1); the core has no such data"
           }
         },
-        "required": [
-          "source",
-          "target",
-          "relation",
-          "provenance"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "x-status": "Proposed",
@@ -233,12 +215,7 @@
     }
   },
   "required": [
-    "project",
-    "available",
-    "origin",
-    "nodes",
-    "links",
-    "truncated"
+    "project"
   ],
   "additionalProperties": false
 }

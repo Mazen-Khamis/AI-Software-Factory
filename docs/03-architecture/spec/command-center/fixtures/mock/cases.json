@@ -1,0 +1,13 @@
+{
+  "comment": "Which fixture the mock server answers with (frontend-handoff.md, section 3). Not a fixture of a resource.",
+  "default": {
+    "overview": "warning",
+    "project": "warning",
+    "inbox": "normal",
+    "chain": "normal"
+  },
+  "by_identifier": {
+    "beamcheck": "empty",
+    "REQ-0002": "empty"
+  }
+}

@@ -76,9 +76,7 @@
           "usage",
           "summary",
           "key",
-          "writes",
-          "offered",
-          "status"
+          "writes"
         ],
         "additionalProperties": false
       },

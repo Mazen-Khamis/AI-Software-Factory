@@ -101,10 +101,7 @@
               "x-source": "this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16"
             }
           },
-          "required": [
-            "name",
-            "target"
-          ],
+          "required": [],
           "additionalProperties": false
         },
         {
@@ -130,15 +127,6 @@
     }
   },
   "required": [
-    "id",
-    "at",
-    "input",
-    "state",
-    "text",
-    "language",
-    "supersedes",
-    "intent",
-    "proposals",
     "is_approval_evidence"
   ],
   "additionalProperties": false

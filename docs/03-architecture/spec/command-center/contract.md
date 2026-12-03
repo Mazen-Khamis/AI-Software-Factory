@@ -40,7 +40,9 @@ Every field, operation and event carries exactly one status, in the schema itsel
 
 Rules of reading: the first that applies wins, from top to bottom. "Implemented" says that the **data** exists in the core; the local server and its operations do not exist, and the server as a whole is Proposed. A container that is Proposed can hold fields that are Implemented (the overview is new, the count of waiting items is not). An approved requirement of stage C that this proposal moves forward stays Approved; that it is moved forward is the proposal.
 
-Counts of the draft: 411 fields (205 Implemented, 3 Approved, 191 Proposed, 12 Future), 19 operations, 13 kinds of event. [core-mapping.md](core-mapping.md) lists each.
+**A field tagged Proposed is optional in the schemas** (changed on 3 Dec 2026 with command center v0): an answer may leave it out, and a frontend shows a missing field as "not available". The same holds for five fields that are Implemented and that the first live server does not ask for, because they need GitHub or another command: `pr`, `state`, `verify-trusted` and `approval-gate` of a run in `project`, and `estimated_cost_usd` in `overview`. `schema`, `resource` and `derived` of the envelope are Implemented since command center v0 and required: the server sends them on every answer. One Proposed field stays required: `is_approval_evidence`, the constant `false` of a proposal and of an utterance, so that its absence remains a schema error. The rule of the traffic light got one more value, `states_unreadable`, which `factory overview` uses.
+
+Counts of the draft: 411 fields (208 Implemented, 3 Approved, 188 Proposed, 12 Future), 19 operations, 13 kinds of event. [core-mapping.md](core-mapping.md) lists each.
 
 ## 3. The envelope
 
