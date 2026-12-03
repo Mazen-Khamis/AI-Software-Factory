@@ -26,6 +26,10 @@ class MockAdapter:
         self.fixtures = fixtures
         self.cases = json.loads((fixtures / CASES).read_text(encoding="utf-8"))
 
+    def state(self) -> str:
+        """What the answers are derived from: the fixtures, which do not move while the server runs."""
+        return "fixtures"
+
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None) -> dict[str, Any]:
         if case is None:
@@ -55,13 +59,17 @@ class LiveAdapter:
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None) -> dict[str, Any]:
         """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed)."""
-        now = views.snapshot(self.project)
+        now = self.state()
         if now != self._derived_from:
             self._derived_from, self._answers = now, {}
         key = (resource, project, requirement)
         if key not in self._answers:
             self._answers[key] = self._derive(resource, project, requirement)
         return self._answers[key]
+
+    def state(self) -> str:
+        """What the answers are derived from: the commits of the branches and the configuration of the clone."""
+        return views.snapshot(self.project)
 
     def _derive(self, resource: str, project: str | None, requirement: str | None) -> dict[str, Any]:
         answer = self.run(self.project, "overview")

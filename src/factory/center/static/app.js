@@ -42,7 +42,8 @@ function errorPanel(envelope) {
     next(envelope.next));
 }
 
-async function show() {
+// `quiet`: the screen was shown before and is only brought up to date, without the loading line and without moving the focus.
+async function show(quiet = false) {
   const [hashPath, query] = (location.hash.slice(1) || "/").split("?");
   const route = ROUTES.find(([pattern]) => pattern.test(hashPath));
   if (!route) {
@@ -55,13 +56,13 @@ async function show() {
     if (link.dataset.screen === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, `Loading ${name}…`));
+  if (!quiet) screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, `Loading ${name}…`));
   const envelope = await fetchResource(resourcePath(...parameters) + (query ? `?${query}` : ""));
   const cases = showDerived(envelope.derived ?? {}, hashPath);
   const answered = envelope.outcome === "done" || envelope.outcome === "nothing_to_do";
   const content = answered ? module.render(envelope.data, envelope, ...parameters) : [errorPanel(envelope)];
   screen.replaceChildren(...content, ...(cases ? [cases] : []));
-  screen.focus();
+  if (!quiet) screen.focus();
 }
 
 document.addEventListener("keydown", (event) => {
@@ -70,5 +71,19 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "2") location.hash = "#/inbox";
   if (event.key === "?") help.showModal();
 });
-window.addEventListener("hashchange", show);
+// Live updates: an event carries no state, it only says "fetch again". The browser reconnects by itself;
+// after a lost connection the picture may be old, so it is fetched again when the stream is back.
+function listen() {
+  const stream = new EventSource("/v0/events");
+  let lost = false;
+  stream.onmessage = () => show(true);
+  stream.onerror = () => { lost = true; };
+  stream.onopen = () => {
+    if (lost) show(true);
+    lost = false;
+  };
+}
+
+window.addEventListener("hashchange", () => show());
 show();
+listen();

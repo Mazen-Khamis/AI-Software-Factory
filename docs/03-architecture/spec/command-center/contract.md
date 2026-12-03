@@ -126,6 +126,8 @@ Kinds of event: `record.added`, `check.changed`, `run.phase_changed`, `task.stat
 
 Where events come from in the live adapter: the server looks at the head of the local records branch and at the checks of the platform at an interval and compares. Nothing in the core emits events. The interval is the "documented update interval" of IR-024.
 
+**What command center v0 does** (IR-026, proposed with RC-006, added on 4 Dec 2026): every 5 seconds the server compares the commits of the local default branch, of the records branch and of `origin/main`. When one moved it sends one event `stream.reset` with `refetch` naming the overview and the inbox; the frontend then fetches again the screen it shows. It sends no finer kind of event and keeps no events, so `Last-Event-ID` is not used: the browser reconnects by itself, and the frontend fetches again when the stream is back. Between events the server sends a comment line. The checks of the platform are not looked at, because the server never calls GitHub.
+
 ## 8. Error model
 
 The outcomes of the command line are the classes; the transport status is added.

@@ -62,3 +62,26 @@ No new requirement row: the three changes are within FR-147 and FR-164.
 
 WP2_CHECKS
 
+## WP-3: Live updates
+
+**Done.** What to look at first: `Handler._send_events` in `src/factory/center/server.py`.
+
+- `GET /v0/events` is a stream of Server-Sent Events, standard library only. Every 5 seconds (`EVENTS_INTERVAL`, documented in `contract.md`, section 7, and in the row of `serve` in `command-line.md`) the server asks its adapter what the answers are derived from: the commits of the default branch, the records branch and `origin/main`.
+- When that moved it sends **one event `stream.reset`** of the contract's event schema, with `refetch` naming the overview and the inbox. It carries no state. Between events it sends a comment line, which is how a closed browser is noticed.
+- The frontend opens one `EventSource`, fetches the shown screen again on an event without the loading line and without moving the focus, and fetches again when a lost stream is back. The browser reconnects by itself.
+- Checked by hand in my container against a live server: an empty commit on the default branch gave one event at the next look; before it only comment lines.
+
+Decisions:
+
+- **One coarse kind of event, not the twelve of the contract.** The task asks for an event "when overview, inbox or a chain changed"; the server sends it when a branch moved, which is the same moment or slightly more often (a commit that changes no view also sends one). The finer kinds need a comparison of answers and were left out.
+- **`Last-Event-ID` is not used:** the server keeps no events; after a reconnect the frontend fetches again.
+- **The interval has no option.** It is a constant; `make_server` takes another value for tests.
+- An open stream holds one thread of the server. Threads are daemon threads, so Ctrl+C ends the server at once.
+- Not looked at: the checks of the platform, because the server never calls GitHub. A run that changes only on GitHub shows after the next fetch of the clone.
+
+New row: IR-026.
+
+### Checks and size
+
+WP3_CHECKS
+

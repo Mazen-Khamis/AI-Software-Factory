@@ -49,7 +49,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 | `factory merge owner owner/…` | – | merges an owner change (ADR-0009; today `merge_owner.py`) | – |
 | `factory shipped --before … --factory …` | – | the check after replacing shipped files (ADR-0008) | – |
 | `factory use` | – | use per access and model: reported tokens, estimated cost, runs with usage `not reported` counted as unknown | CR-009 |
-| `factory serve` | – | serves the command center on `http://127.0.0.1:8787/` until Ctrl+C: four read-only screens from `factory overview` and `factory chain`; `--mock` serves the fixtures of the contract instead of a project, `--port` names another port. It listens on 127.0.0.1 only, answers GET only, and never signs, never writes a record and never calls GitHub (proposed with RC-003 Draft 5, added on 3 Dec 2026, not reviewed) | IR-025, FR-164 (proposed) |
+| `factory serve` | – | serves the command center on `http://127.0.0.1:8787/` until Ctrl+C: four read-only screens from `factory overview` and `factory chain`; `--mock` serves the fixtures of the contract instead of a project, `--port` names another port. An open screen follows the branches of the local clone within 5 seconds, through `GET /v0/events` (IR-026). It listens on 127.0.0.1 only, answers GET only, and never signs, never writes a record and never calls GitHub (proposed with RC-003 Draft 5, added on 3 Dec 2026, not reviewed) | IR-025, FR-164 (proposed) |
 
 ### 4.1 The life of a run
 
