@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Factory command center</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="bar">
+    <strong>Factory command center</strong>
+    <nav aria-label="Screens">
+      <a href="#/" data-screen="overview">Overview</a>
+      <a href="#/inbox" data-screen="inbox">Inbox</a>
+    </nav>
+    <span class="dim">read-only</span>
+    <span id="derived" role="status"></span>
+  </header>
+  <main id="screen" tabindex="-1"></main>
+  <dialog id="help" aria-label="Keyboard shortcuts">
+    <h2>Keyboard shortcuts</h2>
+    <dl class="facts">
+      <dt><kbd>1</kbd></dt><dd>Overview</dd>
+      <dt><kbd>2</kbd></dt><dd>Inbox</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close this list</dd>
+    </dl>
+  </dialog>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

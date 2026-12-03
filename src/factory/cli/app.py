@@ -33,6 +33,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory merge owner owner/…             merge a change of the owner
   factory shipped --before … --factory …  the check after replacing shipped files
   factory use                             use per access and model
+  factory serve [--mock]                  the command center on 127.0.0.1, read-only (proposal)
 
 The project is the current folder unless --project names another. A run or a
 blocker may be named by the last six characters of its identifier. A key is
@@ -227,6 +228,9 @@ def _after_a_failed_signature(session, label: str) -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     """Run one subcommand. Returns the exit code of section 5."""
     arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == ["serve"]:                         # a proposal (RC-003 Draft 5), not a subcommand of command-line.md
+        from factory.center.server import main as serve
+        return serve(arguments[1:])
     out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
     label, session = "", None
     try:
