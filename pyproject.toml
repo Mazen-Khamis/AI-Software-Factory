@@ -13,15 +13,23 @@ dependencies = ["pyyaml>=6", "jsonschema>=4.20", "rich==15.0.0"]
 factory = "factory.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+# setuptools is the build tool named above; the packaging test builds the package with it, without the network.
+dev = ["pytest>=8", "setuptools>=77"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+# The fixtures of the contract stay with the contract under docs/ and are shipped as a folder of the package,
+# so that `factory serve --mock` works from an installed package too. A new package under src/ is added here.
+[tool.setuptools]
+packages = ["factory", "factory.adapters", "factory.center", "factory.center.fixtures", "factory.cli"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+"factory.center.fixtures" = "docs/03-architecture/spec/command-center/fixtures"
 
 [tool.setuptools.package-data]
 factory = ["project_files/.github/workflows/*.yml", "project_files/.factory/verify/*.py", "project_files/.factory/gate/*.py",
            "project_files/.factory/agent/*.py", "project_files/.factory/agent/*.json",
-           "center/static/*", "center/static/screens/*"]
+           "center/static/*", "center/static/screens/*", "center/static/viz/*"]
+"factory.center.fixtures" = ["*.json", "mock/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -750,7 +750,7 @@ def serve(session: Session, args) -> Result:
     from factory.center import adapters, server
     if args.mock and not adapters.FIXTURES.is_dir():
         raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
-                          action("run factory from a checkout of its repository"))
+                          action("install the factory again, or run it from a checkout of its repository"))
     adapter = adapters.MockAdapter() if args.mock else adapters.LiveAdapter(session.project)
     try:
         address = server.serve(adapter, args.port, session.out.note)
