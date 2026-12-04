@@ -1,0 +1,36 @@
+# Browser checks of the command center
+
+The unit suite has no JavaScript runtime and checks the frontend as text only. These scripts open the command center in
+headless Chromium and use it as a person does: clicks, Ctrl+K, back, reload, the clipboard, two window sizes
+(1920x1080 and 1366x768), and the public export opened from its folder. They are not part of the default run:
+no file here is named `test_*.py`, so `pytest` does not collect them.
+
+## Run
+
+In a container built from `.devcontainer/Dockerfile`, with the package installed (`pip install -e ".[dev]"`):
+
+```sh
+sudo apt-get install -y chromium        # once
+pip install websocket-client            # once; used by these scripts only
+sh tests/browser/run.sh [FOLDER]
+```
+
+`run.sh` makes two projects with the helpers of the unit tests (`make_projects.py`), starts `factory serve` three times
+(the mock on port 8787, a project with a merged and a waiting change on 8788, a project with a failed verification on
+8789), writes the public export, and runs the four scripts. It ends with exit code 1 if a check failed. `FOLDER`
+(default: a new temporary folder, which must not hold a run before) receives the projects, the export, the screenshots
+and the logs of the servers. It uses no key, no configuration of a person and no network beyond 127.0.0.1.
+
+## What is checked
+
+| Script | Checks | Covers |
+| --- | --- | --- |
+| `check_shell.py` | 62 | every screen at both sizes, the empty and the error state, the palette, addresses over reload and back, copying a command, keys, the last visit (FR-167) |
+| `check_workflow.py` | 56 | the canvas, the inspector of a stage and of a run, the trace, the failure path, filter and zoom, the graph by module (FR-168) |
+| `check_timeline.py` | 38 | the bottom panel, the agents, and the usability walk: five questions with counted actions, printed as a table (FR-169) |
+| `check_export.py` | 6 | the export opens from its folder, holds no command and no next step, and shows the canvas and the timeline (FR-166) |
+
+## Limits
+
+The scripts wait a fixed time after each step (`drive.py`); on a slow machine a check can fail for that reason alone.
+Run it again before reading a single failure as a defect. The mock checks depend on the fixtures of the contract.

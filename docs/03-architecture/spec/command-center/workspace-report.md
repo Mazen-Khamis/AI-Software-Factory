@@ -1,20 +1,20 @@
 # Workspace of the command center: Report
 
-4 Dec 2026, written by the coding agent (Claude Code). Branch `wp/a1-workspace`, made from `origin/main` at `51340f7`. Not pushed. Three work packages in order. The first two are committed, each green in the whole unit suite before its commit. **The third is finished but not committed:** its run of the whole suite was stopped by the system for lack of memory, and I did not start it again. **Built on a proposal:** the requirement rows of this work take effect only when the human approves the row RC-007 in `changes.md`; its approval cell is empty.
+4 Dec 2026, written by the coding agent (Claude Code). Branch `wp/a1-workspace`, made from `origin/main` at `51340f7`. Not pushed. Three work packages in order. All three are committed, each green in the whole unit suite before its commit; from the third on the suite ran in three parts in one container, because the machine was short of memory. Later commits of the same day are in the section "Follow-up". **Built on a proposal:** the requirement rows of this work take effect only when the human approves the row RC-007 in `changes.md`; its approval cell is empty.
 
 ## What the human should read first
 
-1. **All three work packages are built; WP-3 is staged and not committed.** The whole suite did not run to its end for it (section "Checks"). Run the suite, then commit what is staged, or tell me to. The command center is one workspace: navigation, Mission Control, a workflow canvas per task, an inspector that follows the selection, a bottom panel with a timeline. It stays read-only. The look is the one of before; nothing was restyled.
+1. **All three work packages are built and committed.** The command center is one workspace: navigation, Mission Control, a workflow canvas per task, an inspector that follows the selection, a bottom panel with a timeline. It stays read-only. The look is the one of before; nothing was restyled.
 2. **The core now derives the state of every stage.** `factory workflow` is a new reading subcommand; its rules are in `src/factory/cli/workflow.py`, function `stages_of`. This is the part to review with the most care, because every colour on the canvas comes from it. Section 4.3 of `command-line.md` states the rules in words.
 3. **One point of an approved row changes, as the task asked:** a public export holds no command and no next step any more. The approved text of FR-166 allows a command as text. I did not change that text; the change is stated in the row RC-007 only. Say if FR-166 itself should be reworded.
-4. **The frontend was checked in a real browser, but those checks are not in the repository.** 162 checks at 1920x1080 and 1366x768 ran in a container of my own through a script that drives headless Chromium. The unit suite checks the frontend only as text. Nothing in the pipeline of the repository would notice a broken screen.
+4. **The frontend is checked in a real browser by scripts in `tests/browser/`.** 162 checks at 1920x1080 and 1366x768 drive headless Chromium; they are not part of the default run of the suite and need Chromium (`tests/browser/README.md`). They found one defect of the core, which is fixed (section "Follow-up").
 5. **The whole change is 6,400 lines, of which about 4,000 are generated JSON.** The written part (frontend, core, tests, documents) is about 2,400 lines, inside the target. The section on size says why the generated part is so large.
 
 | WP | State | Commit |
 | --- | --- | --- |
 | 1 Shell, navigation, first screen | done | `62c1567` |
 | 2 Workflow per task and inspector | done | `620b596` |
-| 3 Timeline, agents, usability check | built, staged, not committed | – |
+| 3 Timeline, agents, usability check | done | `0e0d036` |
 
 How to run it: `factory serve` for a project, `factory serve --mock` for the fixtures, then `http://127.0.0.1:8787/`. `factory workflow` and `factory workflow TASK-…` print the stages in a terminal. `Ctrl+K` opens the palette, `?` lists the keys.
 
@@ -53,7 +53,7 @@ Checks: whole suite 1352 passed, 15 skipped, 42 deselected in 801 s; actionlint 
 
 ## WP-3: Timeline, agents, usability check
 
-**Built, not committed.** What to look at first: the usability table below, and `bottom.js`.
+**Done.** What to look at first: the usability table below, and `bottom.js`.
 
 What was built:
 
@@ -63,7 +63,7 @@ What was built:
 - **Agents.** Only the agents the records name: the coding agent of each run record, by name and version, and the verification of each evidence record, by the file of its definition. A run without a run record has no recorded agent and is counted for none. Each agent can be inspected with its runs or evidence records.
 - **Backlog.** The deferred work is written into `docs/07-optimization/command-center-backlog.md`, eight entries from the task and four points seen while building. None is built.
 
-Checks: see the section "Checks" below; the whole suite did not run to its end. In the browser: 38 of 38 checks, and 6 of 6 for the public export opened from its folder.
+Checks: whole suite in three parts, 1356 passed, 15 skipped, 42 deselected; actionlint exit 0; the other checks ok. In the browser: 38 of 38 checks, and 6 of 6 for the public export opened from its folder.
 
 ## Usability check
 
@@ -119,8 +119,8 @@ Limits of this check. A script walked it, not a person; it shows that a short pa
 
 ## What is uncertain or not done
 
-- **The browser checks are not repeatable from the repository.** They need Chromium and a package for WebSockets, which I installed in my own container only. The repository has no way to run JavaScript in its suite, and I added none, because the task allowed no new dependency.
-- **One run of the WP-3 checks gave 35 of 38,** directly after a restart of the three servers and the screenshot run. Four later runs gave 38 of 38, one of them directly after a restart. I did not find which three failed; I suspect the fixed waits of my script against servers that had not derived anything yet.
+- **The browser checks are outside the default run.** They need Chromium and the package `websocket-client`, which are no dependency of the project; nothing in the pipeline of the repository runs them. They wait a fixed time after each step, so a slow machine can fail a check.
+- **The run that gave 35 of 38 is explained** (section "Follow-up"): it was a defect of the core, not the waits of the script.
 - **`stages_of` is about 80 lines,** over the aim of 30. It is one table of rules read from top to bottom; I left it whole so that it can be compared with section 4.3 line by line.
 - **Speed was measured on a small project only:** 2 tasks and 12 records, in my container. First `overview` 0.59 s, `workflow` after it 0.37 s, repeated 0.26 to 0.32 s, a repeated request to the server 0.003 s. `workflow` is a second derivation beside `overview`; on the large project of the night before it was not measured, and nothing was measured on Windows.
 - **Several projects exist in mock mode only.** A live server shows one project.
@@ -134,16 +134,41 @@ Limits of this check. A script walked it, not a person; it shows that a short pa
 
 ## Checks
 
-For the staged state of WP-3. The whole suite was started in a fresh container of my own and stopped by the system after about 7 minutes, because the machine was short of memory; it printed no result. I did not start it again and removed my containers to free memory.
+For WP-3 (`0e0d036`), in a container of my own. The first run of the whole suite was stopped by the system after about 7 minutes, because the machine was short of memory. On the word of the human it ran again in three parts, one after the other; together they are the 1371 tests the suite collects (42 more are deselected, the integration tests).
 
 | Check | Result |
 | --- | --- |
-| Whole unit suite | **not completed** for WP-3. For WP-2, which WP-3 builds on: 1352 passed, 15 skipped, 42 deselected |
-| The five test files WP-3 touches or depends on (`test_workspace`, `test_export`, `test_command_center_contract`, `test_command_center_server`, `test_markers`) | 136 passed, on the state before one last merge of two import lines in `test_workspace.py` |
-| actionlint on the four workflows | not run for WP-3; exit 0 for WP-2, and WP-3 changes no workflow |
-| `tools/make_gate_script.py --check`, `tools/check_packages.py` | not run for WP-3; ok for WP-2 |
-| `tools/check_protected_files.py origin/main HEAD` | protected-files: no finding (the two commits; WP-3 touches no protected file) |
+| Part 1: `tests/unit/test_[a-l]*.py` | 557 passed, 6 skipped |
+| Part 2: `tests/unit/test_[m-r]*.py` | 525 passed, 8 skipped |
+| Part 3: `tests/unit/test_[s-z]*.py`, `tests/conformance`, `tests/security`, `tests/integration` | 274 passed, 1 skipped, 42 deselected |
+| Whole unit suite, sum | 1356 passed, 15 skipped, 42 deselected |
+| actionlint on the four workflows | exit 0 |
+| `tools/make_gate_script.py --check`, `tools/check_packages.py` | ok, ok |
+| `tools/check_protected_files.py origin/main HEAD` | protected-files: no finding |
 | Browser, WP-1 (62), WP-2 (56), WP-3 (38), public export (6) | 162 of 162 in the last run of each |
+
+## Follow-up
+
+Four tasks of the human after the first report, each its own commit, each with the whole suite in the same three parts before it.
+
+**The browser checks are in the repository:** `tests/browser/`, with `README.md`. `sh tests/browser/run.sh` makes two projects with the helpers of the unit tests, starts three servers, writes the public export and runs four scripts. No file is named `test_*.py`, so the default run does not collect them.
+
+**The 35-of-38 case came back, and it was a defect of the core.** Three runs of the scripts, as they were:
+
+| Run | Result | Checks that failed |
+| --- | --- | --- |
+| 1 | 162 of 162 | none |
+| 2 | in the WP-3 script two checks failed and the script stopped at a third; the other three scripts passed, 124 of 124 | "live: a failed verification is one failed stage with its blocker" at 1920x1080 and at 1366x768; then "usability live: 2 why is this task blocked", where the script stopped because the link of the blocker was not on the page, so the three checks after it did not run |
+| 3 | 161 of 162 | "usability live: 2 why is this task blocked" |
+
+All three checks read the project with the failed verification. The cause: `RecordsBranch._store_head` wrote the stored head through one temporary file with a fixed name. A page asks for several answers at once; two readers wrote the same file, the second found nothing to move, and the answer was "the records branch is not valid" (HTTP 409) for a branch that was valid. Which answer lost was chance: `overview` in run 2, `inbox` in run 3. The code is from before this branch; any two reading commands at the same time could meet it.
+
+The fix (`b7daab8`) gives each writer its own temporary file. The test `test_two_readers_at_the_same_time_both_store_the_head` holds both readers until both have written, failed before the fix and passes after it. Three runs of the browser checks after the fix: 162 of 162 each, and no refused answer in the logs of the servers. This was not asked for; I fixed it because it made a valid project look invalid at random, and it is one line of the core with a test.
+
+| Commit | Whole suite, sum of three parts | Other checks |
+| --- | --- | --- |
+| `b7daab8` fix of the stored head | 1357 passed, 15 skipped, 42 deselected | actionlint exit 0; gate script ok; packages ok; protected files: no finding |
+
 
 ## Size
 
