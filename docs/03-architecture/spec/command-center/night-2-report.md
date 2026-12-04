@@ -2,7 +2,26 @@
 
 4 Dec 2026, written by the coding agent (Claude Code). Branch `wp/a1-night-2`, made from `origin/main` at `e3baee3`. Not pushed. Six work packages in order, each its own commit. **Built on a proposal:** the requirement rows of this night take effect only when the human approves the row RC-006 in `changes.md`. This text is also meant as the description of the pull request.
 
-SUMMARY_PLACEHOLDER
+## What the human should read first
+
+1. **WP-1 to WP-5 are done, WP-6 (`factory init`) is left out entirely.** Its steps on GitHub cannot be confirmed without calling GitHub, which this session may not do; the section at the end says more.
+2. **Speed: the cause was only in part the one expected.** One `factory overview` started 1,098 Git processes; 156 of them checked signatures, most of the rest read the same artifacts again and again. Now 285 the first time ever, about 130 after a new record, 1 when nothing changed. **Nothing was measured on Windows.** By the count of processes the very first run is still over the target of 5 s there (about 9 s); the other targets should hold.
+3. **A cache now stands between a reading command and the signature checks.** It keeps only checks that passed, only for the signers and approvers they were made with, and no command that signs or merges reads it. It is a file of the same user: read the limit in the section of WP-1 before approving FR-148.
+4. **The full suite found one failure after WP-1 was committed** (a test double of the owner tools did not take a new keyword). It is fixed in its own commit; WP-2 and WP-3 were already committed on top by then, with only the tests of their own files run. From there on every commit was green in the whole suite.
+5. **Five new requirement rows wait for RC-006:** FR-148, QR-025, IR-026, FR-165, FR-166 (and no row for WP-2). Stage `A`, state `active`, "Stage A.1, RC-006" in the text, approval cell of RC-006 empty.
+
+| WP | State | Commit |
+| --- | --- | --- |
+| 1 Speed | done | `bd5e4b9`, fix `f6a9d79` |
+| 2 Small fixes | done | `a26ae69` |
+| 3 Live updates | done | `f1275b0` |
+| 4 Graph of the code | done | `3e12bd7` |
+| 5 Public view | done | `1abf731` |
+| 6 `factory init` | left out | – |
+
+How to run it: `factory serve` (live, with updates and the graph), `factory graph`, `factory export --public FOLDER`.
+
+No shell command was refused for want of a permission.
 
 ## WP-1: Speed
 
@@ -46,7 +65,10 @@ Breakdown before, from cProfile and a count of `subprocess.run`: 588 `git show`,
 
 ### Checks and size
 
-WP1_CHECKS
+- New tests: `tests/unit/test_local_cache.py`, 9 tests. A record replaced by an unsigned one after a cached run is refused; a record added unsigned is refused twice and leaves no entry; a signer removed from the allowed signers makes its record refused although it was cached; a broken or deleted cache is an empty cache; a command with a key writes no cache; `overview` is derived once and again after a new record; the server keeps an answer until a branch moves.
+- Whole suite on this commit: **1 failed, 1303 passed, 15 skipped, 42 deselected** (14 min 45 s). The failure: `test_owner_use_prints_the_sums_of_the_run_records_of_the_local_records_branch`, whose stand-in for the records branch takes no keyword. Fixed in `f6a9d79`: a command that keeps no checks makes the records branch exactly as before. Green from the suite of WP-4 on.
+- actionlint 1.7.12: exit code 0. `make_gate_script --check`: `ok`. `check_packages`: `ok`.
+- Size: 14 files, 452 added, 54 removed (with the start of this report); the fix 3 added, 1 removed.
 
 ## WP-2: Small fixes
 
@@ -60,7 +82,9 @@ No new requirement row: the three changes are within FR-147 and FR-164.
 
 ### Checks and size
 
-WP2_CHECKS
+- Tests changed or added in `tests/unit/test_cli.py` and `tests/unit/test_command_center_server.py`: the exceptions of `overview` in order with their commands, a reason without a long hash, `views.brief` on a commit and two states. The four affected files: `175 passed`.
+- Whole suite: not run on this commit alone; green in the suite of WP-4.
+- Size: 11 files, 134 added, 25 removed, of which 55 are the generated schema.
 
 ## WP-3: Live updates
 
@@ -83,7 +107,9 @@ New row: IR-026.
 
 ### Checks and size
 
-WP3_CHECKS
+- New tests in `tests/unit/test_command_center_server.py`: one event after a prepared change, conforming to the event schema, and none in about six looks without a change; the live adapter reports a moved branch; `/v0/events` refuses POST, PUT, PATCH and DELETE. The file: `23 passed`.
+- Whole suite: not run on this commit alone; green in the suite of WP-4.
+- Size: 10 files, 167 added, 17 removed.
 
 ## WP-4: Graph of the code (Graphify)
 
@@ -108,7 +134,9 @@ New row: FR-165.
 
 ### Checks and size
 
-WP4_CHECKS
+- New tests: `tests/unit/test_code_graph.py`, 10 tests with the parameters: the cut of the real file read into the form of the contract and valid against its schema; refused for another schema version, a link or node from a model, a link without origin, a file without nodes; the limit of an answer; no `subprocess` in the reader and no dependency on Graphify; `factory graph` and the server end to end.
+- Whole suite on this commit: **1318 passed, 15 skipped, 42 deselected** (12 min 15 s). actionlint: exit code 0. `make_gate_script --check`: `ok`. `check_packages`: `ok`.
+- Size: 27 files, 1,295 added, 34 removed, of which about 900 are the fixture cut from the real file and the generated schema, and three are screenshots. About 400 lines written by hand; over the 400 of the skill because reader, subcommand, route, drawing and tests belong together.
 
 ## WP-5: Minimal public view (static export)
 
@@ -133,5 +161,38 @@ New row: FR-166.
 
 ### Checks and size
 
-WP5_CHECKS
+- New tests: `tests/unit/test_export.py`, 5 tests with the parameters (see above and the row FR-166).
+- Whole suite on this commit: **1323 passed, 15 skipped, 42 deselected** (12 min 3 s), in a container of my own built from `.devcontainer/Dockerfile` and removed afterwards. `main` has 1295; the branch adds 28. The 15 skipped tests exist on Windows only or need a recorded bundle that does not exist yet. actionlint 1.7.12 on `.github/workflows/tests.yml` and the three shipped workflows: exit code 0. `make_gate_script --check`: `ok`. `check_packages`: `ok`. The report and the row of the AI use log were finished after this run; no test reads them.
+- Size: 19 files, 364 added, 14 removed, of which 83 are the generated schema.
+
+## WP-6: `factory init`
+
+**Not done, left out entirely.** Nothing of it is in the branch.
+
+- RC-003 Draft 3, section 3, outcome 1, asks that each step on GitHub is tried once against a test repository before `init` is built on it. This session may not call GitHub, so no such step could be confirmed, and `factory-init.md` marks twelve of nineteen steps as "API, confirm".
+- The local half alone (files, the signed first commit, the records branch, the printed manual steps) would have been possible, but it signs with the human key and pushes, and it is not what "finished" means in the draft. A half was not wanted.
+- "With one-command installation" in the task is not in the draft; I could not tell whether it means the installation of the factory or of a project.
+
+What would unblock it: one session that may call a test repository on GitHub with its own token, or the human running the twelve calls once and recording which the API takes.
+
+## Checks of the whole branch
+
+- `tools/check_protected_files.py origin/main HEAD`: `protected-files: no finding.`, exit code 0.
+- No file under `docs/02-requirements/approvals.md` or `verification.md` changed; no decision record changed.
+- Every container of mine is removed; the image `factory-agent-own:a1` stays. Chromium and Graphify were installed only inside containers.
+- Not done: no integration test, no call of GitHub, no run against a real project, no measurement on Windows, no push.
+
+## Diff size of the branch
+
+Seven commits. Against `main`: 44 files, 2,451 added and 119 removed lines, and four screenshots. Of the added lines 1,038 are generated schemas and the fixture cut from the real Graphify file; 234 are this report and the other documents; about 1,180 are code and tests written by hand.
+
+## Push
+
+Branch: `wp/a1-night-2`
+
+```
+git -C C:\Mazen\Studium\Master\Projects\AI-Software-Factory-agent push -u origin wp/a1-night-2
+```
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
