@@ -1,0 +1,59 @@
+# Documentation: the map
+
+Where everything is. **Read first** marks what a newcomer reads in the first half hour; the rest is for looking things up.
+
+## Start here
+
+| Document | Content |
+| --- | --- |
+| [../README.md](../README.md) | **Read first.** What the factory is, why, the quickstart |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | **Read first.** The parts and how they fit, on one page |
+| [GLOSSARY.md](GLOSSARY.md) | **Read first**, or when a term is unclear. Every term a newcomer meets |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | **Read first** before a change. Setup, tests, branches, pull requests |
+| [../AGENTS.md](../AGENTS.md) | The rules for coding agents that work in this repository |
+
+## The folders
+
+The numbers give the order in which the documents came to be: from why, over what, to how, and to what was learned.
+
+| Folder | Content |
+| --- | --- |
+| [00-research/](00-research/) | A journal of the literature the project started from |
+| [01-vision/](01-vision/) | Why the project exists: goals, principles, stages, non-goals, and the history of the vision |
+| [02-requirements/](02-requirements/) | What must be fulfilled, as verifiable requirements with identifiers, and the governance records: approvals, change requests, verification records |
+| [03-architecture/](03-architecture/) | How it is built: principles, the system architecture, decision records (ADR), specifications |
+| [04-engineering-process/](04-engineering-process/) | How the factory itself is developed and how a project is set up |
+| [05-evaluation/](05-evaluation/) | What was tried and measured: experiments |
+| [06-backlog/](06-backlog/) | The plan of a stage as work packages |
+| [07-optimization/](07-optimization/) | What the use of the factory taught: findings, proposals, the backlog of the command center, research for the next stage |
+| [90-archive/](90-archive/) | Documents from before version 1.0 of the vision. Superseded; their links may be dead |
+| [releases/](releases/) | The report of each release |
+| [ai-use-log.md](ai-use-log.md) | Every work session in which an AI was used, and how its result was checked |
+
+## By question
+
+| Question | Document |
+| --- | --- |
+| Why does this exist, and what is it not? | [vision.md](01-vision/vision.md) |
+| What exactly must the factory do? | [02-requirements/README.md](02-requirements/README.md), then the file of the category |
+| What was approved, changed, verified? | [approvals.md](02-requirements/approvals.md), [changes.md](02-requirements/changes.md), [verification.md](02-requirements/verification.md) |
+| Which rules does every design decision follow? | [principles.md](03-architecture/principles.md) |
+| Where are the boundaries of trust? | [system-architecture.md](03-architecture/system-architecture.md), section 3 |
+| Why was it decided this way? | the decision records in [03-architecture/adr/](03-architecture/adr/), ADR-0001 to ADR-0010; ADR-0010 is proposed, not accepted |
+| What does a record look like? | [record-formats.md](03-architecture/spec/record-formats.md) |
+| What does a command do, and what does it answer? | [command-line.md](03-architecture/spec/command-line.md) |
+| What do the workflows on GitHub do? | [github-and-ci.md](03-architecture/spec/github-and-ci.md) |
+| How does the core reach a coding agent? | [adapter-contract.md](03-architecture/spec/adapter-contract.md), [model-provider.md](03-architecture/spec/model-provider.md) |
+| What may the command center show, and in which form? | [contract.md](03-architecture/spec/command-center/contract.md), with schemas, fixtures and [openapi.json](03-architecture/spec/command-center/openapi.json) beside it |
+| How is a change of the factory made? | [development-workflow.md](04-engineering-process/development-workflow.md), [rules-from-requirements.md](04-engineering-process/rules-from-requirements.md) |
+| Which key and which token exists where? | [rights-and-credentials.md](04-engineering-process/rights-and-credentials.md) |
+| How is a project set up and a task run? | [integration-setup.md](04-engineering-process/integration-setup.md), [walking-skeleton.md](04-engineering-process/walking-skeleton.md) |
+| What did stage A show, and what not? | [stage-a-findings.md](07-optimization/stage-a-findings.md), [v0.1.0-report.md](releases/v0.1.0-report.md) |
+| What is planned or left out? | [stage-a-plan.md](06-backlog/stage-a-plan.md), [command-center-backlog.md](07-optimization/command-center-backlog.md), [draft 3 of RC-003](07-optimization/RC-003-stage-a1-draft.md) and [draft 5](07-optimization/RC-003-stage-a1-draft-5.md), [the proposal for `factory init`](07-optimization/factory-init.md) |
+| What did a work session deliver? | the reports: [contract](03-architecture/spec/command-center/report.md), [command center v0](03-architecture/spec/command-center/v0-report.md), [night 2](03-architecture/spec/command-center/night-2-report.md), [workspace](03-architecture/spec/command-center/workspace-report.md), [stored head on Windows](03-architecture/spec/head-store-report.md) |
+| Can the platform enforce the separation at all? | [experiment E1](05-evaluation/experiments/E1-agent-execution-and-trust.md), results [part 1](05-evaluation/experiments/E1-results-part-1.md) and [part 2](05-evaluation/experiments/E1-results-part-2.md) |
+| What does the literature say? | [Research_Results.md](00-research/Research_Results.md) |
+
+## How to read a status
+
+Many documents carry a status line. **Approved** or **accepted** means the owner decided it, and the record of that is in [approvals.md](02-requirements/approvals.md), in a row of [changes.md](02-requirements/changes.md), or in the section "Accepted by" of a decision record. **Proposed**, **draft** and **not reviewed** mean exactly that: the text may be built on only after the owner has decided. A report says what a session did and found at its date; it is not updated afterwards, so it can name paths and states that have changed since.

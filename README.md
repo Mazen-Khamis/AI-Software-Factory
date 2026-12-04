@@ -1,15 +1,62 @@
 # AI Software Factory
 
-A command-line tool that puts a coding agent inside an engineering process it cannot change: acceptance tests are approved before the agent starts, verification runs out of its reach, and nothing is merged without a human approval and passed evidence.
+The AI Software Factory is a command-line tool that puts a coding agent inside an engineering process the agent cannot change. A human writes and approves a requirement, a task and its acceptance tests before any agent runs. The agent then implements on a branch of its own, and the tests run in a CI workflow out of its reach. A change is merged only if the human approved exactly this state and passed evidence exists for exactly this state. Every step leaves a signed record in the project repository, and a local, read-only command center shows these records in a browser.
 
-> **Status: stage A prototype, release v0.1.0 (30 Nov 2026).** This is a walking skeleton that proves one controlled chain for one project type. It is not a finished engineering organisation, and it is not yet easier to use than a coding agent alone. See [what stage A can and cannot do](#what-stage-a-can-and-cannot-do).
+> **Status: prototype.** Stage A, the walking skeleton, is released as v0.1.0 (30 Nov 2026). Stage A.1, which adds the command center, is in work. This is not a finished engineering organisation, and it is not yet easier to use than a coding agent alone. See [what stage A can and cannot do](#what-stage-a-can-and-cannot-do).
 
-## The problem
+## Why
 
-A coding agent can implement, test and review software. Without an engineering process that is enforced independently of it, two things are not guaranteed:
+A coding agent can implement, test and review software. The open question is trust: why should anyone believe that code made by an AI does what was asked? Without a process that is enforced independently of the agent, two things are not guaranteed:
 
 - the acceptance criteria may be defined or changed by the same agent that implements against them;
-- approvals and verification evidence may not be preserved systematically, so that later nobody can show which state was approved, which state was tested, and which state was merged.
+- approvals and test results may not be kept, so that later nobody can show which state was approved, which was tested and which was merged.
+
+The factory answers with signed evidence, not with a promise. Approvals are signed with a key only the human holds, the test result is attested by the platform, and a gate checks both again before a merge. The whole chain can be shown afterwards with one command.
+
+## What works today
+
+- **The whole chain for one project type** (an engineering tool in Python): requirement, approved tests, agent run, independent verification, approval, merge, each with its signed record. Details are in the [table below](#what-stage-a-can-and-cannot-do).
+- **A command line**, `factory`; its [commands](#commands) are listed below.
+- **A command center in the browser**, local and read-only: what waits for the human, the stages of every task, the records, the agents and the costs. It approves nothing and writes nothing; an action appears as the command to type.
+- **A mock mode** that shows the command center with example data, without a project, a key, GitHub or a network. The quickstart uses it.
+
+## Quickstart: the command center in five minutes
+
+You need Git and Python 3.12 or later. Nothing else: no account, no key, no project.
+
+Linux and macOS:
+
+```
+git clone <address of this repository> factory
+cd factory
+python3 -m venv ../venv
+../venv/bin/python -m pip install .
+../venv/bin/factory serve --mock
+```
+
+Windows (command prompt or PowerShell):
+
+```
+git clone <address of this repository> factory
+cd factory
+python -m venv ..\venv
+..\venv\Scripts\python -m pip install .
+..\venv\Scripts\factory serve --mock
+```
+
+The last command prints `command center: http://127.0.0.1:8787/`. Open that address in a browser. You see Mission Control with the example project `trusscalc`; `Ctrl+K` opens a palette that jumps anywhere, and `?` lists the keys. `Ctrl+C` in the terminal ends the server. Another port: `factory serve --mock --port 9000`.
+
+Everything you see in mock mode comes from example files, the fixtures of the contract. To work on the code, install with `pip install -e ".[dev]"` instead; [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+
+## Where to go next
+
+| You want to | Read |
+| --- | --- |
+| change something and open a pull request | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| find a document | [docs/README.md](docs/README.md), the map of the documentation |
+| understand how the parts fit | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), one page |
+| look up a term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| know the rules for coding agents | [AGENTS.md](AGENTS.md) |
 
 ## The idea
 
@@ -47,14 +94,6 @@ flowchart TD
 
 The dotted lines are the point: a record is written at every step, not only after the merge. Approvals, rejections and decisions are signed with the human key; work orders, run records, evidence and blockers with a recording key of the factory. The merge itself is a commit on the default branch that the records point to.
 
-## Terms
-
-- **The human** is the person who approves requirements, tasks and changes and decides blockers. In stage A this is one person, who holds the human key. The documents of this repository say "the human" for this person.
-- **Owner** survives in identifiers, because it is part of names that are in use: the principal `owner@role-human` in the list of signers, the branch prefix `owner/`, the command `factory merge owner`, the scripts under `tools/owner/`. In the specifications, "the owner of a project" is the GitHub account that owns the repository.
-- **Owner change** (`factory merge owner`): a change by the human outside a task, for example a new requirement, task or test, made on a branch whose name starts with `owner/` and checked by the same gate.
-- **Frame**: the file `.factory/frame.yaml` of a project. It names the project, its approvers and the coding agent.
-- **Shipped files**: the workflows and scripts the factory puts into a project repository. The factory refuses to work while they differ from the version it ships.
-
 ## What stage A can and cannot do
 
 Figures are those of [stage-a-findings.md](docs/07-optimization/stage-a-findings.md) and of the verification records VR-009 to VR-014 in [verification.md](docs/02-requirements/verification.md). They come from a few runs on small repositories and are not a benchmark.
@@ -71,14 +110,14 @@ Figures are those of [stage-a-findings.md](docs/07-optimization/stage-a-findings
 | **Not yet: a team of agent roles** | One implementing agent and the verification. Analyst, architect, planner, test designer and reviewer do not exist; the human writes requirement, task and tests. |
 | **Not yet: a sandbox in which the agent runs tests** | The agent has no shell. It cannot run a test; a mistake shows only in the verification. |
 | **Not yet: correction of its own errors by the agent** | A failed verification is a blocker for the human. A retry is a new run after a human decision; nothing of the failure is fed back automatically. |
-| **Not yet: a command center** | No graphical interface. Everything is the command line, Git and, for several steps, the web pages of GitHub. |
+| **Since stage A: a command center that only reads** | `factory serve` shows the records in a browser (stage A.1). Every action is still a command on the command line, and several steps of the setup are web pages of GitHub. |
 | **Not yet: automated project setup** | Repository settings, rules, keys and secrets are set by hand; `factory doctor` only checks them. |
 | **Not yet: autonomous orchestration of several tasks** | One task and one run at a time, each started by the human. |
 | **Other known limits** | One project type (an engineering tool in Python with a command line). Only GitHub. Only Claude Code as a real agent. Windows was the machine of the trials; the full test suite is slow there. Whether unattended use of a subscription token fits the provider's terms is an open check (VR-014). One finding is open and not reproduced: a right passphrase was refused twice (VR-012). |
 
 Stage A showed that the safety controls that were tested hold. It did not show that using the factory is easier, faster or more valuable than working directly with a capable coding agent; that is the question of the later stages.
 
-## Trying it
+## Using it with a real project
 
 Setup is manual and takes over an hour today. There is no installer and no hosted version. The two guides were written for the trials of stage A and name the repositories that were used then; read them as a record of what was done, and replace the repository names with your own.
 
@@ -113,7 +152,7 @@ On Windows the two programs are `..\venv\Scripts\python.exe` and `..\venv\Script
 python -m pytest
 ```
 
-The unit suite calls neither GitHub nor a model. It takes about ten minutes on Linux.
+The unit suite calls neither GitHub nor a model. It takes about thirteen minutes on Linux; [CONTRIBUTING.md](CONTRIBUTING.md) says how to run a part of it.
 
 **Set up a project and run a task**
 
@@ -141,6 +180,11 @@ Every command ends with an exit code of a fixed set and a line `Next:` that name
 | `factory merge owner owner/…` | merges an owner change, a change by the human outside a task |
 | `factory shipped --before … --factory …` | checks a project after its shipped files were replaced |
 | `factory use` | shows the use per access and model, as the agent reported it |
+| `factory overview` | shows the state of the project with a traffic light and its reason |
+| `factory workflow [TASK-…]` | shows the stages of each task, with their state and the next command |
+| `factory graph` | shows the graph of the code, read from a file the tool Graphify wrote |
+| `factory serve [--mock]` | serves the command center on 127.0.0.1, read-only |
+| `factory export --public FOLDER` | writes a static snapshot of the command center of an open project |
 
 The specification is [command-line.md](docs/03-architecture/spec/command-line.md).
 
@@ -149,48 +193,29 @@ The specification is [command-line.md](docs/03-architecture/spec/command-line.md
 | Stage | State | Content |
 | --- | --- | --- |
 | A | released as v0.1.0 | Walking skeleton: one requirement through the whole chain, by command line, with one agent and a test adapter. |
-| A.1 | planned; its change record [RC-003](docs/07-optimization/RC-003-stage-a1-draft.md) is a draft and not approved | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
+| A.1 | in work; its change requests RC-003, RC-006 and RC-007 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/07-optimization/RC-003-stage-a1-draft.md) is the plan it started from | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
 | B | not started | Roles and approvals: analyst, architect, planner, test designer and reviewer; several tasks; change impact. |
 | C | not started | Command center, hosted, with sign-in for invited users. |
 | D | not started | Comparison of "agent alone" against "agent with factory" on prepared changes. |
 
-The stages B to D are those of the [vision](docs/01-vision/vision.md), section 11. Their order and content may change with RC-003.
+The stages B to D are those of the [vision](docs/01-vision/vision.md), section 11. Their order and content may change with a change request.
 
-## Documentation
-
-| Document | Content |
-| --- | --- |
-| [Vision](docs/01-vision/vision.md) and its [change history](docs/01-vision/changes.md) | Why the project exists, its goals, principles, stages and non-goals |
-| [Requirements](docs/02-requirements/README.md) | Verifiable requirements by category, with [approvals](docs/02-requirements/approvals.md), [change records](docs/02-requirements/changes.md), [verification records](docs/02-requirements/verification.md) and [coverage](docs/02-requirements/coverage.md) |
-| [Architecture principles](docs/03-architecture/principles.md) | The rules every architecture decision refers to |
-| [System architecture](docs/03-architecture/system-architecture.md) | Boundaries, components, interfaces and information flows |
-| [Decision records](docs/03-architecture/adr/) | ADR-0001 to ADR-0009 |
-| Specifications: [record formats](docs/03-architecture/spec/record-formats.md), [adapter contract](docs/03-architecture/spec/adapter-contract.md), [GitHub and CI](docs/03-architecture/spec/github-and-ci.md), [model provider](docs/03-architecture/spec/model-provider.md), [command line](docs/03-architecture/spec/command-line.md) | The contracts and formats the code implements |
-| [Development workflow](docs/04-engineering-process/development-workflow.md) and [rules from requirements](docs/04-engineering-process/rules-from-requirements.md) | How the factory itself is developed |
-| [Rights and credentials](docs/04-engineering-process/rights-and-credentials.md) | Which key and which token exists where, and what each may do |
-| [Integration setup](docs/04-engineering-process/integration-setup.md) and [walking skeleton](docs/04-engineering-process/walking-skeleton.md) | The guides of stage A |
-| [Experiment E1](docs/05-evaluation/experiments/E1-agent-execution-and-trust.md) with results [part 1](docs/05-evaluation/experiments/E1-results-part-1.md) and [part 2](docs/05-evaluation/experiments/E1-results-part-2.md) | Whether the platform can enforce the security requirements, and how each agent behaves |
-| [Plan of stage A](docs/06-backlog/stage-a-plan.md) | The work packages of the walking skeleton |
-| [Optimization](docs/07-optimization/README.md): [findings of stage A](docs/07-optimization/stage-a-findings.md), [draft RC-003](docs/07-optimization/RC-003-stage-a1-draft.md), [proposal for `factory init`](docs/07-optimization/factory-init.md) | What the use of stage A taught, and what is proposed because of it |
-| [Research](docs/00-research/Research_Results.md) | A compact journal of the literature |
-| [Archive](docs/90-archive/) | Documents from before version 1.0 of the vision, superseded; their links may point to files that no longer exist |
-| [AI use log](docs/ai-use-log.md) | Every work session in which an AI was used, and how its result was checked |
-| [Release v0.1.0](docs/releases/v0.1.0-report.md) and [CHANGELOG](CHANGELOG.md) | What this release contains and what was changed for it |
-
-Most of this repository, code and documents, was written with AI tools under the review of the human; the AI use log says which part by which tool. [AGENTS.md](AGENTS.md) holds the rules for coding agents that work in this repository.
-
-### Repository layout
+## Repository layout
 
 ```text
 .
-├── src/factory/         the Python package: core, adapters, command line, shipped files
+├── src/factory/         the Python package: core, adapters, command line, command center, shipped files
 ├── tests/               pytest tests; every test names its requirement
 ├── schemas/             JSON Schemas of the records and of the command line's JSON form
 ├── tools/               checks, generators, and the earlier scripts under tools/owner/
-├── docs/                the documents listed above
+├── docs/                the documentation; docs/README.md is its map
+├── profiles/            reserved for project types; empty today
 ├── .devcontainer/       development environment with pinned tools
+├── .claude/skills/      working rules that coding agents load
 └── .github/             CI of this repository
 ```
+
+Most of this repository, code and documents, was written with AI tools under the review of the human; the [AI use log](docs/ai-use-log.md) says which part by which tool.
 
 ## License
 
