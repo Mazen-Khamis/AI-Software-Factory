@@ -1,6 +1,6 @@
 # Stored head of the records on Windows: Report
 
-5 Dec 2026, written by the coding agent (Claude Code). Branch `wp/fix-head-store-windows`, made from `origin/main` at `1f7b8e3`. Not pushed. No new requirement; the change serves ADR-0006, point 4, and FR-148.
+4 Dec 2026 (first written here as 5 Dec 2026, corrected on 4 Dec 2026), written by the coding agent (Claude Code). Branch `wp/fix-head-store-windows`, made from `origin/main` at `1f7b8e3`. Not pushed. No new requirement; the change serves ADR-0006, point 4, and FR-148.
 
 ## What the human should read first
 

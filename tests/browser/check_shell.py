@@ -7,6 +7,11 @@ for width, height in ((1920, 1080), (1366, 768)):
     browser.goto(MOCK + "#/")
     check(f"{size} mission control shows what needs the human", "Needs you" in browser.text("main") and "factory decide" in browser.text("main"))
     fits(browser, f"{size} mission")
+    commands = browser.js("[...document.querySelectorAll('main .panel')[0].querySelectorAll('code')].map((c) => c.textContent)")
+    check(f"{size} each command of what needs the human is shown once", commands and len(commands) == len(set(commands)), str(commands))
+    check(f"{size} the last header of the table of sums is readable in full",
+          browser.js("(() => { const h = [...document.querySelectorAll('main th')].find((x) => x.textContent === 'Runs without estimate');"
+                     " const p = h.closest('.panel').getBoundingClientRect(), r = h.getBoundingClientRect(); return r.right <= p.right && r.left >= p.left; })()"))
     browser.shot(f"{OUT}/ws1-mock-mission-{size}.png")
     for name, path in (("decisions", "#/decisions"), ("activity", "#/activity"), ("evidence", "#/evidence"), ("costs", "#/costs"),
                        ("projects", "#/projects"), ("project", "#/projects/trusscalc"), ("workflows", "#/workflows"), ("agents", "#/agents")):

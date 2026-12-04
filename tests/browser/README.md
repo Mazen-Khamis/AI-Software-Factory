@@ -25,7 +25,7 @@ and the logs of the servers. It uses no key, no configuration of a person and no
 
 | Script | Checks | Covers |
 | --- | --- | --- |
-| `check_shell.py` | 62 | every screen at both sizes, the empty and the error state, the palette, addresses over reload and back, copying a command, keys, the last visit (FR-167) |
+| `check_shell.py` | 66 | every screen at both sizes with nothing cut in height or width, each command of Mission Control shown once, the empty and the error state, the palette, addresses over reload and back, copying a command, keys, the last visit (FR-167) |
 | `check_workflow.py` | 56 | the canvas, the inspector of a stage and of a run, the trace, the failure path, filter and zoom, the graph by module (FR-168) |
 | `check_timeline.py` | 38 | the bottom panel, the agents, and the usability walk: five questions with counted actions, printed as a table (FR-169) |
 | `check_export.py` | 6 | the export opens from its folder, holds no command and no next step, and shows the canvas and the timeline (FR-166) |

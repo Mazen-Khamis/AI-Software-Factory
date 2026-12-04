@@ -97,9 +97,10 @@ def check(name, ok, detail=""):
 
 
 def fits(browser, name):
-    """Check that the page fits the window and that no panel and no drawing is cut."""
+    """Check that the page fits the window and that no panel and no drawing is cut, in height or in width."""
     wide = browser.js("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight")
-    panels = browser.js("[...document.querySelectorAll('main .panel')].every((p) => p.scrollHeight <= p.clientHeight + 1)")
+    panels = browser.js("[...document.querySelectorAll('main .panel')].every((p) => p.scrollHeight <= p.clientHeight + 1"
+                        " && p.scrollWidth <= p.clientWidth + 1)")
     canvas = browser.js("[...document.querySelectorAll('svg.workflow, svg.code-graph')].every((s) => s.getBoundingClientRect().width <= "
                         "s.closest('.panel').clientWidth)")
     check(f"{name}: nothing is clipped", wide and panels and canvas, f"{wide} {panels} {canvas}")

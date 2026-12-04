@@ -75,8 +75,11 @@ export function render(picture, selection) {
     return [panel("Mission Control",
       el("p", {}, "No project to show. A project appears here when the server is started for one."), next(picture.envelope.next))];
   }
+  const waiting = data.exceptions?.filter(inProject(selection)), step = picture.envelope.next;
+  // The next step of the core is one of the commands of the table, or nothing: it is shown once, not a second time below.
+  const said = waiting && (step ? waiting.some((item) => item.command === step.command) : !waiting.length);
   return [
-    panel("Needs you", needsYou(data.exceptions?.filter(inProject(selection)), selection), next(picture.envelope.next)),
+    panel("Needs you", needsYou(waiting, selection), said ? "" : next(step)),
     panel("Happening now", happeningNow(entries, selection)),
     panel("Completed, verification and cost", ...entries.map((entry) => latestCompleted(entry, selection)), metrics(entries, selection)),
     panel("Since your last visit", sinceLastVisit(data.activity?.events.filter(inProject(selection)), selection)),
