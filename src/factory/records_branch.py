@@ -62,6 +62,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -424,7 +425,9 @@ class RecordsBranch:
 
     def _store_head(self, head: str) -> None:
         self.head_file.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.head_file.with_name(self.head_file.name + ".tmp")
+        # One temporary file per writer: the command center reads several answers at once, and with a shared file
+        # the second writer found nothing to move and the valid branch was refused.
+        temporary = self.head_file.with_name(f"{self.head_file.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         temporary.write_text(head + "\n", encoding="ascii")
         os.replace(temporary, self.head_file)
 

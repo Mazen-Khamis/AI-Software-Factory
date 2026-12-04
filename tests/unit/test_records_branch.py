@@ -5,8 +5,11 @@ tmp_path. No real key is used. The forged commits are built here with Git
 plumbing, independently of the module under test.
 """
 
+import os
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -70,6 +73,22 @@ def test_records_are_read_again_after_the_stored_head_was_deleted(project):
     project.records.head_file.unlink()
     assert project.records.read_records() == before
     assert project.records.head_file.read_text().strip() == project.head()
+
+
+@pytest.mark.req("DR-042")
+def test_two_readers_at_the_same_time_both_store_the_head(project, monkeypatch):
+    """The command center asks for several answers at once; with one shared temporary file the second reader was refused."""
+    project.add("approval-states.yaml")
+    both_wrote, replace = threading.Barrier(2, timeout=30), os.replace
+
+    def replace_when_both_wrote(source, target):
+        both_wrote.wait()
+        replace(source, target)
+
+    monkeypatch.setattr("factory.records_branch.os.replace", replace_when_both_wrote)
+    with ThreadPoolExecutor(2) as readers:
+        first, second = readers.map(lambda _: project.records.read_records(), range(2))
+    assert first == second and project.records.head_file.read_text().strip() == project.head()
 
 
 @pytest.mark.req("FR-020")
