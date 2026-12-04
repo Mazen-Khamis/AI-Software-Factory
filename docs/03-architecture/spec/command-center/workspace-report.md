@@ -6,7 +6,7 @@
 
 1. **All three work packages are built and committed.** The command center is one workspace: navigation, Mission Control, a workflow canvas per task, an inspector that follows the selection, a bottom panel with a timeline. It stays read-only. The look is the one of before; nothing was restyled.
 2. **The core now derives the state of every stage.** `factory workflow` is a new reading subcommand; its rules are in `src/factory/cli/workflow.py`, function `stages_of`. This is the part to review with the most care, because every colour on the canvas comes from it. Section 4.3 of `command-line.md` states the rules in words.
-3. **One point of an approved row changes, as the task asked:** a public export holds no command and no next step any more. The approved text of FR-166 allows a command as text. I did not change that text; the change is stated in the row RC-007 only. Say if FR-166 itself should be reworded.
+3. **One point of an approved row changes, as the task asked:** a public export shows no command and no next step. The row FR-166, approved with RC-006, allowed a command as text; on the word of the human it is now reworded in that point as part of RC-007, so the new wording is a proposal until RC-007 is approved.
 4. **The frontend is checked in a real browser by scripts in `tests/browser/`.** 162 checks at 1920x1080 and 1366x768 drive headless Chromium; they are not part of the default run of the suite and need Chromium (`tests/browser/README.md`). They found one defect of the core, which is fixed (section "Follow-up").
 5. **The whole change is 6,400 lines, of which about 4,000 are generated JSON.** The written part (frontend, core, tests, documents) is about 2,400 lines, inside the target. The section on size says why the generated part is so large.
 
@@ -163,11 +163,14 @@ Four tasks of the human after the first report, each its own commit, each with t
 
 All three checks read the project with the failed verification. The cause: `RecordsBranch._store_head` wrote the stored head through one temporary file with a fixed name. A page asks for several answers at once; two readers wrote the same file, the second found nothing to move, and the answer was "the records branch is not valid" (HTTP 409) for a branch that was valid. Which answer lost was chance: `overview` in run 2, `inbox` in run 3. The code is from before this branch; any two reading commands at the same time could meet it.
 
-The fix (`b7daab8`) gives each writer its own temporary file. The test `test_two_readers_at_the_same_time_both_store_the_head` holds both readers until both have written, failed before the fix and passes after it. Three runs of the browser checks after the fix: 162 of 162 each, and no refused answer in the logs of the servers. This was not asked for; I fixed it because it made a valid project look invalid at random, and it is one line of the core with a test.
+The fix (`b7daab8`) gives each writer its own temporary file. The test `test_two_readers_at_the_same_time_both_store_the_head` holds both readers until both have written, failed before the fix and passes after it. Three runs of the browser checks after the fix: 162 of 162 each, and no refused answer in the logs of the servers. **FR-166 is reworded** in the row itself, in its source and its verification, as part of RC-007: the public export shows no command and no next step. `coverage.md`, the row RC-007 and `command-line.md` say the same. The words "four screens" in the rows FR-164 and FR-166 stay; they were not part of the task.
+
+The fix of the stored head was not asked for; I fixed it because it made a valid project look invalid at random, and it is one line of the core with a test.
 
 | Commit | Whole suite, sum of three parts | Other checks |
 | --- | --- | --- |
 | `b7daab8` fix of the stored head | 1357 passed, 15 skipped, 42 deselected | actionlint exit 0; gate script ok; packages ok; protected files: no finding |
+| `cf18edf` browser checks | 1357 passed, 15 skipped, 42 deselected | the same |
 
 
 ## Size

@@ -199,7 +199,7 @@ Requirements whose source names what they are derived from (overview, rule 2).
 | QR-025 | G8 via FR-147 and RC-006 |
 | IR-026 | G8, P9 via IR-024 and RC-006 |
 | FR-165 | G8, P9 via FR-161 and RC-006 |
-| FR-166 | G8, P9 via SR-040, FR-164 and RC-006 |
+| FR-166 | G8, P9 via SR-040, FR-164, RC-006 and RC-007 |
 | FR-149 | G8, P9 via FR-147, CR-009 and RC-007 |
 | FR-167 | G8, P9 via FR-164, FR-166 and RC-007 |
 | FR-150 | G3, G8, P9 via FR-120, FR-146 and RC-007 |
