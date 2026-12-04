@@ -40,13 +40,14 @@ The numbers give the order in which the documents came to be: from why, over wha
 | What was approved, changed, verified? | [approvals.md](02-requirements/approvals.md), [changes.md](02-requirements/changes.md), [verification.md](02-requirements/verification.md) |
 | Which rules does every design decision follow? | [principles.md](03-architecture/principles.md) |
 | Where are the boundaries of trust? | [system-architecture.md](03-architecture/system-architecture.md), section 3 |
-| Why was it decided this way? | the decision records in [03-architecture/adr/](03-architecture/adr/), ADR-0001 to ADR-0010; ADR-0010 is proposed, not accepted |
+| Why was it decided this way? | the decision records in [03-architecture/adr/](03-architecture/adr/), ADR-0001 to ADR-0011; ADR-0010 and ADR-0011 are proposed, not accepted |
 | What does a record look like? | [record-formats.md](03-architecture/spec/record-formats.md) |
 | What does a command do, and what does it answer? | [command-line.md](03-architecture/spec/command-line.md) |
 | What do the workflows on GitHub do? | [github-and-ci.md](03-architecture/spec/github-and-ci.md) |
 | How does the core reach a coding agent? | [adapter-contract.md](03-architecture/spec/adapter-contract.md), [model-provider.md](03-architecture/spec/model-provider.md) |
 | What may the command center show, and in which form? | [contract.md](03-architecture/spec/command-center/contract.md), with schemas, fixtures and [openapi.json](03-architecture/spec/command-center/openapi.json) beside it |
 | How is a change of the factory made? | [development-workflow.md](04-engineering-process/development-workflow.md), [rules-from-requirements.md](04-engineering-process/rules-from-requirements.md) |
+| Who may do what when a second person joins? | the draft [ADR-0011](03-architecture/adr/ADR-0011-second-human-contributor.md) and the [proposal for a CODEOWNERS file](04-engineering-process/codeowners-proposal.md); both are proposals |
 | Which key and which token exists where? | [rights-and-credentials.md](04-engineering-process/rights-and-credentials.md) |
 | How is a project set up and a task run? | [integration-setup.md](04-engineering-process/integration-setup.md), [walking-skeleton.md](04-engineering-process/walking-skeleton.md) |
 | What did stage A show, and what not? | [stage-a-findings.md](07-optimization/stage-a-findings.md), [v0.1.0-report.md](releases/v0.1.0-report.md) |
