@@ -70,6 +70,17 @@ TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "
 inbox_item = obj({
     "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
     "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text)})
+cost = {"type": "number", "minimum": 0}
+use_row = obj({
+    "access": text, "model": text, "runs": number, "unknown_runs": number,
+    "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
+    "lower_bound": many(text), "estimated_cost_usd": cost, "cost_unknown_runs": number})
+RESULTS = ["passed", "failed", "not executable"]
+STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
+RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
+# one record as an event: its time, and the task, the run and the stage of the work it belongs to
+event = obj({"record": text, "kind": {"enum": RECORD_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
+             "stage": maybe({"enum": STAGES}), "text": text})
 
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
@@ -88,7 +99,13 @@ DATA = {
         "repository": maybe(text), "last_activity": maybe(obj({"at": text, "record": text})),
         "unreadable": many(text), "runs": many(run_of_chain),
         "run_counts": obj({"total": number, "open": number, "merged": number}), "waiting": many(inbox_item),
-        "needs_github": many(text)}),
+        "needs_github": many(text),
+        # proposed with RC-007 (FR-149): the sums, the latest merged change, and the records as events
+        "summary": obj({"decisions_waiting": number, "evidence": obj({result: number for result in RESULTS}), "use": obj({
+            "rows": many(use_row), "runs": number, "runs_without_estimate": number, "estimated_cost_usd": cost})}),
+        "latest_completed": maybe(obj({"task": task, "run": s(RUN), "merge_commit": s(COMMIT), "evidence": many(rid("EV")),
+                                       "approvals": many(rid("APR")), "estimated_cost_usd": maybe(cost)})),
+        "activity": obj({"events": many(event), "total": number})}),
     "status": obj({"runs": many(obj({"task": task, "run": s(RUN), **{column: text for column in (
         "outcome", "pr", "state", "head", "evidence", "approval", "rejection", "blocker", "verify-trusted", "approval-gate")}})),
         "total": number}),
@@ -113,10 +130,7 @@ DATA = {
              "pull_request": maybe(number), "merge_commit": maybe(s(COMMIT))}),
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
-    "use": obj({"rows": many(obj({
-        "access": text, "model": text, "runs": number, "unknown_runs": number,
-        "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
-        "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
+    "use": obj({"rows": many(use_row)}),
     "serve": obj({"address": text, "mock": flag}),
     "export": obj({"folder": text, "files": many(text)}),      # proposed with RC-006 (FR-166)
     # proposed with RC-006 (FR-165); the form of the resource `graph` of the contract, without its project

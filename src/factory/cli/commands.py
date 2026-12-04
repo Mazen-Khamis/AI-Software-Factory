@@ -30,7 +30,7 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_setup, status as status_module, use as use_module
-from factory.cli import guard, views
+from factory.cli import activity, guard, views
 from factory.cli.config import Config, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
@@ -53,7 +53,7 @@ RUNNING = ("nothing: the run is running", "termination requested")
 STATUS_ROWS = 10                                     # how many runs `status` shows unless --all is given
 
 # The code an answer of `overview` was derived with: a changed checkout of the factory derives again.
-_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, status_module, factory.records_branch)))
+_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, activity, use_module, status_module, factory.records_branch)))
 
 _FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}")}
 _SHORT = re.compile(r"[0-9a-f]{6}")
@@ -681,6 +681,10 @@ def overview(session: Session, args) -> Result:
                for r in data["runs"]], empty="no run on the records branch")
     for text in data["unreadable"]:
         out.show(text)
+    sums, use = data["summary"], data["summary"]["use"]
+    out.show("verification: " + ", ".join(f"{count} {result}" for result, count in sums["evidence"].items())
+             + f"; estimated cost {use['estimated_cost_usd']:.4f} USD over {use['runs']} runs, an estimate of the agent's tool, "
+             f"not billed ({use['runs_without_estimate']} without estimate)")
     out.show(f"{len(data['waiting'])} waiting (factory inbox). Not shown, because only GitHub knows it: "
              + "; ".join(data["needs_github"]))
     return Result("done", data, _first_step(data["waiting"]))
@@ -778,10 +782,7 @@ def use(session: Session, args) -> Result:
     else:
         for line in text.splitlines():
             session.out.show(line)
-    data = [{"access": r.credential, "model": r.model, "runs": r.runs, "unknown_runs": r.unknown_runs, "tokens": dict(r.tokens),
-             "lower_bound": sorted(r.lower_bound), "estimated_cost_usd": r.estimated_cost_usd,
-             "cost_unknown_runs": r.cost_unknown_runs} for r in rows]
-    return Result("done", {"rows": data}, session.next_from_inbox())
+    return Result("done", {"rows": use_module.as_data(rows)}, session.next_from_inbox())
 
 
 def _cells(lines: list[str]) -> list[str]:

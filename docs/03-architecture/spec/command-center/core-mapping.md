@@ -6,7 +6,7 @@ Status: **proposal, not approved.** Draft 1, 3 Dec 2026. Every element of the [c
 
 | | Implemented | Approved | Proposed | Future | Total |
 | --- | --- | --- | --- | --- | --- |
-| Fields | 208 | 3 | 188 | 12 | 411 |
+| Fields | 249 | 3 | 188 | 12 | 452 |
 | Operations | 7 | 1 | 10 | 1 | 19 |
 | Kinds of event | 0 | 0 | 12 | 1 | 13 |
 

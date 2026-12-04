@@ -35,7 +35,12 @@ function taskPanel(nodes, task) {
     task.approvals.length || task.runs.length ? "" : el("p", { class: "dim" }, "No record names this task yet."));
 }
 
-export function render(data, envelope, projectKey) {
+export function needs(selection) {
+  return [`/v0/projects/${selection.project}/chains/${selection.requirement}`];
+}
+
+export function render(picture, selection, [envelope]) {
+  const data = envelope.data, projectKey = selection.project;
   const nodes = data.graph && Object.fromEntries(data.graph.nodes.map((node) => [node.id, node]));
   const head = panel(`Chain of ${data.requirement.id}`,
     facts([["Project", el("a", { href: `#/projects/${projectKey}` }, data.project.id)],

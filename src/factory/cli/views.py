@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from factory.cli import activity
 from factory.cli.config import repository_name
 from factory.cli.errors import Environment, Usage, action
 from factory.records_branch import DEFAULT_BRANCH, RECORDS_BRANCH
@@ -435,7 +436,8 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
     """The state of a project in one answer, from the local records and the local clone only (FR-147, proposed).
 
     Requirements with their tasks, the latest runs, what waits, and the
-    traffic light. Nothing is asked of GitHub; `needs_github` names what is
+    traffic light, and (FR-149, proposed) the sums, the latest merged change and
+    the records as events. Nothing is asked of GitHub; `needs_github` names what is
     therefore left out. A requirement or task that cannot be read is named in
     `unreadable` and turns the light to `unknown`. `repository` is the name in
     the address of the remote `origin`, or None if that is no address of GitHub.
@@ -460,7 +462,9 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
         repository = repository_name(repo)
     except Environment:
         repository = None
-    runs = [run_summary(repo, view, known) for view in run_views(records)]
+    views = run_views(records)
+    runs = [run_summary(repo, view, known) for view in views]
+    events = activity.events(records, views)
     newest = max(records, key=lambda record: record.data["created"], default=None)
     return {"frame": {key: frame[key] for key in ("project", "confidentiality", "agent")}, "repository": repository,
             "commit": head, "light": light(items, unreadable), "exceptions": exceptions(items, unreadable),
@@ -469,4 +473,6 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
             "run_counts": {"total": len(runs), "open": sum(run["phase"] in (AGENT, VERIFICATION) for run in runs),
                            "merged": sum(run["phase"] == MERGED for run in runs)},
             "last_activity": {"at": newest.data["created"], "record": newest.id} if newest else None,
-            "waiting": items, "needs_github": list(NEEDS_GITHUB)}
+            "waiting": items, "needs_github": list(NEEDS_GITHUB),
+            "summary": activity.summary(records, items), "latest_completed": activity.latest_completed(records, runs),
+            "activity": {"events": events[-activity.EVENTS_AT_MOST:], "total": len(events)}}

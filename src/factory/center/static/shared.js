@@ -1,22 +1,8 @@
-// What every screen shares: fetching a resource, and the few elements that show a value.
-// Nothing here decides anything: a value is shown as the resource gives it, or as "not available".
+// Components: the few elements that show a value. Nothing here fetches and nothing here decides:
+// a value is shown as the resource gives it, or as "not available".
 
-// In a public snapshot (`factory export --public`) the answers are part of the page: nothing is fetched, nothing is live.
-export const snapshot = globalThis.FACTORY_EXPORT;
-
-export async function fetchResource(path) {
-  if (snapshot) {
-    return snapshot[path.split("?")[0]] ?? { outcome: "usage", data: {}, next: null, derived: { source: "export" },
-                                              error: { code: "not_in_the_snapshot", text: `this snapshot holds no answer for ${path}` } };
-  }
-  try {
-    const response = await fetch(path, { headers: { Accept: "application/json" } });
-    return await response.json();
-  } catch (problem) {
-    return { outcome: "environment", data: {}, next: { command: "factory serve" }, derived: {},
-             error: { code: "server_unreachable", text: `the local server did not answer: ${problem.message}` } };
-  }
-}
+import { snapshot } from "/data.js";
+import { isSelected, link } from "/state.js";
 
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -41,20 +27,34 @@ export function short(text) {
   return /^[0-9a-f]{40}$/.test(text) ? text.slice(0, 7) : text;
 }
 
+// "RUN-20261202T140733Z-a81c27" -> "RUN…a81c27": what fits a table; the inspector shows the full value.
+export function brief(identifier) {
+  const parts = String(identifier).split("-");
+  return parts.length === 3 && parts[1].length === 16 ? `${parts[0]}…${parts[2]}` : short(String(identifier));
+}
+
+export function when(time) {
+  return time.replace("T", " ").replace(/:\d\dZ$/, "");
+}
+
 // The colour of a word the core uses for an outcome, as the terminal colours it. The word is always shown.
 const TONES = {
   ok: ["green", "passed", "verified", "merged", "approved", "completed", "success", "current", "implemented", "retry"],
   attention: ["yellow", "open", "pending", "stale", "not approved", "agent", "verification", "ready_for_review",
-              "needs_decision", "ready_to_merge", "ended", "closed"],
-  blocked: ["red", "failed", "failure", "rejected", "interrupted", "abandon"],
+              "needs_decision", "ready_to_merge", "ended", "closed", "active", "waiting"],
+  blocked: ["red", "failed", "failure", "rejected", "interrupted", "abandon", "blocked", "not executable"],
 };
+
+export function tone(word) {
+  const last = String(word).replace(/\)$/, "").split(/[ (]/).pop();      // "EV-… passed", "BLK-… turn_limit (open)"
+  const names = Object.keys(TONES);
+  return names.find((name) => TONES[name].includes(word)) ?? names.find((name) => TONES[name].includes(last)) ?? "unknown";
+}
 
 export function status(word, label = word) {
   if (word === undefined) return el("span", { class: "status unknown" }, "not available");
   if (word === "-") return shown(null);                                 // the table of runs writes "none" as a dash
-  const last = String(word).replace(/\)$/, "").split(/[ (]/).pop();      // "EV-… passed", "BLK-… turn_limit (open)"
-  const tone = Object.keys(TONES).find((name) => TONES[name].includes(word) || TONES[name].includes(last)) ?? "unknown";
-  return el("span", { class: `status ${tone}` }, label);
+  return el("span", { class: `status ${tone(word)}` }, label);
 }
 
 const LIGHT_WORDS = { green: "ok", yellow: "attention", red: "blocked", grey: "unknown" };
@@ -67,25 +67,50 @@ export function light(value) {
   return node;
 }
 
+// A command is text to copy, never a control that runs it. A public snapshot holds no command at all.
+export const commandHeader = snapshot ? null : "Command to run in a terminal";
+
 export function command(text) {
   if (!text) return el("span", { class: "dim" }, "–");
-  if (snapshot) return el("code", {}, text);       // a public snapshot shows a command as text only
   const copy = el("button", { type: "button", "aria-label": `Copy the command ${text}` }, "Copy");
   copy.addEventListener("click", () => navigator.clipboard.writeText(text));
   return el("span", { class: "command" }, el("code", {}, text), copy);
 }
 
 export function next(step) {
+  if (snapshot) return "";
   if (!step) return el("p", { class: "dim" }, "Next: nothing waits for you.");
   return el("p", {}, "Next: ", step.command ? command(step.command) : step.action);
 }
 
-export function table(headers, rows) {
+// A table. A column whose header is null is left out; `chosen` says which row the selection names.
+export function table(headers, rows, chosen = () => false) {
+  const keep = (cells) => cells.filter((_, index) => headers[index] !== null);
   return el("table", {},
-    el("thead", {}, el("tr", {}, headers.map((header) => el("th", { scope: "col" }, header)))),
-    el("tbody", {}, rows.map((cells) => el("tr", {}, cells.map((cell) => el("td", {}, cell))))));
+    el("thead", {}, el("tr", {}, keep(headers).map((header) => el("th", { scope: "col" }, header)))),
+    el("tbody", {}, rows.map((cells, index) =>
+      el("tr", chosen(index) ? { class: "selected", "aria-selected": "true" } : {}, keep(cells).map((cell) => el("td", {}, cell))))));
 }
 
 export function facts(pairs) {
   return el("dl", { class: "facts" }, pairs.map(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
+}
+
+// A link that selects something: an identifier, shortened, with its full value as the title.
+export function pick(selection, change, label) {
+  if (label === null || label === undefined) return shown(label);
+  return el("a", { href: link(selection, change), class: "mono", title: label }, brief(label));
+}
+
+// A table of events, newest first, with the row the selection names marked.
+export function eventTable(selection, events, empty) {
+  if (!events) return el("p", { class: "not-available" }, "not available: the records are not delivered as events here");
+  if (!events.length) return el("p", { class: "dim" }, empty);
+  const rows = [...events].reverse();
+  return table(["When (UTC)", "Project", "What", "Record", "Task", "Run"], rows.map((event) => [
+    shown(event.at, when), shown(event.project), status(event.text),
+    pick(selection, { project: event.project, task: event.task, run: event.run, record: event.record }, event.record),
+    pick(selection, { project: event.project, task: event.task, run: undefined, record: undefined }, event.task),
+    pick(selection, { project: event.project, task: event.task, run: event.run, record: undefined }, event.run),
+  ]), (index) => isSelected(selection, rows[index]));
 }

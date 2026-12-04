@@ -32,8 +32,12 @@ function summary(counts) {
                 ["Blocker decisions", shown(counts.blocker_decisions)], ["Steps done by the factory", shown(counts.steps_by_factory)]]);
 }
 
-export function render(data, envelope) {
-  const key = data.project.id;
+export function needs(selection) {
+  return [`/v0/projects/${selection.project}`];
+}
+
+export function render(picture, selection, [envelope]) {
+  const data = envelope.data, key = data.project.id;
   return [
     panel(`Project ${data.project.id}`,
       facts([["Status", light(data.light)], ["Why", data.light?.text ?? shown(undefined)],

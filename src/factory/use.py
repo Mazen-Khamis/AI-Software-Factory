@@ -98,13 +98,39 @@ def use_by_access(records: Iterable[Any]) -> list[UseRow]:
             cost_row = row(credential, one_model)
             cost_row.runs += 1
             add_tokens(cost_row, usage.get("tokens"))
-        # the form of run records before work package 11 names the estimate `cost_usd`
-        cost = usage["estimated_cost_usd"] if "estimated_cost_usd" in usage else usage.get("cost_usd")
-        if _number(cost):
-            cost_row.estimated_cost_usd += cost
-        else:
+        cost = estimate_of(usage)
+        if cost is None:
             cost_row.cost_unknown_runs += 1
+        else:
+            cost_row.estimated_cost_usd += cost
     return [rows[key] for key in sorted(rows)]
+
+
+def estimate_of(usage: Any) -> float | None:
+    """The cost estimate in the usage a run reported, or None if it reported none."""
+    if not isinstance(usage, dict):
+        return None
+    # the form of run records before work package 11 names the estimate `cost_usd`
+    cost = usage["estimated_cost_usd"] if "estimated_cost_usd" in usage else usage.get("cost_usd")
+    return cost if _number(cost) else None
+
+
+def as_data(rows: list[UseRow]) -> list[dict[str, Any]]:
+    """The rows in the form of `factory use --json`."""
+    return [{"access": r.credential, "model": r.model, "runs": r.runs, "unknown_runs": r.unknown_runs, "tokens": dict(r.tokens),
+             "lower_bound": sorted(r.lower_bound), "estimated_cost_usd": r.estimated_cost_usd,
+             "cost_unknown_runs": r.cost_unknown_runs} for r in rows]
+
+
+def totals(records: Iterable[Any]) -> dict[str, Any]:
+    """The use over all run records: the rows, and the sum of the estimates with the runs that gave none.
+
+    A run counts once here, also when its use is spread over the rows of several models.
+    """
+    records = list(records)
+    estimates = [estimate_of(record.data["provenance"]["usage"]) for record in records if record.kind == "run"]
+    return {"rows": as_data(use_by_access(records)), "runs": len(estimates), "runs_without_estimate": estimates.count(None),
+            "estimated_cost_usd": round(sum(cost for cost in estimates if cost is not None), 6)}
 
 
 COLUMNS = ("access", "model", "runs", "unknown", *KINDS, "estimated cost (USD)")

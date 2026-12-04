@@ -1,7 +1,8 @@
 // The graph of the code on the project screen: read from the resource `graph`, drawn as SVG by hand.
 // The layout decides nothing: each community of the file is a round cluster, the clusters are set in rows.
 
-import { el, facts, fetchResource, panel, short, shown } from "/shared.js";
+import { get } from "/data.js";
+import { el, facts, panel, short, shown } from "/shared.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const WIDTH = 1200;
@@ -83,7 +84,7 @@ function content(envelope) {
 // The panel, shown at once with a loading line and filled when the resource has answered.
 export function codeGraph(projectId) {
   const made = panel("Code graph", el("p", { class: "loading dim", role: "status" }, "Loading the graph…"));
-  fetchResource(`/v0/projects/${projectId}/graph`).then((envelope) => {
+  get(`/v0/projects/${projectId}/graph`).then((envelope) => {
     made.replaceChildren(made.firstChild, ...content(envelope));
   });
   return made;
