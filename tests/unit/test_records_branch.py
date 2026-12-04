@@ -8,7 +8,6 @@ plumbing, independently of the module under test.
 import os
 import subprocess
 import sys
-import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -75,20 +74,96 @@ def test_records_are_read_again_after_the_stored_head_was_deleted(project):
     assert project.records.head_file.read_text().strip() == project.head()
 
 
+def held_by_another_program(monkeypatch, times):
+    """Windows refuses to move a file onto the stored head while another program holds it: the first `times` tries fail."""
+    tries, replace = [], os.replace
+
+    def refuse(source, target):
+        if Path(target).name != "records-head":
+            return replace(source, target)
+        tries.append(source)
+        if len(tries) <= times:
+            raise PermissionError(13, "Access denied", str(source), 5, str(target))
+        return replace(source, target)
+
+    monkeypatch.setattr(os, "replace", refuse)
+    return tries
+
+
+def no_temporary_file_beside(head_file):
+    return [file.name for file in head_file.parent.iterdir()] in ([], [head_file.name])
+
+
 @pytest.mark.req("DR-042")
-def test_two_readers_at_the_same_time_both_store_the_head(project, monkeypatch):
-    """The command center asks for several answers at once; with one shared temporary file the second reader was refused."""
+def test_a_refused_move_of_the_stored_head_is_tried_again(project, monkeypatch):
     project.add("approval-states.yaml")
-    both_wrote, replace = threading.Barrier(2, timeout=30), os.replace
+    waits = []
+    records = RecordsBranch(project.repo, head_file=project.records.head_file, sleep=waits.append)
+    tries = held_by_another_program(monkeypatch, times=2)
+    assert len(records.read_records()) == 1 and records.head_not_stored == ""
+    assert len(tries) == 3 and waits == [0.02, 0.04]
+    assert records.head_file.read_text().strip() == project.head() and no_temporary_file_beside(records.head_file)
 
-    def replace_when_both_wrote(source, target):
-        both_wrote.wait()
-        replace(source, target)
 
-    monkeypatch.setattr("factory.records_branch.os.replace", replace_when_both_wrote)
-    with ThreadPoolExecutor(2) as readers:
-        first, second = readers.map(lambda _: project.records.read_records(), range(2))
-    assert first == second and project.records.head_file.read_text().strip() == project.head()
+@pytest.mark.req("DR-042")
+def test_a_refused_read_of_the_stored_head_is_tried_again_and_then_refuses_the_read(project, monkeypatch):
+    """Another program replaces the file at that moment. A head that stays unreadable is no passed check."""
+    project.add("approval-states.yaml")
+    project.records.read_records()
+    waits, tries, read_text = [], [], Path.read_text
+
+    def refuse(path, *arguments, **options):
+        if path.name != "records-head":
+            return read_text(path, *arguments, **options)
+        tries.append(path)
+        if len(tries) <= refused_tries:
+            raise PermissionError(13, "Permission denied", str(path))
+        return read_text(path, *arguments, **options)
+
+    monkeypatch.setattr(Path, "read_text", refuse)
+    records = RecordsBranch(project.repo, head_file=project.records.head_file, sleep=waits.append)
+    refused_tries = 2
+    assert len(records.read_records()) == 1 and waits == [0.02, 0.04]
+    refused_tries = 99
+    with pytest.raises(RecordsInvalid, match="could not be checked"):
+        records.read_records()
+
+
+@pytest.mark.req("DR-042")
+def test_a_head_that_cannot_be_stored_never_makes_valid_records_invalid(project, monkeypatch):
+    """ADR-0006, point 4: the read answers and says so; the head stored before stays and still finds a set-back branch."""
+    first = project.add("approval-states.yaml")
+    project.records.read_records()
+    project.add("workorder.yaml")
+    waits = []
+    records = RecordsBranch(project.repo, head_file=project.records.head_file, sleep=waits.append)
+    tries = held_by_another_program(monkeypatch, times=99)
+    assert len(records.read_records()) == 2
+    assert "could not be stored" in records.head_not_stored and "Access denied" in records.head_not_stored
+    assert len(tries) == 5 and waits == [0.02, 0.04, 0.07, 0.1]
+    assert records.head_file.read_text().strip() == first and no_temporary_file_beside(records.head_file)
+    project.git("update-ref", "refs/heads/factory-records", f"{first}~1")
+    assert "set back or replaced" in rejected(project).reason
+
+
+@pytest.mark.req("DR-042")
+def test_no_record_is_written_while_the_head_cannot_be_stored(project, monkeypatch):
+    before = project.head()
+    held_by_another_program(monkeypatch, times=99)
+    records = RecordsBranch(project.repo, head_file=project.records.head_file, sleep=lambda seconds: None)
+    with pytest.raises(WriteRefused, match="the last checked head could not be stored"):
+        records.write_record(project.source("workorder.yaml"), PATHS["workorder.yaml"], project.factory)
+    assert project.head() == before
+
+
+@pytest.mark.req("DR-042")
+def test_many_readers_at_the_same_time_all_store_the_head(project):
+    """The command center asks for several answers at once; every reader of the process takes its turn at the file."""
+    project.add("approval-states.yaml")
+    with ThreadPoolExecutor(8) as readers:
+        answers = list(readers.map(lambda _: project.records.read_records(), range(24)))
+    assert all(answer == answers[0] for answer in answers) and project.records.head_not_stored == ""
+    assert project.records.head_file.read_text().strip() == project.head() and no_temporary_file_beside(project.records.head_file)
 
 
 @pytest.mark.req("FR-020")

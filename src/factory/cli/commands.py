@@ -438,6 +438,9 @@ class Session:
                                f"refs/heads/{records.branch}"], stdin=subprocess.DEVNULL, capture_output=True).stdout.strip()
         if self._found is None or not head or head != self._head:
             self._found, self._head = records.read_records(), head
+            if records.head_not_stored:                    # the records are valid; only the reference point is older
+                self.out.note(f"Warning: {records.head_not_stored}. The records were checked and the answer is complete; "
+                              "a branch that was set back is found by the head stored before.")
         return self._found
 
     @property

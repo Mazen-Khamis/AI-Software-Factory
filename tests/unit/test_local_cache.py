@@ -4,6 +4,8 @@ The cache may save work; it must never save a check whose result could have
 changed. Every test uses throwaway keys in the temporary folder of the test.
 """
 
+import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -143,3 +145,66 @@ def test_what_is_read_at_a_commit_is_read_once_and_a_branch_name_every_time():
     read("repo", "main", "x")
     read("repo", "main", "x")
     assert calls == [full, "main", "main"]
+
+
+# ----------------------------------------------------- writing on Windows
+
+def refuse_the_move(monkeypatch, name, times):
+    """Windows refuses to move a file onto one another program holds: the first `times` tries onto `name` fail."""
+    tries, replace = [], os.replace
+
+    def refuse(source, target):
+        if Path(target).name != name:
+            return replace(source, target)
+        tries.append(source)
+        if len(tries) <= times:
+            raise PermissionError(13, "Access denied", str(source), 5, str(target))
+        return replace(source, target)
+
+    monkeypatch.setattr(os, "replace", refuse)
+    return tries
+
+
+def test_a_refused_move_of_a_cache_file_is_tried_again_and_given_up_without_an_error(project, monkeypatch):
+    monkeypatch.setattr(local_cache.time, "sleep", lambda seconds: None)
+    tries = refuse_the_move(monkeypatch, "answers.json", times=2)
+    local_cache.store(project.repo, "answers", {"kept": 1})
+    assert len(tries) == 3 and local_cache.load(project.repo, "answers") == {"kept": 1}
+    tries = refuse_the_move(monkeypatch, "answers.json", times=99)
+    local_cache.store(project.repo, "answers", {"kept": 2})
+    folder = local_cache.state_folder(project.repo)
+    assert len(tries) == 5 and local_cache.load(project.repo, "answers") == {"kept": 1}
+    assert [file.name for file in folder.iterdir()] == ["answers.json"]             # no temporary file stays behind
+
+
+def test_many_threads_store_and_load_a_cache_file_at_once(project):
+    def store_and_load(number):
+        local_cache.store(project.repo, "answers", {"kept": number})
+        return local_cache.load(project.repo, "answers")
+
+    with ThreadPoolExecutor(8) as threads:
+        loaded = list(threads.map(store_and_load, range(40)))
+    assert all(isinstance(answer.get("kept"), int) for answer in loaded)
+    assert [file.name for file in local_cache.state_folder(project.repo).iterdir()] == ["answers.json"]
+
+
+def test_a_reading_command_answers_and_warns_when_the_head_cannot_be_stored(tmp_path, monkeypatch, capsys):
+    """ADR-0006, point 4: a head that cannot be stored is reported, and is never "the records branch is not valid"."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    monkeypatch.setattr(local_cache.time, "sleep", lambda seconds: None)
+    tries = refuse_the_move(monkeypatch, "records-head", times=10_000)
+    answer = made.factory("overview")
+    assert answer.code == 0 and len(tries) == 5
+    assert "Warning: the last checked head could not be stored" in answer.text and "not valid" not in answer.text
+    as_json = made.factory("inbox", "--json")
+    assert as_json.code == 0 and as_json.json["outcome"] in ("done", "nothing_to_do") and "Warning: the last checked head" in as_json.err
+
+
+def test_a_command_that_writes_a_record_is_refused_when_the_head_cannot_be_stored(tmp_path, monkeypatch, capsys):
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    before = made.project.head()
+    monkeypatch.setattr(local_cache.time, "sleep", lambda seconds: None)
+    refuse_the_move(monkeypatch, "records-head", times=10_000)
+    answer = made.factory("approve", "task", "TASK-0001", "--json")
+    assert answer.code != 0 and answer.json["error"]["code"] == "write_refused"
+    assert "the last checked head could not be stored" in answer.json["error"]["text"] and made.project.head() == before

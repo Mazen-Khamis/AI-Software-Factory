@@ -10,11 +10,20 @@ check depends on changes.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
+import threading
+import time
 from pathlib import Path
 from typing import Any
+
+# Windows refuses to move a file onto one that another program holds for a moment (a reader, a virus scanner),
+# and to read one that is being replaced. Both are tried again after each of these waits, in seconds: five tries in all.
+REPLACE_WAITS = (0.02, 0.04, 0.07, 0.1)
+_LOCKS: dict[str, threading.Lock] = {}
+_LOCKS_GUARD = threading.Lock()
 
 
 def state_folder(repo_dir: Path | str) -> Path:
@@ -33,10 +42,48 @@ def digest(*parts: bytes | str) -> str:
     return made.hexdigest()
 
 
+def lock_of(path: Path | str) -> threading.Lock:
+    """The one lock of this process for a file of the local state: its readers and writers take turns."""
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(os.path.abspath(path), threading.Lock())
+
+
+def _tried_again(operation, sleep):
+    """Run an operation on a file; one refused with PermissionError is tried again after each of REPLACE_WAITS."""
+    for wait in REPLACE_WAITS:
+        try:
+            return operation()
+        except PermissionError:
+            sleep(wait)
+    return operation()
+
+
+def read_text(path: Path, encoding: str = "utf-8", sleep=time.sleep) -> str:
+    """The text of a file of the local state, read while no thread of this process writes it. Raises OSError."""
+    with lock_of(path):
+        return _tried_again(lambda: path.read_text(encoding=encoding), sleep)
+
+
+def write_in_one_step(path: Path, text: str, encoding: str = "utf-8", sleep=time.sleep) -> None:
+    """Write a file of the local state through a temporary file of this writer, moved into place. Raises OSError.
+
+    The temporary file never stays behind.
+    """
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    with lock_of(path):
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(text, encoding=encoding)
+            _tried_again(lambda: os.replace(temporary, path), sleep)
+        finally:
+            with contextlib.suppress(OSError):
+                temporary.unlink(missing_ok=True)
+
+
 def load(repo_dir: Path | str, name: str) -> dict[str, Any]:
     """The cache of that name, or an empty one if it is missing or not readable."""
     try:
-        found = json.loads((state_folder(repo_dir) / f"{name}.json").read_text(encoding="utf-8"))
+        found = json.loads(read_text(state_folder(repo_dir) / f"{name}.json"))
     except (OSError, ValueError):
         return {}
     return found if isinstance(found, dict) else {}
@@ -44,11 +91,7 @@ def load(repo_dir: Path | str, name: str) -> dict[str, Any]:
 
 def store(repo_dir: Path | str, name: str, content: dict[str, Any]) -> None:
     """Write the cache of that name in one step. A folder that cannot be written leaves the cache as it was."""
-    path = state_folder(repo_dir) / f"{name}.json"
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-        temporary.write_text(json.dumps(content), encoding="utf-8")
-        os.replace(temporary, path)
+        write_in_one_step(state_folder(repo_dir) / f"{name}.json", json.dumps(content))
     except (OSError, TypeError, ValueError):
         pass

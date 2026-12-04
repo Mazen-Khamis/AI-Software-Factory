@@ -62,7 +62,6 @@ import os
 import re
 import subprocess
 import tempfile
-import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -127,6 +126,10 @@ class RecordsInvalid(Exception):
 
 class WriteRefused(Exception):
     """A record was not written. Nothing was changed."""
+
+
+class HeadNotStored(OSError):
+    """The last checked head could not be written to its file. It says nothing about the records."""
 
 
 class PushFailed(Exception):
@@ -228,6 +231,7 @@ class RecordsBranch:
         self.default_branch = default_branch
         self.branch = branch
         self.head_file = Path(head_file) if head_file else default_head_file(repo_dir)
+        self.head_not_stored = ""              # after a read: why its head could not be stored, or empty
 
     # ----------------------------------------------------------------- git
 
@@ -296,12 +300,18 @@ class RecordsBranch:
                 raise RecordsInvalid("", f"the branch {self.branch} does not exist")
             self._check_descends_from_stored_head(head)
             records = self._check_history(head, self._trust())
-            self._store_head(head)
-            return records
         except RecordsInvalid:
             raise
         except (_GitError, OSError) as exc:
             raise RecordsInvalid("", f"the records could not be checked: {exc}") from None
+        # The branch passed every check. A head that cannot be stored says nothing about the records: the read
+        # answers, the next read compares with the head stored before, and `write_record` refuses to go on.
+        self.head_not_stored = ""
+        try:
+            self._store_head(head)
+        except HeadNotStored as exc:
+            self.head_not_stored = str(exc)
+        return records
 
     def _check_history(self, head: str, trust: _Trust) -> list[Record]:
         lines = self._out("rev-list", "--topo-order", "--reverse", "--parents", "--timestamp", head).splitlines()
@@ -412,7 +422,7 @@ class RecordsBranch:
 
     def _check_descends_from_stored_head(self, head: str) -> None:
         try:
-            stored = self.head_file.read_text(encoding="ascii").strip()
+            stored = local_cache.read_text(self.head_file, encoding="ascii", sleep=self._sleep).strip()
         except FileNotFoundError:
             return   # lost or never written: start again from the current head (DR-042)
         if not re.fullmatch(r"[0-9a-f]{40,64}", stored):
@@ -424,12 +434,11 @@ class RecordsBranch:
                 head, f"the branch does not descend from the last checked head {stored}; it was set back or replaced")
 
     def _store_head(self, head: str) -> None:
-        self.head_file.parent.mkdir(parents=True, exist_ok=True)
-        # One temporary file per writer: the command center reads several answers at once, and with a shared file
-        # the second writer found nothing to move and the valid branch was refused.
-        temporary = self.head_file.with_name(f"{self.head_file.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-        temporary.write_text(head + "\n", encoding="ascii")
-        os.replace(temporary, self.head_file)
+        """Keep the head as the reference point of the next read (ADR-0006, point 4). Raises HeadNotStored."""
+        try:
+            local_cache.write_in_one_step(self.head_file, head + "\n", encoding="ascii", sleep=self._sleep)
+        except OSError as exc:
+            raise HeadNotStored(f"the last checked head could not be stored in {self.head_file}: {exc}") from None
 
     # ------------------------------------------------------------- writing
 
@@ -447,6 +456,8 @@ class RecordsBranch:
         """
         signing_key = _absolute(signing_key)
         existing = self.read_records()                     # item: check the whole branch first
+        if self.head_not_stored:
+            raise WriteRefused(f"{self.head_not_stored}; no record is written without that reference point")
         head = self._out("rev-parse", f"refs/heads/{self.branch}")
         trust = self._trust()
         files, kind, data, record_path = _files_to_write(Path(record), path)
