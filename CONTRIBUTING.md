@@ -17,11 +17,12 @@ You need Git and Python 3.12 or later.
 git clone <address of this repository> factory
 cd factory
 python3 -m venv ../venv
-../venv/bin/python -m pip install -e ".[dev]"
-../venv/bin/factory serve --mock
+. ../venv/bin/activate
+python -m pip install -e ".[dev]"
+factory serve --mock
 ```
 
-On Windows the programs are `..\venv\Scripts\python` and `..\venv\Scripts\factory`, and `python` stands for `python3`. With `-e` the installed package is your checkout: a changed file is used at once. The virtual environment lies beside the checkout, not in it, so that Git does not see it. After a pull that changes `pyproject.toml`, run the `pip install` line again; `python tools/check_packages.py` says whether that is needed.
+On Windows the first two of these lines are `python -m venv ..\venv` and `..\venv\Scripts\activate`. The line with `activate` makes `python` and `factory` those of the virtual environment, in this terminal only; every command on this page assumes it, so run it again in each new terminal. With `-e` the installed package is your checkout: a changed file is used at once. The virtual environment lies beside the checkout, not in it, so that Git does not see it. After a pull that changes `pyproject.toml`, run the `pip install` line again; `python tools/check_packages.py` says whether that is needed.
 
 **Dev container.** The supported environment is the dev container in `.devcontainer/`: Python 3.12 and the pinned tools (GitHub CLI, Gitleaks, actionlint). Open the folder in an editor that knows dev containers; the container installs the package by itself. CI builds the same container. The whole test suite is only promised to pass there; on Windows it is slow and a few tests are skipped.
 
@@ -43,10 +44,10 @@ The unit suite has no JavaScript runtime: it reads the frontend as text. A chang
 
 ## Branches, commits, pull requests
 
-1. **Branch** from the current `main`: `wp/<short-topic>` for a work package, for example `wp/mission-labels`.
-2. **Small commits** with messages in English. The first line says what changed, in under about 70 characters; the body says why. No personal names, no keys.
+1. **Branch** from the current `main`: `git checkout -b wp/<short-topic>`, for example `wp/mission-labels`.
+2. **Small commits** with messages in English. The first line says what changed, in under about 70 characters; the body says why. No personal names, no keys. If Git asks who you are at the first commit, set a name and an address for this repository with `git config user.name "…"` and `git config user.email "…"`; GitHub offers an address that does not show your own.
 3. **Green locally**: the tests that concern your change, and the whole suite before you ask for a review if you touched Python.
-4. **Pull request** against `main`. Say what changed, which requirements it concerns, which tests you ran with their result, and what is open. CI runs the suite and the check of the protected files.
+4. **Pull request** against `main`: `git push -u origin wp/<short-topic>`, then open the pull request on GitHub. Say what changed, which requirements it concerns, which tests you ran with their result, and what is open. CI runs the suite and the check of the protected files.
 5. **The owner reviews and merges.** A change that touches a workflow under `.github/workflows/` gets a warning in CI and a closer look.
 
 If the diff is over about 400 changed lines, say why or split it.

@@ -7,7 +7,7 @@ no file here is named `test_*.py`, so `pytest` does not collect them.
 
 ## Run
 
-In a container built from `.devcontainer/Dockerfile`, with the package installed (`pip install -e ".[dev]"`):
+In a container built from `.devcontainer/Dockerfile`, or on Linux, with the package installed (`pip install -e ".[dev]"`) and its virtual environment active, so that `python` is the one that has the package:
 
 ```sh
 sudo apt-get install -y chromium        # once
