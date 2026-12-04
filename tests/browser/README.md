@@ -17,7 +17,7 @@ sh tests/browser/run.sh [FOLDER]
 
 `run.sh` makes two projects with the helpers of the unit tests (`make_projects.py`), starts `factory serve` three times
 (the mock on port 8787, a project with a merged and a waiting change on 8788, a project with a failed verification on
-8789), writes the public export, and runs the four scripts. It ends with exit code 1 if a check failed. `FOLDER`
+8789), writes the public export, and runs the four scripts. It ends with exit code 1 if a check failed, or if one of the servers saw a request that is not a `GET`. `FOLDER`
 (default: a new temporary folder, which must not hold a run before) receives the projects, the export, the screenshots
 and the logs of the servers. It uses no key, no configuration of a person and no network beyond 127.0.0.1.
 

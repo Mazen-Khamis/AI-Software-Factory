@@ -33,7 +33,7 @@ No step of the setup needs a key, an account or a project. Do not put a key, a t
 | --- | --- | --- |
 | The whole unit suite | `python -m pytest` | about 13 minutes on Linux |
 | One file | `python -m pytest tests/unit/test_workspace.py` | seconds |
-| The tests of the command center | `python -m pytest tests/unit/test_workspace.py tests/unit/test_command_center_server.py tests/unit/test_command_center_contract.py tests/unit/test_export.py tests/unit/test_packaging.py` | under a minute |
+| The tests of the command center | `python -m pytest tests/unit/test_workspace.py tests/unit/test_command_center_server.py tests/unit/test_command_center_contract.py tests/unit/test_export.py tests/unit/test_packaging.py tests/unit/test_read_only_boundary.py` | about a minute |
 | The browser checks | `sh tests/browser/run.sh` | about 2 minutes; needs Chromium, see [tests/browser/README.md](tests/browser/README.md) |
 | What CI checks besides | `python tools/check_packages.py` and `python tools/make_gate_script.py --check` | seconds |
 
@@ -60,7 +60,7 @@ The frontend of the command center is plain HTML, CSS and JavaScript modules und
 - **No new dependency** (a library, a framework, a font from another site, a build tool) without an accepted decision record.
 - **A new field or a new resource** changes the contract in `docs/03-architecture/spec/command-center/` and needs a requirement; that is a change request for the owner, not a frontend change.
 
-The contract is [contract.md](docs/03-architecture/spec/command-center/contract.md), with its schemas and fixtures beside it.
+The handbook of the frontend is [src/factory/center/README.md](src/factory/center/README.md): how it is built, a worked example, the rules in full. The contract is [contract.md](docs/03-architecture/spec/command-center/contract.md), with its schemas and fixtures beside it.
 
 ## What not to touch without the owner
 

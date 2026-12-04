@@ -18,4 +18,4 @@ What is not here:
 - No key and no path to one.
 - No coding agent, no sandbox: the factory reaches existing ones.
 
-Who changes what: the core, the adapters, the command line and the shipped files are the owner's part, and a change there needs a requirement. `project_files/.factory/gate/approval_gate.py` is generated from `merge_rule.py` by `tools/make_gate_script.py`; change the source, not the copy. The frontend under `center/static/` is where a new contributor starts.
+Who changes what: the core, the adapters, the command line and the shipped files are the owner's part, and a change there needs a requirement. `project_files/.factory/gate/approval_gate.py` is generated from `merge_rule.py` by `tools/make_gate_script.py`; change the source, not the copy. The frontend under `center/static/` is where a new contributor starts; its handbook is [center/README.md](center/README.md).

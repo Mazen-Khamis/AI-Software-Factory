@@ -20,5 +20,12 @@ for script in check_shell check_workflow check_timeline check_export; do
   echo "== $script"
   python "tests/browser/$script.py" || failed=1
 done
+# The frontend only reads: every request the three servers saw while the checks ran is a GET.
+if grep -h 'HTTP/1' "$BROWSER_CHECKS"/serve-*.log | grep -qv '"GET '; then
+  echo "FAIL a request other than GET reached a server"
+  failed=1
+else
+  echo "ok   the servers saw only GET requests ($(grep -h 'HTTP/1' "$BROWSER_CHECKS"/serve-*.log | wc -l))"
+fi
 echo "screenshots and logs: $BROWSER_CHECKS"
 exit $failed

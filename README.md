@@ -53,6 +53,7 @@ Everything you see in mock mode comes from example files, the fixtures of the co
 | You want to | Read |
 | --- | --- |
 | change something and open a pull request | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| change the frontend of the command center | [src/factory/center/README.md](src/factory/center/README.md), its handbook |
 | find a document | [docs/README.md](docs/README.md), the map of the documentation |
 | understand how the parts fit | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), one page |
 | look up a term | [docs/GLOSSARY.md](docs/GLOSSARY.md) |

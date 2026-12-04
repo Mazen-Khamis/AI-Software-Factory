@@ -10,6 +10,7 @@ Where everything is. **Read first** marks what a newcomer reads in the first hal
 | [ARCHITECTURE.md](ARCHITECTURE.md) | **Read first.** The parts and how they fit, on one page |
 | [GLOSSARY.md](GLOSSARY.md) | **Read first**, or when a term is unclear. Every term a newcomer meets |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | **Read first** before a change. Setup, tests, branches, pull requests |
+| [../src/factory/center/README.md](../src/factory/center/README.md) | **Read first** before a change of the frontend. The handbook of the command center |
 | [../AGENTS.md](../AGENTS.md) | The rules for coding agents that work in this repository |
 
 ## The folders
@@ -52,7 +53,7 @@ The numbers give the order in which the documents came to be: from why, over wha
 | What is planned or left out? | [stage-a-plan.md](06-backlog/stage-a-plan.md), [command-center-backlog.md](07-optimization/command-center-backlog.md), [draft 3 of RC-003](02-requirements/change-requests/RC-003-stage-a1-draft.md) and [draft 5](02-requirements/change-requests/RC-003-stage-a1-draft-5.md), [the proposal for `factory init`](03-architecture/spec/factory-init.md) |
 | What did a work session deliver? | the reports, listed in [05-evaluation/reports/README.md](05-evaluation/reports/README.md): [contract](05-evaluation/reports/2026-12-03-command-center-contract/report.md), [command center v0](05-evaluation/reports/2026-12-03-command-center-v0/report.md), [night 2](05-evaluation/reports/2026-12-04-night-2/report.md), [workspace](05-evaluation/reports/2026-12-04-workspace/report.md), [stored head on Windows](05-evaluation/reports/2026-12-04-head-store-windows/report.md) |
 | Can the platform enforce the separation at all? | [experiment E1](05-evaluation/experiments/E1-agent-execution-and-trust.md), results [part 1](05-evaluation/experiments/E1-results-part-1.md) and [part 2](05-evaluation/experiments/E1-results-part-2.md) |
-| What does the literature say? | [Research_Results.md](00-research/research-results.md) |
+| What does the literature say? | [research-results.md](00-research/research-results.md) |
 
 ## How to read a status
 
