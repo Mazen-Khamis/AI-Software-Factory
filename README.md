@@ -215,6 +215,8 @@ The stages B to D are those of the [vision](docs/01-vision/vision.md), section 1
 └── .github/             CI of this repository
 ```
 
+Each of these folders, except the three whose name starts with a dot, has a `README.md` that says what is in it and what is not.
+
 Most of this repository, code and documents, was written with AI tools under the review of the human; the [AI use log](docs/ai-use-log.md) says which part by which tool.
 
 ## License

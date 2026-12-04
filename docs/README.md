@@ -23,7 +23,7 @@ The numbers give the order in which the documents came to be: from why, over wha
 | [02-requirements/](02-requirements/) | What must be fulfilled, as verifiable requirements with identifiers, and the governance records: approvals, change requests, verification records |
 | [03-architecture/](03-architecture/) | How it is built: principles, the system architecture, decision records (ADR), specifications |
 | [04-engineering-process/](04-engineering-process/) | How the factory itself is developed and how a project is set up |
-| [05-evaluation/](05-evaluation/) | What was tried and measured: experiments |
+| [05-evaluation/](05-evaluation/) | What was tried and measured: experiments, and the reports of work sessions under `reports/` |
 | [06-backlog/](06-backlog/) | The plan of a stage as work packages |
 | [07-optimization/](07-optimization/) | What the use of the factory taught: findings, proposals, the backlog of the command center, research for the next stage |
 | [90-archive/](90-archive/) | Documents from before version 1.0 of the vision. Superseded; their links may be dead |
