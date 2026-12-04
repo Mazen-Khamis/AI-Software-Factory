@@ -5,6 +5,7 @@ What the use of the factory taught, and what to change because of it. The input 
 | File | Content |
 | --- | --- |
 | [stage-a-findings.md](stage-a-findings.md) | Problems found while building and using stage A, each with its evidence, and the proposals for stage B |
+| [command-center-backlog.md](command-center-backlog.md) | What was left out of the workspace of the command center on purpose: motion, identities, 3D, effects, branding, tools for assets, a visual redesign |
 
 Rules for this folder:
 

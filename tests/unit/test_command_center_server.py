@@ -23,7 +23,8 @@ from helpers.cli_project import CliProject
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
-         "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph"}
+         "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph",
+         "workflow": "/v0/projects/trusscalc/workflow"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
@@ -58,6 +59,7 @@ def is_part_of(part, whole) -> bool:
 def overview_data() -> dict:
     """What `factory overview --json` would have answered for the project of the fixtures `project.warning` and `overview.partial`."""
     project, entry = fixture("project.warning")["data"], fixture("overview.partial")["data"]["projects"][0]
+    partial, activity = fixture("overview.warning")["data"]["projects"][0], fixture("overview.warning")["data"]["activity"]
     light = project["light"]
     return {"project": {"folder": project["project"]["folder"], "source": project["project"]["source"]},
             "frame": {key: project["frame"][key] for key in ("project", "confidentiality", "agent")},
@@ -69,7 +71,10 @@ def overview_data() -> dict:
             "waiting": [{key: item[key] for key in INBOX_ITEM} for item in fixture("inbox.warning")["data"]["items"]],
             "exceptions": [{"rule": light["rule"], "status": STATUS_OF[light["colour"]], "text": light["text"],
                             "record": light["records"][0], "command": "factory approve change RUN-20261202T140733Z-a81c27"}],
-            "needs_github": ["the pull request"]}
+            "needs_github": ["the pull request"],
+            "summary": partial["summary"], "latest_completed": partial["latest_completed"],
+            "activity": {"events": [{key: value for key, value in event.items() if key != "project"} for event in activity["events"]],
+                         "total": activity["total"]}}
 
 
 @pytest.fixture
@@ -98,7 +103,10 @@ def served():
 
 @pytest.mark.req("FR-164")
 @pytest.mark.parametrize("resource, expected", [
-    ("overview", {"projects": [fixture("overview.partial")["data"]["projects"][0] | {"light": fixture("project.warning")["data"]["light"]}],
+    ("overview", {"projects": [fixture("overview.partial")["data"]["projects"][0] | {
+        "light": fixture("project.warning")["data"]["light"], "summary": fixture("overview.warning")["data"]["projects"][0]["summary"],
+        "latest_completed": fixture("overview.warning")["data"]["projects"][0]["latest_completed"]}],
+                  "activity": fixture("overview.warning")["data"]["activity"],
                   "totals": {"projects": 1, "waiting": 1}, "exceptions": fixture("overview.warning")["data"]["exceptions"][1:]}),
     ("project", fixture("project.warning")["data"] | {"runs": None}),
     ("inbox", fixture("inbox.warning")["data"]),
@@ -324,4 +332,4 @@ def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request
         text = path.read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")     # a name, never fetched
         assert "http://" not in text and "https://" not in text and "//cdn" not in text, path
         assert "method:" not in text and "POST" not in text and "<form" not in text, path
-    assert 'new EventSource("/v0/events")' in (STATIC / "app.js").read_text(encoding="utf-8")       # reconnects by itself
+    assert 'new EventSource("/v0/events")' in (STATIC / "data.js").read_text(encoding="utf-8")      # reconnects by itself

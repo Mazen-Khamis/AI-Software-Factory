@@ -1,4 +1,4 @@
-"""`factory export --public FOLDER`: a static, read-only snapshot of the four screens (FR-166, proposed with RC-006).
+"""`factory export --public FOLDER`: a static, read-only snapshot of the command center (FR-166; changed with RC-007).
 
 The folder holds the frontend and the answers it shows, and nothing else. It
 opens from the folder without a server, so the frontend is written out as one
@@ -6,9 +6,9 @@ plain script and the answers as one script of data; a browser loads neither
 modules nor JSON from a folder.
 
 What must not get out is kept out here, not in the frontend: the answers are
-derived without the folder of the project and with commands that name no
-path, everything is scrubbed of what has the form of a secret, and a project
-that is not `open` is refused before anything is written.
+derived without the folder of the project, every command and every next step
+is taken out (RC-007), everything is scrubbed of what has the form of a
+secret, and a project that is not `open` is refused before anything is written.
 """
 
 from __future__ import annotations
@@ -20,12 +20,14 @@ from typing import Any
 
 from factory import code_graph
 from factory.center import resources
-from factory.cli import views
+from factory.cli import views, workflow
 from factory.cli.output import scrubbed
 
 STATIC = Path(__file__).resolve().parent / "static"
-MODULES = ("shared.js", "screens/graph.js", "screens/overview.js", "screens/project.js", "screens/inbox.js", "screens/chain.js",
-           "app.js")                           # every module of the frontend, each after the ones it imports
+# every module of the frontend, each after the ones it imports
+MODULES = ("data.js", "state.js", "shared.js", "viz/svg.js", "viz/workflow.js", "viz/graph.js", "viz/timeline.js", "inspector.js",
+           "palette.js", "bottom.js", "screens/mission.js", "screens/projects.js", "screens/project.js", "screens/chain.js",
+           "screens/decisions.js", "screens/lists.js", "screens/workflows.js", "app.js")
 MARKER = "factory-export.json"                 # what makes a folder one that an export may write again
 _IMPORT_NAMES = re.compile(r'^import \{([^}]*)\} from "([^"]+)";$', re.M)
 _IMPORT_ALL = re.compile(r'^import \* as (\w+) from "([^"]+)";$', re.M)
@@ -50,8 +52,8 @@ def bundle(static: Path = STATIC) -> str:
 
 
 def answers(project: Path | str, records) -> dict[str, dict[str, Any]]:
-    """Every answer the four screens ask for, by the path they ask at. Raises ExportRefused for a project that is not open."""
-    overview = views.overview(project, records)               # commands as plain `factory …`, without a path
+    """Every answer the screens ask for, by the path they ask at. Raises ExportRefused for a project that is not open."""
+    overview = views.overview(project, records)
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
@@ -59,18 +61,26 @@ def answers(project: Path | str, records) -> dict[str, dict[str, Any]]:
     name, done = overview["frame"]["project"], {"outcome": "done", "next": None, "error": None}
 
     def envelope(resource: str, data: dict[str, Any]) -> dict[str, Any]:
-        made = resources.envelope(resource, done, data, name, overview["commit"])
+        made = resources.envelope(resource, done, _without_commands(data), name, overview["commit"])
         made["derived"]["source"] = "export"
         return scrubbed(made)
 
     made = {"/v0/overview": envelope("overview", resources.overview(overview)),
             "/v0/inbox": envelope("inbox", resources.inbox(overview)),
             f"/v0/projects/{name}": envelope("project", resources.project(overview)),
-            f"/v0/projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project)))}
+            f"/v0/projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
+            f"/v0/projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records)))}
     for requirement in overview["requirements"]:
         chain = views.chain(project, records, requirement["id"])
         made[f"/v0/projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))
     return made
+
+
+def _without_commands(value: Any) -> Any:
+    """The same data with every command taken out: a public snapshot tells nobody what to run."""
+    if isinstance(value, dict):
+        return {key: None if key == "command" else _without_commands(part) for key, part in value.items()}
+    return [_without_commands(part) for part in value] if isinstance(value, list) else value
 
 
 def _graph(project: Path | str) -> dict[str, Any]:

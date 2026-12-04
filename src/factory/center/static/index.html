@@ -9,22 +9,32 @@
 </head>
 <body>
   <header class="bar">
+    <button id="nav-toggle" type="button" aria-controls="nav" aria-label="Collapse or expand the navigation">&#9776;</button>
     <strong>Factory command center</strong>
-    <nav aria-label="Screens">
-      <a href="#/" data-screen="overview">Overview</a>
-      <a href="#/inbox" data-screen="inbox">Inbox</a>
-    </nav>
+    <label for="project" class="dim">Project</label>
+    <select id="project"></select>
+    <span id="lights" aria-label="Status of the projects"></span>
+    <button id="palette-open" type="button">Jump to… <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
     <span class="dim">read-only</span>
     <span id="derived" role="status"></span>
   </header>
+  <nav id="nav" aria-label="Screens"></nav>
   <main id="screen" tabindex="-1"></main>
+  <aside id="inspector" aria-label="Inspector: what is selected"></aside>
+  <section id="bottom" aria-label="Bottom panel">
+    <button id="bottom-toggle" type="button" aria-controls="bottom-content">Timeline and history</button>
+    <div id="bottom-content"></div>
+  </section>
+  <dialog id="palette" aria-label="Jump to something or copy a command"></dialog>
   <dialog id="help" aria-label="Keyboard shortcuts">
     <h2>Keyboard shortcuts</h2>
     <dl class="facts">
-      <dt><kbd>1</kbd></dt><dd>Overview</dd>
-      <dt><kbd>2</kbd></dt><dd>Inbox</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>Jump to a project, requirement, task, run or record; copy a command</dd>
+      <dt><kbd>1</kbd> to <kbd>8</kbd></dt><dd>The screens of the navigation, in their order</dd>
+      <dt><kbd>[</kbd></dt><dd>Collapse or expand the navigation</dd>
+      <dt><kbd>b</kbd></dt><dd>Collapse or expand the bottom panel</dd>
       <dt><kbd>?</kbd></dt><dd>This list</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Close this list</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close a list like this one</dd>
     </dl>
   </dialog>
   <script type="module" src="/app.js"></script>

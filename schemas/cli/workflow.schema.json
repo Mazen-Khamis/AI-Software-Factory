@@ -1,0 +1,661 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/workflow.schema.json",
+  "title": "data of `factory workflow --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "requirement",
+              "task_and_tests",
+              "approval_of_states",
+              "agent_run",
+              "verification",
+              "change_approval",
+              "merge"
+            ]
+          }
+        },
+        "unreadable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "coding agent",
+                  "verification"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                }
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                }
+              },
+              "outcomes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "duration_seconds": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "role",
+              "name",
+              "version",
+              "models",
+              "runs",
+              "evidence",
+              "outcomes",
+              "duration_seconds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^REQ-\\d{4}$"
+              },
+              "state": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "tasks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^TASK-\\d{4}$"
+                    },
+                    "status": {
+                      "enum": [
+                        "not approved",
+                        "approved",
+                        "implemented",
+                        "verified",
+                        "stale"
+                      ]
+                    },
+                    "stages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "enum": [
+                              "requirement",
+                              "task_and_tests",
+                              "approval_of_states",
+                              "agent_run",
+                              "verification",
+                              "change_approval",
+                              "merge"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "completed",
+                              "active",
+                              "waiting",
+                              "blocked",
+                              "failed",
+                              "not yet supported"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "records": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "command": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "key": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "human",
+                                  "recording"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "state",
+                          "text",
+                          "records",
+                          "command",
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "record": {
+                            "type": "string",
+                            "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "enum": [
+                              "requirement",
+                              "task_and_tests",
+                              "approval_of_states",
+                              "agent_run",
+                              "verification",
+                              "change_approval",
+                              "merge"
+                            ]
+                          },
+                          "run": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decision": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "retry",
+                                  "abandon"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "record",
+                          "code",
+                          "text",
+                          "stage",
+                          "run",
+                          "decision"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "run": {
+                            "type": "string",
+                            "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "work_order": {
+                            "type": "string",
+                            "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "adapter": {
+                            "type": "string"
+                          },
+                          "model_requested": {
+                            "type": "string"
+                          },
+                          "model_reported": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "limits": {
+                            "type": "object",
+                            "properties": {
+                              "time_minutes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "turns": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "time_minutes",
+                              "turns"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "agent": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "version"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "started": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ended": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "duration_seconds": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tokens": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "estimated_cost_usd": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outcome": {
+                            "enum": [
+                              "open",
+                              "completed",
+                              "failed",
+                              "interrupted"
+                            ]
+                          },
+                          "phase": {
+                            "enum": [
+                              "agent",
+                              "verification",
+                              "ready_for_review",
+                              "needs_decision",
+                              "ready_to_merge",
+                              "merged",
+                              "rejected",
+                              "ended",
+                              "closed"
+                            ]
+                          },
+                          "implementation_commit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{40}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "merge_commit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{40}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "trace": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "record": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "approval",
+                                    "rejection",
+                                    "decision",
+                                    "evidence",
+                                    "workorder",
+                                    "run",
+                                    "blocker"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "string"
+                                },
+                                "task": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^TASK-\\d{4}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "run": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "stage": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "requirement",
+                                        "task_and_tests",
+                                        "approval_of_states",
+                                        "agent_run",
+                                        "verification",
+                                        "change_approval",
+                                        "merge"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "record",
+                                "kind",
+                                "at",
+                                "task",
+                                "run",
+                                "stage",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "run",
+                          "work_order",
+                          "adapter",
+                          "model_requested",
+                          "model_reported",
+                          "limits",
+                          "agent",
+                          "started",
+                          "ended",
+                          "duration_seconds",
+                          "reason",
+                          "tokens",
+                          "estimated_cost_usd",
+                          "outcome",
+                          "phase",
+                          "implementation_commit",
+                          "merge_commit",
+                          "trace"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "stages",
+                    "blockers",
+                    "runs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "statement",
+              "tasks"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "project",
+        "commit",
+        "stages",
+        "unreadable",
+        "agents",
+        "requirements"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

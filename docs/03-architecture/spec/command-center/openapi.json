@@ -249,7 +249,7 @@
         "operationId": "getChain",
         "summary": "the chain of a requirement: the tree of the command line, and the same as nodes and links",
         "x-status": "Implemented",
-        "x-source": "`factory chain REQ-… --json`; the member `graph` is Proposed",
+        "x-source": "`factory chain REQ-\u2026 --json`; the member `graph` is Proposed",
         "x-writes-records": false,
         "responses": {
           "200": {
@@ -943,6 +943,59 @@
             "description": "the stream has ended; the client does not reconnect"
           }
         }
+      }
+    },
+    "/v0/projects/{project}/workflow": {
+      "get": {
+        "operationId": "getWorkflow",
+        "summary": "the stages of the work on each task of a project, with their derived states",
+        "x-status": "Implemented",
+        "x-source": "`factory workflow --json` (FR-150, proposed with RC-007)",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/workflow.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        ]
       }
     }
   }

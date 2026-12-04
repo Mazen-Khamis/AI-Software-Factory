@@ -30,7 +30,7 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_setup, status as status_module, use as use_module
-from factory.cli import guard, views
+from factory.cli import activity, guard, views, workflow as workflow_module
 from factory.cli.config import Config, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
@@ -53,7 +53,7 @@ RUNNING = ("nothing: the run is running", "termination requested")
 STATUS_ROWS = 10                                     # how many runs `status` shows unless --all is given
 
 # The code an answer of `overview` was derived with: a changed checkout of the factory derives again.
-_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, status_module, factory.records_branch)))
+_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, activity, workflow_module, use_module, status_module, factory.records_branch)))
 
 _FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}")}
 _SHORT = re.compile(r"[0-9a-f]{6}")
@@ -475,7 +475,7 @@ class Session:
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
-READING = ("inbox", "status", "chain", "overview", "use", "serve", "export")
+READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export")
 
 
 def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
@@ -662,14 +662,39 @@ def status(session: Session, args) -> Result:
                   session.next_from_inbox())
 
 
+def _kept(session: Session, name: str, derive) -> dict[str, Any]:
+    """The answer of a reading view, kept in the local cache under everything it was derived from (FR-148).
+
+    It is derived again when a branch, the configuration of the clone or the code of the factory moved.
+    """
+    key = local_cache.digest(views.snapshot(session.project), session.command(""), _CODE)
+    data = local_cache.load(session.project, name).get(key)
+    if data is None:
+        data = derive(session.project, session.read(), session.command)
+        local_cache.store(session.project, name, {key: data})
+    return data
+
+
+def workflow(session: Session, args) -> Result:
+    """The stages of the work on each task, each with its state, its records and the next command (FR-150, proposed)."""
+    data = _kept(session, "workflow", workflow_module.workflow)
+    tasks = [task for requirement in data["requirements"] for task in requirement["tasks"]]
+    if args.task:
+        wanted = _task(args.task)
+        tasks = [task for task in tasks if task["id"] == wanted]
+        if not tasks:
+            raise Usage("unknown_task", f"the project has no task {wanted} at the head of its default branch")
+    session.out.table(("task", "stage", "state", "why", "next"),
+                      [(task["id"], stage["id"], stage["state"], stage["text"], stage["command"] or "-")
+                       for task in tasks for stage in task["stages"]], empty="no task on the default branch")
+    for text in data["unreadable"]:
+        session.out.show(text)
+    return Result("done", data, session.next_from_inbox())
+
+
 def overview(session: Session, args) -> Result:
     """The state of the project in one answer, from local records and the local clone only (FR-147, proposed)."""
-    # The answer is kept in the local cache under everything it was derived from, and derived again when any of it moved.
-    key = local_cache.digest(views.snapshot(session.project), session.command(""), _CODE)
-    data = local_cache.load(session.project, "overview").get(key)
-    if data is None:
-        data = views.overview(session.project, session.read(), session.command)
-        local_cache.store(session.project, "overview", {key: data})
+    data = _kept(session, "overview", views.overview)
     out, light = session.out, data["light"]
     out.show(f"{data['frame']['project']}  {light['status']}  ({light['rule']}): {light['text']}")
     out.table(("requirement", "task", "status", "runs", "latest run"),
@@ -681,6 +706,10 @@ def overview(session: Session, args) -> Result:
                for r in data["runs"]], empty="no run on the records branch")
     for text in data["unreadable"]:
         out.show(text)
+    sums, use = data["summary"], data["summary"]["use"]
+    out.show("verification: " + ", ".join(f"{count} {result}" for result, count in sums["evidence"].items())
+             + f"; estimated cost {use['estimated_cost_usd']:.4f} USD over {use['runs']} runs, an estimate of the agent's tool, "
+             f"not billed ({use['runs_without_estimate']} without estimate)")
     out.show(f"{len(data['waiting'])} waiting (factory inbox). Not shown, because only GitHub knows it: "
              + "; ".join(data["needs_github"]))
     return Result("done", data, _first_step(data["waiting"]))
@@ -703,7 +732,7 @@ def graph(session: Session, args) -> Result:
 
 
 def export(session: Session, args) -> Result:
-    """Write a static, read-only snapshot of the four screens of an open project (FR-166, proposed). Writes no record."""
+    """Write a static, read-only snapshot of the command center of an open project (FR-166). Writes no record."""
     from factory.center import export as public
     try:
         files = public.write(args.public, public.answers(session.project, session.read()))
@@ -778,10 +807,7 @@ def use(session: Session, args) -> Result:
     else:
         for line in text.splitlines():
             session.out.show(line)
-    data = [{"access": r.credential, "model": r.model, "runs": r.runs, "unknown_runs": r.unknown_runs, "tokens": dict(r.tokens),
-             "lower_bound": sorted(r.lower_bound), "estimated_cost_usd": r.estimated_cost_usd,
-             "cost_unknown_runs": r.cost_unknown_runs} for r in rows]
-    return Result("done", {"rows": data}, session.next_from_inbox())
+    return Result("done", {"rows": use_module.as_data(rows)}, session.next_from_inbox())
 
 
 def _cells(lines: list[str]) -> list[str]:

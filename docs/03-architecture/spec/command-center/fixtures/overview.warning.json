@@ -32,7 +32,64 @@
           "at": "2026-12-02T14:39:58Z",
           "record": "EV-20261202T143958Z-b3a7c4"
         },
-        "estimated_cost_usd": 0.84
+        "estimated_cost_usd": 0.84,
+        "summary": {
+          "decisions_waiting": 1,
+          "evidence": {
+            "passed": 2,
+            "failed": 0,
+            "not executable": 0
+          },
+          "records": {
+            "approval": 3,
+            "rejection": 0,
+            "decision": 0,
+            "evidence": 2,
+            "workorder": 2,
+            "run": 2,
+            "blocker": 0
+          },
+          "run_seconds": {
+            "runs": 2,
+            "total": 2835,
+            "shortest": 1417,
+            "longest": 1418
+          },
+          "use": {
+            "rows": [
+              {
+                "access": "CRED-trusscalc-1",
+                "model": "claude-sonnet-5-5",
+                "runs": 2,
+                "unknown_runs": 0,
+                "tokens": {
+                  "input": 18450,
+                  "output": 9120,
+                  "cache_creation": 40210,
+                  "cache_read": 311800
+                },
+                "lower_bound": [],
+                "estimated_cost_usd": 0.84,
+                "cost_unknown_runs": 0
+              }
+            ],
+            "runs": 2,
+            "runs_without_estimate": 0,
+            "estimated_cost_usd": 0.84
+          }
+        },
+        "latest_completed": {
+          "task": "TASK-0001",
+          "run": "RUN-20261201T091502Z-3f9a0c",
+          "merge_commit": "554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "evidence": [
+            "EV-20261201T094120Z-6e2f18"
+          ],
+          "approvals": [
+            "APR-20261201T103344Z-c07e55"
+          ],
+          "estimated_cost_usd": 0.41
+        }
       },
       {
         "project": {
@@ -83,7 +140,7 @@
         "records": [
           "BLK-20261203T082655Z-d4410f"
         ],
-        "command": "factory decide BLK-20261203T082655Z-d4410f retry --note \"…\""
+        "command": "factory decide BLK-20261203T082655Z-d4410f retry --note \"\u2026\""
       },
       {
         "project": "trusscalc",
@@ -96,10 +153,105 @@
         ],
         "command": "factory approve change RUN-20261202T140733Z-a81c27"
       }
-    ]
+    ],
+    "activity": {
+      "events": [
+        {
+          "record": "APR-20261201T090012Z-9c1d2e",
+          "kind": "approval",
+          "at": "2026-12-01T09:00:12Z",
+          "task": "TASK-0001",
+          "run": null,
+          "stage": "approval_of_states",
+          "text": "approval of the states",
+          "project": "trusscalc"
+        },
+        {
+          "record": "WO-20261201T091455Z-11c0aa",
+          "kind": "workorder",
+          "at": "2026-12-01T09:14:55Z",
+          "task": "TASK-0001",
+          "run": "RUN-20261201T091502Z-3f9a0c",
+          "stage": "agent_run",
+          "text": "work order",
+          "project": "trusscalc"
+        },
+        {
+          "record": "RUN-20261201T091502Z-3f9a0c",
+          "kind": "run",
+          "at": "2026-12-01T09:41:00Z",
+          "task": "TASK-0001",
+          "run": "RUN-20261201T091502Z-3f9a0c",
+          "stage": "agent_run",
+          "text": "run completed",
+          "project": "trusscalc"
+        },
+        {
+          "record": "EV-20261201T094120Z-6e2f18",
+          "kind": "evidence",
+          "at": "2026-12-01T09:41:20Z",
+          "task": "TASK-0001",
+          "run": "RUN-20261201T091502Z-3f9a0c",
+          "stage": "verification",
+          "text": "verification passed",
+          "project": "trusscalc"
+        },
+        {
+          "record": "APR-20261201T103344Z-c07e55",
+          "kind": "approval",
+          "at": "2026-12-01T10:33:44Z",
+          "task": "TASK-0001",
+          "run": "RUN-20261201T091502Z-3f9a0c",
+          "stage": "change_approval",
+          "text": "approval of the change",
+          "project": "trusscalc"
+        },
+        {
+          "record": "APR-20261202T135002Z-e4a9b1",
+          "kind": "approval",
+          "at": "2026-12-02T13:50:02Z",
+          "task": "TASK-0002",
+          "run": null,
+          "stage": "approval_of_states",
+          "text": "approval of the states",
+          "project": "trusscalc"
+        },
+        {
+          "record": "WO-20261202T140725Z-5d21b7",
+          "kind": "workorder",
+          "at": "2026-12-02T14:07:25Z",
+          "task": "TASK-0002",
+          "run": "RUN-20261202T140733Z-a81c27",
+          "stage": "agent_run",
+          "text": "work order",
+          "project": "trusscalc"
+        },
+        {
+          "record": "RUN-20261202T140733Z-a81c27",
+          "kind": "run",
+          "at": "2026-12-02T14:31:10Z",
+          "task": "TASK-0002",
+          "run": "RUN-20261202T140733Z-a81c27",
+          "stage": "agent_run",
+          "text": "run completed",
+          "project": "trusscalc"
+        },
+        {
+          "record": "EV-20261202T143958Z-b3a7c4",
+          "kind": "evidence",
+          "at": "2026-12-02T14:39:58Z",
+          "task": "TASK-0002",
+          "run": "RUN-20261202T140733Z-a81c27",
+          "stage": "verification",
+          "text": "verification passed",
+          "project": "trusscalc"
+        }
+      ],
+      "total": 9
+    }
   },
   "next": {
-    "command": "factory decide BLK-20261203T082655Z-d4410f retry --note \"…\""
+    "command": "factory decide BLK-20261203T082655Z-d4410f retry --note \"\u2026\""
   },
   "error": null,
   "derived": {

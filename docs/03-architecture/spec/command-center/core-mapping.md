@@ -6,8 +6,8 @@ Status: **proposal, not approved.** Draft 1, 3 Dec 2026. Every element of the [c
 
 | | Implemented | Approved | Proposed | Future | Total |
 | --- | --- | --- | --- | --- | --- |
-| Fields | 208 | 3 | 188 | 12 | 411 |
-| Operations | 7 | 1 | 10 | 1 | 19 |
+| Fields | 334 | 3 | 188 | 12 | 537 |
+| Operations | 8 | 1 | 10 | 1 | 20 |
 | Kinds of event | 0 | 0 | 12 | 1 | 13 |
 
 Reading: half of the fields exist as data in the core today, mostly through the five reading commands with `--json` and through fields of records. No operation exists as an operation: the status of an operation says whether the **data** it returns exists. No event exists.
@@ -49,6 +49,7 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `getProjectInbox` | `GET /v0/projects/{project}/inbox` | Implemented | `factory inbox --json` |
 | `getChain` | `GET /v0/projects/{project}/chains/{requirement}` | Implemented | `factory chain REQ-… --json`; the member `graph` is Proposed |
 | `getGraph` | `GET /v0/projects/{project}/graph` | Proposed | this proposal; research on Graphify |
+| `getWorkflow` | `GET /v0/projects/{project}/workflow` | Implemented | `factory workflow --json` (FR-150, proposed with RC-007) |
 | `getVerification` | `GET /v0/projects/{project}/runs/{run}/verification` | Implemented | `factory status --json`, `factory chain --json`, evidence records |
 | `getActivity` | `GET /v0/activity` | Implemented | run records and work orders; across projects Proposed |
 | `getCost` | `GET /v0/cost` | Implemented | `factory use --json`; the groupings are Proposed |

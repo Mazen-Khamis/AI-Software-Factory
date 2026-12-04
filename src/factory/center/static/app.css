@@ -1,5 +1,48 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--s); }
+
+/* the shell: top bar, navigation, screen, inspector, bottom panel; only the screen and the two panels scroll */
+body { display: grid; height: 100vh; grid-template: "bar bar bar" auto "nav main side" minmax(0, 1fr) "nav bottom side" auto
+                                                    / auto minmax(0, 1fr) clamp(250px, 20vw, 360px); }
+.bar { grid-area: bar; }
+#nav { grid-area: nav; display: flex; flex-direction: column; width: 168px; padding: 8px 0; background: var(--bar);
+       border-right: 1px solid var(--rule); overflow-y: auto; }
+#nav a { display: flex; gap: 8px; align-items: baseline; padding: 4px 12px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+#nav a[aria-current="page"] { background: var(--ed); box-shadow: inset 2px 0 0 var(--fn); font-weight: 600; }
+#nav .glyph { color: var(--dim); }
+#nav .count { margin-left: auto; color: var(--str); }
+body[data-nav="closed"] #nav { width: 48px; }
+body[data-nav="closed"] #nav .label, body[data-nav="closed"] #nav .count { display: none; }
+main { grid-area: main; overflow: auto; }
+#inspector { grid-area: side; overflow: auto; padding: 12px; background: var(--ed); border-left: 1px solid var(--rule); }
+#bottom { grid-area: bottom; max-height: 26vh; overflow: auto; padding: 4px 16px 8px; background: var(--ed); border-top: 1px solid var(--rule); }
+#bottom-toggle { border: 0; background: none; padding: 0; color: var(--dim); }
+body[data-bottom="closed"] #bottom-content { display: none; }
+h3 { font-size: 14px; margin: 0 0 4px; }
+h4 { font-size: 13px; font-weight: 400; color: var(--dim); margin: 8px 0 4px; }
+.block { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
+.tabs [aria-selected="true"] { border-color: var(--fn); }
+.tabs button { font-size: 12px; }
+#inspector .facts { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+#inspector .status { white-space: normal; }
+#inspector .command { flex-wrap: wrap; }
+nav.tabs { border-bottom: 0; padding-bottom: 0; gap: 16px; }
+nav.tabs a { color: var(--dim); text-decoration: none; padding: 0 0 2px; border-bottom: 2px solid transparent; }
+nav.tabs a[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+button:disabled { color: var(--dim); cursor: default; }
+.trace { list-style: none; margin: 0; padding: 0; }
+.trace li { padding: 2px 0 2px 8px; border-left: 2px solid var(--rule); }
+tr.selected td, .trace li.selected { background: color-mix(in srgb, var(--fn) 14%, transparent); }
+.trace li.selected { border-left-color: var(--fn); }
+select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; }
+#lights { display: flex; gap: 12px; }
+#lights a { color: var(--ink); text-decoration: none; }
+#palette { width: min(720px, 90vw); padding: 12px; }
+#palette input { width: 100%; padding: 4px 8px; }
+#palette ul { list-style: none; margin: 8px 0; padding: 0; }
+#palette li { padding: 2px 8px; cursor: pointer; overflow-wrap: anywhere; }
+#palette li[aria-selected="true"] { background: color-mix(in srgb, var(--fn) 14%, transparent); }
 a { color: var(--fn); }
 :focus-visible { outline: 2px solid var(--fn); outline-offset: 2px; }
 code, .mono { font-family: var(--m); font-size: 13px; overflow-wrap: anywhere; }
@@ -12,13 +55,11 @@ a.mono { white-space: nowrap; }
 /* top bar */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 16px;
        background: var(--bar); border-bottom: 1px solid var(--rule); }
-.bar nav { display: flex; gap: 12px; }
-.bar nav a[aria-current="page"] { color: var(--ink); font-weight: 600; text-decoration: none; }
 #derived { margin-left: auto; color: var(--dim); }
 #derived strong { color: var(--str); }
 
 /* content */
-main { display: grid; gap: 12px; padding: 16px; max-width: 1280px; margin: 0 auto; }
+main { display: grid; gap: 12px; padding: 16px; align-content: start; grid-auto-rows: max-content; }
 main:focus { outline: none; }
 .panel { background: var(--ed); border: 1px solid var(--rule); border-radius: 4px; padding: 12px; overflow-x: auto; }
 .panel.error { border-color: var(--warn); }
@@ -56,13 +97,64 @@ input { font: 13px var(--m); color: var(--ink); background: var(--bg); border: 1
 .timeline li { display: grid; grid-template-columns: 180px 1fr; gap: 0 12px; padding: 4px 0; }
 .timeline li.run { margin-top: 8px; }
 
-/* the graph of the code: shape and line style carry the meaning, the colour only repeats it */
-.code-graph { display: block; width: 100%; height: auto; max-height: 70vh; }
-.code-graph .link { stroke: var(--dim); stroke-width: 0.4; opacity: 0.45; }
+/* drawings: shape, word and line style carry the meaning, the colour only repeats it */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.tools { display: inline-flex; gap: 4px; }
+.canvas, .code-graph { overflow: hidden; }
+svg text { font: 11px var(--s); fill: var(--ink); }
+svg a { text-decoration: none; cursor: pointer; }
+
+/* the workflow canvas */
+.workflow { display: block; width: 100%; height: auto; touch-action: none; }
+.workflow .group { fill: var(--dim); }
+.workflow .task .label, .workflow .stage .label { font-weight: 600; font-size: 12px; }
+.workflow .needs-you { text-anchor: end; font-size: 10px; fill: var(--str); }
+.workflow .task .label { font-family: var(--m); fill: var(--fn); }
+.workflow .state { fill: var(--dim); }
+.workflow .flow { stroke: var(--rule); stroke-width: 2; }
+.workflow .flow.failure { stroke: var(--warn); stroke-dasharray: 2 2; }
+.workflow .stage rect { fill: var(--bg); stroke: var(--rule); stroke-width: 1; }
+.workflow .stage.ok rect { stroke: var(--ok); }
+.workflow .stage.ok .state { fill: var(--ok); }
+.workflow .stage.attention rect { stroke: var(--str); stroke-width: 2; }
+.workflow .stage.attention .state { fill: var(--str); }
+.workflow .stage.blocked rect { stroke: var(--warn); stroke-width: 2; }
+.workflow .stage.blocked .state { fill: var(--warn); }
+.workflow .stage.is-failed rect, .workflow .stage.is-not-yet-supported rect { stroke-dasharray: 5 3; }
+.workflow .stage.is-waiting rect { stroke-dasharray: 2 3; }
+.workflow .blocker rect { fill: var(--bg); stroke: var(--rule); }
+.workflow .blocker.open rect { stroke: var(--warn); }
+.workflow .blocker.open text { fill: var(--warn); }
+.workflow .selected rect { fill: color-mix(in srgb, var(--fn) 22%, transparent); stroke: var(--fn); stroke-width: 2; stroke-dasharray: none; }
+.workflow .chosen-row { fill: color-mix(in srgb, var(--fn) 8%, transparent); }
+.workflow a:focus-visible rect { stroke: var(--fn); stroke-width: 3; }
+
+/* the timeline of the records */
+.timeline-chart { display: block; width: 100%; height: auto; max-width: 960px; }
+.timeline-chart .lane { fill: var(--dim); }
+.timeline-chart .lane.end { text-anchor: end; }
+.timeline-chart .rail { stroke: var(--rule); stroke-width: 1; }
+.timeline-chart .run-bar { fill: var(--dim); opacity: 0.5; }
+.timeline-chart .mark circle, .timeline-chart .mark rect { fill: var(--dim); stroke: var(--ed); stroke-width: 1; }
+.timeline-chart .mark.ok circle { fill: var(--ok); }
+.timeline-chart .mark.attention circle { fill: var(--str); }
+.timeline-chart .mark.blocked rect { fill: var(--warn); }
+.timeline-chart .mark.selected circle, .timeline-chart .mark.selected rect { stroke: var(--fn); stroke-width: 3; }
+.timeline-chart a:focus-visible circle, .timeline-chart a:focus-visible rect { stroke: var(--kw); stroke-width: 3; }
+
+/* the graph of the code, by module */
+.code-graph { display: block; width: 100%; height: auto; max-height: 70vh; touch-action: none; }
+.code-graph .link { stroke: var(--dim); stroke-width: 0.5; opacity: 0.5; }
 .code-graph .link.inferred, .code-graph .link.ambiguous { stroke-dasharray: 2 2; }
-.code-graph .node { stroke: var(--fn); stroke-width: 0.8; fill: var(--ed); }
-.code-graph .node.kind-code { fill: var(--fn); }
-.code-graph .node:hover, .code-graph .node:focus { stroke: var(--kw); stroke-width: 2; outline: none; }
+.code-graph .module { cursor: pointer; }
+.code-graph .module > circle { fill: var(--bg); stroke: var(--fn); stroke-width: 1; }
+.code-graph .module.open > circle { stroke-dasharray: 3 2; }
+.code-graph .module:hover > circle, .code-graph .module:focus-visible > circle { stroke: var(--kw); stroke-width: 2; }
+.code-graph .module:focus { outline: none; }
+.code-graph .count, .code-graph .name { text-anchor: middle; font-size: 9px; }
+.code-graph .name { fill: var(--dim); }
+.code-graph .module .node { stroke: var(--fn); stroke-width: 0.8; fill: var(--ed); }
+.code-graph .module .node.kind-code { fill: var(--fn); }
 
 .cases { color: var(--dim); display: flex; gap: 8px; }
 dialog { background: var(--ed); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; }

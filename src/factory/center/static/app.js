@@ -1,89 +1,126 @@
-// The shell: which screen the address names, its resource, and the states every screen has
-// (loading, error, and the line that says what the picture was derived from).
+// The shell: navigation, top bar, the screen the address names, the inspector and the bottom panel.
+// It joins the modules and holds no rule of its own: data access is in data.js, the selection in state.js.
 
-import { el, fetchResource, next, panel, snapshot } from "/shared.js";
-import * as overview from "/screens/overview.js";
+import { answered, get, listen, picture, snapshot } from "/data.js";
+import { inProject, link, parse, preference, screenLink, SCREENS, TITLES } from "/state.js";
+import { el, light, next, panel } from "/shared.js";
+import * as bottom from "/bottom.js";
+import * as inspector from "/inspector.js";
+import * as palette from "/palette.js";
+import * as mission from "/screens/mission.js";
+import * as projects from "/screens/projects.js";
 import * as project from "/screens/project.js";
-import * as inbox from "/screens/inbox.js";
 import * as chain from "/screens/chain.js";
+import * as decisions from "/screens/decisions.js";
+import * as lists from "/screens/lists.js";
+import * as workflows from "/screens/workflows.js";
 
-const ROUTES = [
-  [/^\/$/, "overview", overview, () => "/v0/overview"],
-  [/^\/inbox$/, "inbox", inbox, () => "/v0/inbox"],
-  [/^\/projects\/([\w.-]+)$/, "project", project, (id) => `/v0/projects/${id}`],
-  [/^\/projects\/([\w.-]+)\/chains\/(REQ-\d{4})$/, "chain", chain, (id, requirement) => `/v0/projects/${id}/chains/${requirement}`],
-];
+const MODULES = { mission, projects, project, chain, decisions, workflows, evidence: { render: lists.evidence },
+                  activity: { render: lists.activity }, agents: { render: lists.agents }, costs: { render: lists.costs } };
 const MOCK_CASES = ["normal", "warning", "empty", "partial", "error"];
+const GLYPHS = { mission: "MC", projects: "PR", workflows: "WF", decisions: "DE", evidence: "EV", activity: "AC", agents: "AG", costs: "CO" };
 
-const screen = document.getElementById("screen");
-const derivedLine = document.getElementById("derived");
-const help = document.getElementById("help");
+const byId = (id) => document.getElementById(id);
+const screen = byId("screen");
+let shown = { overview: { projects: [] }, projects: {}, workflows: {} };       // the answers the shell holds, for the palette
+let turns = 0;                                                  // only the newest call of show() may draw
 
 const options = new URLSearchParams(location.search);       // ?theme=dark|light forces a theme, ?live=off opens no event stream
 if (["dark", "light"].includes(options.get("theme"))) document.documentElement.dataset.theme = options.get("theme");
+for (const part of ["nav", "bottom"]) document.body.dataset[part] = preference(part) ?? "open";
 
-function showDerived(derived, hashPath) {
-  const parts = [derived.source === "export" ? "public snapshot" : derived.source ?? "source not available", derived.at ? `derived ${derived.at}` : "time not available"];
+function toggle(part) {
+  document.body.dataset[part] = preference(part, document.body.dataset[part] === "open" ? "closed" : "open");
+}
+
+function showDerived(derived, selection) {
+  const parts = [derived.source === "export" ? "public snapshot" : derived.source ?? "source not available",
+                 derived.at ? `derived ${derived.at}` : "time not available"];
   const warnings = [];
   if (derived.stale) warnings.push("stale");
   if (derived.partial?.length) warnings.push(`partial: ${derived.partial.join(", ")} did not answer`);
-  derivedLine.replaceChildren(parts.join(" · "), warnings.length ? " · " : "", el("strong", {}, warnings.join(" · ")));
-  if (derived.source !== "mock") return null;
-  // A convenience of the mock only: the other fixtures of this screen.
-  return el("nav", { class: "cases", "aria-label": "Mock cases" }, "mock case:",
-    MOCK_CASES.map((name) => el("a", { href: `#${hashPath}?case=${name}` }, name)));
+  byId("derived").replaceChildren(parts.join(" · "), warnings.length ? " · " : "", el("strong", {}, warnings.join(" · ")));
+  if (derived.source !== "mock") return [];
+  // A convenience of the mock only: the other fixtures of what this screen shows.
+  return [el("nav", { class: "cases", "aria-label": "Mock cases" }, "mock case:",
+    MOCK_CASES.map((name) => el("a", { href: link(selection, { query: `case=${name}` }) }, name)))];
 }
 
 function errorPanel(envelope) {
   const error = envelope.error ?? { code: "no_error_given", text: "the server gave no reason" };
   return el("section", { class: "panel error", role: "alert" },
-    el("h2", {}, `Could not show this screen (${envelope.outcome})`),
-    el("p", {}, error.text, " ", el("code", {}, error.code)),
-    next(envelope.next));
+    el("h2", {}, `Could not show this (${envelope.outcome})`), el("p", {}, error.text, " ", el("code", {}, error.code)), next(envelope.next));
+}
+
+// Navigation, project switcher and the light of each project in scope: drawn again whenever the picture or the address moves.
+function drawShell(view, selection) {
+  const waiting = view.inbox?.items.filter(inProject(selection)).length;
+  byId("nav").replaceChildren(...SCREENS.map((name) => {
+    const current = name === selection.screen || (name === "projects" && ["project", "chain"].includes(selection.screen));
+    return el("a", { href: screenLink(selection, name), title: TITLES[name], ...(current ? { "aria-current": "page" } : {}) },
+      el("span", { class: "glyph mono", "aria-hidden": "true" }, GLYPHS[name]), el("span", { class: "label" }, TITLES[name]),
+      name === "decisions" && waiting ? el("span", { class: "count mono" }, String(waiting)) : "");
+  }));
+  const entries = view.overview.projects;
+  byId("project").replaceChildren(el("option", { value: "" }, `All projects (${entries.length})`),
+    ...entries.map((entry) => el("option", { value: entry.project.id }, entry.project.id)));
+  byId("project").value = entries.some((entry) => entry.project.id === selection.project) ? selection.project : "";
+  byId("lights").replaceChildren(...entries.filter(inProject(selection)).map((entry) =>
+    el("a", { href: link({ screen: "project", project: entry.project.id, query: selection.query }), title: entry.light?.text ?? "" },
+      entry.project.id, " ", light(entry.light))));
+}
+
+function drawBottom(view, selection) {
+  byId("bottom-content").replaceChildren(...bottom.render(view, selection, () => drawBottom(view, selection)));
 }
 
 // `quiet`: the screen was shown before and is only brought up to date, without the loading line and without moving the focus.
 async function show(quiet = false) {
-  const [hashPath, query] = (location.hash.slice(1) || "/").split("?");
-  const route = ROUTES.find(([pattern]) => pattern.test(hashPath));
-  if (!route) {
-    screen.replaceChildren(panel("No such screen", el("p", {}, el("a", { href: "#/" }, "Open the overview"))));
-    return;
-  }
-  const [pattern, name, module, resourcePath] = route;
-  const parameters = hashPath.match(pattern).slice(1);
-  for (const link of document.querySelectorAll("nav a[data-screen]")) {
-    if (link.dataset.screen === name) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-  if (!quiet) screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, `Loading ${name}…`));
-  const envelope = await fetchResource(resourcePath(...parameters) + (query ? `?${query}` : ""));
-  const cases = showDerived(envelope.derived ?? {}, hashPath);
-  const answered = envelope.outcome === "done" || envelope.outcome === "nothing_to_do";
-  const content = answered ? module.render(envelope.data, envelope, ...parameters) : [errorPanel(envelope)];
-  screen.replaceChildren(...content, ...(cases ? [cases] : []));
+  const turn = ++turns, selection = parse(location.hash), tail = selection.query ? `?${selection.query}` : "";
+  if (!quiet) screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, "Loading…"));
+  const raw = await picture(selection.query);
+  const module = MODULES[selection.screen];
+  const answers = module && answered(raw.overview) ? await Promise.all((module.needs?.(selection) ?? []).map((path) => get(path + tail))) : [];
+  if (turn !== turns) return;
+  const cases = showDerived(raw.overview.derived ?? {}, selection);
+  const read = (envelope) => (answered(envelope) ? envelope.data : undefined);
+  const each = (envelopes) => Object.fromEntries(Object.entries(envelopes).filter(([, envelope]) => answered(envelope))
+    .map(([id, envelope]) => [id, envelope.data]));
+  const view = { envelope: raw.overview, overview: read(raw.overview) ?? { projects: [] }, inbox: read(raw.inbox),
+                 projects: each(raw.projects), workflows: each(raw.workflows) };
+  shown = view;
+  drawShell(view, selection);
+  drawBottom(view, selection);
+  byId("inspector").replaceChildren(...inspector.render(view, selection));
+  const failed = [raw.overview, ...answers].find((envelope) => !answered(envelope));
+  let content = [panel("No such screen", el("p", {}, el("a", { href: "#/" }, "Open Mission Control")))];
+  if (failed) content = [errorPanel(failed)];
+  else if (module) content = module.render(view, selection, answers);
+  screen.replaceChildren(...content, ...cases);
   if (!quiet) screen.focus({ preventScroll: true });
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key === "1") location.hash = "#/";
-  if (event.key === "2") location.hash = "#/inbox";
-  if (event.key === "?") help.showModal();
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    palette.open(byId("palette"), palette.entries(shown, parse(location.hash)));
+    return;
+  }
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (SCREENS[Number(event.key) - 1]) location.hash = screenLink(parse(location.hash), SCREENS[Number(event.key) - 1]);
+  if (event.key === "[") toggle("nav");
+  if (event.key === "b") toggle("bottom");
+  if (event.key === "?") byId("help").showModal();
 });
-// Live updates: an event carries no state, it only says "fetch again". The browser reconnects by itself;
-// after a lost connection the picture may be old, so it is fetched again when the stream is back.
-function listen() {
-  const stream = new EventSource("/v0/events");
-  let lost = false;
-  stream.onmessage = () => show(true);
-  stream.onerror = () => { lost = true; };
-  stream.onopen = () => {
-    if (lost) show(true);
-    lost = false;
-  };
-}
+byId("nav-toggle").addEventListener("click", () => toggle("nav"));
+byId("bottom-toggle").addEventListener("click", () => toggle("bottom"));
+byId("palette-open").addEventListener("click", () => palette.open(byId("palette"), palette.entries(shown, parse(location.hash))));
+byId("project").addEventListener("change", (event) => {
+  const selection = parse(location.hash);
+  const screenName = ["project", "chain"].includes(selection.screen) ? (event.target.value ? "project" : "projects") : selection.screen;
+  location.hash = link({ screen: screenName, project: event.target.value || undefined, query: selection.query });
+});
 
 window.addEventListener("hashchange", () => show());
 show();
-if (!snapshot && options.get("live") !== "off") listen();
+if (!snapshot && options.get("live") !== "off") listen(() => show(true));

@@ -49,7 +49,7 @@ def run_command(project: Path, *words: str) -> dict[str, Any]:
 
 
 class LiveAdapter:
-    """Answers from one project, through the reading commands that neither sign nor call GitHub: overview, chain, graph."""
+    """Answers from one project, through the reading commands that neither sign nor call GitHub: overview, chain, graph, workflow."""
 
     source = "live"
 

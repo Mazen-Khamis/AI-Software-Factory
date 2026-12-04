@@ -18,6 +18,7 @@
         "inbox",
         "chain",
         "graph",
+        "workflow",
         "verification",
         "activity",
         "cost",

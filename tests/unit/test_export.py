@@ -57,11 +57,14 @@ def test_export_of_an_open_project_holds_the_four_screens_and_their_answers_and_
 
     answers = json.loads((folder / "data.js").read_text(encoding="utf-8").removeprefix("window.FACTORY_EXPORT = ").rstrip(";\n"))
     assert set(answers) == {"/v0/overview", "/v0/inbox", "/v0/projects/trusscalc", "/v0/projects/trusscalc/graph",
+                            "/v0/projects/trusscalc/workflow",
                             "/v0/projects/trusscalc/chains/REQ-0001"}
     for path, envelope in answers.items():
         assert errors(schema("envelope"), envelope) == [] and errors(schema(envelope["resource"]), envelope["data"]) == [], path
         assert envelope["derived"]["source"] == "export" and "folder" not in json.dumps(envelope)
-    assert answers["/v0/inbox"]["data"]["items"][-1]["command"].startswith("factory approve change RUN-")       # as text, no path
+    waiting = answers["/v0/inbox"]["data"]["items"]                             # no command and no next step at all (RC-007)
+    assert waiting and all(item["command"] is None for item in waiting) and all(e["next"] is None for e in answers.values())
+    assert "factory approve" not in (folder / "data.js").read_text(encoding="utf-8")
     assert len(answers["/v0/projects/trusscalc/graph"]["data"]["nodes"]) == 25
 
     for path in folder.rglob("*"):
@@ -87,7 +90,7 @@ def test_export_opens_from_the_folder_without_a_server(made, tmp_path):
         for imported in re.findall(r'^import .* from "/([^"]+)";$', source, flags=re.M):
             assert export.MODULES.index(imported) < export.MODULES.index(name), (name, imported)
     shared = (export.STATIC / "shared.js").read_text(encoding="utf-8")
-    assert "if (snapshot) return el(\"code\", {}, text);" in shared                   # a command is text, without a control
+    assert "commandHeader = snapshot ? null" in shared and 'if (snapshot) return "";' in shared     # no command, no next step
     assert "if (!snapshot && " in (export.STATIC / "app.js").read_text(encoding="utf-8")      # and no event stream is opened
 
 
