@@ -4,9 +4,9 @@
 
 ## 0. What the human should read first
 
-1. **The contract contradicts one approved requirement.** FR-162 (stage C) requires that approvals, rejections and answers can be given in the command center. The task sets as a hard limit that no endpoint may create approval evidence, and the contract follows the task. One of the two has to change; [decisions-and-risks.md](decisions-and-risks.md), D-4.
+1. **The contract contradicts one approved requirement.** FR-162 (stage C) requires that approvals, rejections and answers can be given in the command center. The task sets as a hard limit that no endpoint may create approval evidence, and the contract follows the task. One of the two has to change; [decisions-and-risks.md](../../../03-architecture/spec/command-center/decisions-and-risks.md), D-4.
 2. **`factory overview --json` does not exist.** The task says to start with its output. The command is named in the draft of RC-003 and is not built. I wrote the resource `overview` as its proposed data and tagged it Proposed.
-3. **Half of the fields are data the core has today** (205 of 411), but no operation exists, and seven small additions to reading commands are needed before a live adapter can serve those fields without computing anything itself ([core-mapping.md](core-mapping.md), section 2). Each changes the JSON form of a command and needs the change request.
+3. **Half of the fields are data the core has today** (205 of 411), but no operation exists, and seven small additions to reading commands are needed before a live adapter can serve those fields without computing anything itself ([core-mapping.md](../../../03-architecture/spec/command-center/core-mapping.md), section 2). Each changes the JSON form of a command and needs the change request.
 4. **Whether a command center belongs to stage A.1 is not decided.** Draft 3 of RC-003 on `main` keeps it in stage C. Nine decisions for the human are listed in the register (D-1 to D-9).
 5. **Nothing was built:** no server, no adapter, no frontend. The only code is one test that validates the fixtures.
 
@@ -16,11 +16,11 @@ In `docs/03-architecture/spec/command-center/`:
 
 | File | Content |
 | --- | --- |
-| [contract.md](contract.md) | hard limits, classification, envelope, 16 resources, commands, event stream, error model, versioning, mock and live adapters, the proposed extension for text and voice, the public projection |
-| [ux-blueprint.md](ux-blueprint.md) | six screens with their resources, events, and every state with the fixture that shows it; management by exception |
-| [core-mapping.md](core-mapping.md) | 19 operations, 13 kinds of event and 411 fields against the core; 17 missing items |
-| [frontend-handoff.md](frontend-handoff.md) | rules, mock mapping, order of work for a frontend agent |
-| [decisions-and-risks.md](decisions-and-risks.md) | 9 decisions for the human, 14 decisions taken in the proposal, 15 risks |
+| [contract.md](../../../03-architecture/spec/command-center/contract.md) | hard limits, classification, envelope, 16 resources, commands, event stream, error model, versioning, mock and live adapters, the proposed extension for text and voice, the public projection |
+| [ux-blueprint.md](../../../03-architecture/spec/command-center/ux-blueprint.md) | six screens with their resources, events, and every state with the fixture that shows it; management by exception |
+| [core-mapping.md](../../../03-architecture/spec/command-center/core-mapping.md) | 19 operations, 13 kinds of event and 411 fields against the core; 17 missing items |
+| [frontend-handoff.md](../../../03-architecture/spec/command-center/frontend-handoff.md) | rules, mock mapping, order of work for a frontend agent |
+| [decisions-and-risks.md](../../../03-architecture/spec/command-center/decisions-and-risks.md) | 9 decisions for the human, 14 decisions taken in the proposal, 15 risks |
 | `schemas/` | 18 JSON Schemas: the envelope, one per resource, one for an event |
 | `openapi.json` | OpenAPI 3.1 for the local server |
 | `fixtures/` | 60 files: for each resource a normal case and an error, and empty and warning cases where they exist |

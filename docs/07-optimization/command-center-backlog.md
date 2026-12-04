@@ -13,7 +13,7 @@ The workspace keeps data access (`data.js`), application state (`state.js`), com
 | B-5 | Branding | a logo, a name, a colour of its own | a decision on the name and the public appearance of the project |
 | B-6 | Experimental interface concepts | other ways to move through the work than navigation, canvas and inspector | the usability check of FR-169 repeated with a person, as the measure a concept has to beat |
 | B-7 | Figma, Rive, Spline or similar tools | drawn or animated assets made outside the repository | a decision on tools whose files are not text, on their licences, and on how an asset is reviewed |
-| B-8 | A premium visual redesign | a new look for the whole workspace | B-4 and B-5; the screenshots of `workspace-screenshots/` as the state to compare with |
+| B-8 | A premium visual redesign | a new look for the whole workspace | B-4 and B-5; the screenshots of `docs/05-evaluation/reports/2026-12-04-workspace/screenshots/` as the state to compare with |
 
 Smaller points seen while building, also not built:
 
