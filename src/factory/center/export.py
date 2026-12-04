@@ -52,7 +52,7 @@ def bundle(static: Path = STATIC) -> str:
 
 
 def answers(project: Path | str, records) -> dict[str, dict[str, Any]]:
-    """Every answer the four screens ask for, by the path they ask at. Raises ExportRefused for a project that is not open."""
+    """Every answer the screens ask for, by the path they ask at. Raises ExportRefused for a project that is not open."""
     overview = views.overview(project, records)
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "

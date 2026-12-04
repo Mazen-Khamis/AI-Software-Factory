@@ -130,7 +130,7 @@ Limits of this check. A script walked it, not a person; it shows that a short pa
 - **Not tried with a screen reader.** Stages, marks and modules are links or buttons with a title; the canvas has no table view beside it.
 - **The automated security review of the first commit did not complete** (the model could not be reached); its log is on the machine of the human.
 - **The screenshots add 3.5 MB** to the repository.
-- **Some texts still say "four screens":** the help text of `factory export` and the rows FR-164 and FR-166. I left them, the first because the suite was not available to check a change, the rows because they are approved.
+- **The rows FR-164 and FR-166 still say "four screens".** The help text of `factory export` does not any more (section "Follow-up").
 
 ## Checks
 
@@ -165,17 +165,21 @@ All three checks read the project with the failed verification. The cause: `Reco
 
 The fix (`b7daab8`) gives each writer its own temporary file. The test `test_two_readers_at_the_same_time_both_store_the_head` holds both readers until both have written, failed before the fix and passes after it. Three runs of the browser checks after the fix: 162 of 162 each, and no refused answer in the logs of the servers. **FR-166 is reworded** in the row itself, in its source and its verification, as part of RC-007: the public export shows no command and no next step. `coverage.md`, the row RC-007 and `command-line.md` say the same. The words "four screens" in the rows FR-164 and FR-166 stay; they were not part of the task.
 
+**The help text of `factory export`** says "a static, read-only snapshot of the command center, without commands" in place of "the four screens"; the row of `command-line.md` and two docstrings follow.
+
 The fix of the stored head was not asked for; I fixed it because it made a valid project look invalid at random, and it is one line of the core with a test.
 
 | Commit | Whole suite, sum of three parts | Other checks |
 | --- | --- | --- |
 | `b7daab8` fix of the stored head | 1357 passed, 15 skipped, 42 deselected | actionlint exit 0; gate script ok; packages ok; protected files: no finding |
 | `cf18edf` browser checks | 1357 passed, 15 skipped, 42 deselected | the same |
+| `3da10e1` FR-166 reworded | 1357 passed, 15 skipped, 42 deselected | the same |
+| help text of `factory export` (the commit that follows; this report is part of it) | run before the commit; the result is in the message of the agent and in the pull request |  |
 
 
 ## Size
 
-Against `origin/main`, with what is staged: 87 files changed, 6,430 lines added, 342 removed.
+Against `origin/main`, with the follow-up: 97 files changed, 6,964 lines added, 348 removed. The table is the state of the first report; the follow-up added about 480 lines of browser checks with their note, 24 lines for the fix and its test, and about 40 lines of this report.
 
 | Part | Lines added |
 | --- | --- |

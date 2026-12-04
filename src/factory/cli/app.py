@@ -175,7 +175,7 @@ def build_parser() -> Parser:
                                  "project folder with --code-only. The factory never runs that tool. Reads only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
-    made = add("export", commands.export, "Write a static, read-only snapshot of the four screens of the command center into a "
+    made = add("export", commands.export, "Write a static, read-only snapshot of the command center, without commands, into a "
                                           "folder that can be hosted anywhere. Only for a project whose confidentiality is open.")
     made.add_argument("--public", required=True, metavar="FOLDER", help="the folder to write; empty, new, or written by an export before")
     made = add("serve", commands.serve, "The command center on http://127.0.0.1, read-only, until Ctrl+C. It never signs, "

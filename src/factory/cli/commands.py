@@ -732,7 +732,7 @@ def graph(session: Session, args) -> Result:
 
 
 def export(session: Session, args) -> Result:
-    """Write a static, read-only snapshot of the four screens of an open project (FR-166, proposed). Writes no record."""
+    """Write a static, read-only snapshot of the command center of an open project (FR-166). Writes no record."""
     from factory.center import export as public
     try:
         files = public.write(args.public, public.answers(session.project, session.read()))
