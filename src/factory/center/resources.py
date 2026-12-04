@@ -45,7 +45,11 @@ def overview(overview_data: dict[str, Any]) -> dict[str, Any]:
     waiting = len(overview_data["waiting"])
     entry = {"project": project_of(overview_data), "light": light_of(overview_data), "waiting": waiting,
              "runs": overview_data["run_counts"], "last_activity": overview_data["last_activity"]}
-    return {"projects": [entry], "totals": {"projects": 1, "waiting": waiting}}
+    name = entry["project"]["id"]
+    return {"projects": [entry], "totals": {"projects": 1, "waiting": waiting},
+            "exceptions": [{"project": name, "rule": found["rule"], "colour": COLOUR_OF[found["status"]], "text": found["text"],
+                            "records": [found["record"]] if found["record"] else [], "command": found["command"]}
+                           for found in overview_data["exceptions"]]}
 
 
 def project(overview_data: dict[str, Any]) -> dict[str, Any]:
@@ -66,7 +70,13 @@ def chain(overview_data: dict[str, Any], chain_data: dict[str, Any]) -> dict[str
             "tasks": chain_data["tasks"]}
 
 
-PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "chain": chain}
+def graph(overview_data: dict[str, Any], graph_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `graph` from `factory graph --json`, with the project of the overview."""
+    return {"project": project_of(overview_data), **{key: value for key, value in graph_data.items() if key != "project"}}
+
+
+PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox}
+SECOND_PROJECTIONS = {"chain": chain, "graph": graph}      # they take the answer of a second command
 
 
 def now() -> str:

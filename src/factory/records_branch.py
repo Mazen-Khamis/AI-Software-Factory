@@ -58,7 +58,6 @@ Rollback (ADR-0006, point 4)
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 import subprocess
@@ -68,6 +67,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from factory import local_cache
 from factory.records import RecordError, load_record
 
 DEFAULT_BRANCH = "main"
@@ -157,6 +157,49 @@ class _Trust:
     approvers: tuple[str, ...]
 
 
+class _PassedChecks:
+    """The commits of the records branch whose check passed, kept in the local cache between calls.
+
+    A commit identifier is the hash of the commit: of the record it adds, of
+    its parent and of its signature. The check of a commit depends on nothing
+    else but the trusted basis: the allowed signers and the approvers of the
+    frame. The cache is kept under the hash of that basis and is empty for any
+    other, so a changed signers file or frame checks every commit again. Only
+    a check that passed is added. The checks of the history as a whole
+    (parents, times, identifiers used once) are made every time.
+    """
+
+    NAME = "passed-checks"
+
+    def __init__(self, repo_dir: Path, trust: _Trust) -> None:
+        self.repo_dir = repo_dir
+        self.basis = local_cache.digest(trust.signers_text, "\n".join(trust.approvers))
+        kept = local_cache.load(repo_dir, self.NAME)
+        self.commits: dict[str, Any] = kept.get("commits", {}) if kept.get("basis") == self.basis else {}
+        self.changed = False
+
+    @staticmethod
+    def _key(commit: str, first: bool) -> str:
+        return f"{commit}:{'first' if first else 'record'}"
+
+    def has(self, commit: str, first: bool) -> bool:
+        return self._key(commit, first) in self.commits
+
+    def record(self, commit: str, first: bool) -> Record | None:
+        kept = self.commits[self._key(commit, first)]
+        return None if kept is None else Record(**{**kept, "files": tuple(kept["files"])})
+
+    def add(self, commit: str, first: bool, record: Record | None) -> None:
+        self.commits[self._key(commit, first)] = None if record is None else {
+            "kind": record.kind, "id": record.id, "path": record.path, "commit": record.commit, "signer": record.signer,
+            "data": record.data, "files": list(record.files)}
+        self.changed = True
+
+    def save(self) -> None:
+        if self.changed:
+            local_cache.store(self.repo_dir, self.NAME, {"basis": self.basis, "commits": self.commits})
+
+
 def role_of(principal: str) -> str:
     """Role of a principal, from its suffix. Raises ValueError for any other principal."""
     for suffix, role in _ROLE_SUFFIX.items():
@@ -167,10 +210,7 @@ def role_of(principal: str) -> str:
 
 def default_head_file(repo_dir: Path | str) -> Path:
     """Where the last checked head is kept: outside the repository, per repository."""
-    repo = Path(repo_dir).resolve()
-    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    name = f"{repo.name}-{hashlib.sha256(str(repo).encode('utf-8')).hexdigest()[:8]}"
-    return Path(base) / "factory" / name / "records-head"
+    return local_cache.state_folder(repo_dir) / "records-head"
 
 
 class RecordsBranch:
@@ -178,8 +218,11 @@ class RecordsBranch:
 
     def __init__(self, repo_dir: Path | str, *, default_branch: str = DEFAULT_BRANCH,
                  branch: str = RECORDS_BRANCH, head_file: Path | str | None = None,
-                 clock=time.time, sleep=time.sleep) -> None:
+                 clock=time.time, sleep=time.sleep, remember_checks: bool = False) -> None:
         self.repo_dir = Path(repo_dir)
+        # Whether the check of a commit that passed is kept in the local cache and not made again (FR-148, proposed).
+        # Only the reading commands ask for it; a command that writes a record checks every commit itself.
+        self.remember_checks = remember_checks
         self._clock, self._sleep = clock, sleep       # the UTC time in seconds, and how to wait
         self.default_branch = default_branch
         self.branch = branch
@@ -265,6 +308,7 @@ class RecordsBranch:
         seen: dict[str, str] = {}
         times: dict[str, int] = {}
         now = int(self._clock())
+        passed = _PassedChecks(self.repo_dir, trust) if self.remember_checks else None
         with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp:
             signers_file = Path(tmp) / "allowed_signers"
             signers_file.write_bytes(trust.signers_text)
@@ -281,13 +325,21 @@ class RecordsBranch:
                 if times[commit] > now + FUTURE_TOLERANCE:
                     raise RecordsInvalid(commit, f"its committer time {times[commit]} lies in the future, more than "
                                                  f"{FUTURE_TOLERANCE} seconds after the time of this check ({now})")
-                record = self._check_commit(commit, first=index == 0, trust=trust, signers_file=signers_file)
+                first = index == 0
+                if passed is not None and passed.has(commit, first):
+                    record = passed.record(commit, first)
+                else:
+                    record = self._check_commit(commit, first=first, trust=trust, signers_file=signers_file)
+                    if passed is not None:
+                        passed.add(commit, first, record)       # reached only when the check passed
                 if record is None:
                     continue
                 if record.id in seen:
                     raise RecordsInvalid(commit, f"the identifier {record.id} was already used in commit {seen[record.id]}")
                 seen[record.id] = commit
                 records.append(record)
+        if passed is not None:
+            passed.save()
         return records
 
     def _check_commit(self, commit: str, *, first: bool, trust: _Trust, signers_file: Path) -> Record | None:

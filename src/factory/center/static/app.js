@@ -1,7 +1,7 @@
 // The shell: which screen the address names, its resource, and the states every screen has
 // (loading, error, and the line that says what the picture was derived from).
 
-import { el, fetchResource, next, panel } from "/shared.js";
+import { el, fetchResource, next, panel, snapshot } from "/shared.js";
 import * as overview from "/screens/overview.js";
 import * as project from "/screens/project.js";
 import * as inbox from "/screens/inbox.js";
@@ -19,11 +19,11 @@ const screen = document.getElementById("screen");
 const derivedLine = document.getElementById("derived");
 const help = document.getElementById("help");
 
-const theme = new URLSearchParams(location.search).get("theme");
-if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+const options = new URLSearchParams(location.search);       // ?theme=dark|light forces a theme, ?live=off opens no event stream
+if (["dark", "light"].includes(options.get("theme"))) document.documentElement.dataset.theme = options.get("theme");
 
 function showDerived(derived, hashPath) {
-  const parts = [derived.source ?? "source not available", derived.at ? `derived ${derived.at}` : "time not available"];
+  const parts = [derived.source === "export" ? "public snapshot" : derived.source ?? "source not available", derived.at ? `derived ${derived.at}` : "time not available"];
   const warnings = [];
   if (derived.stale) warnings.push("stale");
   if (derived.partial?.length) warnings.push(`partial: ${derived.partial.join(", ")} did not answer`);
@@ -42,7 +42,8 @@ function errorPanel(envelope) {
     next(envelope.next));
 }
 
-async function show() {
+// `quiet`: the screen was shown before and is only brought up to date, without the loading line and without moving the focus.
+async function show(quiet = false) {
   const [hashPath, query] = (location.hash.slice(1) || "/").split("?");
   const route = ROUTES.find(([pattern]) => pattern.test(hashPath));
   if (!route) {
@@ -55,13 +56,13 @@ async function show() {
     if (link.dataset.screen === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, `Loading ${name}…`));
+  if (!quiet) screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, `Loading ${name}…`));
   const envelope = await fetchResource(resourcePath(...parameters) + (query ? `?${query}` : ""));
   const cases = showDerived(envelope.derived ?? {}, hashPath);
   const answered = envelope.outcome === "done" || envelope.outcome === "nothing_to_do";
   const content = answered ? module.render(envelope.data, envelope, ...parameters) : [errorPanel(envelope)];
   screen.replaceChildren(...content, ...(cases ? [cases] : []));
-  screen.focus();
+  if (!quiet) screen.focus({ preventScroll: true });
 }
 
 document.addEventListener("keydown", (event) => {
@@ -70,5 +71,19 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "2") location.hash = "#/inbox";
   if (event.key === "?") help.showModal();
 });
-window.addEventListener("hashchange", show);
+// Live updates: an event carries no state, it only says "fetch again". The browser reconnects by itself;
+// after a lost connection the picture may be old, so it is fetched again when the stream is back.
+function listen() {
+  const stream = new EventSource("/v0/events");
+  let lost = false;
+  stream.onmessage = () => show(true);
+  stream.onerror = () => { lost = true; };
+  stream.onopen = () => {
+    if (lost) show(true);
+    lost = false;
+  };
+}
+
+window.addEventListener("hashchange", () => show());
 show();
+if (!snapshot && options.get("live") !== "off") listen();

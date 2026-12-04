@@ -113,6 +113,10 @@ Whether the command center may ever start what the recording key may do today (`
 
 **Conflict with an approved requirement.** FR-162 (stage C) requires that approvals, rejections and answers can be given in the command center, and IR-021 that every such action has an equivalent command. Hard limit 2 excludes this for the command center described here. The contract does not implement FR-162; [decisions-and-risks.md](decisions-and-risks.md), D-4, says what the human has to decide.
 
+**The resource `graph` in command center v0** (FR-165, proposed with RC-006, added on 4 Dec 2026). The core reads `graphify-out/graph.json` in the project folder (`src/factory/code_graph.py`, the subcommand `factory graph`). The file is written by Graphify, PyPI package `graphifyy`, tried with version 0.9.125 and the option `--code-only`; nobody but a human runs it, in a container without a provider key. The reader takes `graph.schema_version` 1 only and refuses a file in which a link has another `_origin` than `ast` or a node has one that is neither `ast` nor absent. The mapping: `file_type` of a node is its `kind`, `source_file` its `file`, `confidence` of a link its `provenance`. `origin.commit` is there only if the human wrote the commit into `graphify-out/commit`; the file of the tool does not name it. An answer carries at most 2,000 nodes and 6,000 links and says `truncated` otherwise.
+
+**The public view in command center v0** (FR-166, proposed with RC-006, added on 4 Dec 2026) is not the closed projection of section 10 but a snapshot of the four screens: `factory export --public FOLDER` writes the page, its style, one script and the answers of `overview`, `inbox`, `project`, `graph` and of the chain of every requirement, with `derived.source` `export`. The answers are derived without the folder of the project and with commands that name no path, and everything is scrubbed of what has the form of a secret. It holds more than section 10 allows: reasons, statements of requirements and identifiers of records. That is why it is refused for every project that is not `open`.
+
 ## 7. Event stream
 
 `GET /v0/events` is a stream of Server-Sent Events. Each event is one object of `schemas/event.schema.json`, in the form of CloudEvents 1.0: `specversion`, `id`, `source`, `type`, `time`, `subject`, `data`.
@@ -125,6 +129,8 @@ Whether the command center may ever start what the recording key may do today (`
 Kinds of event: `record.added`, `check.changed`, `run.phase_changed`, `task.status_changed`, `inbox.item_added`, `inbox.item_resolved`, `light.changed`, `graph.updated`, `session.changed`, `proposal.changed`, `utterance.changed`, `stream.reset` (all Proposed), `digest.ready` (Future).
 
 Where events come from in the live adapter: the server looks at the head of the local records branch and at the checks of the platform at an interval and compares. Nothing in the core emits events. The interval is the "documented update interval" of IR-024.
+
+**What command center v0 does** (IR-026, proposed with RC-006, added on 4 Dec 2026): every 5 seconds the server compares the commits of the local default branch, of the records branch and of `origin/main`. When one moved it sends one event `stream.reset` with `refetch` naming the overview and the inbox; the frontend then fetches again the screen it shows. It sends no finer kind of event and keeps no events, so `Last-Event-ID` is not used: the browser reconnects by itself, and the frontend fetches again when the stream is back. Between events the server sends a comment line. The checks of the platform are not looked at, because the server never calls GitHub.
 
 ## 8. Error model
 

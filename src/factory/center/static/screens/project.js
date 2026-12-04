@@ -1,6 +1,7 @@
-// Project: its status, its requirements and tasks, the latest runs with their verification, and a place for the graph.
+// Project: its status, its requirements and tasks, the latest runs with their verification, and the graph of the code.
 
 import { el, facts, light, next, panel, short, shown, status, table } from "/shared.js";
+import { codeGraph } from "/screens/graph.js";
 
 const NOT_DELIVERED = "not available: the core does not deliver this yet";
 
@@ -31,13 +32,6 @@ function summary(counts) {
                 ["Blocker decisions", shown(counts.blocker_decisions)], ["Steps done by the factory", shown(counts.steps_by_factory)]]);
 }
 
-function graph(value) {
-  const later = el("p", { class: "dim" }, "The graph of the code is not drawn in v0; it follows after the four screens.");
-  if (!value) return [later, el("p", {}, "Graph file: ", shown(value))];
-  return [later, facts([["Tool", shown(`${value.tool} ${value.version}`)], ["Commit", shown(value.commit, short)],
-                        ["Generated", shown(value.generated_at)], ["Nodes / links", shown(`${value.nodes} / ${value.links}`)]])];
-}
-
 export function render(data, envelope) {
   const key = data.project.id;
   return [
@@ -48,6 +42,7 @@ export function render(data, envelope) {
       next(envelope.next)),
     panel("Requirements and tasks", ...requirements(data.requirements, key)),
     panel("Latest runs and their verification", runs(data.runs)),
-    el("div", { class: "grid" }, panel("Summary", summary(data.summary)), panel("Code graph", ...graph(data.graph))),
+    panel("Summary", summary(data.summary)),
+    codeGraph(key),
   ];
 }

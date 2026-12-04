@@ -14,6 +14,7 @@
         "status",
         "chain",
         "overview",
+        "graph",
         "approve task",
         "run",
         "resume",
@@ -25,6 +26,7 @@
         "shipped",
         "use",
         "serve",
+        "export",
         ""
       ]
     },

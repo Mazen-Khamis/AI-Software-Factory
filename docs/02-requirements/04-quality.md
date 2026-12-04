@@ -26,6 +26,7 @@ The success criteria of the vision are treated in two ways:
 | QR-022 | An invited person must be able to go through J1 to J9 without help. | G8, section 11 | C | active | Demonstration: One pass without a question to the operator. |
 | QR-023 | The standard workflow must not require the human to configure agents, write prompts, map tests to requirements, or keep documentation up to date by hand. | N6, section 8 | B | active | Demonstration: None of these manual steps is needed in the pass J1 to J9. Reviewing and correcting what the factory wrote remains possible. |
 | QR-024 | The interface must have a dark design that is readable and operable: sufficient contrast, no status conveyed by colour alone, and basic operation by keyboard. | G8, sections 5 and 11 | C | active | Inspection: Text and status indicators meet a contrast threshold named in the specification; every status has a label or symbol besides its colour; the pass J1 to J9 is possible by keyboard. That every representation shows real state is stated in FR-161. |
+| QR-025 | On a project with at least 5 requirements and 50 records, `factory overview` must answer in under 5 seconds the first time and in under 1 second when nothing changed, and a repeated request to the local command center must be answered in under 100 milliseconds. (Stage A.1, RC-006.) | G8 via FR-147 and RC-006 | A | active | Measurement: The three times on the machine of the human, on the project named, recorded with the number of started processes. |
 
 ## 3. Comparison with an Agent Alone
 

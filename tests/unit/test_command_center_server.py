@@ -23,7 +23,7 @@ from helpers.cli_project import CliProject
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
-         "chain": "/v0/projects/trusscalc/chains/REQ-0001"}
+         "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
@@ -67,6 +67,8 @@ def overview_data() -> dict:
             "runs": [run for task in fixture("chain.normal")["data"]["tasks"] for run in task["runs"]],
             "run_counts": entry["runs"], "last_activity": entry["last_activity"],
             "waiting": [{key: item[key] for key in INBOX_ITEM} for item in fixture("inbox.warning")["data"]["items"]],
+            "exceptions": [{"rule": light["rule"], "status": STATUS_OF[light["colour"]], "text": light["text"],
+                            "record": light["records"][0], "command": "factory approve change RUN-20261202T140733Z-a81c27"}],
             "needs_github": ["the pull request"]}
 
 
@@ -97,7 +99,7 @@ def served():
 @pytest.mark.req("FR-164")
 @pytest.mark.parametrize("resource, expected", [
     ("overview", {"projects": [fixture("overview.partial")["data"]["projects"][0] | {"light": fixture("project.warning")["data"]["light"]}],
-                  "totals": {"projects": 1, "waiting": 1}}),
+                  "totals": {"projects": 1, "waiting": 1}, "exceptions": fixture("overview.warning")["data"]["exceptions"][1:]}),
     ("project", fixture("project.warning")["data"] | {"runs": None}),
     ("inbox", fixture("inbox.warning")["data"]),
 ])
@@ -224,11 +226,67 @@ def test_server_answers_another_host_name_with_403(served):
 
 @pytest.mark.req("IR-025")
 def test_no_route_accepts_a_write_method(served):
-    for path in [*PATHS.values(), "/", "/app.js", "/v0/unknown"]:
+    for path in [*PATHS.values(), "/v0/events", "/", "/app.js", "/v0/unknown"]:
         for method in WRITE_METHODS:
             status, _, _ = served(method, path)
             assert status in (405, 501), (method, path, status)
     assert len(PATHS) == len(ROUTES)                                  # every route was asked
+
+
+class Moving(MockAdapter):
+    """An adapter whose answers a test can declare changed."""
+    derived_from = "at first"
+
+    def state(self):
+        return self.derived_from
+
+
+def lines_of_the_stream(adapter, during):
+    """Open the event stream of a server on this adapter, run `during`, and return the lines read until then and after."""
+    server = make_server(adapter, port=0, events_interval=0.05)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    connection = http.client.HTTPConnection(HOST, server.server_address[1], timeout=10)
+    try:
+        connection.request("GET", "/v0/events")
+        response = connection.getresponse()
+        assert response.status == 200 and response.getheader("Content-Type").startswith("text/event-stream")
+        before = [response.fp.readline().decode("utf-8").strip() for _ in range(12)]     # about six looks at the adapter
+        during()
+        after = [response.fp.readline().decode("utf-8").strip() for _ in range(8)]
+    finally:
+        connection.close()
+        server.stopping.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=10)
+    return before, after
+
+
+@pytest.mark.req("IR-026")
+def test_event_stream_sends_one_event_after_a_change_and_none_when_nothing_changed():
+    adapter = Moving()
+
+    def change():
+        adapter.derived_from = "after a new record"
+
+    before, after = lines_of_the_stream(adapter, change)
+    assert before[0] == "retry: 50" and not [line for line in before if line.startswith(("data:", "id:"))]
+    events = [json.loads(line.removeprefix("data: ")) for line in after if line.startswith("data:")]
+    assert len(events) == 1 and "id: 1" in after
+    (event,) = events
+    assert errors(schema("event"), event) == [] and event["type"] == "stream.reset" and event["id"] == "1"
+    assert event["data"]["refetch"] == ["/v0/overview", "/v0/inbox"] and "items" not in json.dumps(event)      # no state
+
+
+@pytest.mark.req("IR-026")
+def test_live_adapter_reports_a_moved_branch_as_a_change_of_what_it_is_derived_from(tmp_path, monkeypatch, capsys):
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    adapter = LiveAdapter(made.project.repo)
+    before = adapter.state()
+    assert adapter.state() == before
+    made.factory("approve", "task", "TASK-0001")
+    assert adapter.state() != before and MockAdapter().state() == MockAdapter().state()
 
 
 @pytest.mark.support
@@ -263,6 +321,7 @@ def test_server_serves_the_frontend_and_nothing_outside_its_folder(served):
 @pytest.mark.req("FR-164")
 def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request():
     for path in STATIC.rglob("*.*"):
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")     # a name, never fetched
         assert "http://" not in text and "https://" not in text and "//cdn" not in text, path
         assert "method:" not in text and "POST" not in text and "<form" not in text, path
+    assert 'new EventSource("/v0/events")' in (STATIC / "app.js").read_text(encoding="utf-8")       # reconnects by itself

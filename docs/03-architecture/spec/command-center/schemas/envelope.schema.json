@@ -128,7 +128,8 @@
         "source": {
           "enum": [
             "live",
-            "mock"
+            "mock",
+            "export"
           ],
           "x-status": "Proposed",
           "x-source": "this proposal"

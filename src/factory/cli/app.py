@@ -23,6 +23,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory status [--all]                  the table of runs
   factory chain REQ-…                     the chain of a requirement, as a tree
   factory overview                        the state of the project, with a traffic light
+  factory graph                           the graph of the code, read from a file of Graphify
   factory approve task TASK-…             approve the states of a task          (human key)
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
@@ -35,6 +36,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory shipped --before … --factory …  the check after replacing shipped files
   factory use                             use per access and model
   factory serve [--mock]                  the command center on 127.0.0.1, read-only (proposal)
+  factory export --public FOLDER          a static snapshot of the command center of an open project
 
 The project is the current folder unless --project names another. A run or a
 blocker may be named by the last six characters of its identifier. A key is
@@ -165,8 +167,13 @@ def build_parser() -> Parser:
                       help="the local clone of the factory repository (default: the one this command is installed from)")
     add("overview", commands.overview, "The state of the project in one answer: requirements and tasks, the latest runs, "
                                        "what waits, and a traffic light with its reason. Reads the local clone only.")
+    add("graph", commands.graph, "The graph of the code, read from the file graphify-out/graph.json that Graphify wrote into the "
+                                 "project folder with --code-only. The factory never runs that tool. Reads only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
+    made = add("export", commands.export, "Write a static, read-only snapshot of the four screens of the command center into a "
+                                          "folder that can be hosted anywhere. Only for a project whose confidentiality is open.")
+    made.add_argument("--public", required=True, metavar="FOLDER", help="the folder to write; empty, new, or written by an export before")
     made = add("serve", commands.serve, "The command center on http://127.0.0.1, read-only, until Ctrl+C. It never signs, "
                                         "never writes a record and never calls GitHub.")
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
@@ -236,12 +243,20 @@ def main(argv: list[str] | None = None) -> int:
     """Run one subcommand. Returns the exit code of section 5."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
+    code, made = answer(arguments, out)
+    if out.json_mode:
+        print(json.dumps(made), file=out.stdout, flush=True)
+    return code
+
+
+def answer(arguments: list[str], out: Output) -> tuple[int, dict]:
+    """Run one subcommand and return its exit code and the JSON object of section 5. Writes what a person reads to `out`."""
     label, session = "", None
     try:
         try:
             args = build_parser().parse_args(arguments)
             label = args.label
-            session = commands.Session(config.load(args), out)
+            session = commands.Session(config.load(args), out, reading=label in commands.READING)
             out.show(session.config.project_line())        # the first line of every output: which project, and why
             result = args.function(session, args)
         except KeyboardInterrupt:
@@ -271,13 +286,11 @@ def main(argv: list[str] | None = None) -> int:
         if not (result.outcome == "refused" and result.data.get("steps")):     # a run that reached its blocker has said so
             out.error(text, own_channel=apart)
     out.next(result.next)
-    if out.json_mode:
-        if session is not None:                            # with --json the project is a field of the data
-            result.data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source},
-                           **result.data}
-        print(json.dumps(scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": result.data,
-                                   "next": result.next, "error": result.error})), file=out.stdout, flush=True)
-    return EXIT_CODES[result.outcome]
+    data = result.data
+    if session is not None:                                # in the JSON object the project is a field of the data
+        data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source}, **data}
+    return EXIT_CODES[result.outcome], scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": data,
+                                                 "next": result.next, "error": result.error})
 
 
 if __name__ == "__main__":

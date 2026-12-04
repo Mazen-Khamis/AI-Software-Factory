@@ -18,8 +18,8 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "approve task", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve"]
+COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
+            "decide", "merge", "shipped", "use", "serve", "export"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -65,6 +65,7 @@ run_of_chain = obj({
     "blockers": many(obj({"id": rid("BLK"), "code": text, "decision": maybe({"enum": ["retry", "abandon"]})})),
     "merge_commit": maybe(s(COMMIT))})
 
+LIGHT_RULES = ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress", "nothing_waits"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
 inbox_item = obj({
     "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
@@ -78,9 +79,10 @@ DATA = {
         "frame": obj({"project": text, "confidentiality": {"enum": ["open", "restricted", "local only"]}, "agent": text}),
         "commit": s(COMMIT),
         "light": obj({"status": {"enum": ["blocked", "attention", "ok", "unknown"]},
-                      "rule": {"enum": ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress",
-                                        "nothing_waits"]},
+                      "rule": {"enum": LIGHT_RULES},
                       "text": text, "records": many(text)}),
+        "exceptions": many(obj({"rule": {"enum": LIGHT_RULES[:-1]}, "status": {"enum": ["blocked", "attention", "unknown"]},
+                                "text": text, "record": maybe(text), "command": maybe(text)})),
         "requirements": many(obj({"id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
             "id": task, "status": TASK_STATUS, "runs": number, "latest_run": maybe(s(RUN))}))})),
         "repository": maybe(text), "last_activity": maybe(obj({"at": text, "record": text})),
@@ -115,7 +117,18 @@ DATA = {
         "access": text, "model": text, "runs": number, "unknown_runs": number,
         "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
         "lower_bound": many(text), "estimated_cost_usd": {"type": "number", "minimum": 0}, "cost_unknown_runs": number}))}),
-    "serve": obj({"address": text, "mock": flag}),     # proposed with RC-003 Draft 5 (IR-025)
+    "serve": obj({"address": text, "mock": flag}),
+    "export": obj({"folder": text, "files": many(text)}),      # proposed with RC-006 (FR-166)
+    # proposed with RC-006 (FR-165); the form of the resource `graph` of the contract, without its project
+    "graph": obj({
+        "available": flag,
+        "origin": maybe(obj({"tool": text, "version": text, "options": many(text), "model_calls": {"const": False},
+                             "generated_at": text, "commit": s(COMMIT)}, required=["tool", "version", "options", "model_calls",
+                                                                                   "generated_at"])),
+        "nodes": many(obj({"id": text, "label": text, "kind": text, "file": maybe(text), "community": maybe({"type": "integer"})})),
+        "links": many(obj({"source": text, "target": text, "relation": text,
+                           "provenance": {"enum": ["EXTRACTED", "INFERRED", "AMBIGUOUS"]}})),
+        "truncated": flag}),     # proposed with RC-003 Draft 5 (IR-025)
 }
 # an interrupted `run` or `resume` names what exists
 INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})

@@ -575,9 +575,21 @@ def test_overview_shows_requirements_tasks_runs_and_what_waits_without_github_wi
     assert shown["phase"] == "ready_for_review" and data["run_counts"] == {"total": 1, "open": 0, "merged": 0}
     assert data["last_activity"]["record"] == evidence and data["repository"] is None and len(data["needs_github"]) == 2
     assert data["waiting"] == made.factory("inbox", "--json").json["data"]["items"]
+    assert [(e["rule"], e["status"], e["record"]) for e in data["exceptions"]] == [
+        ("decision_waiting", "attention", None), ("decision_waiting", "attention", evidence)]
+    assert data["exceptions"][0]["command"] == data["waiting"][0]["command"]
+    head, reason = shown["implementation_commit"], data["waiting"][1]["reason"]
+    assert head[:7] in reason and head[:8] not in reason                                 # no long hash in a reason
     text = made.factory("overview").out
     assert "attention  (decision_waiting)" in text and "only GitHub knows it" in text
     assert made.project.git("rev-parse", "refs/heads/factory-records") == records_head
+
+
+@pytest.mark.req("FR-147")
+@pytest.mark.req("FR-147")
+def test_a_reason_names_a_commit_by_seven_characters_and_a_state_by_twelve():
+    text = views.brief(f"the change {'a1' * 20} has the state sha256:{'0f' * 32}, not sha256:{'9' * 64}; RUN-20261203T214738Z-76a60b")
+    assert text == "the change a1a1a1a has the state sha256:0f0f0f0f0f0f…, not sha256:999999999999…; RUN-20261203T214738Z-76a60b"
 
 
 @pytest.mark.req("FR-147")
@@ -977,8 +989,8 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     table = (ROOT / "docs" / "03-architecture" / "spec" / "command-line.md").read_text(encoding="utf-8")
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
-    assert named == ["doctor", "inbox", "status", "chain", "overview", "approve task", "run", "resume", "verify", "approve change",
-                     "reject", "decide", "merge", "merge owner", "shipped", "use", "serve"]
+    assert named == ["doctor", "inbox", "status", "chain", "overview", "graph", "approve task", "run", "resume", "verify", "approve change",
+                     "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export"]
     for name in named:
         words = name.split() if name != "merge owner" else ["merge"]
         with pytest.raises(SystemExit) as stopped:

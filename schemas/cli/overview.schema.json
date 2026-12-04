@@ -93,6 +93,60 @@
           ],
           "additionalProperties": false
         },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "enum": [
+                  "blocker_open",
+                  "states_unreadable",
+                  "decision_waiting",
+                  "run_in_progress"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "blocked",
+                  "attention",
+                  "unknown"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "record": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "command": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "rule",
+              "status",
+              "text",
+              "record",
+              "command"
+            ],
+            "additionalProperties": false
+          }
+        },
         "requirements": {
           "type": "array",
           "items": {
@@ -498,6 +552,7 @@
         "frame",
         "commit",
         "light",
+        "exceptions",
         "requirements",
         "repository",
         "last_activity",
