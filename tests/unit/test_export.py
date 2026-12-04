@@ -39,7 +39,7 @@ def errors(checked: dict, value) -> list[str]:
     return [error.message for error in jsonschema.Draft202012Validator(checked).iter_errors(value)]
 
 
-def test_export_of_an_open_project_holds_the_four_screens_and_their_answers_and_nothing_of_this_machine(made, tmp_path):
+def test_export_of_an_open_project_holds_the_screens_and_their_answers_and_nothing_of_this_machine(made, tmp_path):
     made.to_evidence()
     graph = json.loads(SAMPLE_GRAPH.read_text(encoding="utf-8"))
     graph["nodes"][0]["label"] = f"a label with {TOKEN} in it"
