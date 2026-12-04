@@ -13,7 +13,9 @@ from factory.center import resources
 from factory.cli import app, views
 from factory.cli.output import Output
 
-FIXTURES = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
+# In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
+_WITH_THE_CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
+FIXTURES = _WITH_THE_CONTRACT if _WITH_THE_CONTRACT.is_dir() else Path(__file__).resolve().parent / "fixtures"
 CASES = "mock/cases.json"                      # which fixture the mock answers with, kept with the fixtures
 CASE = re.compile(r"[a-z]+")
 

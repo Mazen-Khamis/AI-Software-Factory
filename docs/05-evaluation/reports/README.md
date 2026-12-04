@@ -1,0 +1,33 @@
+# Reports
+
+One folder per work session of a coding agent: `<yyyy-mm-dd>-<topic>/`, with the account of the session as `report.md` and, where it has any, its screenshots under `screenshots/`. Other files of a session, such as a manifest, lie beside the report.
+
+A report says what was done, decided and checked at its date. It is not updated afterwards: a path or a state it names may have changed since. What holds today is in the specifications and the requirements, not here.
+
+| Folder | Session |
+| --- | --- |
+| [2026-12-03-command-center-contract/](2026-12-03-command-center-contract/report.md) | The contract of the command center: resources, schemas, fixtures |
+| [2026-12-03-command-center-v0/](2026-12-03-command-center-v0/report.md) | Command center v0: `factory serve`, four screens, read-only |
+| [2026-12-04-night-2/](2026-12-04-night-2/report.md) | Speed, live updates, the graph of the code, the public export |
+| [2026-12-04-workspace/](2026-12-04-workspace/report.md) | The command center as one workspace: Mission Control, workflow, timeline |
+| [2026-12-04-head-store-windows/](2026-12-04-head-store-windows/report.md) | The stored head of the records on Windows |
+| [2026-12-04-onboarding/](2026-12-04-onboarding/report.md) | Onboarding and documentation cleanup: entry documents, the moves of this table, the frontend handbook; with the [move manifest](2026-12-04-onboarding/move-manifest.md) |
+
+What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
+
+## Where the reports were before
+
+Rows of `docs/ai-use-log.md` and of `docs/02-requirements/changes.md`, and the reports themselves, name the paths of their time. Moved on 4 Dec 2026:
+
+| Old path | New path |
+| --- | --- |
+| `docs/03-architecture/spec/command-center/report.md` | `2026-12-03-command-center-contract/report.md` |
+| `docs/03-architecture/spec/command-center/v0-report.md` | `2026-12-03-command-center-v0/report.md` |
+| `docs/03-architecture/spec/command-center/v0-screenshots/` | `2026-12-03-command-center-v0/screenshots/` |
+| `docs/03-architecture/spec/command-center/night-2-report.md` | `2026-12-04-night-2/report.md` |
+| `docs/03-architecture/spec/command-center/night-2-screenshots/` | `2026-12-04-night-2/screenshots/` |
+| `docs/03-architecture/spec/command-center/workspace-report.md` | `2026-12-04-workspace/report.md` |
+| `docs/03-architecture/spec/command-center/workspace-screenshots/` | `2026-12-04-workspace/screenshots/` |
+| `docs/03-architecture/spec/head-store-report.md` | `2026-12-04-head-store-windows/report.md` |
+
+Links from other sites to the old paths are not redirected.

@@ -32,7 +32,7 @@ factory serve --mock          # the fixtures of the contract, no project needed
 
 **The live adapter** calls `factory overview --json` for overview, project and inbox, and `factory chain` in addition for the chain. Nothing else. The project is addressed by the identifier of its frame; the placeholder `local` is gone.
 
-Screenshots in [`v0-screenshots/`](v0-screenshots/): four live (`live-*-dark.png`), the four screens of the mock in both themes, three states.
+Screenshots in [`v0-screenshots/`](screenshots/): four live (`live-*-dark.png`), the four screens of the mock in both themes, three states.
 
 ## 3. Decisions I took
 

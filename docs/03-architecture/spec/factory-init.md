@@ -2,7 +2,7 @@
 
 Status: **proposal, not reviewed.** Draft 1, 30 Nov 2026, written by the coding agent for the preparation of the stage after stage A. No code exists for it and none is part of this proposal. Nothing here was tried against GitHub: what the API of GitHub allows is written from the specification of the factory, from what the core already reads, and from the agent's knowledge of the REST API; every such statement is marked and has to be confirmed by one call in a test repository before a step is built on it.
 
-Sources: [integration-setup.md](../04-engineering-process/integration-setup.md), sections 0 to 5, 10, 12, 16 and 17; [github-and-ci.md](../03-architecture/spec/github-and-ci.md), sections 7 and 8; [model-provider.md](../03-architecture/spec/model-provider.md), section 3; `src/factory/project_setup.py`.
+Sources: [integration-setup.md](../../04-engineering-process/integration-setup.md), sections 0 to 5, 10, 12, 16 and 17; [github-and-ci.md](github-and-ci.md), sections 7 and 8; [model-provider.md](model-provider.md), section 3; `src/factory/project_setup.py`.
 
 ## 1. Why
 
