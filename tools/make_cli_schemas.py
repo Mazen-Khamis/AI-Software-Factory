@@ -18,7 +18,7 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
+COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -77,6 +77,7 @@ use_row = obj({
     "lower_bound": many(text), "estimated_cost_usd": cost, "cost_unknown_runs": number})
 RESULTS = ["passed", "failed", "not executable"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
+STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
 # one record as an event: its time, and the task, the run and the stage of the work it belongs to
 event = obj({"record": text, "kind": {"enum": RECORD_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
@@ -106,6 +107,22 @@ DATA = {
         "latest_completed": maybe(obj({"task": task, "run": s(RUN), "merge_commit": s(COMMIT), "evidence": many(rid("EV")),
                                        "approvals": many(rid("APR")), "estimated_cost_usd": maybe(cost)})),
         "activity": obj({"events": many(event), "total": number})}),
+    # proposed with RC-007 (FR-150): the stages of the work on each task, derived from records
+    "workflow": obj({"commit": s(COMMIT), "stages": many({"enum": STAGES}), "unreadable": many(text), "requirements": many(obj({
+        "id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
+            "id": task, "status": TASK_STATUS,
+            "stages": many(obj({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),
+                                "command": maybe(text), "key": maybe({"enum": ["human", "recording"]})})),
+            "blockers": many(obj({"record": rid("BLK"), "code": text, "text": text, "stage": {"enum": STAGES},
+                                  "run": maybe(s(RUN)), "decision": maybe({"enum": ["retry", "abandon"]})})),
+            "runs": many(obj({
+                "run": s(RUN), "work_order": rid("WO"), "adapter": text, "model_requested": text, "model_reported": maybe(text),
+                "limits": obj({"time_minutes": number, "turns": number}),
+                "agent": maybe(obj({"name": text, "version": text})), "started": maybe(text), "ended": maybe(text),
+                "duration_seconds": maybe(number), "reason": maybe(obj({"code": text, "text": text})),
+                "tokens": maybe({"type": "object", "additionalProperties": number}), "estimated_cost_usd": maybe(cost),
+                "outcome": {"enum": ["open", "completed", "failed", "interrupted"]}, "phase": {"enum": PHASES},
+                "implementation_commit": maybe(s(COMMIT)), "merge_commit": maybe(s(COMMIT)), "trace": many(event)}))}))}))}),
     "status": obj({"runs": many(obj({"task": task, "run": s(RUN), **{column: text for column in (
         "outcome", "pr", "state", "head", "evidence", "approval", "rejection", "blocker", "verify-trusted", "approval-gate")}})),
         "total": number}),

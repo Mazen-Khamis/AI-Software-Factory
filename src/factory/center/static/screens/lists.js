@@ -1,7 +1,7 @@
 // The screens that are one list of what the records say: evidence, activity, costs, and the agents.
 
-import { el, eventTable, panel, pick, shown, status, table } from "/shared.js";
-import { inProject, link } from "/state.js";
+import { el, eventTable, panel, shown, table } from "/shared.js";
+import { inProject } from "/state.js";
 
 const usd = (value) => value.toFixed(4);
 
@@ -45,17 +45,6 @@ export function costs(picture, selection) {
       "Estimated, not billed: the use the factory observed in its own run records, with the estimate of the agent's tool. "
       + "It is no price of a provider and no payment. A run that reported nothing is unknown, never zero; ≥ marks a lower bound.")),
   ];
-}
-
-// Until the workflow of each task is drawn here: the tasks of each requirement, and the chain of its records.
-export function workflows(picture, selection) {
-  const rows = Object.entries(picture.projects).filter(([project]) => inProject(selection)({ project })).flatMap(([project, data]) =>
-    (data.requirements ?? []).flatMap((requirement) => requirement.tasks.map((task) => [
-      shown(project), el("a", { class: "mono", href: link({ screen: "chain", project, requirement: requirement.id }) }, requirement.id),
-      pick(selection, { project, task: task.id, run: undefined, record: undefined }, task.id), status(task.status), shown(task.runs),
-      pick(selection, { project, task: task.id, run: task.latest_run, record: undefined }, task.latest_run)])));
-  return [panel("Workflows", rows.length ? table(["Project", "Requirement and its chain", "Task", "Status", "Runs", "Latest run"], rows)
-    : el("p", { class: "dim" }, "No task yet. A task appears here once it is on the default branch of a project."))];
 }
 
 export function agents() {

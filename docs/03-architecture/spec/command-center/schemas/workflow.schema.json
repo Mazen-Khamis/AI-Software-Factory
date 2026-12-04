@@ -1,0 +1,690 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/workflow.schema.json",
+  "title": "data of the workflow of a project: per task the stages of the work, each with a state the core derived",
+  "description": "Proposal, not approved (RC-007). The data of `factory workflow --json` with the project of the server. No state is made by the server or by the frontend.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "x-status": "Implemented",
+          "x-source": "field `project` of the frame; that it is unique across projects is checked by the command center (this proposal)"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "read from the remote `origin` of the project (command-line.md, section 3)"
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ],
+          "x-status": "Implemented",
+          "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`); SR-040"
+        },
+        "folder": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "`data.project.folder` of every command; local only, never part of the public projection"
+        },
+        "source": {
+          "enum": [
+            "--project",
+            "FACTORY_PROJECT",
+            "working directory",
+            "configuration file"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`data.project.source` of every command"
+        }
+      },
+      "required": [
+        "id",
+        "repository",
+        "confidentiality"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.project` of every command, with the identifier of the frame in place of the folder"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "x-status": "Implemented",
+      "x-source": "`factory workflow --json`, field `commit` (FR-150, proposed with RC-007)"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "requirement",
+          "task_and_tests",
+          "approval_of_states",
+          "agent_run",
+          "verification",
+          "change_approval",
+          "merge"
+        ]
+      },
+      "x-status": "Implemented",
+      "x-source": "`factory workflow --json`, field `stages` (FR-150, proposed with RC-007)"
+    },
+    "unreadable": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "x-status": "Implemented",
+      "x-source": "`factory workflow --json`, field `unreadable` (FR-150, proposed with RC-007)"
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^REQ-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `requirements[].id` (FR-150, proposed with RC-007)"
+          },
+          "state": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `requirements[].state` (FR-150, proposed with RC-007)"
+          },
+          "statement": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `requirements[].statement` (FR-150, proposed with RC-007)"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^TASK-\\d{4}$",
+                  "x-status": "Implemented",
+                  "x-source": "`factory workflow --json`, field `requirements[].tasks[].id` (FR-150, proposed with RC-007)"
+                },
+                "status": {
+                  "enum": [
+                    "not approved",
+                    "approved",
+                    "implemented",
+                    "verified",
+                    "stale"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "`factory workflow --json`, field `requirements[].tasks[].status` (FR-150, proposed with RC-007)"
+                },
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "enum": [
+                          "requirement",
+                          "task_and_tests",
+                          "approval_of_states",
+                          "agent_run",
+                          "verification",
+                          "change_approval",
+                          "merge"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages[].id` (FR-150, proposed with RC-007)"
+                      },
+                      "state": {
+                        "enum": [
+                          "completed",
+                          "active",
+                          "waiting",
+                          "blocked",
+                          "failed",
+                          "not yet supported"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages[].state` (FR-150, proposed with RC-007)"
+                      },
+                      "text": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages[].text` (FR-150, proposed with RC-007)"
+                      },
+                      "records": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages[].records` (FR-150, proposed with RC-007)"
+                      },
+                      "command": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages[].command` (FR-150, proposed with RC-007)"
+                      },
+                      "key": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "human",
+                              "recording"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages[].key` (FR-150, proposed with RC-007)"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "state",
+                      "text",
+                      "records",
+                      "command",
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`factory workflow --json`, field `requirements[].tasks[].stages` (FR-150, proposed with RC-007)"
+                },
+                "blockers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "record": {
+                        "type": "string",
+                        "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers[].record` (FR-150, proposed with RC-007)"
+                      },
+                      "code": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers[].code` (FR-150, proposed with RC-007)"
+                      },
+                      "text": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers[].text` (FR-150, proposed with RC-007)"
+                      },
+                      "stage": {
+                        "enum": [
+                          "requirement",
+                          "task_and_tests",
+                          "approval_of_states",
+                          "agent_run",
+                          "verification",
+                          "change_approval",
+                          "merge"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers[].stage` (FR-150, proposed with RC-007)"
+                      },
+                      "run": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers[].run` (FR-150, proposed with RC-007)"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "retry",
+                              "abandon"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers[].decision` (FR-150, proposed with RC-007)"
+                      }
+                    },
+                    "required": [
+                      "record",
+                      "code",
+                      "text",
+                      "stage",
+                      "run",
+                      "decision"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`factory workflow --json`, field `requirements[].tasks[].blockers` (FR-150, proposed with RC-007)"
+                },
+                "runs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "run": {
+                        "type": "string",
+                        "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].run` (FR-150, proposed with RC-007)"
+                      },
+                      "work_order": {
+                        "type": "string",
+                        "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].work_order` (FR-150, proposed with RC-007)"
+                      },
+                      "adapter": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].adapter` (FR-150, proposed with RC-007)"
+                      },
+                      "model_requested": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].model_requested` (FR-150, proposed with RC-007)"
+                      },
+                      "model_reported": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].model_reported` (FR-150, proposed with RC-007)"
+                      },
+                      "limits": {
+                        "type": "object",
+                        "properties": {
+                          "time_minutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "x-status": "Implemented",
+                            "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].limits.time_minutes` (FR-150, proposed with RC-007)"
+                          },
+                          "turns": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "x-status": "Implemented",
+                            "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].limits.turns` (FR-150, proposed with RC-007)"
+                          }
+                        },
+                        "required": [
+                          "time_minutes",
+                          "turns"
+                        ],
+                        "additionalProperties": false,
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].limits` (FR-150, proposed with RC-007)"
+                      },
+                      "agent": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "x-status": "Implemented",
+                                "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].agent.name` (FR-150, proposed with RC-007)"
+                              },
+                              "version": {
+                                "type": "string",
+                                "x-status": "Implemented",
+                                "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].agent.version` (FR-150, proposed with RC-007)"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].agent` (FR-150, proposed with RC-007)"
+                      },
+                      "started": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].started` (FR-150, proposed with RC-007)"
+                      },
+                      "ended": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].ended` (FR-150, proposed with RC-007)"
+                      },
+                      "duration_seconds": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].duration_seconds` (FR-150, proposed with RC-007)"
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "x-status": "Implemented",
+                                "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].reason.code` (FR-150, proposed with RC-007)"
+                              },
+                              "text": {
+                                "type": "string",
+                                "x-status": "Implemented",
+                                "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].reason.text` (FR-150, proposed with RC-007)"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].reason` (FR-150, proposed with RC-007)"
+                      },
+                      "tokens": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].tokens` (FR-150, proposed with RC-007)"
+                      },
+                      "estimated_cost_usd": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].estimated_cost_usd` (FR-150, proposed with RC-007)"
+                      },
+                      "outcome": {
+                        "enum": [
+                          "open",
+                          "completed",
+                          "failed",
+                          "interrupted"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].outcome` (FR-150, proposed with RC-007)"
+                      },
+                      "phase": {
+                        "enum": [
+                          "agent",
+                          "verification",
+                          "ready_for_review",
+                          "needs_decision",
+                          "ready_to_merge",
+                          "merged",
+                          "rejected",
+                          "ended",
+                          "closed"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].phase` (FR-150, proposed with RC-007)"
+                      },
+                      "implementation_commit": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].implementation_commit` (FR-150, proposed with RC-007)"
+                      },
+                      "merge_commit": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].merge_commit` (FR-150, proposed with RC-007)"
+                      },
+                      "trace": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "record": {
+                              "type": "string",
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].record` (FR-150, proposed with RC-007)"
+                            },
+                            "kind": {
+                              "enum": [
+                                "approval",
+                                "rejection",
+                                "decision",
+                                "evidence",
+                                "workorder",
+                                "run",
+                                "blocker"
+                              ],
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].kind` (FR-150, proposed with RC-007)"
+                            },
+                            "at": {
+                              "type": "string",
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].at` (FR-150, proposed with RC-007)"
+                            },
+                            "task": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^TASK-\\d{4}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].task` (FR-150, proposed with RC-007)"
+                            },
+                            "run": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].run` (FR-150, proposed with RC-007)"
+                            },
+                            "stage": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "requirement",
+                                    "task_and_tests",
+                                    "approval_of_states",
+                                    "agent_run",
+                                    "verification",
+                                    "change_approval",
+                                    "merge"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].stage` (FR-150, proposed with RC-007)"
+                            },
+                            "text": {
+                              "type": "string",
+                              "x-status": "Implemented",
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].text` (FR-150, proposed with RC-007)"
+                            }
+                          },
+                          "required": [
+                            "record",
+                            "kind",
+                            "at",
+                            "task",
+                            "run",
+                            "stage",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "x-status": "Implemented",
+                        "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace` (FR-150, proposed with RC-007)"
+                      }
+                    },
+                    "required": [
+                      "run",
+                      "work_order",
+                      "adapter",
+                      "model_requested",
+                      "model_reported",
+                      "limits",
+                      "agent",
+                      "started",
+                      "ended",
+                      "duration_seconds",
+                      "reason",
+                      "tokens",
+                      "estimated_cost_usd",
+                      "outcome",
+                      "phase",
+                      "implementation_commit",
+                      "merge_commit",
+                      "trace"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "x-status": "Implemented",
+                  "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs` (FR-150, proposed with RC-007)"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "stages",
+                "blockers",
+                "runs"
+              ],
+              "additionalProperties": false
+            },
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `requirements[].tasks` (FR-150, proposed with RC-007)"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "statement",
+          "tasks"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`factory workflow --json`, field `requirements` (FR-150, proposed with RC-007)"
+    }
+  },
+  "required": [
+    "project",
+    "commit",
+    "stages",
+    "unreadable",
+    "requirements"
+  ],
+  "additionalProperties": false
+}

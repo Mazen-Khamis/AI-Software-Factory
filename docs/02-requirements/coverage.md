@@ -12,19 +12,19 @@ Only requirements with the state "active" are counted. A requirement appears und
 
 | File | A | B | C | D | later | removed |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01-functional.md | 29 | 28 | 6 | 1 | 0 | 0 |
+| 01-functional.md | 31 | 28 | 6 | 1 | 0 | 0 |
 | 02-interfaces.md | 15 | 0 | 3 | 0 | 2 | 0 |
 | 03-data.md | 15 | 1 | 1 | 0 | 0 | 1 |
 | 04-quality.md | 3 | 1 | 5 | 4 | 0 | 3 |
 | 05-security.md | 10 | 0 | 4 | 0 | 4 | 1 |
 | 06-constraints.md | 9 | 0 | 0 | 1 | 0 | 4 |
-| **Total** | **81** | **30** | **19** | **6** | **6** | **9** |
+| **Total** | **83** | **30** | **19** | **6** | **6** | **9** |
 
 Three of the rows in column A are FR-147, FR-164 and IR-025, added on 3 Dec 2026 for stage A.1 with RC-003 Draft 5. They take effect only with the approval of the RC-003 row in [changes.md](changes.md); no entry in `approvals.md` covers them.
 
 Rows of RC-006 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-006 row in [changes.md](changes.md)): FR-148, QR-025, IR-026, FR-165, FR-166.
 
-Rows of RC-007 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-007 row in [changes.md](changes.md)): FR-149, FR-167.
+Rows of RC-007 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-007 row in [changes.md](changes.md)): FR-149, FR-167, FR-150, FR-168.
 
 ## 2. Findings
 
@@ -60,12 +60,12 @@ Rows of RC-007 (4 Dec 2026, stage A.1, not approved; they take effect only with 
 | --- | --- | --- | --- | --- | --- | --- |
 | G1 | Traceability | FR-007, FR-061, FR-067, FR-120, DR-006, DR-024 | FR-005, FR-041, FR-100, FR-121 | QR-020 | – | – |
 | G2 | Reproducibility | IR-005, IR-040, IR-043, DR-005, DR-021, DR-022, DR-024, DR-026, QR-001, QR-003 | – | – | – | – |
-| G3 | Verified instead of claimed | FR-030, FR-032, FR-033, FR-062, FR-066, FR-080, FR-081, FR-082, FR-084, IR-042, DR-020, DR-022, SR-007, SR-020, SR-021, SR-024, FR-148 | FR-005, FR-042, FR-063 | – | QR-061 | – |
+| G3 | Verified instead of claimed | FR-030, FR-032, FR-033, FR-062, FR-066, FR-080, FR-081, FR-082, FR-084, IR-042, DR-020, DR-022, SR-007, SR-020, SR-021, SR-024, FR-148, FR-150 | FR-005, FR-042, FR-063 | – | QR-061 | – |
 | G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-034, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024, FR-147 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
 | G5 | Change safety | – | FR-122, FR-123 | – | QR-060 | – |
 | G6 | Independence | FR-060, IR-001, IR-002, IR-003, IR-004, IR-005, DR-001, DR-004, DR-025, DR-026 | – | – | – | IR-010, IR-023 |
 | G7 | Transparency of cost and effort | SR-008 | FR-143, FR-144 | – | FR-145, QR-040, QR-041 | – |
-| G8 | One command center | IR-020, FR-147, FR-164, IR-025, QR-025, IR-026, FR-165, FR-166, FR-149, FR-167 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
+| G8 | One command center | IR-020, FR-147, FR-164, IR-025, QR-025, IR-026, FR-165, FR-166, FR-149, FR-167, FR-150, FR-168 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
 
 ## 4. Principles
 
@@ -79,7 +79,7 @@ Rows of RC-007 (4 Dec 2026, stage A.1, not approved; they take effect only with 
 | P6 | Confidential work stays where its owner allows | SR-040 | – | QR-081, SR-041 | – | SR-042, SR-043, SR-044, SR-045 |
 | P7 | Every project type defines what "verified" means | CR-020 | FR-002, FR-085 | – | – | – |
 | P8 | Simple before sophisticated | CR-020, CR-024 | – | – | – | – |
-| P9 | Every visualisation shows real state | FR-147, FR-164, IR-025, IR-026, FR-165, FR-166, FR-149, FR-167 | – | FR-161, IR-024 | – | – |
+| P9 | Every visualisation shows real state | FR-147, FR-164, IR-025, IR-026, FR-165, FR-166, FR-149, FR-167, FR-150, FR-168 | – | FR-161, IR-024 | – | – |
 | P10 | Whoever implements does not set the measure | FR-030, FR-062, FR-080, FR-081, SR-020 | FR-042 | – | – | – |
 
 ## 5. External Constraints
@@ -202,6 +202,8 @@ Requirements whose source names what they are derived from (overview, rule 2).
 | FR-166 | G8, P9 via SR-040, FR-164 and RC-006 |
 | FR-149 | G8, P9 via FR-147, CR-009 and RC-007 |
 | FR-167 | G8, P9 via FR-164, FR-166 and RC-007 |
+| FR-150 | G3, G8, P9 via FR-120, FR-146 and RC-007 |
+| FR-168 | G8, P9 via FR-164, FR-165 and RC-007 |
 
 ## 13. Removed Requirements
 

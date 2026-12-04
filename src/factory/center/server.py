@@ -1,6 +1,6 @@
 """The server of `factory serve`: the command center on 127.0.0.1, read-only (IR-025, proposed).
 
-GET only. Four resources of the contract under /v0/, a stream of events under
+GET only. The resources of the contract that are built, under /v0/, a stream of events under
 /v0/events, and the static frontend. Any other method is answered by the
 standard library with 501, because no handler for it exists.
 
@@ -37,6 +37,7 @@ ROUTES = (
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)"), "project"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/chains/(?P<requirement>REQ-\d{4})"), "chain"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/graph"), "graph"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/workflow"), "workflow"),
 )
 
 

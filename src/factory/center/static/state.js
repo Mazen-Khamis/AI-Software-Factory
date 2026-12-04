@@ -50,6 +50,7 @@ export function screenLink(selection, screen) {
 // Whether a thing with these identifiers (an event, a run, a waiting item) is what the selection names.
 export function isSelected(selection, thing) {
   if (selection.record) return thing.record === selection.record;
+  if (selection.stage) return thing.task === selection.task && thing.stage === selection.stage;
   if (selection.run) return thing.run === selection.run;
   return Boolean(selection.task) && thing.task === selection.task && (!selection.project || !thing.project || thing.project === selection.project);
 }

@@ -4,19 +4,25 @@ What the core adds for it is tested on records; the frontend is checked as
 text, for what it must never do. No test opens a browser.
 """
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
+import jsonschema
 import pytest
 
 from factory import use
-from factory.cli import activity
+from factory.center import resources
+from factory.center.adapters import LiveAdapter, MockAdapter
+from factory.cli import commands
+from factory.cli import activity, views, workflow
 from helpers.cli_project import CliProject
-from helpers.task_project import TASK
+from helpers.task_project import OTHER_TASK, TASK
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "src" / "factory" / "center" / "static"
+CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 SOURCES = {path.relative_to(STATIC).as_posix(): path.read_text(encoding="utf-8") for path in STATIC.rglob("*.*")}
 PREFIX = {"approval": "APR", "blocker": "BLK", "decision": "DEC", "rejection": "REJ", "run": "RUN"}
 
@@ -96,6 +102,187 @@ def test_the_sum_of_the_use_counts_a_run_once_and_a_run_without_estimate_as_unkn
     assert (sums["runs"], sums["runs_without_estimate"], sums["estimated_cost_usd"]) == (4, 2, 0.75)
     assert sum(row["runs"] for row in sums["rows"]) > 4                 # the rows count a run under each of its models
     assert sums["rows"] == use.as_data(use.use_by_access(records)) and use.estimate_of("not reported") is None
+
+
+# ------------------------------------------------------------ the core: the workflow of a task
+
+def stages(made, task=TASK) -> dict[str, dict]:
+    data = made.factory("workflow", "--json").json["data"]
+    (found,) = [entry for requirement in data["requirements"] for entry in requirement["tasks"] if entry["id"] == task]
+    assert [stage["id"] for stage in found["stages"]] == data["stages"] == list(activity.STAGES)
+    return {stage["id"]: stage for stage in found["stages"]} | {"task": found}
+
+
+def states(found: dict) -> list[str]:
+    return [found[name]["state"] for name in activity.STAGES]
+
+
+@pytest.mark.req("FR-150")
+def test_workflow_derives_every_stage_of_a_task_from_its_records_from_the_first_approval_to_the_merge(made):
+    first = stages(made)
+    assert states(first) == ["completed", "completed", "waiting", "waiting", "waiting", "waiting", "waiting"]
+    assert first["approval_of_states"]["command"] == f"factory approve task {TASK}" and first["approval_of_states"]["key"] == "human"
+    assert first["agent_run"]["command"] is None and first["task"]["runs"] == []
+    assert made.factory("approve", "task", TASK).code == 0
+    approved = stages(made)
+    assert states(approved)[2:4] == ["completed", "waiting"] and approved["approval_of_states"]["records"] == [made.records("approval")[0].id]
+    assert approved["agent_run"]["command"] == f"factory run {TASK}" and approved["agent_run"]["key"] == "recording"
+    assert made.factory("run", TASK).code == 0
+    run, evidence = made.run_id(), made.records("evidence")[0].id
+    verified = stages(made)
+    assert states(verified) == ["completed"] * 5 + ["waiting", "waiting"]
+    assert verified["agent_run"]["records"] == [made.records("workorder")[0].id, run] and verified["verification"]["records"] == [evidence]
+    assert verified["change_approval"] | {"text": ""} == {"id": "change_approval", "state": "waiting", "text": "", "records": [evidence],
+                                                         "command": f"factory approve change {run}", "key": "human"}
+    assert verified["merge"]["command"] is None and verified["merge"]["key"] is None
+    assert made.factory("approve", "change", run).code == 0
+    to_merge = stages(made)
+    assert to_merge["change_approval"]["state"] == "completed" and to_merge["merge"]["command"] == f"factory merge {run}"
+    assert to_merge["merge"]["key"] == "recording" and to_merge["merge"]["records"] == [made.records("approval")[1].id]
+    assert made.factory("merge", run).code == 0
+    made.pull_main()
+    merged = stages(made)
+    assert states(merged) == ["completed"] * 7 and all(merged[name]["command"] is None for name in activity.STAGES)
+    assert states(stages(made, OTHER_TASK))[2:] == ["waiting"] * 5                   # the other task is not touched by it
+
+
+@pytest.mark.req("FR-150")
+def test_workflow_lists_each_run_with_agent_model_duration_use_and_its_trace_of_records(made):
+    run = made.to_evidence()
+    (shown,) = stages(made)["task"]["runs"]
+    record, order = made.records("run")[0].data, made.records("workorder")[0]
+    assert (shown["run"], shown["work_order"], shown["outcome"], shown["phase"]) == (run, order.id, "completed", "ready_for_review")
+    assert shown["agent"] == record["provenance"]["agent"] and shown["model_reported"] == record["provenance"]["model_reported"]
+    assert shown["model_requested"] == order.data["model_requested"] and shown["limits"] == order.data["limits"]
+    assert shown["started"] == record["started"] and shown["ended"] == record["ended"] and shown["duration_seconds"] >= 0
+    assert shown["estimated_cost_usd"] is None or shown["estimated_cost_usd"] >= 0          # none reported is None, never zero
+    assert [(event["kind"], event["stage"]) for event in shown["trace"]] == [
+        ("workorder", "agent_run"), ("run", "agent_run"), ("evidence", "verification")]
+
+
+@pytest.mark.req("FR-150")
+def test_a_failed_verification_fails_its_stage_names_its_blocker_and_leaves_the_other_task_alone(tmp_path, monkeypatch, capsys):
+    failing = CliProject(tmp_path, monkeypatch, capsys, verification="failed")
+    failing.to_evidence()
+    found, blocker = stages(failing), failing.records("blocker")[0]
+    assert states(found) == ["completed"] * 4 + ["failed", "waiting", "waiting"]
+    assert found["verification"]["records"] == [record.id for record in failing.records("evidence")] + [blocker.id]
+    assert found["verification"]["command"].startswith(f"factory decide {blocker.id} ") and found["verification"]["key"] == "human"
+    assert found["task"]["blockers"] == [{"record": blocker.id, "code": blocker.data["reason"]["code"], "stage": "verification",
+                                          "text": views.brief(blocker.data["reason"]["text"]), "run": failing.run_id(), "decision": None}]
+    other = stages(failing, OTHER_TASK)
+    assert "failed" not in states(other) and "blocked" not in states(other) and other["task"]["blockers"] == []
+
+
+def chained(runs=(), approvals=(), status="approved") -> dict:
+    """A task as `views.chain` gives it."""
+    return {"id": "TASK-0001", "status": status, "tests": {"state": "sha256:" + "1" * 64, "acceptance_tests": ["tests/test_a.py"]},
+            "approvals": list(approvals), "runs": list(runs)}
+
+
+def a_run(**changes) -> dict:
+    return {"run": "RUN-1", "work_order": "WO-1", "outcome": "completed", "phase": views.REVIEW, "implementation_commit": "a" * 40,
+            "evidence": [], "approvals": [], "rejections": [], "blockers": [], "merge_commit": None} | changes
+
+
+@pytest.mark.req("FR-150")
+@pytest.mark.parametrize("task, waiting, blockers, stage, expected", [
+    (chained([a_run(outcome="open", phase=views.AGENT)]), [{"kind": "open_run", "record": "WO-1", "command": "factory resume RUN-1"}], [],
+     "agent_run", ("active", "factory resume RUN-1", "recording")),
+    (chained([a_run(outcome="open", phase=views.DECISION)]), [{"kind": "blocker", "record": "BLK-1", "command": "factory decide BLK-1"}],
+     [{"record": "BLK-1", "code": "status_unknown", "text": "no status", "stage": "agent_run", "run": "RUN-1", "decision": None}],
+     "agent_run", ("failed", "factory decide BLK-1", "human")),
+    (chained([a_run(outcome="failed", phase=views.ENDED)]), [],
+     [{"record": "BLK-1", "code": "turn_limit", "text": "40 turns", "stage": "agent_run", "run": "RUN-1", "decision": "retry"}],
+     "agent_run", ("failed", "factory run TASK-0001", "recording")),                       # decided: a new run may start
+    (chained([a_run(phase=views.ENDED)]), [],
+     [{"record": "BLK-1", "code": "verification_failed", "text": "1 failed", "stage": "verification", "run": "RUN-1", "decision": "retry"}],
+     "verification", ("failed", "factory run TASK-0001", "recording")),
+    (chained([a_run()]), [], [{"record": "BLK-0", "code": "turn_limit", "text": "40 turns", "stage": "agent_run", "run": "RUN-0",
+                               "decision": "retry"}], "agent_run", ("completed", None, None)),       # a blocker of an earlier run
+    (chained([a_run(phase=views.VERIFICATION)]), [{"kind": "open_run", "record": "WO-1", "command": "factory resume RUN-1"}], [],
+     "verification", ("active", "factory resume RUN-1", "recording")),
+    (chained([a_run(phase=views.REJECTED, rejections=[{"id": "REJ-1"}])], status="implemented"), [], [],
+     "change_approval", ("failed", None, None)),
+    (chained([a_run(phase=views.TO_MERGE, approvals=[{"id": "APR-2"}])]), [],
+     [{"record": "BLK-2", "code": "base_moved", "text": "main moved", "stage": "merge", "run": "RUN-1", "decision": None}],
+     "merge", ("blocked", None, None)),
+    (chained(status="not approved"), [], [], "approval_of_states", ("waiting", None, None)),
+])
+def test_stage_states_of_an_open_run_a_blocker_a_rejection_and_a_decided_failure(task, waiting, blockers, stage, expected):
+    found = {entry["id"]: entry for entry in workflow.stages_of(task, "sha256:" + "0" * 64, waiting, blockers, "factory {}".format)}
+    assert (found[stage]["state"], found[stage]["command"], found[stage]["key"]) == expected
+    assert {entry["state"] for entry in found.values()} <= set(workflow.STATES) and "sha256:" + "0" * 64 not in found["requirement"]["text"]
+
+
+@pytest.mark.req("FR-150")
+def test_workflow_is_a_reading_subcommand_it_shows_one_task_and_refuses_a_task_that_does_not_exist(made, monkeypatch):
+    made.to_evidence()
+    head = made.project.git("rev-parse", "refs/heads/factory-records")
+    monkeypatch.delenv("FACTORY_HUMAN_KEY")
+    monkeypatch.delenv("FACTORY_RECORDING_KEY")
+    text = made.factory("workflow", TASK).out                                        # without a key
+    assert "verification" in text and OTHER_TASK not in text and "factory approve change" in text
+    refused = made.factory("workflow", "TASK-9999", "--json")
+    assert refused.code == 2 and refused.json["error"]["code"] == "unknown_task"
+    assert made.project.git("rev-parse", "refs/heads/factory-records") == head and "workflow" in commands.READING
+
+
+# ------------------------------------------------------------ the workflow on its way to the screen
+
+def conforms(answer: dict) -> list[str]:
+    schema = json.loads((CONTRACT / "schemas" / f"{answer['resource']}.schema.json").read_text(encoding="utf-8"))
+    return [error.message for error in jsonschema.Draft202012Validator(schema).iter_errors(answer["data"])]
+
+
+@pytest.mark.req("FR-168")
+def test_the_server_adds_the_project_to_the_workflow_of_the_core_and_makes_no_state(made):
+    made.to_evidence()
+    adapter = LiveAdapter(made.project.repo)
+    name = adapter.get("overview")["data"]["projects"][0]["project"]["id"]
+    served = adapter.get("workflow", project=name)
+    assert served["outcome"] == "done" and conforms(served) == [] and served["data"]["project"]["id"] == name
+    core = made.factory("workflow", "--json").json["data"]
+    without = lambda data: json.loads(re.sub(r' --project \\"[^"]*\\"', "", json.dumps({**data, "project": None})))
+    assert without(served["data"]) == without(core)                    # the same answer, but for the folder named in a command
+    data = {"commit": "c" * 40, "stages": [], "requirements": [], "unreadable": [], "project": {"folder": "x", "source": "--project"}}
+    overview = {"frame": {"project": "p", "confidentiality": "open"}, "repository": None, "project": {}}
+    assert resources.workflow(overview, data) == {**data, "project": {"id": "p", "repository": None, "confidentiality": "open"}}
+
+
+@pytest.mark.req("FR-168")
+def test_the_mock_serves_a_normal_an_empty_a_failing_and_an_error_case_of_the_workflow():
+    mock = MockAdapter()
+    normal, empty = mock.get("workflow", project="trusscalc"), mock.get("workflow", project="beamcheck")
+    warning, error = mock.get("workflow", project="trusscalc", case="warning"), mock.get("workflow", project="trusscalc", case="error")
+    assert conforms(normal) == conforms(empty) == conforms(warning) == [] and empty["data"]["requirements"] == []
+    seen = {stage["state"] for answer in (normal, warning) for requirement in answer["data"]["requirements"]
+            for task in requirement["tasks"] for stage in task["stages"]}
+    assert {"completed", "active", "waiting", "failed"} <= seen <= set(workflow.STATES)
+    assert error["outcome"] not in ("done", "nothing_to_do") and error["data"] == {} and error["error"]["code"]
+
+
+@pytest.mark.req("FR-168")
+def test_the_canvas_knows_exactly_the_stages_and_states_of_the_core_and_holds_no_rule_over_records():
+    canvas = SOURCES["viz/workflow.js"]
+    labels = re.search(r"export const LABELS = \{(.*?)\};", canvas, flags=re.S)[1]
+    assert re.findall(r"(\w+): \"", labels) == list(activity.STAGES)
+    glyphs = re.search(r"export const GLYPHS = \{(.*?)\};", canvas, flags=re.S)[1]
+    assert re.findall(r'"?([a-z][a-z ]*[a-z])"?: "', glyphs) == list(workflow.STATES)
+    for name in ("viz/workflow.js", "screens/workflows.js"):
+        for word in ("outcome", "phase", "result", "merge_commit", "approvals", "evidence"):         # what a state is derived from
+            assert word not in SOURCES[name], (name, word)
+    assert "stage.state" in canvas and "<canvas" not in canvas and "import(" not in canvas          # hand-written SVG, no library
+
+
+@pytest.mark.req("FR-168")
+def test_the_inspector_follows_the_selection_and_the_tab_ask_is_not_built():
+    inspector, state = SOURCES["inspector.js"], SOURCES["state.js"]
+    for words in ("Stage: ", "Key it needs", "Next command", "Failures", "Model as recorded", "Duration", "Trace of records", "Rests on"):
+        assert words in inspector, words
+    assert re.search(r'role: "tab", disabled: "" \}, "Ask: comes with the assistant"', inspector)
+    assert "thing.stage === selection.stage" in state                        # a selected stage marks its records wherever they are listed
+    assert 'tab("graph", "Code graph")' in SOURCES["screens/project.js"] and "role: \"button\"" in SOURCES["viz/graph.js"]
 
 
 # ------------------------------------------------------------ the frontend, read as text

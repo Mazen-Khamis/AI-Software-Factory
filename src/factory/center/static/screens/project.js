@@ -1,7 +1,8 @@
-// Project: its status, its requirements and tasks, the latest runs with their verification, and the graph of the code.
+// Project: its status, its requirements and tasks, the latest runs with their verification; the graph of the code is its second tab.
 
 import { el, facts, light, next, panel, short, shown, status, table } from "/shared.js";
-import { codeGraph } from "/screens/graph.js";
+import { link } from "/state.js";
+import { codeGraph } from "/viz/graph.js";
 
 const NOT_DELIVERED = "not available: the core does not deliver this yet";
 
@@ -33,12 +34,21 @@ function summary(counts) {
 }
 
 export function needs(selection) {
-  return [`/v0/projects/${selection.project}`];
+  const path = `/v0/projects/${selection.project}`;
+  return selection.tab === "graph" ? [path, `${path}/graph`] : [path];
 }
 
-export function render(picture, selection, [envelope]) {
+function tabs(selection) {
+  const tab = (name, label) => el("a", { href: link(selection, { screen: "project", tab: name }), role: "tab",
+                                         "aria-selected": String(selection.tab === name) }, label);
+  return el("nav", { class: "tabs", role: "tablist", "aria-label": "Parts of the project" }, tab(undefined, "Summary"), tab("graph", "Code graph"));
+}
+
+export function render(picture, selection, [envelope, graph]) {
   const data = envelope.data, key = data.project.id;
+  if (graph) return [tabs(selection), codeGraph(graph)];
   return [
+    tabs(selection),
     panel(`Project ${data.project.id}`,
       facts([["Status", light(data.light)], ["Why", data.light?.text ?? shown(undefined)],
              ["Repository", shown(data.project.repository)], ["Confidentiality", shown(data.project.confidentiality)],
@@ -47,6 +57,5 @@ export function render(picture, selection, [envelope]) {
     panel("Requirements and tasks", ...requirements(data.requirements, key)),
     panel("Latest runs and their verification", runs(data.runs)),
     panel("Summary", summary(data.summary)),
-    codeGraph(key),
   ];
 }

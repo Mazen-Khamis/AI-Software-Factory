@@ -57,6 +57,7 @@ def test_export_of_an_open_project_holds_the_four_screens_and_their_answers_and_
 
     answers = json.loads((folder / "data.js").read_text(encoding="utf-8").removeprefix("window.FACTORY_EXPORT = ").rstrip(";\n"))
     assert set(answers) == {"/v0/overview", "/v0/inbox", "/v0/projects/trusscalc", "/v0/projects/trusscalc/graph",
+                            "/v0/projects/trusscalc/workflow",
                             "/v0/projects/trusscalc/chains/REQ-0001"}
     for path, envelope in answers.items():
         assert errors(schema("envelope"), envelope) == [] and errors(schema(envelope["resource"]), envelope["data"]) == [], path

@@ -1,0 +1,403 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "workflow",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "stages": [
+      "requirement",
+      "task_and_tests",
+      "approval_of_states",
+      "agent_run",
+      "verification",
+      "change_approval",
+      "merge"
+    ],
+    "unreadable": [],
+    "requirements": [
+      {
+        "id": "REQ-0001",
+        "state": "sha256:06a3fbb9c4e32c9a5b4264c7ee74094c49d143cf9f4f1ba274f00f06348d5a44",
+        "statement": "The tool must compute the member forces of a planar truss.",
+        "tasks": [
+          {
+            "id": "TASK-0001",
+            "status": "verified",
+            "blockers": [],
+            "stages": [
+              {
+                "id": "requirement",
+                "state": "completed",
+                "text": "on the default branch, state sha256:06a3fbb9c4e3\u2026",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "task_and_tests",
+                "state": "completed",
+                "text": "3 acceptance tests, test state sha256:5a045ad1250f\u2026",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "approval_of_states",
+                "state": "completed",
+                "text": "the current states are approved",
+                "records": [
+                  "APR-20261201T090012Z-9c1d2e"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "agent_run",
+                "state": "completed",
+                "text": "the run ended with the commit bddba52",
+                "records": [
+                  "WO-20261201T091455Z-11c0aa",
+                  "RUN-20261201T091502Z-3f9a0c"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "verification",
+                "state": "completed",
+                "text": "passed for the commit bddba52",
+                "records": [
+                  "EV-20261201T094120Z-6e2f18"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "change_approval",
+                "state": "completed",
+                "text": "the change is approved",
+                "records": [
+                  "APR-20261201T103344Z-c07e55"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "merge",
+                "state": "completed",
+                "text": "merged with the commit 554b3e0",
+                "records": [],
+                "command": null,
+                "key": null
+              }
+            ],
+            "runs": [
+              {
+                "run": "RUN-20261201T091502Z-3f9a0c",
+                "work_order": "WO-20261201T091455Z-11c0aa",
+                "adapter": "claude-code",
+                "limits": {
+                  "time_minutes": 30,
+                  "turns": 40
+                },
+                "model_requested": "claude-sonnet-5-5",
+                "model_reported": "claude-sonnet-5-5",
+                "agent": {
+                  "name": "claude-code",
+                  "version": "2.1.330"
+                },
+                "started": "2026-12-01T09:15:02Z",
+                "ended": "2026-12-01T09:38:40Z",
+                "duration_seconds": 1418,
+                "reason": {
+                  "code": "none",
+                  "text": "completed"
+                },
+                "tokens": {
+                  "input": 9120,
+                  "output": 4410,
+                  "cache_creation": 20100,
+                  "cache_read": 155900
+                },
+                "estimated_cost_usd": 0.41,
+                "outcome": "completed",
+                "phase": "merged",
+                "implementation_commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+                "merge_commit": "554b3e0e4c818151d99f64e44acad50bdf80a945",
+                "trace": [
+                  {
+                    "record": "WO-20261201T091455Z-11c0aa",
+                    "kind": "workorder",
+                    "at": "2026-12-01T09:14:55Z",
+                    "task": "TASK-0001",
+                    "run": "RUN-20261201T091502Z-3f9a0c",
+                    "stage": "agent_run",
+                    "text": "work order"
+                  },
+                  {
+                    "record": "RUN-20261201T091502Z-3f9a0c",
+                    "kind": "run",
+                    "at": "2026-12-01T09:38:40Z",
+                    "task": "TASK-0001",
+                    "run": "RUN-20261201T091502Z-3f9a0c",
+                    "stage": "agent_run",
+                    "text": "run completed"
+                  },
+                  {
+                    "record": "EV-20261201T094120Z-6e2f18",
+                    "kind": "evidence",
+                    "at": "2026-12-01T09:41:20Z",
+                    "task": "TASK-0001",
+                    "run": "RUN-20261201T091502Z-3f9a0c",
+                    "stage": "verification",
+                    "text": "verification passed"
+                  },
+                  {
+                    "record": "APR-20261201T103344Z-c07e55",
+                    "kind": "approval",
+                    "at": "2026-12-01T10:33:44Z",
+                    "task": "TASK-0001",
+                    "run": "RUN-20261201T091502Z-3f9a0c",
+                    "stage": "change_approval",
+                    "text": "approval of the change"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "TASK-0002",
+            "status": "verified",
+            "blockers": [],
+            "stages": [
+              {
+                "id": "requirement",
+                "state": "completed",
+                "text": "on the default branch, state sha256:06a3fbb9c4e3\u2026",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "task_and_tests",
+                "state": "completed",
+                "text": "2 acceptance tests, test state sha256:5a045ad1250f\u2026",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "approval_of_states",
+                "state": "completed",
+                "text": "the current states are approved",
+                "records": [
+                  "APR-20261202T135002Z-e4a9b1"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "agent_run",
+                "state": "completed",
+                "text": "the run ended with the commit e8a9f90",
+                "records": [
+                  "WO-20261202T140725Z-5d21b7",
+                  "RUN-20261202T140733Z-a81c27"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "verification",
+                "state": "completed",
+                "text": "passed for the commit e8a9f90",
+                "records": [
+                  "EV-20261202T143958Z-b3a7c4"
+                ],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "change_approval",
+                "state": "waiting",
+                "text": "the verification passed; the change waits for approval",
+                "records": [
+                  "EV-20261202T143958Z-b3a7c4"
+                ],
+                "command": "factory approve change RUN-20261202T140733Z-a81c27",
+                "key": "human"
+              },
+              {
+                "id": "merge",
+                "state": "waiting",
+                "text": "waits for the approval of the change",
+                "records": [],
+                "command": null,
+                "key": null
+              }
+            ],
+            "runs": [
+              {
+                "run": "RUN-20261202T140733Z-a81c27",
+                "work_order": "WO-20261202T140725Z-5d21b7",
+                "adapter": "claude-code",
+                "limits": {
+                  "time_minutes": 30,
+                  "turns": 40
+                },
+                "model_requested": "claude-sonnet-5-5",
+                "model_reported": "claude-sonnet-5-5",
+                "agent": {
+                  "name": "claude-code",
+                  "version": "2.1.330"
+                },
+                "started": "2026-12-02T14:07:33Z",
+                "ended": "2026-12-02T14:31:10Z",
+                "duration_seconds": 1417,
+                "reason": {
+                  "code": "none",
+                  "text": "completed"
+                },
+                "tokens": {
+                  "input": 9120,
+                  "output": 4410,
+                  "cache_creation": 20100,
+                  "cache_read": 155900
+                },
+                "estimated_cost_usd": 0.43,
+                "outcome": "completed",
+                "phase": "ready_for_review",
+                "implementation_commit": "e8a9f90c6b1d24f7a35e0c9d8b7a6f5e4d3c2b1a",
+                "merge_commit": null,
+                "trace": [
+                  {
+                    "record": "WO-20261202T140725Z-5d21b7",
+                    "kind": "workorder",
+                    "at": "2026-12-02T14:07:25Z",
+                    "task": "TASK-0002",
+                    "run": "RUN-20261202T140733Z-a81c27",
+                    "stage": "agent_run",
+                    "text": "work order"
+                  },
+                  {
+                    "record": "RUN-20261202T140733Z-a81c27",
+                    "kind": "run",
+                    "at": "2026-12-02T14:31:10Z",
+                    "task": "TASK-0002",
+                    "run": "RUN-20261202T140733Z-a81c27",
+                    "stage": "agent_run",
+                    "text": "run completed"
+                  },
+                  {
+                    "record": "EV-20261202T143958Z-b3a7c4",
+                    "kind": "evidence",
+                    "at": "2026-12-02T14:39:58Z",
+                    "task": "TASK-0002",
+                    "run": "RUN-20261202T140733Z-a81c27",
+                    "stage": "verification",
+                    "text": "verification passed"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "REQ-0002",
+        "state": "sha256:5a045ad1250fc2174cff61aaee98f009eaa9bd120b24aaff747090e03b089608",
+        "statement": "The tool must report the support reactions.",
+        "tasks": [
+          {
+            "id": "TASK-0003",
+            "status": "not approved",
+            "blockers": [],
+            "runs": [],
+            "stages": [
+              {
+                "id": "requirement",
+                "state": "completed",
+                "text": "on the default branch, state sha256:06a3fbb9c4e3\u2026",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "task_and_tests",
+                "state": "completed",
+                "text": "1 acceptance tests, test state sha256:5a045ad1250f\u2026",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "approval_of_states",
+                "state": "waiting",
+                "text": "the states of TASK-0003 are not approved",
+                "records": [],
+                "command": "factory approve task TASK-0003",
+                "key": "human"
+              },
+              {
+                "id": "agent_run",
+                "state": "waiting",
+                "text": "no run was started",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "verification",
+                "state": "waiting",
+                "text": "waits for a completed run",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "change_approval",
+                "state": "waiting",
+                "text": "waits for a passed verification",
+                "records": [],
+                "command": null,
+                "key": null
+              },
+              {
+                "id": "merge",
+                "state": "waiting",
+                "text": "waits for the approval of the change",
+                "records": [],
+                "command": null,
+                "key": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "next": {
+    "command": "factory approve change RUN-20261202T140733Z-a81c27"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

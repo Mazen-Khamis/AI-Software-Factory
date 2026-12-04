@@ -12,8 +12,9 @@ import * as project from "/screens/project.js";
 import * as chain from "/screens/chain.js";
 import * as decisions from "/screens/decisions.js";
 import * as lists from "/screens/lists.js";
+import * as workflows from "/screens/workflows.js";
 
-const MODULES = { mission, projects, project, chain, decisions, workflows: { render: lists.workflows }, evidence: { render: lists.evidence },
+const MODULES = { mission, projects, project, chain, decisions, workflows, evidence: { render: lists.evidence },
                   activity: { render: lists.activity }, agents: { render: lists.agents }, costs: { render: lists.costs } };
 const MOCK_CASES = ["normal", "warning", "empty", "partial", "error"];
 const GLYPHS = { mission: "MC", projects: "PR", workflows: "WF", decisions: "DE", evidence: "EV", activity: "AC", agents: "AG", costs: "CO" };
@@ -21,7 +22,7 @@ const LATEST = 5;                                 // how many records the bottom
 
 const byId = (id) => document.getElementById(id);
 const screen = byId("screen");
-let shown = { overview: { projects: [] }, projects: {} };       // the answers the shell holds, for the palette
+let shown = { overview: { projects: [] }, projects: {}, workflows: {} };       // the answers the shell holds, for the palette
 let turns = 0;                                                  // only the newest call of show() may draw
 
 const options = new URLSearchParams(location.search);       // ?theme=dark|light forces a theme, ?live=off opens no event stream
@@ -85,9 +86,10 @@ async function show(quiet = false) {
   if (turn !== turns) return;
   const cases = showDerived(raw.overview.derived ?? {}, selection);
   const read = (envelope) => (answered(envelope) ? envelope.data : undefined);
+  const each = (envelopes) => Object.fromEntries(Object.entries(envelopes).filter(([, envelope]) => answered(envelope))
+    .map(([id, envelope]) => [id, envelope.data]));
   const view = { envelope: raw.overview, overview: read(raw.overview) ?? { projects: [] }, inbox: read(raw.inbox),
-                 projects: Object.fromEntries(Object.entries(raw.projects).filter(([, envelope]) => answered(envelope))
-                   .map(([id, envelope]) => [id, envelope.data])) };
+                 projects: each(raw.projects), workflows: each(raw.workflows) };
   shown = view;
   drawShell(view, selection);
   drawBottom(view, selection);

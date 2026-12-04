@@ -20,13 +20,13 @@ from typing import Any
 
 from factory import code_graph
 from factory.center import resources
-from factory.cli import views
+from factory.cli import views, workflow
 from factory.cli.output import scrubbed
 
 STATIC = Path(__file__).resolve().parent / "static"
-MODULES = ("data.js", "state.js", "shared.js", "inspector.js", "palette.js", "screens/graph.js", "screens/mission.js",
-           "screens/projects.js", "screens/project.js", "screens/chain.js", "screens/decisions.js", "screens/lists.js",
-           "app.js")                           # every module of the frontend, each after the ones it imports
+MODULES = ("data.js", "state.js", "shared.js", "viz/svg.js", "viz/workflow.js", "viz/graph.js", "inspector.js", "palette.js",
+           "screens/mission.js", "screens/projects.js", "screens/project.js", "screens/chain.js", "screens/decisions.js",
+           "screens/lists.js", "screens/workflows.js", "app.js")                           # every module of the frontend, each after the ones it imports
 MARKER = "factory-export.json"                 # what makes a folder one that an export may write again
 _IMPORT_NAMES = re.compile(r'^import \{([^}]*)\} from "([^"]+)";$', re.M)
 _IMPORT_ALL = re.compile(r'^import \* as (\w+) from "([^"]+)";$', re.M)
@@ -67,7 +67,8 @@ def answers(project: Path | str, records) -> dict[str, dict[str, Any]]:
     made = {"/v0/overview": envelope("overview", resources.overview(overview)),
             "/v0/inbox": envelope("inbox", resources.inbox(overview)),
             f"/v0/projects/{name}": envelope("project", resources.project(overview)),
-            f"/v0/projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project)))}
+            f"/v0/projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
+            f"/v0/projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records)))}
     for requirement in overview["requirements"]:
         chain = views.chain(project, records, requirement["id"])
         made[f"/v0/projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))

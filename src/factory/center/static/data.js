@@ -29,13 +29,16 @@ export function get(path) {
   return kept.get(path);
 }
 
-// What every screen starts from: the overview, the inbox, and each project of the overview. `query` is the mock's ?case=.
+// What every screen starts from: the overview, the inbox, and each project of the overview with its workflow.
+// `query` is the mock's ?case=.
 export async function picture(query) {
   const tail = query ? `?${query}` : "";
   const [overview, inbox] = await Promise.all([get(`/v0/overview${tail}`), get(`/v0/inbox${tail}`)]);
   const ids = answered(overview) ? overview.data.projects.map((entry) => entry.project.id) : [];
-  const projects = await Promise.all(ids.map((id) => get(`/v0/projects/${id}${tail}`)));
-  return { overview, inbox, projects: Object.fromEntries(ids.map((id, index) => [id, projects[index]])) };
+  const [projects, workflows] = await Promise.all(["", "/workflow"].map((part) =>
+    Promise.all(ids.map((id) => get(`/v0/projects/${id}${part}${tail}`)))));
+  const byId = (answers) => Object.fromEntries(ids.map((id, index) => [id, answers[index]]));
+  return { overview, inbox, projects: byId(projects), workflows: byId(workflows) };
 }
 
 // Live updates: an event carries no state, it only says "fetch again". The browser reconnects by itself;

@@ -5,7 +5,8 @@
     "project": "warning",
     "inbox": "normal",
     "chain": "normal",
-    "graph": "normal"
+    "graph": "normal",
+    "workflow": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

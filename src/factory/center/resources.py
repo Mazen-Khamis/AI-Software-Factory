@@ -77,8 +77,13 @@ def graph(overview_data: dict[str, Any], graph_data: dict[str, Any]) -> dict[str
     return {"project": project_of(overview_data), **{key: value for key, value in graph_data.items() if key != "project"}}
 
 
+def workflow(overview_data: dict[str, Any], workflow_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `workflow` from `factory workflow --json`, with the project of the overview. No state is made here."""
+    return {**workflow_data, "project": project_of(overview_data)}
+
+
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox}
-SECOND_PROJECTIONS = {"chain": chain, "graph": graph}      # they take the answer of a second command
+SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow}     # they take the answer of a second command
 
 
 def now() -> str:

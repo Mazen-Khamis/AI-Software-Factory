@@ -72,6 +72,7 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 | `inbox` | `GET /v0/inbox`, `GET /v0/projects/{project}/inbox` | Implemented per project; Approved across projects (FR-141) | `inbox` |
 | `chain` | `GET /v0/projects/{project}/chains/{requirement}` | Implemented; the member `graph` Proposed | `chain REQ-…` |
 | `graph` | `GET /v0/projects/{project}/graph` | Proposed | a file of an external tool, through an adapter |
+| `workflow` | `GET /v0/projects/{project}/workflow` | Implemented (FR-150, proposed with RC-007) | `workflow` |
 | `verification` | `GET /v0/projects/{project}/runs/{run}/verification` | Implemented | `status`, `chain`, the evidence record |
 | `activity` | `GET /v0/activity` | Implemented | run records and work orders |
 | `cost` | `GET /v0/cost` | Implemented per access and model; groupings Proposed | `use`, run records |
@@ -91,6 +92,7 @@ What each resource holds:
 - **`inbox`**: the items of the command line, unchanged, each with the project, the time it started to wait, and whose decision it is.
 - **`chain`**: the tree of the command line, unchanged, and the same content as nodes and links. A node of a record says who signed it and whether the core verified the signature in this derivation: `verified`, `invalid`, `not checked`, or `not a record`.
 - **`graph`**: nodes and links of the code, with the tool, its version, its options and the commit it was made from. `model_calls` is always `false`: the adapter accepts only a graph made without a model.
+- **`workflow`**: every task of a project, grouped by requirement, with the seven stages of the work on it. Each stage has the state the core derived (`completed`, `active`, `waiting`, `blocked`, `failed`, `not yet supported`), a reason, the records it was derived from and, where the human can act, the command and the key it needs. Beside the stages: the blockers of the task with the stage each one stopped, and every run with agent, models, times, duration, use if reported, and its trace of records. The server adds the project and nothing else; the frontend draws the states and makes none (command-line.md, section 4.3).
 - **`verification`**: for one run the two required checks, each evidence with its result, test state, attestation and the run of the platform, the approval if there is one, and the phase.
 - **`activity`**: for each run its phase, outcome, start and end, the reason of its end, its limits, the agent, the requested and reported model and the run of the platform. Progress inside a phase does not exist and is not planned.
 - **`cost`**: the rows of `use`; the same grouped per task and per merged change; always with the label `estimate, not billed`. Budget (FR-144) and human time (FR-145) have their place and are null.
