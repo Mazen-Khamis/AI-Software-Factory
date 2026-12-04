@@ -18,6 +18,7 @@ This folder contains the verifiable individual requirements for the factory. The
 | [changes.md](changes.md) | RC | Change records for approved requirements |
 | [verification.md](verification.md) | VR | Verification records for the methods demonstration, inspection and measurement |
 | [coverage.md](coverage.md) | – | Identifiers of the vision and the requirements that refer to them |
+| [change-requests/](change-requests/) | RC | Drafts of change requests, kept as they were written. A draft is not in force; what holds is the row in [changes.md](changes.md) |
 
 ## Rules
 

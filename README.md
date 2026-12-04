@@ -193,7 +193,7 @@ The specification is [command-line.md](docs/03-architecture/spec/command-line.md
 | Stage | State | Content |
 | --- | --- | --- |
 | A | released as v0.1.0 | Walking skeleton: one requirement through the whole chain, by command line, with one agent and a test adapter. |
-| A.1 | in work; its change requests RC-003, RC-006 and RC-007 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/07-optimization/RC-003-stage-a1-draft.md) is the plan it started from | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
+| A.1 | in work; its change requests RC-003, RC-006 and RC-007 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/02-requirements/change-requests/RC-003-stage-a1-draft.md) is the plan it started from | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
 | B | not started | Roles and approvals: analyst, architect, planner, test designer and reviewer; several tasks; change impact. |
 | C | not started | Command center, hosted, with sign-in for invited users. |
 | D | not started | Comparison of "agent alone" against "agent with factory" on prepared changes. |

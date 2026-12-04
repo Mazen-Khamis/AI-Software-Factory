@@ -1,6 +1,6 @@
 # RC-003 (draft 5): Stage A.1, the Factory Operated from a Command Center
 
-Status: **proposed, not approved.** Draft 5, 3 Dec 2026, written by a coding agent from a task of the human. It replaces sections 3 to 5 and decisions D-3 and D-6 of [Draft 3](RC-003-stage-a1-draft.md); everything else of Draft 3 stands (the row for `changes.md`, the acceptance criteria, D-1, D-2, D-4, D-5, D-7) until a full draft merges the two. No Draft 4 is in the repository. It uses the [research](research/executive-summary.md) and the [contract](../03-architecture/spec/command-center/contract.md), both not reviewed.
+Status: **proposed, not approved.** Draft 5, 3 Dec 2026, written by a coding agent from a task of the human. It replaces sections 3 to 5 and decisions D-3 and D-6 of [Draft 3](RC-003-stage-a1-draft.md); everything else of Draft 3 stands (the row for `changes.md`, the acceptance criteria, D-1, D-2, D-4, D-5, D-7) until a full draft merges the two. No Draft 4 is in the repository. It uses the [research](../../07-optimization/research/executive-summary.md) and the [contract](../../03-architecture/spec/command-center/contract.md), both not reviewed.
 
 ## 1. Scope of stage A.1, until 15 Jan 2027
 
