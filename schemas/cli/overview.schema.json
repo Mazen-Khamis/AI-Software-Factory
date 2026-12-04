@@ -576,6 +576,91 @@
               ],
               "additionalProperties": false
             },
+            "records": {
+              "type": "object",
+              "properties": {
+                "approval": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rejection": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "decision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "evidence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "workorder": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "run": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "blocker": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "approval",
+                "rejection",
+                "decision",
+                "evidence",
+                "workorder",
+                "run",
+                "blocker"
+              ],
+              "additionalProperties": false
+            },
+            "run_seconds": {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "shortest": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "longest": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "runs",
+                "total",
+                "shortest",
+                "longest"
+              ],
+              "additionalProperties": false
+            },
             "use": {
               "type": "object",
               "properties": {
@@ -679,6 +764,8 @@
           "required": [
             "decisions_waiting",
             "evidence",
+            "records",
+            "run_seconds",
             "use"
           ],
           "additionalProperties": false

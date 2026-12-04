@@ -4,7 +4,7 @@
 import { link } from "/state.js";
 import { svg, zoomable } from "/viz/svg.js";
 
-export const LABELS = { requirement: "Requirement", task_and_tests: "Task and tests", approval_of_states: "Approval of states",
+export const LABELS = { requirement: "Requirement", task_and_tests: "Task and tests", approval_of_states: "State approval",
                         agent_run: "Agent run", verification: "Verification", change_approval: "Change approval", merge: "Merge" };
 // A state is always a shape and a word; the colour only repeats them.
 export const GLYPHS = { completed: "●", active: "▲", waiting: "○", blocked: "■", failed: "✕", "not yet supported": "◌" };

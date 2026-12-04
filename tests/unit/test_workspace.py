@@ -15,8 +15,7 @@ import pytest
 from factory import use
 from factory.center import resources
 from factory.center.adapters import LiveAdapter, MockAdapter
-from factory.cli import commands
-from factory.cli import activity, views, workflow
+from factory.cli import activity, commands, views, workflow
 from helpers.cli_project import CliProject
 from helpers.task_project import OTHER_TASK, TASK
 
@@ -24,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "src" / "factory" / "center" / "static"
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 SOURCES = {path.relative_to(STATIC).as_posix(): path.read_text(encoding="utf-8") for path in STATIC.rglob("*.*")}
-PREFIX = {"approval": "APR", "blocker": "BLK", "decision": "DEC", "rejection": "REJ", "run": "RUN"}
+PREFIX = {"approval": "APR", "blocker": "BLK", "decision": "DEC", "rejection": "REJ", "run": "RUN", "evidence": "EV", "workorder": "WO"}
 
 
 @dataclass
@@ -36,6 +35,12 @@ class Record:
 
 def record(kind: str, minute: int, **data) -> Record:
     return Record(kind, f"{PREFIX[kind]}-20261204T10{minute:02d}00Z-{minute:06x}", {"created": f"2026-12-04T10:{minute:02d}:00Z", **data})
+
+
+def run_record(minute: int, usage="not reported", **data) -> Record:
+    provenance = {"credential": "CRED-1", "model_requested": "m1", "model_reported": "m1", "usage": usage,
+                  "adapter": {"name": "scripted", "version": "0"}, **data.pop("provenance", {})}
+    return record("run", minute, provenance=provenance, **{"started": "not started", "ended": "2026-12-04T10:30:00Z", "outcome": "completed", **data})
 
 
 @pytest.fixture
@@ -92,16 +97,41 @@ def test_a_record_outside_a_run_is_an_event_of_its_task_and_a_decision_has_the_s
 
 @pytest.mark.req("FR-149")
 def test_the_sum_of_the_use_counts_a_run_once_and_a_run_without_estimate_as_unknown_never_as_zero():
-    def run(minute: int, usage) -> Record:
-        return record("run", minute, provenance={"credential": "CRED-1", "model_requested": "m1", "model_reported": "m1", "usage": usage})
-
     tokens = {"input": 1, "output": 2, "cache_creation": 3, "cache_read": 4}
-    records = [run(1, "not reported"), run(2, {"models": {"m1": tokens, "m2": tokens}, "estimated_cost_usd": 0.5}),
-               run(3, {"tokens": tokens, "cost_usd": 0.25}), run(4, {"tokens": tokens})]
+    records = [run_record(1), run_record(2, {"models": {"m1": tokens, "m2": tokens}, "estimated_cost_usd": 0.5}),
+               run_record(3, {"tokens": tokens, "cost_usd": 0.25}), run_record(4, {"tokens": tokens})]
     sums = use.totals(records)
     assert (sums["runs"], sums["runs_without_estimate"], sums["estimated_cost_usd"]) == (4, 2, 0.75)
     assert sum(row["runs"] for row in sums["rows"]) > 4                 # the rows count a run under each of its models
     assert sums["rows"] == use.as_data(use.use_by_access(records)) and use.estimate_of("not reported") is None
+
+
+@pytest.mark.req("FR-149")
+def test_the_sums_count_the_records_by_kind_and_the_time_of_the_runs_that_have_a_start_and_an_end():
+    records = [run_record(1, started="2026-12-04T10:20:00Z"), run_record(2, started="2026-12-04T10:29:30Z"), run_record(3),
+               record("approval", 4, covers=[{"kind": "task", "ref": "TASK-0001"}])]
+    sums = activity.summary(records, [])
+    assert sums["records"] == {"approval": 1, "rejection": 0, "decision": 0, "evidence": 0, "workorder": 0, "run": 3, "blocker": 0}
+    assert sums["run_seconds"] == {"runs": 2, "total": 630, "shortest": 30, "longest": 600}          # the run that never started counts for none
+    assert activity.summary([], [])["run_seconds"] == {"runs": 0, "total": 0, "shortest": None, "longest": None}
+
+
+@pytest.mark.req("FR-150")
+def test_the_agents_are_those_the_run_and_evidence_records_name_and_no_others(made):
+    named = {"agent": {"name": "claude-code", "version": "2.1"}}
+    records = [run_record(1, provenance=named, started="2026-12-04T10:20:00Z"), run_record(2, provenance=named, outcome="failed"),
+               run_record(3), record("workorder", 4, adapter="another-agent"),
+               record("evidence", 5, result="passed", verification={"definition": "verify.yml@" + "a" * 40}),
+               record("evidence", 6, result="failed", verification={"definition": "verify.yml@" + "b" * 40})]
+    found = activity.agents(records)
+    assert [(agent["id"], agent["role"], len(agent["runs"]), len(agent["evidence"]), agent["outcomes"], agent["duration_seconds"])
+            for agent in found] == [("claude-code 2.1", "coding agent", 2, 0, {"completed": 1, "failed": 1}, 600),
+                                    ("scripted 0", "coding agent", 1, 0, {"completed": 1}, None),      # before work package 11: the adapter
+                                    ("verify.yml", "verification", 0, 2, {"passed": 1, "failed": 1}, None)]
+    assert activity.agents(records[3:4]) == []                                  # a work order asks for an agent; it names none that ran
+    run = made.to_evidence()
+    coding, verification = made.factory("workflow", "--json").json["data"]["agents"]
+    assert coding["runs"] == [run] and verification["evidence"] == [made.records("evidence")[0].id] and verification["role"] == "verification"
 
 
 # ------------------------------------------------------------ the core: the workflow of a task
@@ -283,6 +313,30 @@ def test_the_inspector_follows_the_selection_and_the_tab_ask_is_not_built():
     assert re.search(r'role: "tab", disabled: "" \}, "Ask: comes with the assistant"', inspector)
     assert "thing.stage === selection.stage" in state                        # a selected stage marks its records wherever they are listed
     assert 'tab("graph", "Code graph")' in SOURCES["screens/project.js"] and "role: \"button\"" in SOURCES["viz/graph.js"]
+
+
+@pytest.mark.req("FR-169")
+def test_the_bottom_panel_draws_a_chart_only_from_two_real_times_and_otherwise_says_why():
+    bottom, chart = SOURCES["bottom.js"], SOURCES["viz/timeline.js"]
+    assert "distinctTimes(events) < 2" in bottom and "No chart: a timeline needs records at two different times" in bottom
+    assert "new Set(events.map((event) => event.at)).size" in chart
+    for name, text in scripts().items():
+        assert "Math.random" not in text and "setInterval" not in text, name                 # nothing is made up and nothing ticks
+    assert re.findall(r'(\w+): "([A-Z][a-z ]+)"', re.search(r"const TABS = \{(.*?)\};", bottom)[1]) == [
+        ("timeline", "Timeline"), ("verification", "Verification history"), ("counts", "Durations and counts"), ("cost", "Cost and use")]
+    assert "sums.records" in bottom and "sums.run_seconds" in bottom and "estimated, not billed" in SOURCES["shared.js"]
+
+
+@pytest.mark.req("FR-169")
+def test_the_agents_screen_lists_the_agents_of_the_workflow_and_the_fixtures_name_only_runs_that_exist():
+    lists = SOURCES["screens/lists.js"]
+    assert "picture.workflows[project]?.agents" in lists and "No agent yet" in lists and "function agent(" in SOURCES["inspector.js"]
+    for case in ("normal", "warning"):
+        data = MockAdapter().get("workflow", project="trusscalc", case=case)["data"]
+        tasks = [task for requirement in data["requirements"] for task in requirement["tasks"]]
+        runs = {run["run"] for task in tasks for run in task["runs"]}
+        evidence = {event["record"] for task in tasks for run in task["runs"] for event in run["trace"] if event["kind"] == "evidence"}
+        assert data["agents"] and all(set(agent["runs"]) <= runs and set(agent["evidence"]) <= evidence for agent in data["agents"]), case
 
 
 # ------------------------------------------------------------ the frontend, read as text

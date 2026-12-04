@@ -34,9 +34,7 @@ function latestCompleted(entry, selection) {
 
 function happeningNow(entries, selection) {
   const busy = entries.filter((entry) => entry.runs.open > 0);
-  if (!busy.length) {
-    return [el("p", {}, "The factory is idle: no run is open."), ...entries.map((entry) => latestCompleted(entry, selection))];
-  }
+  if (!busy.length) return [el("p", {}, "The factory is idle: no run is open. The latest completed work is below, with its evidence.")];
   return busy.map((entry) => el("p", {}, `${entry.project.id}: ${entry.runs.open} of ${entry.runs.total} runs open. `,
     el("a", { href: link({ screen: "workflows", project: entry.project.id, query: selection.query }) }, "Open its workflows")));
 }
@@ -80,7 +78,7 @@ export function render(picture, selection) {
   return [
     panel("Needs you", needsYou(data.exceptions?.filter(inProject(selection)), selection), next(picture.envelope.next)),
     panel("Happening now", happeningNow(entries, selection)),
-    panel("Completed, verification and cost", metrics(entries, selection)),
+    panel("Completed, verification and cost", ...entries.map((entry) => latestCompleted(entry, selection)), metrics(entries, selection)),
     panel("Since your last visit", sinceLastVisit(data.activity?.events.filter(inProject(selection)), selection)),
   ];
 }

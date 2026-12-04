@@ -51,6 +51,86 @@
             "type": "string"
           }
         },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "coding agent",
+                  "verification"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                }
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                }
+              },
+              "outcomes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "duration_seconds": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "role",
+              "name",
+              "version",
+              "models",
+              "runs",
+              "evidence",
+              "outcomes",
+              "duration_seconds"
+            ],
+            "additionalProperties": false
+          }
+        },
         "requirements": {
           "type": "array",
           "items": {
@@ -538,6 +618,7 @@
         "commit",
         "stages",
         "unreadable",
+        "agents",
         "requirements"
       ],
       "additionalProperties": false

@@ -1,9 +1,7 @@
 // The screens that are one list of what the records say: evidence, activity, costs, and the agents.
 
-import { el, eventTable, panel, shown, table } from "/shared.js";
+import { duration, el, eventTable, panel, pick, shown, status, table, useTable } from "/shared.js";
 import { inProject } from "/state.js";
-
-const usd = (value) => value.toFixed(4);
 
 function events(picture, selection) {
   return picture.overview.activity?.events.filter(inProject(selection));
@@ -22,31 +20,31 @@ export function activity(picture, selection) {
     eventTable(selection, found, "No record yet. Every approval, run, verification, blocker and decision appears here."))];
 }
 
-function useRows(entry) {
-  const use = entry.summary?.use;
-  if (!use) return el("p", { class: "not-available" }, "not available: the use of this project is not delivered");
-  if (!use.rows.length) return el("p", { class: "dim" }, "No run record yet, so no use to show.");
-  const tokens = (row, kind) => shown(`${row.lower_bound.includes(kind) ? "≥ " : ""}${row.tokens[kind]}`);
-  return [
-    table(["Access", "Model", "Runs", "Use unknown", "Input", "Output", "Cache written", "Cache read", "Estimated cost (USD)", "Without estimate"],
-      use.rows.map((row) => [shown(row.access), shown(row.model), shown(row.runs), shown(row.unknown_runs), tokens(row, "input"),
-                             tokens(row, "output"), tokens(row, "cache_creation"), tokens(row, "cache_read"),
-                             shown(row.estimated_cost_usd, usd), shown(row.cost_unknown_runs)])),
-    el("p", {}, `Sum over ${use.runs} runs: `, shown(use.estimated_cost_usd, usd), ` USD; ${use.runs_without_estimate} runs gave no estimate.`),
-  ];
-}
-
 export function costs(picture, selection) {
   const entries = picture.overview.projects.filter(inProject(selection));
   if (!entries.length) return [panel("Costs", el("p", { class: "dim" }, "No project to show, so no use and no cost."))];
   return [
-    ...entries.map((entry) => panel(`Use and cost of ${entry.project.id}`, useRows(entry))),
+    ...entries.map((entry) => panel(`Use and cost of ${entry.project.id}`, useTable(entry.summary?.use))),
     panel("What these numbers are", el("p", { class: "dim" },
       "Estimated, not billed: the use the factory observed in its own run records, with the estimate of the agent's tool. "
       + "It is no price of a provider and no payment. A run that reported nothing is unknown, never zero; ≥ marks a lower bound.")),
   ];
 }
 
-export function agents() {
-  return [panel("Agents", el("p", { class: "not-available" }, "not available: the agents of the runs are not delivered yet"))];
+// Only the agents the records name: the coding agent of each run record, the verification of each evidence record.
+export function agents(picture, selection) {
+  const ids = picture.overview.projects.filter(inProject(selection)).map((entry) => entry.project.id);
+  if (!ids.length) return [panel("Agents", el("p", { class: "dim" }, "No project to show, so no agent."))];
+  return ids.map((project) => {
+    const found = picture.workflows[project]?.agents;
+    if (!found) return panel(`Agents of ${project}`, el("p", { class: "not-available" }, "not available: the workflow of this project did not answer"));
+    if (!found.length) {
+      return panel(`Agents of ${project}`, el("p", { class: "dim" }, "No agent yet. An agent appears here with the first run record or evidence record that names it."));
+    }
+    const counts = (agent) => Object.entries(agent.outcomes).map(([word, count]) => [status(word, `${count} ${word}`), " "]);
+    return panel(`Agents of ${project}`, table(["Agent", "Role", "Version", "Models as recorded", "Runs", "Evidence records", "Outcomes", "Time worked"],
+      found.map((agent) => [pick(selection, { project, agent: agent.id }, agent.id), agent.role, shown(agent.version),
+                            shown(agent.models.join(", ") || null), shown(agent.runs.length), shown(agent.evidence.length), counts(agent),
+                            shown(agent.duration_seconds, duration)]), (index) => found[index].id === selection.agent));
+  });
 }

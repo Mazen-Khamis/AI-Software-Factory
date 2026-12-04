@@ -1,4 +1,4 @@
-"""`factory export --public FOLDER`: a static, read-only snapshot of the four screens (FR-166, proposed with RC-006).
+"""`factory export --public FOLDER`: a static, read-only snapshot of the command center (FR-166; changed with RC-007).
 
 The folder holds the frontend and the answers it shows, and nothing else. It
 opens from the folder without a server, so the frontend is written out as one
@@ -24,9 +24,10 @@ from factory.cli import views, workflow
 from factory.cli.output import scrubbed
 
 STATIC = Path(__file__).resolve().parent / "static"
-MODULES = ("data.js", "state.js", "shared.js", "viz/svg.js", "viz/workflow.js", "viz/graph.js", "inspector.js", "palette.js",
-           "screens/mission.js", "screens/projects.js", "screens/project.js", "screens/chain.js", "screens/decisions.js",
-           "screens/lists.js", "screens/workflows.js", "app.js")                           # every module of the frontend, each after the ones it imports
+# every module of the frontend, each after the ones it imports
+MODULES = ("data.js", "state.js", "shared.js", "viz/svg.js", "viz/workflow.js", "viz/graph.js", "viz/timeline.js", "inspector.js",
+           "palette.js", "bottom.js", "screens/mission.js", "screens/projects.js", "screens/project.js", "screens/chain.js",
+           "screens/decisions.js", "screens/lists.js", "screens/workflows.js", "app.js")
 MARKER = "factory-export.json"                 # what makes a folder one that an export may write again
 _IMPORT_NAMES = re.compile(r'^import \{([^}]*)\} from "([^"]+)";$', re.M)
 _IMPORT_ALL = re.compile(r'^import \* as (\w+) from "([^"]+)";$', re.M)

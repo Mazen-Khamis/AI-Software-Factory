@@ -37,7 +37,7 @@ export function link(selection, change = {}) {
   if (to.screen === "project") path += to.tab ? `${to.tab}/` : "";
   else if (to.screen !== "mission") path += `${to.screen}/`;
   for (const [word, key] of Object.entries(KEYS)) {
-    if (key !== "requirement" && to[key]) path += `${word}/${to[key]}/`;
+    if (key !== "requirement" && to[key]) path += `${word}/${encodeURIComponent(to[key])}/`;
   }
   return `#/${path.replace(/\/$/, "")}${to.query ? `?${to.query}` : ""}`;
 }
@@ -78,9 +78,15 @@ function keep(store, key, value) {
   }
 }
 
+// A choice of how the page looks. It holds for this page also when the browser keeps nothing.
+const chosen = {};
+
 export function preference(name, value) {
-  if (value !== undefined) keep("localStorage", `factory.center.${name}`, value);
-  return stored("localStorage", `factory.center.${name}`);
+  if (value !== undefined) {
+    chosen[name] = value;
+    keep("localStorage", `factory.center.${name}`, value);
+  }
+  return chosen[name] ?? stored("localStorage", `factory.center.${name}`);
 }
 
 // The time this browser opened the center before this visit. A reload within the same tab keeps it, so that

@@ -21,6 +21,42 @@
       "merge"
     ],
     "unreadable": [],
+    "agents": [
+      {
+        "id": "claude-code 2.1.330",
+        "role": "coding agent",
+        "name": "claude-code",
+        "version": "2.1.330",
+        "models": [
+          "claude-sonnet-5-5"
+        ],
+        "runs": [
+          "RUN-20261201T091502Z-3f9a0c",
+          "RUN-20261202T140733Z-a81c27"
+        ],
+        "evidence": [],
+        "outcomes": {
+          "completed": 2
+        },
+        "duration_seconds": 2835
+      },
+      {
+        "id": ".github/workflows/verify-trusted.yml",
+        "role": "verification",
+        "name": ".github/workflows/verify-trusted.yml",
+        "version": null,
+        "models": [],
+        "runs": [],
+        "evidence": [
+          "EV-20261201T094120Z-6e2f18",
+          "EV-20261202T143958Z-b3a7c4"
+        ],
+        "outcomes": {
+          "passed": 2
+        },
+        "duration_seconds": null
+      }
+    ],
     "requirements": [
       {
         "id": "REQ-0001",

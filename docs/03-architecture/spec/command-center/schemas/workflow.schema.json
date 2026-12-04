@@ -91,6 +91,106 @@
       "x-status": "Implemented",
       "x-source": "`factory workflow --json`, field `unreadable` (FR-150, proposed with RC-007)"
     },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].id` (FR-150, proposed with RC-007)"
+          },
+          "role": {
+            "enum": [
+              "coding agent",
+              "verification"
+            ],
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].role` (FR-150, proposed with RC-007)"
+          },
+          "name": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].name` (FR-150, proposed with RC-007)"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].version` (FR-150, proposed with RC-007)"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].models` (FR-150, proposed with RC-007)"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].runs` (FR-150, proposed with RC-007)"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].evidence` (FR-150, proposed with RC-007)"
+          },
+          "outcomes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].outcomes` (FR-150, proposed with RC-007)"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`factory workflow --json`, field `agents[].duration_seconds` (FR-150, proposed with RC-007)"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "name",
+          "version",
+          "models",
+          "runs",
+          "evidence",
+          "outcomes",
+          "duration_seconds"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "`factory workflow --json`, field `agents` (FR-150, proposed with RC-007)"
+    },
     "requirements": {
       "type": "array",
       "items": {
@@ -684,6 +784,7 @@
     "commit",
     "stages",
     "unreadable",
+    "agents",
     "requirements"
   ],
   "additionalProperties": false

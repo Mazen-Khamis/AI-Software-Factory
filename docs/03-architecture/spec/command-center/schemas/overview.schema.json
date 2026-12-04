@@ -264,6 +264,117 @@
                 "x-status": "Implemented",
                 "x-source": "`factory overview --json`, field `summary.evidence` (FR-149, proposed with RC-007)"
               },
+              "records": {
+                "type": "object",
+                "properties": {
+                  "approval": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  },
+                  "rejection": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  },
+                  "decision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  },
+                  "evidence": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  },
+                  "workorder": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  },
+                  "run": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  },
+                  "blocker": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+                  }
+                },
+                "required": [
+                  "approval",
+                  "rejection",
+                  "decision",
+                  "evidence",
+                  "workorder",
+                  "run",
+                  "blocker"
+                ],
+                "additionalProperties": false,
+                "x-status": "Implemented",
+                "x-source": "`factory overview --json`, field `summary.records` (FR-149, proposed with RC-007)"
+              },
+              "run_seconds": {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.run_seconds.runs` (FR-149, proposed with RC-007)"
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.run_seconds.total` (FR-149, proposed with RC-007)"
+                  },
+                  "shortest": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.run_seconds.shortest` (FR-149, proposed with RC-007)"
+                  },
+                  "longest": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "`factory overview --json`, field `summary.run_seconds.longest` (FR-149, proposed with RC-007)"
+                  }
+                },
+                "required": [
+                  "runs",
+                  "total",
+                  "shortest",
+                  "longest"
+                ],
+                "additionalProperties": false,
+                "x-status": "Implemented",
+                "x-source": "`factory overview --json`, field `summary.run_seconds` (FR-149, proposed with RC-007)"
+              },
               "use": {
                 "type": "object",
                 "properties": {
@@ -401,6 +512,8 @@
             "required": [
               "decisions_waiting",
               "evidence",
+              "records",
+              "run_seconds",
               "use"
             ],
             "additionalProperties": false,

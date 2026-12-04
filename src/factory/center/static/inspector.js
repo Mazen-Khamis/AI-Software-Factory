@@ -1,7 +1,7 @@
 // The inspector: what the address selects, with identifiers in full. It shows fields of the answers and nothing of its own.
 
 import { snapshot } from "/data.js";
-import { command, el, facts, pick, short, shown, status, when } from "/shared.js";
+import { command, duration, el, facts, pick, short, shown, status, when } from "/shared.js";
 import { isSelected, link } from "/state.js";
 import { LABELS } from "/viz/workflow.js";
 
@@ -16,10 +16,6 @@ function block(title, ...children) {
 
 function list(parts, none) {
   return parts.length ? parts.map((part) => el("div", {}, part)) : el("span", { class: "dim" }, none);
-}
-
-export function duration(seconds) {
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
 // The task of a workflow that the selection names, with its project and its requirement.
@@ -107,13 +103,34 @@ function task(found, selection) {
     " ", status(one.state)))));
 }
 
+// An agent the records name, with the runs or the evidence records that name it.
+function agent(found, project, data, selection) {
+  const taskOf = (run) => data.requirements.flatMap((requirement) => requirement.tasks).find((entry) => entry.runs.some((one) => one.run === run));
+  return block("Agent", facts([
+    ["Identifier", shown(found.id)], ["Role", found.role], ["Version", shown(found.version)],
+    ["Models as recorded", shown(found.models.join(", ") || null)],
+    ["Outcomes", list(Object.entries(found.outcomes).map(([word, count]) => status(word, `${count} ${word}`)), "none")],
+    ["Time worked", shown(found.duration_seconds, duration)],
+    ["Runs", list(found.runs.map((run) => pick(selection, { screen: "workflows", project, task: taskOf(run)?.id, run, agent: undefined }, run)),
+      "none")],
+    ["Evidence records", list(found.evidence.map((id) => pick(selection, { screen: "evidence", project, record: id, agent: undefined }, id)), "none")],
+  ]));
+}
+
+function agentBlocks(picture, selection) {
+  return Object.entries(picture.workflows).filter(([project]) => !selection.project || project === selection.project)
+    .flatMap(([project, data]) => data.agents.filter((found) => found.id === selection.agent).map((found) => agent(found, project, data, selection)));
+}
+
 export function render(picture, selection) {
   const tabs = el("div", { class: "tabs", role: "tablist" },
     el("button", { type: "button", role: "tab", "aria-selected": "true" }, "Details"),
     el("button", { type: "button", role: "tab", disabled: "" }, "Ask: comes with the assistant"));
+  const clear = el("p", {}, el("a", { href: link(selection, NOTHING) }, "Clear the selection"));
+  if (selection.agent) return [tabs, ...agentBlocks(picture, selection), clear];
   if (!selection.task && !selection.run && !selection.record) {
-    return [tabs, el("p", { class: "dim" }, "Nothing is selected. Select a task, a stage, a run, a record or a decision; its details, its "
-                                             + "trace of records and what waits on it appear here.")];
+    return [tabs, el("p", { class: "dim" }, "Nothing is selected. Select a task, a stage, a run, a record, a decision or an agent; its "
+                                             + "details, its trace of records and what waits on it appear here.")];
   }
   const inScope = (thing) => !selection.project || !thing.project || thing.project === selection.project;
   const chosen = (picture.overview?.activity?.events ?? []).filter(inScope).find((event) => event.record === selection.record);
@@ -131,5 +148,5 @@ export function render(picture, selection) {
   else if (named.run) blocks.push(block("Run", facts([["Identifier", shown(named.run)]]),
     el("p", { class: "not-available" }, "not available: the workflow of the project does not hold this run")));
   if (found && !runEntry && !stageEntry) blocks.push(task(found, selection));
-  return [tabs, ...blocks, el("p", {}, el("a", { href: link(selection, NOTHING) }, "Clear the selection"))];
+  return [tabs, ...blocks, clear];
 }

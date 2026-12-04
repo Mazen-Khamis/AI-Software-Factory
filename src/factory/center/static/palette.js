@@ -25,6 +25,11 @@ export function entries(picture, selection) {
                   href: link({ screen: "workflows", project: id, task: run.task, run: run.run }) });
     }
   }
+  for (const [project, data] of Object.entries(picture.workflows)) {
+    for (const agent of data.agents) {
+      list.push({ kind: "agent", label: agent.id, detail: `${project}, ${agent.role}`, href: link({ screen: "agents", project, agent: agent.id }) });
+    }
+  }
   for (const event of picture.overview.activity?.events ?? []) {
     list.push({ kind: "record", label: event.record, detail: `${event.project}: ${event.text}`,
                 href: link({ screen: "activity", project: event.project, task: event.task, run: event.run, record: event.record }) });

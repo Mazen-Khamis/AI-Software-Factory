@@ -3,7 +3,8 @@
 
 import { answered, get, listen, picture, snapshot } from "/data.js";
 import { inProject, link, parse, preference, screenLink, SCREENS, TITLES } from "/state.js";
-import { el, eventTable, light, next, panel } from "/shared.js";
+import { el, light, next, panel } from "/shared.js";
+import * as bottom from "/bottom.js";
 import * as inspector from "/inspector.js";
 import * as palette from "/palette.js";
 import * as mission from "/screens/mission.js";
@@ -18,7 +19,6 @@ const MODULES = { mission, projects, project, chain, decisions, workflows, evide
                   activity: { render: lists.activity }, agents: { render: lists.agents }, costs: { render: lists.costs } };
 const MOCK_CASES = ["normal", "warning", "empty", "partial", "error"];
 const GLYPHS = { mission: "MC", projects: "PR", workflows: "WF", decisions: "DE", evidence: "EV", activity: "AC", agents: "AG", costs: "CO" };
-const LATEST = 5;                                 // how many records the bottom panel shows
 
 const byId = (id) => document.getElementById(id);
 const screen = byId("screen");
@@ -71,9 +71,7 @@ function drawShell(view, selection) {
 }
 
 function drawBottom(view, selection) {
-  const events = view.overview.activity?.events.filter(inProject(selection)).slice(-LATEST);
-  byId("bottom-content").replaceChildren(
-    eventTable(selection, events, "No record yet. The latest records of the records branch appear here."));
+  byId("bottom-content").replaceChildren(...bottom.render(view, selection, () => drawBottom(view, selection)));
 }
 
 // `quiet`: the screen was shown before and is only brought up to date, without the loading line and without moving the focus.

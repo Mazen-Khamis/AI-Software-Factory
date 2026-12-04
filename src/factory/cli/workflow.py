@@ -13,7 +13,6 @@ task is listed with what its records say, and with its trace of records.
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -24,7 +23,6 @@ from factory.status import ArtifactError, ProjectRefused, read_requirement
 # `not yet supported` is for a stage the core cannot derive; today it derives all seven.
 STATES = ("completed", "active", "waiting", "blocked", "failed", "not yet supported")
 KEY_OF = {"approve_states": "human", "approve_change": "human", "blocker": "human", "merge": "recording", "open_run": "recording"}
-_TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
 def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[str, Any]], blockers: list[dict[str, Any]],
@@ -114,13 +112,6 @@ def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[s
     return made
 
 
-def _seconds(started: str, ended: str) -> int | None:
-    try:
-        return int((datetime.strptime(ended, _TIME) - datetime.strptime(started, _TIME)).total_seconds())
-    except ValueError:                                         # `not started`
-        return None
-
-
 def run_detail(view: views.RunView) -> dict[str, Any]:
     """What the work order and the run record say about a run: who ran, with which model, how long, and what it used."""
     order = view.order.data
@@ -132,7 +123,7 @@ def run_detail(view: views.RunView) -> dict[str, Any]:
     return {"run": view.run, "work_order": view.order.id, "adapter": order["adapter"], "limits": order["limits"],
             "model_requested": order["model_requested"], "model_reported": provenance.get("model_reported"),
             "agent": provenance.get("agent"), "started": started, "ended": record["ended"] if record else None,
-            "duration_seconds": _seconds(started, record["ended"]) if started else None,
+            "duration_seconds": activity.seconds_between(started, record["ended"]) if started else None,
             "reason": record["reason"] if record else None, "tokens": tokens if isinstance(tokens, dict) else None,
             "estimated_cost_usd": use_module.estimate_of(usage)}
 
@@ -148,7 +139,7 @@ def _blockers(records, task_id: str) -> list[dict[str, Any]]:
 
 
 def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda text: f"factory {text}") -> dict[str, Any]:
-    """Every task of the project, grouped by requirement, with its stages, its blockers and its runs."""
+    """Every task of the project, grouped by requirement, with its stages, its blockers and its runs; and the agents the records name."""
     head = views.default_head(repo)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
     waiting = views.inbox(repo, records, command, known)
@@ -173,4 +164,5 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
                      "trace": [event for event in events if event["run"] == run["run"]]} for run in task["runs"]]
             tasks.append({"id": task["id"], "status": task["status"], "stages": stages, "blockers": blockers, "runs": runs})
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement, "tasks": tasks})
-    return {"commit": head, "stages": list(activity.STAGES), "requirements": requirements, "unreadable": unreadable}
+    return {"commit": head, "stages": list(activity.STAGES), "requirements": requirements, "unreadable": unreadable,
+            "agents": activity.agents(records)}

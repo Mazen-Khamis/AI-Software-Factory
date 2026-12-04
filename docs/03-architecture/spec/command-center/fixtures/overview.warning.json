@@ -40,6 +40,21 @@
             "failed": 0,
             "not executable": 0
           },
+          "records": {
+            "approval": 3,
+            "rejection": 0,
+            "decision": 0,
+            "evidence": 2,
+            "workorder": 2,
+            "run": 2,
+            "blocker": 0
+          },
+          "run_seconds": {
+            "runs": 2,
+            "total": 2835,
+            "shortest": 1417,
+            "longest": 1418
+          },
           "use": {
             "rows": [
               {

@@ -8,6 +8,7 @@ its run in one place only.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from factory import use as use_module
@@ -17,6 +18,16 @@ from factory.verification import VERIFICATION_BLOCKERS
 STAGES = ("requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge")
 EVENTS_AT_MOST = 300                           # what one answer carries; `total` says how many there are
 RESULTS = ("passed", "failed", "not executable")
+RECORD_KINDS = ("approval", "rejection", "decision", "evidence", "workorder", "run", "blocker")
+_TIME = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def seconds_between(started: str, ended: str) -> int | None:
+    """The whole seconds from one time of a record to another; None if one of them is no time (`not started`)."""
+    try:
+        return int((datetime.strptime(ended, _TIME) - datetime.strptime(started, _TIME)).total_seconds())
+    except ValueError:
+        return None
 
 
 def stage_of_blocker(code: str) -> str:
@@ -69,9 +80,46 @@ def events(records, run_views) -> list[dict[str, Any]]:
 def summary(records, waiting: list[dict[str, Any]]) -> dict[str, Any]:
     """The sums a person asks for first: what waits for a decision, how the verifications ended, what was used."""
     results = [record.data["result"] for record in records if record.kind == "evidence"]
+    kinds = [record.kind for record in records]
+    lasted = [seconds for record in records if record.kind == "run"
+              and (seconds := seconds_between(record.data["started"], record.data["ended"])) is not None]
     return {"decisions_waiting": sum(item["kind"] != "open_run" for item in waiting),
             "evidence": {result: results.count(result) for result in RESULTS},
+            "records": {kind: kinds.count(kind) for kind in RECORD_KINDS},
+            "run_seconds": {"runs": len(lasted), "total": sum(lasted), "shortest": min(lasted, default=None),
+                            "longest": max(lasted, default=None)},
             "use": use_module.totals(records)}
+
+
+def agents(records) -> list[dict[str, Any]]:
+    """The agents the records name and no others: the coding agent of each run record, the verification of each evidence record.
+
+    A run that has no run record yet has no recorded agent and is counted for none.
+    """
+    made: dict[tuple, dict[str, Any]] = {}
+
+    def entry(role: str, name: str, version: str | None) -> dict[str, Any]:
+        return made.setdefault((role, name, version), {
+            "id": f"{name} {version}" if version else name, "role": role, "name": name, "version": version, "models": [],
+            "runs": [], "evidence": [], "outcomes": {}, "duration_seconds": None})
+
+    for record in records:
+        if record.kind == "run":
+            provenance = record.data["provenance"]
+            named = provenance.get("agent") or provenance["adapter"]          # the form before work package 11 names the adapter only
+            agent = entry("coding agent", named["name"], named["version"])
+            agent["runs"].append(record.id)
+            agent["models"] = sorted({*agent["models"], provenance["model_reported"]})
+            agent["outcomes"][record.data["outcome"]] = agent["outcomes"].get(record.data["outcome"], 0) + 1
+            seconds = seconds_between(record.data["started"], record.data["ended"])
+            if seconds is not None:
+                agent["duration_seconds"] = (agent["duration_seconds"] or 0) + seconds
+        elif record.kind == "evidence":
+            # the definition is `file@commit`; the file names the verification, the commit is in each evidence record
+            agent = entry("verification", record.data["verification"]["definition"].split("@")[0], None)
+            agent["evidence"].append(record.id)
+            agent["outcomes"][record.data["result"]] = agent["outcomes"].get(record.data["result"], 0) + 1
+    return list(made.values())
 
 
 def latest_completed(records, runs: list[dict[str, Any]]) -> dict[str, Any] | None:

@@ -102,13 +102,19 @@ DATA = {
         "run_counts": obj({"total": number, "open": number, "merged": number}), "waiting": many(inbox_item),
         "needs_github": many(text),
         # proposed with RC-007 (FR-149): the sums, the latest merged change, and the records as events
-        "summary": obj({"decisions_waiting": number, "evidence": obj({result: number for result in RESULTS}), "use": obj({
+        "summary": obj({"decisions_waiting": number, "evidence": obj({result: number for result in RESULTS}),
+                        "records": obj({kind: number for kind in RECORD_KINDS}),
+                        "run_seconds": obj({"runs": number, "total": number, "shortest": maybe(number), "longest": maybe(number)}),
+                        "use": obj({
             "rows": many(use_row), "runs": number, "runs_without_estimate": number, "estimated_cost_usd": cost})}),
         "latest_completed": maybe(obj({"task": task, "run": s(RUN), "merge_commit": s(COMMIT), "evidence": many(rid("EV")),
                                        "approvals": many(rid("APR")), "estimated_cost_usd": maybe(cost)})),
         "activity": obj({"events": many(event), "total": number})}),
     # proposed with RC-007 (FR-150): the stages of the work on each task, derived from records
-    "workflow": obj({"commit": s(COMMIT), "stages": many({"enum": STAGES}), "unreadable": many(text), "requirements": many(obj({
+    "workflow": obj({"commit": s(COMMIT), "stages": many({"enum": STAGES}), "unreadable": many(text), "agents": many(obj({
+        "id": text, "role": {"enum": ["coding agent", "verification"]}, "name": text, "version": maybe(text), "models": many(text),
+        "runs": many(s(RUN)), "evidence": many(rid("EV")), "outcomes": {"type": "object", "additionalProperties": number},
+        "duration_seconds": maybe(number)})), "requirements": many(obj({
         "id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
             "id": task, "status": TASK_STATUS,
             "stages": many(obj({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),

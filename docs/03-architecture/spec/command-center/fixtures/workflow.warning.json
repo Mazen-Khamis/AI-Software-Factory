@@ -23,6 +23,47 @@
     "unreadable": [
       "REQ-0004 cannot be read: requirements/REQ-0004.yaml is not a mapping"
     ],
+    "agents": [
+      {
+        "id": "claude-code 2.1.330",
+        "role": "coding agent",
+        "name": "claude-code",
+        "version": "2.1.330",
+        "models": [
+          "claude-sonnet-5-5"
+        ],
+        "runs": [
+          "RUN-20261201T091502Z-3f9a0c",
+          "RUN-20261202T140733Z-a81c27",
+          "RUN-20261203T110000Z-5e5e5e",
+          "RUN-20261203T080410Z-0b55de"
+        ],
+        "evidence": [],
+        "outcomes": {
+          "completed": 3,
+          "failed": 1
+        },
+        "duration_seconds": 5485
+      },
+      {
+        "id": ".github/workflows/verify-trusted.yml",
+        "role": "verification",
+        "name": ".github/workflows/verify-trusted.yml",
+        "version": null,
+        "models": [],
+        "runs": [],
+        "evidence": [
+          "EV-20261201T094120Z-6e2f18",
+          "EV-20261202T143958Z-b3a7c4",
+          "EV-20261203T113000Z-5c5c5c"
+        ],
+        "outcomes": {
+          "passed": 2,
+          "failed": 1
+        },
+        "duration_seconds": null
+      }
+    ],
     "requirements": [
       {
         "id": "REQ-0001",

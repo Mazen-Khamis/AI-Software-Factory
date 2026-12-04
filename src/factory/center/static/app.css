@@ -129,6 +129,19 @@ svg a { text-decoration: none; cursor: pointer; }
 .workflow .chosen-row { fill: color-mix(in srgb, var(--fn) 8%, transparent); }
 .workflow a:focus-visible rect { stroke: var(--fn); stroke-width: 3; }
 
+/* the timeline of the records */
+.timeline-chart { display: block; width: 100%; height: auto; max-width: 960px; }
+.timeline-chart .lane { fill: var(--dim); }
+.timeline-chart .lane.end { text-anchor: end; }
+.timeline-chart .rail { stroke: var(--rule); stroke-width: 1; }
+.timeline-chart .run-bar { fill: var(--dim); opacity: 0.5; }
+.timeline-chart .mark circle, .timeline-chart .mark rect { fill: var(--dim); stroke: var(--ed); stroke-width: 1; }
+.timeline-chart .mark.ok circle { fill: var(--ok); }
+.timeline-chart .mark.attention circle { fill: var(--str); }
+.timeline-chart .mark.blocked rect { fill: var(--warn); }
+.timeline-chart .mark.selected circle, .timeline-chart .mark.selected rect { stroke: var(--fn); stroke-width: 3; }
+.timeline-chart a:focus-visible circle, .timeline-chart a:focus-visible rect { stroke: var(--kw); stroke-width: 3; }
+
 /* the graph of the code, by module */
 .code-graph { display: block; width: 100%; height: auto; max-height: 70vh; touch-action: none; }
 .code-graph .link { stroke: var(--dim); stroke-width: 0.5; opacity: 0.5; }

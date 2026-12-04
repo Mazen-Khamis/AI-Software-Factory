@@ -96,6 +96,25 @@ export function facts(pairs) {
   return el("dl", { class: "facts" }, pairs.map(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
 }
 
+export function duration(seconds) {
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
+// The use of a project as `factory use` gives it: one row per access and model, then the sum. An estimate, never a bill.
+export function useTable(use) {
+  if (!use) return [el("p", { class: "not-available" }, "not available: the use of this project is not delivered")];
+  if (!use.rows.length) return [el("p", { class: "dim" }, "No run record yet, so no use to show.")];
+  const usd = (value) => value.toFixed(4);
+  const tokens = (row, kind) => shown(`${row.lower_bound.includes(kind) ? "≥ " : ""}${row.tokens[kind]}`);
+  return [
+    table(["Access", "Model", "Runs", "Use unknown", "Input", "Output", "Cache written", "Cache read", "Estimated cost (USD)", "Without estimate"],
+      use.rows.map((row) => [shown(row.access), shown(row.model), shown(row.runs), shown(row.unknown_runs), tokens(row, "input"),
+                             tokens(row, "output"), tokens(row, "cache_creation"), tokens(row, "cache_read"),
+                             shown(row.estimated_cost_usd, usd), shown(row.cost_unknown_runs)])),
+    el("p", {}, `Sum over ${use.runs} runs: `, shown(use.estimated_cost_usd, usd), ` USD, estimated, not billed; ${use.runs_without_estimate} runs gave no estimate.`),
+  ];
+}
+
 // A link that selects something: an identifier, shortened, with its full value as the title.
 export function pick(selection, change, label) {
   if (label === null || label === undefined) return shown(label);
