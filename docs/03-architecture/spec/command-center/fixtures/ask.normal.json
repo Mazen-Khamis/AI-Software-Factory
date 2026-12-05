@@ -1,0 +1,24 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "ask",
+  "outcome": "done",
+  "data": {
+    "answer": "One change waits for you: TASK-0001 of REQ-0001 is verified and waits for your approval.",
+    "navigate": "#/workflows/tasks/TASK-0001",
+    "cut": false,
+    "project": "trusscalc",
+    "usage": {
+      "model": "claude-haiku-5-5",
+      "input_tokens": 1200,
+      "output_tokens": 80,
+      "rounds": 1,
+      "logged": true
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-05T09:30:00Z"
+  }
+}

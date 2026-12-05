@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/ask.schema.json",
+  "title": "one answer of the assistant to a typed question",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0. Proposed with RC-009.",
+  "type": "object",
+  "properties": {
+    "answer": {
+      "type": "string",
+      "x-status": "Proposed",
+      "x-source": "RC-009 (proposed), FR-170; the text of the model; plain text, shown as data"
+    },
+    "navigate": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Proposed",
+      "x-source": "RC-009 (proposed), FR-170; the view the model named and the server accepted, an address of the frontend; null if none"
+    },
+    "cut": {
+      "type": "boolean",
+      "x-status": "Proposed",
+      "x-source": "RC-009 (proposed), FR-170; true when the answer ended at the limit of tokens"
+    },
+    "project": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Proposed",
+      "x-source": "RC-009 (proposed), FR-170; the project the answer is about, for the links of the frontend; null if not known"
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "x-status": "Proposed",
+          "x-source": "RC-009 (proposed), FR-170; the model the server asked, `FACTORY_ASSISTANT_MODEL` or the default"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Proposed",
+          "x-source": "RC-009 (proposed), FR-170; `usage` of the provider's answers, summed over the rounds of the question"
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Proposed",
+          "x-source": "RC-009 (proposed), FR-170; `usage` of the provider's answers, summed over the rounds of the question"
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Proposed",
+          "x-source": "RC-009 (proposed), FR-170; rounds of tools the question took, at most five"
+        },
+        "logged": {
+          "type": "boolean",
+          "x-status": "Proposed",
+          "x-source": "RC-009 (proposed), FR-170; whether the use was added to the log of the local state folder"
+        }
+      },
+      "required": [
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "rounds",
+        "logged"
+      ],
+      "additionalProperties": false,
+      "x-status": "Proposed",
+      "x-source": "RC-009 (proposed), FR-170; the use of this question; an estimate, not a bill"
+    }
+  },
+  "required": [
+    "answer",
+    "navigate",
+    "cut",
+    "project",
+    "usage"
+  ],
+  "additionalProperties": false
+}

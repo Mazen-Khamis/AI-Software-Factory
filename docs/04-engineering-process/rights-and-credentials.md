@@ -1,6 +1,6 @@
 # Rights and Credentials
 
-Status: Draft 2, 28 Nov 2026, written by the coding agent with work packages 10 and 11 and not yet reviewed by the human. Draft 2 adds the agent job to sections 1, 2 and 5 and the register of accesses, section 6, with empty rows. The document that SR-007 asks to inspect: who acts for the factory, with which credential, and what that credential permits. It restates [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 1, the [model provider specification](../03-architecture/spec/model-provider.md), sections 2 and 3, [ADR-0005](../03-architecture/adr/ADR-0005-approvals-and-merge.md) and [ADR-0007](../03-architecture/adr/ADR-0007-coding-agents-and-access.md) in one place and adds nothing to them. Where this document and a decision record differ, the decision record holds and this document is wrong.
+Status: Draft 2, 28 Nov 2026, written by the coding agent with work packages 10 and 11 and not yet reviewed by the human. Draft 2 adds the agent job to sections 1, 2 and 5 and the register of accesses, section 6, with empty rows. On 5 Dec 2026 the key of the assistant was added to sections 1 and 5 and got section 1.1; it is proposed with RC-009 and the draft [ADR-0012](../03-architecture/adr/ADR-0012-assistant-access.md), and neither is in force. The document that SR-007 asks to inspect: who acts for the factory, with which credential, and what that credential permits. It restates [github-and-ci.md](../03-architecture/spec/github-and-ci.md), section 1, the [model provider specification](../03-architecture/spec/model-provider.md), sections 2 and 3, [ADR-0005](../03-architecture/adr/ADR-0005-approvals-and-merge.md) and [ADR-0007](../03-architecture/adr/ADR-0007-coding-agents-and-access.md) in one place and adds nothing to them. Where this document and a decision record differ, the decision record holds and this document is wrong.
 
 The test `tests/security/test_rights.py` reads the tables of section 2 and compares them with the workflows the factory ships. It fails if a workflow gains a permission, a secret or a checkout that is not written here.
 
@@ -13,10 +13,23 @@ The test `tests/security/test_rights.py` reads the tables of section 2 and compa
 | Login of `gh` | the human's login to GitHub | the credential store of `gh` on the machine where the core runs | the core, and every process of that user | read and write the repository, open and merge pull requests, read the settings; the protection rule of the default branch holds for it as for everyone |
 | `GITHUB_TOKEN` of a job | token of one run of a workflow | made by GitHub for the job, gone when it ends | the steps of that job | what the table of section 2 says for the job, and nothing else |
 | `CLAUDE_CODE_OAUTH_TOKEN` | credential of the coding agent at its provider: a token of the human's subscription, made with `claude setup-token` for one project repository and for nothing else | secret of the project repository, and nowhere else | the step `Run the agent` of `factory-agent.yml`, and the code the agent runs in that step (ADR-0007) | call the model, anywhere, until it is revoked; it permits nothing in the repository |
+| `FACTORY_ASSISTANT_API_KEY` (proposed with RC-009 and the draft ADR-0012; not in force) | API key of the assistant of the command center at its model provider, made by the human in the console of the provider, in a workspace that holds this key only and has a spending limit | an environment variable of the human's user on the machine where `factory serve` runs; from there the memory of the server process and its requests to the provider; never a file of a repository, the configuration of the factory, a secret of the platform, a job, the browser, a log or a record | the human, who makes it and sets the variable; the local server of `factory serve`, which reads it when it starts; and every program of that user, because a variable of a user is readable by all of them | call the model at the provider, at the cost of the human, up to the spending limit and until it is revoked; it permits nothing in a repository, on GitHub or in the records. The factory uses it only to answer a question in the tab `Ask` |
 
 The identifier of an access, `CRED-<project>-<n>`, is not a credential and not secret. It is kept in the repository variable `FACTORY_CREDENTIAL_ID`, read by the core when it writes a work order, and listed in the register of section 6.
 
 No credential is written into a file of a repository, a commit, a record or a log (AGENTS.md, rule 4). The scripts of the human take a key as a path on the command line and never read its content; `ssh-keygen`, started by Git, reads it.
+
+### 1.1 The key of the assistant (proposed)
+
+Proposed with RC-009 and the draft ADR-0012; it holds only once the human has approved and accepted them.
+
+- **Who holds it.** The human, and nobody else. No coding agent, no job and no codespace gets it; it is not the access of a coding agent and is never a secret of a repository. The variable `ANTHROPIC_API_KEY` is never used for it: the coding agent on the same machine reads that variable and would then bill the API.
+- **Where it lives.** At the provider, and in the variable `FACTORY_ASSISTANT_API_KEY` of the terminal or the user that starts `factory serve`. The server reads it once when it starts and keeps it in memory. It is sent to the provider with each question and to nobody else: not to the browser, not into a log, a file, a record or a report, and a message of the provider is scrubbed of it before it is shown.
+- **What it can do.** Call the model and spend the human's money up to the limit the human set at the provider. That limit is the only hard stop; the factory cannot set or read it, and limits only what it can: the size of a question, ten questions per minute, five rounds of tools. The key opens nothing of the factory: with it nobody can approve, sign, write a record, merge or reach GitHub.
+- **How to revoke it.** (1) In the console of the provider, delete the key; this holds at once and needs nothing of the factory. (2) Remove the variable (in PowerShell `Remove-Item Env:FACTORY_ASSISTANT_API_KEY`, and from the variables of the user if it was set there) and start `factory serve` again: the tab `Ask` then says "Not configured" and everything else works as before. (3) If the key may have leaked, read the usage of its workspace in the console. A new key is made as the first one was. Revoking it touches no coding agent and no run.
+- **The register.** The key is an access to a model provider, so it belongs in the register of section 6; the human adds the row.
+
+These steps were written from the draft ADR-0012 and the provider's documentation and have not been tried: the assistant was never run with a real key.
 
 ## 2. What each job may do
 
@@ -80,6 +93,7 @@ Inspected for SR-007, each time a workflow or this document changes:
 5. The human's machine: the human key has a passphrase, and no key agent holds it. Not automated; the human confirms it.
 6. The secret of the agent job is named in one step of one workflow, and that step comes after the check of the access identifier. Automated in the same test.
 7. The register of section 6 holds a row for every access that was ever made, and no secret. That it holds no secret is automated in the same test; that it is complete is confirmed by the human.
+8. Proposed with RC-009: the key of the assistant is in no answer of the server, in no line it prints and in no file of the state folder, and only its own variable configures it. Automated in `tests/unit/test_assistant.py` (SR-046). That its workspace at the provider has a spending limit and holds no other key is not automated; the human confirms it.
 
 ## 6. Register of accesses
 

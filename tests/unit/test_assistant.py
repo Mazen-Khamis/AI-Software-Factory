@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from jsonschema import Draft202012Validator
+
 from factory.center import assistant
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import ASK, ASK_HEADER, ASKS_PER_MINUTE, HOST, MAX_BODY, make_server
@@ -404,3 +406,23 @@ def test_the_use_of_a_model_without_a_known_price_gets_no_estimate_and_is_never_
     rows = {row["model"]: row for row in assistant.use_of(log)["rows"]}
     assert rows[assistant.DEFAULT_MODEL]["estimated_cost_usd"] == 0.6 and rows["some-model"]["estimated_cost_usd"] is None
     assert rows["some-model"]["questions"] == 2 and assistant.use_of(log)["questions"] == 3
+
+
+@pytest.mark.req("IR-027")
+def test_the_answers_of_the_two_routes_have_the_form_the_contract_names(provider, tmp_path):
+    schemas = Path(__file__).resolve().parents[2] / "docs" / "03-architecture" / "spec" / "command-center" / "schemas"
+
+    def wrong(name: str, value: dict) -> list[str]:
+        schema = json.loads((schemas / f"{name}.schema.json").read_text(encoding="utf-8"))
+        return [error.message for error in Draft202012Validator(schema).iter_errors(value)]
+
+    log = tmp_path / "use.jsonl"
+    answer = asked(provider(uses("navigate", {"route": "#/costs"}), says("The costs are open.")), log=log)
+    plain = asked(provider(says("Nothing waits.")))
+    unset = assistant.answer(assistant.Access(None), MockAdapter(), [])
+    status = [assistant.status(assistant.Access(KEY, log=log), "mock"), assistant.status(assistant.Access(None), "mock")]
+    for envelope in (answer, plain, unset, *status):
+        assert wrong("envelope", envelope) == []
+    assert wrong("ask", answer["data"]) == [] and wrong("ask", plain["data"]) == [] and answer["data"]["navigate"] == "#/costs"
+    assert unset["outcome"] == "environment" and unset["data"] == {}
+    assert [wrong("assistant", envelope["data"]) for envelope in status] == [[], []] and status[0]["data"]["use"]["questions"] == 1

@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "ask",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "action": "set the variable FACTORY_ASSISTANT_API_KEY to an API key that has a spending limit, then start factory serve again"
+  },
+  "error": {
+    "code": "assistant_not_configured",
+    "text": "the assistant is not configured: the variable FACTORY_ASSISTANT_API_KEY is not set"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-05T09:30:00Z"
+  }
+}

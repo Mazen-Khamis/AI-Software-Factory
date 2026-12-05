@@ -1,0 +1,28 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "assistant",
+  "outcome": "done",
+  "data": {
+    "configured": true,
+    "model": "claude-haiku-5-5",
+    "setup": null,
+    "use": {
+      "questions": 3,
+      "rows": [
+        {
+          "model": "claude-haiku-5-5",
+          "questions": 3,
+          "input_tokens": 3600,
+          "output_tokens": 240,
+          "estimated_cost_usd": 0.00048
+        }
+      ]
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-05T09:30:00Z"
+  }
+}
