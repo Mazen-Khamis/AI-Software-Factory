@@ -83,7 +83,7 @@ def test_export_opens_from_the_folder_without_a_server(made, tmp_path):
     assert 'type="module"' not in page and 'href="/' not in page and 'src="/' not in page
     assert page.index('src="data.js"') < page.index('src="bundle.js"')              # the answers are there before the script runs
     assert not re.search(r"^\s*(import|export)\b", script, flags=re.M)               # a plain script, no module
-    assert {"/" + path.relative_to(export.STATIC).as_posix() for path in export.STATIC.rglob("*.js")} \
+    assert {"/" + path.relative_to(export.STATIC).as_posix() for path in export.STATIC.rglob("*.js")} - {"/ask.js"} \
         == {f"/{name}" for name in export.MODULES} == set(re.findall(r'^modules\["([^"]+)"\] = ', script, flags=re.M))
     for name in export.MODULES:                                                      # every module comes after what it imports
         source = (export.STATIC / name).read_text(encoding="utf-8")
@@ -112,3 +112,16 @@ def test_export_writes_only_into_an_empty_folder_or_one_it_wrote_before(made, tm
     assert [path.name for path in folder.iterdir()] == ["letter.txt"]
     shutil.rmtree(folder)
     assert made.factory("export", "--public", folder).code == 0 and made.factory("export", "--public", folder).code == 0
+
+
+@pytest.mark.req("FR-170", "FR-166")
+def test_export_holds_no_tab_ask_and_no_address_of_the_assistant(made, tmp_path):
+    made.to_evidence()
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder, "--json").code == 0
+    assert "ask.js" in (export.STATIC / "index.html").read_text(encoding="utf-8") and "ask.js" not in export.MODULES
+    for path in folder.rglob("*"):
+        if path.is_file():
+            text = path.read_text(encoding="utf-8")
+            for word in ("/v0/ask", "/v0/assistant", "ask.js", '"Ask"', "X-Factory-Ask", "POST"):
+                assert word not in text, (path.name, word)

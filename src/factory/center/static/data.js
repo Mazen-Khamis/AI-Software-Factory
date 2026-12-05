@@ -29,6 +29,11 @@ export function get(path) {
   return kept.get(path);
 }
 
+// One answer is asked for again at its next use: the page itself knows that it is old.
+export function forget(path) {
+  for (const key of [...kept.keys()]) if (key.split("?")[0] === path) kept.delete(key);
+}
+
 // What every screen starts from: the overview, the inbox, and each project of the overview with its workflow.
 // `query` is the mock's ?case=.
 export async function picture(query) {
