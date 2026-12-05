@@ -100,6 +100,8 @@ def tool_version(executable: str, *arguments: str) -> str | None:
 # The key of the assistant of the command center (SR-046, proposed), and the variable with which the coding agent on
 # this machine bills the API when it is set (draft ADR-0012). `factory doctor` says whether each is set, nothing else.
 ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE = "FACTORY_ASSISTANT_API_KEY", "ANTHROPIC_API_KEY"
+# A check of `doctor` whose detail starts so is a warning: it does not fail the command (decided on 5 Dec 2026).
+WARNING = "warning: "
 
 
 def key_variable_checks() -> list[tuple[str, bool, str]]:
@@ -108,9 +110,9 @@ def key_variable_checks() -> list[tuple[str, bool, str]]:
     claude_code = bool(os.environ.get(API_BILLING_KEY_VARIABLE))
     return [(f"{ASSISTANT_KEY_VARIABLE} (value not read)", True,
              "set: the assistant of the command center is on" if assistant else "not set: the assistant is off"),
-            (f"{API_BILLING_KEY_VARIABLE} not set", not claude_code,
-             "set: the coding agent on this machine bills the API with it instead of the subscription; remove it, the factory never needs it"
-             if claude_code else "not set")]
+            (f"{API_BILLING_KEY_VARIABLE} not set", True,
+             f"{WARNING}set: the coding agent on this machine bills the API with it instead of the subscription; "
+             "remove it, the factory never needs it" if claude_code else "not set")]
 
 
 def _now() -> datetime:
@@ -632,7 +634,8 @@ def doctor(session: Session, args) -> Result:
         check(f"{role} key present (not read)", present, path if present else f"{path or 'no path configured'}: no such file")
     for name, ok, detail in key_variable_checks():
         check(name, ok, detail)
-    check("no key in an ssh-agent", *key_agent.check(key_agent.ask()))
+    no_key_held, detail = key_agent.check(key_agent.ask())
+    check("no key in an ssh-agent", True, detail if no_key_held else WARNING + detail)
     try:
         head = session.head
         check("project", True, f"{session.project.resolve()} at {head[:7]}")
@@ -647,7 +650,10 @@ def doctor(session: Session, args) -> Result:
         except Environment as exc:
             problems = [exc.text]
         check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))
-    session.out.table(("check", "", "detail"), [(c["name"], "ok" if c["ok"] else "MISSING", c["detail"]) for c in checks])
+    def status(found: dict[str, Any]) -> str:
+        return "MISSING" if not found["ok"] else "warning" if found["detail"].startswith(WARNING) else "ok"
+
+    session.out.table(("check", "", "detail"), [(c["name"], status(c), c["detail"]) for c in checks])
     failed = [c for c in checks if not c["ok"]]
     data = {"checks": checks, "failed": len(failed)}
     if failed:

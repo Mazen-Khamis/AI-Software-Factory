@@ -2,7 +2,8 @@
 
 ADR-0005: the human key is never held unlocked by a key agent. This module
 asks the agent only how many keys it holds, through `ssh-add -l`; it never
-loads, uses or lists a key. Only the number is told, never a fingerprint or
+loads, uses or lists a key. A key that is held is a warning of `doctor`, not
+a failure: the agent cannot tell whose key it is. Only the number is told, never a fingerprint or
 a comment, which may name a person or a machine. It is the one module of the
 factory that may call `ssh-add`; the inspection in tests/security names it.
 """

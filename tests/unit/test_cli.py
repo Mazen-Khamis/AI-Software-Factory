@@ -949,20 +949,20 @@ GH_FOUND = "gh version 2.102.0 (2026-01-01)"
 
 @pytest.mark.req("SR-046", "IR-020")
 def test_doctor_says_whether_the_key_variables_are_set_and_never_a_value(made, monkeypatch):
+    """A set ANTHROPIC_API_KEY is a warning, not a failure (decided on 5 Dec 2026): the exit code is that of a clean run."""
     monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: GH_FOUND)
-    monkeypatch.setenv("FACTORY_ASSISTANT_API_KEY", "sk-dummy-assistant-0001")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-dummy-claude-code-0002")
+    monkeypatch.setenv("FACTORY_ASSISTANT_API_KEY", "sk-dummy-assistant-xa")      # no digits: the line Next: names TASK-0001
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-dummy-claude-code-xb")
     answer, as_json = made.factory("doctor"), made.factory("doctor", "--json")
     lines = {line.split("  ")[0]: line for line in answer.out.splitlines()[2:-1]}
     assert re.search(r"^FACTORY_ASSISTANT_API_KEY \(value not read\)\s+ok\s+set: the assistant of the command center is on$",
                      lines["FACTORY_ASSISTANT_API_KEY (value not read)"])
-    assert re.search(r"^ANTHROPIC_API_KEY not set\s+MISSING\s+set: the coding agent on this machine bills the API",
+    assert re.search(r"^ANTHROPIC_API_KEY not set\s+warning\s+warning: set: the coding agent on this machine bills the API",
                      lines["ANTHROPIC_API_KEY not set"])
-    assert answer.code == 3 and answer.err == "environment: 1 of 12 checks failed: ANTHROPIC_API_KEY not set\n"
-    assert answer.next == ("repair: ANTHROPIC_API_KEY not set (set: the coding agent on this machine bills the API with it instead of "
-                           "the subscription; remove it, the factory never needs it)")
+    assert answer.code == 0 and answer.err == "" and "MISSING" not in answer.out
+    assert as_json.json["outcome"] == "done" and as_json.json["data"]["failed"] == 0
     for text in (answer.out, answer.err, as_json.out, as_json.err):                 # the values stay where they are
-        assert "dummy" not in text and "sk-" not in text and "0001" not in text and "0002" not in text
+        assert "dummy" not in text and "sk-" not in text and "-xa" not in text and "-xb" not in text
     monkeypatch.setenv("FACTORY_ASSISTANT_API_KEY", "")                               # empty is not set
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     answer = made.factory("doctor")
@@ -979,9 +979,9 @@ def test_doctor_counts_the_keys_an_ssh_agent_holds_and_shows_no_fingerprint(made
                "3072 SHA256:dummyfingerprint11111111111111111111111111111 second-dummy (RSA)\n")
     monkeypatch.setattr(key_agent, "ask", lambda: (0, listing))
     answer, as_json = made.factory("doctor"), made.factory("doctor", "--json")
-    assert re.search(r"^no key in an ssh-agent\s+MISSING\s+an ssh-agent holds 2 keys; every process of this user could use them$",
+    assert re.search(r"^no key in an ssh-agent\s+warning\s+warning: an ssh-agent holds 2 keys; every process of this user could use them$",
                      answer.out, flags=re.M)
-    assert answer.code == 3 and answer.err == "environment: 1 of 12 checks failed: no key in an ssh-agent\n"
+    assert answer.code == 0 and answer.err == "" and as_json.json["data"]["failed"] == 0    # a warning, not a failure
     for text in (answer.out, as_json.out):
         assert "dummy" not in text and "SHA256" not in text and "ED25519" not in text
     assert key_agent.check((0, "256 SHA256:x c (ED25519)\n"))[1].startswith("an ssh-agent holds 1 key;")
