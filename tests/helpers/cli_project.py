@@ -26,7 +26,7 @@ import jsonschema
 import factory.adapters
 import factory.verification
 from factory.adapters import FakeClock
-from factory.cli import app as cli_main, commands, guard, output
+from factory.cli import app as cli_main, commands, guard, key_agent, output
 from factory.merge import RECHECK_LABEL, shipped_files
 from helpers.fake_github import REPOSITORY, FakeGitHub
 from helpers.packages import add_remote, scanner
@@ -184,8 +184,9 @@ class CliProject:
         monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))           # no configuration file of this machine
         monkeypatch.setenv("FACTORY_HUMAN_KEY", str(self.project.human))
         monkeypatch.setenv("FACTORY_RECORDING_KEY", str(self.project.factory))
-        for name in ("FACTORY_PROJECT", "FACTORY_GH", "NO_COLOR"):
+        for name in ("FACTORY_PROJECT", "FACTORY_GH", "NO_COLOR", commands.ASSISTANT_KEY_VARIABLE, commands.API_BILLING_KEY_VARIABLE):
             monkeypatch.delenv(name, raising=False)
+        monkeypatch.setattr(key_agent, "ask", lambda: (2, ""))             # no ssh-agent of this machine is asked
         monkeypatch.chdir(self.project.repo)
 
     def _agent_on_the_platform(self):

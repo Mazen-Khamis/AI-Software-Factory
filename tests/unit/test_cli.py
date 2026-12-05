@@ -19,7 +19,7 @@ import yaml
 
 import factory.records_branch
 import factory.verification
-from factory.cli import app, commands, config, guard, output, views
+from factory.cli import app, commands, config, guard, key_agent, output, views
 from factory.cli.errors import Usage
 from helpers.cli_project import REPO, ROOT, SCHEMAS, CliProject, check_json
 from helpers.records_project import fixture
@@ -519,7 +519,8 @@ def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made
     doctor = made.factory("doctor", "--json").json["data"]
     assert [c["name"] for c in doctor["checks"]] == [
         "git", "gh", "gitleaks", "factory checkout clean on main", "human key present (not read)",
-        "recording key present (not read)", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)"]
+        "recording key present (not read)", "FACTORY_ASSISTANT_API_KEY (value not read)", "ANTHROPIC_API_KEY not set",
+        "no key in an ssh-agent", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)"]
     assert doctor["failed"] == 0
 
 
@@ -927,7 +928,7 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     made.github.protection = None
     answer = made.factory("doctor")
     lines = {line.split("  ")[0]: line for line in answer.out.splitlines()[2:-1]}
-    assert answer.code == 3 and len(lines) == 9, answer
+    assert answer.code == 3 and len(lines) == 12, answer
     assert re.search(r"^git\s+ok\s+git version 2\.47\.0$", lines["git"])
     assert "MISSING" in lines["gh"] and "attestations need 2.102.0 or later" in lines["gh"]
     assert "MISSING" in lines["gitleaks"] and "cannot be run" in lines["gitleaks"]
@@ -935,12 +936,58 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     assert re.search(r"recording key present \(not read\)\s+ok", answer.out)
     assert "MISSING" in lines["rules of the project (github-and-ci.md, 8.3)"] and "protection rule" in answer.out
     assert re.search(r"shipped files\s+ok", answer.out)
-    assert answer.err == ("environment: 4 of 9 checks failed: gh, gitleaks, human key present (not read), "
+    assert answer.err == ("environment: 4 of 12 checks failed: gh, gitleaks, human key present (not read), "
                           "rules of the project (github-and-ci.md, 8.3)\n")
     assert answer.next.startswith("repair: gh (")
     # the keys are not read: a key file that cannot be a key is present all the same
     (tmp_path / "no-such-key").write_bytes(b"\x00not a key")
     assert re.search(r"human key present \(not read\)\s+ok", made.factory("doctor").out)
+
+
+GH_FOUND = "gh version 2.102.0 (2026-01-01)"
+
+
+@pytest.mark.req("SR-046", "IR-020")
+def test_doctor_says_whether_the_key_variables_are_set_and_never_a_value(made, monkeypatch):
+    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: GH_FOUND)
+    monkeypatch.setenv("FACTORY_ASSISTANT_API_KEY", "sk-dummy-assistant-0001")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-dummy-claude-code-0002")
+    answer, as_json = made.factory("doctor"), made.factory("doctor", "--json")
+    lines = {line.split("  ")[0]: line for line in answer.out.splitlines()[2:-1]}
+    assert re.search(r"^FACTORY_ASSISTANT_API_KEY \(value not read\)\s+ok\s+set: the assistant of the command center is on$",
+                     lines["FACTORY_ASSISTANT_API_KEY (value not read)"])
+    assert re.search(r"^ANTHROPIC_API_KEY not set\s+MISSING\s+set: the coding agent on this machine bills the API",
+                     lines["ANTHROPIC_API_KEY not set"])
+    assert answer.code == 3 and answer.err == "environment: 1 of 12 checks failed: ANTHROPIC_API_KEY not set\n"
+    assert answer.next == ("repair: ANTHROPIC_API_KEY not set (set: the coding agent on this machine bills the API with it instead of "
+                           "the subscription; remove it, the factory never needs it)")
+    for text in (answer.out, answer.err, as_json.out, as_json.err):                 # the values stay where they are
+        assert "dummy" not in text and "sk-" not in text and "0001" not in text and "0002" not in text
+    monkeypatch.setenv("FACTORY_ASSISTANT_API_KEY", "")                               # empty is not set
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    answer = made.factory("doctor")
+    assert answer.code == 0 and re.search(r"FACTORY_ASSISTANT_API_KEY \(value not read\)\s+ok\s+not set: the assistant is off$",
+                                          answer.out, flags=re.M)
+    assert re.search(r"^ANTHROPIC_API_KEY not set\s+ok\s+not set$", answer.out, flags=re.M)
+
+
+@pytest.mark.support
+def test_doctor_counts_the_keys_an_ssh_agent_holds_and_shows_no_fingerprint(made, monkeypatch):
+    """ADR-0005: the human key is never held unlocked by a key agent."""
+    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: GH_FOUND)
+    listing = ("256 SHA256:dummyfingerprint00000000000000000000000000000 dummy-comment@example.invalid (ED25519)\n"
+               "3072 SHA256:dummyfingerprint11111111111111111111111111111 second-dummy (RSA)\n")
+    monkeypatch.setattr(key_agent, "ask", lambda: (0, listing))
+    answer, as_json = made.factory("doctor"), made.factory("doctor", "--json")
+    assert re.search(r"^no key in an ssh-agent\s+MISSING\s+an ssh-agent holds 2 keys; every process of this user could use them$",
+                     answer.out, flags=re.M)
+    assert answer.code == 3 and answer.err == "environment: 1 of 12 checks failed: no key in an ssh-agent\n"
+    for text in (answer.out, as_json.out):
+        assert "dummy" not in text and "SHA256" not in text and "ED25519" not in text
+    assert key_agent.check((0, "256 SHA256:x c (ED25519)\n"))[1].startswith("an ssh-agent holds 1 key;")
+    assert key_agent.check((1, "The agent has no identities.\n")) == (True, "an ssh-agent runs and holds no key")
+    assert key_agent.check((2, "")) == (True, "no ssh-agent can be reached")
+    assert key_agent.check(None) == (True, "ssh-add cannot be run; no agent was asked")
 
 
 @pytest.mark.req("CR-009")

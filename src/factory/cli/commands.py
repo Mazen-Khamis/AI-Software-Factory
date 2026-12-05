@@ -14,6 +14,7 @@ the core would not write.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -30,7 +31,7 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_setup, status as status_module, use as use_module
-from factory.cli import activity, guard, views, workflow as workflow_module
+from factory.cli import activity, guard, key_agent, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
@@ -94,6 +95,22 @@ def tool_version(executable: str, *arguments: str) -> str | None:
         return None
     lines = (done.stdout or done.stderr).strip().splitlines()
     return lines[0].strip() if done.returncode == 0 and lines else None
+
+
+# The key of the assistant of the command center (SR-046, proposed), and the variable with which the coding agent on
+# this machine bills the API when it is set (draft ADR-0012). `factory doctor` says whether each is set, nothing else.
+ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE = "FACTORY_ASSISTANT_API_KEY", "ANTHROPIC_API_KEY"
+
+
+def key_variable_checks() -> list[tuple[str, bool, str]]:
+    """Whether the two key variables are set, as (name of the check, ok, detail); no value reaches the detail."""
+    assistant = bool(os.environ.get(ASSISTANT_KEY_VARIABLE))
+    claude_code = bool(os.environ.get(API_BILLING_KEY_VARIABLE))
+    return [(f"{ASSISTANT_KEY_VARIABLE} (value not read)", True,
+             "set: the assistant of the command center is on" if assistant else "not set: the assistant is off"),
+            (f"{API_BILLING_KEY_VARIABLE} not set", not claude_code,
+             "set: the coding agent on this machine bills the API with it instead of the subscription; remove it, the factory never needs it"
+             if claude_code else "not set")]
 
 
 def _now() -> datetime:
@@ -613,6 +630,9 @@ def doctor(session: Session, args) -> Result:
     for role, path in (("human", config.human_key), ("recording", config.recording_key)):
         present = bool(path) and Path(path).is_file()
         check(f"{role} key present (not read)", present, path if present else f"{path or 'no path configured'}: no such file")
+    for name, ok, detail in key_variable_checks():
+        check(name, ok, detail)
+    check("no key in an ssh-agent", *key_agent.check(key_agent.ask()))
     try:
         head = session.head
         check("project", True, f"{session.project.resolve()} at {head[:7]}")
