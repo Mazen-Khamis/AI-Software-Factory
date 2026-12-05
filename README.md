@@ -17,7 +17,7 @@ The factory answers with signed evidence, not with a promise. Approvals are sign
 
 - **The whole chain for one project type** (an engineering tool in Python): requirement, approved tests, agent run, independent verification, approval, merge, each with its signed record. Details are in the [table below](#what-stage-a-can-and-cannot-do).
 - **A command line**, `factory`; its [commands](#commands) are listed below.
-- **A command center in the browser**, local and read-only: what waits for the human, the stages of every task, the records, the agents and the costs. It approves nothing and writes nothing; an action appears as the command to type.
+- **A command center in the browser**, local and read-only: what waits for the human, the stages of every task, the records, the agents and the costs. It approves nothing and writes nothing; an action appears as the command to type. An optional [assistant](#the-assistant-optional) answers questions about what it shows.
 - **A mock mode** that shows the command center with example data, without a project, a key, GitHub or a network. The quickstart uses it.
 
 ## Quickstart: the command center in five minutes
@@ -47,6 +47,17 @@ python -m venv ..\venv
 The last command prints `command center: http://127.0.0.1:8787/`. Open that address in a browser. You see Mission Control with the example project `trusscalc`; `Ctrl+K` opens a palette that jumps anywhere, and `?` lists the keys. `Ctrl+C` in the terminal ends the server. Another port: `factory serve --mock --port 9000`.
 
 Everything you see in mock mode comes from example files, the fixtures of the contract. To work on the code, install with `pip install -e ".[dev]"` instead; [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+
+## The assistant (optional)
+
+The inspector of the command center has a tab `Ask`: type a question ("what waits for me?", "why is TASK-0002 blocked?") and get an answer built from the factory's own data, with links, or have the view moved. It reads and explains only; it approves, signs and writes nothing. It is proposed with RC-009 and not approved yet.
+
+- **Switch on:** create an API key for this purpose alone at the model provider, give it a spending limit there, and set it as `FACTORY_ASSISTANT_API_KEY` before `factory serve` (`export FACTORY_ASSISTANT_API_KEY=...` on Linux and macOS; `$env:FACTORY_ASSISTANT_API_KEY = "..."` in PowerShell). Do not use `ANTHROPIC_API_KEY`: Claude Code reads it and would bill the API.
+- **What is sent to the provider:** your question, the last entries of the conversation, and the answers of the reading functions needed for it (overview, workflow, inbox, a chain, the use, a summary of the graph, the shown fields of a record). No file of the project and no key.
+- **Which projects:** only a project whose frame says `confidentiality: open`. For another project the assistant refuses and sends nothing, unless you name it in `.factory/config.toml` in your home folder: `assistant_projects = ["its-identifier"]`.
+- **Switch off:** remove the variable and start the server again. Without it the tab says "Not configured" and everything else works as before.
+
+Details, limits and where the use is shown: [the handbook of the command center](src/factory/center/README.md#the-assistant-the-tab-ask).
 
 ## Where to go next
 

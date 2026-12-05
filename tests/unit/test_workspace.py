@@ -306,11 +306,12 @@ def test_the_canvas_knows_exactly_the_stages_and_states_of_the_core_and_holds_no
 
 
 @pytest.mark.req("FR-168")
-def test_the_inspector_follows_the_selection_and_the_tab_ask_is_not_built():
+def test_the_inspector_follows_the_selection_and_has_the_tab_ask_only_where_its_module_is_loaded():
     inspector, state = SOURCES["inspector.js"], SOURCES["state.js"]
     for words in ("Stage: ", "Key it needs", "Next command", "Failures", "Model as recorded", "Duration", "Trace of records", "Rests on"):
         assert words in inspector, words
-    assert re.search(r'role: "tab", disabled: "" \}, "Ask: comes with the assistant"', inspector)
+    assert 'askTab ? button("ask", askTab.label) : []' in inspector and '"Ask"' not in inspector     # the tab comes with ask.js
+    assert 'if (tab === "ask" && askTab) return [head, askTab.render()];' in inspector
     assert "thing.stage === selection.stage" in state                        # a selected stage marks its records wherever they are listed
     assert 'tab("graph", "Code graph")' in SOURCES["screens/project.js"] and "role: \"button\"" in SOURCES["viz/graph.js"]
 
@@ -348,7 +349,7 @@ def scripts() -> dict[str, str]:
 @pytest.mark.req("FR-167")
 def test_data_access_state_and_drawing_are_separate_modules_of_the_frontend():
     for name, text in scripts().items():
-        assert ("fetch(" in text or "EventSource" in text) == (name == "data.js"), name          # one module talks to the server
+        assert ("fetch(" in text or "EventSource" in text) == (name in ("data.js", "ask.js")), name    # one module reads, one asks
         assert ("localStorage" in text or "sessionStorage" in text) == (name == "state.js"), name      # one module remembers
         if name.startswith("screens/") or name in ("shared.js", "inspector.js"):
             assert "location.hash =" not in text and '"/app.js"' not in text, name               # a screen draws, it does not steer
@@ -383,7 +384,9 @@ def test_the_last_visit_is_kept_in_the_browser_only_and_a_browser_without_storag
 @pytest.mark.req("FR-167")
 def test_no_control_of_the_frontend_approves_signs_or_writes_and_a_command_is_only_ever_copied():
     for name, text in scripts().items():
-        assert "method:" not in text and "POST" not in text and "sendBeacon" not in text and "WebSocket" not in text, name
+        if name != "ask.js":                                                   # its one request can only ask (IR-027, proposed)
+            assert "method:" not in text and "POST" not in text, name
+        assert "sendBeacon" not in text and "WebSocket" not in text, name
         for call in re.findall(r"clipboard\.\w+", text):
             assert call == "clipboard.writeText", (name, call)                 # text goes out to the clipboard, nothing comes in
-    assert "<form" not in SOURCES["index.html"] and "disabled" in SOURCES["inspector.js"]          # the tab "Ask" is not built yet
+    assert "<form" not in SOURCES["index.html"] and "<form" not in SOURCES["ask.js"] and '"form"' not in SOURCES["ask.js"]

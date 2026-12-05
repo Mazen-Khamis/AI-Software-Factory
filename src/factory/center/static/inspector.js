@@ -10,6 +10,31 @@ const WAITS = { approve_states: "states to approve", approve_change: "a change t
 const NOTHING = { task: undefined, stage: undefined, run: undefined, record: undefined, agent: undefined };
 const usd = (value) => value.toFixed(4);
 
+let askTab;                                               // set by the module of the assistant, which a public snapshot does not load
+let tab = "details";                                      // which tab is open; kept for this page, not in the address
+
+export function setAskTab(module) {
+  askTab = module;
+}
+
+// What the screen Costs asks for besides the picture: the use of the assistant, where there is one.
+export function assistantNeeds() {
+  return askTab ? [askTab.about] : [];
+}
+
+function tabs(redraw) {
+  const button = (name, label) => {
+    const made = el("button", { type: "button", role: "tab", "aria-selected": String(tab === name) }, label);
+    made.addEventListener("click", () => {
+      tab = name;
+      redraw();
+      document.querySelector("#inspector [role='tab'][aria-selected='true']")?.focus();      // the new button of the same tab
+    });
+    return made;
+  };
+  return el("div", { class: "tabs", role: "tablist" }, button("details", "Details"), askTab ? button("ask", askTab.label) : []);
+}
+
 function block(title, ...children) {
   return el("section", { class: "block" }, el("h3", {}, title), ...children);
 }
@@ -122,14 +147,14 @@ function agentBlocks(picture, selection) {
     .flatMap(([project, data]) => data.agents.filter((found) => found.id === selection.agent).map((found) => agent(found, project, data, selection)));
 }
 
-export function render(picture, selection) {
-  const tabs = el("div", { class: "tabs", role: "tablist" },
-    el("button", { type: "button", role: "tab", "aria-selected": "true" }, "Details"),
-    el("button", { type: "button", role: "tab", disabled: "" }, "Ask: comes with the assistant"));
+// `redraw` draws the inspector again, after a click on a tab.
+export function render(picture, selection, redraw) {
+  const head = tabs(redraw);
+  if (tab === "ask" && askTab) return [head, askTab.render()];
   const clear = el("p", {}, el("a", { href: link(selection, NOTHING) }, "Clear the selection"));
-  if (selection.agent) return [tabs, ...agentBlocks(picture, selection), clear];
+  if (selection.agent) return [head, ...agentBlocks(picture, selection), clear];
   if (!selection.task && !selection.run && !selection.record) {
-    return [tabs, el("p", { class: "dim" }, "Nothing is selected. Select a task, a stage, a run, a record, a decision or an agent; its "
+    return [head, el("p", { class: "dim" }, "Nothing is selected. Select a task, a stage, a run, a record, a decision or an agent; its "
                                              + "details, its trace of records and what waits on it appear here.")];
   }
   const inScope = (thing) => !selection.project || !thing.project || thing.project === selection.project;
@@ -148,5 +173,5 @@ export function render(picture, selection) {
   else if (named.run) blocks.push(block("Run", facts([["Identifier", shown(named.run)]]),
     el("p", { class: "not-available" }, "not available: the workflow of the project does not hold this run")));
   if (found && !runEntry && !stageEntry) blocks.push(task(found, selection));
-  return [tabs, ...blocks, clear];
+  return [head, ...blocks, clear];
 }

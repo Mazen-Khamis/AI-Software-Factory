@@ -20,7 +20,23 @@ export function activity(picture, selection) {
     eventTable(selection, found, "No record yet. Every approval, run, verification, blocker and decision appears here."))];
 }
 
-export function costs(picture, selection) {
+// The use of the assistant as the local server kept it: per model, with an estimate only where the list price is known.
+function assistantUse(about) {
+  if (!about) return [];
+  const use = about.data.use;
+  let content = el("p", { class: "dim" }, "No question was asked yet, so no use to show.");
+  if (!use) content = el("p", { class: "not-available" }, "not available: this server keeps no log of the assistant's use");
+  else if (use.rows.length) {
+    content = table(["Model", "Questions", "Input", "Output", "Estimated cost (USD)"], use.rows.map((row) => [
+      shown(row.model), shown(row.questions), shown(row.input_tokens), shown(row.output_tokens),
+      row.estimated_cost_usd === null ? "no estimate: the price of this model is not known here" : shown(row.estimated_cost_usd, (value) => value.toFixed(6))]));
+  }
+  return [panel("Assistant, estimated", content, el("p", { class: "dim" },
+    "Tokens of the questions put to the assistant, counted by this server from the answers of the model provider, with the list price "
+    + "of the default model. Not billed here: the bill is the provider's. Apart from the use of the runs above."))];
+}
+
+export function costs(picture, selection, answers = []) {
   const entries = picture.overview.projects.filter(inProject(selection));
   if (!entries.length) return [panel("Costs", el("p", { class: "dim" }, "No project to show, so no use and no cost."))];
   return [
@@ -28,6 +44,7 @@ export function costs(picture, selection) {
     panel("What these numbers are", el("p", { class: "dim" },
       "Estimated, not billed: the use the factory observed in its own run records, with the estimate of the agent's tool. "
       + "It is no price of a provider and no payment. A run that reported nothing is unknown, never zero; ≥ marks a lower bound.")),
+    ...assistantUse(answers[0]),
   ];
 }
 

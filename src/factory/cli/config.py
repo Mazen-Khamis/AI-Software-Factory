@@ -2,7 +2,8 @@
 
 None of it is secret: a key is only ever a path that is passed on. The first
 found wins: an option of the command, then an environment variable, then the
-file `.factory/config.toml` in the home folder of the user (paths only).
+file `.factory/config.toml` in the home folder of the user (paths only, and
+the list `assistant_projects`, proposed with RC-009).
 
 The project has one source more, between the variable and the file: the
 working directory, if it is a project of the factory. A file in the home
@@ -18,12 +19,15 @@ import subprocess
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from factory.cli.errors import Environment, Usage, action
 
 # name in the configuration -> environment variable
 VARIABLES = {"project": "FACTORY_PROJECT", "human_key": "FACTORY_HUMAN_KEY",
              "recording_key": "FACTORY_RECORDING_KEY", "gh": "FACTORY_GH"}
+# The projects that are not open and that the owner lets the assistant of the command center answer for (SR-046, proposed).
+ASSISTANT_PROJECTS = "assistant_projects"
 REMOTE = re.compile(r"github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
 
@@ -32,8 +36,9 @@ def config_file() -> Path:
     return Path(os.environ.get("USERPROFILE") or Path.home()) / ".factory" / "config.toml"
 
 
-def read_file(path: Path | None = None) -> dict[str, str]:
-    """The paths of the configuration file; empty if there is none. Refuses a file that holds anything else."""
+def read_file(path: Path | None = None) -> dict[str, Any]:
+    """The paths of the configuration file and its list of projects for the assistant; empty if there is none.
+    Refuses a file that holds anything else."""
     path = path or config_file()
     try:
         content = path.read_bytes()
@@ -45,10 +50,12 @@ def read_file(path: Path | None = None) -> dict[str, str]:
         raise Environment("config_unreadable", f"the configuration file {path} cannot be read: {type(exc).__name__}",
                           action(f"correct or remove {path}")) from None
     for name, value in found.items():
+        if name == ASSISTANT_PROJECTS and isinstance(value, list) and all(isinstance(one, str) for one in value):
+            continue
         if name not in VARIABLES or not isinstance(value, str):
             raise Environment("config_unreadable",
                               f"the configuration file {path} holds {name!r}; it holds only the paths "
-                              f"{', '.join(VARIABLES)}, each as text",
+                              f"{', '.join(VARIABLES)}, each as text, and the list {ASSISTANT_PROJECTS} of project identifiers",
                               action(f"correct or remove {path}"))
     return found
 

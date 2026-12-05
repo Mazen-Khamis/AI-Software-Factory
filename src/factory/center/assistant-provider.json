@@ -1,0 +1,7 @@
+{
+  "about": "The model provider of the assistant of the command center (ADR-0012, proposed). List prices in USD per million tokens, read on 5 Dec 2026; a model without a price gets no estimate.",
+  "url": "https://api.anthropic.com/v1/messages",
+  "version": "2023-06-01",
+  "default_model": "claude-haiku-5-5",
+  "usd_per_million_tokens": {"claude-haiku-5-5": {"input": 0.10, "output": 0.50}}
+}

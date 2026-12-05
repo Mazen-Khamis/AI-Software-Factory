@@ -997,6 +997,147 @@
           }
         ]
       }
+    },
+    "/v0/ask": {
+      "post": {
+        "operationId": "askAssistant",
+        "summary": "one typed question to the assistant; it reads and can name a view, and changes nothing",
+        "x-status": "Proposed",
+        "x-source": "RC-009 (proposed): FR-170, IR-027, SR-046; draft ADR-0012. Built in command center v0; writes no record, signs nothing, never calls GitHub",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/ask.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "Answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Ask: 1`; otherwise 403. 411 without a length, 413 above 16 KiB, 429 above 10 questions per minute, 400 for a body that is not understood. 503 with the code `assistant_not_configured` when the server has no key, 502 when the provider fails, 409 with the code `assistant_project_not_open` when a project the server shows is neither `open` nor listed under `assistant_projects` (nothing is sent then), and 409 when the question took more than five rounds of tools or the model gave no answer.",
+        "parameters": [
+          {
+            "name": "X-Factory-Ask",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "conversation": {
+                    "type": "array",
+                    "description": "the earlier questions and answers of the page; the server takes the last 10",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "role",
+                        "text"
+                      ],
+                      "properties": {
+                        "role": {
+                          "enum": [
+                            "user",
+                            "assistant"
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "view": {
+                    "type": "string",
+                    "description": "the address of the view on screen; sent to the model as data"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/assistant": {
+      "get": {
+        "operationId": "getAssistant",
+        "summary": "whether the assistant is configured, its model and the sums of its use; never the key",
+        "x-status": "Proposed",
+        "x-source": "RC-009 (proposed): IR-027, SR-046. Built in command center v0; the environment of the server and the log of the use in the local state folder",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/assistant.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

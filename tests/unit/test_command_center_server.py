@@ -331,5 +331,8 @@ def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request
     for path in STATIC.rglob("*.*"):
         text = path.read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")     # a name, never fetched
         assert "http://" not in text and "https://" not in text and "//cdn" not in text, path
-        assert "method:" not in text and "POST" not in text and "<form" not in text, path
+        assert "<form" not in text, path
+        if path.name != "ask.js":                                      # the question of the tab Ask (IR-027, proposed)
+            assert "method:" not in text and "POST" not in text, path
+    assert (STATIC / "ask.js").read_text(encoding="utf-8").count("fetch(") == 1
     assert 'new EventSource("/v0/events")' in (STATIC / "data.js").read_text(encoding="utf-8")      # reconnects by itself

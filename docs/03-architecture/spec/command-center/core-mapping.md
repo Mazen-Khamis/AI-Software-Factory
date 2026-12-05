@@ -59,6 +59,8 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `listProposals` | `GET /v0/proposals` | Proposed | this proposal |
 | `dismissProposal` | `POST /v0/proposals/{proposal}/dismiss` | Proposed | this proposal; changes the state of a proposal, writes no record |
 | `postUtterance` | `POST /v0/utterances` | Proposed | this proposal, proposed extension for text and voice; writes no record |
+| `askAssistant` | `POST /v0/ask` | Proposed | RC-009 (proposed): FR-170, IR-027, SR-046; built in command center v0; writes no record |
+| `getAssistant` | `GET /v0/assistant` | Proposed | RC-009 (proposed): IR-027, SR-046; built in command center v0 |
 | `getPublic` | `GET /v0/public` | Proposed | this proposal; the content of the static export |
 | `getDigest` | `GET /v0/digest` | Future | stage B or later |
 | `streamEvents` | `GET /v0/events` | Proposed | this proposal; IR-024 (stage C) |

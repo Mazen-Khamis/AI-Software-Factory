@@ -78,7 +78,7 @@ def test_every_resource_has_a_fixture_for_the_normal_case_and_for_an_error():
     for path in FIXTURES:
         kind, case = path.name.split(".")[:2]
         cases.setdefault(kind, set()).add(case)
-    for name in set(SCHEMAS) - {"envelope", "event", "digest"}:
+    for name in set(SCHEMAS) - {"envelope", "event", "digest", "assistant"}:        # `assistant` reads no project and has no error
         assert "error" in cases[name], name
         assert cases[name] - {"error"}, name
     assert {"empty", "warning", "error", "normal"} <= cases["overview"]
@@ -102,7 +102,7 @@ def test_no_operation_creates_a_record_and_no_proposal_or_utterance_is_approval_
     for path, methods in OPENAPI["paths"].items():
         for method, entry in methods.items():
             assert entry["x-writes-records"] is False, path
-            assert method == "get" or entry["operationId"] in ("dismissProposal", "postUtterance"), path
+            assert method == "get" or entry["operationId"] in ("dismissProposal", "postUtterance", "askAssistant"), path
             assert method == "get" or not any(f"/{folder}" in path for folder in RECORD_FOLDERS), path
             assert "approv" not in path and "reject" not in path and "decide" not in path and "merge" not in path, path
     proposal = SCHEMAS["proposals"]["properties"]["proposals"]["items"]

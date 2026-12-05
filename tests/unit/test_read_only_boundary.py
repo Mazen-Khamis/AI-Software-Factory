@@ -156,12 +156,14 @@ def test_the_guard_of_the_test_above_stops_a_write_a_call_of_github_and_a_signat
 
 
 @pytest.mark.req("FR-164")
-def test_the_frontend_asks_the_server_in_one_module_only_and_only_with_get():
+def test_the_frontend_asks_the_server_in_one_module_only_and_only_with_get_but_for_the_question_of_the_tab_ask():
     scripts = {path.relative_to(STATIC).as_posix(): path.read_text(encoding="utf-8") for path in STATIC.rglob("*.js")}
     asking = sorted(name for name, text in scripts.items() if re.search(r"\b(fetch|EventSource|XMLHttpRequest)\s*\(", text))
-    assert asking == ["data.js"], f"only data.js may ask the server, but these do: {asking}"
+    assert asking == ["ask.js", "data.js"], f"only data.js and ask.js may ask the server, but these do: {asking}"
     fetches = re.findall(r"\bfetch\(([^)]*)\)", scripts["data.js"])
     assert fetches and all("method" not in call and "body" not in call for call in fetches), fetches
+    question = scripts.pop("ask.js")                                     # IR-027, proposed: the one request with a body
+    assert re.findall(r"\bfetch\(\s*([^,)]*)", question) == ['"/v0/ask"'] and question.count('"POST"') == 1
     for name, text in scripts.items():
         for sender in ("sendBeacon", "WebSocket", "XMLHttpRequest", ".submit(", "serviceWorker", "method:", "\"POST\"", "'POST'"):
             assert sender not in text, f"{name} holds {sender}"

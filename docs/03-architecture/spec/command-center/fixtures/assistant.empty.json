@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "assistant",
+  "outcome": "done",
+  "data": {
+    "configured": false,
+    "model": "claude-haiku-5-5",
+    "setup": "set the variable FACTORY_ASSISTANT_API_KEY to an API key that has a spending limit, then start factory serve again",
+    "use": null
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-05T09:30:00Z"
+  }
+}

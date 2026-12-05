@@ -29,6 +29,8 @@
         "utterance",
         "public",
         "digest",
+        "ask",
+        "assistant",
         ""
       ],
       "x-status": "Implemented",

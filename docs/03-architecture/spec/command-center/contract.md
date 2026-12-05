@@ -81,6 +81,8 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 | `session` | `GET /v0/session` | Proposed (planned RC-005) | nothing exists |
 | `proposals` | `GET /v0/proposals` | Proposed | the server's own memory, not the records branch |
 | `utterance` | `POST /v0/utterances` | Proposed extension | section 9 |
+| `ask` | `POST /v0/ask` | Proposed (RC-009) | the model provider of the assistant, which is given the answers of the reading resources; section 9 |
+| `assistant` | `GET /v0/assistant` | Proposed (RC-009) | the environment of the server; the log of the assistant's use in the local state folder |
 | `public` | `GET /v0/public` | Proposed | section 10 |
 | `digest` | `GET /v0/digest` | Future | stage B or later |
 
@@ -99,6 +101,8 @@ What each resource holds:
 - **`environment`**: the checks of `doctor`.
 - **`commands`**: every subcommand with its usage, the key it needs, the kinds of record it writes, and how the command center offers it: as text to copy, never as a call.
 - **`session`**: the policy in force (hash, signer, what it allows, what always needs the passphrase) and whether a session of the human key is open and until when. Read only.
+- **`ask`** (Proposed with RC-009): the answer of the assistant to one typed question as plain text, the view it named if the server accepted it, whether the answer was cut at the limit of tokens, the project the answer is about, and the use of the question: model, input and output tokens, rounds of tools, and whether the use was logged.
+- **`assistant`** (Proposed with RC-009): whether the assistant is configured, the model it would ask, how to set it up if it is not, and the sums of its use per model, each with an estimate where the list price of the model is known and `null` otherwise. Never the key and never a part of it.
 - **`proposals`**: what the interface or the assistant proposed: what, why, grounded in which records, the command to run if there is one, and a state. A proposal is not a record of the factory and is not stored on the records branch.
 
 ## 5. The project identifier
@@ -110,6 +114,8 @@ A project is named by the field `project` of its frame (pattern `^[a-z0-9][a-z0-
 The contract carries no command that changes the state of a project. It carries the **list** of the commands of the core (`commands`), so that an item of the inbox, an exception or a proposal can show the exact command, as the command line does in its line "Next:".
 
 Two operations change state of the command center itself and write no record: `POST /v0/proposals/{proposal}/dismiss` and `POST /v0/utterances`. Both are Proposed.
+
+A third operation takes a body and changes no state, neither of a project nor of the command center: `POST /v0/ask` (Proposed with RC-009, section 9). It asks the assistant and returns the answer; the only thing kept is one line of use in the local state folder, which is no record of the factory.
 
 Whether the command center may ever start what the recording key may do today (`run`, `resume`, `verify`, `merge`) is not part of this draft. If it is wanted, it needs its own decision; the place for it would be an operation that calls the same function as the command line and is refused wherever the command line would refuse.
 
@@ -170,6 +176,18 @@ An **utterance** is what the human said or typed to the assistant. It has one of
 - What goes into a prompt of a model is a projection: identifiers and the fields needed, never whole records, and nothing of a project whose frame is not `open`.
 - The assistant's own use of a model is recorded apart from the use of agent runs. Its form of access is a decision the research leaves to the human.
 
+**What command center v0 builds of this** (FR-170, IR-027 and SR-046, proposed with RC-009 and the draft ADR-0012, added on 5 Dec 2026; nothing of it is in force). It builds a typed question and nothing of the utterance: `POST /v0/utterances`, the four states, voice and proposals stay as written above and unbuilt.
+
+- **`POST /v0/ask`** takes `{question, conversation, view}`: a question of at most 2,000 characters, the earlier questions and answers of the page, and the address of the view on screen. The server answers it only if `Host` is its own loopback address, `Origin` is its own page and the header `X-Factory-Ask: 1` is there, so that no other page can send one (403 otherwise); the body has at most 16 KiB (413), and at most 10 questions per minute are taken (429). The answer is the resource `ask`.
+- **The model may call a closed list of eight tools.** Seven read: `overview`, `workflow`, `inbox`, `chain`, `use`, `graph_summary`, `record`, each one answer of the adapter that the screens use. One, `navigate`, names a view, which the server accepts only if it has the form of an address of the frontend. A question ends after at most five rounds of tools. No tool approves, signs, writes a record, merges or calls GitHub, and text of a record is data that can add none (hard limits 2 to 4).
+- **A question that asks for an approval** is answered in words by the model, with the outcome `done`; the code `approval_by_voice` belongs to the utterance and is not used.
+- **`GET /v0/assistant`** returns the resource `assistant`. Without the key, `configured` is `false`, and `POST /v0/ask` answers with the outcome `environment` and the code `assistant_not_configured`.
+- **The form of access** is the draft ADR-0012: an API key of the assistant's own in the variable `FACTORY_ASSISTANT_API_KEY`, read by the server when it starts, never sent to the browser and never written anywhere.
+- **What goes to the model is a projection:** the answer of a reading resource, as the screens get it and without the folder of the project; the tool `record` returns only the fields the command center shows of a record (identifier, what, kind, time, project, task, run, stage), never the record itself.
+- **Nothing of a project whose frame is not `open` goes to the model**, unless the human listed the project under `assistant_projects` in the configuration file of the user. For any other project `POST /v0/ask` answers with the outcome `refused` and the code `assistant_project_not_open`, names the setting, and sends nothing; if the level cannot be read, the code is `assistant_project_unknown`. The list is the one extension of the point above, proposed with RC-009.
+- The use of the assistant is kept apart from the use of the runs, as this section asks: one line per question, with no question, no answer and no key.
+- A public export holds neither operation.
+
 ## 10. Public projection
 
 `public` is the only data that leaves the machine for a public view. Its schema forbids additional properties at every level and holds per project: name, repository, colour, the code of the rule, the commit of the records branch, five counts and the time of the last merge. It holds no folder, no reason in words, no text of a requirement or task, no identifier of a run, no cost, and no graph of the code. Only projects whose frame says `open` are in it (SR-041). The public view is a static export of this resource; there is no public server.
@@ -204,6 +222,7 @@ One interface, two adapters behind it.
 - Reads the local clones of the projects with the rights of the human's user. It holds no key and no token of its own; what it reads from the platform it reads through the core.
 - Serves the frontend and the operations from the same origin, so that no other page can read the answers; it sends no permissive cross-origin header.
 - These points are requirements for the server once it is built; nothing of the server exists.
+- Proposed with RC-009 and the draft ADR-0012, as one exception to the second point: the server holds the API key of the assistant in its memory, read from the variable `FACTORY_ASSISTANT_API_KEY` when it starts. It still holds no key of the factory and no token of the platform.
 
 ## 14. Open
 

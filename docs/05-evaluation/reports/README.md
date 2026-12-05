@@ -14,6 +14,7 @@ A report says what was done, decided and checked at its date. It is not updated 
 | [2026-12-04-onboarding/](2026-12-04-onboarding/report.md) | Onboarding and documentation cleanup: entry documents, the moves of this table, the frontend handbook; with the [move manifest](2026-12-04-onboarding/move-manifest.md) |
 | [2026-12-05-install/](2026-12-05-install/report.md) | The record schemas shipped with the package; RC-008 applied to FR-164 and FR-166 |
 | [2026-12-05-isolation-and-session-key/](2026-12-05-isolation-and-session-key/report.md) | Three documents: a Windows user for the coding agent, the draft of RC-005, keys and an installed package |
+| [2026-12-05-assistant/](2026-12-05-assistant/report.md) | The assistant of the command center (RC-009, proposed): the tab `Ask`, its one route, its key, with a checklist for the first live test |
 
 What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
 

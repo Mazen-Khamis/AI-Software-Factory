@@ -16,7 +16,8 @@ import * as lists from "/screens/lists.js";
 import * as workflows from "/screens/workflows.js";
 
 const MODULES = { mission, projects, project, chain, decisions, workflows, evidence: { render: lists.evidence },
-                  activity: { render: lists.activity }, agents: { render: lists.agents }, costs: { render: lists.costs } };
+                  activity: { render: lists.activity }, agents: { render: lists.agents },
+                  costs: { render: lists.costs, needs: inspector.assistantNeeds } };
 const MOCK_CASES = ["normal", "warning", "empty", "partial", "error"];
 const GLYPHS = { mission: "MC", projects: "PR", workflows: "WF", decisions: "DE", evidence: "EV", activity: "AC", agents: "AG", costs: "CO" };
 
@@ -70,6 +71,13 @@ function drawShell(view, selection) {
       entry.project.id, " ", light(entry.light))));
 }
 
+// The inspector is drawn again on a click on one of its tabs. What has the focus keeps it: a question that is being typed.
+function drawInspector(view, selection) {
+  const focused = document.activeElement;
+  byId("inspector").replaceChildren(...inspector.render(view, selection, () => drawInspector(view, selection)));
+  if (focused?.isConnected && focused !== document.activeElement) focused.focus();
+}
+
 function drawBottom(view, selection) {
   byId("bottom-content").replaceChildren(...bottom.render(view, selection, () => drawBottom(view, selection)));
 }
@@ -91,7 +99,7 @@ async function show(quiet = false) {
   shown = view;
   drawShell(view, selection);
   drawBottom(view, selection);
-  byId("inspector").replaceChildren(...inspector.render(view, selection));
+  drawInspector(view, selection);
   const failed = [raw.overview, ...answers].find((envelope) => !answered(envelope));
   let content = [panel("No such screen", el("p", {}, el("a", { href: "#/" }, "Open Mission Control")))];
   if (failed) content = [errorPanel(failed)];
