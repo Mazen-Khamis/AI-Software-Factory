@@ -1,6 +1,6 @@
 # ADR-0012: The Assistant of the Command Center Calls the Model Provider with an API Key of Its Own
 
-Status: proposed, 5 Dec 2026. Draft of a coding agent for the human's decision; not accepted and not in force. It would amend [ADR-0007](ADR-0007-coding-agents-and-access.md), which names subscriptions only; that record is accepted and is not changed here. Belongs to the change record RC-009, which is not approved. Follows the [architecture principles](../principles.md).
+Status: accepted, 5 Dec 2026, Mazen Khamis. It would amend [ADR-0007](ADR-0007-coding-agents-and-access.md), which names subscriptions only; that record is accepted and is not changed here. Belongs to the change record RC-009, which is not approved. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
