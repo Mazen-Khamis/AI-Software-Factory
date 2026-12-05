@@ -19,6 +19,8 @@ from jsonschema import Draft202012Validator
 from factory.center import assistant
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import ASK, ASK_HEADER, ASKS_PER_MINUTE, HOST, MAX_BODY, make_server
+from factory.cli import config
+from factory.cli.errors import Environment
 from helpers.cli_project import CliProject
 
 KEY = "factory-test-key-7f3a91-not-a-real-key"
@@ -426,3 +428,78 @@ def test_the_answers_of_the_two_routes_have_the_form_the_contract_names(provider
     assert wrong("ask", answer["data"]) == [] and wrong("ask", plain["data"]) == [] and answer["data"]["navigate"] == "#/costs"
     assert unset["outcome"] == "environment" and unset["data"] == {}
     assert [wrong("assistant", envelope["data"]) for envelope in status] == [[], []] and status[0]["data"]["use"]["questions"] == 1
+
+
+class Changed(MockAdapter):
+    """The mock adapter with another confidentiality of its projects and one more field on every record of the overview."""
+
+    def __init__(self, level: str = "open") -> None:
+        super().__init__()
+        self.level = level
+
+    def get(self, resource, **named):
+        answer = super().get(resource, **named)
+        if resource == "overview":
+            for entry in answer["data"]["projects"]:
+                entry["project"]["confidentiality"] = self.level
+            for event in answer["data"]["activity"]["events"]:
+                event["body"] = "RAW-TEXT-OF-THE-RECORD"
+        return answer
+
+
+@pytest.mark.req("FR-170", "SR-046")
+def test_the_tool_record_sends_the_projection_the_inspector_shows_and_no_other_field(provider):
+    adapter = Changed()
+    wanted = adapter.get("overview")["data"]["activity"]["events"][0]["record"]
+    stand_in = provider(uses("record", {"id": wanted}), says("It is a record."))
+    assert asked(stand_in, f"What is {wanted}?", adapter)["outcome"] == "done"
+    sent = stand_in.requests[1]["body"]["messages"][-1]["content"][0]["content"]
+    assert set(json.loads(sent)) == set(assistant.RECORD_FIELDS) and json.loads(sent)["record"] == wanted
+    assert "RAW-TEXT-OF-THE-RECORD" not in json.dumps([request["body"] for request in stand_in.requests])
+
+
+@pytest.mark.req("SR-046")
+@pytest.mark.parametrize("level", ["restricted", "local only", None])
+def test_a_project_that_is_not_open_is_refused_in_plain_words_and_nothing_is_sent(provider, level):
+    stand_in, adapter = provider(says("An answer.")), Changed(level)
+    names = [entry["project"]["id"] for entry in adapter.get("overview")["data"]["projects"]]
+    for listed in ((), tuple(names[:1]), ("another-project",)):                # every project must be open or listed
+        answer = assistant.answer(assistant.Access(KEY, url=stand_in.url, projects=listed), adapter, assistant.parse(b'{"question": "Hi"}'))
+        assert answer["outcome"] == "refused" and answer["error"]["code"] == "assistant_project_not_open" and answer["data"] == {}
+        assert names[-1] in answer["error"]["text"] and "nothing was sent" in answer["error"]["text"]
+        assert "assistant_projects = [" in answer["next"]["action"] and json.dumps(names[-1]) in answer["next"]["action"]
+    assert stand_in.requests == []
+
+
+@pytest.mark.req("SR-046")
+def test_an_open_project_and_a_project_the_owner_listed_are_answered(provider):
+    stand_in, adapter = provider(says("Open."), says("Listed.")), Changed("restricted")
+    names = tuple(entry["project"]["id"] for entry in adapter.get("overview")["data"]["projects"])
+    assert asked(stand_in, adapter=Changed("open"))["data"]["answer"] == "Open."
+    listed = assistant.answer(assistant.Access(KEY, url=stand_in.url, projects=names), adapter, assistant.parse(b'{"question": "Hi"}'))
+    assert listed["outcome"] == "done" and listed["data"]["answer"] == "Listed." and len(stand_in.requests) == 2
+
+
+@pytest.mark.req("SR-046")
+def test_a_level_that_cannot_be_read_is_refused_and_nothing_is_sent(provider):
+    class Silent(MockAdapter):
+        def get(self, resource, **named):
+            return super().get(resource, **{**named, "case": "error"})
+
+    stand_in = provider(says("An answer."))
+    answer = assistant.answer(assistant.Access(KEY, url=stand_in.url), Silent(), assistant.parse(b'{"question": "Hi"}'))
+    assert answer["outcome"] == "refused" and answer["error"]["code"] == "assistant_project_unknown" and stand_in.requests == []
+
+
+@pytest.mark.req("SR-046")
+def test_the_list_of_projects_comes_from_the_configuration_file_and_holds_identifiers_only(tmp_path, monkeypatch):
+    file = tmp_path / "config.toml"
+    file.write_text('project = "somewhere"\nassistant_projects = ["beamcheck", "trusscalc"]\n', encoding="utf-8")
+    listed = tuple(config.read_file(file)[config.ASSISTANT_PROJECTS])
+    monkeypatch.setenv(assistant.KEY_VARIABLE, KEY)
+    assert assistant.access_from_environment(None, listed).projects == ("beamcheck", "trusscalc")
+    assert config.ASSISTANT_PROJECTS not in config.read_file(tmp_path / "none.toml") and assistant.access_from_environment().projects == ()
+    for wrong in ('assistant_projects = "trusscalc"', "assistant_projects = [1]", "assistant_projects = true"):
+        file.write_text(wrong + "\n", encoding="utf-8")
+        with pytest.raises(Environment):
+            config.read_file(file)

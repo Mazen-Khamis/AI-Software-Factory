@@ -31,7 +31,7 @@ import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_setup, status as status_module, use as use_module
 from factory.cli import activity, guard, views, workflow as workflow_module
-from factory.cli.config import Config, repository_name
+from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import ChangeRefused, Merge
@@ -755,7 +755,8 @@ def serve(session: Session, args) -> Result:
     # the use of the assistant is kept beside the cache of the project; the mock has no project and keeps none
     use_log = None if args.mock else local_cache.state_folder(session.project) / assistant.USE_LOG
     try:
-        address = server.serve(adapter, args.port, session.out.note, assistant.access_from_environment(use_log))
+        listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
+        address = server.serve(adapter, args.port, session.out.note, assistant.access_from_environment(use_log, listed))
     except OSError as exc:
         raise Environment("port_not_usable", f"the port {args.port} on 127.0.0.1 cannot be used: {exc}",
                           action("name another port with --port")) from None

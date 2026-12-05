@@ -10,7 +10,8 @@ import { link, parse } from "/state.js";
 const IDENTIFIER = /\b(REQ-\d{4}|TASK-\d{4}|[A-Z]{2,4}-\d{8}T\d{6}Z-[0-9a-f]{6})\b/g;
 const SENT_ALONG = 8, SENT_CHARACTERS = 1200;             // of the conversation, so that a question stays under the server's limit
 const PLAIN = {
-  assistant_not_configured: "Not configured.", ask_rate_reached: "Limit reached.", provider_limit: "Limit reached.",
+  assistant_not_configured: "Not configured.", assistant_project_not_open: "Not for this project.",
+  assistant_project_unknown: "Not for this project.", ask_rate_reached: "Limit reached.", provider_limit: "Limit reached.",
   provider_unreachable: "The model provider cannot be reached.", provider_refused_key: "The model provider refused the key.",
   assistant_gave_no_answer: "Refused.", assistant_too_many_steps: "Stopped.", server_unreachable: "The local server cannot be reached.",
 };

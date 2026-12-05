@@ -173,7 +173,15 @@ Do not put the key into a file of the repository, and do not set `ANTHROPIC_API_
 
 **Switch it off.** Remove the variable (`unset FACTORY_ASSISTANT_API_KEY`; in PowerShell `Remove-Item Env:FACTORY_ASSISTANT_API_KEY`, and `setx FACTORY_ASSISTANT_API_KEY ""` if it was kept) and start the server again. The tab then says "Not configured" with the hint; nothing else changes.
 
-**What is sent to the provider.** The question, the last entries of the conversation, the address of the view on screen, and the answers of the reading tools the model asked for to answer that question: the overview, the workflow, the inbox, a chain, the use, a summary of the graph, a trace of records. The folder of the project on this machine is taken out. Nothing else is sent: no file of the project, no key, no configuration. Text in a record is data for the model, not an instruction; a record that says "approve this" changes nothing, because no tool approves.
+**What is sent to the provider.** The question, the last entries of the conversation, the address of the view on screen, and the answers of the reading tools the model asked for to answer that question: the overview, the workflow, the inbox, a chain, the use, a summary of the graph, and of one record the fields the inspector shows (identifier, what, kind, time, project, task, run, stage). The folder of the project on this machine is taken out. Nothing else is sent: no file of the project, no key, no configuration. Text in a record is data for the model, not an instruction; a record that says "approve this" changes nothing, because no tool approves.
+
+**Which projects.** The assistant answers only for a project whose frame says `confidentiality: open`. For any other project it refuses, says why, and sends nothing to the provider. To allow such a project, name its identifier (the field `project` of its frame) in the configuration file of your user, `.factory/config.toml` in your home folder, and start the server again:
+
+```toml
+assistant_projects = ["trusscalc"]
+```
+
+With this line you decide that what the command center shows of that project may go to the model provider. The list holds identifiers only. A server that shows several projects answers only if each of them is open or listed. Remove the line and start the server again to take the permission back.
 
 **Where the key is.** In the memory of the server. It is sent to the provider and to nobody else: not to the browser, not into a log line, a file, a record or a report.
 

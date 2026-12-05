@@ -42,6 +42,8 @@ MAX_TOOL_RESULT = 60_000                        # characters of one tool result
 USE_LOG = "assistant-use.jsonl"                 # in the state folder of the project: one line per question, no text, no key
 USD_PER_MILLION = {model: (price["input"], price["output"]) for model, price in PROVIDER["usd_per_million_tokens"].items()}
 SETUP_HINT = f"set the variable {KEY_VARIABLE} to an API key that has a spending limit, then start factory serve again"
+ALLOW_HINT = ("to let its data go to the model provider, add the line assistant_projects = [{projects}] to the file "
+              ".factory/config.toml in your home folder, then start factory serve again")
 # The addresses state.js parses: "#/", an optional project, an optional screen, then pairs that select something.
 ROUTE_SCREENS = ("graph", "workflows", "decisions", "evidence", "activity", "agents", "costs")
 ROUTE_KEYS = ("tasks", "stages", "runs", "records", "agents", "chains")
@@ -89,10 +91,11 @@ class Access:
     model: str = DEFAULT_MODEL
     url: str = API_URL
     log: Path | None = None                     # where the use of each question is kept; None keeps none
+    projects: tuple[str, ...] = ()              # projects that are not open and that the owner listed in the configuration
 
 
-def access_from_environment(log: Path | None = None) -> Access:
-    return Access(os.environ.get(KEY_VARIABLE) or None, os.environ.get(MODEL_VARIABLE) or DEFAULT_MODEL, log=log)
+def access_from_environment(log: Path | None = None, projects: tuple[str, ...] = ()) -> Access:
+    return Access(os.environ.get(KEY_VARIABLE) or None, os.environ.get(MODEL_VARIABLE) or DEFAULT_MODEL, log=log, projects=projects)
 
 
 class Unanswered(Exception):
@@ -140,6 +143,15 @@ def _graph_summary(adapter, given: dict[str, Any]) -> dict[str, Any]:
             "truncated": graph["truncated"], "files_with_most_nodes": dict(files.most_common(10))}
 
 
+def closed_projects(access: Access, adapter) -> list[str]:
+    """The projects of this server the assistant does not answer for: neither open nor listed by the owner (SR-046)."""
+    shown = [entry["project"] for entry in _data(adapter, "overview")["projects"]]
+    return [project["id"] for project in shown if project.get("confidentiality") != "open" and project["id"] not in access.projects]
+
+
+RECORD_FIELDS = ("record", "text", "kind", "at", "project", "task", "run", "stage")     # what the inspector shows of a record
+
+
 def _record(adapter, given: dict[str, Any]) -> dict[str, Any]:
     wanted = str(given.get("id"))
     workflow = _data(adapter, "workflow", project=project_of(adapter))
@@ -147,7 +159,7 @@ def _record(adapter, given: dict[str, Any]) -> dict[str, Any]:
               for event in run["trace"]]
     for event in [*_data(adapter, "overview")["activity"]["events"], *traced]:
         if event["record"] == wanted:
-            return event
+            return {name: event.get(name) for name in RECORD_FIELDS}       # the projection, never all an answer holds of it
     raise Unanswered(f"neither the latest records of the overview nor the traces of the runs hold {wanted}")
 
 
@@ -298,6 +310,15 @@ def answer(access: Access, adapter, messages: list[dict[str, str]], call=post) -
     if not access.key:
         return _refused("assistant_not_configured", f"the assistant is not configured: the variable {KEY_VARIABLE} is not set",
                         SETUP_HINT, adapter.source, "environment")
+    try:
+        closed = closed_projects(access, adapter)
+    except Unanswered as exc:
+        return _refused("assistant_project_unknown", "the assistant does not answer: the confidentiality of the project cannot be "
+                        f"read ({exc}); nothing was sent to the model provider", "look at the overview, then ask again", adapter.source)
+    if closed:
+        return _refused("assistant_project_not_open", f"the assistant does not answer for the project {', '.join(closed)}: its "
+                        "confidentiality is not 'open', so nothing was sent to the model provider",
+                        ALLOW_HINT.format(projects=", ".join(json.dumps(name) for name in closed)), adapter.source)
     usage = {"model": access.model, "input_tokens": 0, "output_tokens": 0, "rounds": 0}
     try:
         made = ask(access, adapter, messages, usage, call)

@@ -1038,7 +1038,7 @@
             }
           }
         },
-        "description": "Answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Ask: 1`; otherwise 403. 411 without a length, 413 above 16 KiB, 429 above 10 questions per minute, 400 for a body that is not understood. 503 with the code `assistant_not_configured` when the server has no key, 502 when the provider fails, 409 when the question took more than five rounds of tools or the model gave no answer.",
+        "description": "Answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Ask: 1`; otherwise 403. 411 without a length, 413 above 16 KiB, 429 above 10 questions per minute, 400 for a body that is not understood. 503 with the code `assistant_not_configured` when the server has no key, 502 when the provider fails, 409 with the code `assistant_project_not_open` when a project the server shows is neither `open` nor listed under `assistant_projects` (nothing is sent then), and 409 when the question took more than five rounds of tools or the model gave no answer.",
         "parameters": [
           {
             "name": "X-Factory-Ask",

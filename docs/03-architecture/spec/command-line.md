@@ -23,7 +23,7 @@ Requirements: IR-020 (everything through the command line), FR-060 (one command 
 
 - `factory` is a console script of the package (`[project.scripts]` in `pyproject.toml`), installed with the factory into the human's environment.
 - New dependency: `rich`, pinned to one exact version in `pyproject.toml`. Nothing else.
-- Configuration, none of it secret, from (first found wins): command options; environment variables `FACTORY_PROJECT`, `FACTORY_HUMAN_KEY`, `FACTORY_RECORDING_KEY`, `FACTORY_GH`; the file `%USERPROFILE%\.factory\config.toml` (paths only). The repository on GitHub is read from the remote `origin` of the project.
+- Configuration, none of it secret, from (first found wins): command options; environment variables `FACTORY_PROJECT`, `FACTORY_HUMAN_KEY`, `FACTORY_RECORDING_KEY`, `FACTORY_GH`; the file `%USERPROFILE%\.factory\config.toml` (paths only; proposed with RC-009, also the list `assistant_projects` of project identifiers, which names no path and nothing secret). The repository on GitHub is read from the remote `origin` of the project.
 - Which project is used, first found wins: `--project`; `FACTORY_PROJECT`; the working directory, if it is a project of the factory, that is, a repository with a branch `factory-records`, local or on `origin`; the project of the file `config.toml`. The file therefore never moves a command that is typed inside one project to another one. If none of them names a project, it is the working directory, and the command says what it lacks (added on 29 Nov 2026, not reviewed).
 - `factory-env.bat` stays for the integration tests; the command line does not need it.
 
