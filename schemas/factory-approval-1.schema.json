@@ -16,8 +16,16 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
     },
     "by": {
-      "type": "string",
-      "pattern": "^[^@\\s]+@role-human$"
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[^@\\s]+@role-human$"
+        },
+        {
+          "type": "string",
+          "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}@role-session$"
+        }
+      ]
     },
     "covers": {
       "oneOf": [
@@ -212,6 +220,14 @@
     },
     "note": {
       "type": "string"
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "policy": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -221,5 +237,83 @@
     "by",
     "covers"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}@role-session$"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "session",
+          "policy"
+        ],
+        "properties": {
+          "covers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "change"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^TASK-\\d{4}$"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                }
+              },
+              "required": [
+                "kind",
+                "ref",
+                "commit",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "pattern": "^[^@\\s]+@role-human$"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "session"
+              ]
+            },
+            {
+              "required": [
+                "policy"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

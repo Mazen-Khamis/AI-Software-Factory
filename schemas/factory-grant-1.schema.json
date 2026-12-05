@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-grant-1.schema.json",
+  "title": "factory/grant/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/grant/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "type": "string",
+      "pattern": "^[^@\\s]+@role-human$"
+    },
+    "session_key": {
+      "type": "string",
+      "pattern": "^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-[a-z0-9@.-]+) [A-Za-z0-9+/]+=*$"
+    },
+    "policy": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "valid_until": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "max_approvals": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "session_key",
+    "policy",
+    "valid_until",
+    "max_approvals"
+  ],
+  "additionalProperties": false
+}

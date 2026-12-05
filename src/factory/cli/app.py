@@ -29,7 +29,8 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
   factory verify RUN-…                    follow the verification of a run      (recording key)
-  factory approve change RUN-…            approve the change of a run           (human key)
+  factory approve change RUN-…            approve the change of a run           (human key, or the session key)
+  factory session open|status|close       a session whose own key approves changes for at most four hours (proposal)
   factory reject RUN-… --reason "…"       reject the change of a run            (human key)
   factory decide BLK-… retry --note "…"   decide a blocker                      (human key)
   factory merge RUN-…                     merge an approved change              (recording key)
@@ -55,7 +56,7 @@ NEXT_AFTER = {
     "environment": lambda label: command("factory doctor"),
     "platform": lambda label: action("try the same command again; it repeats nothing that was done"),
 }
-HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide")
+HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open")
 NOT_SIGNED = "the commit could not be signed"          # how the records branch starts its refusal of a signature
 
 
@@ -131,6 +132,16 @@ def build_parser() -> Parser:
                                                           "its latest passed evidence. Human key.", into=kinds, label="approve change")
     made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
     made.add_argument("--note", default=None, help="a note for the approval record")
+
+    session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
+                              description="A session of at most four hours and ten approvals of changes, under the signed policy of "
+                                          "the project (ADR-0013, proposed with RC-005). Its key lies in the state folder "
+                                          "of the factory and is deleted at the close.")
+    kinds = session.add_subparsers(dest="what", metavar="open|status|close", required=True)
+    add("open", commands.session_open, "Open a session: make its key and write its grant. Human key, once.", into=kinds, label="session open")
+    add("status", commands.session_status, "Whether a session is open, until when and how many approvals are left. Reads only.",
+        into=kinds, label="session status")
+    add("close", commands.session_close, "Write the end record of the session and delete its key.", into=kinds, label="session close")
 
     made = add("run", commands.run, "Write the work order of a task, start its agent once and follow the run to its evidence or "
                                     "blocker. Recording key.")

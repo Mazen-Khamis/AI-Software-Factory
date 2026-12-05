@@ -80,6 +80,12 @@ def write_in_one_step(path: Path, text: str, encoding: str = "utf-8", sleep=time
                 temporary.unlink(missing_ok=True)
 
 
+def remove(path: Path, sleep=time.sleep) -> None:
+    """Delete a file of the local state if it exists; one Windows holds for a moment is tried again. Raises OSError."""
+    with lock_of(path):
+        _tried_again(lambda: path.unlink(missing_ok=True), sleep)
+
+
 def load(repo_dir: Path | str, name: str) -> dict[str, Any]:
     """The cache of that name, or an empty one if it is missing or not readable."""
     try:

@@ -29,7 +29,7 @@ REAL_GUARD = guard.problem
 REAL_TERMINAL = commands.stdin_is_terminal
 COLOUR = "\x1b["
 OWNER = ROOT / "tools" / "owner"
-HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide")
+HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open")
 
 
 @pytest.fixture
@@ -337,6 +337,7 @@ KEY_COMMANDS = {
     "reject": ["reject", "eac8f1", "--reason", "Not wanted."], "decide": ["decide", "BLK-20261125T235619Z-f8e271", "retry", "--note", "x"],
     "run": ["run", TASK], "resume": ["resume", "eac8f1"], "verify": ["verify", "RUN-20261126T224700Z-eac8f1"],
     "merge": ["merge", "eac8f1"], "merge owner": ["merge", "owner", "owner/new-task"],
+    "session open": ["session", "open"], "session close": ["session", "close"],
 }
 
 
@@ -480,8 +481,10 @@ def test_cl07_every_subcommand_with_the_human_key_prints_what_it_signs_before_th
 def test_cl07_only_the_four_subcommands_of_the_table_take_the_human_key_and_no_option_signs_without_showing():
     parser = app.build_parser()
     text = (ROOT / "src" / "factory" / "cli" / "commands.py").read_text(encoding="utf-8")
-    with_human = re.findall(r'def (\w+)\(session: Session, args\) -> Result:\n    """[^\n]*\n    key = _with_key\(session, "human"\)', text)
-    assert sorted(with_human) == ["approve_change_command", "approve_task", "decide", "reject"]
+    with_human = re.findall(r'def (\w+)\(session: Session, args\) -> Result:\n    """[^\n]*\n    '
+                            r'key(?:, in_session)? = _(?:with_key\(session, "human"\)|approving_key\(session\))', text)
+    # `approve change` signs with the session key instead while a session is open (RC-005, proposed); `_approving_key` says which
+    assert sorted(with_human) == ["approve_change_command", "approve_task", "decide", "reject", "session_open"]
     options = {action.dest for sub in _leaves(parser) for action in sub._actions}
     assert not {"yes", "force", "quiet", "no_show", "batch", "passphrase"} & options
     assert "ssh-add" not in text and "SSH_AUTH_SOCK" not in text and "passphrase" not in text.replace("the passphrase", "")
@@ -498,7 +501,7 @@ def _leaves(parser):
 
 # ------------------------------------------------------------------- CL-08
 
-READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["use"])
+READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["use"], ["session", "status"])
 
 
 @pytest.mark.support
@@ -509,7 +512,7 @@ def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made
         answer = made.factory(*arguments, "--json")
         made_json = answer.json                                          # one object, checked against both schemas
         assert answer.code == 0 and made_json["outcome"] == "done" and made_json["error"] is None, answer
-        assert made_json["command"] == arguments[0] and made_json["data"], answer
+        assert " ".join(arguments).startswith(made_json["command"]) and made_json["data"], answer
         assert answer.err == ""
     status = made.factory("status", "--json").json["data"]
     (row,) = status["runs"]
@@ -1037,7 +1040,8 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
     assert named == ["doctor", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change",
-                     "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export"]
+                     "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export",
+                     "session open", "session status", "session close"]
     for name in named:
         words = name.split() if name != "merge owner" else ["merge"]
         with pytest.raises(SystemExit) as stopped:

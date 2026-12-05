@@ -1,0 +1,246 @@
+"""A session: a key of its own that signs the approvals of changes, under a signed policy (ADR-0013, proposed with RC-005).
+
+Three things live here, and nothing of the command line or of GitHub:
+
+    the policy      `.factory/policy.yaml` of the default branch with its detached signature,
+                    made by the human with `ssh-keygen -Y sign` in the namespace `factory-policy`;
+                    read at one commit, verified against the human approvers of that commit
+    the key files   one ed25519 key pair without passphrase in the state folder of the
+                    project, made at `session open` and deleted at `session close`
+    the session     the grant on the records branch that names the public key, and the
+                    checks the core makes before it signs with the key: time, count, no
+                    end record, the policy of the grant is the policy of the default branch
+
+The human key is never touched here: the grant is written by the caller with the
+key it holds. Nothing of the private session key is read into a variable of the
+program; `ssh-keygen` and Git read the file.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import subprocess
+import tempfile
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from factory import local_cache
+from factory.records import form_problem
+from factory.records_branch import ROLE_HUMAN, Record, role_of, session_principal
+
+POLICY_PATH = ".factory/policy.yaml"
+SIGNATURE_PATH = ".factory/policy.yaml.sig"
+NAMESPACE = "factory-policy"              # the signature namespace of a policy file; commits are in "git"
+LONGEST_HOURS, MOST_APPROVALS = 4, 10     # the bounds of every session, whatever the policy says (O-4)
+GATE_KNOWS_SESSIONS = "@role-session"     # the gate of a project must name the role before a session is opened
+_TIME = "%Y-%m-%dT%H:%M:%SZ"
+
+
+class PolicyInvalid(Exception):
+    """The default branch holds no policy a session can be opened under."""
+
+
+class SessionRefused(Exception):
+    """A session key file exists, but no grant on the records branch names it."""
+
+
+def _git(repo_dir: Path | str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(repo_dir), *args], stdin=subprocess.DEVNULL, capture_output=True)
+
+
+def _show(repo_dir: Path | str, commit: str, path: str) -> bytes | None:
+    shown = _git(repo_dir, "show", f"{commit}:{path}")
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def _epoch(stamp: str) -> int:
+    return int(datetime.strptime(stamp, _TIME).replace(tzinfo=timezone.utc).timestamp())
+
+
+def time_text(epoch: int) -> str:
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime(_TIME)
+
+
+# ---------------------------------------------------------------- the policy
+
+@dataclass(frozen=True)
+class Policy:
+    hash: str                 # sha256: of the bytes of the policy file
+    signer: str               # the human approver whose signature verified
+    tasks: Any                # "all" or a list of task identifiers
+    max_hours: int
+    max_approvals: int
+
+    def allows_task(self, task: str) -> bool:
+        return self.tasks == "all" or task in self.tasks
+
+
+def policy_hash(content: bytes) -> str:
+    return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def read_policy(repo_dir: Path | str, commit: str) -> Policy:
+    """The policy of the default branch at `commit`, verified against the human approvers of that commit.
+
+    Raises PolicyInvalid with the reason if there is none, it does not conform, or its signature does not verify.
+    """
+    content, signature = _show(repo_dir, commit, POLICY_PATH), _show(repo_dir, commit, SIGNATURE_PATH)
+    if content is None:
+        raise PolicyInvalid(f"{POLICY_PATH} does not exist at {commit}; no session can be opened without a policy")
+    if signature is None:
+        raise PolicyInvalid(f"{SIGNATURE_PATH} does not exist at {commit}; the policy is not signed")
+    try:
+        data = yaml.safe_load(content.decode("utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError):
+        raise PolicyInvalid(f"{POLICY_PATH} at {commit} is not valid YAML") from None
+    problem = form_problem(data)
+    if problem or data.get("schema") != "factory/policy/1":
+        raise PolicyInvalid(f"{POLICY_PATH} at {commit} does not conform to factory/policy/1: {problem or 'wrong schema'}")
+    signer = _policy_signer(repo_dir, commit, content, signature)
+    session = data["session"]
+    return Policy(policy_hash(content), signer, session["tasks"], session["max_hours"], session["max_approvals"])
+
+
+def _policy_signer(repo_dir: Path | str, commit: str, content: bytes, signature: bytes) -> str:
+    """The human approver of the frame at `commit` whose key signed the policy in the namespace of policies."""
+    signers, frame = _show(repo_dir, commit, ".factory/allowed_signers"), _show(repo_dir, commit, ".factory/frame.yaml")
+    if signers is None or frame is None:
+        raise PolicyInvalid(f"the list of signers or the frame does not exist at {commit}")
+    approvers = [a for a in (yaml.safe_load(frame.decode("utf-8")) or {}).get("approvers", []) if role_of(a) == ROLE_HUMAN]
+    with tempfile.TemporaryDirectory(prefix="factory-policy-") as tmp:
+        signers_file, signature_file = Path(tmp) / "allowed_signers", Path(tmp) / "policy.sig"
+        signers_file.write_bytes(signers)
+        signature_file.write_bytes(signature)
+        for approver in approvers:
+            verified = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(signers_file), "-I", approver,
+                                       "-n", NAMESPACE, "-s", str(signature_file)], input=content, capture_output=True)
+            if verified.returncode == 0:
+                return approver
+    raise PolicyInvalid(f"the signature of {POLICY_PATH} at {commit} verifies for no human approver of the frame "
+                        f"in the namespace {NAMESPACE}")
+
+
+def gate_knows_sessions(repo_dir: Path | str, commit: str) -> bool:
+    """Whether the gate script on the default branch at `commit` names the role of a session (ADR-0013, remaining risks)."""
+    gate = _show(repo_dir, commit, ".factory/gate/approval_gate.py")
+    return gate is not None and GATE_KNOWS_SESSIONS.encode("ascii") in gate
+
+
+# -------------------------------------------------------------- the key files
+
+def key_file(repo_dir: Path | str) -> Path:
+    """Where the private session key of a project lies while a session is open: in the state folder of the user."""
+    return local_cache.state_folder(repo_dir) / "session" / "key"
+
+
+def public_key(key: Path) -> str:
+    """Type and key of the public half, read from `<key>.pub`."""
+    return " ".join(key.with_name(key.name + ".pub").read_text(encoding="utf-8").split()[:2])
+
+
+def make_key(repo_dir: Path | str) -> Path:
+    """A new ed25519 key pair without passphrase and without comment, in the state folder. Raises OSError."""
+    key = key_file(repo_dir)
+    key.parent.mkdir(parents=True, exist_ok=True)
+    made = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(key)],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if made.returncode != 0:
+        raise OSError(f"the session key could not be made: {made.stderr.strip()}")
+    return key
+
+
+def delete_key(repo_dir: Path | str, sleep=time.sleep) -> bool:
+    """Delete both key files; True if one of them existed. A file Windows holds for a moment is tried again. Raises OSError."""
+    key = key_file(repo_dir)
+    existed = False
+    for file in (key, key.with_name(key.name + ".pub")):
+        existed = file.exists() or existed
+        local_cache.remove(file, sleep)
+    return existed
+
+
+# ----------------------------------------------------------------- the session
+
+@dataclass(frozen=True)
+class OpenSession:
+    """The grant of a session whose key file is on this machine."""
+    grant: Record
+    key: Path
+
+    @property
+    def id(self) -> str:
+        return self.grant.id
+
+    @property
+    def principal(self) -> str:
+        return session_principal(self.grant.id)
+
+    @property
+    def valid_until(self) -> int:
+        return _epoch(self.grant.data["valid_until"])
+
+    @property
+    def max_approvals(self) -> int:
+        return self.grant.data["max_approvals"]
+
+    @property
+    def policy_hash(self) -> str:
+        return self.grant.data["policy"]
+
+    def approvals(self, records: list[Record]) -> list[Record]:
+        return [r for r in records if r.kind == "approval" and r.data.get("session") == self.id]
+
+    def end(self, records: list[Record]) -> Record | None:
+        return next((r for r in records if r.kind == "session-end" and r.data["session"] == self.id), None)
+
+    def problems(self, records: list[Record], now: int, policy: Policy | None = None, task: str | None = None) -> list[str]:
+        """Why the session cannot approve now; empty if it can. `policy` is the one of the default branch, if asked for."""
+        found = []
+        if (end := self.end(records)) is not None:
+            found.append(f"the session {self.id} ended with {end.id}")
+        if now >= self.valid_until:
+            found.append(f"the session {self.id} was valid until {self.grant.data['valid_until']}, which has passed")
+        if len(self.approvals(records)) >= self.max_approvals:
+            found.append(f"the session {self.id} has given its {self.max_approvals} approvals")
+        if policy is not None and policy.hash != self.policy_hash:
+            found.append(f"the policy of the default branch ({policy.hash}) is not the one the session was opened under "
+                         f"({self.policy_hash})")
+        if policy is not None and task is not None and not policy.allows_task(task):
+            found.append(f"the policy does not allow a session to approve {task}")
+        return found
+
+
+def find_open(repo_dir: Path | str, records: list[Record]) -> OpenSession | None:
+    """The session whose key file lies in the state folder, with its grant; None if no key file exists.
+
+    Raises SessionRefused if a key file exists that no grant on the records branch names.
+    """
+    key = key_file(repo_dir)
+    if not key.is_file():
+        return None
+    try:
+        held = public_key(key)
+    except OSError as exc:
+        raise SessionRefused(f"the session key {key} cannot be read: {exc.strerror}") from None
+    for grant in (r for r in records if r.kind == "grant"):
+        if " ".join(grant.data["session_key"].split()[:2]) == held:
+            return OpenSession(grant, key)
+    raise SessionRefused(f"a session key lies in {key.parent}, but no grant on the records branch names it")
+
+
+def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int) -> dict[str, Any]:
+    """The grant of a new session: valid until the policy's hours, within the bounds of ADR-0013."""
+    hours = min(policy.max_hours, LONGEST_HOURS)
+    return {"schema": "factory/grant/1", "id": grant_id, "created": time_text(now), "by": by,
+            "session_key": public_key(key), "policy": policy.hash, "valid_until": time_text(now + hours * 3600),
+            "max_approvals": min(policy.max_approvals, MOST_APPROVALS)}
+
+
+def end_record(end_id: str, session: OpenSession, records: list[Record], now: int) -> dict[str, Any]:
+    return {"schema": "factory/session-end/1", "id": end_id, "created": time_text(now), "by": session.principal,
+            "session": session.id, "approvals": len(session.approvals(records))}

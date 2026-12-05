@@ -23,7 +23,8 @@ def test_valid_examples_load(path):
 def test_every_kind_has_a_valid_example():
     kinds = {load_record(p)["schema"] for p in VALID}
     assert kinds == {f"factory/{k}/1" for k in
-                     ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result", "rejection")}
+                     ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result", "rejection",
+                      "grant", "session-end", "policy")}                     # the last three proposed with RC-005
 
 
 # Each invalid example and a word the reason must contain.
@@ -51,6 +52,10 @@ INVALID = {
     "run-usage-of-both-forms.yaml": "usage",
     "run-usage-zero-as-text.yaml": "usage",
     "run-report-unknown-state.yaml": "report",
+    # RC-005 (proposed): a session approves changes only, names its grant and policy, and a policy stays within four hours
+    "approval-session-of-states.yaml": "covers",
+    "approval-session-without-grant.yaml": "session",
+    "policy-too-long.yaml": "max_hours",
 }
 
 

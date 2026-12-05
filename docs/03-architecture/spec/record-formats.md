@@ -36,6 +36,10 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | `factory-records` | `evidence/EV-…/` | evidence (four files, section 7) | factory |
 | `factory-records` | `blockers/BLK-….yaml` | blocker | factory |
 | `factory-records` | `decisions/DEC-….yaml` | decision that closes a blocker | human |
+| default | `.factory/policy.yaml`, `.factory/policy.yaml.sig` | policy of the project for sessions, with its detached signature (proposed with RC-005, ADR-0013; not in force) | human |
+| `factory-records` | `sessions/SES-….yaml` | grant of a session (proposed with RC-005) | human |
+| `factory-records` | `approvals/changes/<commit>/APR-….yaml` | approval of a change given in a session, `by` the session (proposed with RC-005) | session key |
+| `factory-records` | `sessions/ends/END-….yaml` | end of a session (proposed with RC-005) | session key |
 
 Artifacts on the default branch change only through an approved pull request (ADR-0005). Records on `factory-records` are added once and never changed (ADR-0006): **one record per commit**, and that commit is signed with the key whose role matches the field `by` of the record. The path of a change approval and of a rejection of a change contains the full commit identifier, so that `approval-gate` finds it.
 
@@ -46,7 +50,7 @@ Artifacts on the default branch change only through an approved pull request (AD
 | Requirement, task | `REQ-0001`, `TASK-0001`, numbered in sequence, never reused | human |
 | Records | `<KIND>-<time>-<6 hex>`, for example `RUN-20261124T201503Z-3f9a0c` | factory, from the time of creation and 3 random bytes |
 
-`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`. Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
+`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`, and, proposed with RC-005, `SES` (the grant of a session) and `END` (its end). Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
 
 ## 4. State identifier
 
@@ -148,6 +152,45 @@ reason: The change solves the task in a way the owner does not want.
 
 A rejection is signed with the human key, like an approval, and holds for exactly the commit it names. It is never taken back: a rejected commit is not merged, also if an approval for it exists. The task is implemented again by a new run, which gives a new commit.
 
+**Approval of a change in a session** (proposed with RC-005 and the draft [ADR-0013](../adr/ADR-0013-session-key.md), 5 Dec 2026; not in force). The same path and form as the approval of a change, but `by` is the principal of the session, `<grant id>@role-session`, the commit is signed with the session key, and two fields name the session and the policy it was given under. An approval of states never has them: the format refuses one that does.
+
+```yaml
+by: SES-20261205T090000Z-5e5510@role-session
+session: SES-20261205T090000Z-5e5510
+policy: "sha256:…"                   # the hash of .factory/policy.yaml the grant names
+covers:
+  - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
+```
+
+**Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; proposed with RC-005). Written by `factory session open`, signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the approval of a change and the end of this session only (ADR-0013, point 3).
+
+```yaml
+session_key: ssh-ed25519 AAAA…       # the public half; the private half is a file of the human's user, deleted at the close
+policy: "sha256:…"                   # the hash of .factory/policy.yaml at the head of the default branch
+valid_until: 2026-12-05T13:00:00Z    # at most four hours after created, and not more than the policy allows
+max_approvals: 10                    # at most ten, and not more than the policy allows
+```
+
+**End of a session** (`sessions/ends/END-….yaml`, schema `factory/session-end/1`; proposed with RC-005). Written by `factory session close`, signed with the session key, before `valid_until`; after it the session has ended by its time and no end record is written.
+
+```yaml
+by: SES-20261205T090000Z-5e5510@role-session
+session: SES-20261205T090000Z-5e5510
+approvals: 2                         # how many approvals the session gave
+```
+
+**Policy of the project** (`.factory/policy.yaml` on the default branch, schema `factory/policy/1`; proposed with RC-005). Not a record: a file of the default branch like the frame, changed only through an owner change, signed as a file by the human: `ssh-keygen -Y sign -f <human key> -n factory-policy .factory/policy.yaml` writes `.factory/policy.yaml.sig` next to it. A policy whose signature does not verify in that namespace against a human approver on the list of signers of the same commit is no policy.
+
+```yaml
+schema: factory/policy/1
+project: trusscalc
+session:
+  approves: [change]                 # in stage A.1 only change
+  tasks: all                         # or a list of task identifiers
+  max_hours: 4                       # at most 4
+  max_approvals: 10                  # at most 10
+```
+
 **Rule for a merge.** A change approval counts only if all of the following hold:
 
 - the evidence it names exists on the records branch, written by the factory in a commit signed with the recording key;
@@ -156,6 +199,8 @@ A rejection is signed with the human key, like an approval, and holds for exactl
 - no rejection exists for that commit.
 
 The point on `result.json` does not rely on the records of the factory, so a stolen recording key cannot make a change pass. The stored bundle and trusted root serve later checks without the platform (DR-025). How `approval-gate` does this is defined in the specification of GitHub and CI.
+
+An approval given in a session counts only if, in addition, the five conditions of ADR-0013, point 4, hold: a grant before it, signed by a human approver, that names the key; the hash of the policy of the grant, equal to the hash of the signed policy at the head of the default branch; a policy that allows the kind and the task, and a grant within it and within four hours and ten approvals; a committer time not after `valid_until`, a time of the check before it, and no end record of the session; and the approval within the count of the grant. A session approval that fails one of them is refused alone; the branch stays valid (proposed with RC-005; the gate that checks this is prepared as a patch with RC-005 and not applied).
 
 **Work order** (`workorders/WO-….yaml`), written before the start (DR-024). The instruction is copied in, so that a work order can be read on its own.
 

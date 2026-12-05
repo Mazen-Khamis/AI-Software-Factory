@@ -7,6 +7,7 @@ so that forged and invalid commits can be made as well.
 
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 from factory.records_branch import RecordsBranch
@@ -56,6 +57,15 @@ def keygen(folder, name, passphrase=""):
 
 def public(key):
     return " ".join(Path(str(key) + ".pub").read_text(encoding="utf-8").split()[:2])
+
+
+def signed_policy(key, content, folder):
+    """The detached signature of a policy, as the owner makes it: `ssh-keygen -Y sign -n factory-policy` (ADR-0013, proposed)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    file = Path(tempfile.mkdtemp(dir=folder)) / "policy.yaml"     # ssh-keygen writes no second signature over a first
+    file.write_bytes(content)
+    subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", "factory-policy", str(file)], check=True, capture_output=True)
+    return file.with_name("policy.yaml.sig").read_bytes()
 
 
 class Project:

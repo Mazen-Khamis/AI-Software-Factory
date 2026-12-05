@@ -18,7 +18,7 @@ from factory.verification import VERIFICATION_BLOCKERS
 STAGES = ("requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge")
 EVENTS_AT_MOST = 300                           # what one answer carries; `total` says how many there are
 RESULTS = ("passed", "failed", "not executable")
-RECORD_KINDS = ("approval", "rejection", "decision", "evidence", "workorder", "run", "blocker")
+RECORD_KINDS = ("approval", "rejection", "decision", "evidence", "workorder", "run", "blocker")   # the sums of `summary`
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
