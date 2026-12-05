@@ -25,7 +25,7 @@ FR-170 (the assistant), IR-027 (its one route), SR-046 (its key and what is sent
 ## Decision (proposed)
 
 1. **The assistant calls the Messages API of the model provider with an API key of its own.** The local server reads it from the environment variable `FACTORY_ASSISTANT_API_KEY` when it starts, and from nowhere else.
-2. **Never `ANTHROPIC_API_KEY`.** The factory neither reads nor sets it. A machine on which it is set would bill Claude Code per token.
+2. **Never `ANTHROPIC_API_KEY`.** The factory neither reads nor sets it. A machine on which it is set would bill Claude Code per token. `factory doctor` says whether the variable is set and warns; it reads no value (added on 5 Dec 2026 with the check, not reviewed).
 3. **The coding agents keep their access.** Nothing of ADR-0007 changes for a run: the secret `CLAUDE_CODE_OAUTH_TOKEN` of the project repository, the limits of the factory, the register of accesses.
 4. **The spending limit is set by the human at the provider**, in the console, for a workspace that holds this key only. The factory cannot set or read it. The factory limits what it can: the size of a question, ten questions per minute, five rounds of tools and a fixed number of tokens per answer.
 5. **Where the key is.** In the memory of the server process and in the request to the provider. It is never sent to the browser, never printed, never written to a log, a file, a record or a report; a message of the provider is scrubbed of it before it is shown.

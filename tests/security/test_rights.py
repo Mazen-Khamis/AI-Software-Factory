@@ -145,8 +145,10 @@ def test_checkouts_of_the_document_are_the_checkouts_of_the_workflows():
 @pytest.mark.req("SR-007", "SR-006")
 def test_nothing_in_the_factory_holds_a_path_to_a_human_key_or_asks_a_key_agent():
     """A human key is a path the owner types. The one place that names its usual path sets a variable for him."""
-    # factory-env.bat sets the variable HUM; check_devcontainer.sh checks that no key agent is forwarded into the container
-    allowed = {ROOT / "tools" / "owner" / "factory-env.bat", ROOT / "tools" / "check_devcontainer.sh"}
+    # factory-env.bat sets the variable HUM; check_devcontainer.sh checks that no key agent is forwarded into the container;
+    # key_agent.py asks the agent, for `factory doctor`, only how many keys it holds (added 5 Dec 2026 with that check)
+    allowed = {ROOT / "tools" / "owner" / "factory-env.bat", ROOT / "tools" / "check_devcontainer.sh",
+               ROOT / "src" / "factory" / "cli" / "key_agent.py"}
     found = []
     for folder in ("src", "tools"):
         for file in sorted((ROOT / folder).rglob("*")):

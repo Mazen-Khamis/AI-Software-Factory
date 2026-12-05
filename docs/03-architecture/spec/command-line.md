@@ -33,7 +33,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 
 | Subcommand | Key | What it does | Requirement |
 | --- | --- | --- | --- |
-| `factory doctor` | – | checks the environment and the project: git, gh, gitleaks and their versions, the factory checkout clean on `main`, both keys present (not read), the project's rules of github-and-ci.md 8.3 and the shipped files; one line per check | IR-020 |
+| `factory doctor` | – | checks the environment and the project: git, gh, gitleaks and their versions, the factory checkout clean on `main`, both keys present (not read), whether `FACTORY_ASSISTANT_API_KEY` and `ANTHROPIC_API_KEY` are set (only "set" or "not set", the value is not read; a set `ANTHROPIC_API_KEY` fails the check, because Claude Code would bill the API with it), whether an ssh-agent holds keys (the number only, from `ssh-add -l`; a key held fails the check, ADR-0005), the project's rules of github-and-ci.md 8.3 and the shipped files; one line per check (the three checks of the variables and the agent added on 5 Dec 2026, not reviewed) | IR-020 |
 | `factory inbox` | – | everything that waits for the human, each with its reason and the command that resolves it: states to approve, changes with passed evidence and no approval, open blockers, changes approved and ready to merge, open runs | FR-146 |
 | `factory status` | – | the table of runs of today's `owner.py status`, shorter by default, `--all` for every run | – |
 | `factory chain REQ-…` | – | the chain of a requirement: requirement → tasks → approved states → work orders and runs → evidence → approval of the change → merge commit, each with the state or commit it refers to, as a tree | FR-120 |
