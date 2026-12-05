@@ -22,9 +22,9 @@ Only requirements with the state "active" are counted. A requirement appears und
 
 Three of the rows in column A are FR-147, FR-164 and IR-025, added on 3 Dec 2026 for stage A.1 with RC-003 Draft 5. They take effect only with the approval of the RC-003 row in [changes.md](changes.md); no entry in `approvals.md` covers them.
 
-Rows of RC-006 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-006 row in [changes.md](changes.md)): FR-148, QR-025, IR-026, FR-165, FR-166.
+Rows of RC-006 (4 Dec 2026, stage A.1, approved; they take effect only with the approval of the RC-006 row in [changes.md](changes.md)): FR-148, QR-025, IR-026, FR-165, FR-166.
 
-Rows of RC-007 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-007 row in [changes.md](changes.md)): FR-149, FR-167, FR-150, FR-168, FR-169.
+Rows of RC-007 (4 Dec 2026, stage A.1, approved; they take effect only with the approval of the RC-007 row in [changes.md](changes.md)): FR-149, FR-167, FR-150, FR-168, FR-169.
 
 ## 2. Findings
 
