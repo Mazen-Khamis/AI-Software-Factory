@@ -30,7 +30,7 @@ packages = ["factory", "factory.adapters", "factory.center", "factory.center.fix
 [tool.setuptools.package-data]
 factory = ["project_files/.github/workflows/*.yml", "project_files/.factory/verify/*.py", "project_files/.factory/gate/*.py",
            "project_files/.factory/agent/*.py", "project_files/.factory/agent/*.json",
-           "center/static/*", "center/static/screens/*", "center/static/viz/*"]
+           "center/static/*", "center/static/screens/*", "center/static/viz/*", "center/*.json"]
 "factory.center.fixtures" = ["*.json", "mock/*.json"]
 "factory.schemas" = ["*.schema.json"]
 

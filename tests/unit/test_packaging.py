@@ -56,6 +56,7 @@ def test_the_built_package_holds_every_file_of_the_frontend_every_fixture_and_ev
     missing = [name for name in files_under(STATIC) if f"factory/center/static/{name}" not in names]
     missing += [name for name in files_under(FIXTURES) if f"factory/center/fixtures/{name}" not in names]
     missing += [file.name for file in SCHEMAS.glob("*.schema.json") if f"factory/schemas/{file.name}" not in names]
+    missing += [name for name in ("factory/center/assistant-provider.json",) if name not in names]
     assert not missing, f"not in the package; see package-data in pyproject.toml: {missing}"
 
 

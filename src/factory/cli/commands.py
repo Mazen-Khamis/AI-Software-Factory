@@ -746,14 +746,16 @@ def export(session: Session, args) -> Result:
 
 
 def serve(session: Session, args) -> Result:
-    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes nothing."""
-    from factory.center import adapters, server
+    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes no record."""
+    from factory.center import adapters, assistant, server
     if args.mock and not adapters.FIXTURES.is_dir():
         raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
                           action("install the factory again, or run it from a checkout of its repository"))
     adapter = adapters.MockAdapter() if args.mock else adapters.LiveAdapter(session.project)
+    # the use of the assistant is kept beside the cache of the project; the mock has no project and keeps none
+    use_log = None if args.mock else local_cache.state_folder(session.project) / assistant.USE_LOG
     try:
-        address = server.serve(adapter, args.port, session.out.note)
+        address = server.serve(adapter, args.port, session.out.note, assistant.access_from_environment(use_log))
     except OSError as exc:
         raise Environment("port_not_usable", f"the port {args.port} on 127.0.0.1 cannot be used: {exc}",
                           action("name another port with --port")) from None
