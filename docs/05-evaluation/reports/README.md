@@ -12,6 +12,7 @@ A report says what was done, decided and checked at its date. It is not updated 
 | [2026-12-04-workspace/](2026-12-04-workspace/report.md) | The command center as one workspace: Mission Control, workflow, timeline |
 | [2026-12-04-head-store-windows/](2026-12-04-head-store-windows/report.md) | The stored head of the records on Windows |
 | [2026-12-04-onboarding/](2026-12-04-onboarding/report.md) | Onboarding and documentation cleanup: entry documents, the moves of this table, the frontend handbook; with the [move manifest](2026-12-04-onboarding/move-manifest.md) |
+| [2026-12-05-install/](2026-12-05-install/report.md) | The record schemas shipped with the package; RC-008 applied to FR-164 and FR-166 |
 
 What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
 
