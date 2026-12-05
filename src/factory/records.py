@@ -17,7 +17,9 @@ from typing import Any, Iterable
 import yaml
 from jsonschema import Draft202012Validator
 
-SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"
+# An installed package carries the schemas beside this module (pyproject.toml). In a checkout they lie in schemas/ at its root.
+_WITH_THE_PACKAGE = Path(__file__).resolve().parent / "schemas"
+SCHEMA_DIR = _WITH_THE_PACKAGE if _WITH_THE_PACKAGE.is_dir() else Path(__file__).resolve().parents[2] / "schemas"
 
 RECORD_KINDS = ("APR", "REJ", "WO", "RUN", "EV", "BLK", "DEC")
 _SCHEMA_VALUE = re.compile(r"^factory/([a-z]+)/(\d+)$")

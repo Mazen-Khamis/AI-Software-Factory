@@ -14,7 +14,7 @@ How a person changes this repository: setup, tests, branches, pull requests. For
 You need Git and Python 3.12 or later.
 
 ```
-git clone <address of this repository> factory
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python3 -m venv ../venv
 . ../venv/bin/activate

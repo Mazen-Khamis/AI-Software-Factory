@@ -22,9 +22,9 @@ Only requirements with the state "active" are counted. A requirement appears und
 
 Three of the rows in column A are FR-147, FR-164 and IR-025, added on 3 Dec 2026 for stage A.1 with RC-003 Draft 5. They take effect only with the approval of the RC-003 row in [changes.md](changes.md); no entry in `approvals.md` covers them.
 
-Rows of RC-006 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-006 row in [changes.md](changes.md)): FR-148, QR-025, IR-026, FR-165, FR-166.
+Rows of RC-006 (4 Dec 2026, stage A.1, approved; they take effect only with the approval of the RC-006 row in [changes.md](changes.md)): FR-148, QR-025, IR-026, FR-165, FR-166.
 
-Rows of RC-007 (4 Dec 2026, stage A.1, not approved; they take effect only with the approval of the RC-007 row in [changes.md](changes.md)): FR-149, FR-167, FR-150, FR-168, FR-169.
+Rows of RC-007 (4 Dec 2026, stage A.1, approved; they take effect only with the approval of the RC-007 row in [changes.md](changes.md)): FR-149, FR-167, FR-150, FR-168, FR-169.
 
 ## 2. Findings
 
@@ -193,13 +193,13 @@ Requirements whose source names what they are derived from (overview, rule 2).
 | SR-006 | G4, P3 via FR-023 |
 | SR-024 | G3, G4 via FR-023 and FR-081 |
 | FR-147 | G4, G8, P9 via RC-003 Draft 5 |
-| FR-164 | G8, P9 via FR-161 and RC-003 Draft 5 |
+| FR-164 | G8, P9 via FR-161, RC-003 Draft 5 and RC-008 |
 | IR-025 | G8, R7, P9 via RC-003 Draft 5 |
 | FR-148 | G3, P1 via SR-024 and RC-006 |
 | QR-025 | G8 via FR-147 and RC-006 |
 | IR-026 | G8, P9 via IR-024 and RC-006 |
 | FR-165 | G8, P9 via FR-161 and RC-006 |
-| FR-166 | G8, P9 via SR-040, FR-164, RC-006 and RC-007 |
+| FR-166 | G8, P9 via SR-040, FR-164, RC-006, RC-007 and RC-008 |
 | FR-149 | G8, P9 via FR-147, CR-009 and RC-007 |
 | FR-167 | G8, P9 via FR-164, FR-166 and RC-007 |
 | FR-150 | G3, G8, P9 via FR-120, FR-146 and RC-007 |
