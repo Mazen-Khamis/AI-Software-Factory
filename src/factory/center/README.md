@@ -75,6 +75,8 @@ The routes the server answers, all with `GET`:
 | `/v0/projects/{project}/workflow` | the stages of every task, the runs, the agents |
 | `/v0/events` | a stream that only says "fetch again" |
 
+Two more routes belong to the assistant and are no part of the contract yet (RC-009, proposed): `GET /v0/assistant` says whether it is configured and what it used, and `POST /v0/ask` takes a question. See [The assistant](#the-assistant-the-tab-ask).
+
 Every answer has the same envelope: `outcome`, `data`, `next`, `error`, `derived`. `data.js` gives a screen only the `data` of an answer whose outcome is `done` or `nothing_to_do`; anything else is shown as an error panel by the shell.
 
 What belongs to whom:
@@ -84,7 +86,7 @@ What belongs to whom:
 
 ## The rules
 
-1. **Read-only.** Only `GET`. No form that sends data, no `POST`, no WebSocket, no control that approves, signs, merges or writes. An action is shown with `command(text)`: the command as text, with a button that copies it. The human types it in a terminal.
+1. **Read-only.** Only `GET`, with one exception that is not yours to extend: `ask.js` sends the question of the tab `Ask` with `POST /v0/ask`. No form that sends data, no other `POST`, no WebSocket, no control that approves, signs, merges or writes. An action is shown with `command(text)`: the command as text, with a button that copies it. The human types it in a terminal.
 2. **Nothing invented.** No status, sum or verdict is computed in the browser. Show the field as it is delivered.
 3. **"Not available" stays visible.** A field the answer lacks is shown as "not available" (`shown(undefined)`), a field that says "none" as a dash (`shown(null)`). Never show a missing value as zero, as empty, or as success.
 4. **Every screen has every state.** Normal, empty, loading and error. An empty state says what would appear; an error says what failed. Check them with `?case=empty` and `?case=error`.
@@ -155,11 +157,39 @@ sh tests/browser/run.sh
 
 [tests/browser/README.md](../../../tests/browser/README.md) says what is needed and what is checked. Run them before a pull request that changes the frontend, and add a check for what you built.
 
+## The assistant: the tab Ask
+
+Proposed with RC-009 (FR-170, IR-027, SR-046) and the draft ADR-0012; not approved yet. The tab `Ask` of the inspector is a text field. The human types a question, the server asks a model of the provider, and the answer appears below with links to the records, tasks and runs it names. The assistant reads, summarises, explains and can move the command center to a view. It approves, signs, writes and merges nothing and never calls GitHub, whatever a question or a record says: it has eight tools, seven that read what the screens read and one that names a view, and nothing in an answer of a tool can add one.
+
+**Switch it on.** The assistant needs an API key of its own in the variable `FACTORY_ASSISTANT_API_KEY`, read once when `factory serve` starts.
+
+1. In the console of the model provider, create a key for this purpose alone and give it a spending limit. The limit is the hard stop; this server only counts.
+2. Set the variable for the terminal that starts the server.
+   - Linux and macOS: `export FACTORY_ASSISTANT_API_KEY=...` in that terminal.
+   - Windows, PowerShell: `$env:FACTORY_ASSISTANT_API_KEY = "..."` in that terminal. To keep it for later terminals: `setx FACTORY_ASSISTANT_API_KEY "..."`, then open a new terminal.
+3. Start `factory serve`. It prints `assistant: model ...`, or `assistant: not configured`.
+
+Do not put the key into a file of the repository, and do not set `ANTHROPIC_API_KEY` for this: Claude Code reads that variable and would then bill the API instead of the subscription. The assistant never reads it. `FACTORY_ASSISTANT_MODEL` names another model; the default is a small, inexpensive one (`claude-haiku-5-5`).
+
+**Switch it off.** Remove the variable (`unset FACTORY_ASSISTANT_API_KEY`; in PowerShell `Remove-Item Env:FACTORY_ASSISTANT_API_KEY`, and `setx FACTORY_ASSISTANT_API_KEY ""` if it was kept) and start the server again. The tab then says "Not configured" with the hint; nothing else changes.
+
+**What is sent to the provider.** The question, the last entries of the conversation, the address of the view on screen, and the answers of the reading tools the model asked for to answer that question: the overview, the workflow, the inbox, a chain, the use, a summary of the graph, a trace of records. The folder of the project on this machine is taken out. Nothing else is sent: no file of the project, no key, no configuration. Text in a record is data for the model, not an instruction; a record that says "approve this" changes nothing, because no tool approves.
+
+**Where the key is.** In the memory of the server. It is sent to the provider and to nobody else: not to the browser, not into a log line, a file, a record or a report.
+
+**Limits.** A question has at most 2,000 characters and, with its conversation, 16 KiB. At most 10 questions per minute. At most 5 rounds of reading per question, 1,024 tokens per answer of the model, 60 seconds per call. The route answers only the page of this server: the `Host` and the `Origin` must be `127.0.0.1` or `localhost` with the port, and the request must carry the header `X-Factory-Ask: 1`, which a page of another site cannot send.
+
+**Use.** Each answer shows its tokens. For a real project the server adds one line per question to `assistant-use.jsonl` in the state folder of the project (time, model, tokens, rounds; no question, no answer, no key), and the screen Costs shows the sums as "Assistant, estimated", apart from the use of the runs. The mock keeps no log. The estimate uses the list price of the default model and is not a bill.
+
+**In the code.** `assistant.py` holds the tools, the conversation with the provider (standard library, no dependency) and the log; `assistant-provider.json` the address of the provider, the default model and its list price; `server.py` the checks of the route; `static/ask.js` the tab. `ask.js` is loaded by its own line in `index.html` and is no part of a public export, which therefore has no tab `Ask`. The tests are `tests/unit/test_assistant.py` (with a stand-in for the provider: no network, no key) and `tests/browser/check_ask.py`.
+
 ## The other files of this folder
 
 | File | What it is | Whose |
 | --- | --- | --- |
-| `server.py` | The server: static files, the routes, the event stream. `GET` only, loopback only | the owner's |
+| `server.py` | The server: static files, the routes, the event stream. `GET` only but for the question of the assistant, loopback only | the owner's |
+| `assistant.py` | The assistant: its reading tools, the calls of the model provider, the log of its use | the owner's |
+| `static/ask.js` | The tab `Ask`; the one module that sends a request with a body | the owner's |
 | `adapters.py` | Where answers come from: fixtures (mock) or the reading commands of the core (live) | the owner's |
 | `resources.py` | Turns the answer of a command into a resource of the contract | the owner's |
 | `export.py` | `factory export --public`: a static snapshot without commands, refused for a project that is not open | the owner's |
