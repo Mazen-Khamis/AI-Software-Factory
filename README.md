@@ -27,7 +27,7 @@ You need Git and Python 3.12 or later. Nothing else: no account, no key, no proj
 Linux and macOS:
 
 ```
-git clone <address of this repository> factory
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python3 -m venv ../venv
 ../venv/bin/python -m pip install .
@@ -37,7 +37,7 @@ python3 -m venv ../venv
 Windows (command prompt or PowerShell):
 
 ```
-git clone <address of this repository> factory
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python -m venv ..\venv
 ..\venv\Scripts\python -m pip install .
@@ -138,7 +138,7 @@ Setup is manual and takes over an hour today. There is no installer and no hoste
 **Install**
 
 ```
-git clone <address of this repository> factory
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python -m venv ../venv
 ../venv/bin/python -m pip install -e ".[dev]"
