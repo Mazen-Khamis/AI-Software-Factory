@@ -170,3 +170,12 @@ dialog { background: var(--ed); color: var(--ink); border: 1px solid var(--rule)
   .loading { animation: pulse 0.18s ease-in 1; }
   @keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
 }
+
+/* a decision in a session (FR-174, proposed): Approve and Reject beside the command, a dialog that shows what would be signed */
+.decide-control { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.decide-approve { border-color: var(--ok); }
+.decide-reject { border-color: var(--warn); }
+dialog.decide { width: min(680px, 90vw); padding: 12px 16px; }
+dialog.decide .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+dialog.decide .result { border-left: 2px solid var(--ok); padding-left: 8px; margin-top: 12px; }
+dialog.decide .result.refused { border-left-color: var(--warn); }

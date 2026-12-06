@@ -83,8 +83,13 @@ def test_export_opens_from_the_folder_without_a_server(made, tmp_path):
     assert 'type="module"' not in page and 'href="/' not in page and 'src="/' not in page
     assert page.index('src="data.js"') < page.index('src="bundle.js"')              # the answers are there before the script runs
     assert not re.search(r"^\s*(import|export)\b", script, flags=re.M)               # a plain script, no module
-    assert {"/" + path.relative_to(export.STATIC).as_posix() for path in export.STATIC.rglob("*.js")} - {"/ask.js"} \
+    assert {"/" + path.relative_to(export.STATIC).as_posix() for path in export.STATIC.rglob("*.js")} - {"/ask.js", "/approve.js"} \
         == {f"/{name}" for name in export.MODULES} == set(re.findall(r'^modules\["([^"]+)"\] = ', script, flags=re.M))
+    page = (folder / "index.html").read_text(encoding="utf-8")
+    for word in ("approve.js", "ask.js", "factory-token"):                           # no control of a decision and no token (FR-174)
+        assert word not in page, word
+    for word in ("/v0/changes", "X-Factory-Token", "setDecisionControl(control)", "Approve the change"):
+        assert word not in script, word
     for name in export.MODULES:                                                      # every module comes after what it imports
         source = (export.STATIC / name).read_text(encoding="utf-8")
         for imported in re.findall(r'^import .* from "/([^"]+)";$', source, flags=re.M):

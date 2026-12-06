@@ -63,6 +63,10 @@ def _places(records, run_views) -> dict[str, tuple]:
                                  "approval of the change" if of_change else "approval of the states")
         elif record.kind == "rejection" and record.id not in places:
             places[record.id] = (None, None, "change_approval", "rejection of the change")
+        elif record.kind == "grant":                       # a session serves the approval of changes (RC-005, proposed)
+            places[record.id] = (None, None, "change_approval", "session opened")
+        elif record.kind == "session-end":
+            places[record.id] = (None, None, "change_approval", "session ended")
     for record in records:
         if record.kind == "decision":
             task, run, stage, _ = places.get(record.data["blocker"], (None, None, None, None))

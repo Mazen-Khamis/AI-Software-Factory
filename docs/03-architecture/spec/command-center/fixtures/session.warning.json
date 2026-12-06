@@ -3,43 +3,39 @@
   "resource": "session",
   "outcome": "done",
   "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "open": false,
+    "session": "SES-20261206T080000Z-5e5510",
+    "valid_until": "2026-12-06T12:00:00Z",
+    "approvals_left": 7,
+    "ended": [
+      "the session SES-20261206T080000Z-5e5510 was valid until 2026-12-06T12:00:00Z, which has passed"
+    ],
     "policy": {
       "hash": "sha256:9c9294a5d4b5a5fb0f72c1c80083707547f16ddca0a317cde0f96260462a73cd",
-      "signed_by": "owner@role-human",
-      "signature": "invalid",
-      "valid_from": "2026-12-01T08:00:00Z",
-      "allows": [
-        {
-          "decision": "approve_states",
-          "condition": "the acceptance tests of the task did not change since the last approval"
-        },
-        {
-          "decision": "merge",
-          "condition": "the change is approved and both checks passed"
-        }
-      ],
-      "always_passphrase": [
-        "approve the change of a run",
-        "reject",
-        "decide a blocker",
-        "sign a new policy"
-      ]
-    },
-    "session": {
-      "open": false,
-      "opened_at": null,
-      "expires_at": null,
-      "signatures": 0
+      "tasks": "all",
+      "max_hours": 4,
+      "max_approvals": 10
     }
   },
   "next": {
-    "action": "the policy is not signed by the human key; no session can be opened"
+    "command": "factory session close"
   },
   "error": null,
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
-    "commits": [],
+    "at": "2026-12-06T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
     "stale": false,
     "partial": []
   }

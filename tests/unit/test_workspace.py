@@ -349,7 +349,7 @@ def scripts() -> dict[str, str]:
 @pytest.mark.req("FR-167")
 def test_data_access_state_and_drawing_are_separate_modules_of_the_frontend():
     for name, text in scripts().items():
-        assert ("fetch(" in text or "EventSource" in text) == (name in ("data.js", "ask.js")), name    # one module reads, one asks
+        assert ("fetch(" in text or "EventSource" in text) == (name in ("data.js", "ask.js", "approve.js")), name    # one reads, one asks, one decides
         assert ("localStorage" in text or "sessionStorage" in text) == (name == "state.js"), name      # one module remembers
         if name.startswith("screens/") or name in ("shared.js", "inspector.js"):
             assert "location.hash =" not in text and '"/app.js"' not in text, name               # a screen draws, it does not steer
@@ -384,9 +384,14 @@ def test_the_last_visit_is_kept_in_the_browser_only_and_a_browser_without_storag
 @pytest.mark.req("FR-167")
 def test_no_control_of_the_frontend_approves_signs_or_writes_and_a_command_is_only_ever_copied():
     for name, text in scripts().items():
-        if name != "ask.js":                                                   # its one request can only ask (IR-027, proposed)
+        if name not in ("ask.js", "approve.js"):      # one can only ask (IR-027, proposed); one sends a confirmed click (FR-174, proposed)
             assert "method:" not in text and "POST" not in text, name
         assert "sendBeacon" not in text and "WebSocket" not in text, name
         for call in re.findall(r"clipboard\.\w+", text):
             assert call == "clipboard.writeText", (name, call)                 # text goes out to the clipboard, nothing comes in
     assert "<form" not in SOURCES["index.html"] and "<form" not in SOURCES["ask.js"] and '"form"' not in SOURCES["ask.js"]
+    assert "<form" not in SOURCES["approve.js"] and '"form"' not in SOURCES["approve.js"]
+    # the click (FR-174, proposed): the request names the run and carries no body, the token comes from the page, nothing else is sent
+    assert SOURCES["approve.js"].count("fetch(") == 1 and "body" not in SOURCES["approve.js"].split("fetch(")[1].split(")")[0]
+    assert 'meta[name="factory-token"]' in SOURCES["approve.js"] and 'name="factory-token" content=""' in SOURCES["index.html"]
+    assert "decisionControl ? decisionControl(item, picture) : command(item.command)" in SOURCES["shared.js"]

@@ -1,6 +1,6 @@
 // Decisions: everything that waits for the human, each with its reason and the command that resolves it.
 
-import { command, commandHeader, el, next, panel, pick, shown, table, when } from "/shared.js";
+import { commandHeader, decide, el, next, panel, pick, shown, table, when } from "/shared.js";
 import { inProject, isSelected } from "/state.js";
 
 export const KINDS = { approve_states: "states to approve", approve_change: "change to approve", blocker: "blocker",
@@ -21,7 +21,7 @@ export function render(picture, selection) {
       items.map((item) => [
         KINDS[item.kind] ?? item.kind, shown(item.project), to(item, { run: undefined, record: undefined }, item.task),
         to(item, { run: item.run, record: undefined }, item.run), item.reason,
-        item.since ? shown(item.since, when) : shown(item.since), shown(item.decision_by), command(item.command),
+        item.since ? shown(item.since, when) : shown(item.since), shown(item.decision_by), decide(item, picture),
       ]), (index) => isSelected(selection, items[index])),
     next(picture.envelope.next))];
 }

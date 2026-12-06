@@ -31,6 +31,7 @@
         "digest",
         "ask",
         "assistant",
+        "decision",
         ""
       ],
       "x-status": "Implemented",

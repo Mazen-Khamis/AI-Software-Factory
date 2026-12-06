@@ -77,6 +77,18 @@ export function command(text) {
   return el("span", { class: "command" }, el("code", {}, text), copy);
 }
 
+// How an item that waits is resolved: the command as text. approve.js, which a public snapshot never loads, sets a control
+// that adds Approve and Reject beside it while a session is open (FR-174, proposed); the command stays (IR-021).
+let decisionControl = null;
+
+export function setDecisionControl(make) {
+  decisionControl = make;
+}
+
+export function decide(item, picture) {
+  return decisionControl ? decisionControl(item, picture) : command(item.command);
+}
+
 export function next(step) {
   if (snapshot) return "";
   if (!step) return el("p", { class: "dim" }, "Next: nothing waits for you.");

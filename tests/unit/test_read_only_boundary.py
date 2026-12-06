@@ -115,7 +115,8 @@ def state_of(project):
 @pytest.mark.req("IR-025")
 def test_the_server_answers_get_only_and_refuses_every_other_method_on_every_path():
     paths = ["/v0/overview", "/v0/inbox", "/v0/projects/trusscalc", "/v0/projects/trusscalc/chains/REQ-0001",
-             "/v0/projects/trusscalc/graph", "/v0/projects/trusscalc/workflow", "/v0/events", "/", "/app.js", "/v0/unknown"]
+             "/v0/projects/trusscalc/graph", "/v0/projects/trusscalc/workflow", "/v0/session", "/v0/events", "/", "/app.js",
+             "/v0/unknown"]
     assert len([path for path in paths if any(pattern.fullmatch(path) for pattern, _ in ROUTES)]) == len(ROUTES)     # every route
     asked = [(method, path) for path in paths for method in OTHER_METHODS]
     for (method, path), status in zip(asked, requests_to(MockAdapter(), asked)):
@@ -134,7 +135,7 @@ def test_no_route_signs_writes_a_record_merges_approves_or_calls_github_for_a_re
     adapter = LiveAdapter(made.project.repo)
     name = adapter.get("overview")["data"]["projects"][0]["project"]["id"]
     paths = ["/v0/overview", "/v0/inbox", f"/v0/projects/{name}", f"/v0/projects/{name}/chains/REQ-0001",
-             f"/v0/projects/{name}/graph", f"/v0/projects/{name}/workflow", "/v0/events", "/", "/app.js"]
+             f"/v0/projects/{name}/graph", f"/v0/projects/{name}/workflow", "/v0/session", "/v0/events", "/", "/app.js"]
     assert len([path for path in paths if any(pattern.fullmatch(path) for pattern, _ in ROUTES)]) == len(ROUTES)     # every route
     statuses = dict(zip(paths, requests_to(LiveAdapter(made.project.repo), [("GET", path) for path in paths])))
     assert reached == [], reached
@@ -159,11 +160,14 @@ def test_the_guard_of_the_test_above_stops_a_write_a_call_of_github_and_a_signat
 def test_the_frontend_asks_the_server_in_one_module_only_and_only_with_get_but_for_the_question_of_the_tab_ask():
     scripts = {path.relative_to(STATIC).as_posix(): path.read_text(encoding="utf-8") for path in STATIC.rglob("*.js")}
     asking = sorted(name for name, text in scripts.items() if re.search(r"\b(fetch|EventSource|XMLHttpRequest)\s*\(", text))
-    assert asking == ["ask.js", "data.js"], f"only data.js and ask.js may ask the server, but these do: {asking}"
+    assert asking == ["approve.js", "ask.js", "data.js"], f"only data.js, ask.js and approve.js may ask the server, but these do: {asking}"
     fetches = re.findall(r"\bfetch\(([^)]*)\)", scripts["data.js"])
     assert fetches and all("method" not in call and "body" not in call for call in fetches), fetches
     question = scripts.pop("ask.js")                                     # IR-027, proposed: the one request with a body
     assert re.findall(r"\bfetch\(\s*([^,)]*)", question) == ['"/v0/ask"'] and question.count('"POST"') == 1
+    click = scripts.pop("approve.js")                                    # FR-174, proposed: the run in the path, no body, the token
+    assert re.findall(r"\bfetch\(\s*([^,)]*)", click) == ["`/v0/changes/${run}/${decision}`"] and click.count('"POST"') == 1
+    assert "body" not in click.split("fetch(")[1].split(")")[0] and "X-Factory-Token" in click
     for name, text in scripts.items():
         for sender in ("sendBeacon", "WebSocket", "XMLHttpRequest", ".submit(", "serviceWorker", "method:", "\"POST\"", "'POST'"):
             assert sender not in text, f"{name} holds {sender}"

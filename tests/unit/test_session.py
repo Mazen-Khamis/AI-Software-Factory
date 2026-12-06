@@ -438,3 +438,19 @@ def test_session_status_names_the_clause_of_the_policy_the_grant_names_and_nothi
     assert made.factory("session", "status", "--json").json["data"]["policy"] is None
     assert made.factory("session", "close").code == 0
     assert made.factory("session", "status", "--json").json["data"]["policy"] is None
+
+
+@pytest.mark.req("FR-172", "FR-149")
+def test_overview_and_inbox_answer_while_a_session_is_open_and_show_the_grant_and_the_end_as_events(made):
+    (run,) = opened(made)
+    (grant,) = made.records("grant")
+    overview = made.factory("overview", "--json")
+    assert overview.code == 0, overview
+    events = {event["record"]: event for event in overview.json["data"]["activity"]["events"]}
+    assert events[grant.id] == {"record": grant.id, "kind": "grant", "at": grant.data["created"], "task": None, "run": None,
+                                "stage": "change_approval", "text": "session opened"}
+    assert run in [item["run"] for item in made.factory("inbox", "--json").json["data"]["items"]]
+    assert made.factory("session", "close").code == 0
+    (end,) = made.records("session-end")
+    events = {event["record"]: event for event in made.factory("overview", "--json").json["data"]["activity"]["events"]}
+    assert events[end.id]["text"] == "session ended" and events[end.id]["kind"] == "session-end"

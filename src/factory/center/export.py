@@ -100,6 +100,8 @@ def write(folder: Path | str, made: dict[str, dict[str, Any]], static: Path = ST
     page = page.replace('href="/', 'href="').replace('<script type="module" src="/app.js"></script>',
                                                      '<script src="data.js"></script>\n  <script src="bundle.js"></script>')
     page = page.replace('  <script type="module" src="/ask.js"></script>\n', "")       # the assistant is not part of a snapshot
+    page = page.replace('  <script type="module" src="/approve.js"></script>\n', "")   # nor is a decision (FR-174, proposed)
+    page = page.replace('  <meta name="factory-token" content="">\n', "")              # the token belongs to one start of the server
     files = {"index.html": page, "tokens.css": (static / "tokens.css").read_text(encoding="utf-8"),
              "app.css": (static / "app.css").read_text(encoding="utf-8"), "bundle.js": bundle(static),
              "data.js": f"window.FACTORY_EXPORT = {json.dumps(made)};\n",

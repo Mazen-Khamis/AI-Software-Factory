@@ -82,8 +82,14 @@ def workflow(overview_data: dict[str, Any], workflow_data: dict[str, Any]) -> di
     return {**workflow_data, "project": project_of(overview_data)}
 
 
+def session(overview_data: dict[str, Any], status_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `session` from `factory session status --json`: what is left of a session and the clause of its policy; never the key."""
+    return {"project": project_of(overview_data), **{key: value for key, value in status_data.items() if key != "project"}}
+
+
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox}
-SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow}     # they take the answer of a second command
+SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session}     # they take the answer of a second command
+COMMAND_WORDS = {"session": ("session", "status")}         # where the words of the command are not the name of the resource
 
 
 def now() -> str:

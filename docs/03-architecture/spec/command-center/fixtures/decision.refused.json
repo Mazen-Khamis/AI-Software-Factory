@@ -1,0 +1,26 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "decision",
+  "outcome": "refused",
+  "data": {},
+  "next": {
+    "command": "factory reject RUN-20261202T140733Z-a81c27 --reason \"<why>\""
+  },
+  "error": {
+    "code": "rejection_needs_the_human_key",
+    "text": "a rejection is signed with the human key and the passphrase, in a terminal; a session gives none (RC-005, O-8), and nothing was signed"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-06T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}
