@@ -20,6 +20,7 @@ A report says what was done, decided and checked at its date. It is not updated 
 | [2026-12-06-rc005-click/](2026-12-06-rc005-click/report.md) | The click in the command center (RC-005, second step, proposed): `Approve` and `Reject` while a session is open, the route, the dialog, the core in a process of its own; Reject refused by O-8 |
 | [2026-12-06-gate-applied/](2026-12-06-gate-applied/report.md) | The gate knows sessions: the owner applied the prepared patch; its tests became tests of the rule in the repository; a session that gave all its decisions still writes its end record; what in the accepted ADR-0013 still reads as proposed |
 | [2026-12-06-owner-key-rotation/](2026-12-06-owner-key-rotation/report.md) | The owner retired his human key: the check of the owner counts only keys that are valid now; a backlog entry for the recovery of a lost human key |
+| [2026-12-06-rc005-first-session.md](2026-12-06-rc005-first-session.md) | RC-005 live for the first time in trusscalc: the chain grant, approval, end, what each field proves, why the session ended (a file, not a folder: the brief named the path) |
 
 What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
 
