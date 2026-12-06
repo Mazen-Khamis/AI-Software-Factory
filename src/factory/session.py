@@ -219,13 +219,18 @@ class OpenSession:
     def end(self, records: list[Record]) -> Record | None:
         return next((r for r in records if r.kind == "session-end" and r.data["session"] == self.id), None)
 
-    def problems(self, records: list[Record], now: int, policy: Policy | None = None, task: str | None = None) -> list[str]:
-        """Why the session cannot approve or reject now; empty if it can. `policy` is the one of the default branch, if asked for."""
+    def over(self, records: list[Record], now: int) -> list[str]:
+        """Why the session has ended: its end record, or its time; empty while it is open. The count ends nothing."""
         found = []
         if (end := self.end(records)) is not None:
             found.append(f"the session {self.id} ended with {end.id}")
         if now >= self.valid_until:
             found.append(f"the session {self.id} was valid until {self.grant.data['valid_until']}, which has passed")
+        return found
+
+    def problems(self, records: list[Record], now: int, policy: Policy | None = None, task: str | None = None) -> list[str]:
+        """Why the session cannot approve or reject now; empty if it can. `policy` is the one of the default branch, if asked for."""
+        found = self.over(records, now)
         if len(self.decisions(records)) >= self.max_approvals:
             found.append(f"the session {self.id} has given its {self.max_approvals} decisions (approvals and rejections count alike)")
         if policy is not None and policy.hash != self.policy_hash:

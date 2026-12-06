@@ -2,6 +2,8 @@
 
 5 and 6 Dec 2026, written by the coding agent (Claude Code). Branch `wp/rc005-session`, made from `origin/main` at `0f9add0`, four commits (WP-0 to WP-3 and this handover). Not pushed: the handover is a bundle (section "Handover"). The human was asleep; every decision below was taken by the agent and is open.
 
+Applied: the owner applied [gate.patch](gate.patch) on 6 Dec 2026 in the commit `16d742c` (branch `wp/gate-sessions`), after ADR-0013 was accepted; the tests of the patch became tests of the rule in the repository, `tests/unit/test_merge_rule_sessions.py` (report [2026-12-06-gate-applied](../2026-12-06-gate-applied/report.md)).
+
 ## What the human should read first
 
 1. **Nothing accepted, protected or shipped was changed.** RC-005 and ADR-0013 are proposed; the new and reworded requirement rows name RC-005 and are not in force; `approvals.md`, `verification.md`, every accepted decision record, the workflows, the gate script and the rule module `src/factory/merge_rule.py` are untouched. The change the gate needs lies as a patch under [gate.patch](gate.patch) with the notes of section "WP-3" and the tests of `tests/unit/test_gate_patch.py`, which apply it to a temporary copy.

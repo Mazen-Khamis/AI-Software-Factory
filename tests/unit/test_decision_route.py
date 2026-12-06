@@ -204,7 +204,8 @@ def test_the_core_refuses_a_task_outside_the_policy_a_session_past_its_time_and_
         made.clock.advance(4 * 60 + 1)
         status, answer = page.decide(run, "approve")                           # and past its time
         assert status == 409 and "which has passed" in answer["error"]["text"], answer
-        assert page.session()["open"] is False and len(page.session()["ended"]) == 2
+        session = page.session()
+        assert (session["open"], session["approvals_left"], len(session["ended"])) == (False, 0, 1)    # the time; the count ends nothing
     assert len(change_approvals(made)) == 1
 
 
