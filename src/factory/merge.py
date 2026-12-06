@@ -282,7 +282,7 @@ class Merge:
                              (f"the local branch {default} is at {local or '(missing)'}, GitHub has it at {base}; "
                               "bring them together first",))
 
-        report = project_setup.check_project(self.repo, self.github, base)             # condition 1
+        report = project_setup.check_project(self.repo, self.github, base, self.clock)  # condition 1
         if report.problems:
             blocker = project_setup.write_rule_missing(self.records, recording_key, order["task"], run_id,
                                                        report.problems, self.clock)
@@ -345,7 +345,7 @@ class Merge:
         now = calendar.timegm(self.clock.now().utctimetuple())
         reasons = merge_rule.check_owner_change(self.repo, base, pull.head, now)
         if not reasons:
-            reasons = list(project_setup.check_project(self.repo, self.github, base).problems)
+            reasons = list(project_setup.check_project(self.repo, self.github, base, self.clock).problems)
             reasons += self._check_problems(pull.head)
         if reasons:
             return MergeStep(branch, "nothing merged: a condition for the merge of an owner change does not hold", (),

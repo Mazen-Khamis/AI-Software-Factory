@@ -6,6 +6,7 @@ tests/integration/.
 """
 
 import copy
+from datetime import datetime, timezone
 import subprocess
 
 import pytest
@@ -27,6 +28,7 @@ from helpers.fake_github import FakeGitHub, policies_of_section_7_3, recorded_po
 from helpers.packages import add_remote, scanner
 from helpers.records_project import Project, keygen, public
 from helpers.task_project import TASK, TaskProject
+from test_owner_change import stamp
 
 
 class SetUp:
@@ -282,7 +284,7 @@ def test_gc09_frame_whose_human_key_is_not_a_signing_key_of_the_owners_account_i
 @pytest.mark.req("SR-023", "SR-024")
 def test_frame_must_have_been_added_in_a_commit_signed_with_the_owners_key(tmp_path):
     """An agent can write a frame that names an owner; it cannot sign the commit with the owner's key."""
-    for signer, accepted in (("human", True), ("factory", False), (None, False)):
+    for signer, accepted in (("human", True), ("guest", False), ("factory", False), (None, False)):     # guest: another human
         (tmp_path / str(signer)).mkdir()
         project = Project(tmp_path / str(signer), name="p")
         project.git("update-ref", "-d", "refs/heads/main")
@@ -298,12 +300,37 @@ def test_frame_must_have_been_added_in_a_commit_signed_with_the_owners_key(tmp_p
 
 
 @pytest.mark.req("SR-023")
-def test_owner_of_the_frame_must_have_exactly_one_human_key_on_the_list(setup):
+def test_owner_of_the_frame_must_have_exactly_one_valid_human_key_on_the_list(setup):
     two = setup.project.signers + f"owner@role-human {public(setup.project.stranger)}\n".encode()
-    doubled = setup.project.commit("main", {".factory/allowed_signers": two}, move=False)
+    doubled = setup.project.commit("main", {".factory/allowed_signers": two}, move=False)      # two keys, both valid now
     assert "exactly one key of the owner" in owner_problems(setup.project.repo, setup.github, doubled)[0]
     other = setup.project.commit("main", {".factory/frame.yaml": b"schema: factory/frame/1\nowner: nobody@role-human\n"}, move=False)
     assert "exactly one key of the owner" in owner_problems(setup.project.repo, setup.github, other)[0]
+
+
+@pytest.mark.req("SR-023", "SR-024")
+def test_a_retired_key_of_the_owner_stays_on_the_list_and_only_the_key_valid_now_counts(setup):
+    """ADR-0008, point 1: a key is never removed, only retired; the frame it signed before its limit still verifies."""
+    project, old = setup.project, setup.project.human
+    new = keygen(project.keys, "human-2")
+    frame_time = int(project.git("log", "--diff-filter=A", "--format=%ct", "main", "--", ".factory/frame.yaml").split()[-1])
+    limit, now = frame_time + 1, frame_time + 3600                   # retired after it signed the frame; checked an hour later
+    others = project.signers.decode().split("\n", 1)[1]              # the recording key and the guest, as before
+    retired = f'owner@role-human valid-before="{stamp(limit)}" {public(old)}\n'
+    rekeyed = project.commit("main", {".factory/allowed_signers": (retired + f"owner@role-human {public(new)}\n" + others).encode()},
+                             move=False)
+    setup.github.keys = {"owner": [public(new)]}                     # the account publishes the new key only
+    assert owner_problems(project.repo, setup.github, rekeyed, now) == []
+    assert "exactly one key of the owner" in owner_problems(project.repo, setup.github, rekeyed, limit - 1)[0]   # both valid then
+
+    only_retired = project.commit("main", {".factory/allowed_signers": (retired + others).encode()}, move=False)
+    (problem,) = owner_problems(project.repo, setup.github, only_retired, now)
+    assert "exactly one key of the owner" in problem and "valid at the time of this check" in problem
+
+    setup.github.keys = {"owner": [public(old)]}                     # the new key is not published on GitHub
+    (problem,) = owner_problems(project.repo, setup.github, rekeyed, now)
+    assert "that is valid now is not an SSH signing key of the GitHub account owner" in problem
+    assert problem in check_project(project.repo, setup.github, rekeyed, FakeClock(datetime.fromtimestamp(now, timezone.utc))).problems
 
 
 # ------------------------------------------------------------------ SR-040

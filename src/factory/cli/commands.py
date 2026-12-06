@@ -337,7 +337,7 @@ def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, 
         more = {"credential": lambda: github.variable(CREDENTIAL_VARIABLE),
                 "publish_records": lambda: records.push_records(REMOTE, signing_key=key)}
     if check_project:
-        more["project_check"] = lambda: project_setup.check_project(repo_dir, github, base)
+        more["project_check"] = lambda: project_setup.check_project(repo_dir, github, base, clock)
     if scan is not None:
         more["scan"] = scan
     return RunController(repo_dir, records, adapter, key, clock, **more)
@@ -708,7 +708,8 @@ def doctor(session: Session, args) -> Result:
         shipped = project_setup.shipped_problems(session.project, "main", head)
         check("shipped files", not shipped, "; ".join(shipped))
         try:
-            problems = [p for p in project_setup.check_project(session.project, session.github, head).problems if p not in shipped]
+            problems = [p for p in project_setup.check_project(session.project, session.github, head, session.clock).problems
+                        if p not in shipped]
         except Environment as exc:
             problems = [exc.text]
         check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))

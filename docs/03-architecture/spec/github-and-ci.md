@@ -205,8 +205,8 @@ The commands that help with steps 3 and 4 are in the specification of the comman
 
 The owner of a project is the GitHub account that owns the repository. In stage A it is the account of the human, the one person who approves and decides; "owner" is kept in this document where the account is meant, and in the identifiers that carry the word (the principal `owner@role-human`, the placeholder `<owner>`, the branch prefix `owner/`, the scripts under `tools/owner/`). The first frame counts only if:
 
-- the key of role `role-human` in `allowed_signers` is one of the SSH signing keys of that account, as GitHub publishes them (`GET /users/<owner>/ssh_signing_keys`);
-- the commit that added the frame is signed with that key.
+- `allowed_signers` holds exactly one key of the owner's principal that is valid at the time of the check (a key retired with `valid-before` stays on the list, ADR-0008, point 1, and does not count), and that key is one of the SSH signing keys of that account, as GitHub publishes them (`GET /users/<owner>/ssh_signing_keys`);
+- the commit that added the frame verifies as signed by the owner's principal against the list as it is: a retired key still verifies the commit if it lies before the key's limit.
 
 This is established independently of the content of the repository: an agent can write a file that names an owner, but not add a key to the human's account.
 
