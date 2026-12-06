@@ -64,6 +64,9 @@ def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[s
     current = [approval["id"] for approval in task["approvals"] if approval["current"]]
     if current:
         stage("approval_of_states", "completed", "the current states are approved", current)
+    elif run and run["merge_commit"]:                                  # the states changed after the merge: nothing waits
+        stage("approval_of_states", "completed", "the states approved for the merged run are no longer current",
+              [approval["id"] for approval in task["approvals"]])
     else:
         waits = item.get("approve_states")
         stage("approval_of_states", "waiting", waits["reason"] if waits else "no approval covers the current states",
