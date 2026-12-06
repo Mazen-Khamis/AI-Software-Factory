@@ -25,9 +25,11 @@ a file that names an owner; it cannot add a key to the owner's account.
 
 from __future__ import annotations
 
+import calendar
 import os
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -35,7 +37,7 @@ from typing import Any
 import yaml
 
 from factory.adapters import Clock
-from factory.merge_rule import GitHubError, parse_signers
+from factory.merge_rule import GitHubError, keys_valid_now, parse_signers
 from factory.records import new_record_id
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH, RecordsBranch, WriteRefused
 
@@ -170,12 +172,16 @@ def create_records_branch(repo_dir: Path | str, recording_key: Path | str, branc
 
 # ------------------------------------------------------------------ owner
 
-def owner_problems(repo_dir: Path | str, github, commit: str) -> list[str]:
+def owner_problems(repo_dir: Path | str, github, commit: str, now: int | None = None) -> list[str]:
     """Why the owner of the project is not established; empty if he is (section 8.2, SR-023).
 
-    The key of role human that the frame names as owner must be one of the
-    SSH signing keys of the GitHub account that owns the repository, and the
-    commit that added the frame must be signed with that key.
+    The list of signers must hold exactly one key of the owner, a principal of
+    role human, that is valid at the time of the check `now` (the clock by
+    default): a key retired with `valid-before` stays on the list (ADR-0008,
+    point 1) and does not count. That key must be one of the SSH signing keys
+    of the GitHub account that owns the repository. The commit that added the
+    frame must verify as signed by the owner against the list as it is: a
+    retired key still verifies a commit of before its limit.
     """
     frame_bytes, signers_bytes = _show(repo_dir, commit, FRAME_PATH), _show(repo_dir, commit, SIGNERS_PATH)
     if frame_bytes is None or signers_bytes is None:
@@ -183,12 +189,13 @@ def owner_problems(repo_dir: Path | str, github, commit: str) -> list[str]:
     try:
         frame = yaml.safe_load(frame_bytes.decode("utf-8"))
         owner = frame["owner"]
-        principal_of_key = parse_signers(signers_bytes)
+        valid = keys_valid_now(signers_bytes, owner, int(time.time()) if now is None else now)
     except (yaml.YAMLError, UnicodeDecodeError, KeyError, TypeError, ValueError) as exc:
         return [f"the frame or the list of signers cannot be read: {exc}"]
-    keys = [key for key, principal in principal_of_key.items() if principal == owner]
-    if not owner.endswith("@role-human") or len(keys) != 1:
-        return [f"the list of signers does not hold exactly one key of the owner {owner} with the role human"]
+    if not isinstance(owner, str) or not owner.endswith("@role-human") or len(valid) != 1:
+        return [f"the list of signers does not hold exactly one key of the owner {owner} with the role human "
+                "that is valid at the time of this check"]
+    (_, key), = valid
     try:
         repository = github.repository()
         account = repository["owner"]["login"]
@@ -196,8 +203,9 @@ def owner_problems(repo_dir: Path | str, github, commit: str) -> list[str]:
     except (GitHubError, KeyError, TypeError) as exc:
         return [f"the SSH signing keys of the account that owns the repository could not be read: {exc}"]
     problems = []
-    if keys[0] not in published:
-        problems.append(f"the key of {owner} is not an SSH signing key of the GitHub account {account}, which owns the repository")
+    if key not in published:
+        problems.append(f"the key of {owner} that is valid now is not an SSH signing key of the GitHub account {account}, "
+                        "which owns the repository")
 
     added = _git(repo_dir, "log", "--diff-filter=A", "--format=%H", commit, "--", FRAME_PATH).stdout.decode().split()
     if not added:
@@ -315,12 +323,13 @@ def event_policy_problems(github, owner_id: Any) -> list[str]:
     return problems
 
 
-def check_project(repo_dir: Path | str, github, commit: str | None = None) -> SetupReport:
+def check_project(repo_dir: Path | str, github, commit: str | None = None, clock: Clock | None = None) -> SetupReport:
     """The checks of section 8.3, before work on a project starts and before every merge.
 
     `commit` is the head of the default branch whose files count; by default
-    the local one. Never raises for a failed check: what failed is in
-    `problems`, in the order of the table of section 8.3.
+    the local one. `clock` gives the time of the check, for the keys of the
+    owner. Never raises for a failed check: what failed is in `problems`, in
+    the order of the table of section 8.3.
     """
     problems: list[str] = []
     notes: list[str] = []
@@ -360,7 +369,8 @@ def check_project(repo_dir: Path | str, github, commit: str | None = None) -> Se
             problems.append(f"{meaning} is not switched on for {name}")
 
     problems += shipped_problems(repo_dir, default, commit)                              # shipped files
-    problems += owner_problems(repo_dir, github, commit)                                 # 8.2
+    now = calendar.timegm((clock or Clock()).now().utctimetuple())
+    problems += owner_problems(repo_dir, github, commit, now)                            # 8.2
 
     frame_bytes = _show(repo_dir, commit, FRAME_PATH)                                    # SR-040
     try:
