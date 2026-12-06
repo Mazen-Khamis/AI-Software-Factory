@@ -1,6 +1,6 @@
 """The click in the command center: `POST /v0/changes/{run}/{approve,reject}` while a session is open (RC-005, second step).
 
-Proposed, not approved: FR-174 and IR-028 are proposals under RC-005. The
+FR-174 and IR-028 came with RC-005, approved on 6 Dec 2026. The
 server holds no key and decides nothing: it hands the identifier of the run,
 and the reason of a rejection, to the core in a process of its own. Here that
 process is stood in for by the same command in this process, where the fake of

@@ -17,7 +17,7 @@ from factory.center import resources
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.cli import activity, commands, views, workflow
 from helpers.cli_project import CliProject
-from helpers.task_project import OTHER_TASK, TASK
+from helpers.task_project import OTHER_TASK, SUPPORT_FILE, TASK
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "src" / "factory" / "center" / "static"
@@ -174,6 +174,26 @@ def test_workflow_derives_every_stage_of_a_task_from_its_records_from_the_first_
     merged = stages(made)
     assert states(merged) == ["completed"] * 7 and all(merged[name]["command"] is None for name in activity.STAGES)
     assert states(stages(made, OTHER_TASK))[2:] == ["waiting"] * 5                   # the other task is not touched by it
+
+
+@pytest.mark.req("FR-146", "FR-150")
+def test_a_merged_task_whose_states_changed_afterwards_is_stale_and_asks_nothing_of_the_owner(made):
+    """Finding of 6 Dec 2026 in trusscalc: the re-keying of the owner changed the frame state of three merged tasks, and the
+    inbox asked a new approval of their states, which permits nothing anybody waits for."""
+    made.factory("approve", "task", TASK)
+    made.factory("run", TASK)
+    run = made.run_id()
+    made.factory("approve", "change", run)
+    made.factory("merge", run)
+    made.pull_main()
+    made.project.commit("main", {SUPPORT_FILE: b"# fixtures of the acceptance tests, changed after the merge\n"})
+    found = stages(made)
+    assert found["task"]["status"] == "stale"                                          # the information stays
+    assert states(found) == ["completed"] * 7 and all(found[name]["command"] is None for name in activity.STAGES)
+    assert "no longer current" in found["approval_of_states"]["text"]
+    assert found["approval_of_states"]["records"] == [made.records("approval")[0].id]
+    items = made.factory("inbox", "--json").json["data"]["items"]
+    assert [(item["kind"], item["task"]) for item in items] == [("approve_states", OTHER_TASK)]    # the task never run still waits
 
 
 @pytest.mark.req("FR-150")

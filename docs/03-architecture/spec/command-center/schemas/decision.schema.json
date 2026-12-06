@@ -2,20 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://factory.invalid/command-center/0/schemas/decision.schema.json",
   "title": "the answer of the core to a confirmed click on Approve or Reject for the change of a run, in a session",
-  "description": "Proposal, not approved. Part of the contract factory/command-center/0. Proposed with the second step of RC-005 (6 Dec 2026). The data is the form `change` of the command line (schemas/cli/approve-change.schema.json, the same as reject.schema.json) without its project; an approval or a rejection is written by the core with the session key of the open session, under the same checks, or refused (RC-005, O-8 as the human corrected it on 6 Dec 2026).",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0. Added with the second step of RC-005 (6 Dec 2026). The data is the form `change` of the command line (schemas/cli/approve-change.schema.json, the same as reject.schema.json) without its project; an approval or a rejection is written by the core with the session key of the open session, under the same checks, or refused (RC-005, O-8 as the human corrected it on 6 Dec 2026).",
   "type": "object",
   "properties": {
     "run": {
       "type": "string",
       "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     },
     "task": {
       "type": "string",
       "pattern": "^TASK-\\d{4}$",
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     },
     "commit": {
       "anyOf": [
@@ -28,7 +28,7 @@
         }
       ],
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     },
     "record": {
       "anyOf": [
@@ -40,12 +40,12 @@
         }
       ],
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     },
     "written": {
       "type": "boolean",
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     },
     "evidence": {
       "anyOf": [
@@ -58,7 +58,7 @@
         }
       ],
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     },
     "pull_request": {
       "anyOf": [
@@ -71,7 +71,7 @@
         }
       ],
       "x-status": "Proposed",
-      "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
+      "x-source": "RC-005, second step (6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own"
     }
   },
   "required": [

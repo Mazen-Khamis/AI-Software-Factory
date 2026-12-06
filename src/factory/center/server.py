@@ -10,7 +10,7 @@ center's own page: the Host and the Origin of this server and a header that a
 page of another origin cannot send without being asked first. It signs
 nothing, writes no record and calls GitHub no more than the other routes.
 
-The second (IR-028, proposed with the second step of RC-005): `POST
+The second (IR-028, the second step of RC-005): `POST
 /v0/changes/<run>/approve` and `/reject`, a confirmed click of the human while
 a session is open. The request names the run in its path; an approval carries
 no body, a rejection carries the reason the human typed as JSON and nothing

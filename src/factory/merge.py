@@ -152,7 +152,7 @@ class Merge:
         decides nothing more: whether the change may be merged is the rule for
         a merge.
 
-        In a session (ADR-0013, proposed with RC-005) the session key signs
+        In a session (ADR-0013, RC-005) the session key signs
         instead of the human key, only if the session is still valid, within
         its count, and the policy at `default_head` is the one of its grant
         and allows the task; the record names the session and the policy.

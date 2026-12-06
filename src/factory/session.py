@@ -1,4 +1,4 @@
-"""A session: a key of its own that signs the approvals and the rejections of changes, under a signed policy (ADR-0013, proposed with RC-005).
+"""A session: a key of its own that signs the approvals and the rejections of changes, under a signed policy (ADR-0013, RC-005).
 
 Three things live here, and nothing of the command line or of GitHub:
 

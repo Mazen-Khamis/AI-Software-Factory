@@ -1,4 +1,4 @@
-"""Approve and Reject in a real browser while a session is open (FR-174, proposed with the second step of RC-005).
+"""Approve and Reject in a real browser while a session is open (FR-174, the second step of RC-005).
 
 The mock answers its fixtures: the buttons, the dialog with what would be signed, a confirmed approval, a rejection with
 its reason. A project without a session shows the command as text, as before. A project with an open session hands the

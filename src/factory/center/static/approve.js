@@ -1,4 +1,4 @@
-// Approve and Reject while a session is open (FR-174, proposed with the second step of RC-005). Loaded by the page of the
+// Approve and Reject while a session is open (FR-174, the second step of RC-005). Loaded by the page of the
 // local server only, never by a public snapshot. This module decides nothing: it shows what the core would sign, and after
 // the human confirmed, it sends the identifier of the run and, for a rejection, the reason the human typed; nothing else.
 // The core checks the policy, the grant, its time, its count and, for an approval, the evidence of exactly the head commit

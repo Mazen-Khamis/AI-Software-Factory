@@ -656,7 +656,7 @@
                                 "session-end"
                               ],
                               "x-status": "Implemented",
-                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].kind` (FR-150, proposed with RC-007); `grant` and `session-end` with RC-005 (proposed)"
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].kind` (FR-150, proposed with RC-007); `grant` and `session-end` with RC-005"
                             },
                             "at": {
                               "type": "string",

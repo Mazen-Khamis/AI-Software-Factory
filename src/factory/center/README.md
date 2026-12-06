@@ -73,12 +73,12 @@ The routes the server answers, all with `GET`:
 | `/v0/projects/{project}/chains/{REQ-…}` | the chain of one requirement |
 | `/v0/projects/{project}/graph` | the graph of the code |
 | `/v0/projects/{project}/workflow` | the stages of every task, the runs, the agents |
-| `/v0/session` | whether a session is open, what is left of it and the clause of its policy; never the key (RC-005, proposed) |
+| `/v0/session` | whether a session is open, what is left of it and the clause of its policy; never the key (RC-005) |
 | `/v0/events` | a stream that only says "fetch again" |
 
 Two more routes belong to the assistant and are no part of the contract yet (RC-009, proposed): `GET /v0/assistant` says whether it is configured and what it used, and `POST /v0/ask` takes a question. See [The assistant](#the-assistant-the-tab-ask).
 
-One route takes a decision (RC-005, second step, proposed): `POST /v0/changes/{RUN-…}/approve` and `/reject`, sent by `approve.js` after the human confirmed the dialog of a click, while a session is open. The request names the run in its path; an approval carries no body, a rejection carries the reason the human typed as JSON and nothing else. The server takes it only from its own page, with the token it made at its start and wrote into `index.html`, and hands the identifier, and the reason, to the core in a process of its own (`factory approve change RUN --session`, `factory reject RUN --session --reason …`); the core checks the policy, the grant, its time, its count and, for an approval, the evidence of exactly the head commit, and signs with the session key or refuses. See [Approve and Reject](#approve-and-reject-a-click-in-a-session).
+One route takes a decision (RC-005, second step): `POST /v0/changes/{RUN-…}/approve` and `/reject`, sent by `approve.js` after the human confirmed the dialog of a click, while a session is open. The request names the run in its path; an approval carries no body, a rejection carries the reason the human typed as JSON and nothing else. The server takes it only from its own page, with the token it made at its start and wrote into `index.html`, and hands the identifier, and the reason, to the core in a process of its own (`factory approve change RUN --session`, `factory reject RUN --session --reason …`); the core checks the policy, the grant, its time, its count and, for an approval, the evidence of exactly the head commit, and signs with the session key or refuses. See [Approve and Reject](#approve-and-reject-a-click-in-a-session).
 
 Every answer has the same envelope: `outcome`, `data`, `next`, `error`, `derived`. `data.js` gives a screen only the `data` of an answer whose outcome is `done` or `nothing_to_do`; anything else is shown as an error panel by the shell.
 
@@ -89,7 +89,7 @@ What belongs to whom:
 
 ## The rules
 
-1. **Read-only.** Only `GET`, with two exceptions that are not yours to extend: `ask.js` sends the question of the tab `Ask` with `POST /v0/ask`, and `approve.js` sends a confirmed decision with `POST /v0/changes/{run}/{approve,reject}` while a session is open (RC-005, proposed). No form that sends data, no other `POST`, no WebSocket, no other control that approves, signs, merges or writes. An action is shown with `command(text)`: the command as text, with a button that copies it. The human types it in a terminal.
+1. **Read-only.** Only `GET`, with two exceptions that are not yours to extend: `ask.js` sends the question of the tab `Ask` with `POST /v0/ask`, and `approve.js` sends a confirmed decision with `POST /v0/changes/{run}/{approve,reject}` while a session is open (RC-005). No form that sends data, no other `POST`, no WebSocket, no other control that approves, signs, merges or writes. An action is shown with `command(text)`: the command as text, with a button that copies it. The human types it in a terminal.
 2. **Nothing invented.** No status, sum or verdict is computed in the browser. Show the field as it is delivered.
 3. **"Not available" stays visible.** A field the answer lacks is shown as "not available" (`shown(undefined)`), a field that says "none" as a dash (`shown(null)`). Never show a missing value as zero, as empty, or as success.
 4. **Every screen has every state.** Normal, empty, loading and error. An empty state says what would appear; an error says what failed. Check them with `?case=empty` and `?case=error`.
@@ -196,7 +196,7 @@ With this line you decide that what the command center shows of that project may
 
 ## Approve and Reject: a click in a session
 
-Proposed with the second step of RC-005 (FR-174, IR-028; decision O-6 of the human); not approved yet. While a session of RC-005 is open, the screen Decisions and the inspector show `Approve` and `Reject` beside the command of a change that waits. Without a session nothing changes: the command as text, as before.
+Added with the second step of RC-005 (FR-174, IR-028; decision O-6 of the human; RC-005 approved on 6 Dec 2026). While a session of RC-005 is open, the screen Decisions and the inspector show `Approve` and `Reject` beside the command of a change that waits. Without a session nothing changes: the command as text, as before.
 
 **What a click does.** It opens a dialog that shows what would be signed, as the answers deliver it: the task, the run, the head commit (from the workflow), the evidence (from the inbox), the session with its time and its count, the clause of the policy (from `GET /v0/session`), and the equivalent command. Nothing is sent until the human confirms. Then `approve.js` sends `POST /v0/changes/{run}/approve` with the token of the page and no body. The server checks that the request came from its own page of this start (Host, Origin, token), counts it against five per minute, and hands the identifier of the run to the core in a process of its own: `factory approve change RUN --session`. That process gets no path of a key in its environment; it reads the policy at the head of the default branch, the grant, its time, its count and the evidence of exactly the head commit again, and signs with the session key, or refuses with the reason. The dialog shows the answer: the record written and the next command, or the refusal in plain words with its text and the command to run.
 

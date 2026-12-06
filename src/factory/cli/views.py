@@ -308,12 +308,16 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     head = default_head(repo)
     views = run_views(records)
     phases = {view.run: phase_of(view, merge_commit(repo, view, known=known) is not None) for view in views}
+    latest = {view.task: view for view in views}                      # the latest run of each task; views are oldest first
+    merged = {task for task, view in latest.items() if phases[view.run] == MERGED}
     items: list[dict[str, Any]] = []
 
     def item(kind: str, task: str, run: str | None, record: str | None, reason: str, text: str) -> None:
         items.append({"kind": kind, "task": task, "run": run, "record": record, "reason": brief(reason), "command": command(text)})
 
     for task in tasks_of(repo, head):
+        if task in merged:
+            continue                              # its change is on the default branch: a new approval of states permits nothing it waits for
         try:
             permission = start_permission(records, repo, head, task)
         except (ArtifactError, ProjectRefused) as exc:

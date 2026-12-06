@@ -16,7 +16,7 @@ NR = {"const": "not reported"}
 CRED = r"^CRED-[a-z0-9][a-z0-9-]*-[1-9][0-9]*$"
 MODEL = r"^claude-[a-z0-9.-]{1,60}$"
 def rid(kind): return {"type": "string", "pattern": rf"^{kind}-\d{{8}}T\d{{6}}Z-[0-9a-f]{{6}}$"}
-# The principal of a session key is the identifier of its grant with the role session (ADR-0013, proposed with RC-005).
+# The principal of a session key is the identifier of its grant with the role session (ADR-0013, RC-005).
 SESSION = r"^SES-\d{8}T\d{6}Z-[0-9a-f]{6}@role-session$"
 PUBLIC_KEY = r"^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-[a-z0-9@.-]+) [A-Za-z0-9+/]+=*$"
 def s(p): return {"type": "string", "pattern": p}
@@ -61,7 +61,7 @@ covers_states = {"type": "array", "minItems": 4, "maxItems": 4,
               for k in ("frame","requirement","task","tests")]}
 covers_change = {"type": "array", "minItems": 1, "maxItems": 1,
     "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C), "evidence": rid("EV")})}
-# An approval of a change may be signed by a session key (RC-005, FR-173, proposed): then `by` is the principal of
+# An approval of a change may be signed by a session key (RC-005, FR-173): then `by` is the principal of
 # the session, and the record names the grant and the hash of the policy. An approval of states never is.
 session = s(SESSION)
 schema("approval", {"covers": {"oneOf": [covers_states, covers_change]}, "note": {"type": "string"},
@@ -69,13 +69,13 @@ schema("approval", {"covers": {"oneOf": [covers_states, covers_change]}, "note":
        req=["covers"], by={"oneOf": [human, session]},
        extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"], "properties": {"covers": covers_change}}},
                     {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}}])
-# The grant of a session (RC-005, FR-172, proposed): signed with the human key; it names the public session key, the hash
+# The grant of a session (RC-005, FR-172): signed with the human key; it names the public session key, the hash
 # of the policy it was opened under, the time until which the session is valid and how many approvals it may give.
 schema("grant", {"session_key": s(PUBLIC_KEY), "policy": s(S), "valid_until": s(T),
         "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}}, by=human)
 # The end of a session, signed with its own key; `approvals` counts what the session gave.
 schema("session-end", {"session": rid("SES"), "approvals": {"type": "integer", "minimum": 0}}, by=session)
-# The policy of a project (RC-005, FR-171, proposed): a file of the default branch, signed as a file in the namespace
+# The policy of a project (RC-005, FR-171): a file of the default branch, signed as a file in the namespace
 # factory-policy. In stage A.1 a session approves changes only, for at most four hours and ten approvals.
 schema("policy", {"project": project,
         "session": obj({"approves": {"type": "array", "items": {"const": "change"}, "minItems": 1, "uniqueItems": True},
@@ -83,7 +83,7 @@ schema("policy", {"project": project,
                         "max_hours": {"type": "integer", "minimum": 1, "maximum": 4},
                         "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}})}, record=False)
 # Rejection of a change (FR-034): the commit it names is never merged; the reason is required. In a session it is signed
-# like an approval (RC-005, O-8 as corrected on 6 Dec 2026, proposed), with the grant, the policy and a reason of at most
+# like an approval (RC-005, O-8 as corrected on 6 Dec 2026), with the grant, the policy and a reason of at most
 # 500 characters; a rejection of the human key has neither field, and the length of its reason is not bounded here.
 rejects_change = {"type": "array", "minItems": 1, "maxItems": 1,
     "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C)})}

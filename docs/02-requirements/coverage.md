@@ -28,7 +28,7 @@ Rows of RC-007 (4 Dec 2026, stage A.1, approved; they take effect only with the 
 
 Rows of RC-009 (5 Dec 2026, stage A.1, proposed and not approved; they take effect only with the approval of the RC-009 row in [changes.md](changes.md)): FR-170, IR-027, SR-046.
 
-Rows of RC-005 (5 Dec 2026, stage A.1, proposed and not approved; they take effect only with the approval of the RC-005 row in [changes.md](changes.md)): FR-171, FR-172, FR-173, SR-047; of its second step (6 Dec 2026): FR-174, IR-028. The rewording of SR-006, FR-162, FR-164 and IR-021 that RC-005 proposes is not in the files until that approval.
+Rows of RC-005 (5 Dec 2026, stage A.1; approved on 6 Dec 2026, row RC-005 of [changes.md](changes.md)): FR-171, FR-172, FR-173, SR-047; of its second step (6 Dec 2026): FR-174, IR-028. The rewording of SR-006, FR-162, FR-164 and IR-021 that RC-005 decides is not yet in the files: that is an open step of the approver (FR-164 was reworded by RC-008 in the meantime).
 
 ## 2. Findings
 
