@@ -559,18 +559,40 @@ def _person_present(role: str) -> None:
                           action("run this command yourself, in a terminal"))
 
 
-def _approving_key(session: Session) -> tuple[str | None, session_module.OpenSession | None]:
+def _approving_key(session: Session, session_only: bool = False) -> tuple[str | None, session_module.OpenSession | None]:
     """The key an approval of a change is signed with: the session key while a session is open, else the human key.
 
     The guard and the terminal come first in both cases (ADR-0013, point 6,
     proposed with RC-005). The path of the human key is not asked for while
     a session is open.
+
+    With `session_only`, the way of the command center (FR-174, proposed),
+    the human key is never asked for: without an open session the approval
+    is refused. No terminal is needed: the session key asks nobody for anything.
     """
+    if session_only:
+        guard.require()
+        opened = _open_session(session)
+        if opened is None:
+            raise Refused("no_session", "no session is open; --session signs with the key of an open session only, never with "
+                                        "the human key, and nothing was signed", command(session.command("session open")))
+        return None, opened
     _person_present("human")
     opened = _open_session(session)
     if opened is None:
         return session.config.key("human"), None
     return None, opened
+
+
+def _rejecting_key(session: Session, args) -> str:
+    """The human key for a rejection. A rejection is never given in a session (RC-005, O-8): --session is refused with the command."""
+    if args.session:
+        raise Refused("rejection_needs_the_human_key", "a rejection is signed with the human key and the passphrase, in a terminal; "
+                                                       "a session gives none (RC-005, O-8), and nothing was signed",
+                      command(session.command(f'reject {args.run} --reason "<why>"')))
+    if not isinstance(args.reason, str) or not args.reason.strip():
+        raise Usage("reason_missing", "a rejection needs its reason: --reason \"<why>\"")
+    return _with_key(session, "human")
 
 
 def _open_session(session: Session) -> session_module.OpenSession | None:
@@ -923,8 +945,8 @@ def _pushed_or_not(pushed: bool) -> str:
 
 
 def approve_change_command(session: Session, args) -> Result:
-    """Approves the change of a run with its evidence (FR-033)."""
-    key, in_session = _approving_key(session)
+    """Approves the change of a run with its evidence (FR-033); with --session only in a session, as the command center asks."""
+    key, in_session = _approving_key(session, args.session)
     run = _run_of(session, args.run)
     view = session.view(run)
     passed = view.passed
@@ -965,7 +987,7 @@ def _change_data(view: views.RunView, record: str | None, written: bool, pull_re
 
 def reject(session: Session, args) -> Result:
     """Rejects the change of a run (FR-034)."""
-    key = _with_key(session, "human")
+    key = _rejecting_key(session, args)
     run = _run_of(session, args.run)
     view = session.view(run)
     if view.rejections:
@@ -1239,7 +1261,7 @@ def session_open(session: Session, args) -> Result:
     opened = _open_session(session)
     if opened is not None and not opened.problems(records, now):
         session.out.show(f"session {opened.id} is open until {opened.grant.data['valid_until']}; nothing was written")
-        return Result("nothing_to_do", _session_data(opened, records, now), session.next_from_inbox())
+        return Result("nothing_to_do", _session_data(session, opened, records, now), session.next_from_inbox())
     if opened is not None:                                 # ended by its time, its count or its end record
         session_module.delete_key(session.project)
         session.out.show(f"the session {opened.id} had ended: {'; '.join(opened.problems(records, now))}; its key is deleted")
@@ -1270,7 +1292,7 @@ def session_open(session: Session, args) -> Result:
                      + _pushed_or_not(pushed), "green")
     records = session.read()
     opened = session_module.OpenSession(next(r for r in records if r.id == grant_id), key_file)
-    return Result("done", _session_data(opened, records, now), session.next_from_inbox())
+    return Result("done", _session_data(session, opened, records, now), session.next_from_inbox())
 
 
 def session_status(session: Session, args) -> Result:
@@ -1280,8 +1302,8 @@ def session_status(session: Session, args) -> Result:
     now = _epoch(session)
     if opened is None:
         session.out.show("no session is open")
-        return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": []})
-    data = _session_data(opened, records, now)
+        return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "policy": None})
+    data = _session_data(session, opened, records, now)
     if data["open"]:
         session.out.show(f"session {opened.id} open until {data['valid_until']}, {data['approvals_left']} approvals left", "green")
     else:
@@ -1328,10 +1350,12 @@ def _epoch(session: Session) -> int:
     return calendar.timegm(session.clock.now().timetuple())
 
 
-def _session_data(opened: session_module.OpenSession, records: list, now: int) -> dict[str, Any]:
+def _session_data(session: Session, opened: session_module.OpenSession, records: list, now: int) -> dict[str, Any]:
+    """What is left of a session, and the clause of its policy as the default branch holds it; nothing of the key."""
     ended = opened.problems(records, now)
     return {"open": not ended, "session": opened.id, "valid_until": opened.grant.data["valid_until"],
-            "approvals_left": max(0, opened.max_approvals - len(opened.approvals(records))), "ended": ended}
+            "approvals_left": max(0, opened.max_approvals - len(opened.approvals(records))), "ended": ended,
+            "policy": session_module.policy_clause(session.project, session.head, opened.policy_hash)}
 
 
 def _merge_owner(session: Session, branch: str) -> Result:

@@ -125,6 +125,19 @@ def _policy_signer(repo_dir: Path | str, commit: str, content: bytes, signature:
                         f"in the namespace {NAMESPACE}")
 
 
+def policy_clause(repo_dir: Path | str, commit: str, wanted_hash: str) -> dict[str, Any] | None:
+    """The session clause of the policy at `commit`, if that file is the one `wanted_hash` names; None otherwise.
+
+    Nothing is verified here: the hash is the one a signed grant names, and the
+    file with that hash is the one the human signed when the session was opened.
+    """
+    content = _show(repo_dir, commit, POLICY_PATH)
+    if content is None or policy_hash(content) != wanted_hash:
+        return None
+    clause = yaml.safe_load(content.decode("utf-8"))["session"]
+    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause["max_hours"], "max_approvals": clause["max_approvals"]}
+
+
 def gate_knows_sessions(repo_dir: Path | str, commit: str) -> bool:
     """Whether the gate script on the default branch at `commit` names the role of a session (ADR-0013, remaining risks)."""
     gate = _show(repo_dir, commit, ".factory/gate/approval_gate.py")
@@ -141,6 +154,11 @@ def key_file(repo_dir: Path | str) -> Path:
 def public_key(key: Path) -> str:
     """Type and key of the public half, read from `<key>.pub`."""
     return " ".join(key.with_name(key.name + ".pub").read_text(encoding="utf-8").split()[:2])
+
+
+def key_state(repo_dir: Path | str) -> str:
+    """Whether a session key file lies in the state folder: part of what the command center derives its answers from."""
+    return "session key" if key_file(repo_dir).is_file() else "no session key"
 
 
 def make_key(repo_dir: Path | str) -> Path:

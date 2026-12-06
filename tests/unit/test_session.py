@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 from factory import session as session_module
+from factory.cli import commands
 from factory.merge import shipped_files
 from factory.records_branch import RecordsBranch, RecordsInvalid, WriteRefused
 from helpers.cli_project import CliProject
@@ -106,7 +107,8 @@ def test_open_approve_and_close_with_the_human_key_once_and_the_session_key_for_
 
     status = made.factory("session", "status", "--json")           # `.json` checks the answer against its schema
     assert status.json["data"] == {"open": True, "session": grant.id, "valid_until": grant.data["valid_until"],
-                                   "approvals_left": 10, "ended": []}
+                                   "approvals_left": 10, "ended": [],
+                                   "policy": {"hash": grant.data["policy"], "tasks": "all", "max_hours": 4, "max_approvals": 10}}
 
     approved = made.factory("approve", "change", run)
     assert approved.code == 0 and approved.next == f"factory merge {run}", approved
@@ -386,3 +388,53 @@ def test_write_record_refuses_the_session_key_for_a_decision_and_the_human_key_f
     with pytest.raises(WriteRefused, match="belongs to owner@role-human"):
         granted.records.write_record(approval, f"approvals/changes/{APPROVED_COMMIT}/APR-20261205T100000Z-5e55a1.yaml", granted.human)
     assert granted.head() == head
+
+
+# --------------------------------------------- the way of the command center: --session (FR-174, proposed)
+
+@pytest.mark.req("FR-173", "FR-174")
+def test_approve_change_with_session_signs_with_the_session_key_without_a_terminal_and_never_asks_for_the_human_key(made):
+    (run,) = opened(made)
+    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)     # the server has no terminal
+    made.monkeypatch.delenv("FACTORY_HUMAN_KEY")                               # and no key
+    approved = made.factory("approve", "change", run, "--session", "--json")
+    assert approved.code == 0 and approved.json["outcome"] == "done", approved
+    (approval,) = change_approvals(made)
+    assert approval.data["session"] == made.records("grant")[0].id and approval.signer.endswith("@role-session")
+    without_flag = made.factory("approve", "change", run)                      # the way of the terminal still asks for a person
+    assert without_flag.code == 3 and "signs only with a terminal" in without_flag.text
+
+
+@pytest.mark.req("FR-174")
+def test_approve_change_with_session_is_refused_without_a_session_and_signs_nothing(made):
+    run = made.to_evidence()
+    made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
+    refused = made.factory("approve", "change", run, "--session", "--json")
+    assert refused.code == 1 and refused.json["error"]["code"] == "no_session", refused
+    assert refused.json["next"] == {"command": "factory session open"} and change_approvals(made) == []
+
+
+@pytest.mark.req("FR-034", "FR-174")
+def test_reject_with_session_is_refused_with_the_command_for_the_terminal_and_closes_nothing(made):
+    (run,) = opened(made)
+    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    refused = made.factory("reject", run, "--session", "--json")
+    assert refused.code == 1 and refused.json["error"]["code"] == "rejection_needs_the_human_key", refused
+    assert refused.json["next"] == {"command": f'factory reject {run} --reason "<why>"'}
+    assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open"]
+    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
+    without_reason = made.factory("reject", run, "--json")
+    assert without_reason.code == 2 and without_reason.json["error"]["code"] == "reason_missing"
+    assert made.factory("reject", run, "--reason", "not this way").code == 0 and len(made.records("rejection")) == 1
+
+
+@pytest.mark.req("FR-172", "FR-174")
+def test_session_status_names_the_clause_of_the_policy_the_grant_names_and_nothing_once_the_default_branch_holds_another(made):
+    opened(made, tasks=[TASK])
+    clause = {"hash": session_module.policy_hash(yaml.safe_dump({**yaml.safe_load(POLICY), "session": {**yaml.safe_load(POLICY)["session"], "tasks": [TASK]}}, sort_keys=False).encode()),
+              "tasks": [TASK], "max_hours": 4, "max_approvals": 10}
+    assert made.factory("session", "status", "--json").json["data"]["policy"] == clause
+    on_main(made)                                                    # another policy, signed as well: not the one of the grant
+    assert made.factory("session", "status", "--json").json["data"]["policy"] is None
+    assert made.factory("session", "close").code == 0
+    assert made.factory("session", "status", "--json").json["data"]["policy"] is None

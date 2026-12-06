@@ -67,6 +67,51 @@
           "items": {
             "type": "string"
           }
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "hash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "tasks": {
+                  "anyOf": [
+                    {
+                      "const": "all"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^TASK-\\d{4}$"
+                      }
+                    }
+                  ]
+                },
+                "max_hours": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max_approvals": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "hash",
+                "tasks",
+                "max_hours",
+                "max_approvals"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -75,7 +120,8 @@
         "session",
         "valid_until",
         "approvals_left",
-        "ended"
+        "ended",
+        "policy"
       ],
       "additionalProperties": false
     },

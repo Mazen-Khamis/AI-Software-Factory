@@ -29,7 +29,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
   factory verify RUN-…                    follow the verification of a run      (recording key)
-  factory approve change RUN-…            approve the change of a run           (human key, or the session key)
+  factory approve change RUN-… [--session] approve the change of a run          (human key, or the session key)
   factory session open|status|close       a session whose own key approves changes for at most four hours (proposal)
   factory reject RUN-… --reason "…"       reject the change of a run            (human key)
   factory decide BLK-… retry --note "…"   decide a blocker                      (human key)
@@ -132,6 +132,9 @@ def build_parser() -> Parser:
                                                           "its latest passed evidence. Human key.", into=kinds, label="approve change")
     made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
     made.add_argument("--note", default=None, help="a note for the approval record")
+    made.add_argument("--session", action="store_true", default=False,
+                      help="sign with the key of an open session only, never with the human key; refused without a session. "
+                           "What the command center sends after a confirmed click (proposal)")
 
     session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
                               description="A session of at most four hours and ten approvals of changes, under the signed policy of "
@@ -161,7 +164,10 @@ def build_parser() -> Parser:
     made = add("reject", commands.reject, "Reject the change of a run, with your reason, and close its pull request. "
                                           "A rejection is not taken back. Human key.")
     made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
-    made.add_argument("--reason", required=True, help="why you reject the change")
+    made.add_argument("--reason", default=None, help="why you reject the change")
+    made.add_argument("--session", action="store_true", default=False,
+                      help="always refused: a rejection is signed with the human key, never in a session (RC-005, O-8). "
+                           "What the command center sends; the answer names the command to run")
     made = add("decide", commands.decide, "Decide a blocker: retry allows a new start of the task, abandon allows one only "
                                           "after a new approval of its states. Human key.")
     made.add_argument("blocker", metavar="BLK-…", help="the blocker, or the last six characters of its identifier")
