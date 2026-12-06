@@ -2,10 +2,11 @@
 
 Every key is a throwaway key made in the temporary folder of the test. The
 policy is signed with the test human key in the namespace of policies, as the
-owner would sign it. The gate on the default branch is the shipped gate plus
-the marker the gate of WP-3 carries: `factory session open` refuses without it.
+owner would sign it. The gate on the default branch is the shipped gate, which
+knows sessions since 6 Dec 2026: `factory session open` refuses with a gate of
+before that day.
 Nothing here merges: whether a session approval counts for a merge is the
-rule of the gate (tests/unit/test_gate_patch.py).
+rule of the gate (tests/unit/test_merge_rule_sessions.py).
 """
 
 import shutil
@@ -43,17 +44,15 @@ def made(tmp_path, monkeypatch, capsys):
     return CliProject(tmp_path, monkeypatch, capsys)
 
 
-def gate_that_knows_sessions() -> bytes:
-    return shipped_files()[".factory/gate/approval_gate.py"] + b"\n# names @role-session, as the gate of WP-3 does\n"
+def gate_of_yesterday() -> bytes:
+    """The shipped gate without the role of a session, as every project had it before 6 Dec 2026."""
+    return shipped_files()[".factory/gate/approval_gate.py"].replace(session_module.GATE_KNOWS_SESSIONS.encode("ascii"), b"")
 
 
-def on_main(made, policy=POLICY, key=None, gate=True, signature=None):
-    """The policy and its signature on the default branch, and a gate that names the role of a session."""
-    files = {".factory/policy.yaml": policy,
-             ".factory/policy.yaml.sig": signature or signed_policy(key or made.project.human, policy, made.tmp / "sig")}
-    if gate:
-        files[".factory/gate/approval_gate.py"] = gate_that_knows_sessions()
-    made.project.commit("main", files)
+def on_main(made, policy=POLICY, key=None, signature=None):
+    """The policy and its signature on the default branch; the shipped gate there knows sessions."""
+    made.project.commit("main", {".factory/policy.yaml": policy,
+                                 ".factory/policy.yaml.sig": signature or signed_policy(key or made.project.human, policy, made.tmp / "sig")})
 
 
 def key_files(made) -> tuple[Path, Path]:
@@ -167,7 +166,7 @@ def test_nothing_of_the_private_key_reaches_an_output_a_record_or_the_remote(mad
 def test_open_is_refused_without_a_valid_signed_policy_or_a_gate_that_knows_sessions_and_makes_no_key(made, tmp_path):
     made.to_evidence()
     refused = made.factory("session", "open")                                        # no policy at all
-    assert refused.code == 1 and "REFUSED (gate_without_sessions)" in refused.out, refused
+    assert refused.code == 1 and "REFUSED (policy_invalid)" in refused.out and "does not exist" in refused.out, refused
 
     on_main(made, policy=POLICY.replace(b"max_hours: 4", b"max_hours: 8"))         # a policy outside the bounds
     refused = made.factory("session", "open")
@@ -181,8 +180,8 @@ def test_open_is_refused_without_a_valid_signed_policy_or_a_gate_that_knows_sess
     refused = made.factory("session", "open")                                        # a signature of other bytes
     assert refused.code == 1 and "verifies for no human approver" in refused.out
 
-    made.project.commit("main", {".factory/gate/approval_gate.py": shipped_files()[".factory/gate/approval_gate.py"]})
-    on_main(made, gate=False)                                                       # the shipped gate of today
+    on_main(made)
+    made.project.commit("main", {".factory/gate/approval_gate.py": gate_of_yesterday()})     # a project with the gate of before
     refused = made.factory("session", "open")
     assert refused.code == 1 and "REFUSED (gate_without_sessions)" in refused.out and "ADR-0008" in refused.out
 
@@ -212,6 +211,23 @@ def test_approval_beyond_the_count_of_the_grant_is_refused(made):
     refused = made.factory("approve", "change", second)
     assert refused.code == 1 and "has given its 1 decisions" in refused.out
     assert len(change_approvals(made)) == 1 and made.factory("session", "status", "--json").json["data"]["approvals_left"] == 0
+
+
+@pytest.mark.req("FR-172", "FR-173")
+def test_a_session_that_gave_all_its_decisions_is_still_open_and_close_writes_its_end_record(made):
+    first, second = opened(made, TASK, OTHER_TASK, max_approvals=1)
+    (grant,) = made.records("grant")
+    assert made.factory("approve", "change", first).code == 0
+    status = made.factory("session", "status", "--json").json["data"]
+    assert (status["open"], status["approvals_left"], status["ended"]) == (True, 0, [])          # the count ends nothing
+    again = made.factory("session", "open", "--json")
+    assert again.json["outcome"] == "nothing_to_do" and again.json["data"]["session"] == grant.id and len(made.records("grant")) == 1
+    closed = made.factory("session", "close", "--json")
+    assert closed.code == 0 and closed.json["data"]["record"] and closed.json["data"]["approvals"] == 1, closed
+    (end,) = made.records("session-end")
+    assert end.data["session"] == grant.id and end.data["approvals"] == 1 and end.signer == f"{grant.id}@role-session"
+    assert not key_files(made)[0].exists()
+    assert made.factory("approve", "change", second, "--session", "--json").json["error"]["code"] == "no_session"    # it is over
 
 
 @pytest.mark.req("FR-173")

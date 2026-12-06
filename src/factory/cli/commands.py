@@ -1273,12 +1273,12 @@ def session_open(session: Session, args) -> Result:
     records = session.read()
     now = _epoch(session)
     opened = _open_session(session)
-    if opened is not None and not opened.problems(records, now):
+    if opened is not None and not opened.over(records, now):
         session.out.show(f"session {opened.id} is open until {opened.grant.data['valid_until']}; nothing was written")
         return Result("nothing_to_do", _session_data(session, opened, records, now), session.next_from_inbox())
-    if opened is not None:                                 # ended by its time, its count or its end record
+    if opened is not None:                                 # ended by its time or its end record; the count ends nothing
         session_module.delete_key(session.project)
-        session.out.show(f"the session {opened.id} had ended: {'; '.join(opened.problems(records, now))}; its key is deleted")
+        session.out.show(f"the session {opened.id} had ended: {'; '.join(opened.over(records, now))}; its key is deleted")
     head = session.head
     if not session_module.gate_knows_sessions(session.project, head):
         raise Refused("gate_without_sessions", "the gate of the project does not know sessions: an approval of a session "
@@ -1340,7 +1340,7 @@ def session_close(session: Session, args) -> Result:
         session.out.show("no session is open; nothing was written")
         return Result("nothing_to_do", {"open": False, "session": None, "record": None, "approvals": 0})
     now = _epoch(session)
-    ended = opened.problems(records, now)
+    ended = opened.over(records, now)                      # a session that gave all its decisions still writes its end record
     written = None
     try:
         if not ended:
@@ -1367,7 +1367,7 @@ def _epoch(session: Session) -> int:
 
 def _session_data(session: Session, opened: session_module.OpenSession, records: list, now: int) -> dict[str, Any]:
     """What is left of a session, and the clause of its policy as the default branch holds it; nothing of the key."""
-    ended = opened.problems(records, now)
+    ended = opened.over(records, now)
     return {"open": not ended, "session": opened.id, "valid_until": opened.grant.data["valid_until"],
             "approvals_left": max(0, opened.max_approvals - len(opened.decisions(records))), "ended": ended,
             "policy": session_module.policy_clause(session.project, session.head, opened.policy_hash)}
