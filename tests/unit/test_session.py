@@ -210,7 +210,7 @@ def test_approval_beyond_the_count_of_the_grant_is_refused(made):
     first, second = opened(made, TASK, OTHER_TASK, max_approvals=1)
     assert made.factory("approve", "change", first).code == 0
     refused = made.factory("approve", "change", second)
-    assert refused.code == 1 and "has given its 1 approvals" in refused.out
+    assert refused.code == 1 and "has given its 1 decisions" in refused.out
     assert len(change_approvals(made)) == 1 and made.factory("session", "status", "--json").json["data"]["approvals_left"] == 0
 
 
@@ -274,7 +274,7 @@ def test_approval_after_the_close_is_refused_although_the_key_was_copied(made):
 def test_approval_is_refused_when_the_policy_changed_or_does_not_allow_the_task(made):
     (run,) = opened(made, tasks=[OTHER_TASK])
     refused = made.factory("approve", "change", run)
-    assert refused.code == 1 and f"does not allow a session to approve {TASK}" in refused.out
+    assert refused.code == 1 and f"does not allow a session to decide on {TASK}" in refused.out
     on_main(made)                                                    # another policy on the default branch, signed as well
     refused = made.factory("approve", "change", run)
     assert refused.code == 1 and "is not the one the session was opened under" in refused.out
@@ -317,6 +317,13 @@ def approval_of_session(grant_id=GRANT, by=None):
     return yaml.safe_dump(data, sort_keys=False).encode()
 
 
+def rejection_of_session(grant_id=GRANT, by=None):
+    """The rejection of the fixtures, as a session writes it: by the session, naming its grant and the policy (RC-005, O-8)."""
+    data = yaml.safe_load(fixture("rejection.yaml"))
+    data.update(by=by or f"{grant_id}@role-session", session=grant_id, policy=session_module.policy_hash(POLICY))
+    return yaml.safe_dump(data, sort_keys=False).encode()
+
+
 @pytest.fixture
 def granted(tmp_path):
     """A records branch with a grant, and the session key it names."""
@@ -332,15 +339,17 @@ def invalid(project) -> str:
     return info.value.reason
 
 
-@pytest.mark.req("SR-047")
-def test_a_session_key_is_a_signer_after_its_grant_for_the_approval_of_a_change_and_the_end_of_its_session(granted):
+@pytest.mark.req("SR-047", "FR-034")
+def test_a_session_key_is_a_signer_after_its_grant_for_the_approval_and_the_rejection_of_a_change_and_the_end_of_its_session(granted):
     path = f"approvals/changes/{APPROVED_COMMIT}/APR-20261205T100000Z-5e55a1.yaml"
     granted.commit("factory-records", {path: approval_of_session()}, key=granted.session)
+    granted.commit("factory-records", {PATHS["rejection.yaml"]: rejection_of_session()}, key=granted.session)
     granted.commit("factory-records", {"sessions/ends/END-20261205T113000Z-e4d000.yaml": fixture("session-end.yaml")},
                    key=granted.session)
-    grant, approval, end = granted.records.read_records()
+    grant, approval, rejection, end = granted.records.read_records()
     assert (grant.kind, grant.signer) == ("grant", "owner@role-human")
     assert (approval.kind, approval.signer, approval.data["session"]) == ("approval", SESSION, GRANT)
+    assert (rejection.kind, rejection.signer, rejection.data["session"]) == ("rejection", SESSION, GRANT)
     assert (end.kind, end.signer) == ("session-end", SESSION)
 
 
@@ -354,7 +363,8 @@ def test_a_session_key_signs_nothing_before_its_grant(tmp_path):
 
 
 @pytest.mark.req("SR-047")
-@pytest.mark.parametrize("case", ["grant by the factory", "states", "another session", "end by the human", "decision"])
+@pytest.mark.parametrize("case", ["grant by the factory", "states", "another session", "rejection of another session",
+                                  "end by the human", "decision"])
 def test_a_commit_a_session_key_may_not_sign_makes_the_records_invalid(granted, case):
     change = f"approvals/changes/{APPROVED_COMMIT}/APR-20261205T100000Z-5e55a1.yaml"
     if case == "grant by the factory":
@@ -369,6 +379,11 @@ def test_a_commit_a_session_key_may_not_sign_makes_the_records_invalid(granted, 
         other = "SES-20261205T091000Z-5e5511"
         granted.commit("factory-records", {f"sessions/{other}.yaml": grant_of(keygen(granted.keys, "other"), other)}, key=granted.human)
         granted.commit("factory-records", {change: approval_of_session(other, by=SESSION)}, key=granted.session)
+        assert f"names the session {other}, but the commit is signed with the key of {GRANT}" in invalid(granted)
+    elif case == "rejection of another session":
+        other = "SES-20261205T091000Z-5e5511"
+        granted.commit("factory-records", {f"sessions/{other}.yaml": grant_of(keygen(granted.keys, "other"), other)}, key=granted.human)
+        granted.commit("factory-records", {PATHS["rejection.yaml"]: rejection_of_session(other, by=SESSION)}, key=granted.session)
         assert f"names the session {other}, but the commit is signed with the key of {GRANT}" in invalid(granted)
     elif case == "end by the human":
         granted.commit("factory-records", {"sessions/ends/END-20261205T113000Z-e4d000.yaml": fixture("session-end.yaml")},
@@ -414,18 +429,58 @@ def test_approve_change_with_session_is_refused_without_a_session_and_signs_noth
     assert refused.json["next"] == {"command": "factory session open"} and change_approvals(made) == []
 
 
-@pytest.mark.req("FR-034", "FR-174")
-def test_reject_with_session_is_refused_with_the_command_for_the_terminal_and_closes_nothing(made):
-    (run,) = opened(made)
-    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
-    refused = made.factory("reject", run, "--session", "--json")
-    assert refused.code == 1 and refused.json["error"]["code"] == "rejection_needs_the_human_key", refused
-    assert refused.json["next"] == {"command": f'factory reject {run} --reason "<why>"'}
-    assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open"]
+@pytest.mark.req("FR-034", "FR-173", "FR-174")
+def test_reject_with_session_signs_with_the_session_key_counts_toward_the_limit_and_closes_the_pull_request(made):
+    run, other = opened(made, TASK, OTHER_TASK, max_approvals=3)
+    (grant,) = made.records("grant")
+    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)     # the server has no terminal
+    made.monkeypatch.delenv("FACTORY_HUMAN_KEY")                               # and no key
+    rejected = made.factory("reject", run, "--session", "--reason=  -Not this way.  ", "--json")
+    assert rejected.code == 0 and rejected.json["outcome"] == "done", rejected
+    (rejection,) = made.records("rejection")
+    assert rejection.signer == rejection.data["by"] == f"{grant.id}@role-session"
+    assert rejection.data["session"] == grant.id and rejection.data["policy"] == grant.data["policy"]
+    assert rejection.data["reason"] == "-Not this way." and rejection.id == rejected.json["data"]["record"]    # as typed, trimmed
+    assert f"as {grant.id}@role-session (session {grant.id}, without the passphrase)" in rejected.err       # shown before it signs
+    assert "reason: -Not this way." in rejected.err
+    assert [p["state"] for p in made.github.pulls] == ["closed", "open"]
+    assert made.factory("session", "status", "--json").json["data"]["approvals_left"] == 2      # a rejection counts like an approval
+    assert made.factory("approve", "change", other, "--session", "--json").code == 0
+    assert made.factory("session", "status", "--json").json["data"]["approvals_left"] == 1
+    again = made.factory("reject", run, "--session", "--reason", "Again.", "--json")           # exists already: no second record
+    assert again.code == 0 and again.json["outcome"] == "nothing_to_do" and len(made.records("rejection")) == 1
     made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
-    without_reason = made.factory("reject", run, "--json")
-    assert without_reason.code == 2 and without_reason.json["error"]["code"] == "reason_missing"
-    assert made.factory("reject", run, "--reason", "not this way").code == 0 and len(made.records("rejection")) == 1
+    assert made.factory("session", "close").code == 0 and made.records("session-end")[0].data["approvals"] == 2
+
+
+@pytest.mark.req("FR-034", "FR-174")
+def test_reject_with_session_is_refused_without_a_session_with_the_command_for_the_terminal_and_with_a_bad_reason(made):
+    run = made.to_evidence()
+    made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
+    refused = made.factory("reject", run, "--session", "--reason", "No.", "--json")
+    assert refused.code == 1 and refused.json["error"]["code"] == "no_session", refused
+    assert refused.json["next"] == {"command": f'factory reject {run} --reason "<why>"'}       # the terminal, with the passphrase
+    for reason, code in (("", "reason_missing"), ("   ", "reason_missing"), ("x" * 501, "reason_too_long")):
+        bad = made.factory("reject", run, "--session", f"--reason={reason}", "--json")
+        assert bad.code == 2 and bad.json["error"]["code"] == code, bad
+    assert made.factory("reject", run, "--session", "--json").json["error"]["code"] == "reason_missing"
+    assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open"]
+    made.monkeypatch.setenv("FACTORY_HUMAN_KEY", str(made.project.human))
+    too_long = made.factory("reject", run, "--reason", "x" * 501, "--json")                   # the human key has the same bound
+    assert too_long.code == 2 and too_long.json["error"]["code"] == "reason_too_long"
+    assert made.factory("reject", run, "--reason", "x" * 500).code == 0 and len(made.records("rejection")) == 1
+
+
+@pytest.mark.req("FR-173", "FR-174")
+def test_reject_with_session_is_refused_beyond_the_count_and_after_valid_until(made):
+    run, other = opened(made, TASK, OTHER_TASK, max_approvals=1)
+    assert made.factory("approve", "change", run, "--session", "--json").code == 0
+    beyond = made.factory("reject", other, "--session", "--reason", "No.", "--json")
+    assert beyond.code == 1 and "has given its 1 decisions" in beyond.json["error"]["text"], beyond
+    made.clock.advance(4 * 60 + 1)
+    late = made.factory("reject", other, "--session", "--reason", "No.", "--json")
+    assert late.code == 1 and "which has passed" in late.json["error"]["text"], late
+    assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open", "open"]
 
 
 @pytest.mark.req("FR-172", "FR-174")

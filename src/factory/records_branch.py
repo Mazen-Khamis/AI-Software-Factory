@@ -22,10 +22,11 @@ Session keys (ADR-0013, proposed with RC-005)
     the commit after the grant on, that key is a permitted signer with the
     principal `<grant id>@role-session`, in Git's namespace only: the list of
     signers of the default branch is extended by one line per grant that lies
-    earlier on the branch. A session key signs two kinds of record and nothing
-    else: the approval of a change, which names its session, and the end of
-    its own session. Whether such an approval counts for a merge (policy, time,
-    count, no end record) is the rule for a merge, not a check of this module.
+    earlier on the branch. A session key signs three kinds of record and
+    nothing else: the approval and the rejection of a change, which name their
+    session, and the end of its own session. Whether such an approval or
+    rejection counts for a merge (policy, time, count, no end record) is the
+    rule for a merge, not a check of this module.
 
 The human key (SR-006)
     This module has no configuration for the human key, and nothing in the
@@ -93,7 +94,7 @@ _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role
 # kind of record (the middle part of the field `schema`) -> the roles whose key may sign it
 ROLES_OF_KIND = {
     "approval": (ROLE_HUMAN, ROLE_SESSION),
-    "rejection": (ROLE_HUMAN,),
+    "rejection": (ROLE_HUMAN, ROLE_SESSION),
     "decision": (ROLE_HUMAN,),
     "grant": (ROLE_HUMAN,),
     "session-end": (ROLE_SESSION,),

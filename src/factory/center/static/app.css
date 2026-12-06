@@ -179,3 +179,6 @@ dialog.decide { width: min(680px, 90vw); padding: 12px 16px; }
 dialog.decide .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 dialog.decide .result { border-left: 2px solid var(--ok); padding-left: 8px; margin-top: 12px; }
 dialog.decide .result.refused { border-left-color: var(--warn); }
+dialog.decide label.reason { display: block; margin-top: 12px; color: var(--dim); }
+dialog.decide textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; resize: vertical; font: inherit;
+                         color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 4px 8px; }

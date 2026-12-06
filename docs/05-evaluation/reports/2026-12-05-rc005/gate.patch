@@ -1,8 +1,8 @@
 diff --git a/src/factory/merge_rule.py b/src/factory/merge_rule.py
-index 21642f0..d7cea31 100644
+index 21642f0..67264b4 100644
 --- a/src/factory/merge_rule.py
 +++ b/src/factory/merge_rule.py
-@@ -31,12 +31,23 @@ The evidence record and the work order are signed with the recording key only.
+@@ -31,12 +31,25 @@ The evidence record and the work order are signed with the recording key only.
  Nothing is taken from them without a second source: the result file must carry
  an attestation of `verify-trusted` of this repository, and the test state must
  be the one a human approved. A stolen recording key therefore passes nothing.
@@ -10,12 +10,14 @@ index 21642f0..d7cea31 100644
 +Sessions (ADR-0013, proposed with RC-005): a grant, signed by a human approver,
 +names the public key of a session. From the commit after the grant on, that
 +key is a permitted signer of the records branch, `<grant id>@role-session`,
-+for the approval of a change and the end of its own session only; a line of
-+the list of signers never names a session. An approval signed by a session
-+key counts only under the signed policy `.factory/policy.yaml` of the default
-+branch, which the grant and the approval name by its hash, before
-+`valid_until` of the grant, within its count and without an end record. Such
-+an approval fails alone; the branch stays valid.
++for the approval and the rejection of a change and the end of its own session
++only; a line of the list of signers never names a session. An approval or a
++rejection signed by a session key counts only under the signed policy
++`.factory/policy.yaml` of the default branch, which the grant and the record
++name by its hash, given before `valid_until` of the grant, within its count and
++without an end record; an approval must also be checked before `valid_until`,
++a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
++2026). Such a record fails alone; the branch stays valid.
  """
  
  from __future__ import annotations
@@ -26,7 +28,7 @@ index 21642f0..d7cea31 100644
  import io
  import json
  import os
-@@ -67,10 +78,19 @@ OWNER_WAIT = 360
+@@ -67,10 +80,19 @@ OWNER_WAIT = 360
  _ARTIFACT = re.compile(r"(requirements|tasks)/((?:REQ|TASK)-\d{4})\.yaml")
  EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
  
@@ -37,7 +39,7 @@ index 21642f0..d7cea31 100644
 +ROLE_HUMAN, ROLE_FACTORY, ROLE_SESSION = "human", "factory", "session"
 +_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role-session": ROLE_SESSION}
 +# kind of record -> the roles whose key may sign it (ADR-0013, point 3)
-+ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN,), "decision": (ROLE_HUMAN,),
++ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
 +                 "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
 +                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,)}
 +# The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
@@ -50,7 +52,7 @@ index 21642f0..d7cea31 100644
  
  _COMMIT = re.compile(r"[0-9a-f]{40}")
  _ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
-@@ -82,6 +102,8 @@ _PATHS = (
+@@ -82,6 +104,8 @@ _PATHS = (
      ("run", re.compile(rf"^runs/(RUN-{_ID})\.yaml$")),
      ("blocker", re.compile(rf"^blockers/(BLK-{_ID})\.yaml$")),
      ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
@@ -59,7 +61,7 @@ index 21642f0..d7cea31 100644
  )
  _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
  _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
-@@ -110,6 +132,7 @@ class Entry:
+@@ -110,6 +134,7 @@ class Entry:
      commit: str
      signer: str
      data: dict[str, Any]
@@ -67,7 +69,7 @@ index 21642f0..d7cea31 100644
  
  
  @dataclass(frozen=True)
-@@ -174,7 +197,13 @@ def role_of(principal: str) -> str:
+@@ -174,7 +199,13 @@ def role_of(principal: str) -> str:
      for suffix, role in _ROLE_SUFFIX.items():
          if principal.endswith(suffix) and len(principal) > len(suffix):
              return role
@@ -82,7 +84,7 @@ index 21642f0..d7cea31 100644
  
  
  def parse_signers(text: bytes) -> dict[str, str]:
-@@ -200,9 +229,11 @@ def parse_signers(text: bytes) -> dict[str, str]:
+@@ -200,9 +231,11 @@ def parse_signers(text: bytes) -> dict[str, str]:
                  raise ValueError(f"line {number}: the option {option!r} is not allowed; allowed are namespaces=\"…\" "
                                   "and valid-after or valid-before with a time in UTC, like valid-before=\"20261127120000Z\"")
          try:
@@ -95,7 +97,7 @@ index 21642f0..d7cea31 100644
          if key in result and result[key] != principal:
              raise ValueError(f"line {number}: the same key is listed for {result[key]} and {principal}")
          result[key] = principal
-@@ -239,36 +270,42 @@ def read_records(records_dir: Path | str, ref: str, signers_file: Path | str, ap
+@@ -239,36 +272,42 @@ def read_records(records_dir: Path | str, ref: str, signers_file: Path | str, ap
      entries: list[Entry] = []
      seen: dict[str, str] = {}
      times: dict[str, int] = {}
@@ -162,7 +164,7 @@ index 21642f0..d7cea31 100644
      raw = _git(records_dir, "diff-tree", "--no-renames", "-r", "--root", "--no-commit-id", "-z", commit)
      if raw.returncode != 0:
          raise RuleError(f"its changes cannot be read: {_text(raw.stderr)}")
-@@ -321,17 +358,29 @@ def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_fil
+@@ -321,17 +360,29 @@ def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_fil
          if problem:
              raise RuleError(f"{record_path}: {problem}")
  
@@ -202,7 +204,7 @@ index 21642f0..d7cea31 100644
  
  
  def _record_of(added: list[str]) -> tuple[str, str]:
-@@ -434,7 +483,7 @@ def certificate_problem(attestation: dict[str, Any], identity: str, repository_i
+@@ -434,7 +485,7 @@ def certificate_problem(attestation: dict[str, Any], identity: str, repository_i
  
  def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, allowed_signers: Path | str, gh, *,
                  pull_request: int, records_ref: str = "HEAD", trusted_ref: str = "HEAD",
@@ -211,15 +213,19 @@ index 21642f0..d7cea31 100644
      """Whether the commit `head` of the pull request may be merged (section 6.2, steps 3 to 8).
  
      `records_dir` is a repository that holds the records branch at `records_ref`;
-@@ -449,14 +498,16 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+@@ -448,22 +499,36 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+     without it, the attestation is asked from GitHub, as `approval-gate` does.
      Everything else is the same.
  
-     Passes only if no rejection exists for the commit and one approval of the
+-    Passes only if no rejection exists for the commit and one approval of the
 -    change satisfies every condition. Never raises for a refusal: the reasons
 -    are returned.
-+    change satisfies every condition. An approval signed by a session key
-+    must also satisfy the conditions of ADR-0013, point 4, at the UTC time
-+    `now` of this check. Never raises for a refusal: the reasons are returned.
++    Passes only if no rejection that counts exists for the commit and one
++    approval of the change satisfies every condition. An approval or a
++    rejection signed by a session key counts only under the conditions of
++    ADR-0013, point 4, at the UTC time `now` of this check; a rejection that
++    fails them is ignored, one that holds them stands, as one of the human key
++    does. Never raises for a refusal: the reasons are returned.
      """
      if not _COMMIT.fullmatch(head or ""):
          return Decision(False, (f"{head!r} is not a commit identifier",))
@@ -231,8 +237,31 @@ index 21642f0..d7cea31 100644
      except RuleError as exc:
          return Decision(False, (str(exc),))
  
-@@ -482,8 +533,10 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
-     reasons: list[str] = []
+-    rejections = [r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head]
+-    if rejections:
++    reasons: list[str] = []
++    counting = []
++    for rejection in (r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head):
++        try:
++            problems = _session_problems(rejection, records, trusted_dir, default_head, allowed_signers, approvers, now)
++        except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
++            problems = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"]
++        if problems:                                       # a rejection of a session outside its grant or its policy does not count
++            reasons += [f"{rejection.id} does not count: {problem}" for problem in problems]
++        else:
++            counting.append(rejection)
++    if counting:
+         return Decision(False, tuple(f"the commit {head} was rejected by {r.signer} with {r.id}: {r.data.get('reason')}"
+-                                     for r in rejections))
++                                     for r in counting))
+     approvals = [r for r in records if r.kind == "approval" and r.path.startswith(f"approvals/changes/{head}/")]
+     if not approvals:
+         return Decision(False, (f"no approval of a change exists for the commit {head}",))
+@@ -479,11 +544,12 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+         return Decision(False, (f"GitHub could not be asked: {exc}",))
+ 
+     by_id = {r.id: r for r in records}
+-    reasons: list[str] = []
      for approval in approvals:
          try:
 -            problems, evidence = _approval_problems(approval, by_id, records_dir, head, default_head, pull_request,
@@ -244,7 +273,7 @@ index 21642f0..d7cea31 100644
          except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
              problems, evidence = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"], None
          if not problems:
-@@ -492,8 +545,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+@@ -492,8 +558,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
      return Decision(False, tuple(reasons))
  
  
@@ -256,7 +285,7 @@ index 21642f0..d7cea31 100644
      resolved = _git(trusted_dir, "rev-parse", "--verify", "--quiet", f"{trusted_ref}^{{commit}}")
      if resolved.returncode != 0:
          raise RuleError(f"the default branch cannot be read at {trusted_ref}")
-@@ -511,7 +565,89 @@ def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed
+@@ -511,7 +578,95 @@ def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed
      approvers = frame.get("approvers") if isinstance(frame, dict) else None
      if not isinstance(approvers, list) or not approvers or not all(isinstance(a, str) for a in approvers):
          raise RuleError(f"{FRAME_PATH} of the default branch names no approvers")
@@ -264,16 +293,20 @@ index 21642f0..d7cea31 100644
 +    return read_records(records_dir, records_ref, allowed_signers, tuple(approvers), now), default_head, tuple(approvers)
 +
 +
-+def _session_problems(approval: Entry, records: list[Entry], trusted_dir, default_head: str, allowed_signers: Path,
++def _session_problems(record: Entry, records: list[Entry], trusted_dir, default_head: str, allowed_signers: Path,
 +                      approvers: tuple[str, ...], now: int) -> list[str]:
-+    """Why an approval signed by a session key does not count (ADR-0013, point 4); empty for one signed by a human.
++    """Why an approval or a rejection signed by a session key does not count (ADR-0013, point 4); empty for one of a human.
 +
 +    4.1 holds by construction: the signer `<grant id>@role-session` exists only
 +    through the line the grant of that identifier added, so the grant lies
 +    earlier on the branch, is signed by a human approver and names the key.
++    Both kinds count toward the count of the session. A rejection stands once
++    given: only its own committer time, not the time of the check, is held
++    against `valid_until`, and only an end record before it on the branch.
 +    """
-+    if role_of(approval.signer) != ROLE_SESSION:
++    if role_of(record.signer) != ROLE_SESSION:
 +        return []
++    approval = record
 +    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
 +    until = _time_of(grant.data["valid_until"])
 +    problems: list[str] = []
@@ -286,26 +319,28 @@ index 21642f0..d7cea31 100644
 +                            f"{grant.data['policy']} and the approval {approval.data.get('policy')}")
 +        task = approval.data["covers"][0].get("ref")
 +        if "change" not in policy["session"]["approves"]:
-+            problems.append("the policy does not allow a session to approve a change")
++            problems.append("the policy does not allow a session to decide on a change")
 +        if policy["session"]["tasks"] != "all" and task not in policy["session"]["tasks"]:
-+            problems.append(f"the policy does not allow a session to approve {task}")
++            problems.append(f"the policy does not allow a session to decide on {task}")
 +        hours = (until - _time_of(grant.data["created"])) / 3600
 +        if hours > min(policy["session"]["max_hours"], LONGEST_SESSION_HOURS) or \
 +                grant.data["max_approvals"] > min(policy["session"]["max_approvals"], MOST_SESSION_APPROVALS):
 +            problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {LONGEST_SESSION_HOURS} hours "
 +                            f"and {MOST_SESSION_APPROVALS} approvals")
 +    if approval.time > until:                                                                        # 4.4
-+        problems.append(f"the approval was committed at {approval.time}, after the session {grant.id} ended "
++        problems.append(f"the {approval.kind} was committed at {approval.time}, after the session {grant.id} ended "
 +                        f"({grant.data['valid_until']})")
-+    if now >= until:
++    if approval.kind == "approval" and now >= until:
 +        problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
 +    ended = [r for r in records if r.kind == "session-end" and r.data.get("session") == grant.id]
++    if approval.kind == "rejection":
++        ended = [r for r in ended if records.index(r) < records.index(approval)]
 +    if ended:
 +        problems.append(f"the session {grant.id} ended with {ended[0].id}")
-+    given = [r.id for r in records if r.kind == "approval" and r.data.get("session") == grant.id]  # 4.5
++    given = [r.id for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == grant.id]   # 4.5
 +    if given.index(approval.id) >= grant.data["max_approvals"]:
-+        problems.append(f"the approval is number {given.index(approval.id) + 1} of the session {grant.id}, "
-+                        f"which may give {grant.data['max_approvals']}")
++        problems.append(f"the {approval.kind} is number {given.index(approval.id) + 1} of the session {grant.id}, "
++                        f"which may give {grant.data['max_approvals']} (approvals and rejections count alike)")
 +    return problems
 +
 +
@@ -348,10 +383,10 @@ index 21642f0..d7cea31 100644
  
  def _approval_problems(approval: Entry, by_id: dict[str, Entry], records_dir, head: str, default_head: str,
 diff --git a/src/factory/project_files/.factory/gate/approval_gate.py b/src/factory/project_files/.factory/gate/approval_gate.py
-index 390dc20..1745106 100644
+index 390dc20..157bc1c 100644
 --- a/src/factory/project_files/.factory/gate/approval_gate.py
 +++ b/src/factory/project_files/.factory/gate/approval_gate.py
-@@ -38,12 +38,23 @@ The evidence record and the work order are signed with the recording key only.
+@@ -38,12 +38,25 @@ The evidence record and the work order are signed with the recording key only.
  Nothing is taken from them without a second source: the result file must carry
  an attestation of `verify-trusted` of this repository, and the test state must
  be the one a human approved. A stolen recording key therefore passes nothing.
@@ -359,12 +394,14 @@ index 390dc20..1745106 100644
 +Sessions (ADR-0013, proposed with RC-005): a grant, signed by a human approver,
 +names the public key of a session. From the commit after the grant on, that
 +key is a permitted signer of the records branch, `<grant id>@role-session`,
-+for the approval of a change and the end of its own session only; a line of
-+the list of signers never names a session. An approval signed by a session
-+key counts only under the signed policy `.factory/policy.yaml` of the default
-+branch, which the grant and the approval name by its hash, before
-+`valid_until` of the grant, within its count and without an end record. Such
-+an approval fails alone; the branch stays valid.
++for the approval and the rejection of a change and the end of its own session
++only; a line of the list of signers never names a session. An approval or a
++rejection signed by a session key counts only under the signed policy
++`.factory/policy.yaml` of the default branch, which the grant and the record
++name by its hash, given before `valid_until` of the grant, within its count and
++without an end record; an approval must also be checked before `valid_until`,
++a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
++2026). Such a record fails alone; the branch stays valid.
  """
  
  from __future__ import annotations
@@ -375,7 +412,7 @@ index 390dc20..1745106 100644
  import io
  import json
  import os
-@@ -74,10 +85,19 @@ OWNER_WAIT = 360
+@@ -74,10 +87,19 @@ OWNER_WAIT = 360
  _ARTIFACT = re.compile(r"(requirements|tasks)/((?:REQ|TASK)-\d{4})\.yaml")
  EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
  
@@ -386,7 +423,7 @@ index 390dc20..1745106 100644
 +ROLE_HUMAN, ROLE_FACTORY, ROLE_SESSION = "human", "factory", "session"
 +_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role-session": ROLE_SESSION}
 +# kind of record -> the roles whose key may sign it (ADR-0013, point 3)
-+ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN,), "decision": (ROLE_HUMAN,),
++ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
 +                 "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
 +                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,)}
 +# The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
@@ -399,7 +436,7 @@ index 390dc20..1745106 100644
  
  _COMMIT = re.compile(r"[0-9a-f]{40}")
  _ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
-@@ -89,6 +109,8 @@ _PATHS = (
+@@ -89,6 +111,8 @@ _PATHS = (
      ("run", re.compile(rf"^runs/(RUN-{_ID})\.yaml$")),
      ("blocker", re.compile(rf"^blockers/(BLK-{_ID})\.yaml$")),
      ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
@@ -408,7 +445,7 @@ index 390dc20..1745106 100644
  )
  _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
  _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
-@@ -117,6 +139,7 @@ class Entry:
+@@ -117,6 +141,7 @@ class Entry:
      commit: str
      signer: str
      data: dict[str, Any]
@@ -416,7 +453,7 @@ index 390dc20..1745106 100644
  
  
  @dataclass(frozen=True)
-@@ -181,7 +204,13 @@ def role_of(principal: str) -> str:
+@@ -181,7 +206,13 @@ def role_of(principal: str) -> str:
      for suffix, role in _ROLE_SUFFIX.items():
          if principal.endswith(suffix) and len(principal) > len(suffix):
              return role
@@ -431,7 +468,7 @@ index 390dc20..1745106 100644
  
  
  def parse_signers(text: bytes) -> dict[str, str]:
-@@ -207,9 +236,11 @@ def parse_signers(text: bytes) -> dict[str, str]:
+@@ -207,9 +238,11 @@ def parse_signers(text: bytes) -> dict[str, str]:
                  raise ValueError(f"line {number}: the option {option!r} is not allowed; allowed are namespaces=\"…\" "
                                   "and valid-after or valid-before with a time in UTC, like valid-before=\"20261127120000Z\"")
          try:
@@ -444,7 +481,7 @@ index 390dc20..1745106 100644
          if key in result and result[key] != principal:
              raise ValueError(f"line {number}: the same key is listed for {result[key]} and {principal}")
          result[key] = principal
-@@ -246,36 +277,42 @@ def read_records(records_dir: Path | str, ref: str, signers_file: Path | str, ap
+@@ -246,36 +279,42 @@ def read_records(records_dir: Path | str, ref: str, signers_file: Path | str, ap
      entries: list[Entry] = []
      seen: dict[str, str] = {}
      times: dict[str, int] = {}
@@ -511,7 +548,7 @@ index 390dc20..1745106 100644
      raw = _git(records_dir, "diff-tree", "--no-renames", "-r", "--root", "--no-commit-id", "-z", commit)
      if raw.returncode != 0:
          raise RuleError(f"its changes cannot be read: {_text(raw.stderr)}")
-@@ -328,17 +365,29 @@ def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_fil
+@@ -328,17 +367,29 @@ def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_fil
          if problem:
              raise RuleError(f"{record_path}: {problem}")
  
@@ -551,7 +588,7 @@ index 390dc20..1745106 100644
  
  
  def _record_of(added: list[str]) -> tuple[str, str]:
-@@ -441,7 +490,7 @@ def certificate_problem(attestation: dict[str, Any], identity: str, repository_i
+@@ -441,7 +492,7 @@ def certificate_problem(attestation: dict[str, Any], identity: str, repository_i
  
  def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, allowed_signers: Path | str, gh, *,
                  pull_request: int, records_ref: str = "HEAD", trusted_ref: str = "HEAD",
@@ -560,15 +597,19 @@ index 390dc20..1745106 100644
      """Whether the commit `head` of the pull request may be merged (section 6.2, steps 3 to 8).
  
      `records_dir` is a repository that holds the records branch at `records_ref`;
-@@ -456,14 +505,16 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+@@ -455,22 +506,36 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+     without it, the attestation is asked from GitHub, as `approval-gate` does.
      Everything else is the same.
  
-     Passes only if no rejection exists for the commit and one approval of the
+-    Passes only if no rejection exists for the commit and one approval of the
 -    change satisfies every condition. Never raises for a refusal: the reasons
 -    are returned.
-+    change satisfies every condition. An approval signed by a session key
-+    must also satisfy the conditions of ADR-0013, point 4, at the UTC time
-+    `now` of this check. Never raises for a refusal: the reasons are returned.
++    Passes only if no rejection that counts exists for the commit and one
++    approval of the change satisfies every condition. An approval or a
++    rejection signed by a session key counts only under the conditions of
++    ADR-0013, point 4, at the UTC time `now` of this check; a rejection that
++    fails them is ignored, one that holds them stands, as one of the human key
++    does. Never raises for a refusal: the reasons are returned.
      """
      if not _COMMIT.fullmatch(head or ""):
          return Decision(False, (f"{head!r} is not a commit identifier",))
@@ -580,8 +621,31 @@ index 390dc20..1745106 100644
      except RuleError as exc:
          return Decision(False, (str(exc),))
  
-@@ -489,8 +540,10 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
-     reasons: list[str] = []
+-    rejections = [r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head]
+-    if rejections:
++    reasons: list[str] = []
++    counting = []
++    for rejection in (r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head):
++        try:
++            problems = _session_problems(rejection, records, trusted_dir, default_head, allowed_signers, approvers, now)
++        except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
++            problems = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"]
++        if problems:                                       # a rejection of a session outside its grant or its policy does not count
++            reasons += [f"{rejection.id} does not count: {problem}" for problem in problems]
++        else:
++            counting.append(rejection)
++    if counting:
+         return Decision(False, tuple(f"the commit {head} was rejected by {r.signer} with {r.id}: {r.data.get('reason')}"
+-                                     for r in rejections))
++                                     for r in counting))
+     approvals = [r for r in records if r.kind == "approval" and r.path.startswith(f"approvals/changes/{head}/")]
+     if not approvals:
+         return Decision(False, (f"no approval of a change exists for the commit {head}",))
+@@ -486,11 +551,12 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+         return Decision(False, (f"GitHub could not be asked: {exc}",))
+ 
+     by_id = {r.id: r for r in records}
+-    reasons: list[str] = []
      for approval in approvals:
          try:
 -            problems, evidence = _approval_problems(approval, by_id, records_dir, head, default_head, pull_request,
@@ -593,7 +657,7 @@ index 390dc20..1745106 100644
          except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
              problems, evidence = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"], None
          if not problems:
-@@ -499,8 +552,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
+@@ -499,8 +565,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
      return Decision(False, tuple(reasons))
  
  
@@ -605,7 +669,7 @@ index 390dc20..1745106 100644
      resolved = _git(trusted_dir, "rev-parse", "--verify", "--quiet", f"{trusted_ref}^{{commit}}")
      if resolved.returncode != 0:
          raise RuleError(f"the default branch cannot be read at {trusted_ref}")
-@@ -518,7 +572,89 @@ def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed
+@@ -518,7 +585,95 @@ def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed
      approvers = frame.get("approvers") if isinstance(frame, dict) else None
      if not isinstance(approvers, list) or not approvers or not all(isinstance(a, str) for a in approvers):
          raise RuleError(f"{FRAME_PATH} of the default branch names no approvers")
@@ -613,16 +677,20 @@ index 390dc20..1745106 100644
 +    return read_records(records_dir, records_ref, allowed_signers, tuple(approvers), now), default_head, tuple(approvers)
 +
 +
-+def _session_problems(approval: Entry, records: list[Entry], trusted_dir, default_head: str, allowed_signers: Path,
++def _session_problems(record: Entry, records: list[Entry], trusted_dir, default_head: str, allowed_signers: Path,
 +                      approvers: tuple[str, ...], now: int) -> list[str]:
-+    """Why an approval signed by a session key does not count (ADR-0013, point 4); empty for one signed by a human.
++    """Why an approval or a rejection signed by a session key does not count (ADR-0013, point 4); empty for one of a human.
 +
 +    4.1 holds by construction: the signer `<grant id>@role-session` exists only
 +    through the line the grant of that identifier added, so the grant lies
 +    earlier on the branch, is signed by a human approver and names the key.
++    Both kinds count toward the count of the session. A rejection stands once
++    given: only its own committer time, not the time of the check, is held
++    against `valid_until`, and only an end record before it on the branch.
 +    """
-+    if role_of(approval.signer) != ROLE_SESSION:
++    if role_of(record.signer) != ROLE_SESSION:
 +        return []
++    approval = record
 +    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
 +    until = _time_of(grant.data["valid_until"])
 +    problems: list[str] = []
@@ -635,26 +703,28 @@ index 390dc20..1745106 100644
 +                            f"{grant.data['policy']} and the approval {approval.data.get('policy')}")
 +        task = approval.data["covers"][0].get("ref")
 +        if "change" not in policy["session"]["approves"]:
-+            problems.append("the policy does not allow a session to approve a change")
++            problems.append("the policy does not allow a session to decide on a change")
 +        if policy["session"]["tasks"] != "all" and task not in policy["session"]["tasks"]:
-+            problems.append(f"the policy does not allow a session to approve {task}")
++            problems.append(f"the policy does not allow a session to decide on {task}")
 +        hours = (until - _time_of(grant.data["created"])) / 3600
 +        if hours > min(policy["session"]["max_hours"], LONGEST_SESSION_HOURS) or \
 +                grant.data["max_approvals"] > min(policy["session"]["max_approvals"], MOST_SESSION_APPROVALS):
 +            problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {LONGEST_SESSION_HOURS} hours "
 +                            f"and {MOST_SESSION_APPROVALS} approvals")
 +    if approval.time > until:                                                                        # 4.4
-+        problems.append(f"the approval was committed at {approval.time}, after the session {grant.id} ended "
++        problems.append(f"the {approval.kind} was committed at {approval.time}, after the session {grant.id} ended "
 +                        f"({grant.data['valid_until']})")
-+    if now >= until:
++    if approval.kind == "approval" and now >= until:
 +        problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
 +    ended = [r for r in records if r.kind == "session-end" and r.data.get("session") == grant.id]
++    if approval.kind == "rejection":
++        ended = [r for r in ended if records.index(r) < records.index(approval)]
 +    if ended:
 +        problems.append(f"the session {grant.id} ended with {ended[0].id}")
-+    given = [r.id for r in records if r.kind == "approval" and r.data.get("session") == grant.id]  # 4.5
++    given = [r.id for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == grant.id]   # 4.5
 +    if given.index(approval.id) >= grant.data["max_approvals"]:
-+        problems.append(f"the approval is number {given.index(approval.id) + 1} of the session {grant.id}, "
-+                        f"which may give {grant.data['max_approvals']}")
++        problems.append(f"the {approval.kind} is number {given.index(approval.id) + 1} of the session {grant.id}, "
++                        f"which may give {grant.data['max_approvals']} (approvals and rejections count alike)")
 +    return problems
 +
 +

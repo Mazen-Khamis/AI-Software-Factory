@@ -30,7 +30,7 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | default | paths named by a task | acceptance tests | human |
 | `factory-records` | `approvals/states/APR-….yaml` | approval of states before a start | human |
 | `factory-records` | `approvals/changes/<commit>/APR-….yaml` | approval of a change | human |
-| `factory-records` | `rejections/changes/<commit>/REJ-….yaml` | rejection of a change | human |
+| `factory-records` | `rejections/changes/<commit>/REJ-….yaml` | rejection of a change | human, or a session (proposed with RC-005) |
 | `factory-records` | `workorders/WO-….yaml` | work order | factory |
 | `factory-records` | `runs/RUN-….yaml` | run record | factory |
 | `factory-records` | `evidence/EV-…/` | evidence (four files, section 7) | factory |
@@ -152,6 +152,17 @@ reason: The change solves the task in a way the owner does not want.
 
 A rejection is signed with the human key, like an approval, and holds for exactly the commit it names. It is never taken back: a rejected commit is not merged, also if an approval for it exists. The task is implemented again by a new run, which gives a new commit.
 
+**Rejection of a change in a session** (proposed with RC-005, O-8 as the human corrected it on 6 Dec 2026; not in force). The same path and form, but `by` is the principal of the session, the commit is signed with the session key, and the fields `session` and `policy` name the session and the policy, as in the approval of a change in a session below. The reason is the plain text the human typed, at most 500 characters. A session rejection counts for the rule for a merge like one of the human key only under the conditions of ADR-0013, point 4, for a rejection; it counts toward the count of the session like an approval.
+
+```yaml
+by: SES-20261205T090000Z-5e5510@role-session
+session: SES-20261205T090000Z-5e5510
+policy: "sha256:…"
+covers:
+  - {kind: change, ref: TASK-0001, commit: "<40 hex>"}
+reason: The change solves the task in a way the owner does not want.
+```
+
 **Approval of a change in a session** (proposed with RC-005 and the draft [ADR-0013](../adr/ADR-0013-session-key.md), 5 Dec 2026; not in force). The same path and form as the approval of a change, but `by` is the principal of the session, `<grant id>@role-session`, the commit is signed with the session key, and two fields name the session and the policy it was given under. An approval of states never has them: the format refuses one that does.
 
 ```yaml
@@ -162,7 +173,7 @@ covers:
   - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
 ```
 
-**Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; proposed with RC-005). Written by `factory session open`, signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the approval of a change and the end of this session only (ADR-0013, point 3).
+**Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; proposed with RC-005). Written by `factory session open`, signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the approval and the rejection of a change and the end of this session only (ADR-0013, point 3).
 
 ```yaml
 session_key: ssh-ed25519 AAAA…       # the public half; the private half is a file of the human's user, deleted at the close
@@ -196,7 +207,7 @@ session:
 - the evidence it names exists on the records branch, written by the factory in a commit signed with the recording key;
 - its `result` is `passed`, its `implementation_commit` is exactly the commit of the approval, and its `test_state` is the test state approved before the start;
 - its `result.json` is verified again by `approval-gate` itself against the attestation of GitHub (ADR-0004), online, with the expected signer workflow and repository, and the verified file states the same commit, test state and result;
-- no rejection exists for that commit.
+- no rejection exists for that commit (a rejection of a session counts only under ADR-0013, point 4; proposed with RC-005).
 
 The point on `result.json` does not rely on the records of the factory, so a stolen recording key cannot make a change pass. The stored bundle and trusted root serve later checks without the platform (DR-025). How `approval-gate` does this is defined in the specification of GitHub and CI.
 

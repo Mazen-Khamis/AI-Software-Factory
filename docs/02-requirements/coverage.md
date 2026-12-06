@@ -214,8 +214,8 @@ Requirements whose source names what they are derived from (overview, rule 2).
 | SR-046 | C3 via SR-001, SR-008 and RC-009 |
 | FR-171 | G4, P3 via FR-023, SR-006 and RC-005 |
 | FR-172 | G4, P3 via FR-023, SR-006 and RC-005 |
-| FR-173 | G4, P3 via FR-022, FR-033 and RC-005 |
-| SR-047 | G4, P3 via FR-023, SR-006, SR-024 and RC-005 |
+| FR-173 | G4, P3 via FR-022, FR-033, FR-034 and RC-005 |
+| SR-047 | G4, P3 via FR-023, FR-034, SR-006, SR-024 and RC-005 |
 | FR-174 | G4, G8, P3, P9 via FR-162, FR-164, FR-173 and RC-005 |
 | IR-028 | G8, R7, P9 via IR-025, IR-027 and RC-005 |
 

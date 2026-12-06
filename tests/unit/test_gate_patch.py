@@ -1,4 +1,4 @@
-"""Tests of the patch of the gate for sessions (RC-005, SR-047, FR-173; ADR-0013, point 4), applied to a temporary copy.
+"""Tests of the patch of the gate for sessions (RC-005, SR-047, FR-173, FR-034; ADR-0013, point 4), applied to a temporary copy.
 
 The gate script is protected content of a project and the rule module is its
 source: neither is changed on this branch. The patch lies under
@@ -122,6 +122,16 @@ def session_approval(change, parent, approval_id, grant_id, *, commit=None, evid
                                  key=key or change.session, parents=[parent], move=False, when=when)
 
 
+def session_rejection(change, parent, rejection_id, grant_id, *, commit=None, ref=TASK, policy=None, key=None, when=None, session=None):
+    """A rejection as a session writes it (RC-005, O-8 as corrected on 6 Dec 2026): by the session, naming its grant and the policy."""
+    commit = commit or change.head
+    data = {"schema": "factory/rejection/1", "id": rejection_id, "created": stamp(change.now), "by": f"{grant_id}@role-session",
+            "covers": [{"kind": "change", "ref": ref, "commit": commit}], "reason": "Not this way.",
+            "session": session or grant_id, "policy": policy or change.module_policy_hash}
+    return change.project.commit("factory-records", {f"rejections/changes/{commit}/{rejection_id}.yaml": yaml.safe_dump(data, sort_keys=False).encode()},
+                                 key=key or change.session, parents=[parent], move=False, when=when)
+
+
 def session_end(change, parent, end_id, grant_id, key=None):
     data = {"schema": "factory/session-end/1", "id": end_id, "created": stamp(change.now), "by": f"{grant_id}@role-session",
             "session": grant_id, "approvals": 0}
@@ -216,7 +226,7 @@ def test_a_session_approval_that_fails_a_condition_of_the_grant_or_the_policy_is
     elif case == "task not allowed":
         granted = grant(change, base, ses)
         approved = session_approval(change, granted, new_id("APR", 112), ses, ref="TASK-0002")
-        word = "does not allow a session to approve TASK-0002"
+        word = "does not allow a session to decide on TASK-0002"
     elif case == "grant too long":
         granted = grant(change, base, ses, hours=5)
         approved = session_approval(change, granted, new_id("APR", 113), ses)
@@ -300,16 +310,12 @@ def test_never_3_an_approval_of_states_signed_with_a_session_key_makes_the_recor
     refused(patched, change, approved, "a session key approves changes only")
 
 
-@pytest.mark.req("SR-047", "FR-034", "FR-066")
-@pytest.mark.parametrize("kind", ["rejection", "decision", "grant"])
-def test_never_4_a_rejection_a_decision_or_a_grant_signed_with_a_session_key_makes_the_records_invalid(patched, change, kind):
+@pytest.mark.req("SR-047", "FR-066")
+@pytest.mark.parametrize("kind", ["decision", "grant"])
+def test_never_4_a_decision_or_a_grant_signed_with_a_session_key_makes_the_records_invalid(patched, change, kind):
     ses = new_id("SES", 5)
     granted = grant(change, change.verified_records, ses)
-    if kind == "rejection":
-        data = {"schema": "factory/rejection/1", "id": new_id("REJ", 11), "created": stamp(change.now), "by": f"{ses}@role-session",
-                "covers": [{"kind": "change", "ref": TASK, "commit": change.head}], "reason": "no"}
-        path = f"rejections/changes/{change.head}/{new_id('REJ', 11)}.yaml"
-    elif kind == "decision":
+    if kind == "decision":
         data = yaml.safe_load(fixture("decision.yaml"))
         data.update(id=new_id("DEC", 11), by=f"{ses}@role-session")
         path = f"decisions/{new_id('DEC', 11)}.yaml"
@@ -320,6 +326,61 @@ def test_never_4_a_rejection_a_decision_or_a_grant_signed_with_a_session_key_mak
     forged = change.project.commit("factory-records", {path: yaml.safe_dump(data, sort_keys=False).encode()},
                                    key=change.session, parents=[granted], move=False)
     refused(patched, change, forged, "role human, but the commit is signed by")
+
+
+# ----------------------------------------- a rejection in a session (RC-005, O-8 as corrected on 6 Dec 2026)
+
+@pytest.mark.req("SR-047", "FR-034", "FR-174")
+def test_a_session_rejection_counts_like_one_of_the_human_key_and_stands_after_the_session(patched, change):
+    ses = new_id("SES", 8)
+    granted = grant(change, change.approved_records, ses)                     # the human approved; the session rejects
+    rejected = session_rejection(change, granted, new_id("REJ", 21), ses)
+    decision = refused(patched, change, rejected, f"was rejected by {ses}@role-session with {new_id('REJ', 21)}: Not this way.")
+    assert len(decision.reasons) == 1
+    refused(patched, change, rejected, "was rejected by", now=change.now + 5 * 3600)       # the session is over; the rejection stands
+    ended = session_end(change, rejected, new_id("END", 3), ses)                           # ended after it; the rejection stands
+    refused(patched, change, ended, "was rejected by")
+
+
+@pytest.mark.req("SR-047", "FR-034", "FR-174")
+@pytest.mark.parametrize("case", ["other policy", "task not allowed", "committed after valid_until", "ended before", "beyond the count",
+                                  "another session"])
+def test_a_session_rejection_outside_its_grant_or_its_policy_does_not_count_and_the_branch_stays_valid(patched, change, case):
+    base, ses = change.approved_records, new_id("SES", 9)
+    if case == "other policy":
+        granted = grant(change, base, ses, policy="sha256:" + "0" * 64)
+        rejected = session_rejection(change, granted, new_id("REJ", 31), ses, policy="sha256:" + "0" * 64)
+    elif case == "task not allowed":
+        granted = grant(change, base, ses)
+        rejected = session_rejection(change, granted, new_id("REJ", 32), ses, ref="TASK-0002")
+    elif case == "committed after valid_until":
+        granted = grant(change, base, ses, hours=1)
+        rejected = session_rejection(change, granted, new_id("REJ", 33), ses, when=change.now + 3601)
+    elif case == "ended before":
+        granted = grant(change, base, ses)
+        ended = session_end(change, granted, new_id("END", 4), ses)
+        rejected = session_rejection(change, ended, new_id("REJ", 34), ses)
+    elif case == "beyond the count":
+        granted = grant(change, base, ses, max_approvals=1)
+        first = session_approval(change, granted, new_id("APR", 151), ses, commit="1" * 40)        # of another commit
+        rejected = session_rejection(change, first, new_id("REJ", 35), ses)
+    else:
+        other = new_id("SES", 10)
+        granted = grant(change, base, ses)
+        rejected = session_rejection(change, granted, new_id("REJ", 36), ses, session=other)     # names another session: invalid
+        refused(patched, change, rejected, f"names the session {other}, but the commit is signed with the key of {ses}")
+        return
+    decision = decide(patched, change, rejected, now=change.now + 3700 if case == "committed after valid_until" else None)
+    assert (decision.passed, decision.approval) == (True, change.approval), decision        # the approval of the human counts
+
+
+@pytest.mark.req("SR-047", "FR-173", "FR-174")
+def test_a_session_rejection_counts_toward_the_count_of_the_session(patched, change):
+    ses = new_id("SES", 11)
+    granted = grant(change, change.verified_records, ses, max_approvals=1)
+    rejected = session_rejection(change, granted, new_id("REJ", 41), ses, commit="1" * 40)            # of another commit
+    approved = session_approval(change, rejected, new_id("APR", 161), ses)
+    refused(patched, change, approved, "number 2 of the session")
 
 
 @pytest.mark.req("SR-047", "FR-031")

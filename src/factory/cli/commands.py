@@ -36,7 +36,7 @@ from factory.cli import activity, guard, key_agent, views, workflow as workflow_
 from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
-from factory.merge import ChangeRefused, Merge
+from factory.merge import REASON_LENGTH, ChangeRefused, Merge
 from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController, StartedRun
@@ -282,9 +282,10 @@ def approve_change(repo_dir, github, key, run: str, note: str | None = None, *, 
                                                                                default_head=default_head)
 
 
-def reject_change(repo_dir, github, key, run: str, reason: str):
-    """Reject the change of a run with the human key (FR-034). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).reject_change(run, key, reason)
+def reject_change(repo_dir, github, key, run: str, reason: str, *, session=None, default_head=None, clock=None):
+    """Reject the change of a run with the human key, or with the session key of an open session (FR-034). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github, clock).reject_change(run, key, reason, session=session,
+                                                                              default_head=default_head)
 
 
 def merge_change(repo_dir, github, key, run: str):
@@ -564,19 +565,10 @@ def _approving_key(session: Session, session_only: bool = False) -> tuple[str | 
 
     The guard and the terminal come first in both cases (ADR-0013, point 6,
     proposed with RC-005). The path of the human key is not asked for while
-    a session is open.
-
-    With `session_only`, the way of the command center (FR-174, proposed),
-    the human key is never asked for: without an open session the approval
-    is refused. No terminal is needed: the session key asks nobody for anything.
+    a session is open. With `session_only` the human key is never asked for.
     """
     if session_only:
-        guard.require()
-        opened = _open_session(session)
-        if opened is None:
-            raise Refused("no_session", "no session is open; --session signs with the key of an open session only, never with "
-                                        "the human key, and nothing was signed", command(session.command("session open")))
-        return None, opened
+        return None, _session_only(session, command(session.command("session open")))
     _person_present("human")
     opened = _open_session(session)
     if opened is None:
@@ -584,15 +576,35 @@ def _approving_key(session: Session, session_only: bool = False) -> tuple[str | 
     return None, opened
 
 
-def _rejecting_key(session: Session, args) -> str:
-    """The human key for a rejection. A rejection is never given in a session (RC-005, O-8): --session is refused with the command."""
-    if args.session:
-        raise Refused("rejection_needs_the_human_key", "a rejection is signed with the human key and the passphrase, in a terminal; "
-                                                       "a session gives none (RC-005, O-8), and nothing was signed",
-                      command(session.command(f'reject {args.run} --reason "<why>"')))
+def _rejecting_key(session: Session, args) -> tuple[str | None, session_module.OpenSession | None]:
+    """The key a rejection is signed with: the human key, or with --session the key of an open session (RC-005, O-8).
+
+    The reason is checked first, before any key is asked for: plain text the
+    human types, not empty and at most REASON_LENGTH characters.
+    """
     if not isinstance(args.reason, str) or not args.reason.strip():
         raise Usage("reason_missing", "a rejection needs its reason: --reason \"<why>\"")
-    return _with_key(session, "human")
+    if len(args.reason.strip()) > REASON_LENGTH:
+        raise Usage("reason_too_long", f"the reason of a rejection has at most {REASON_LENGTH} characters; "
+                                       f"this one has {len(args.reason.strip())}")
+    if args.session:
+        return None, _session_only(session, command(session.command(f'reject {args.run} --reason "<why>"')))
+    return _with_key(session, "human"), None
+
+
+def _session_only(session: Session, without_a_session: dict[str, str]) -> session_module.OpenSession:
+    """The open session that --session signs with, the way of the command center (FR-174, proposed).
+
+    The human key is never asked for: without an open session the command is
+    refused, and `without_a_session` is the next step. No terminal is needed:
+    the session key asks nobody for anything.
+    """
+    guard.require()
+    opened = _open_session(session)
+    if opened is None:
+        raise Refused("no_session", "no session is open; --session signs with the key of an open session only, never with "
+                                    "the human key, and nothing was signed", without_a_session)
+    return opened
 
 
 def _open_session(session: Session) -> session_module.OpenSession | None:
@@ -986,8 +998,8 @@ def _change_data(view: views.RunView, record: str | None, written: bool, pull_re
 
 
 def reject(session: Session, args) -> Result:
-    """Rejects the change of a run (FR-034)."""
-    key = _rejecting_key(session, args)
+    """Rejects the change of a run (FR-034); with --session with the session key, as the command center asks (RC-005, O-8)."""
+    key, in_session = _rejecting_key(session, args)
     run = _run_of(session, args.run)
     view = session.view(run)
     if view.rejections:
@@ -1000,13 +1012,15 @@ def reject(session: Session, args) -> Result:
             go_on = command(session.command("status"))
         return Result("nothing_to_do", _change_data(view, view.rejections[-1].id, False, None), go_on)
     if view.head:
-        principal = _human(session.records, key)
-        session.out.note(f"signs: rejection of the change of {run} ({view.task}), as {principal}")
+        principal = _human(session.records, key) if in_session is None else in_session.principal
+        session.out.note(f"signs: rejection of the change of {run} ({view.task}), as {principal}"
+                         + (f" (session {in_session.id}, without the passphrase)" if in_session else ""))
         session.out.note(f"rejects: change {view.task} commit {view.head}"
                          + (f" evidence {view.passed[-1].id}" if view.passed else ""))
         session.out.note(f"reason: {args.reason.strip()}")
     try:
-        step = reject_change(session.project, session.github, key, run, args.reason)
+        step = reject_change(session.project, session.github, key, run, args.reason, session=in_session,
+                             default_head=session.head if in_session else None, clock=session.clock)
     except ChangeRefused as exc:
         raise Refused("change_refused", str(exc), _after_a_refused_change(session, view, str(exc))) from None
     session.out.show(step.action, "green")
@@ -1305,7 +1319,8 @@ def session_status(session: Session, args) -> Result:
         return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "policy": None})
     data = _session_data(session, opened, records, now)
     if data["open"]:
-        session.out.show(f"session {opened.id} open until {data['valid_until']}, {data['approvals_left']} approvals left", "green")
+        session.out.show(f"session {opened.id} open until {data['valid_until']}, {data['approvals_left']} decisions left "
+                         "(approvals and rejections)", "green")
     else:
         session.out.show(f"session {opened.id} has ended: {'; '.join(data['ended'])}", "yellow")
     return Result("done", data, None if data["open"] else command(session.command("session close")))
@@ -1337,9 +1352,9 @@ def session_close(session: Session, args) -> Result:
     finally:
         session_module.delete_key(session.project)         # the key goes in every case: a session ends on this machine
     pushed = push_if_ahead(session.records, session.project) if written else False
-    approvals = len(opened.approvals(records))
+    approvals = len(opened.decisions(records))
     if written:
-        session.out.show(f"session {opened.id} closed with {written} after {approvals} approvals; its key is deleted"
+        session.out.show(f"session {opened.id} closed with {written} after {approvals} decisions; its key is deleted"
                          + _pushed_or_not(pushed), "green")
     else:
         session.out.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
@@ -1354,7 +1369,7 @@ def _session_data(session: Session, opened: session_module.OpenSession, records:
     """What is left of a session, and the clause of its policy as the default branch holds it; nothing of the key."""
     ended = opened.problems(records, now)
     return {"open": not ended, "session": opened.id, "valid_until": opened.grant.data["valid_until"],
-            "approvals_left": max(0, opened.max_approvals - len(opened.approvals(records))), "ended": ended,
+            "approvals_left": max(0, opened.max_approvals - len(opened.decisions(records))), "ended": ended,
             "policy": session_module.policy_clause(session.project, session.head, opened.policy_hash)}
 
 

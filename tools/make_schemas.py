@@ -82,10 +82,16 @@ schema("policy", {"project": project,
                         "tasks": {"oneOf": [{"const": "all"}, {"type": "array", "items": s(r"^TASK-\d{4}$"), "minItems": 1, "uniqueItems": True}]},
                         "max_hours": {"type": "integer", "minimum": 1, "maximum": 4},
                         "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}})}, record=False)
-# Rejection of a change (FR-034): the commit it names is never merged; the reason is required.
+# Rejection of a change (FR-034): the commit it names is never merged; the reason is required. In a session it is signed
+# like an approval (RC-005, O-8 as corrected on 6 Dec 2026, proposed), with the grant, the policy and a reason of at most
+# 500 characters; a rejection of the human key has neither field, and the length of its reason is not bounded here.
 rejects_change = {"type": "array", "minItems": 1, "maxItems": 1,
     "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C)})}
-schema("rejection", {"covers": rejects_change, "reason": {"type": "string", "pattern": r"\S"}}, by=human)
+reason = {"type": "string", "pattern": r"\S"}
+schema("rejection", {"covers": rejects_change, "reason": reason, "session": rid("SES"), "policy": s(S)},
+       req=["covers", "reason"], by={"oneOf": [human, session]},
+       extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"], "properties": {"reason": {**reason, "maxLength": 500}}}},
+                    {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}}])
 limits2 = obj({k: {"type": "integer", "minimum": 1} for k in ("time_minutes","turns")})
 states4 = obj({k: s(S) for k in ("frame","requirement","task","tests")})
 # `credential` is the access identifier the core read when it wrote the work order. A work order for

@@ -3,8 +3,9 @@
 One thing is not an answer: a decision on a change, approve or reject, which
 the page asks for with a click while a session is open (FR-174, proposed with
 RC-005). The live adapter hands it to the core in a process of its own, with
-the identifier of the run and nothing else; that process gets no path of a
-key, and signs with the session key or refuses. The mock answers a fixture.
+the identifier of the run, the reason of a rejection, and nothing else; that
+process gets no path of a key, and signs with the session key or refuses. The
+mock answers a fixture.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ FIXTURES = _WITH_THE_CONTRACT if _WITH_THE_CONTRACT.is_dir() else Path(__file__)
 CASES = "mock/cases.json"                      # which fixture the mock answers with, kept with the fixtures
 CASE = re.compile(r"[a-z]+")
 DECISION_WORDS = {"approve": ("approve", "change"), "reject": ("reject",)}       # the subcommand of each decision
-DECISION_FIXTURES = {"approve": "normal", "reject": "refused"}                   # what the mock answers
+DECISION_FIXTURES = {"approve": "normal", "reject": "rejected"}                  # what the mock answers
 KEY_VARIABLES = ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY")                  # the process of the core gets neither
 CORE_TIMEOUT = 180.0                                                             # seconds: the core pushes and labels on GitHub
 
@@ -57,7 +58,7 @@ class MockAdapter:
                                      {"action": "leave out ?case=, or name a case that exists"}, "mock")
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def decide(self, run: str, decision: str) -> dict[str, Any]:
+    def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The fixture of a decision: nothing is signed, the mock has no project."""
         return self.get("decision", case=DECISION_FIXTURES[decision])
 
@@ -68,15 +69,18 @@ def run_command(project: Path, *words: str) -> dict[str, Any]:
     return app.answer([*words, "--json", "--project", str(project)], out)[1]
 
 
-def run_decision(project: Path, run: str, decision: str) -> dict[str, Any]:
-    """The JSON object of `factory approve change RUN --session --json` (or `reject`), made by the core in a process of its own.
+def run_decision(project: Path, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
+    """The JSON object of `factory approve change RUN --session --json` (or `reject … --reason`), made by the core in a process of its own.
 
-    The process gets the identifier of the run and the folder of the project, no
-    text of the request, and an environment without the paths of the keys: it
-    can sign with the session key of an open session only.
+    The process gets the identifier of the run, the folder of the project and,
+    for a rejection, the reason the human typed; no other text of the request,
+    and an environment without the paths of the keys: it can sign with the
+    session key of an open session only.
     """
     words = [sys.executable, "-m", "factory.cli", *DECISION_WORDS[decision], run, "--session", "--json", "--plain",
              "--project", str(project)]
+    if decision == "reject":
+        words.append(f"--reason={reason}")           # one argument, whatever the reason starts with
     environment = {name: value for name, value in os.environ.items() if name not in KEY_VARIABLES}
     try:
         done = subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
@@ -118,9 +122,9 @@ class LiveAdapter:
         """What the answers are derived from: the commits of the branches, the configuration of the clone, the graph file, the key file."""
         return views.snapshot(self.project) + code_graph.file_state(self.project) + session_module.key_state(self.project)
 
-    def decide(self, run: str, decision: str) -> dict[str, Any]:
+    def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The answer of the core to a decision on the change of a run, as the envelope of the resource `decision`."""
-        answer = self._decide(self.project, run, decision)
+        answer = self._decide(self.project, run, decision, reason)
         data = {key: value for key, value in answer["data"].items() if key != "project"} if answer["outcome"] in resources.ANSWERED else None
         return resources.envelope("decision", answer, data)
 

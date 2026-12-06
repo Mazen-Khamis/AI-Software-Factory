@@ -12,13 +12,14 @@ nothing, writes no record and calls GitHub no more than the other routes.
 
 The second (IR-028, proposed with the second step of RC-005): `POST
 /v0/changes/<run>/approve` and `/reject`, a confirmed click of the human while
-a session is open. The request names the run in its path and carries no body.
-It is taken only from the page of this server, and only with the token the
-server made at its start and wrote into the page. The server holds no key and
-decides nothing: it hands the identifier to the core in a process of its own,
-which checks policy, grant, time, count and evidence, and signs with the
-session key or refuses. A rejection is refused by the core in every case
-(RC-005, O-8).
+a session is open. The request names the run in its path; an approval carries
+no body, a rejection carries the reason the human typed as JSON and nothing
+else. It is taken only from the page of this server, and only with the token
+the server made at its start and wrote into the page. The server holds no key
+and decides nothing: it hands the identifier, and the reason, to the core in a
+process of its own, which checks policy, grant, time, count and, for an
+approval, the evidence, and signs with the session key or refuses (RC-005,
+O-8 as the human corrected it on 6 Dec 2026).
 
 The stream (IR-026, proposed) carries no state. At a fixed interval the server
 asks its adapter what the picture is derived from, and when that moved it
@@ -58,6 +59,7 @@ DECISION = re.compile(r"/v0/changes/(?P<run>RUN-\d{8}T\d{6}Z-[0-9a-f]{6})/(?P<de
 TOKEN_HEADER = "X-Factory-Token"
 TOKEN_PLACE = b'name="factory-token" content=""'   # in index.html; the served page carries the token of this start
 DECISIONS_PER_MINUTE = 5
+REASON_BODY = 4 * 1024                          # bytes of the body of a rejection: {"reason": "<why>"} and nothing else
 EVENTS_INTERVAL = 5.0                           # seconds between two looks at the branches: the update interval of IR-026
 HTTP_STATUS = {"done": 200, "nothing_to_do": 200, "usage": 400, "refused": 409, "environment": 503, "platform": 502,
                "interrupted": 503}
@@ -153,26 +155,43 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _decide(self, run: str, decision: str) -> None:
-        """A confirmed click: the core gets the identifier of the run in a process of its own, and nothing of this request."""
-        refused = self._decision_refused()
+        """A confirmed click: the core gets the identifier of the run, and the reason of a rejection, in a process of its own."""
+        refused = self._decision_refused(decision)
+        reason = None
+        if not refused and decision == "reject":
+            try:
+                reason = self._reason()
+            except ValueError as exc:
+                refused = 400, "decision_not_understood", str(exc)
         if refused:
             status, code, text = refused
             return self._send_json(status, resources.failure("decision", "usage", code, text,
                                                              {"action": "decide in the screen Decisions of this command center"},
                                                              self.server.adapter.source))
-        answer = self.server.adapter.decide(run, decision)
+        answer = self.server.adapter.decide(run, decision, reason)
         self._send_json(HTTP_STATUS[answer["outcome"]], answer)
 
-    def _decision_refused(self) -> tuple[int, str, str] | None:
+    def _decision_refused(self, decision: str) -> tuple[int, str, str] | None:
         """Why a decision is not handed to the core, as status, code and text; None if it is."""
         token = self.headers.get(TOKEN_HEADER) or ""
         if not self._from_this_page() or not secrets.compare_digest(token, self.server.token):
             return 403, "decision_not_from_this_page", "a decision is taken only from the page of this command center, with its token"
-        if (self.headers.get("Content-Length") or "0") != "0":
-            return 400, "decision_with_body", "a decision names the run in its path and carries no body"
+        length = self.headers.get("Content-Length") or "0"
+        if decision == "approve" and length != "0":
+            return 400, "decision_with_body", "an approval names the run in its path and carries no body"
+        if decision == "reject" and not (length.isdigit() and 0 < int(length) <= REASON_BODY):
+            return 400, "decision_without_reason", ('a rejection carries its reason as JSON, {"reason": "<why>"}, '
+                                                    f"in a body of at most {REASON_BODY} bytes")
         if self._rate_reached(self.server.decisions, DECISIONS_PER_MINUTE):
             return 429, "decision_rate_reached", f"at most {DECISIONS_PER_MINUTE} decisions per minute are taken; wait a moment"
         return None
+
+    def _reason(self) -> str:
+        """The reason of a rejection, from a body that holds it and nothing else; the core checks its text. Raises ValueError."""
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if not isinstance(body, dict) or set(body) != {"reason"} or not isinstance(body["reason"], str):
+            raise ValueError('the body of a rejection is {"reason": "<why>"} and nothing else')
+        return body["reason"]
 
     def _send_resource(self, path: str, case: str | None) -> None:
         for pattern, resource in ROUTES:

@@ -391,7 +391,8 @@ def test_no_control_of_the_frontend_approves_signs_or_writes_and_a_command_is_on
             assert call == "clipboard.writeText", (name, call)                 # text goes out to the clipboard, nothing comes in
     assert "<form" not in SOURCES["index.html"] and "<form" not in SOURCES["ask.js"] and '"form"' not in SOURCES["ask.js"]
     assert "<form" not in SOURCES["approve.js"] and '"form"' not in SOURCES["approve.js"]
-    # the click (FR-174, proposed): the request names the run and carries no body, the token comes from the page, nothing else is sent
-    assert SOURCES["approve.js"].count("fetch(") == 1 and "body" not in SOURCES["approve.js"].split("fetch(")[1].split(")")[0]
+    # the click (FR-174, proposed): the request names the run, the token comes from the page; a rejection carries its reason and nothing else
+    assert SOURCES["approve.js"].count("fetch(") == 1 and SOURCES["approve.js"].count("body:") == 1
+    assert "body: JSON.stringify({ reason })" in SOURCES["approve.js"]
     assert 'meta[name="factory-token"]' in SOURCES["approve.js"] and 'name="factory-token" content=""' in SOURCES["index.html"]
     assert "decisionControl ? decisionControl(item, picture) : command(item.command)" in SOURCES["shared.js"]

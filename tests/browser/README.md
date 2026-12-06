@@ -30,7 +30,7 @@ and the logs of the servers. It uses no key, no configuration of a person and no
 | `check_timeline.py` | 38 | the bottom panel, the agents, and the usability walk: five questions with counted actions, printed as a table (FR-169) |
 | `check_ask.py` | 15 | the tab Ask: not configured, a question sent with Enter, links in the answer, a moved view, an error in plain words, the use in Costs, no key in the page, a reload clears the conversation, no tab in the export (FR-170, proposed) |
 | `check_export.py` | 6 | the export opens from its folder, holds no command and no next step, and shows the canvas and the timeline (FR-166) |
-| `check_approve.py` | 30 | Approve and Reject while a session is open: the buttons beside the command, the dialog with what would be signed, Escape, a confirmed approval, a refused rejection with the command, the inspector, no button without a session, the real core's answer for a project with a session, nothing in the export (FR-174, proposed) |
+| `check_approve.py` | 34 | Approve and Reject while a session is open: the buttons beside the command, the dialog with what would be signed, Escape, a confirmed approval, the dialog of a rejection with its reason (required, at most 500 characters) and a confirmed rejection, the inspector, no button without a session, the real core's answer for a project with a session, nothing in the export (FR-174, proposed) |
 
 ## Limits
 

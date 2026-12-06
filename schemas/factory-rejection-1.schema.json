@@ -16,8 +16,16 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
     },
     "by": {
-      "type": "string",
-      "pattern": "^[^@\\s]+@role-human$"
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[^@\\s]+@role-human$"
+        },
+        {
+          "type": "string",
+          "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}@role-session$"
+        }
+      ]
     },
     "covers": {
       "type": "array",
@@ -49,6 +57,14 @@
     "reason": {
       "type": "string",
       "pattern": "\\S"
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "policy": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -59,5 +75,56 @@
     "covers",
     "reason"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}@role-session$"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "session",
+          "policy"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "by": {
+            "type": "string",
+            "pattern": "^[^@\\s]+@role-human$"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "session"
+              ]
+            },
+            {
+              "required": [
+                "policy"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
 }

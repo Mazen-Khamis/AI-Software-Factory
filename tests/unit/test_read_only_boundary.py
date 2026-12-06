@@ -165,9 +165,9 @@ def test_the_frontend_asks_the_server_in_one_module_only_and_only_with_get_but_f
     assert fetches and all("method" not in call and "body" not in call for call in fetches), fetches
     question = scripts.pop("ask.js")                                     # IR-027, proposed: the one request with a body
     assert re.findall(r"\bfetch\(\s*([^,)]*)", question) == ['"/v0/ask"'] and question.count('"POST"') == 1
-    click = scripts.pop("approve.js")                                    # FR-174, proposed: the run in the path, no body, the token
+    click = scripts.pop("approve.js")                   # FR-174, proposed: the run in the path, the token; a rejection carries its reason only
     assert re.findall(r"\bfetch\(\s*([^,)]*)", click) == ["`/v0/changes/${run}/${decision}`"] and click.count('"POST"') == 1
-    assert "body" not in click.split("fetch(")[1].split(")")[0] and "X-Factory-Token" in click
+    assert click.count("body:") == 1 and "body: JSON.stringify({ reason })" in click and "X-Factory-Token" in click
     for name, text in scripts.items():
         for sender in ("sendBeacon", "WebSocket", "XMLHttpRequest", ".submit(", "serviceWorker", "method:", "\"POST\"", "'POST'"):
             assert sender not in text, f"{name} holds {sender}"

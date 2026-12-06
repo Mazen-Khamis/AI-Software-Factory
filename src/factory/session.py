@@ -1,4 +1,4 @@
-"""A session: a key of its own that signs the approvals of changes, under a signed policy (ADR-0013, proposed with RC-005).
+"""A session: a key of its own that signs the approvals and the rejections of changes, under a signed policy (ADR-0013, proposed with RC-005).
 
 Three things live here, and nothing of the command line or of GitHub:
 
@@ -9,7 +9,9 @@ Three things live here, and nothing of the command line or of GitHub:
                     project, made at `session open` and deleted at `session close`
     the session     the grant on the records branch that names the public key, and the
                     checks the core makes before it signs with the key: time, count, no
-                    end record, the policy of the grant is the policy of the default branch
+                    end record, the policy of the grant is the policy of the default branch.
+                    An approval and a rejection pass the same checks and count alike
+                    (RC-005, O-8 as the human corrected it on 6 Dec 2026)
 
 The human key is never touched here: the grant is written by the caller with the
 key it holds. Nothing of the private session key is read into a variable of the
@@ -210,26 +212,27 @@ class OpenSession:
     def policy_hash(self) -> str:
         return self.grant.data["policy"]
 
-    def approvals(self, records: list[Record]) -> list[Record]:
-        return [r for r in records if r.kind == "approval" and r.data.get("session") == self.id]
+    def decisions(self, records: list[Record]) -> list[Record]:
+        """The approvals and the rejections this session signed, in the order of the branch; both count toward its limit."""
+        return [r for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == self.id]
 
     def end(self, records: list[Record]) -> Record | None:
         return next((r for r in records if r.kind == "session-end" and r.data["session"] == self.id), None)
 
     def problems(self, records: list[Record], now: int, policy: Policy | None = None, task: str | None = None) -> list[str]:
-        """Why the session cannot approve now; empty if it can. `policy` is the one of the default branch, if asked for."""
+        """Why the session cannot approve or reject now; empty if it can. `policy` is the one of the default branch, if asked for."""
         found = []
         if (end := self.end(records)) is not None:
             found.append(f"the session {self.id} ended with {end.id}")
         if now >= self.valid_until:
             found.append(f"the session {self.id} was valid until {self.grant.data['valid_until']}, which has passed")
-        if len(self.approvals(records)) >= self.max_approvals:
-            found.append(f"the session {self.id} has given its {self.max_approvals} approvals")
+        if len(self.decisions(records)) >= self.max_approvals:
+            found.append(f"the session {self.id} has given its {self.max_approvals} decisions (approvals and rejections count alike)")
         if policy is not None and policy.hash != self.policy_hash:
             found.append(f"the policy of the default branch ({policy.hash}) is not the one the session was opened under "
                          f"({self.policy_hash})")
         if policy is not None and task is not None and not policy.allows_task(task):
-            found.append(f"the policy does not allow a session to approve {task}")
+            found.append(f"the policy does not allow a session to decide on {task}")
         return found
 
 
@@ -261,4 +264,4 @@ def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int) ->
 
 def end_record(end_id: str, session: OpenSession, records: list[Record], now: int) -> dict[str, Any]:
     return {"schema": "factory/session-end/1", "id": end_id, "created": time_text(now), "by": session.principal,
-            "session": session.id, "approvals": len(session.approvals(records))}
+            "session": session.id, "approvals": len(session.decisions(records))}      # approvals and rejections alike

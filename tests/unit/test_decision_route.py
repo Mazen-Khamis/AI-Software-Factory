@@ -1,10 +1,10 @@
 """The click in the command center: `POST /v0/changes/{run}/{approve,reject}` while a session is open (RC-005, second step).
 
 Proposed, not approved: FR-174 and IR-028 are proposals under RC-005. The
-server holds no key and decides nothing: it hands the identifier of the run
-to the core in a process of its own. Here that process is stood in for by the
-same command in this process, where the fake of GitHub is; one test runs the
-real process.
+server holds no key and decides nothing: it hands the identifier of the run,
+and the reason of a rejection, to the core in a process of its own. Here that
+process is stood in for by the same command in this process, where the fake of
+GitHub is; one test runs the real process.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import pytest
 
 from factory.center import adapters, assistant
 from factory.center.adapters import LiveAdapter, MockAdapter
-from factory.center.server import DECISIONS_PER_MINUTE, HOST, STATIC, TOKEN_HEADER, make_server
+from factory.center.server import DECISIONS_PER_MINUTE, HOST, REASON_BODY, STATIC, TOKEN_HEADER, make_server
 from factory.cli.output import SECRETS
 from helpers.cli_project import REPO, CliProject
 from helpers.task_project import OTHER_TASK, TASK
@@ -35,13 +35,14 @@ def made(tmp_path, monkeypatch, capsys):
     return CliProject(tmp_path, monkeypatch, capsys)
 
 
-def in_process(project, run, decision):
+def in_process(project, run, decision, reason=None):
     """Stands in for the process of the core: the same command, with the same words, in this process, where the fake of GitHub is.
 
     `--repo` names the repository, because the origin of a test project is a folder and no address on GitHub.
     """
-    in_process.calls.append((run, decision))
-    return adapters.run_command(project, *adapters.DECISION_WORDS[decision], run, "--session", "--repo", REPO)
+    in_process.calls.append((run, decision, reason))
+    words = [*adapters.DECISION_WORDS[decision], run, "--session", "--repo", REPO] + ([f"--reason={reason}"] if reason is not None else [])
+    return adapters.run_command(project, *words)
 
 
 in_process.calls = []
@@ -68,9 +69,12 @@ class Page:
             assert response.getheader("X-Frame-Options") == "DENY" and "frame-ancestors 'none'" in response.getheader("Content-Security-Policy", "")
         return response.status, text
 
-    def decide(self, run, decision, **headers):
+    def decide(self, run, decision, reason=None, body=None, **headers):
+        """A confirmed click, as the page sends it: a rejection carries its reason as JSON, an approval no body."""
         own = {"Origin": f"http://{HOST}:{self.port}", TOKEN_HEADER: self.token}
-        status, text = self.request("POST", f"/v0/changes/{run}/{decision}", **{**own, **headers})
+        if reason is not None:
+            body = json.dumps({"reason": reason}).encode("utf-8")
+        status, text = self.request("POST", f"/v0/changes/{run}/{decision}", body=body, **{**own, **headers})
         return status, json.loads(text)
 
     def session(self):
@@ -118,18 +122,61 @@ def test_a_confirmed_click_on_approve_in_a_session_writes_the_approval_with_the_
         assert page.session()["approvals_left"] == 9                           # the answer of the resource moved with the records
     (approval,) = change_approvals(made)
     assert approval.signer.endswith("@role-session") and approval.data["session"] == before["session"]
-    assert approval.id == answer["data"]["record"] and in_process.calls == [(run, "approve")]
+    assert approval.id == answer["data"]["record"] and in_process.calls == [(run, "approve", None)]
     nothing_of_a_key_in(made.capsys.readouterr().out, made)
 
 
-@pytest.mark.req("FR-174", "FR-034")
-def test_a_confirmed_click_on_reject_is_refused_by_the_core_with_the_command_for_the_terminal(made):
-    (run,) = opened(made)
+@pytest.mark.req("FR-174", "FR-034", "FR-173")
+def test_a_confirmed_click_on_reject_in_a_session_writes_the_rejection_with_the_session_key_and_closes_the_pull_request(made):
+    run, other = opened(made, TASK, OTHER_TASK, max_approvals=2)
+    made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
     with live(made) as page:
-        status, answer = page.decide(run, "reject")
-    assert status == 409 and answer["outcome"] == "refused" and answer["error"]["code"] == "rejection_needs_the_human_key"
-    assert answer["next"]["command"].startswith(f'factory reject {run} --reason "<why>" --project ') and answer["data"] == {}
-    assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open"]
+        status, answer = page.decide(run, "reject", reason="  Not this way: the forces are summed, not per member.  ")
+        assert status == 200 and answer["resource"] == "decision" and answer["outcome"] == "done", answer
+        assert answer["data"]["run"] == run and answer["data"]["record"].startswith("REJ-") and answer["data"]["written"] is True
+        nothing_of_a_key_in(json.dumps(answer), made)
+        assert page.session()["approvals_left"] == 1                           # a rejection counts toward the same limit
+        status, answer = page.decide(other, "approve")
+        assert status == 200 and page.session()["approvals_left"] == 0
+    (rejection,) = made.records("rejection")
+    (grant,) = made.records("grant")
+    assert rejection.signer == rejection.data["by"] == f"{grant.id}@role-session" and rejection.data["session"] == grant.id
+    assert rejection.data["reason"] == "Not this way: the forces are summed, not per member."      # as typed, trimmed, nothing else
+    assert [p["state"] for p in made.github.pulls] == ["closed", "open"]
+    assert in_process.calls[0] == (run, "reject", "  Not this way: the forces are summed, not per member.  ")
+    nothing_of_a_key_in(made.capsys.readouterr().out, made)
+
+
+@pytest.mark.req("FR-174", "IR-028", "FR-034")
+def test_a_rejection_is_refused_without_a_session_without_a_reason_with_a_bad_body_and_above_the_bound_of_the_reason(made):
+    run = made.to_evidence()
+    made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
+    with live(made) as page:
+        status, answer = page.decide(run, "reject", reason="No.")
+        assert status == 409 and answer["error"]["code"] == "no_session"
+        assert answer["next"]["command"].startswith(f'factory reject {run} --reason "<why>" --project ')     # the terminal, with the passphrase
+        for name, body in {"no body": None, "not JSON": b"why", "a list": b'["why"]', "another field": b'{"reason": "x", "note": "y"}',
+                           "not a text": b'{"reason": 1}', "too large": json.dumps({"reason": "x" * REASON_BODY}).encode()}.items():
+            status, answer = page.decide(run, "reject", body=body)
+            assert status == 400 and answer["error"]["code"] in ("decision_without_reason", "decision_not_understood"), (name, answer)
+        page.server.decisions.clear()                                           # a body of the right size counts against the rate
+        for reason, code in (("", "reason_missing"), ("  ", "reason_missing"), ("x" * 501, "reason_too_long")):
+            status, answer = page.decide(run, "reject", reason=reason)
+            assert status == 400 and answer["outcome"] == "usage" and answer["error"]["code"] == code, answer
+    assert len(in_process.calls) == 4 and made.records("rejection") == []     # the bad bodies reached no core
+
+
+@pytest.mark.req("FR-173", "FR-174")
+def test_the_core_refuses_a_rejection_beyond_the_count_and_after_valid_until(made):
+    run, other = opened(made, TASK, OTHER_TASK, max_approvals=1)
+    with live(made) as page:
+        assert page.decide(run, "approve")[0] == 200
+        status, answer = page.decide(other, "reject", reason="No.")
+        assert status == 409 and "has given its 1 decisions" in answer["error"]["text"], answer
+        made.clock.advance(4 * 60 + 1)
+        status, answer = page.decide(other, "reject", reason="No.")
+        assert status == 409 and "which has passed" in answer["error"]["text"], answer
+    assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open", "open"]
 
 
 @pytest.mark.req("FR-174", "IR-028")
@@ -153,7 +200,7 @@ def test_the_core_refuses_a_task_outside_the_policy_a_session_past_its_time_and_
         status, answer = page.decide(other, "approve")                         # the one approval the policy allows
         assert status == 200 and answer["data"]["written"] is True, answer
         status, answer = page.decide(run, "approve")                           # beyond the count, and still outside the policy
-        assert status == 409 and "has given its 1 approvals" in answer["error"]["text"], answer
+        assert status == 409 and "has given its 1 decisions" in answer["error"]["text"], answer
         made.clock.advance(4 * 60 + 1)
         status, answer = page.decide(run, "approve")                           # and past its time
         assert status == 409 and "which has passed" in answer["error"]["text"], answer
@@ -186,9 +233,11 @@ def test_a_decision_from_anywhere_but_the_page_of_this_start_reaches_no_core(mad
         for name, headers in refused.items():
             status, answer = page.decide(run, "approve", **headers)
             assert status == 403 and answer["error"]["code"] == "decision_not_from_this_page", name
+            status, answer = page.decide(run, "reject", reason="No.", **headers)
+            assert status == 403 and answer["error"]["code"] == "decision_not_from_this_page", name
         status, answer = page.decide(run, "approve", **{"Content-Type": "application/json"}, body=None)
         assert status == 200
-    assert in_process.calls == [(run, "approve")] and len(change_approvals(made)) == 1
+    assert in_process.calls == [(run, "approve", None)] and len(change_approvals(made)) == 1 and made.records("rejection") == []
 
 
 @pytest.mark.req("IR-028")
@@ -215,8 +264,8 @@ def test_the_assistant_has_no_tool_that_decides_and_the_mock_answers_fixtures():
     with page_of(MockAdapter()) as page:
         status, answer = page.decide("RUN-20261202T140733Z-a81c27", "approve")
         assert status == 200 and answer["data"]["written"] is True and answer["derived"]["source"] == "mock"
-        status, answer = page.decide("RUN-20261202T140733Z-a81c27", "reject")
-        assert status == 409 and answer["error"]["code"] == "rejection_needs_the_human_key"
+        status, answer = page.decide("RUN-20261202T140733Z-a81c27", "reject", reason="No.")
+        assert status == 200 and answer["data"]["record"].startswith("REJ-") and answer["data"]["written"] is True
 
 
 @pytest.mark.req("IR-028")
@@ -245,8 +294,8 @@ def test_the_process_of_the_core_gets_the_run_and_the_folder_without_the_paths_o
                                                                  "--project", str(made.project.repo)]
     assert options["stdin"] is subprocess.DEVNULL and options["timeout"] == adapters.CORE_TIMEOUT
     assert not set(adapters.KEY_VARIABLES) & set(options["env"]) and "FACTORY_HUMAN_KEY" in adapters.KEY_VARIABLES
-    assert adapters.run_decision(made.project.repo, run, "reject")["error"]["code"] == "no_session"
-    assert started[1][0][3:5] == ["reject", run]
+    assert adapters.run_decision(made.project.repo, run, "reject", "-Not this way.")["error"]["code"] == "no_session"
+    assert started[1][0][3:5] == ["reject", run] and started[1][0][-1] == "--reason=-Not this way."     # one argument, as typed
 
 
 @pytest.mark.req("IR-028")

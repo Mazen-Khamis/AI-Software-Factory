@@ -1,7 +1,7 @@
 """Approve and Reject in a real browser while a session is open (FR-174, proposed with the second step of RC-005).
 
-The mock answers its fixtures: the buttons, the dialog with what would be signed, a confirmed approval, a refused
-rejection. A project without a session shows the command as text, as before. A project with an open session hands the
+The mock answers its fixtures: the buttons, the dialog with what would be signed, a confirmed approval, a rejection with
+its reason. A project without a session shows the command as text, as before. A project with an open session hands the
 click to the real core, which answers here with an error: the checks run without GitHub and outside a released
 checkout. The public export holds no control and no token.
 """
@@ -21,6 +21,15 @@ def confirm(browser, decision):
     return browser.text(DIALOG) or ""
 
 
+def confirm_disabled(browser):
+    return browser.js(f"document.querySelector('{DIALOG} .decide-reject').disabled")
+
+
+def type_reason(browser, reason):
+    browser.click(f"{DIALOG} textarea")
+    browser.type(reason)
+
+
 browser = Browser(1366, 768, profile=f"{OUT}/chrome-approve")
 
 # the mock: a session is open, the one change that waits gets the two buttons beside its command
@@ -35,7 +44,7 @@ browser.click("main .decide-approve")
 text = browser.text(DIALOG) or ""
 check("a click opens the dialog and nothing is sent yet", dialog_open(browser) and "Approve the change of TASK-0002?" in text, text[:200])
 for name, value in (("the run", RUN), ("the head commit", HEAD), ("the evidence", EVIDENCE), ("the session", "SES-20261206T080000Z-5e5510"),
-                    ("the policy", "sha256:9c9294a5d4b5…"), ("the clause of the policy", "all tasks, at most 4 h and 10 approvals"),
+                    ("the policy", "sha256:9c9294a5d4b5…"), ("the clause of the policy", "all tasks, at most 4 h and 10 decisions"),
                     ("the equivalent command", f"factory approve change {RUN}"), ("what the core does", "signs with the session key")):
     check(f"the dialog shows {name}", value in text, text[:600])
 check("the focus is on Cancel, so Enter approves nothing", browser.js(f"document.activeElement.textContent") == "Cancel")
@@ -51,12 +60,20 @@ browser.click(f"{DIALOG} .actions button")
 check("Close closes the dialog", not dialog_open(browser))
 browser.click("main .decide-reject")
 text = browser.text(DIALOG) or ""
-check("Reject opens the dialog with the rule of O-8", "Reject the change of TASK-0002?" in text and "never in a session (RC-005, O-8)" in text, text[:300])
+check("Reject opens the dialog, asks for the reason and sends nothing yet", dialog_open(browser) and "Reject the change of TASK-0002?" in text
+      and "Reason (required, at most 500 characters)" in text, text[:300])
+check("the dialog shows what would be signed and the equivalent command of a rejection",
+      all(word in text for word in (RUN, HEAD, "SES-20261206T080000Z-5e5510", f'factory reject {RUN} --reason "<why>"')), text[:600])
+check("the button that confirms a rejection is disabled until a reason is typed", confirm_disabled(browser) is True)
+check("the field of the reason takes at most 500 characters", browser.js(f"document.querySelector('{DIALOG} textarea').maxLength") == 500)
+type_reason(browser, "Not this way: the forces are summed, not per member.")
+check("a typed reason enables it", confirm_disabled(browser) is False)
+browser.shot(f"{OUT}/reject-dialog-dark-1366x768.png")
 result = confirm(browser, "reject")
-check("the core refuses a rejection and names the command for the terminal",
-      "A rejection needs the human key." in result and f'factory reject {RUN} --reason "<why>"' in result, result[-400:])
-check("a refusal is announced", browser.js(f"document.querySelector('{DIALOG} .result').getAttribute('role')") == "alert")
-browser.shot(f"{OUT}/reject-refused-dark-1366x768.png")
+check("a confirmed rejection shows the record the core wrote and that the pull request is closed",
+      "Rejected: rejection REJ-20261206T094500Z-3b9e1f written" in result and "the pull request is closed" in result, result[-400:])
+check("and is announced as a status, not an alert", browser.js(f"document.querySelector('{DIALOG} .result').getAttribute('role')") == "status")
+browser.shot(f"{OUT}/reject-done-dark-1366x768.png")
 browser.click(f"{DIALOG} .actions button")
 browser.js(f"location.hash = '#/decisions/runs/{RUN}'", wait=1.5)
 check("the inspector offers the same two buttons for the selected change",
@@ -70,8 +87,10 @@ confirm(browser, "approve")
 browser.shot(f"{OUT}/approve-done-light-1366x768.png")
 browser.click(f"{DIALOG} .actions button")
 browser.click("main .decide-reject")
+type_reason(browser, "Not this way: the forces are summed, not per member.")
+browser.shot(f"{OUT}/reject-dialog-light-1366x768.png")
 confirm(browser, "reject")
-browser.shot(f"{OUT}/reject-refused-light-1366x768.png")
+browser.shot(f"{OUT}/reject-done-light-1366x768.png")
 
 # a project without a session: the command as text, as before
 browser.goto(LIVE + "#/decisions", wait=3)

@@ -1144,9 +1144,9 @@
         "operationId": "decideChange",
         "summary": "a confirmed click on Approve or Reject for the change of a run while a session is open; the core decides and signs in a process of its own",
         "x-status": "Proposed",
-        "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --json`, made by the core in a process of its own",
+        "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own",
         "x-writes-records": true,
-        "description": "The one operation that leads to a record: the core writes an approval signed with the session key of the open session, after it checked the policy at the head of the default branch, the grant, its time, its count and passed evidence for exactly the head commit; a rejection is refused in every case with the command for the terminal (RC-005, O-8). The server holds no key and takes nothing of the request but the run in the path. Answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` with the token the server made at its start and wrote into its page; otherwise 403. 400 with a body, 429 above 5 decisions per minute; then the outcome of the core (contract.md, section 7). Never in a public export, never from the assistant.",
+        "description": "The one operation that leads to a record: the core writes an approval, or a rejection with the reason the human typed, signed with the session key of the open session, after it checked the policy at the head of the default branch, the grant, its time, its count and, for an approval, passed evidence for exactly the head commit; a rejection counts toward the same count (RC-005, O-8 as the human corrected it on 6 Dec 2026). The server holds no key and takes nothing of the request but the run in the path and, for a rejection, the reason in the body. Answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` with the token the server made at its start and wrote into its page; otherwise 403. 400 for an approval with a body, for a rejection without one or with one that is not {\"reason\": \"<why>\"}, 429 above 5 decisions per minute; then the outcome of the core (contract.md, section 7). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "run",
@@ -1177,6 +1177,28 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "for a rejection only: the reason the human typed, plain text of at most 500 characters, and nothing else; an approval carries no body",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "the envelope with the data of the resource `decision`",

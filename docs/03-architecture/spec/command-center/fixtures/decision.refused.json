@@ -4,11 +4,11 @@
   "outcome": "refused",
   "data": {},
   "next": {
-    "command": "factory reject RUN-20261202T140733Z-a81c27 --reason \"<why>\""
+    "command": "factory session close"
   },
   "error": {
-    "code": "rejection_needs_the_human_key",
-    "text": "a rejection is signed with the human key and the passphrase, in a terminal; a session gives none (RC-005, O-8), and nothing was signed"
+    "code": "change_refused",
+    "text": "the session SES-20261206T080000Z-5e5510 has given its 10 decisions (approvals and rejections count alike)"
   },
   "derived": {
     "source": "mock",
