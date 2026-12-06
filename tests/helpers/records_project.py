@@ -60,7 +60,7 @@ def public(key):
 
 
 def signed_policy(key, content, folder):
-    """The detached signature of a policy, as the owner makes it: `ssh-keygen -Y sign -n factory-policy` (ADR-0013, proposed)."""
+    """The detached signature of a policy, as the owner makes it: `ssh-keygen -Y sign -n factory-policy` (ADR-0013)."""
     folder.mkdir(parents=True, exist_ok=True)
     file = Path(tempfile.mkdtemp(dir=folder)) / "policy.yaml"     # ssh-keygen writes no second signature over a first
     file.write_bytes(content)

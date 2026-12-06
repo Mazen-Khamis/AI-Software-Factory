@@ -17,7 +17,7 @@ Who signs what (ADR-0005, point 2; ADR-0006, point 6)
     factory. The first commit of the branch adds only `README.md` and is signed
     with the recording key.
 
-Session keys (ADR-0013, proposed with RC-005)
+Session keys (ADR-0013, RC-005)
     A grant, signed with the human key, names the public key of a session. From
     the commit after the grant on, that key is a permitted signer with the
     principal `<grant id>@role-session`, in Git's namespace only: the list of

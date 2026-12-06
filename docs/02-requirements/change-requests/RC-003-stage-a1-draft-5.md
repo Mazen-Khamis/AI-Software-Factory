@@ -28,7 +28,7 @@ FR-162 (approved, stage C) requires approvals in the command center. Proposed re
 
 - An approval in the **local** command center happens only by an explicit action of the human, and the core signs it with the session key (RC-005). The command center itself never signs.
 - **Never** from the public view and never from the assistant: neither may create approval evidence.
-- Until RC-005 is approved and built, the command center stays read-only and shows the command to run in the terminal.
+- Until RC-005 is approved and built, the command center stays read-only and shows the command to run in the terminal (done: RC-005 approved and built on 6 Dec 2026).
 
 The contract (Draft 1) excludes every operation that creates approval evidence. With this reading its hard limit holds for version 0 and is reopened by RC-005 only.
 

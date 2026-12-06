@@ -79,7 +79,7 @@ RESULTS = ["passed", "failed", "not executable"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
 STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
-# the grant and the end of a session (RC-005, proposed) appear as events; the sums above are those of the command center
+# the grant and the end of a session (RC-005) appear as events; the sums above are those of the command center
 EVENT_KINDS = RECORD_KINDS + ["grant", "session-end"]
 # one record as an event: its time, and the task, the run and the stage of the work it belongs to
 event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
@@ -133,7 +133,7 @@ DATA = {
                 "tokens": maybe({"type": "object", "additionalProperties": number}), "estimated_cost_usd": maybe(cost),
                 "outcome": {"enum": ["open", "completed", "failed", "interrupted"]}, "phase": {"enum": PHASES},
                 "implementation_commit": maybe(s(COMMIT)), "merge_commit": maybe(s(COMMIT)), "trace": many(event)}))}))}))}),
-    # proposed with RC-005 (FR-172): a session, its grant and what is left of it; never anything of its key. `policy` is the
+    # RC-005 (FR-172): a session, its grant and what is left of it; never anything of its key. `policy` is the
     # clause of the policy the grant names, as the head of the default branch holds it, or null if it holds another one
     "session open": obj({"open": flag, "session": rid("SES"), "valid_until": text, "approvals_left": number, "ended": many(text),
                          "policy": maybe(policy_clause)}),

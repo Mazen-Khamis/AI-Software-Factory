@@ -758,7 +758,7 @@
                   "session-end"
                 ],
                 "x-status": "Implemented",
-                "x-source": "`factory overview --json`, field `activity.events[].kind` (FR-149, proposed with RC-007); `grant` and `session-end` with RC-005 (proposed)"
+                "x-source": "`factory overview --json`, field `activity.events[].kind` (FR-149, proposed with RC-007); `grant` and `session-end` with RC-005"
               },
               "at": {
                 "type": "string",

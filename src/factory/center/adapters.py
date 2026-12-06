@@ -1,8 +1,8 @@
 """Where the command center takes its answers from: the fixtures of the contract, or the command line.
 
 One thing is not an answer: a decision on a change, approve or reject, which
-the page asks for with a click while a session is open (FR-174, proposed with
-RC-005). The live adapter hands it to the core in a process of its own, with
+the page asks for with a click while a session is open (FR-174, the second
+step of RC-005). The live adapter hands it to the core in a process of its own, with
 the identifier of the run, the reason of a rejection, and nothing else; that
 process gets no path of a key, and signs with the session key or refuses. The
 mock answers a fixture.

@@ -21,7 +21,7 @@ from jsonschema import Draft202012Validator
 _WITH_THE_PACKAGE = Path(__file__).resolve().parent / "schemas"
 SCHEMA_DIR = _WITH_THE_PACKAGE if _WITH_THE_PACKAGE.is_dir() else Path(__file__).resolve().parents[2] / "schemas"
 
-# SES (the grant of a session) and END (its end) are proposed with RC-005 (ADR-0013).
+# SES (the grant of a session) and END (its end) come with RC-005 (ADR-0013).
 RECORD_KINDS = ("APR", "REJ", "WO", "RUN", "EV", "BLK", "DEC", "SES", "END")
 _SCHEMA_VALUE = re.compile(r"^factory/([a-z]+(?:-[a-z]+)?)/(\d+)$")
 

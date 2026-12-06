@@ -1,4 +1,4 @@
-"""Tests of a session: a key of its own approves changes under a signed policy (RC-005, FR-171 to FR-173, SR-047; ADR-0013, proposed).
+"""Tests of a session: a key of its own approves changes under a signed policy (RC-005, FR-171 to FR-173, SR-047; ADR-0013).
 
 Every key is a throwaway key made in the temporary folder of the test. The
 policy is signed with the test human key in the namespace of policies, as the

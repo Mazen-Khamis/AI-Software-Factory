@@ -128,7 +128,7 @@
     },
     "session.changed": {
       "x-status": "Proposed",
-      "x-source": "a session of the human key was opened or closed (planned RC-005)"
+      "x-source": "a session of the human key was opened or closed (RC-005)"
     },
     "proposal.changed": {
       "x-status": "Proposed",

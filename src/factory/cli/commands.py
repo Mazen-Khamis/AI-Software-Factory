@@ -564,7 +564,7 @@ def _approving_key(session: Session, session_only: bool = False) -> tuple[str | 
     """The key an approval of a change is signed with: the session key while a session is open, else the human key.
 
     The guard and the terminal come first in both cases (ADR-0013, point 6,
-    proposed with RC-005). The path of the human key is not asked for while
+    RC-005). The path of the human key is not asked for while
     a session is open. With `session_only` the human key is never asked for.
     """
     if session_only:
@@ -1266,7 +1266,7 @@ def _after_refused_merge(session: Session, step, again: str) -> dict[str, str] |
     return command(session.command("status"))
 
 
-# ------------------------------------------------------- session (ADR-0013, proposed with RC-005)
+# ------------------------------------------------------- session (ADR-0013, RC-005)
 
 def session_open(session: Session, args) -> Result:
     """Opens a session: a key of its own signs the approvals of changes until its time or its end (FR-172)."""

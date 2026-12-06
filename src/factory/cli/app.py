@@ -138,7 +138,7 @@ def build_parser() -> Parser:
 
     session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
                               description="A session of at most four hours and ten approvals of changes, under the signed policy of "
-                                          "the project (ADR-0013, proposed with RC-005). Its key lies in the state folder "
+                                          "the project (ADR-0013, RC-005). Its key lies in the state folder "
                                           "of the factory and is deleted at the close.")
     kinds = session.add_subparsers(dest="what", metavar="open|status|close", required=True)
     add("open", commands.session_open, "Open a session: make its key and write its grant. Human key, once.", into=kinds, label="session open")

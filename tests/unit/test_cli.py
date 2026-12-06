@@ -484,7 +484,7 @@ def test_cl07_only_the_four_subcommands_of_the_table_take_the_human_key_and_no_o
     with_human = re.findall(r'def (\w+)\(session: Session, args\) -> Result:\n    """[^\n]*\n    '
                             r'key(?:, in_session)? = _(?:with_key\(session, "human"\)|approving_key\(session, args\.session\)'
                             r'|rejecting_key\(session, args\))', text)
-    # `approve change` signs with the session key instead while a session is open (RC-005, proposed); `_approving_key` says which.
+    # `approve change` signs with the session key instead while a session is open (RC-005); `_approving_key` says which.
     # `reject` checks the reason, then signs with the session key with --session (RC-005, O-8 as corrected); `_rejecting_key` does both
     assert sorted(with_human) == ["approve_change_command", "approve_task", "decide", "reject", "session_open"]
     options = {action.dest for sub in _leaves(parser) for action in sub._actions}
