@@ -1,7 +1,7 @@
 // The inspector: what the address selects, with identifiers in full. It shows fields of the answers and nothing of its own.
 
 import { snapshot } from "/data.js";
-import { command, duration, el, facts, pick, short, shown, status, when } from "/shared.js";
+import { command, decide, duration, el, facts, pick, short, shown, status, when } from "/shared.js";
 import { isSelected, link } from "/state.js";
 import { LABELS } from "/viz/workflow.js";
 
@@ -56,12 +56,12 @@ function find(picture, named) {
 }
 
 // What waits for the human on the selected thing: the reason, the record it rests on, the command and the key it needs.
-function decision(item, key, selection) {
+function decision(item, key, selection, picture) {
   return block(`Waits for you: ${WAITS[item.kind] ?? item.kind}`, facts([
     ["Reason", item.reason],
     ["Rests on", pick(selection, { project: item.project, task: item.task, run: item.run ?? undefined, record: item.record }, item.record)],
     ["Decision by", shown(item.decision_by)], ["Key it needs", shown(key)],
-    ...(snapshot ? [] : [["Command", command(item.command)]]),
+    ...(snapshot ? [] : [["Command", decide(item, picture)]]),
   ]));
 }
 
@@ -165,7 +165,7 @@ export function render(picture, selection, redraw) {
   // A stage shows its own command; otherwise what waits on the selected thing comes first.
   const blocks = stageEntry ? [stage(found, stageEntry, selection)]
     : (picture.inbox?.items ?? []).filter((item) => inScope(item) && isSelected(selection, item)).map((item) =>
-      decision(item, found?.task.stages.find((entry) => entry.command && entry.command === item.command)?.key, selection));
+      decision(item, found?.task.stages.find((entry) => entry.command && entry.command === item.command)?.key, selection, picture));
   if (selection.record) blocks.push(chosen ? record(chosen, selection) : block("Record", facts([["Identifier", shown(selection.record)]]),
     el("p", { class: "not-available" }, "not available: the latest records of the overview do not hold it")));
   const runEntry = found?.task.runs.find((entry) => entry.run === named.run);

@@ -30,7 +30,7 @@ Listed by what a first command center with real data needs, most needed first. N
 | M-10 | The head of the records branch that a view was derived from | `derived.commits[].records` | `chain` returns the commit of the default branch only |
 | M-11 | Version of the factory and hash of the shipped files as data | `projects[].factory`, `environment.factory_version` | `shipped` compares and returns no hash |
 | M-12 | A source of events | `GET /v0/events` | nothing emits; the live adapter compares at an interval |
-| M-13 | Policy and session of the human key | `session` | planned RC-005; nothing exists |
+| M-13 | Policy and session of the human key | `session`, `decision` | RC-005: `factory session status --json` delivers `session` (first step, 5 Dec 2026); `factory approve change RUN --session --json` and `factory reject RUN --session --reason … --json` answer a confirmed click (second step, 6 Dec 2026, FR-174, IR-028); both proposed |
 | M-14 | A graph of the code | `graph` | an external tool and an adapter; nothing exists |
 | M-15 | The public projection and its export | `public` | nothing exists |
 | M-16 | Proposals and utterances | `proposals`, `utterance` | nothing exists; they are state of the command center, not of the core |
@@ -55,7 +55,8 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `getCost` | `GET /v0/cost` | Implemented | `factory use --json`; the groupings are Proposed |
 | `getEnvironment` | `GET /v0/projects/{project}/environment` | Implemented | `factory doctor --json` |
 | `listCommands` | `GET /v0/commands` | Implemented | the subcommands of `factory` |
-| `getSession` | `GET /v0/session` | Proposed | planned RC-005 |
+| `getSession` | `GET /v0/session` | Proposed | RC-005 (proposed): FR-172; built in command center v0 from `factory session status --json`; never the key |
+| `decideChange` | `POST /v0/changes/{run}/{decision}` | Proposed | RC-005, second step (proposed): FR-174, IR-028; built in command center v0; the one operation with `x-writes-records: true`: the core writes the approval, or the rejection with its reason, with the session key in a process of its own (O-8 as corrected on 6 Dec 2026) |
 | `listProposals` | `GET /v0/proposals` | Proposed | this proposal |
 | `dismissProposal` | `POST /v0/proposals/{proposal}/dismiss` | Proposed | this proposal; changes the state of a proposal, writes no record |
 | `postUtterance` | `POST /v0/utterances` | Proposed | this proposal, proposed extension for text and voice; writes no record |
@@ -420,20 +421,23 @@ One row per field of every schema. `[]` marks the items of a list.
 | `commands.commands[].writes` | Implemented | `DESCRIPTION` in `src/factory/cli/app.py`; command-line.md, section 4 |
 | `commands.commands[].offered` | Proposed | this proposal; the command center shows a command, it never runs one that signs |
 | `commands.commands[].status` | Proposed | this proposal; `factory overview`, `factory next` and `factory init` are Proposed (draft of RC-003) |
-| `session.policy` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.hash` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.signed_by` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.signature` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.valid_from` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.allows` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.allows[].decision` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.allows[].condition` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.policy.always_passphrase` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.session` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.session.open` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.session.opened_at` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.session.expires_at` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
-| `session.session.signatures` | Proposed | planned RC-005 (approval by signed policy, session key); not written; research: sources/A-F-orchestration-and-trust.md, F1, F2, F9 |
+| `session.open` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.session` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.valid_until` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.approvals_left` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.ended` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.policy` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.policy.hash` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.policy.tasks` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.policy.max_hours` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.policy.max_approvals` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `decision.run` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
+| `decision.task` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
+| `decision.commit` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
+| `decision.record` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
+| `decision.written` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
+| `decision.evidence` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
+| `decision.pull_request` | Proposed | RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
 | `proposals.proposals` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
 | `proposals.proposals[].id` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
 | `proposals.proposals[].created` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |

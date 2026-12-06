@@ -28,6 +28,9 @@
         "use",
         "serve",
         "export",
+        "session open",
+        "session status",
+        "session close",
         ""
       ]
     },

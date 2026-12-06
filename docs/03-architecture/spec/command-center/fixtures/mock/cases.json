@@ -6,7 +6,8 @@
     "inbox": "normal",
     "chain": "normal",
     "graph": "normal",
-    "workflow": "normal"
+    "workflow": "normal",
+    "session": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

@@ -17,6 +17,17 @@ Who signs what (ADR-0005, point 2; ADR-0006, point 6)
     factory. The first commit of the branch adds only `README.md` and is signed
     with the recording key.
 
+Session keys (ADR-0013, proposed with RC-005)
+    A grant, signed with the human key, names the public key of a session. From
+    the commit after the grant on, that key is a permitted signer with the
+    principal `<grant id>@role-session`, in Git's namespace only: the list of
+    signers of the default branch is extended by one line per grant that lies
+    earlier on the branch. A session key signs three kinds of record and
+    nothing else: the approval and the rejection of a change, which name their
+    session, and the end of its own session. Whether such an approval or
+    rejection counts for a merge (policy, time, count, no end record) is the
+    rule for a merge, not a check of this module.
+
 The human key (SR-006)
     This module has no configuration for the human key, and nothing in the
     factory stores its location. `write_record` signs a record whose field `by`
@@ -77,17 +88,20 @@ FRAME_PATH = ".factory/frame.yaml"
 
 ROLE_HUMAN = "human"
 ROLE_FACTORY = "factory"
-_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY}
+ROLE_SESSION = "session"
+_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role-session": ROLE_SESSION}
 
-# kind of record (the middle part of the field `schema`) -> role that signs it
-ROLE_OF_KIND = {
-    "approval": ROLE_HUMAN,
-    "rejection": ROLE_HUMAN,
-    "decision": ROLE_HUMAN,
-    "workorder": ROLE_FACTORY,
-    "run": ROLE_FACTORY,
-    "evidence": ROLE_FACTORY,
-    "blocker": ROLE_FACTORY,
+# kind of record (the middle part of the field `schema`) -> the roles whose key may sign it
+ROLES_OF_KIND = {
+    "approval": (ROLE_HUMAN, ROLE_SESSION),
+    "rejection": (ROLE_HUMAN, ROLE_SESSION),
+    "decision": (ROLE_HUMAN,),
+    "grant": (ROLE_HUMAN,),
+    "session-end": (ROLE_SESSION,),
+    "workorder": (ROLE_FACTORY,),
+    "run": (ROLE_FACTORY,),
+    "evidence": (ROLE_FACTORY,),
+    "blocker": (ROLE_FACTORY,),
 }
 
 EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
@@ -101,6 +115,8 @@ _PATHS = (
     ("run", re.compile(rf"^runs/(RUN-{_ID})\.yaml$")),
     ("blocker", re.compile(rf"^blockers/(BLK-{_ID})\.yaml$")),
     ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
+    ("grant", re.compile(rf"^sessions/(SES-{_ID})\.yaml$")),
+    ("session-end", re.compile(rf"^sessions/ends/(END-{_ID})\.yaml$")),
     ("evidence", re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")),
 )
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
@@ -209,7 +225,23 @@ def role_of(principal: str) -> str:
     for suffix, role in _ROLE_SUFFIX.items():
         if principal.endswith(suffix) and len(principal) > len(suffix):
             return role
-    raise ValueError(f"principal {principal!r} ends with neither @role-human nor @role-factory")
+    raise ValueError(f"principal {principal!r} ends with none of @role-human, @role-factory and @role-session")
+
+
+def session_principal(grant_id: str) -> str:
+    """The principal of the key a grant names."""
+    return f"{grant_id}@role-session"
+
+
+def with_sessions(trust: _Trust, records: list[Record]) -> _Trust:
+    """The trust with one signer per grant among the records: the session key, in Git's namespace only (ADR-0013, point 3)."""
+    lines, principal_of_key = [], dict(trust.principal_of_key)
+    for grant in (r for r in records if r.kind == "grant"):
+        key_type, key = grant.data["session_key"].split()[:2]
+        principal = session_principal(grant.id)
+        lines.append(f'{principal} namespaces="git" {key_type} {key}\n')
+        principal_of_key[key] = principal
+    return _Trust(trust.commit, trust.signers_text + "".join(lines).encode("utf-8"), principal_of_key, trust.approvers)
 
 
 def default_head_file(repo_dir: Path | str) -> Path:
@@ -349,6 +381,8 @@ class RecordsBranch:
                     raise RecordsInvalid(commit, f"the identifier {record.id} was already used in commit {seen[record.id]}")
                 seen[record.id] = commit
                 records.append(record)
+                if record.kind == "grant":                  # from here on the session key is a permitted signer
+                    signers_file.write_bytes(with_sessions(trust, records).signers_text)
         if passed is not None:
             passed.save()
         return records
@@ -394,17 +428,19 @@ class RecordsBranch:
         if problem:
             raise RecordsInvalid(commit, f"{record_path}: {problem}")
 
-        if role != ROLE_OF_KIND[kind]:
+        if role not in ROLES_OF_KIND[kind]:
             raise RecordsInvalid(
                 commit, f"{record_path}: a record of kind {kind} must be signed with a key of role "
-                        f"{ROLE_OF_KIND[kind]}, but the commit is signed by {principal}")
-        if role == ROLE_HUMAN:
-            if data["by"] != principal:
-                raise RecordsInvalid(commit, f"{record_path}: field 'by' is {data['by']}, but the commit is signed by {principal}")
-            if principal not in trust.approvers:
-                raise RecordsInvalid(commit, f"{record_path}: {principal} is not an approver in the frame of the project")
-        elif data["by"] != "factory":
-            raise RecordsInvalid(commit, f"{record_path}: field 'by' is {data['by']}, but the commit is signed with the recording key")
+                        f"{' or '.join(ROLES_OF_KIND[kind])}, but the commit is signed by {principal}")
+        if role == ROLE_FACTORY:
+            if data["by"] != "factory":
+                raise RecordsInvalid(commit, f"{record_path}: field 'by' is {data['by']}, but the commit is signed with the recording key")
+        elif data["by"] != principal:
+            raise RecordsInvalid(commit, f"{record_path}: field 'by' is {data['by']}, but the commit is signed by {principal}")
+        elif role == ROLE_HUMAN and principal not in trust.approvers:
+            raise RecordsInvalid(commit, f"{record_path}: {principal} is not an approver in the frame of the project")
+        elif role == ROLE_SESSION and (problem := _session_problem(kind, principal, data)):
+            raise RecordsInvalid(commit, f"{record_path}: {problem}")
         return Record(kind, data["id"], record_path, commit, principal, data, tuple(sorted(added)))
 
     def _signer(self, commit: str, signers_file: Path) -> str:
@@ -459,7 +495,7 @@ class RecordsBranch:
         if self.head_not_stored:
             raise WriteRefused(f"{self.head_not_stored}; no record is written without that reference point")
         head = self._out("rev-parse", f"refs/heads/{self.branch}")
-        trust = self._trust()
+        trust = with_sessions(self._trust(), existing)
         files, kind, data, record_path = _files_to_write(Path(record), path)
 
         if data["id"] in {r.id for r in existing}:
@@ -471,16 +507,20 @@ class RecordsBranch:
         principal = self._principal_of_key(Path(signing_key), trust)
         role = role_of(principal)
         by = data["by"]
-        if ROLE_OF_KIND[kind] == ROLE_FACTORY:
+        if ROLES_OF_KIND[kind] == (ROLE_FACTORY,):
             if role != ROLE_FACTORY:
                 raise WriteRefused(f"a record with by: factory must be signed with the recording key, not with the key of {principal}")
-        else:
-            if role != ROLE_HUMAN:
-                raise WriteRefused(f"a record by {by} must be signed with the human key of {by}, not with the recording key")
-            if principal != by:
-                raise WriteRefused(f"the record is by {by}, but the key belongs to {principal}")
-            if principal not in trust.approvers:
-                raise WriteRefused(f"{principal} is not an approver in the frame of the project")
+        elif role == ROLE_FACTORY:
+            raise WriteRefused(f"a record by {by} must be signed with the human key of {by}, not with the recording key")
+        elif role not in ROLES_OF_KIND[kind]:
+            raise WriteRefused(f"a record of kind {kind} is signed with a key of role {' or '.join(ROLES_OF_KIND[kind])}, "
+                               f"not with the key of {principal}")
+        elif principal != by:
+            raise WriteRefused(f"the record is by {by}, but the key belongs to {principal}")
+        elif role == ROLE_HUMAN and principal not in trust.approvers:
+            raise WriteRefused(f"{principal} is not an approver in the frame of the project")
+        elif role == ROLE_SESSION and (problem := _session_problem(kind, principal, data)):
+            raise WriteRefused(problem)
 
         commit = self._append(head, files, f"Add {kind} {data['id']}", principal, Path(signing_key), trust)
         self._move_branch(commit, head)
@@ -596,8 +636,7 @@ class RecordsBranch:
         if base.returncode != 0:
             raise RecordsInvalid(remote_head, f"the branch on {remote} shares no history with the local branch")
 
-        trust = self._trust()
-        self._check_history(remote_head, trust)            # the fetched branch, as in every read
+        trust = with_sessions(self._trust(), self._check_history(remote_head, self._trust()))   # the fetched branch, as in every read
         if signing_key is None:
             raise PushFailed(f"the branch on {remote} has moved; a signing key is needed to create the local commits again")
         key = _absolute(signing_key)
@@ -704,6 +743,16 @@ def _record_of(commit: str, added: list[str]) -> tuple[str, str]:
                 "one file, or one evidence folder with its four files")
 
 
+def _session_problem(kind: str, principal: str, data: dict[str, Any]) -> str | None:
+    """Why a record signed with a session key is not one the key may sign, or None (ADR-0013, point 3)."""
+    grant_id = principal.rsplit("@", 1)[0]
+    if kind == "approval" and data["covers"][0].get("kind") != "change":
+        return f"a session key approves changes only; {principal} cannot approve states"
+    if data.get("session") != grant_id:
+        return f"names the session {data.get('session')}, but the commit is signed with the key of {grant_id}"
+    return None
+
+
 def _path_problem(kind: str, record_path: str, data: dict[str, Any]) -> str | None:
     """Why the content does not fit the path, or None (record formats, section 2)."""
     schema_kind = data["schema"].split("/")[1]
@@ -747,7 +796,7 @@ def _files_to_write(source: Path, path: str) -> tuple[dict[str, bytes], str, dic
         files = {path: source.read_bytes()}
         record_path = path
     kind = data["schema"].split("/")[1]
-    if kind not in ROLE_OF_KIND:
+    if kind not in ROLES_OF_KIND:
         raise WriteRefused(f"{source} is of kind {kind}, which is not a record of the records branch")
     matches = [k for k, pattern in _PATHS if pattern.match(record_path)]
     if kind not in matches:

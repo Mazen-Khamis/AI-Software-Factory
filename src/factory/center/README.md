@@ -73,9 +73,12 @@ The routes the server answers, all with `GET`:
 | `/v0/projects/{project}/chains/{REQ-…}` | the chain of one requirement |
 | `/v0/projects/{project}/graph` | the graph of the code |
 | `/v0/projects/{project}/workflow` | the stages of every task, the runs, the agents |
+| `/v0/session` | whether a session is open, what is left of it and the clause of its policy; never the key (RC-005, proposed) |
 | `/v0/events` | a stream that only says "fetch again" |
 
 Two more routes belong to the assistant and are no part of the contract yet (RC-009, proposed): `GET /v0/assistant` says whether it is configured and what it used, and `POST /v0/ask` takes a question. See [The assistant](#the-assistant-the-tab-ask).
+
+One route takes a decision (RC-005, second step, proposed): `POST /v0/changes/{RUN-…}/approve` and `/reject`, sent by `approve.js` after the human confirmed the dialog of a click, while a session is open. The request names the run in its path; an approval carries no body, a rejection carries the reason the human typed as JSON and nothing else. The server takes it only from its own page, with the token it made at its start and wrote into `index.html`, and hands the identifier, and the reason, to the core in a process of its own (`factory approve change RUN --session`, `factory reject RUN --session --reason …`); the core checks the policy, the grant, its time, its count and, for an approval, the evidence of exactly the head commit, and signs with the session key or refuses. See [Approve and Reject](#approve-and-reject-a-click-in-a-session).
 
 Every answer has the same envelope: `outcome`, `data`, `next`, `error`, `derived`. `data.js` gives a screen only the `data` of an answer whose outcome is `done` or `nothing_to_do`; anything else is shown as an error panel by the shell.
 
@@ -86,12 +89,12 @@ What belongs to whom:
 
 ## The rules
 
-1. **Read-only.** Only `GET`, with one exception that is not yours to extend: `ask.js` sends the question of the tab `Ask` with `POST /v0/ask`. No form that sends data, no other `POST`, no WebSocket, no control that approves, signs, merges or writes. An action is shown with `command(text)`: the command as text, with a button that copies it. The human types it in a terminal.
+1. **Read-only.** Only `GET`, with two exceptions that are not yours to extend: `ask.js` sends the question of the tab `Ask` with `POST /v0/ask`, and `approve.js` sends a confirmed decision with `POST /v0/changes/{run}/{approve,reject}` while a session is open (RC-005, proposed). No form that sends data, no other `POST`, no WebSocket, no other control that approves, signs, merges or writes. An action is shown with `command(text)`: the command as text, with a button that copies it. The human types it in a terminal.
 2. **Nothing invented.** No status, sum or verdict is computed in the browser. Show the field as it is delivered.
 3. **"Not available" stays visible.** A field the answer lacks is shown as "not available" (`shown(undefined)`), a field that says "none" as a dash (`shown(null)`). Never show a missing value as zero, as empty, or as success.
 4. **Every screen has every state.** Normal, empty, loading and error. An empty state says what would appear; an error says what failed. Check them with `?case=empty` and `?case=error`.
 5. **Colour never alone.** A status is a colour and a word; use `status(word)` and `light(value)`.
-6. **Only the tokens.** Colours and fonts come from `tokens.css` (`var(--ink)`, `var(--warn)`, …). No other colour, no web font, nothing loaded from another site: the page works offline, and the server sends `Content-Security-Policy: default-src 'self'`.
+6. **Only the tokens.** Colours and fonts come from `tokens.css` (`var(--ink)`, `var(--warn)`, …). No other colour, no web font, nothing loaded from another site: the page works offline, and the server sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`, so that no other page loads anything of it or frames it.
 7. **No new dependency** without an accepted decision record: no library, no framework, no build tool.
 8. **Keyboard and names.** Every control is reachable by keyboard and has a text or an `aria-label`.
 
@@ -190,6 +193,18 @@ With this line you decide that what the command center shows of that project may
 **Use.** Each answer shows its tokens. For a real project the server adds one line per question to `assistant-use.jsonl` in the state folder of the project (time, model, tokens, rounds; no question, no answer, no key), and the screen Costs shows the sums as "Assistant, estimated", apart from the use of the runs. The mock keeps no log. The estimate uses the list price of the default model and is not a bill.
 
 **In the code.** `assistant.py` holds the tools, the conversation with the provider (standard library, no dependency) and the log; `assistant-provider.json` the address of the provider, the default model and its list price; `server.py` the checks of the route; `static/ask.js` the tab. `ask.js` is loaded by its own line in `index.html` and is no part of a public export, which therefore has no tab `Ask`. The tests are `tests/unit/test_assistant.py` (with a stand-in for the provider: no network, no key) and `tests/browser/check_ask.py`.
+
+## Approve and Reject: a click in a session
+
+Proposed with the second step of RC-005 (FR-174, IR-028; decision O-6 of the human); not approved yet. While a session of RC-005 is open, the screen Decisions and the inspector show `Approve` and `Reject` beside the command of a change that waits. Without a session nothing changes: the command as text, as before.
+
+**What a click does.** It opens a dialog that shows what would be signed, as the answers deliver it: the task, the run, the head commit (from the workflow), the evidence (from the inbox), the session with its time and its count, the clause of the policy (from `GET /v0/session`), and the equivalent command. Nothing is sent until the human confirms. Then `approve.js` sends `POST /v0/changes/{run}/approve` with the token of the page and no body. The server checks that the request came from its own page of this start (Host, Origin, token), counts it against five per minute, and hands the identifier of the run to the core in a process of its own: `factory approve change RUN --session`. That process gets no path of a key in its environment; it reads the policy at the head of the default branch, the grant, its time, its count and the evidence of exactly the head commit again, and signs with the session key, or refuses with the reason. The dialog shows the answer: the record written and the next command, or the refusal in plain words with its text and the command to run.
+
+**Reject.** The same dialog asks for the reason first: plain text, required, at most 500 characters, stored in the record as typed. The button that confirms stays disabled until a reason is there. Then `approve.js` sends `POST /v0/changes/{run}/reject` with the token and a body that holds the reason and nothing else, `{"reason": "<why>"}`, and the server hands both to the core: `factory reject RUN --session --reason …`. The core signs the rejection with the session key under the same checks as an approval, without the evidence (a rejection needs none), closes the pull request, and the rejection counts toward the count of the session (RC-005, O-8 as the human corrected it on 6 Dec 2026). Without a session the core refuses and names the command for the terminal, with the human key and the passphrase.
+
+**What the server never does.** It holds no key, computes no approval and no rejection, reads nothing of the request but the run in its path and the reason of a rejection in its body, and never starts the core for the assistant or for a proposal: the assistant has no tool that decides (`assistant.py`), and `approve.js` is the only module that sends the request. The public export loads neither `approve.js` nor the token (`export.py`).
+
+**In the code.** `approve.js` (the control, the dialog with the field for the reason, the one request), `shared.js` (`setDecisionControl`, `decide`: the command as text until `approve.js` sets the control), `server.py` (`DECISION`, `TOKEN_HEADER`, `_decide`, `_reason`), `adapters.py` (`run_decision`: the process of the core; `MockAdapter.decide`: the fixtures `decision.*.json`), `resources.py` (the resource `session`). Tests: `tests/unit/test_decision_route.py`; browser: `tests/browser/check_approve.py`.
 
 ## The other files of this folder
 

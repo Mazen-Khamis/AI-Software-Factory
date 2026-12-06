@@ -603,9 +603,9 @@
     "/v0/session": {
       "get": {
         "operationId": "getSession",
-        "summary": "the policy in force and the session of the human key; read only",
+        "summary": "the session of the project: whether one is open, what is left of it and the clause of its policy; never the key",
         "x-status": "Proposed",
-        "x-source": "planned RC-005",
+        "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; `factory session status --json` (FR-172); built in command center v0",
         "x-writes-records": false,
         "responses": {
           "200": {
@@ -1118,6 +1118,101 @@
                       "properties": {
                         "data": {
                           "$ref": "schemas/assistant.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/changes/{run}/{decision}": {
+      "post": {
+        "operationId": "decideChange",
+        "summary": "a confirmed click on Approve or Reject for the change of a run while a session is open; the core decides and signs in a process of its own",
+        "x-status": "Proposed",
+        "x-source": "RC-005, second step (proposed, 6 Dec 2026): FR-174, IR-028; the answer of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json`, made by the core in a process of its own",
+        "x-writes-records": true,
+        "description": "The one operation that leads to a record: the core writes an approval, or a rejection with the reason the human typed, signed with the session key of the open session, after it checked the policy at the head of the default branch, the grant, its time, its count and, for an approval, passed evidence for exactly the head commit; a rejection counts toward the same count (RC-005, O-8 as the human corrected it on 6 Dec 2026). The server holds no key and takes nothing of the request but the run in the path and, for a rejection, the reason in the body. Answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` with the token the server made at its start and wrote into its page; otherwise 403. 400 for an approval with a body, for a rejection without one or with one that is not {\"reason\": \"<why>\"}, 429 above 5 decisions per minute; then the outcome of the core (contract.md, section 7). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "decision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "approve",
+                "reject"
+              ]
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "for a rejection only: the reason the human typed, plain text of at most 500 characters, and nothing else; an approval carries no body",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource `decision`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/decision.schema.json"
                         }
                       }
                     }

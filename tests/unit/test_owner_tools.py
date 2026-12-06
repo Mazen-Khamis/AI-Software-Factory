@@ -630,7 +630,8 @@ def test_environment_script_checks_the_checkout_before_it_activates_or_sets_anyt
 def test_agents_file_binds_the_agent_to_its_own_clone_and_the_workflow_says_why():
     rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     rule = next(line for line in rules.splitlines() if line.startswith("9. "))
-    assert "AI-Software-Factory-agent" in rule and "never in the owner's clone" in rule
+    # the clone of the agent lies in the home folder of its own Windows user since 5 Dec 2026 (D-5 of RC-003)
+    assert "home folder of the Windows user `factory-agent`" in rule and "never in the owner's clone" in rule
     workflow = (ROOT / "docs" / "04-engineering-process" / "development-workflow.md").read_text(encoding="utf-8")
     assert "**Two working copies**" in workflow and "rule 9 of `AGENTS.md`" in workflow
     assert "REFUSED" in GUIDE.read_text(encoding="utf-8")

@@ -3,41 +3,35 @@
   "resource": "session",
   "outcome": "done",
   "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "open": true,
+    "session": "SES-20261206T080000Z-5e5510",
+    "valid_until": "2026-12-06T12:00:00Z",
+    "approvals_left": 9,
+    "ended": [],
     "policy": {
       "hash": "sha256:9c9294a5d4b5a5fb0f72c1c80083707547f16ddca0a317cde0f96260462a73cd",
-      "signed_by": "owner@role-human",
-      "signature": "verified",
-      "valid_from": "2026-12-01T08:00:00Z",
-      "allows": [
-        {
-          "decision": "approve_states",
-          "condition": "the acceptance tests of the task did not change since the last approval"
-        },
-        {
-          "decision": "merge",
-          "condition": "the change is approved and both checks passed"
-        }
-      ],
-      "always_passphrase": [
-        "approve the change of a run",
-        "reject",
-        "decide a blocker",
-        "sign a new policy"
-      ]
-    },
-    "session": {
-      "open": true,
-      "opened_at": "2026-12-03T08:00:00Z",
-      "expires_at": "2026-12-03T12:00:00Z",
-      "signatures": 2
+      "tasks": "all",
+      "max_hours": 4,
+      "max_approvals": 10
     }
   },
   "next": null,
   "error": null,
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
-    "commits": [],
+    "at": "2026-12-06T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
     "stale": false,
     "partial": []
   }

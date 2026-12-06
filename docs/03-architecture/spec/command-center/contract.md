@@ -23,7 +23,9 @@ These hold for every version of the contract. A change to one of them is a chang
 
 1. **The core decides; the command center reads.** A resource is a projection of records and artifacts, derived by the core. The command center computes no status of its own (DR-020, DR-043, FR-161).
 2. **No operation creates approval evidence.** No operation writes an approval, a rejection, a decision, evidence, a work order, a run record or a blocker. The server never holds the human key, never asks for a passphrase and never calls a command that needs the human key. In `openapi.json` every operation carries `x-writes-records: false`, and a test asserts it.
+   *Proposed amendment (RC-005, second step, 6 Dec 2026, not approved):* one operation, `decideChange`, carries `x-writes-records: true`. It is a confirmed click of the human while a session of RC-005 is open, `Approve` or `Reject`; the server still holds no key, asks for no passphrase and computes no approval or rejection: it hands the identifier of the run, and the reason of a rejection, to the core in a process of its own, and the core signs with the session key or refuses. The test asserts that this is the only such operation. See section 4, `decision`, and IR-028 (proposed).
 3. **The interface shows, filters and proposes.** Where a human decision is needed, the command center shows the command to run in a terminal. Approval and verification stay with the human and the signed records.
+   *Proposed amendment (RC-005, second step):* while a session is open, the command center also offers `Approve` and `Reject` for a change the policy covers, with a dialog that shows what would be signed; the command stays shown beside them (IR-021). Without a session, nothing changes.
 4. **A voice command or a text command is never approval evidence.** Utterances and proposals carry the field `is_approval_evidence` with the only value `false`. No intent and no kind of proposal approves, rejects, decides or merges.
 5. **Nothing secret leaves the server**, and nothing of a project that is not `open` leaves the machine. Every text passes the removal of token-like text that the command line applies (`factory.cli.output.scrub`, SR-001).
 
@@ -78,7 +80,8 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 | `cost` | `GET /v0/cost` | Implemented per access and model; groupings Proposed | `use`, run records |
 | `environment` | `GET /v0/projects/{project}/environment` | Implemented | `doctor` |
 | `commands` | `GET /v0/commands` | Implemented | the subcommands of `factory` |
-| `session` | `GET /v0/session` | Proposed (planned RC-005) | nothing exists |
+| `session` | `GET /v0/session` | Proposed (RC-005) | built: `factory session status --json` |
+| `decision` | `POST /v0/changes/{run}/{approve,reject}` | Proposed (RC-005, second step) | built: the core in a process of its own, FR-174, IR-028 |
 | `proposals` | `GET /v0/proposals` | Proposed | the server's own memory, not the records branch |
 | `utterance` | `POST /v0/utterances` | Proposed extension | section 9 |
 | `ask` | `POST /v0/ask` | Proposed (RC-009) | the model provider of the assistant, which is given the answers of the reading resources; section 9 |
@@ -100,7 +103,8 @@ What each resource holds:
 - **`cost`**: the rows of `use`; the same grouped per task and per merged change; always with the label `estimate, not billed`. Budget (FR-144) and human time (FR-145) have their place and are null.
 - **`environment`**: the checks of `doctor`.
 - **`commands`**: every subcommand with its usage, the key it needs, the kinds of record it writes, and how the command center offers it: as text to copy, never as a call.
-- **`session`**: the policy in force (hash, signer, what it allows, what always needs the passphrase) and whether a session of the human key is open and until when. Read only.
+- **`session`** (rewritten with the second step of RC-005, 6 Dec 2026): whether a session is open, its identifier, until when, how many approvals are left, why it ended if it did, and the clause of the policy the grant names (hash, tasks, hours, approvals) if the head of the default branch holds that file. Never the key. Read only: `factory session status --json`.
+- **`decision`** (Proposed with the second step of RC-005): the answer of the core to a confirmed click on `Approve` or `Reject` for the change of a run while a session is open: run, task, head commit, the record written (an approval or a rejection), the evidence it covers and the pull request. The only resource behind a `POST` that leads to a record. A rejection carries the reason the human typed, at most 500 characters, and is signed with the session key under the same checks as an approval (RC-005, O-8 as the human corrected it on 6 Dec 2026).
 - **`ask`** (Proposed with RC-009): the answer of the assistant to one typed question as plain text, the view it named if the server accepted it, whether the answer was cut at the limit of tokens, the project the answer is about, and the use of the question: model, input and output tokens, rounds of tools, and whether the use was logged.
 - **`assistant`** (Proposed with RC-009): whether the assistant is configured, the model it would ask, how to set it up if it is not, and the sums of its use per model, each with an estimate where the list price of the model is known and `null` otherwise. Never the key and never a part of it.
 - **`proposals`**: what the interface or the assistant proposed: what, why, grounded in which records, the command to run if there is one, and a state. A proposal is not a record of the factory and is not stored on the records branch.
@@ -223,6 +227,7 @@ One interface, two adapters behind it.
 - Serves the frontend and the operations from the same origin, so that no other page can read the answers; it sends no permissive cross-origin header.
 - These points are requirements for the server once it is built; nothing of the server exists.
 - Proposed with RC-009 and the draft ADR-0012, as one exception to the second point: the server holds the API key of the assistant in its memory, read from the variable `FACTORY_ASSISTANT_API_KEY` when it starts. It still holds no key of the factory and no token of the platform.
+- Proposed with the second step of RC-005 (IR-028): the server makes a token of its own at each start and writes it into its page; a decision is taken only with that token, from the Host and the Origin of the server, at most five per minute, and is handed to the core in a process of its own whose environment holds no path of a key. An approval carries no body; a rejection carries the reason and nothing else. The token is no key: it only tells the server that the request came from its own page of this start.
 
 ## 14. Open
 

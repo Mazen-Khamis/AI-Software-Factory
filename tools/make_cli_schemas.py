@@ -19,7 +19,7 @@ COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve", "export"]
+            "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -79,9 +79,13 @@ RESULTS = ["passed", "failed", "not executable"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
 STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
+# the grant and the end of a session (RC-005, proposed) appear as events; the sums above are those of the command center
+EVENT_KINDS = RECORD_KINDS + ["grant", "session-end"]
 # one record as an event: its time, and the task, the run and the stage of the work it belongs to
-event = obj({"record": text, "kind": {"enum": RECORD_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
+event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
              "stage": maybe({"enum": STAGES}), "text": text})
+
+policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number})
 
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
@@ -129,6 +133,13 @@ DATA = {
                 "tokens": maybe({"type": "object", "additionalProperties": number}), "estimated_cost_usd": maybe(cost),
                 "outcome": {"enum": ["open", "completed", "failed", "interrupted"]}, "phase": {"enum": PHASES},
                 "implementation_commit": maybe(s(COMMIT)), "merge_commit": maybe(s(COMMIT)), "trace": many(event)}))}))}))}),
+    # proposed with RC-005 (FR-172): a session, its grant and what is left of it; never anything of its key. `policy` is the
+    # clause of the policy the grant names, as the head of the default branch holds it, or null if it holds another one
+    "session open": obj({"open": flag, "session": rid("SES"), "valid_until": text, "approvals_left": number, "ended": many(text),
+                         "policy": maybe(policy_clause)}),
+    "session status": obj({"open": flag, "session": maybe(rid("SES")), "valid_until": maybe(text), "approvals_left": maybe(number),
+                           "ended": many(text), "policy": maybe(policy_clause)}),
+    "session close": obj({"open": flag, "session": maybe(rid("SES")), "record": maybe(rid("END")), "approvals": number}),
     "status": obj({"runs": many(obj({"task": task, "run": s(RUN), **{column: text for column in (
         "outcome", "pr", "state", "head", "evidence", "approval", "rejection", "blocker", "verify-trusted", "approval-gate")}})),
         "total": number}),

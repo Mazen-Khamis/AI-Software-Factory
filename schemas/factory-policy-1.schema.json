@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-policy-1.schema.json",
+  "title": "factory/policy/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/policy/1"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "approves": {
+          "type": "array",
+          "items": {
+            "const": "change"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "tasks": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "max_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "max_approvals": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "approves",
+        "tasks",
+        "max_hours",
+        "max_approvals"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "session"
+  ],
+  "additionalProperties": false
+}

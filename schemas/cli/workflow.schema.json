@@ -505,7 +505,9 @@
                                     "evidence",
                                     "workorder",
                                     "run",
-                                    "blocker"
+                                    "blocker",
+                                    "grant",
+                                    "session-end"
                                   ]
                                 },
                                 "at": {

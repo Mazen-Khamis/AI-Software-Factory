@@ -6,7 +6,7 @@ record formats, section 6; ADR-0005.
 Three steps, each for the change of one completed agent run:
 
     approve_change    the owner approves exactly the head of the pull request (FR-022)
-    reject_change     the owner rejects it, with a reason (FR-034)
+    reject_change     the owner rejects it, with a reason (FR-034); in a session with the session key, like an approval
     merge             the core merges it, only if every condition holds (FR-032, FR-033)
 
 The first two write a record that only a human key can sign. This module has no
@@ -35,7 +35,7 @@ from typing import Any
 
 import yaml
 
-from factory import merge_rule, project_setup
+from factory import merge_rule, project_setup, session as session_module
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError
 from factory.records import new_record_id
@@ -43,6 +43,7 @@ from factory.records_branch import ROLE_HUMAN, SIGNERS_PATH, Record, RecordsBran
 from factory.verification import GitHub, PullRequest
 
 RECHECK_LABEL = "factory-recheck"
+REASON_LENGTH = 500                 # characters of the reason of a rejection: plain text the human types (RC-005, O-8)
 REQUIRED_CHECKS = project_setup.REQUIRED_CHECKS
 ACTIONS_APP = "github-actions"
 SHIPPED = project_setup.SHIPPED
@@ -109,6 +110,16 @@ class Merge:
             file.write_bytes(yaml.safe_dump(data, sort_keys=False, allow_unicode=True).encode("utf-8"))
             self.records.write_record(file, path, key)
 
+    def _session_problems(self, session: session_module.OpenSession, records: list[Record], task: str,
+                          default_head: str | None) -> list[str]:
+        """Why the session may not approve or reject the change of this task now; empty if it may (ADR-0013, point 6)."""
+        try:
+            policy = session_module.read_policy(self.repo, default_head) if default_head else None
+        except session_module.PolicyInvalid as exc:
+            return [str(exc)]
+        now = int(calendar.timegm(self.clock.now().timetuple()))
+        return session.problems(records, now, policy, task)
+
     def _human(self, key: Path | str) -> str:
         """The principal of a human key, for the field `by` of a record only a human signs.
 
@@ -127,7 +138,8 @@ class Merge:
 
     # --------------------------------------------------------------- approve
 
-    def approve_change(self, run_id: str, human_key: Path | str, note: str | None = None) -> MergeStep:
+    def approve_change(self, run_id: str, human_key: Path | str | None, note: str | None = None, *,
+                       session: session_module.OpenSession | None = None, default_head: str | None = None) -> MergeStep:
         """Write the approval of the change of a run, for the head of its pull request and its evidence (FR-022).
 
         Then push the records branch and start `approval-gate` again by adding
@@ -139,8 +151,17 @@ class Merge:
         exists for that head, or the commit was rejected. The approval itself
         decides nothing more: whether the change may be merged is the rule for
         a merge.
+
+        In a session (ADR-0013, proposed with RC-005) the session key signs
+        instead of the human key, only if the session is still valid, within
+        its count, and the policy at `default_head` is the one of its grant
+        and allows the task; the record names the session and the policy.
         """
         records, order, run, pull = self._change(run_id)
+        if session is not None:
+            problems = self._session_problems(session, records, order["task"], default_head)
+            if problems:
+                raise ChangeRefused("; ".join(problems))
         evidence = [r for r in records if r.kind == "evidence" and r.data["agent_run"] == run_id
                     and r.data["implementation_commit"] == pull.head and r.data["result"] == "passed"]
         if not evidence:
@@ -156,10 +177,13 @@ class Merge:
             now = self.clock.now()
             approval_id = new_record_id("APR", {r.id for r in records}, now)
             data = {"schema": "factory/approval/1", "id": approval_id, "created": _time(now),
-                    "by": self._human(human_key), "covers": [cover]}
+                    "by": self._human(human_key) if session is None else session.principal, "covers": [cover]}
+            if session is not None:
+                data.update(session=session.id, policy=session.policy_hash)
             if note:
                 data["note"] = note
-            self._write(data, f"approvals/changes/{pull.head}/{approval_id}.yaml", human_key)
+            self._write(data, f"approvals/changes/{pull.head}/{approval_id}.yaml",
+                        human_key if session is None else session.key)
             written = (approval_id,)
         self._push()
         self.github.remove_label(pull.number, RECHECK_LABEL)
@@ -169,23 +193,39 @@ class Merge:
 
     # ---------------------------------------------------------------- reject
 
-    def reject_change(self, run_id: str, human_key: Path | str, reason: str) -> MergeStep:
+    def reject_change(self, run_id: str, human_key: Path | str | None, reason: str, *,
+                      session: session_module.OpenSession | None = None, default_head: str | None = None) -> MergeStep:
         """Write the rejection of the change of a run with its reason, and close the pull request (FR-034).
 
         The comment on the pull request names the rejection. The task branch is
         not deleted, so that the commit the record names stays reachable.
-        Raises ChangeRefused, and writes nothing, without a reason or without
-        an open pull request of the commit the core wrote.
+        Raises ChangeRefused, and writes nothing, without a reason, with one of
+        more than REASON_LENGTH characters, or without an open pull request of
+        the commit the core wrote.
+
+        In a session (RC-005, O-8 as the human corrected it on 6 Dec 2026) the
+        session key signs instead of the human key, under the same checks as an
+        approval: the session is still valid, within its count, and the policy
+        at `default_head` is the one of its grant and allows the task. The
+        record names the session and the policy, and counts toward the count.
         """
         if not isinstance(reason, str) or not reason.strip():
             raise ChangeRefused("a rejection needs a reason")
+        if len(reason.strip()) > REASON_LENGTH:
+            raise ChangeRefused(f"the reason of a rejection has at most {REASON_LENGTH} characters; this one has {len(reason.strip())}")
         records, order, run, pull = self._change(run_id)
+        if session is not None:
+            problems = self._session_problems(session, records, order["task"], default_head)
+            if problems:
+                raise ChangeRefused("; ".join(problems))
         now = self.clock.now()
         rejection_id = new_record_id("REJ", {r.id for r in records}, now)
         data = {"schema": "factory/rejection/1", "id": rejection_id, "created": _time(now),
-                "by": self._human(human_key),
+                "by": self._human(human_key) if session is None else session.principal,
                 "covers": [{"kind": "change", "ref": order["task"], "commit": pull.head}], "reason": reason.strip()}
-        self._write(data, f"rejections/changes/{pull.head}/{rejection_id}.yaml", human_key)
+        if session is not None:
+            data.update(session=session.id, policy=session.policy_hash)
+        self._write(data, f"rejections/changes/{pull.head}/{rejection_id}.yaml", human_key if session is None else session.key)
         self._push()
         self.github.comment(pull.number, f"Rejected by the owner with the record `{rejection_id}` on the records branch. "
                                          "The reason is in that record. The task branch is kept.")

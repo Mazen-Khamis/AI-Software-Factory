@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
          "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph",
-         "workflow": "/v0/projects/trusscalc/workflow"}
+         "workflow": "/v0/projects/trusscalc/workflow", "session": "/v0/session"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
@@ -332,7 +332,8 @@ def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request
         text = path.read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")     # a name, never fetched
         assert "http://" not in text and "https://" not in text and "//cdn" not in text, path
         assert "<form" not in text, path
-        if path.name != "ask.js":                                      # the question of the tab Ask (IR-027, proposed)
+        if path.name not in ("ask.js", "approve.js"):      # the question of the tab Ask (IR-027), a confirmed click (FR-174); proposed
             assert "method:" not in text and "POST" not in text, path
     assert (STATIC / "ask.js").read_text(encoding="utf-8").count("fetch(") == 1
+    assert (STATIC / "approve.js").read_text(encoding="utf-8").count("fetch(") == 1
     assert 'new EventSource("/v0/events")' in (STATIC / "data.js").read_text(encoding="utf-8")      # reconnects by itself

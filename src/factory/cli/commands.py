@@ -14,6 +14,7 @@ the core would not write.
 
 from __future__ import annotations
 
+import calendar
 import os
 import re
 import shutil
@@ -30,12 +31,12 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import code_graph, local_cache, project_setup, status as status_module, use as use_module
+from factory import code_graph, local_cache, project_setup, session as session_module, status as status_module, use as use_module
 from factory.cli import activity, guard, key_agent, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
-from factory.merge import ChangeRefused, Merge
+from factory.merge import REASON_LENGTH, ChangeRefused, Merge
 from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController, StartedRun
@@ -100,6 +101,8 @@ def tool_version(executable: str, *arguments: str) -> str | None:
 # The key of the assistant of the command center (SR-046, proposed), and the variable with which the coding agent on
 # this machine bills the API when it is set (draft ADR-0012). `factory doctor` says whether each is set, nothing else.
 ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE = "FACTORY_ASSISTANT_API_KEY", "ANTHROPIC_API_KEY"
+# A check of `doctor` whose detail starts so is a warning: it does not fail the command (decided on 5 Dec 2026).
+WARNING = "warning: "
 
 
 def key_variable_checks() -> list[tuple[str, bool, str]]:
@@ -108,9 +111,9 @@ def key_variable_checks() -> list[tuple[str, bool, str]]:
     claude_code = bool(os.environ.get(API_BILLING_KEY_VARIABLE))
     return [(f"{ASSISTANT_KEY_VARIABLE} (value not read)", True,
              "set: the assistant of the command center is on" if assistant else "not set: the assistant is off"),
-            (f"{API_BILLING_KEY_VARIABLE} not set", not claude_code,
-             "set: the coding agent on this machine bills the API with it instead of the subscription; remove it, the factory never needs it"
-             if claude_code else "not set")]
+            (f"{API_BILLING_KEY_VARIABLE} not set", True,
+             f"{WARNING}set: the coding agent on this machine bills the API with it instead of the subscription; "
+             "remove it, the factory never needs it" if claude_code else "not set")]
 
 
 def _now() -> datetime:
@@ -273,14 +276,16 @@ def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
     return {**result, "record": record["id"], "written": True, "commit": commit, "pushed": True}
 
 
-def approve_change(repo_dir, github, key, run: str, note: str | None = None):
-    """Approve the change of a run with the human key (FR-033). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).approve_change(run, key, note=note)
+def approve_change(repo_dir, github, key, run: str, note: str | None = None, *, session=None, default_head=None, clock=None):
+    """Approve the change of a run with the human key, or with the session key of an open session (FR-033). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github, clock).approve_change(run, key, note=note, session=session,
+                                                                               default_head=default_head)
 
 
-def reject_change(repo_dir, github, key, run: str, reason: str):
-    """Reject the change of a run with the human key (FR-034). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).reject_change(run, key, reason)
+def reject_change(repo_dir, github, key, run: str, reason: str, *, session=None, default_head=None, clock=None):
+    """Reject the change of a run with the human key, or with the session key of an open session (FR-034). Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github, clock).reject_change(run, key, reason, session=session,
+                                                                              default_head=default_head)
 
 
 def merge_change(repo_dir, github, key, run: str):
@@ -495,7 +500,7 @@ class Session:
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
-READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export")
+READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status")
 
 
 def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
@@ -543,12 +548,71 @@ def _with_key(session: Session, role: str) -> str:
     Nothing is read before the guard has passed. A subcommand with the human
     key signs nothing without a person at standard input, also with --json.
     """
+    _person_present(role)
+    return session.config.key(role)
+
+
+def _person_present(role: str) -> None:
     guard.require()
-    if role == "human" and not stdin_is_terminal():
-        raise Environment("no_terminal", "a subcommand with the human key signs only with a terminal on standard input; "
+    if role != "recording" and not stdin_is_terminal():
+        raise Environment("no_terminal", f"a subcommand with the {role} key signs only with a terminal on standard input; "
                                          "nothing was signed",
                           action("run this command yourself, in a terminal"))
-    return session.config.key(role)
+
+
+def _approving_key(session: Session, session_only: bool = False) -> tuple[str | None, session_module.OpenSession | None]:
+    """The key an approval of a change is signed with: the session key while a session is open, else the human key.
+
+    The guard and the terminal come first in both cases (ADR-0013, point 6,
+    proposed with RC-005). The path of the human key is not asked for while
+    a session is open. With `session_only` the human key is never asked for.
+    """
+    if session_only:
+        return None, _session_only(session, command(session.command("session open")))
+    _person_present("human")
+    opened = _open_session(session)
+    if opened is None:
+        return session.config.key("human"), None
+    return None, opened
+
+
+def _rejecting_key(session: Session, args) -> tuple[str | None, session_module.OpenSession | None]:
+    """The key a rejection is signed with: the human key, or with --session the key of an open session (RC-005, O-8).
+
+    The reason is checked first, before any key is asked for: plain text the
+    human types, not empty and at most REASON_LENGTH characters.
+    """
+    if not isinstance(args.reason, str) or not args.reason.strip():
+        raise Usage("reason_missing", "a rejection needs its reason: --reason \"<why>\"")
+    if len(args.reason.strip()) > REASON_LENGTH:
+        raise Usage("reason_too_long", f"the reason of a rejection has at most {REASON_LENGTH} characters; "
+                                       f"this one has {len(args.reason.strip())}")
+    if args.session:
+        return None, _session_only(session, command(session.command(f'reject {args.run} --reason "<why>"')))
+    return _with_key(session, "human"), None
+
+
+def _session_only(session: Session, without_a_session: dict[str, str]) -> session_module.OpenSession:
+    """The open session that --session signs with, the way of the command center (FR-174, proposed).
+
+    The human key is never asked for: without an open session the command is
+    refused, and `without_a_session` is the next step. No terminal is needed:
+    the session key asks nobody for anything.
+    """
+    guard.require()
+    opened = _open_session(session)
+    if opened is None:
+        raise Refused("no_session", "no session is open; --session signs with the key of an open session only, never with "
+                                    "the human key, and nothing was signed", without_a_session)
+    return opened
+
+
+def _open_session(session: Session) -> session_module.OpenSession | None:
+    """The session whose key file lies in the state folder, or None. A key file without a grant is refused."""
+    try:
+        return session_module.find_open(session.project, session.read())
+    except session_module.SessionRefused as exc:
+        raise Refused("session_without_grant", str(exc), command(session.command("session close"))) from None
 
 
 def _blocker_text(session: Session, blocker_id: str) -> tuple[str, str]:
@@ -632,7 +696,8 @@ def doctor(session: Session, args) -> Result:
         check(f"{role} key present (not read)", present, path if present else f"{path or 'no path configured'}: no such file")
     for name, ok, detail in key_variable_checks():
         check(name, ok, detail)
-    check("no key in an ssh-agent", *key_agent.check(key_agent.ask()))
+    no_key_held, detail = key_agent.check(key_agent.ask())
+    check("no key in an ssh-agent", True, detail if no_key_held else WARNING + detail)
     try:
         head = session.head
         check("project", True, f"{session.project.resolve()} at {head[:7]}")
@@ -647,7 +712,10 @@ def doctor(session: Session, args) -> Result:
         except Environment as exc:
             problems = [exc.text]
         check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))
-    session.out.table(("check", "", "detail"), [(c["name"], "ok" if c["ok"] else "MISSING", c["detail"]) for c in checks])
+    def status(found: dict[str, Any]) -> str:
+        return "MISSING" if not found["ok"] else "warning" if found["detail"].startswith(WARNING) else "ok"
+
+    session.out.table(("check", "", "detail"), [(c["name"], status(c), c["detail"]) for c in checks])
     failed = [c for c in checks if not c["ok"]]
     data = {"checks": checks, "failed": len(failed)}
     if failed:
@@ -889,8 +957,8 @@ def _pushed_or_not(pushed: bool) -> str:
 
 
 def approve_change_command(session: Session, args) -> Result:
-    """Approves the change of a run with its evidence (FR-033)."""
-    key = _with_key(session, "human")
+    """Approves the change of a run with its evidence (FR-033); with --session only in a session, as the command center asks."""
+    key, in_session = _approving_key(session, args.session)
     run = _run_of(session, args.run)
     view = session.view(run)
     passed = view.passed
@@ -902,12 +970,14 @@ def approve_change_command(session: Session, args) -> Result:
                          + _pushed_or_not(False))
         return Result("nothing_to_do", _change_data(view, existing[-1].id, False, None), _next_of_phase(session, view, session.phase(view)))
     if view.head and passed and not existing and not view.rejections:
-        principal = _human(session.records, key)
-        session.out.note(f"signs: approval of the change of {run} ({view.task}), as {principal}")
+        principal = _human(session.records, key) if in_session is None else in_session.principal
+        session.out.note(f"signs: approval of the change of {run} ({view.task}), as {principal}"
+                         + (f" (session {in_session.id}, without the passphrase)" if in_session else ""))
         session.out.note(f"approves: change {view.task} commit {view.head} evidence {passed[-1].id}")
         session.out.note(f"read the change first: gh pr diff --repo {session.name} <number of its pull request>")
     try:
-        step = approve_change(session.project, session.github, key, run, args.note)
+        step = approve_change(session.project, session.github, key, run, args.note, session=in_session,
+                              default_head=session.head if in_session else None, clock=session.clock)
     except ChangeRefused as exc:
         if existing:                                       # approved before, and its pull request is no longer open
             session.out.show(f"approval {existing[-1].id} exists already; {exc}")
@@ -928,8 +998,8 @@ def _change_data(view: views.RunView, record: str | None, written: bool, pull_re
 
 
 def reject(session: Session, args) -> Result:
-    """Rejects the change of a run (FR-034)."""
-    key = _with_key(session, "human")
+    """Rejects the change of a run (FR-034); with --session with the session key, as the command center asks (RC-005, O-8)."""
+    key, in_session = _rejecting_key(session, args)
     run = _run_of(session, args.run)
     view = session.view(run)
     if view.rejections:
@@ -942,13 +1012,15 @@ def reject(session: Session, args) -> Result:
             go_on = command(session.command("status"))
         return Result("nothing_to_do", _change_data(view, view.rejections[-1].id, False, None), go_on)
     if view.head:
-        principal = _human(session.records, key)
-        session.out.note(f"signs: rejection of the change of {run} ({view.task}), as {principal}")
+        principal = _human(session.records, key) if in_session is None else in_session.principal
+        session.out.note(f"signs: rejection of the change of {run} ({view.task}), as {principal}"
+                         + (f" (session {in_session.id}, without the passphrase)" if in_session else ""))
         session.out.note(f"rejects: change {view.task} commit {view.head}"
                          + (f" evidence {view.passed[-1].id}" if view.passed else ""))
         session.out.note(f"reason: {args.reason.strip()}")
     try:
-        step = reject_change(session.project, session.github, key, run, args.reason)
+        step = reject_change(session.project, session.github, key, run, args.reason, session=in_session,
+                             default_head=session.head if in_session else None, clock=session.clock)
     except ChangeRefused as exc:
         raise Refused("change_refused", str(exc), _after_a_refused_change(session, view, str(exc))) from None
     session.out.show(step.action, "green")
@@ -1191,6 +1263,114 @@ def _after_refused_merge(session: Session, step, again: str) -> dict[str, str] |
     if blocker:
         return _decide_command(session, blocker.group(1))
     return command(session.command("status"))
+
+
+# ------------------------------------------------------- session (ADR-0013, proposed with RC-005)
+
+def session_open(session: Session, args) -> Result:
+    """Opens a session: a key of its own signs the approvals of changes until its time or its end (FR-172)."""
+    key = _with_key(session, "human")
+    records = session.read()
+    now = _epoch(session)
+    opened = _open_session(session)
+    if opened is not None and not opened.problems(records, now):
+        session.out.show(f"session {opened.id} is open until {opened.grant.data['valid_until']}; nothing was written")
+        return Result("nothing_to_do", _session_data(session, opened, records, now), session.next_from_inbox())
+    if opened is not None:                                 # ended by its time, its count or its end record
+        session_module.delete_key(session.project)
+        session.out.show(f"the session {opened.id} had ended: {'; '.join(opened.problems(records, now))}; its key is deleted")
+    head = session.head
+    if not session_module.gate_knows_sessions(session.project, head):
+        raise Refused("gate_without_sessions", "the gate of the project does not know sessions: an approval of a session "
+                      "would make it refuse every merge",
+                      action("replace the shipped gate of the project first (ADR-0008, point 5; ADR-0013)"))
+    try:
+        policy = session_module.read_policy(session.project, head)
+    except session_module.PolicyInvalid as exc:
+        raise Refused("policy_invalid", str(exc), action(f"add a signed {session_module.POLICY_PATH} to the default "
+                                                         "branch through an owner change (ADR-0013, point 1)")) from None
+    principal = _human(session.records, key)
+    grant_id = new_record_id("SES", [r.id for r in records], session.clock.now())
+    key_file = session_module.make_key(session.project)
+    data = session_module.grant_record(grant_id, principal, key_file, policy, now)
+    session.out.note(f"signs: grant of the session {grant_id}, as {principal}")
+    session.out.note(f"grants: approvals of changes until {data['valid_until']}, at most {data['max_approvals']}, "
+                     f"under the policy {policy.hash} signed by {policy.signer}")
+    try:
+        _write(session.records, data, f"sessions/{grant_id}.yaml", key)
+    except BaseException:
+        session_module.delete_key(session.project)         # no key without its grant
+        raise
+    pushed = push_if_ahead(session.records, session.project)
+    session.out.show(f"session {grant_id} open until {data['valid_until']}, {data['max_approvals']} approvals"
+                     + _pushed_or_not(pushed), "green")
+    records = session.read()
+    opened = session_module.OpenSession(next(r for r in records if r.id == grant_id), key_file)
+    return Result("done", _session_data(session, opened, records, now), session.next_from_inbox())
+
+
+def session_status(session: Session, args) -> Result:
+    """Says whether a session is open, until when and how many approvals are left; nothing of the key (FR-172)."""
+    records = session.read()
+    opened = _open_session(session)
+    now = _epoch(session)
+    if opened is None:
+        session.out.show("no session is open")
+        return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "policy": None})
+    data = _session_data(session, opened, records, now)
+    if data["open"]:
+        session.out.show(f"session {opened.id} open until {data['valid_until']}, {data['approvals_left']} decisions left "
+                         "(approvals and rejections)", "green")
+    else:
+        session.out.show(f"session {opened.id} has ended: {'; '.join(data['ended'])}", "yellow")
+    return Result("done", data, None if data["open"] else command(session.command("session close")))
+
+
+def session_close(session: Session, args) -> Result:
+    """Closes the session: writes its end record with the session key and deletes the key (FR-172)."""
+    _person_present("session")
+    records = session.read()
+    try:
+        opened = session_module.find_open(session.project, records)
+    except session_module.SessionRefused as exc:
+        session_module.delete_key(session.project)
+        session.out.show(f"{exc}: it is deleted")
+        return Result("done", {"open": False, "session": None, "record": None, "approvals": 0})
+    if opened is None:
+        session.out.show("no session is open; nothing was written")
+        return Result("nothing_to_do", {"open": False, "session": None, "record": None, "approvals": 0})
+    now = _epoch(session)
+    ended = opened.problems(records, now)
+    written = None
+    try:
+        if not ended:
+            end_id = new_record_id("END", [r.id for r in records], session.clock.now())
+            data = session_module.end_record(end_id, opened, records, now)
+            session.out.note(f"signs: end of the session {opened.id}, as {opened.principal} (session key, without the passphrase)")
+            _write(session.records, data, f"sessions/ends/{end_id}.yaml", opened.key)
+            written = end_id
+    finally:
+        session_module.delete_key(session.project)         # the key goes in every case: a session ends on this machine
+    pushed = push_if_ahead(session.records, session.project) if written else False
+    approvals = len(opened.decisions(records))
+    if written:
+        session.out.show(f"session {opened.id} closed with {written} after {approvals} decisions; its key is deleted"
+                         + _pushed_or_not(pushed), "green")
+    else:
+        session.out.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
+    return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals})
+
+
+def _epoch(session: Session) -> int:
+    return calendar.timegm(session.clock.now().timetuple())
+
+
+def _session_data(session: Session, opened: session_module.OpenSession, records: list, now: int) -> dict[str, Any]:
+    """What is left of a session, and the clause of its policy as the default branch holds it; nothing of the key."""
+    ended = opened.problems(records, now)
+    return {"open": not ended, "session": opened.id, "valid_until": opened.grant.data["valid_until"],
+            "approvals_left": max(0, opened.max_approvals - len(opened.decisions(records))), "ended": ended,
+            "policy": session_module.policy_clause(session.project, session.head, opened.policy_hash)}
 
 
 def _merge_owner(session: Session, branch: str) -> Result:

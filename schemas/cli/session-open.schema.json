@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/session-open.schema.json",
+  "title": "data of `factory session open --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "session": {
+          "type": "string",
+          "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "valid_until": {
+          "type": "string"
+        },
+        "approvals_left": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ended": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "hash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "tasks": {
+                  "anyOf": [
+                    {
+                      "const": "all"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^TASK-\\d{4}$"
+                      }
+                    }
+                  ]
+                },
+                "max_hours": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max_approvals": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "hash",
+                "tasks",
+                "max_hours",
+                "max_approvals"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "open",
+        "session",
+        "valid_until",
+        "approvals_left",
+        "ended",
+        "policy"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

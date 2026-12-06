@@ -16,6 +16,8 @@ A report says what was done, decided and checked at its date. It is not updated 
 | [2026-12-05-isolation-and-session-key/](2026-12-05-isolation-and-session-key/report.md) | Three documents: a Windows user for the coding agent, the draft of RC-005, keys and an installed package |
 | [2026-12-05-assistant/](2026-12-05-assistant/report.md) | The assistant of the command center (RC-009, proposed): the tab `Ask`, its one route, its key, with a checklist for the first live test |
 | [2026-12-05-doctor/](2026-12-05-doctor/report.md) | Three lines of `factory doctor`: the two API key variables and the ssh-agent; the first session under a Windows user of the agent's own |
+| [2026-12-05-rc005/](2026-12-05-rc005/report.md) | A session key of its own (RC-005, ADR-0013, proposed): `factory doctor` warns; RC-005 draft 2; `factory session open|status|close`; the patch of the gate, prepared and not applied, with its tests |
+| [2026-12-06-rc005-click/](2026-12-06-rc005-click/report.md) | The click in the command center (RC-005, second step, proposed): `Approve` and `Reject` while a session is open, the route, the dialog, the core in a process of its own; Reject refused by O-8 |
 
 What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
 

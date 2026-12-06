@@ -28,6 +28,8 @@ Rows of RC-007 (4 Dec 2026, stage A.1, approved; they take effect only with the 
 
 Rows of RC-009 (5 Dec 2026, stage A.1, proposed and not approved; they take effect only with the approval of the RC-009 row in [changes.md](changes.md)): FR-170, IR-027, SR-046.
 
+Rows of RC-005 (5 Dec 2026, stage A.1, proposed and not approved; they take effect only with the approval of the RC-005 row in [changes.md](changes.md)): FR-171, FR-172, FR-173, SR-047; of its second step (6 Dec 2026): FR-174, IR-028. The rewording of SR-006, FR-162, FR-164 and IR-021 that RC-005 proposes is not in the files until that approval.
+
 ## 2. Findings
 
 **From the requirements to the vision**
@@ -63,11 +65,11 @@ Rows of RC-009 (5 Dec 2026, stage A.1, proposed and not approved; they take effe
 | G1 | Traceability | FR-007, FR-061, FR-067, FR-120, DR-006, DR-024 | FR-005, FR-041, FR-100, FR-121 | QR-020 | – | – |
 | G2 | Reproducibility | IR-005, IR-040, IR-043, DR-005, DR-021, DR-022, DR-024, DR-026, QR-001, QR-003 | – | – | – | – |
 | G3 | Verified instead of claimed | FR-030, FR-032, FR-033, FR-062, FR-066, FR-080, FR-081, FR-082, FR-084, IR-042, DR-020, DR-022, SR-007, SR-020, SR-021, SR-024, FR-148, FR-150 | FR-005, FR-042, FR-063 | – | QR-061 | – |
-| G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-034, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024, FR-147 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
+| G4 | Human control | FR-020, FR-022, FR-023, FR-028, FR-030, FR-031, FR-032, FR-034, FR-061, FR-066, FR-083, FR-146, IR-006, IR-007, IR-008, DR-027, SR-005, SR-006, SR-007, SR-008, SR-023, SR-024, FR-147, FR-171, FR-172, FR-173, SR-047 | FR-003, FR-004, FR-006, FR-021, FR-024, FR-025, FR-026, FR-027, FR-029, FR-040, FR-063, FR-064, FR-065, FR-100, FR-140, DR-023 | FR-142, FR-162, SR-004 | – | – |
 | G5 | Change safety | – | FR-122, FR-123 | – | QR-060 | – |
 | G6 | Independence | FR-060, IR-001, IR-002, IR-003, IR-004, IR-005, DR-001, DR-004, DR-025, DR-026 | – | – | – | IR-010, IR-023 |
 | G7 | Transparency of cost and effort | SR-008 | FR-143, FR-144 | – | FR-145, QR-040, QR-041 | – |
-| G8 | One command center | IR-020, FR-147, FR-164, IR-025, QR-025, IR-026, FR-165, FR-166, FR-149, FR-167, FR-150, FR-168, FR-169, FR-170, IR-027 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
+| G8 | One command center | IR-020, FR-147, FR-164, IR-025, QR-025, IR-026, FR-165, FR-166, FR-149, FR-167, FR-150, FR-168, FR-169, FR-170, IR-027, FR-174, IR-028 | FR-001, FR-140 | FR-141, FR-160, FR-162, FR-163, IR-021, IR-022, IR-024, QR-021, QR-022, QR-024 | – | – |
 
 ## 4. Principles
 
@@ -75,13 +77,13 @@ Rows of RC-009 (5 Dec 2026, stage A.1, proposed and not approved; they take effe
 | --- | --- | --- | --- | --- | --- | --- |
 | P1 | Engineering artifacts live in the project repository; operational state is separate | FR-007, DR-001, DR-002, DR-003, DR-025, DR-027, DR-042, FR-148 | FR-044 | FR-161, DR-040 | – | – |
 | P2 | Status is derived, never set by hand | FR-031, FR-082, DR-002, DR-005, DR-020, DR-043 | FR-025 | – | – | – |
-| P3 | Agents propose, humans decide | FR-023, SR-006 | FR-003, FR-027 | – | – | – |
+| P3 | Agents propose, humans decide | FR-023, SR-006, FR-171, FR-172, FR-173, SR-047 | FR-003, FR-027 | – | – | – |
 | P4 | Effort follows the project (three process levels) | None. Not planned for the MVP; no requirement before the stage "later". | | | | |
 | P5 | Existing agents, sandboxes and tools are reused | IR-041, IR-042, CR-023 | – | – | – | – |
 | P6 | Confidential work stays where its owner allows | SR-040 | – | QR-081, SR-041 | – | SR-042, SR-043, SR-044, SR-045 |
 | P7 | Every project type defines what "verified" means | CR-020 | FR-002, FR-085 | – | – | – |
 | P8 | Simple before sophisticated | CR-020, CR-024 | – | – | – | – |
-| P9 | Every visualisation shows real state | FR-147, FR-164, IR-025, IR-026, FR-165, FR-166, FR-149, FR-167, FR-150, FR-168, FR-169, FR-170 | – | FR-161, IR-024 | – | – |
+| P9 | Every visualisation shows real state | FR-147, FR-164, IR-025, IR-026, FR-165, FR-166, FR-149, FR-167, FR-150, FR-168, FR-169, FR-170, FR-174, IR-028 | – | FR-161, IR-024 | – | – |
 | P10 | Whoever implements does not set the measure | FR-030, FR-062, FR-080, FR-081, SR-020 | FR-042 | – | – | – |
 
 ## 5. External Constraints
@@ -210,6 +212,12 @@ Requirements whose source names what they are derived from (overview, rule 2).
 | FR-170 | G8, P9 via FR-164, FR-168 and RC-009 |
 | IR-027 | G8 via IR-025 and RC-009 |
 | SR-046 | C3 via SR-001, SR-008 and RC-009 |
+| FR-171 | G4, P3 via FR-023, SR-006 and RC-005 |
+| FR-172 | G4, P3 via FR-023, SR-006 and RC-005 |
+| FR-173 | G4, P3 via FR-022, FR-033, FR-034 and RC-005 |
+| SR-047 | G4, P3 via FR-023, FR-034, SR-006, SR-024 and RC-005 |
+| FR-174 | G4, G8, P3, P9 via FR-162, FR-164, FR-173 and RC-005 |
+| IR-028 | G8, R7, P9 via IR-025, IR-027 and RC-005 |
 
 ## 13. Removed Requirements
 

@@ -19,7 +19,7 @@ Everything any AI writes reaches the default branch through a pull request that 
 
 | | Human's clone | Agent's clone |
 | --- | --- | --- |
-| Folder | `AI-Software-Factory` | `AI-Software-Factory-agent`, next to it |
+| Folder | `AI-Software-Factory` in the home folder of the human | `AI-Software-Factory` in the home folder of the Windows user `factory-agent` (since 5 Dec 2026, D-5 of RC-003; before that `AI-Software-Factory-agent` next to the human's clone) |
 | Branch | always `main`; only `git pull` and the human's own commits | the branches of the work packages |
 | Python environment | `venvs\factory`, installed from the human's clone | `venvs\factory-agent`, installed from the agent's clone |
 | Scripts of `tools\owner`, recording key, human key | here only | never |

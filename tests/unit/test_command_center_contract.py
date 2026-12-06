@@ -99,8 +99,16 @@ def test_every_field_event_and_operation_is_classified_as_exactly_one_status():
 
 
 def test_no_operation_creates_a_record_and_no_proposal_or_utterance_is_approval_evidence():
+    # One operation is the deliberate exception (RC-005, second step, proposed; contract.md, hard limit 2, amendment): a
+    # confirmed click of the human while a session is open. The core writes the approval in a process of its own; the server
+    # holds no key. tests/unit/test_decision_route.py checks it; here it is the only one allowed.
+    writing = [entry["operationId"] for methods in OPENAPI["paths"].values() for entry in methods.values() if entry["x-writes-records"]]
+    assert writing == ["decideChange"]
     for path, methods in OPENAPI["paths"].items():
         for method, entry in methods.items():
+            if entry["operationId"] == "decideChange":
+                assert method == "post" and path == "/v0/changes/{run}/{decision}"
+                continue
             assert entry["x-writes-records"] is False, path
             assert method == "get" or entry["operationId"] in ("dismissProposal", "postUtterance", "askAssistant"), path
             assert method == "get" or not any(f"/{folder}" in path for folder in RECORD_FOLDERS), path

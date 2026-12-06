@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-session-end-1.schema.json",
+  "title": "factory/session-end/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/session-end/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^END-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "type": "string",
+      "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}@role-session$"
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "approvals": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "session",
+    "approvals"
+  ],
+  "additionalProperties": false
+}

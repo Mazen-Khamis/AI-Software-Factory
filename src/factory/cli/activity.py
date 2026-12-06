@@ -18,7 +18,7 @@ from factory.verification import VERIFICATION_BLOCKERS
 STAGES = ("requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge")
 EVENTS_AT_MOST = 300                           # what one answer carries; `total` says how many there are
 RESULTS = ("passed", "failed", "not executable")
-RECORD_KINDS = ("approval", "rejection", "decision", "evidence", "workorder", "run", "blocker")
+RECORD_KINDS = ("approval", "rejection", "decision", "evidence", "workorder", "run", "blocker")   # the sums of `summary`
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -63,6 +63,10 @@ def _places(records, run_views) -> dict[str, tuple]:
                                  "approval of the change" if of_change else "approval of the states")
         elif record.kind == "rejection" and record.id not in places:
             places[record.id] = (None, None, "change_approval", "rejection of the change")
+        elif record.kind == "grant":                       # a session serves the approval of changes (RC-005, proposed)
+            places[record.id] = (None, None, "change_approval", "session opened")
+        elif record.kind == "session-end":
+            places[record.id] = (None, None, "change_approval", "session ended")
     for record in records:
         if record.kind == "decision":
             task, run, stage, _ = places.get(record.data["blocker"], (None, None, None, None))

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Factory command center</title>
+  <meta name="factory-token" content="">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/app.css">
 </head>
@@ -15,7 +16,7 @@
     <select id="project"></select>
     <span id="lights" aria-label="Status of the projects"></span>
     <button id="palette-open" type="button">Jump to… <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
-    <span class="dim">read-only</span>
+    <span class="dim" id="mode">read-only</span>
     <span id="derived" role="status"></span>
   </header>
   <nav id="nav" aria-label="Screens"></nav>
@@ -38,6 +39,7 @@
     </dl>
   </dialog>
   <script type="module" src="/ask.js"></script>
+  <script type="module" src="/approve.js"></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

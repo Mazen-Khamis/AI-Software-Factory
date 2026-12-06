@@ -19,6 +19,8 @@ The standing rules for any task in this repository. A task prompt only has to sa
 - Follow the readable-code skill. Small steps, each one green.
 - Every behaviour change gets a test under `tests/unit/` that names its requirement or change request.
 - Never sign with the human key, never create approval or verification evidence, never edit `approvals.md` or `verification.md`, never accept a decision record.
+- Never edit an accepted ADR. Where one would have to change, propose the change: a new ADR with status "proposed", or the needed wording in the report.
+- Code that writes or replaces files is tested for Windows behaviour: a test simulates the `PermissionError` Windows raises for a file another program holds.
 - No secrets in files, commits, prompts or logs. No personal names in repository content.
 - Nothing new is installed on the owner's machine. Run things only in your own container.
 
