@@ -1,6 +1,6 @@
 # Commands with a Key from an Installed Package
 
-Status: **proposal, not normative, not reviewed.** Draft 1, 5 Dec 2026, written by a coding agent from a task of the human. No code exists for it. It does not change [command-line.md](command-line.md), principle 5, which holds until the human decides. It is needed before [`factory init`](factory-init.md) is built: step 1 of `init` asks for a factory checkout that is clean on `main`, and step 6 uses the human key.
+Status: **proposal, not normative, not reviewed.** Its decision record is [ADR-0014](../adr/ADR-0014-installed-package-trust.md), proposed on 6 Dec 2026. Draft 1, 5 Dec 2026, written by a coding agent from a task of the human. No code exists for it. It does not change [command-line.md](command-line.md), principle 5, which holds until the human decides. It is needed before [`factory init`](factory-init.md) is built: step 1 of `init` asks for a factory checkout that is clean on `main`, and step 6 uses the human key.
 
 ## 1. Today
 
