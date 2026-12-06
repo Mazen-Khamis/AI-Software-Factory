@@ -94,7 +94,7 @@ What belongs to whom:
 3. **"Not available" stays visible.** A field the answer lacks is shown as "not available" (`shown(undefined)`), a field that says "none" as a dash (`shown(null)`). Never show a missing value as zero, as empty, or as success.
 4. **Every screen has every state.** Normal, empty, loading and error. An empty state says what would appear; an error says what failed. Check them with `?case=empty` and `?case=error`.
 5. **Colour never alone.** A status is a colour and a word; use `status(word)` and `light(value)`.
-6. **Only the tokens.** Colours and fonts come from `tokens.css` (`var(--ink)`, `var(--warn)`, …). No other colour, no web font, nothing loaded from another site: the page works offline, and the server sends `Content-Security-Policy: default-src 'self'`.
+6. **Only the tokens.** Colours and fonts come from `tokens.css` (`var(--ink)`, `var(--warn)`, …). No other colour, no web font, nothing loaded from another site: the page works offline, and the server sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`, so that no other page loads anything of it or frames it.
 7. **No new dependency** without an accepted decision record: no library, no framework, no build tool.
 8. **Keyboard and names.** Every control is reachable by keyboard and has a text or an `aria-label`.
 

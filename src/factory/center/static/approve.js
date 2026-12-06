@@ -58,8 +58,9 @@ function result(envelope, decision) {
   }
   const error = envelope.error ?? { code: "no_error_given", text: "the server gave no reason" };
   const note = decision === "reject" && error.code === "rejection_needs_the_human_key" ? " Run it in a terminal, with the passphrase." : "";
+  const word = PLAIN[error.code] ?? (envelope.outcome === "refused" ? "Refused by the core." : "The core could not run.");
   return el("div", { class: "result refused", role: "alert" },
-    el("p", {}, el("strong", {}, `${PLAIN[error.code] ?? "No answer."} `), `${error.text}.${note}`),
+    el("p", {}, el("strong", {}, `${word} `), `${error.text.replace(/\.$/, "")}.${note}`),
     envelope.next?.command ? el("p", {}, "Command to run: ", command(envelope.next.command)) : "",
     envelope.next?.action ? el("p", {}, `What you can do: ${envelope.next.action}.`) : "");
 }
@@ -97,6 +98,7 @@ function control(item, picture) {
   const query = parse(location.hash).query;
   get(`/v0/session${query ? `?${query}` : ""}`).then((envelope) => {
     if (!answered(envelope) || !envelope.data.open) return;
+    document.getElementById("mode").textContent = "session open";
     place.prepend(...["approve", "reject"].map((decision) => {
       const button = el("button", { type: "button", class: `decide-${decision}`, "aria-label": `${LABEL[decision]} the change of ${item.task}` }, LABEL[decision]);
       button.addEventListener("click", () => open(item, picture, envelope.data, decision));

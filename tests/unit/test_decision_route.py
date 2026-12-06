@@ -63,6 +63,9 @@ class Page:
         response = connection.getresponse()
         text = response.read().decode("utf-8")
         connection.close()
+        if response.status != 501:                         # 501 is the standard library's answer, with no header of the server
+            # no page of another site may frame the page that carries the token and the buttons
+            assert response.getheader("X-Frame-Options") == "DENY" and "frame-ancestors 'none'" in response.getheader("Content-Security-Policy", "")
         return response.status, text
 
     def decide(self, run, decision, **headers):
