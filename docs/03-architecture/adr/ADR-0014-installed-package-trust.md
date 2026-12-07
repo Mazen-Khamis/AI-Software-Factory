@@ -1,6 +1,6 @@
 # ADR-0014: Which Factory May Sign: the Trust Check of the Checkout and the Installed Package
 
-Status: accepted, 6 Dec 2026. Draft of a coding agent for the human's decision; not accepted and not in force. It decides nothing yet: it describes the check of today, why it fails for a package that is installed without `-e`, and three options with their trade-offs, so that the human can choose before [`factory init`](../spec/factory-init.md) is built. It rests on the proposal [installed-package-trust.md](../spec/installed-package-trust.md) of 5 Dec 2026 and adds to [ADR-0005](ADR-0005-approvals-and-merge.md) (the human key signs approvals) and [ADR-0009](ADR-0009-owner-changes.md) (the core merges an owner change); it changes the wording of neither. Follows the [architecture principles](../principles.md).
+Status: accepted, 7 Dec 2026, Mazen Khamis. Decides variant C for v0.2; variant A is deferred (see Decision, point 4). Belongs to the change record RC-010.
 
 ## Requirements served
 
@@ -66,4 +66,4 @@ It does not protect against a compromised owner account.
 
 ## Accepted by
 
-Open
+Mazen Khamis, 7 Dec 2026
