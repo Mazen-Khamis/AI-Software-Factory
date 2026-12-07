@@ -1,10 +1,10 @@
 # ADR-0013: A Session Key of Its Own Signs the Approvals of a Session, under a Signed Policy and a Signed Grant
 
-Status: accepted, 6 Dec 2026, Mazen Khamis; amended on 6 Dec 2026 for the second step of O-6 and for the correction of O-8 (a rejection within a session is signed with the session key). Draft of a coding agent from the decisions of the human on [RC-005](../../02-requirements/change-requests/RC-005-session-key-draft.md), Draft 2, section 7; not accepted and not in force. Adds to [ADR-0005](ADR-0005-approvals-and-merge.md), decision points 1, 2 and 4, and to [ADR-0006](ADR-0006-records-branch.md), decision point 6, and changes the wording of neither. Belongs to the change record RC-005, which is not approved. Follows the [architecture principles](../principles.md). To be specified in [record-formats.md](../spec/record-formats.md), [github-and-ci.md](../spec/github-and-ci.md), section 6.2, and [command-line.md](../spec/command-line.md).
+Status: accepted, 6 Dec 2026, Mazen Khamis; amended on 6 Dec 2026 for the second step of O-6 and for the correction of O-8 (a rejection within a session is signed with the session key). Written by a coding agent from the decisions of the human on [RC-005](../../02-requirements/change-requests/RC-005-session-key-draft.md), Draft 2, section 7; in force with RC-005, approved 6 Dec 2026. Adds to [ADR-0005](ADR-0005-approvals-and-merge.md), decision points 1, 2 and 4, and to [ADR-0006](ADR-0006-records-branch.md), decision point 6, and changes the wording of neither. Belongs to the change record RC-005. Follows the [architecture principles](../principles.md). To be specified in [record-formats.md](../spec/record-formats.md), [github-and-ci.md](../spec/github-and-ci.md), section 6.2, and [command-line.md](../spec/command-line.md).
 
 ## Requirements served
 
-FR-022, FR-023 and FR-033 (no merge without the approval of an authorised human and passed evidence), FR-031 (an approval holds for exactly one state), SR-005 (approvers per project), SR-006 (the means of approval is out of reach of every automatic step), SR-024 (origin and integrity of a record can be verified); and the rows proposed with RC-005: FR-171 (the policy), FR-172 (the session), FR-173 (an approval in a session), SR-047 (what the gate requires of such an approval).
+FR-022, FR-023 and FR-033 (no merge without the approval of an authorised human and passed evidence), FR-031 (an approval holds for exactly one state), SR-005 (approvers per project), SR-006 (the means of approval is out of reach of every automatic step), SR-024 (origin and integrity of a record can be verified); and the rows added with RC-005: FR-171 (the policy), FR-172 (the session), FR-173 (an approval in a session), SR-047 (what the gate requires of such an approval).
 
 ## Context
 
@@ -23,7 +23,7 @@ FR-022, FR-023 and FR-033 (no merge without the approval of an authorised human 
 | The end of a session only by its time | a session that is no longer needed would stay usable for hours; a signed end record lets the human end it at once |
 | The policy in the records branch | the records branch is written by the factory without a human; the policy is protected content like the frame and changes only through an owner change (ADR-0009) |
 
-## Decision (proposed)
+## Decision 
 
 1. **The policy.** A file `.factory/policy.yaml` on the default branch of the project, schema `factory/policy/1`, next to a detached signature `.factory/policy.yaml.sig` made by the human with the human key in the signature namespace `factory-policy`: `ssh-keygen -Y sign -f <human key> -n factory-policy .factory/policy.yaml`. Both reach the default branch only through an owner change (ADR-0009). The policy says what a session may approve: `session.approves`, in stage A.1 only `[change]`; `session.tasks`, `all` or a list of task identifiers; `session.max_hours`, at most 4; `session.max_approvals`, at most 10. The hash of the policy is `sha256:` and the SHA-256 of the bytes of `.factory/policy.yaml` at the head of the default branch. A policy whose signature does not verify, in that namespace, against a key of a human approver on `.factory/allowed_signers` of the same commit, is no policy: a session cannot be opened under it, and no approval given under it counts. The line of the human key on that list must allow the namespace: no `namespaces` option, or one that names `factory-policy`.
 2. **The session key and the grant.** `factory session open` asks the passphrase once, makes a new ed25519 key pair without passphrase in the state folder of the factory in the home folder of the human (`<state folder>/session/key` and `key.pub`), and writes a grant record on the records branch, signed with the human key: `sessions/SES-<time>-<6 hex>.yaml`, schema `factory/grant/1`, with the public session key, the hash of the policy, `valid_until` (at most four hours after `created`, and not more than the policy allows) and `max_approvals` (at most 10, and not more than the policy allows). The principal of the session key is `<grant id>@role-session`. The key is never in a repository, a record, a log or an output; the records hold its public half only.
@@ -56,4 +56,4 @@ FR-022, FR-023 and FR-033 (no merge without the approval of an authorised human 
 
 ## Accepted by
 
-Open
+Mazen Khamis, 6 Dec 2026

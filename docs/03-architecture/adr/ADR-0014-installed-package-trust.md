@@ -1,6 +1,6 @@
 # ADR-0014: Which Factory May Sign: the Trust Check of the Checkout and the Installed Package
 
-Status: proposed, 6 Dec 2026. Draft of a coding agent for the human's decision; not accepted and not in force. It decides nothing yet: it describes the check of today, why it fails for a package that is installed without `-e`, and three options with their trade-offs, so that the human can choose before [`factory init`](../spec/factory-init.md) is built. It rests on the proposal [installed-package-trust.md](../spec/installed-package-trust.md) of 5 Dec 2026 and adds to [ADR-0005](ADR-0005-approvals-and-merge.md) (the human key signs approvals) and [ADR-0009](ADR-0009-owner-changes.md) (the core merges an owner change); it changes the wording of neither. Follows the [architecture principles](../principles.md).
+Status: accepted, 7 Dec 2026, Mazen Khamis. Decides variant C for v0.2; variant A is deferred (see Decision, point 4). Belongs to the change record RC-010.
 
 ## Requirements served
 
@@ -23,13 +23,26 @@ SR-006 (the means of approval is out of reach of every automatic step: the code 
 | **C. Keys stay with the checkout** | Nothing changes. An installed package reads, shows and exports; every command with a key needs a clone of the factory on a clean `main`. `factory init` from an installed package does its steps without a key and stops before step 6 with the commands to run from a checkout | no cost in security; the cost is in use: the one command for a new project is not one command for a person who installed the factory, and the human of a project needs the Git knowledge the factory was meant to spare them | the check stays as weak as point 4 says |
 | D. Accept any installed package whose version is that of a release | The guard reads the version from the package metadata and compares it with the releases | nothing | it undoes what the guard was built for: a wheel built from a work branch carries the version of the last release. Not recommended |
 
-## Decision (proposed)
+## Decision
 
-1. **Option A in two steps, with C as the state until the first step is built.** Until then an installed package signs nothing, and `factory init` from one stops before the signed commit with the commands to run from a checkout; the message of the guard says so instead of "install the factory with `-e`".
-2. **First step, with `factory init`:** a release with hashes, the documented install command that names one version and hash, the digest of the installed code, and the guard for an installed package as option A describes. Checkouts and editable installs keep the guard of today. `init` then runs from a released package and from a clean checkout of `main`, and from nothing else.
-3. **Second step, after it:** the version and the digest of the factory in every signed record, and the check against the list of the default branch in `approval-gate`. This is the part that moves the check away from the code it checks. It changes the record formats and the shipped gate and needs its own change request.
-4. **One rule for both keys.** The recording key and the human key are treated alike: a milder rule for the recording key (a record signed with it gives no approval) is possible, but two rules are harder to explain than one.
-5. **Principle 5 of `command-line.md` is reworded** when this record is accepted: "none of them runs unless the package `factory` is a release of the factory with a known digest, or is loaded from a checkout that is a clean `main`". Test CL-06 gains an installed package that is not a release.
+1. **For v0.2 we keep variant C.** Every factory command that uses the owner's
+   human key or the recording key, or makes an administrative change on GitHub
+   (including all GitHub steps of `factory init`), runs only from code the
+   existing guard accepts: a clean checkout of the factory's `main`, or an
+   editable install loaded from such a checkout. There is no bypass flag.
+2. **An installed package that is not such a checkout signs nothing and
+   changes nothing on GitHub.** Such commands stop with a message that names
+   the commands to run from a checkout.
+3. **One rule for both keys.** The recording key and the human key are guarded
+   alike.
+4. **Variant A is deferred** (a release verified against an owner-approved
+   digest, later the factory digest in every record checked by
+   `approval-gate`) until someone other than the owner installs the factory and
+   runs privileged commands (ADR-0011, Stage B). It needs its own change
+   request.
+
+This protects against running unreviewed or wrong factory code by accident.
+It does not protect against a compromised owner account.
 
 ## Reasons
 
@@ -53,4 +66,4 @@ SR-006 (the means of approval is out of reach of every automatic step: the code 
 
 ## Accepted by
 
-Open
+Mazen Khamis, 7 Dec 2026
