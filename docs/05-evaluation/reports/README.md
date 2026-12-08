@@ -25,6 +25,7 @@ A report says what was done, decided and checked at its date. It is not updated 
 | [2026-12-08-init-local/](2026-12-08-init-local/report.md) | `factory init`, the local part (RC-010, run 1): the planner, `--dry-run`, the missing files after one confirmation; `doctor` against the baseline of github-and-ci.md 7 and 8, with its gaps |
 | [2026-12-08-init-github/](2026-12-08-init-github/report.md) | `factory init`, the GitHub part (RC-010, run 2): the signed commit and the push, the owner branch of ADR-0009, the records branch, the baseline of github-and-ci.md 7 and 8 set through the owner's `gh` login one confirmed change at a time and read back, never lowered; the four read gaps of run 1 closed; resume at every step |
 | [2026-12-08-init-polish/](2026-12-08-init-polish/report.md) | The four findings of the acceptance of RC-010 (VR-016): the help of `init`, the steps commit and check never ok before they happened, the signing configuration of the clone set after a confirmation when nothing of it is set |
+| [2026-12-08-stage-b-portfolio-draft/](2026-12-08-stage-b-portfolio-draft/report.md) | Step B.1 of stage B, several projects in one factory: the inventory of every place that assumes one project, the draft of RC-012 and the specification of the registry, the portfolio and the one inbox |
 
 What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
 
