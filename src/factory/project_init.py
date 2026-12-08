@@ -31,8 +31,8 @@ from typing import Any
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, keys_valid_now
 from factory.project_setup import (
-    RECORDS_RULES, _git, _show, check_project, policies_problems, project_files, protection_rule_problems, rules_problems,
-    secret_scanning_problems, shipped_files, workflow_permission_problems,
+    RECORDS_RULES, REQUIRED_CHECKS, _git, _show, check_project, policies_problems, project_files, protection_rule_problems,
+    rules_problems, secret_scanning_problems, shipped_files, workflow_permission_problems,
 )
 from factory.project_publish import OWNER_BRANCH
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH
@@ -126,6 +126,7 @@ class Baseline:
     signing_key: list[str] | str
     protected: bool | str = False           # whether main has a protection rule at all: the files then go through ADR-0009
     publish: dict[str, Any] | None | str = None  # the open pull request of the owner branch, if any
+    runs: list[str] | str = field(default_factory=list)  # which gate workflows have not run yet: the rule of 7.1 waits for them
 
 
 @dataclass(frozen=True)
@@ -266,6 +267,9 @@ def observe_github(github, key: str | None) -> Baseline:
             return [f"the key of {OWNER} is not an SSH signing key of the GitHub account {account}, which owns the repository"]
         return []
 
+    def run_problems() -> list[str]:
+        return [f"{name} has not run yet in the repository" for name in REQUIRED_CHECKS if github.workflow_run_count(f"{name}.yml") == 0]
+
     rule = read(lambda: github.branch_protection("main"))
     protected = rule if isinstance(rule, str) else rule is not None
     return Baseline(protection=rule if isinstance(rule, str) else protection_rule_problems(rule, "main"),
@@ -274,13 +278,14 @@ def observe_github(github, key: str | None) -> Baseline:
                     secret_scanning=read(lambda: secret_scanning_problems(github.repository())),
                     event_policy=read(lambda: policies_problems(github.event_policies(), github.repository()["owner"]["id"])),
                     signing_key=read(signing_key_problems), protected=protected,
-                    publish=read(lambda: next(iter(github.open_pull_requests(OWNER_BRANCH)), None)) if protected is True else None)
+                    publish=read(lambda: next(iter(github.open_pull_requests(OWNER_BRANCH)), None)) if protected is True else None,
+                    runs=read(run_problems))
 
 
 def unavailable(why: str) -> Baseline:
     """The baseline when GitHub cannot be asked at all."""
     text = f"{UNAVAILABLE}: {why}"
-    return Baseline(text, text, text, text, text, text, protected=text)
+    return Baseline(text, text, text, text, text, text, protected=text, runs=text)
 
 
 # ------------------------------------------------------------- the steps
@@ -454,7 +459,22 @@ def _records_step(clone: Clone) -> Step:
                 authority=CONFIRM, diagnosis="a step of the next run of init (it signs with the recording key)")
 
 
-def _github_steps(baseline: Baseline) -> list[Step]:
+def _rule_waits_for(clone: Clone, baseline: Baseline) -> str:
+    """Why the rule of 7.1 cannot be set yet: the gate workflows must be on main and have run once (RC-010); empty if they have."""
+    shipped = [path for path, (in_tree, on_main) in clone.files.items() if path not in OWN_FILES and on_main != SAME]
+    if shipped:
+        return f"{len(shipped)} shipped files are not on main yet"
+    if isinstance(baseline.runs, str):
+        return f"whether the gate workflows have run could not be read ({baseline.runs})"
+    return "; ".join(baseline.runs)
+
+
+RUNS_HOW = ("the rule can name a check only after it has run once: open a pull request from any branch, add the label "
+            "factory-recheck to it (gh pr edit <number> --add-label factory-recheck), wait for both runs to end (red is fine), "
+            "then run factory init again")
+
+
+def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
     items = (("github protection main", baseline.protection, "the protection rule of main", "(7.1): pull request, the checks "
               "verify-trusted and approval-gate from GitHub Actions, up to date, administrators included, no force push, no deletion"),
              ("github ruleset factory-records", baseline.records_rules, "the ruleset of factory-records", "(7.2): no deletion, "
@@ -477,6 +497,9 @@ def _github_steps(baseline: Baseline) -> list[Step]:
             steps.append(Step(step_id, KEY, "; ".join(found), desired, work="add the public key of the owner as an SSH signing key "
                               "of the account", authority=GITHUB, diagnosis="gh ssh-key add --type signing <public key file>; "
                               "init never adds a key to an account"))
+        elif step_id == "github protection main" and (waits := _rule_waits_for(clone, baseline)):
+            steps.append(Step(step_id, REMOTE, "; ".join(found), desired, work=f"set {name}", waiting=True, authority=GITHUB,
+                              diagnosis=f"waits: {waits}. {RUNS_HOW}"))
         else:
             steps.append(Step(step_id, REMOTE, "; ".join(found), desired, work=f"set {name}", authority=GITHUB,
                               diagnosis="a step of the next run of init; it never lowers an existing setting"))
@@ -490,7 +513,7 @@ def steps_of(clone: Clone, baseline: Baseline, files: dict[str, bytes], reasons:
         return steps
     publish = _publish_step(clone, baseline)
     return (steps + _file_steps(clone, baseline, files, reasons) + [_commit_step(clone, baseline)]
-            + ([publish] if publish else []) + [_records_step(clone)] + _github_steps(baseline))
+            + ([publish] if publish else []) + [_records_step(clone)] + _github_steps(clone, baseline))
 
 
 def plan(folder: Path | str, github, inputs: Inputs, clock: Clock | None = None, repository: str | None = None) -> Plan:

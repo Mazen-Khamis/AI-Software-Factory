@@ -94,6 +94,10 @@ class GitHub(ABC):
         """The runs of a workflow file started by `pull_request_target`."""
 
     @abstractmethod
+    def workflow_run_count(self, workflow: str) -> int:
+        """How often a workflow file has run in the repository, whatever started it and however it ended."""
+
+    @abstractmethod
     def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
         """One attempt of a run, with `status`, `conclusion` and `html_url`."""
 
@@ -232,6 +236,15 @@ class GhCli(GitHub):
 
     def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
         return self._api(f"/actions/runs/{run_id}/attempts/{attempt}")
+
+    def workflow_run_count(self, workflow: str) -> int:
+        if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):
+            raise ValueError(f"{workflow!r} is not the file name of a workflow")
+        listed = self._api(f"/actions/workflows/{workflow}/runs", "--method", "GET", "-F", "per_page=1")
+        try:
+            return int(listed["total_count"])
+        except (KeyError, TypeError, ValueError):
+            raise GitHubError(f"the runs of {workflow} have another form than expected") from None
 
     def result_file(self, run_id: int) -> bytes | None:
         artifacts = [a for a in self._api(f"/actions/runs/{run_id}/artifacts").get("artifacts", [])

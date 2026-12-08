@@ -39,6 +39,33 @@ def files_of(repo, commit="HEAD"):
     return sorted(git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", commit).split())
 
 
+# ------------------------------------------------------------- the order (item 2)
+
+@pytest.mark.req("FR-175", "IR-029")
+def test_the_rule_of_main_waits_until_the_gate_workflows_are_on_main_and_have_run_once(fresh):
+    missing = ["the protection rule of main is missing"]
+    clone, baseline = set_up_clone(), set_up_baseline(protection=missing)
+    assert by_id(steps_of(clone, baseline, {}, {}))["github protection main"].state == "next run"
+    not_run = set_up_baseline(protection=missing, runs=["approval-gate has not run yet in the repository"])
+    step = by_id(steps_of(clone, not_run, {}, {}))["github protection main"]
+    assert step.waiting and not step.open and step.state == "waiting"
+    assert step.diagnosis.startswith("waits: approval-gate has not run yet") and "factory-recheck" in step.diagnosis
+    files = {**clone.files, SHIPPED[0]: (project_init.MISSING, project_init.MISSING)}
+    step = by_id(steps_of(set_up_clone(files=files), baseline, {}, {}))["github protection main"]
+    assert step.waiting and "1 shipped files are not on main yet" in step.diagnosis
+    unread = by_id(steps_of(clone, set_up_baseline(protection=missing, runs="unavailable: HTTP 500"), {}, {}))["github protection main"]
+    assert unread.waiting and "could not be read" in unread.diagnosis
+    assert by_id(steps_of(clone, set_up_baseline(runs=["verify-trusted has not run yet"]), {}, {}))["github protection main"].state == "ok"
+
+    fresh.answers += [True, True]                                                  # the files are published; nothing has run
+    fresh.github.run_counts = {"verify-trusted.yml": 0, "approval-gate.yml": 0}
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 0 and steps_shown(answer)["github protection main"] == "waiting"
+    assert "Result: SETUP INCOMPLETE" in answer.out and not WRITES & set(fresh.github.calls)
+    fresh.github.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1}
+    assert steps_shown(fresh.factory("init", "--dry-run", "--agent", "test"))["github protection main"] == "next run"
+
+
 # ------------------------------------------------------------- publishing (item 1)
 
 @pytest.mark.req("FR-175", "SR-048")

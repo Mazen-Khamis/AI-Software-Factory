@@ -84,9 +84,9 @@ def test_missing_files_are_to_do_a_file_with_other_content_blocks_and_a_github_i
     older = steps["file .github/workflows/verify-trusted.yml"]
     assert older.state == BLOCKED and "ADR-0008" in older.diagnosis and older.observed == "on main with other content"
     protection = steps["github protection main"]
-    assert protection.state == "next run" and protection.kind == REMOTE and protection.authority == GITHUB
+    assert protection.state == "waiting" and protection.kind == REMOTE and protection.authority == GITHUB
     assert protection.observed == "main has no protection rule" and protection.work.startswith("set the protection rule of main")
-    assert "never lowers" in protection.diagnosis
+    assert protection.diagnosis.startswith("waits: 3 shipped files are not on main yet")
     assert Plan("owner/trusscalc", tuple(steps.values()), {}).result == BLOCKED
 
 
@@ -197,7 +197,7 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     assert all(shown[f"file {path}"] == "to do" for path in OWN + SHIPPED), shown
     assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
     assert shown["commit"] == "ok" and shown["records-branch"] == "to do"           # no file yet to commit
-    assert shown["github protection main"] == "next run"                            # a repository that is no project has no rule
+    assert shown["github protection main"] == "waiting"                             # no rule yet: it waits for the workflows
     assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions",
                                                             "secret scanning", "event policy", "signing key"))
     assert shown["check"] == "ok" and "not run" in answer.out
@@ -225,7 +225,7 @@ def test_dry_run_on_a_non_compliant_repository_lists_exactly_the_differences(fre
     shown = steps_shown(answer)
     assert answer.code == 1 and "REFUSED (init_blocked)" in answer.out and "Plan: BLOCKED" in answer.out
     assert shown["file .github/workflows/verify-trusted.yml"] == "BLOCKED" and "replaces no file" in answer.out
-    assert shown["github protection main"] == "next run" and "administrators" in answer.out
+    assert shown["github protection main"] == "waiting" and "administrators" in answer.out   # the shipped files are not on main
     assert shown["github workflow permissions"] == "next run" and "not read-only" in answer.out
     assert shown["github secret scanning"] == shown["github event policy"] == "ok"
     assert fresh.tree() == [".github/workflows/verify-trusted.yml", "README.md"] and fresh.staged() == []

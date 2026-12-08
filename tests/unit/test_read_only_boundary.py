@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from factory import merge, merge_rule, project_setup, runs, task_branch, verification
+from factory import merge, merge_rule, project_publish, project_setup, runs, task_branch, verification
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import HOST, ROUTES, STATIC, make_server
 from factory.cli import commands
@@ -31,6 +31,7 @@ WRITING = [
     (verification.Verification, ("open_pull_request", "record_evidence", "advance")),
     (task_branch, ("write_task_branch",)),
     (project_setup, ("create_records_branch", "write_project_files", "write_rule_missing")),
+    (project_publish, ("commit_signed", "push", "open_pull_request")),
     (commands, ("github_of",)),
 ]
 # Every call of GitHub goes through one of these two classes, taken here before a test helper replaces their names.

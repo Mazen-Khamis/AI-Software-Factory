@@ -76,6 +76,7 @@ class FakeGitHub(GitHub):
         self.plan = "free"
         self.policies = None                  # the policies of Actions in full; None: the API does not answer
         self.variables = {}                   # the variables of Actions of the repository; none is a secret
+        self.run_counts = {}                  # workflow file -> how often it has run; a file not listed is not on main
 
     def _called(self, name):
         self.calls.append(name)
@@ -111,6 +112,12 @@ class FakeGitHub(GitHub):
         if name not in self.variables:
             raise GitHubError("gh api failed: gh: Not Found (HTTP 404)")
         return self.variables[name]
+
+    def workflow_run_count(self, workflow):
+        self._called("workflow_run_count")
+        if workflow not in self.run_counts:
+            raise GitHubError("HTTP 404: Not Found")                      # a workflow file main does not have
+        return self.run_counts[workflow]
 
     def event_policies(self):
         self._called("event_policies")
@@ -255,6 +262,7 @@ class FakeGitHub(GitHub):
         self.permissions = {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False}
         self.keys = {"owner": [human_public_key]}
         self.policies = policies_of_section_7_3()
+        self.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1, "factory-agent.yml": 0}
 
     def add_check(self, commit, name, conclusion="success", status="completed", started="2026-11-25T10:05:00Z",
                   app="github-actions"):

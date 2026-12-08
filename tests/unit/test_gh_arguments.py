@@ -70,6 +70,7 @@ ANSWERS = {
     "/artifacts": {"artifacts": [{"name": "result", "id": 7, "created_at": "2026-11-29T10:00:00Z"}]},
     "/actions/policies": {"total_count": 1, "policies": [{"id": 5}]},
     "/actions/variables/FACTORY_AGENT": {"value": "claude-code"},
+    "/approval-gate.yml/runs": {"total_count": 1, "workflow_runs": []},
     "/branches/owner%2Ftopic": {"commit": {"sha": COMMIT, "commit": {"tree": {"sha": "5" * 40}}}},
     "/attempts/1/jobs": {"jobs": []},
     "/annotations": [],
@@ -148,7 +149,7 @@ def cli_reads(module):
             lambda: gh.workflow_runs("verify-trusted.yml"), lambda: gh.run_attempt(RUN, 1), lambda: gh.result_file(RUN),
             lambda: gh.branch("main"), lambda: gh.check_runs(COMMIT), lambda: gh.branch_protection("main"),
             lambda: gh.branch_rules("main"), gh.workflow_permissions, lambda: gh.signing_keys("owner"), gh.account,
-            gh.event_policies, lambda: gh.variable("FACTORY_AGENT")], (module.GitHubError, KeyError, TypeError)
+            gh.event_policies, lambda: gh.variable("FACTORY_AGENT"), lambda: gh.workflow_run_count("approval-gate.yml")],         (module.GitHubError, KeyError, TypeError)
 
 
 def platform_reads(module):
@@ -163,7 +164,8 @@ CALLERS = {
     "the gate script": (load_copy, rule_reads,
                         {"actions/workflows/verify-trusted.yml/runs", f"actions/runs/{RUN}/artifacts"}),
     "GhCli": (lambda: verification, cli_reads,
-              {"pulls", "actions/workflows/verify-trusted.yml/runs", f"commits/{COMMIT}/check-runs"}),
+              {"pulls", "actions/workflows/verify-trusted.yml/runs", "actions/workflows/approval-gate.yml/runs",
+               f"commits/{COMMIT}/check-runs"}),
     "the platform of claude-code": (lambda: claude_code, platform_reads,
                                     {f"actions/workflows/{claude_code.WORKFLOW}/runs", f"actions/runs/{RUN}/attempts/1/jobs",
                                      "check-runs/7/annotations", f"actions/runs/{RUN}/artifacts"}),
@@ -249,6 +251,9 @@ GH_CLI_CALLS = [
          True, f"gh api GET {R}/actions/workflows/verify-trusted.yml/runs"),
     Call("run_attempt", lambda gh: gh.run_attempt(RUN, 2),
          [["api", *ACCEPT, f"{R}/actions/runs/{RUN}/attempts/2"]], True, f"gh api GET {R}/actions/runs/{RUN}/attempts/2"),
+    Call("workflow_run_count", lambda gh: gh.workflow_run_count("approval-gate.yml"),
+         [["api", *ACCEPT, f"{R}/actions/workflows/approval-gate.yml/runs", "--method", "GET", "-F", "per_page=1"]],
+         True, f"gh api GET {R}/actions/workflows/approval-gate.yml/runs"),
     Call("result_file", lambda gh: gh.result_file(RUN),
          [["api", *ACCEPT, f"{R}/actions/runs/{RUN}/artifacts"], ["api", f"{R}/actions/artifacts/7/zip"]],
          True, f"gh api GET {R}/actions/runs/{RUN}/artifacts"),
