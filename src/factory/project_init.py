@@ -425,8 +425,15 @@ def _commit_step(clone: Clone, baseline: Baseline) -> Step:
                  if in_tree in (SAME, PRESENT) and on_main not in (SAME, PRESENT)]
     if clone.owner_ahead:
         return Step("commit", KEY, f"committed on {OWNER_BRANCH}", desired, diagnosis="the step publish follows")
+    if isinstance(baseline.publish, dict):
+        return Step("commit", KEY, f"committed on {OWNER_BRANCH}, in pull request #{baseline.publish['number']}", desired,
+                    diagnosis="the step publish waits for its merge")
+    if all(on_main in (SAME, PRESENT) for _, on_main in clone.files.values()):
+        return Step("commit", KEY, "every file of the factory is on main", desired)
     if not to_commit:
-        return Step("commit", KEY, "every file of the factory that exists is on main", desired)
+        return Step("commit", KEY, "nothing to commit yet", desired, waiting=True, authority=CONFIRM,
+                    work="commit the files of the factory, signed with the human key",
+                    diagnosis="after the files above are written: init runs git commit -S with the human key then")
     found = f"{len(to_commit)} files of the factory are not on main"
     if isinstance(baseline.protected, str):
         return Step("commit", KEY, found, desired, blocked=True,

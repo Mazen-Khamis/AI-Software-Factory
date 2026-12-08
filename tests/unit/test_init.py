@@ -185,6 +185,20 @@ def test_the_commit_and_the_records_branch_are_steps_of_the_owner_with_their_com
     assert steps[f"file {FRAME_PATH}"].state == "ok" and steps[f"file {FRAME_PATH}"].observed == "in the working tree, not on main yet"
     records = steps["records-branch"]
     assert records.waiting and "recording key" in records.work and records.diagnosis.startswith(f"after {SIGNERS_PATH} is on main")
+
+
+@pytest.mark.req("FR-175", "FR-176")
+def test_the_commit_step_waits_while_no_file_of_the_factory_exists_and_is_ok_only_with_every_file_on_main():
+    """VR-016, finding 2: the step showed ok on a fresh clone, where nothing was written yet."""
+    missing = {path: (MISSING, MISSING) for path in OWN + SHIPPED}
+    waiting = by_id(steps_of(set_up_clone(files=missing), set_up_baseline(protected=False), {}, {}))["commit"]
+    assert waiting.state == "waiting" and waiting.waiting and not waiting.open and "signed with the human key" in waiting.work
+    assert waiting.observed == "nothing to commit yet" and waiting.diagnosis.startswith("after the files above are written")
+    some_on_main = {**missing, FRAME_PATH: (PRESENT, PRESENT)}
+    assert by_id(steps_of(set_up_clone(files=some_on_main), set_up_baseline(protected=False), {}, {}))["commit"].state == "waiting"
+    written = {**missing, FRAME_PATH: (PRESENT, MISSING)}
+    assert by_id(steps_of(set_up_clone(files=written), set_up_baseline(protected=False), {}, {}))["commit"].state == "to do"
+    assert by_id(steps_of(set_up_clone(), set_up_baseline(), {}, {}))["commit"].observed == "every file of the factory is on main"
     assert by_id(steps_of(set_up_clone(local_records=False, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].open
     assert "git push origin factory-records" in \
         by_id(steps_of(set_up_clone(local_records=True, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].diagnosis
@@ -230,6 +244,7 @@ def test_a_dry_run_without_agent_on_a_fresh_clone_blocks_the_frame_and_the_list_
     shown = steps_shown(answer)
     assert shown[f"file {FRAME_PATH}"] == "BLOCKED" and shown[f"file {SIGNERS_PATH}"] == "BLOCKED" and "--agent" in answer.out
     assert shown[f"file {POLICY_PATH}"] == "to do" and all(shown[f"file {path}"] == "to do" for path in SHIPPED)
+    assert shown["commit"] == "waiting" and "nothing to commit yet" in answer.out    # VR-016, finding 2: never ok before the commit
     assert "Plan: BLOCKED" in answer.out and fresh.tree() == ["README.md"] and not fresh.MUTATING & set(fresh.github.calls)
 
 
@@ -241,7 +256,7 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     shown = steps_shown(answer)
     assert all(shown[f"file {path}"] == "to do" for path in OWN + SHIPPED), shown
     assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
-    assert shown["commit"] == "ok" and shown["records-branch"] == "waiting"         # no file yet to commit; the list of signers first
+    assert shown["commit"] == "waiting" and shown["records-branch"] == "waiting"    # nothing written yet; the list of signers first
     assert shown["github protection main"] == "waiting"                             # no rule yet: it waits for the workflows
     assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "fork approval",
                                                             "allowed actions", "secret scanning", "event policy", "signing key"))
