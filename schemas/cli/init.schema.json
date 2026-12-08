@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/init.schema.json",
+  "title": "data of `factory init --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "enum": [
+            "READY",
+            "SETUP INCOMPLETE",
+            "BLOCKED"
+          ]
+        },
+        "plan": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "clone",
+                  "file",
+                  "key",
+                  "github",
+                  "check"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "ok",
+                  "to do",
+                  "next run",
+                  "owner",
+                  "BLOCKED"
+                ]
+              },
+              "observed": {
+                "type": "string"
+              },
+              "desired": {
+                "type": "string"
+              },
+              "work": {
+                "type": "string"
+              },
+              "blocked": {
+                "type": "boolean"
+              },
+              "authority": {
+                "enum": [
+                  "none",
+                  "owner-confirm",
+                  "owner-github"
+                ]
+              },
+              "diagnosis": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "state",
+              "observed",
+              "desired",
+              "work",
+              "blocked",
+              "authority",
+              "diagnosis"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "project",
+        "dry_run",
+        "repository",
+        "result",
+        "plan",
+        "written"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

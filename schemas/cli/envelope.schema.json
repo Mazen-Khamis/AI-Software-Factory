@@ -10,6 +10,7 @@
     "command": {
       "enum": [
         "doctor",
+        "init",
         "inbox",
         "status",
         "chain",

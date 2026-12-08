@@ -338,6 +338,7 @@ KEY_COMMANDS = {
     "run": ["run", TASK], "resume": ["resume", "eac8f1"], "verify": ["verify", "RUN-20261126T224700Z-eac8f1"],
     "merge": ["merge", "eac8f1"], "merge owner": ["merge", "owner", "owner/new-task"],
     "session open": ["session", "open"], "session close": ["session", "close"],
+    "init": ["init"],                                                     # guarded without --dry-run (ADR-0014, SR-048)
 }
 
 
@@ -525,7 +526,8 @@ def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made
     assert [c["name"] for c in doctor["checks"]] == [
         "git", "gh", "gitleaks", "factory checkout clean on main", "human key present (not read)",
         "recording key present (not read)", "FACTORY_ASSISTANT_API_KEY (value not read)", "ANTHROPIC_API_KEY not set",
-        "no key in an ssh-agent", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)"]
+        "no key in an ssh-agent", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)",
+        "local main is the one of origin (github-and-ci.md, 8.5)"]
     assert doctor["failed"] == 0
 
 
@@ -933,7 +935,7 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     made.github.protection = None
     answer = made.factory("doctor")
     lines = {line.split("  ")[0]: line for line in answer.out.splitlines()[2:-1]}
-    assert answer.code == 3 and len(lines) == 12, answer
+    assert answer.code == 3 and len(lines) == 13, answer
     assert re.search(r"^git\s+ok\s+git version 2\.47\.0$", lines["git"])
     assert "MISSING" in lines["gh"] and "attestations need 2.102.0 or later" in lines["gh"]
     assert "MISSING" in lines["gitleaks"] and "cannot be run" in lines["gitleaks"]
@@ -941,7 +943,8 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     assert re.search(r"recording key present \(not read\)\s+ok", answer.out)
     assert "MISSING" in lines["rules of the project (github-and-ci.md, 8.3)"] and "protection rule" in answer.out
     assert re.search(r"shipped files\s+ok", answer.out)
-    assert answer.err == ("environment: 4 of 12 checks failed: gh, gitleaks, human key present (not read), "
+    assert re.search(r"local main is the one of origin \(github-and-ci.md, 8.5\)\s+ok", answer.out)
+    assert answer.err == ("environment: 4 of 13 checks failed: gh, gitleaks, human key present (not read), "
                           "rules of the project (github-and-ci.md, 8.3)\n")
     assert answer.next.startswith("repair: gh (")
     # the keys are not read: a key file that cannot be a key is present all the same
@@ -1041,7 +1044,7 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     table = (ROOT / "docs" / "03-architecture" / "spec" / "command-line.md").read_text(encoding="utf-8")
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
-    assert named == ["doctor", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change",
+    assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change",
                      "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export",
                      "session open", "session status", "session close"]
     for name in named:

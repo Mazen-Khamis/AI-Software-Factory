@@ -40,7 +40,7 @@ The numbers give the order in which the documents came to be: from why, over wha
 | What was approved, changed, verified? | [approvals.md](02-requirements/approvals.md), [changes.md](02-requirements/changes.md), [verification.md](02-requirements/verification.md) |
 | Which rules does every design decision follow? | [principles.md](03-architecture/principles.md) |
 | Where are the boundaries of trust? | [system-architecture.md](03-architecture/system-architecture.md), section 3 |
-| Why was it decided this way? | the decision records in [03-architecture/adr/](03-architecture/adr/), ADR-0001 to ADR-0014; ADR-0010, ADR-0011 and ADR-0014 are proposed, not accepted |
+| Why was it decided this way? | the decision records in [03-architecture/adr/](03-architecture/adr/), ADR-0001 to ADR-0014; ADR-0010 and ADR-0011 are proposed, not accepted |
 | What does a record look like? | [record-formats.md](03-architecture/spec/record-formats.md) |
 | What does a command do, and what does it answer? | [command-line.md](03-architecture/spec/command-line.md) |
 | What do the workflows on GitHub do? | [github-and-ci.md](03-architecture/spec/github-and-ci.md) |

@@ -31,7 +31,7 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import code_graph, local_cache, project_setup, session as session_module, status as status_module, use as use_module
+from factory import code_graph, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory.cli import activity, guard, key_agent, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
@@ -72,6 +72,12 @@ def sleep(seconds: float) -> None:
 def new_clock():
     """The clock of the core and of the adapter."""
     return factory.adapters.Clock()
+
+
+def confirm(out: Output, question: str) -> bool:
+    """Ask the person at the terminal one yes-or-no question. Only `yes` or `y` is a yes."""
+    out.note(question)
+    return input().strip().lower() in ("y", "yes")
 
 
 def stdin_is_terminal() -> bool:
@@ -713,6 +719,9 @@ def doctor(session: Session, args) -> Result:
         except Environment as exc:
             problems = [exc.text]
         check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))
+        behind = project_setup.default_branch_problems(session.project, REMOTE, "main")
+        check("local main is the one of origin (github-and-ci.md, 8.5)", not behind, "; ".join(behind) or f"main at {head[:7]}")
+
     def status(found: dict[str, Any]) -> str:
         return "MISSING" if not found["ok"] else "warning" if found["detail"].startswith(WARNING) else "ok"
 
@@ -724,6 +733,82 @@ def doctor(session: Session, args) -> Result:
         return Result("environment", data, action(f"repair: {failed[0]['name']} ({failed[0]['detail']})"),
                       {"code": "doctor_failed", "text": text})
     return Result("done", data, session.next_from_inbox())
+
+
+def _public_key(path: str | None) -> str | None:
+    """The public part of a key, from the file `<path>.pub`; the private file is never opened (SR-048)."""
+    if not path or not Path(f"{path}.pub").is_file():
+        return None
+    return Path(f"{path}.pub").read_text(encoding="utf-8", errors="replace").strip()
+
+
+def _github_or_none(session: Session):
+    """GitHub for the project, or None if the clone names no repository on GitHub. Asks GitHub nothing yet."""
+    try:
+        return session.github
+    except Environment:
+        return None
+
+
+def init(session: Session, args) -> Result:
+    """The local part of setting up a project: the plan, then the missing files after one confirmation (FR-175, FR-176).
+
+    Without --dry-run the guard comes first (ADR-0014, SR-048): nothing is read
+    before it has passed. --dry-run reads only and may run from any install.
+    GitHub is read, never changed: a baseline item that is missing is a step of
+    the next run. A file that exists is never replaced. A repeated run finds
+    what the run before it left and goes on from there.
+    """
+    if not args.dry_run:
+        guard.require()
+    inputs = project_init.Inputs(agent=args.agent, confidentiality=args.confidentiality,
+                                 human_public_key=_public_key(session.config.human_key),
+                                 recording_public_key=_public_key(session.config.recording_key))
+    github = _github_or_none(session)
+    made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
+    written: list[str] = []
+    if not args.dry_run and made.files:
+        if not stdin_is_terminal():
+            raise Environment("no_terminal", "init writes files only after a confirmation at a terminal; nothing was written",
+                              action("run this command yourself, in a terminal, or look at the plan with --dry-run"))
+        _show_plan(session, made, [], args.dry_run)
+        if not confirm(session.out, f"Write {len(made.files)} files into {session.config.project_folder()} and stage them? [y/N]"):
+            session.out.show("nothing was written")
+            return Result("nothing_to_do", _init_data(made, args.dry_run, []), command(session.command("init")))
+        try:
+            written = project_init.write_missing(session.project, made.files, made.to_stage)
+        except (PermissionError, RuntimeError) as exc:
+            raise Environment("file_not_written", str(exc), command(session.command("init"))) from None
+        made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
+    _show_plan(session, made, written, args.dry_run)
+    data = _init_data(made, args.dry_run, written)
+    blocked = [step for step in made.steps if step.blocked]
+    if blocked:
+        return Result("refused", data, action(f"{blocked[0].id}: {blocked[0].diagnosis}"),
+                      {"code": "init_blocked", "text": f"{len(blocked)} steps are blocked: {', '.join(s.id for s in blocked)}"})
+    left = [step for step in made.steps if step.open]
+    if not left:
+        return Result("done", data, session.next_from_inbox() if made.repository else None)
+    if args.dry_run and made.files:
+        return Result("done", data, command(session.command("init")))
+    return Result("done", data, action(f"{left[0].id}: {left[0].work}" + (f" ({left[0].diagnosis})" if left[0].diagnosis else "")))
+
+
+def _init_data(made: project_init.Plan, dry_run: bool, written: list[str]) -> dict[str, Any]:
+    return {"dry_run": dry_run, "repository": made.repository, "result": made.result,
+            "plan": [step.as_dict() for step in made.steps], "written": written}
+
+
+def _show_plan(session: Session, made: project_init.Plan, written: list[str], dry_run: bool) -> None:
+    session.out.table(("step", "", "observed", "desired", "work needed", "authority"),
+                      [(s.id, s.state, s.observed, s.desired, s.work or "-", s.authority) for s in made.steps])
+    for step in made.steps:
+        if step.diagnosis and (step.open or step.blocked):
+            session.out.show(f"  {step.id}: {step.diagnosis}")
+    if written:
+        session.out.show(f"written and staged: {', '.join(written)}")
+    session.out.show(f"{'Plan' if dry_run else 'Result'}: {made.result}" +
+                     (" (a dry run: nothing was changed)" if dry_run else ""))
 
 
 def inbox(session: Session, args) -> Result:

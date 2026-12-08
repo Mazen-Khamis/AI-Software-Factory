@@ -22,6 +22,7 @@ A report says what was done, decided and checked at its date. It is not updated 
 | [2026-12-06-owner-key-rotation/](2026-12-06-owner-key-rotation/report.md) | The owner retired his human key: the check of the owner counts only keys that are valid now; a backlog entry for the recovery of a lost human key |
 | [2026-12-06-rc005-first-session.md](2026-12-06-rc005-first-session.md) | RC-005 live for the first time in trusscalc: the chain grant, approval, end, what each field proves, why the session ended (a file, not a folder: the brief named the path) |
 | [2026-12-06-a1-cleanup/](2026-12-06-a1-cleanup/report.md) | Clean-up after the first live session of RC-005: merged tasks ask for nothing, the wording of RC-005 and ADR-0013 in force, ADR-0014 proposed for the trust check of an installed package |
+| [2026-12-08-init-local/](2026-12-08-init-local/report.md) | `factory init`, the local part (RC-010, run 1): the planner, `--dry-run`, the missing files after one confirmation; `doctor` against the baseline of github-and-ci.md 7 and 8, with its gaps |
 
 What is not here: the report of a release ([../../releases/](../../releases/)), the results of an experiment ([../experiments/](../experiments/)), and the findings of a stage ([../../07-optimization/](../../07-optimization/)).
 
