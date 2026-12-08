@@ -12,10 +12,11 @@ How the parts of the factory fit. This page is a summary for orientation; where 
               │                                            requirement, task, acceptance tests,
   ┌───────────▼───────────────────────────┐                frame, list of signers, shipped workflows
   │ CLI  `factory …`      src/factory/cli │
-  │   writing commands:  approve, run,    │   git, gh     task branch  `factory/TASK-…/RUN-…`
-  │   merge, decide …  (need a key)       ├──────────────► one signed commit with the agent's change
-  │   reading commands:  inbox, status,   │
-  │   chain, overview, workflow, use      │                workflows on GitHub Actions (shipped files)
+  │   writing commands:  init, approve,   │   git, gh     task branch  `factory/TASK-…/RUN-…`
+  │   run, merge, decide, session …       ├──────────────► one signed commit with the agent's change
+  │   (need a key, or the gh login)       │
+  │   reading commands:  inbox, status,   │                workflows on GitHub Actions (shipped files)
+  │   chain, overview, workflow, use      │
   └───────────┬───────────────────────────┘                  factory-agent    runs the coding agent,
               │ calls                                                         read rights only
   ┌───────────▼───────────────────────────┐                  verify-trusted   runs the acceptance tests
@@ -32,8 +33,9 @@ How the parts of the factory fit. This page is a summary for orientation; where 
   ┌───────────────────────────────────────┐
   │ COMMAND CENTER SERVER                 │   asks only the reading commands of the CLI (`--json`),
   │   `factory serve`  src/factory/center │   or, with `--mock`, reads the fixtures of the contract.
-  │   127.0.0.1 only, GET only            │   No key, no GitHub, no record written.
-  └───────────┬───────────────────────────┘
+  │   127.0.0.1 only; GET, and two POST   │   No key, no GitHub. Two POST routes: a question to the
+  │   routes that hold no key             │   assistant; a confirmed click that hands approve or
+  └───────────┬───────────────────────────┘   reject to the CLI while a session is open (RC-005).
               │ GET /v0/…  (JSON of the contract)
   ┌───────────▼───────────────────────────┐
   │ FRONTEND  src/factory/center/static/  │   plain HTML, CSS, JavaScript modules in the browser.
@@ -53,24 +55,26 @@ How the parts of the factory fit. This page is a summary for orientation; where 
 | Shipped files | `src/factory/project_files/` | The workflows and scripts the factory puts into a project; the factory refuses to work while they differ from what it ships | – |
 | Verification on GitHub | workflow `verify-trusted` | Runs the acceptance tests taken from `main`, not from the agent's branch; GitHub attests the result | Trusts anything the agent's branch says about the tests |
 | Gate on GitHub | workflow `approval-gate` | Checks approval and evidence a second time, independently of the tool, as a required check of the merge | – |
-| Command center server | `src/factory/center/` | Serves the frontend and the answers of the reading commands as resources of the contract, on the loopback address | Signs, writes a record, merges, approves, calls GitHub |
-| Frontend | `src/factory/center/static/` | Draws what the server answers | Computes a status, sends anything but `GET` |
+| Command center server | `src/factory/center/` | Serves the frontend and the answers of the reading commands as resources of the contract, on the loopback address; takes a question for the assistant, and a confirmed click that it hands to `factory approve change --session` or `factory reject --session` while a session is open | Holds a key, computes an approval or a rejection, merges, calls GitHub |
+| Frontend | `src/factory/center/static/` | Draws what the server answers; shows an action as the command to type, and as a button only while a session is open | Computes a status; sends anything but `GET`, except the question of the tab `Ask` and the one confirmed click |
 
 ## The flow of one task
 
 1. The human writes a requirement, a task and its acceptance tests on `main` and approves their exact states: `factory approve task`. The approval is a record signed with the human key.
 2. `factory run` writes a work order and starts the agent through an adapter. The agent works in a job on GitHub with read rights and hands back a change package; the core checks the package and puts it on a task branch.
 3. The workflow `verify-trusted` runs the approved tests against the change. Its attested result becomes an evidence record.
-4. The human reads the change and runs `factory approve change` or `factory reject`.
+4. The human reads the change and runs `factory approve change` or `factory reject`; within a session (`factory session open`, [ADR-0013](03-architecture/adr/ADR-0013-session-key.md)) the session key signs, without a passphrase, and the command center offers the same as a confirmed click.
 5. `factory merge` merges only if approval and passed evidence exist for exactly this state. The gate on GitHub checks the same again.
 6. Anything that stops the chain is a blocker record, which the human decides with `factory decide`.
+
+Before the first task, `factory init` sets a repository up: the files of the factory, their signed commit, the records branch and the settings of GitHub, each after a confirmation ([RC-010](02-requirements/changes.md)).
 
 `factory chain REQ-…` shows the whole chain afterwards; the command center shows the same records as stages of a workflow.
 
 ## The boundaries
 
 - **Trust.** The human key signs approvals, rejections and decisions and never leaves the human; the recording key signs what the factory observes. The agent has neither, and cannot change the tests, the verification or the gate. Details: [system-architecture.md](03-architecture/system-architecture.md), section 3, and [rights-and-credentials.md](04-engineering-process/rights-and-credentials.md).
-- **Read-only.** Everything below the double line in the picture only reads. The server answers `GET` only, on `127.0.0.1` only, and reaches no function that signs, writes, merges or calls GitHub. The frontend shows a command as text and the human types it in a terminal. A public export (`factory export --public`) holds no command at all.
+- **Read-only, with two named exceptions.** Everything below the double line in the picture reads. The server answers on `127.0.0.1` only and reaches no function that signs, merges or calls GitHub. Two `POST` routes exist and are not to be extended: `/v0/ask` sends a question to the assistant (RC-009), and `/v0/changes/{run}/approve` or `/reject` hands a confirmed click to the command line while a session is open (RC-005); the server holds no key for either. The frontend shows a command as text and the human types it in a terminal. A public export (`factory export --public`) holds no command at all.
 - **Contract.** The frontend depends on the contract `factory/command-center/0` only: [contract.md](03-architecture/spec/command-center/contract.md), the schemas, the fixtures and [openapi.json](03-architecture/spec/command-center/openapi.json). The mock mode answers with the fixtures, so the frontend can be built and checked without a project.
 
 ## Where to read on
@@ -84,4 +88,7 @@ How the parts of the factory fit. This page is a summary for orientation; where 
 | Why records live on a branch of their own | [ADR-0006](03-architecture/adr/ADR-0006-records-branch.md) |
 | Why verification is independent, and how evidence is attested | [ADR-0003](03-architecture/adr/ADR-0003-independent-verification.md), [ADR-0004](03-architecture/adr/ADR-0004-evidence-by-attestation.md) |
 | Approvals and the merge | [ADR-0005](03-architecture/adr/ADR-0005-approvals-and-merge.md) |
+| Sessions: a policy, a grant and a session key | [ADR-0013](03-architecture/adr/ADR-0013-session-key.md) |
+| Which checkout may sign, and `factory init` | [ADR-0014](03-architecture/adr/ADR-0014-installed-package-trust.md), [factory-init.md](03-architecture/spec/factory-init.md) |
+| The assistant and its key | [ADR-0012](03-architecture/adr/ADR-0012-assistant-access.md) |
 | The technology of the command center (proposed, not accepted) | [ADR-0010](03-architecture/adr/ADR-0010-command-center-technology.md) |

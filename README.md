@@ -2,7 +2,7 @@
 
 The AI Software Factory is a command-line tool that puts a coding agent inside an engineering process the agent cannot change. A human writes and approves a requirement, a task and its acceptance tests before any agent runs. The agent then implements on a branch of its own, and the tests run in a CI workflow out of its reach. A change is merged only if the human approved exactly this state and passed evidence exists for exactly this state. Every step leaves a signed record in the project repository, and a local, read-only command center shows these records in a browser.
 
-> **Status: prototype.** Stage A, the walking skeleton, is released as v0.1.0 (30 Nov 2026). Stage A.1, which adds the command center, is in work. This is not a finished engineering organisation, and it is not yet easier to use than a coding agent alone. See [what stage A can and cannot do](#what-stage-a-can-and-cannot-do).
+> **Status: prototype.** Stage A, the walking skeleton, was released as v0.1.0 (30 Nov 2026); stage A.1, which adds the command center, sessions and `factory init`, is released as v0.2.0 (8 Dec 2026). This is not a finished engineering organisation, and it is not yet easier to use than a coding agent alone. See [what stage A can and cannot do](#what-stage-a-can-and-cannot-do).
 
 ## Why
 
@@ -50,7 +50,7 @@ Everything you see in mock mode comes from example files, the fixtures of the co
 
 ## The assistant (optional)
 
-The inspector of the command center has a tab `Ask`: type a question ("what waits for me?", "why is TASK-0002 blocked?") and get an answer built from the factory's own data, with links, or have the view moved. It reads and explains only; it approves, signs and writes nothing. It is proposed with RC-009 and not approved yet.
+The inspector of the command center has a tab `Ask`: type a question ("what waits for me?", "why is TASK-0002 blocked?") and get an answer built from the factory's own data, with links, or have the view moved. It reads and explains only; it approves, signs and writes nothing. It came with RC-009, approved on 5 Dec 2026.
 
 - **Switch on:** create an API key for this purpose alone at the model provider, give it a spending limit there, and set it as `FACTORY_ASSISTANT_API_KEY` before `factory serve` (`export FACTORY_ASSISTANT_API_KEY=...` on Linux and macOS; `$env:FACTORY_ASSISTANT_API_KEY = "..."` in PowerShell). Do not use `ANTHROPIC_API_KEY`: Claude Code reads it and would bill the API.
 - **What is sent to the provider:** your question, the last entries of the conversation, and the answers of the reading functions needed for it (overview, workflow, inbox, a chain, the use, a summary of the graph, the shown fields of a record). No file of the project and no key.
@@ -122,8 +122,10 @@ Figures are those of [stage-a-findings.md](docs/07-optimization/stage-a-findings
 | **Not yet: a team of agent roles** | One implementing agent and the verification. Analyst, architect, planner, test designer and reviewer do not exist; the human writes requirement, task and tests. |
 | **Not yet: a sandbox in which the agent runs tests** | The agent has no shell. It cannot run a test; a mistake shows only in the verification. |
 | **Not yet: correction of its own errors by the agent** | A failed verification is a blocker for the human. A retry is a new run after a human decision; nothing of the failure is fed back automatically. |
-| **Since stage A: a command center that only reads** | `factory serve` shows the records in a browser (stage A.1). Every action is still a command on the command line, and several steps of the setup are web pages of GitHub. |
-| **Not yet: automated project setup** | Repository settings, rules, keys and secrets are set by hand; `factory doctor` only checks them. |
+| **Since stage A: a command center** | `factory serve` shows the records in a browser (stage A.1): what waits, the stages of every task, the records, the agents and the costs. Every action is a command on the command line, with one exception: while a session is open, a change is approved or rejected with a confirmed click (RC-005). |
+| **Since stage A: sessions** | `factory session open` asks the passphrase of the human key once and makes a session key under a signed policy of the project, for at most four hours and ten approvals; the approvals of the session are signed with that key and checked by the gate (ADR-0013). Shown live once, on the reference project (VR-015). |
+| **Since stage A: project setup by one command** | `factory init` turns a GitHub repository with a local clone into a factory project: the files, a signed commit, the records branch and every setting of `github-and-ci.md` 7 and 8, each after a confirmation, never lowered (RC-010). Shown on a fresh repository and on the reference project (VR-016). |
+| **Not yet: keys and secrets by the tool** | `factory init` sets files and repository settings; the two keys, the token of the agent and the secrets of the repository are still made by hand, and `factory doctor` checks them. |
 | **Not yet: autonomous orchestration of several tasks** | One task and one run at a time, each started by the human. |
 | **Other known limits** | One project type (an engineering tool in Python with a command line). Only GitHub. Only Claude Code as a real agent. Windows was the machine of the trials; the full test suite is slow there. Whether unattended use of a subscription token fits the provider's terms is an open check (VR-014). One finding is open and not reproduced: a right passphrase was refused twice (VR-012). |
 
@@ -131,7 +133,7 @@ Stage A showed that the safety controls that were tested hold. It did not show t
 
 ## Using it with a real project
 
-Setup is manual and takes over an hour today. There is no installer and no hosted version. The two guides were written for the trials of stage A and name the repositories that were used then; read them as a record of what was done, and replace the repository names with your own.
+Since v0.2.0, `factory init` does the setup of the repository: run from the clone, it plans every step, writes the missing files, commits them signed, pushes, creates the records branch and sets the settings of GitHub through your `gh` login, each after a confirmation (`--dry-run` only shows the plan). The keys, the token of the agent and the secrets of the repository are still made by hand. There is no installer and no hosted version. The two guides below were written for the trials of stage A and name the repositories that were used then; read them as a record of what was done by hand, and replace the repository names with your own.
 
 **What you need**
 
@@ -205,7 +207,7 @@ The specification is [command-line.md](docs/03-architecture/spec/command-line.md
 | Stage | State | Content |
 | --- | --- | --- |
 | A | released as v0.1.0 | Walking skeleton: one requirement through the whole chain, by command line, with one agent and a test adapter. |
-| A.1 | in work; its change requests RC-003, RC-006 and RC-007 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/02-requirements/change-requests/RC-003-stage-a1-draft.md) is the plan it started from | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
+| A.1 | released as v0.2.0; its change requests RC-003 and RC-005 to RC-010 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/02-requirements/change-requests/RC-003-stage-a1-draft.md) is the plan it started from; the report is [v0.2.0-report.md](docs/releases/v0.2.0-report.md) | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
 | B | not started | Roles and approvals: analyst, architect, planner, test designer and reviewer; several tasks; change impact. |
 | C | not started | Command center, hosted, with sign-in for invited users. |
 | D | not started | Comparison of "agent alone" against "agent with factory" on prepared changes. |
