@@ -231,6 +231,11 @@ def protection_problems(github, default: str) -> list[str]:
         rule = github.branch_protection(default)
     except GitHubError as exc:
         return [f"the protection rule of {default} could not be read: {exc}"]
+    return protection_rule_problems(rule, default)
+
+
+def protection_rule_problems(rule: dict[str, Any] | None, default: str) -> list[str]:
+    """Why a protection rule, as the API reports it, is not the one of section 7.1; None is no rule."""
     if rule is None:
         return [f"{default} has no protection rule"]
     problems = []
@@ -249,6 +254,50 @@ def protection_problems(github, default: str) -> list[str]:
         if (rule.get(field) or {}).get("enabled") is not False:
             problems.append(f"the protection rule of {default} {meaning}")
     return problems
+
+
+def records_rules_problems(github) -> list[str]:
+    """Why the ruleset of the records branch is missing or incomplete (section 7.2)."""
+    try:
+        rules = github.branch_rules(RECORDS_BRANCH)
+    except GitHubError as exc:
+        return [f"the rulesets of {RECORDS_BRANCH} could not be read: {exc}"]
+    return rules_problems(rules)
+
+
+def rules_problems(rules: list[dict[str, Any]]) -> list[str]:
+    """Why the rules that apply to the records branch lack one of section 7.2."""
+    types = {rule.get("type") for rule in rules}
+    return [f"no active ruleset of {RECORDS_BRANCH} has the rule \"{meaning}\"" for kind, meaning in RECORDS_RULES.items()
+            if kind not in types]
+
+
+def permissions_problems(github) -> list[str]:
+    """Why the default permissions of workflows are not those of section 7.3."""
+    try:
+        permissions = github.workflow_permissions()
+    except GitHubError as exc:
+        return [f"the default permissions of workflows could not be read: {exc}"]
+    return workflow_permission_problems(permissions)
+
+
+def workflow_permission_problems(permissions: dict[str, Any]) -> list[str]:
+    """Why the default permissions of workflows, as the API reports them, are not those of section 7.3."""
+    problems = []
+    if permissions.get("default_workflow_permissions") != "read":
+        problems.append("the default permissions of workflows are not read-only")
+    if permissions.get("can_approve_pull_request_reviews") is not False:
+        problems.append("GitHub Actions is allowed to create and approve pull requests")
+    return problems
+
+
+def secret_scanning_problems(repository: dict[str, Any]) -> list[str]:
+    """Why secret scanning or push protection is off (section 7.3), from the answer for the repository."""
+    security = repository.get("security_and_analysis") or {}
+    name = repository.get("full_name", "the repository")
+    return [f"{meaning} is not switched on for {name}"
+            for field, meaning in (("secret_scanning", "secret scanning"), ("secret_scanning_push_protection", "push protection"))
+            if (security.get(field) or {}).get("status") != "enabled"]
 
 
 def shipped_problems(repo_dir: Path | str, default: str, commit: str) -> list[str]:
@@ -280,6 +329,11 @@ def event_policy_problems(github, owner_id: Any) -> list[str]:
         policies = github.event_policies()
     except GitHubError as exc:
         return [f"the event policy of Actions could not be read: {exc}"]
+    return policies_problems(policies, owner_id)
+
+
+def policies_problems(policies: list[dict[str, Any]], owner_id: Any) -> list[str]:
+    """Why the policies of Actions, as the API reports them, are not the ones of section 7.3."""
     read: list[tuple[Any, str, list[str], set[str] | None, set[tuple[Any, Any]] | None]] = []
     problems: list[str] = []
     try:
@@ -335,7 +389,7 @@ def check_project(repo_dir: Path | str, github, commit: str | None = None, clock
     notes: list[str] = []
     try:
         repository = github.repository()
-        default, name = repository["default_branch"], repository["full_name"]
+        default = repository["default_branch"]
     except (GitHubError, KeyError, TypeError) as exc:
         return SetupReport((f"the repository could not be read on GitHub: {exc}",))
     if commit is None:
@@ -345,29 +399,9 @@ def check_project(repo_dir: Path | str, github, commit: str | None = None, clock
         commit = found.stdout.decode().strip()
 
     problems += protection_problems(github, default)                                     # 7.1
-
-    try:                                                                                 # 7.2
-        types = {rule.get("type") for rule in github.branch_rules(RECORDS_BRANCH)}
-        for kind, meaning in RECORDS_RULES.items():
-            if kind not in types:
-                problems.append(f"no active ruleset of {RECORDS_BRANCH} has the rule \"{meaning}\"")
-    except GitHubError as exc:
-        problems.append(f"the rulesets of {RECORDS_BRANCH} could not be read: {exc}")
-
-    try:                                                                                 # 7.3, permissions
-        permissions = github.workflow_permissions()
-        if permissions.get("default_workflow_permissions") != "read":
-            problems.append("the default permissions of workflows are not read-only")
-        if permissions.get("can_approve_pull_request_reviews") is not False:
-            problems.append("GitHub Actions is allowed to create and approve pull requests")
-    except GitHubError as exc:
-        problems.append(f"the default permissions of workflows could not be read: {exc}")
-
-    security = repository.get("security_and_analysis") or {}                             # 7.3, secrets
-    for field, meaning in (("secret_scanning", "secret scanning"), ("secret_scanning_push_protection", "push protection")):
-        if (security.get(field) or {}).get("status") != "enabled":
-            problems.append(f"{meaning} is not switched on for {name}")
-
+    problems += records_rules_problems(github)                                           # 7.2
+    problems += permissions_problems(github)                                             # 7.3, permissions
+    problems += secret_scanning_problems(repository)                                     # 7.3, secrets
     problems += shipped_problems(repo_dir, default, commit)                              # shipped files
     now = calendar.timegm((clock or Clock()).now().utctimetuple())
     problems += owner_problems(repo_dir, github, commit, now)                            # 8.2
