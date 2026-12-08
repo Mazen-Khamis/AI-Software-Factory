@@ -7,8 +7,6 @@ writing call of GitHub.
 """
 
 import json
-import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -16,7 +14,7 @@ import yaml
 
 import factory.verification
 from factory import project_init
-from factory.cli import app, commands, guard
+from factory.cli import commands, guard
 from factory.project_init import (
     BLOCKED, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
     Baseline, Clone, Inputs, Plan, Step, owner_key, steps_of, unavailable, wanted_files,
@@ -24,11 +22,12 @@ from factory.project_init import (
 from factory.project_setup import shipped_files
 from factory.records_branch import FRAME_PATH, SIGNERS_PATH
 from factory.session import POLICY_PATH, SIGNATURE_PATH
-from helpers.cli_project import REPO, Answer, CliProject
+from helpers.cli_project import CliProject
 from helpers.fake_github import FakeGitHub
+from helpers.init_clone import Fresh, git, steps_shown
 from helpers.records_project import keygen, public, signed_policy
 
-WRITING = {"create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request"}
+WRITING = FakeGitHub.WRITES
 POLICY = b"schema: factory/policy/1\nproject: trusscalc\nsession:\n  approves: [change]\n  tasks: all\n  max_hours: 4\n  max_approvals: 10\n"
 SHIPPED = sorted(shipped_files())
 OWN = [FRAME_PATH, SIGNERS_PATH, POLICY_PATH]
@@ -135,8 +134,8 @@ def test_frame_and_signers_need_the_adapter_and_both_public_keys_and_the_files_h
     (dict(remote_main=UNAVAILABLE), BLOCKED, "did not answer"),
     (dict(local_main=None, remote_main=None, main_ahead=None), "ok", "first commit"),
     (dict(local_main=None, main_ahead=None), BLOCKED, "git fetch origin main:main"),
-    (dict(main_ahead=2), "owner", "git push origin main"),
-    (dict(remote_main=None, main_ahead=None), "owner", "git push origin main"),
+    (dict(main_ahead=2), "to do", "git push origin main"),
+    (dict(remote_main=None, main_ahead=None), "to do", "git push origin main"),
     (dict(remote_main="b" * 40, main_ahead=None), BLOCKED, "together"),
 ])
 def test_the_default_branch_step_names_what_keeps_main_from_being_the_one_of_origin(changes, state, says):
@@ -150,11 +149,11 @@ def test_the_commit_and_the_records_branch_are_steps_of_the_owner_with_their_com
     files[FRAME_PATH] = files[SIGNERS_PATH] = (PRESENT, MISSING)
     steps = by_id(steps_of(set_up_clone(files=files, local_records=False, remote_records=False), set_up_baseline(), {}, {}))
     commit = steps["commit"]
-    assert commit.state == "owner" and commit.kind == KEY and commit.authority == CONFIRM
+    assert commit.state == "to do" and commit.kind == KEY and commit.authority == CONFIRM
     assert commit.observed == "2 files of the factory are not on main" and "commit -S" in commit.diagnosis
     assert steps[f"file {FRAME_PATH}"].state == "ok" and steps[f"file {FRAME_PATH}"].observed == "in the working tree, not on main yet"
     records = steps["records-branch"]
-    assert records.state == "owner" and "recording key" in records.work and "next run" in records.diagnosis
+    assert records.state == "to do" and "recording key" in records.work and "next run" in records.diagnosis
     assert by_id(steps_of(set_up_clone(local_records=True, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].diagnosis \
         == "git push origin factory-records"
     fetch = by_id(steps_of(set_up_clone(local_records=False), set_up_baseline(), {}, {}))["records-branch"]
@@ -172,77 +171,9 @@ def test_a_folder_that_is_no_repository_has_one_blocked_step_and_the_plan_is_blo
 
 # ------------------------------------------------------------ the clone, observed
 
-def git(folder, *args):
-    done = subprocess.run(["git", "-C", str(folder), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
-                           "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", *args], capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
-    return done.stdout.strip()
-
-
-class Fresh:
-    """A clone of a repository on GitHub that is no project yet: one commit on main, a remote, two keys, the fake of GitHub."""
-
-    def __init__(self, tmp_path, monkeypatch, capsys):
-        self.tmp, self.capsys, self.monkeypatch = tmp_path, capsys, monkeypatch
-        self.repo = tmp_path / "clone"
-        self.repo.mkdir()
-        git(tmp_path, "init", "-q", "-b", "main", str(self.repo))
-        (self.repo / "README.md").write_bytes(b"a project\n")
-        git(self.repo, "add", "README.md")
-        git(self.repo, "commit", "-q", "-m", "first")
-        self.remote = tmp_path / "origin.git"
-        git(tmp_path, "init", "-q", "--bare", "-b", "main", str(self.remote))
-        git(self.repo, "remote", "add", "origin", "https://github.com/owner/trusscalc.git")
-        git(self.repo, "remote", "set-url", "--push", "origin", str(self.remote))
-        git(self.repo, "config", "url." + str(self.remote).replace("\\", "/") + ".insteadOf", "https://github.com/owner/trusscalc.git")
-        git(self.repo, "push", "-q", "origin", "main")
-        self.human, self.recording = keygen(tmp_path, "human"), keygen(tmp_path, "recording")
-        self.github = FakeGitHub()
-        self.github.set_up(public(self.human))
-        self.answers, self.questions = [], []
-        monkeypatch.setattr(factory.verification, "GhCli", lambda name, *more: self.github)
-        monkeypatch.setattr(guard, "problem", lambda folder=None: None)
-        monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
-        monkeypatch.setattr(commands, "confirm", self.confirm, raising=False)
-        monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
-        monkeypatch.setenv("FACTORY_HUMAN_KEY", str(self.human))
-        monkeypatch.setenv("FACTORY_RECORDING_KEY", str(self.recording))
-        for name in ("FACTORY_PROJECT", "FACTORY_GH", "NO_COLOR"):
-            monkeypatch.delenv(name, raising=False)
-        monkeypatch.chdir(self.repo)
-
-    def confirm(self, out, question):
-        self.questions.append(question)
-        return self.answers.pop(0)
-
-    def factory(self, *arguments):
-        """Call `factory` in the clone. `--repo` names the repository, as the CLI tests do: the remote is a local path here."""
-        self.capsys.readouterr()
-        code = app.main([str(a) for a in arguments] + ["--repo", REPO])
-        shown = self.capsys.readouterr()
-        return Answer(code, shown.out, shown.err, list(arguments))
-
-    def refs(self):
-        return git(self.repo, "for-each-ref", "--format=%(refname) %(objectname)") + "\n" + \
-            git(self.remote, "for-each-ref", "--format=%(refname) %(objectname)")
-
-    def tree(self):
-        return sorted(str(p.relative_to(self.repo)).replace("\\", "/") for p in self.repo.rglob("*") if p.is_file() and ".git" not in p.parts)
-
-    def staged(self):
-        return git(self.repo, "diff", "--cached", "--name-only").split()
-
-
 @pytest.fixture
 def fresh(tmp_path, monkeypatch, capsys):
     return Fresh(tmp_path, monkeypatch, capsys)
-
-
-def steps_shown(answer):
-    """id -> state, from the JSON or the text of an answer."""
-    if answer.arguments and "--json" in answer.arguments:
-        return {step["id"]: step["state"] for step in answer.json["data"]["plan"]}
-    return {m.group(1): m.group(2) for m in re.finditer(r"^(\S[^\n]*?)\s{2,}(ok|to do|next run|owner|BLOCKED)\s{2,}", answer.out, re.M)}
 
 
 @pytest.mark.req("FR-175")
@@ -265,8 +196,9 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     shown = steps_shown(answer)
     assert all(shown[f"file {path}"] == "to do" for path in OWN + SHIPPED), shown
     assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
-    assert shown["commit"] == "ok" and shown["records-branch"] == "owner"           # no file yet to commit; the branch is the owner's
-    assert all(shown[f"github {item}"] == "ok" for item in ("protection main", "ruleset factory-records", "workflow permissions",
+    assert shown["commit"] == "ok" and shown["records-branch"] == "to do"           # no file yet to commit
+    assert shown["github protection main"] == "next run"                            # a repository that is no project has no rule
+    assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions",
                                                             "secret scanning", "event policy", "signing key"))
     assert shown["check"] == "ok" and "not run" in answer.out
     assert "Plan: SETUP INCOMPLETE (a dry run: nothing was changed)" in answer.out
@@ -279,7 +211,7 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     assert made["command"] == "init" and made["outcome"] == "done"
     data = made["data"]
     assert data["dry_run"] is True and data["result"] == INCOMPLETE and data["repository"] == "owner/trusscalc" and data["written"] == []
-    assert {s["id"] for s in data["plan"] if s["state"] == "to do"} == {f"file {p}" for p in OWN + SHIPPED}
+    assert {s["id"] for s in data["plan"] if s["state"] == "to do" and s["kind"] == FILE} == {f"file {p}" for p in OWN + SHIPPED}
     assert (fresh.refs(), fresh.tree()) == before
 
 
@@ -343,19 +275,21 @@ def test_init_takes_the_working_directory_and_never_the_project_of_the_configura
 @pytest.mark.req("FR-175", "SR-048")
 def test_init_writes_the_missing_files_after_one_confirmation_stages_exactly_them_and_is_safe_to_repeat(fresh):
     (fresh.repo / "notes.txt").write_bytes(b"unrelated, not staged\n")
-    refs = fresh.refs()
-    fresh.answers.append(True)
+    remote = git(fresh.remote, "for-each-ref")
+    fresh.answers += [True, False]                                                    # write; the push is declined here
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0, answer
-    assert fresh.answers == [] and fresh.questions == [f"Write 11 files into {fresh.repo.resolve()} and stage them? [y/N]"]
+    assert fresh.answers == [] and fresh.questions == [f"Write 11 files into {fresh.repo.resolve()} and stage them? [y/N]",
+                                                      "Push main to origin? [y/N]"]
     written = sorted(OWN + SHIPPED)
     assert f"written and staged: {', '.join(written)}" in answer.out
-    assert fresh.staged() == written and fresh.tree() == sorted(written + ["README.md", "notes.txt"])
-    assert fresh.refs() == refs                                                       # no branch, no commit
+    assert fresh.tree() == sorted(written + ["README.md", "notes.txt"])
+    assert fresh.staged() == [] and sorted(git(fresh.repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").split()) == written
+    assert git(fresh.remote, "for-each-ref") == remote                                # committed here, nothing pushed
     assert not WRITING & set(fresh.github.calls)
     shown = steps_shown(answer)
-    assert all(shown[f"file {path}"] == "ok" for path in written) and shown["commit"] == "owner"
-    assert "Result: SETUP INCOMPLETE" in answer.out and answer.next.startswith("commit: commit the staged files")
+    assert all(shown[f"file {path}"] == "ok" for path in written) and shown["commit"] == "ok"
+    assert "Result: SETUP INCOMPLETE" in answer.out and answer.next == "factory init"
     frame = yaml.safe_load((fresh.repo / FRAME_PATH).read_bytes())
     assert frame == {"schema": "factory/frame/1", "project": "trusscalc", "owner": "owner@role-human",
                      "approvers": ["owner@role-human"], "confidentiality": "open", "agent": "test"}
@@ -367,10 +301,11 @@ def test_init_writes_the_missing_files_after_one_confirmation_stages_exactly_the
 
     (fresh.repo / FRAME_PATH).write_bytes(b"schema: factory/frame/1\nproject: trusscalc\nowner: owner@role-human\n"
                                           b"approvers: [owner@role-human]\nconfidentiality: open\nagent: test\nnote: mine\n")
-    again = fresh.factory("init", "--agent", "test")                                  # nothing to write: no question
-    assert again.code == 0 and "written and staged" not in again.out and fresh.answers == []
-    assert fresh.staged() == written and (fresh.repo / FRAME_PATH).read_bytes().endswith(b"note: mine\n")   # never replaced
-    assert fresh.refs() == refs
+    fresh.answers.append(False)
+    again = fresh.factory("init", "--agent", "test")                                  # nothing to write: only the push is asked
+    assert again.code == 0 and "written and staged" not in again.out and fresh.questions[-1] == "Push main to origin? [y/N]"
+    assert (fresh.repo / FRAME_PATH).read_bytes().endswith(b"note: mine\n")          # never replaced
+    assert git(fresh.remote, "for-each-ref") == remote
 
 
 @pytest.mark.req("FR-175")
@@ -391,10 +326,11 @@ def test_a_run_that_stops_at_a_file_another_program_holds_keeps_what_it_wrote_an
     assert len(before_it) == 4 and fresh.staged() == [] and fresh.tree() == sorted(before_it + ["README.md"])
 
     monkeypatch.setattr(Path, "write_bytes", real)
-    fresh.answers.append(True)
+    fresh.answers += [True, False]
     answer = fresh.factory("init", "--agent", "test")
-    assert answer.code == 0 and fresh.questions[-1].startswith("Write 7 files")
-    assert fresh.staged() == sorted(OWN + SHIPPED)                                    # the four of the run before are staged too
+    assert answer.code == 0 and fresh.questions[-2].startswith("Write 7 files")
+    assert sorted(git(fresh.repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").split()) == sorted(OWN + SHIPPED)
+    # the four of the run before are committed too
 
 
 @pytest.mark.req("FR-175", "SR-048")
@@ -410,17 +346,16 @@ def test_init_writes_nothing_without_a_yes_and_nothing_without_a_terminal(fresh,
 
 
 @pytest.mark.req("FR-175")
-def test_after_the_owners_commit_the_files_are_on_main_and_only_the_owner_steps_remain(fresh):
-    fresh.answers.append(True)
+def test_after_the_commit_the_files_are_on_main_and_the_push_and_the_owner_steps_remain(fresh):
+    fresh.answers += [True, False]
     assert fresh.factory("init", "--agent", "test").code == 0
-    git(fresh.repo, "commit", "-q", "-m", "Set up the factory")
-    answer = fresh.factory("init", "--agent", "test", "--json")
+    answer = fresh.factory("init", "--agent", "test", "--dry-run", "--json")
     data = answer.json["data"]
     states = {s["id"]: s for s in data["plan"]}
     assert all(states[f"file {path}"]["observed"] == "on main" for path in OWN + SHIPPED)
-    assert states["commit"]["state"] == "ok" and states["default-branch"]["state"] == "owner"
-    assert states["default-branch"]["observed"].endswith("1 commits that origin lacks") and states["default-branch"]["diagnosis"] == "git push origin main"
-    assert states["records-branch"]["state"] == "owner" and states[f"file {POLICY_PATH}"]["diagnosis"].startswith("not signed yet")
+    assert states["commit"]["state"] == "ok" and states["default-branch"]["state"] == "to do"
+    assert states["default-branch"]["observed"].endswith("1 commits that origin lacks") and "git push origin main" in states["default-branch"]["diagnosis"]
+    assert states["records-branch"]["state"] == "to do" and states[f"file {POLICY_PATH}"]["diagnosis"].startswith("not signed yet")
     assert data["result"] == INCOMPLETE and data["written"] == []
 
 

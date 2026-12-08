@@ -32,7 +32,7 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
-from factory.cli import activity, guard, key_agent, views, workflow as workflow_module
+from factory.cli import activity, guard, init_run, key_agent, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
@@ -751,13 +751,16 @@ def _github_or_none(session: Session):
 
 
 def init(session: Session, args) -> Result:
-    """The local part of setting up a project: the plan, then the missing files after one confirmation (FR-175, FR-176).
+    """Set up a clone as a project: the plan, then every open step, each after a confirmation (FR-175, FR-176).
 
     Without --dry-run the guard comes first (ADR-0014, SR-048): nothing is read
     before it has passed. --dry-run reads only and may run from any install.
-    GitHub is read, never changed: a baseline item that is missing is a step of
-    the next run. A file that exists is never replaced. A repeated run finds
-    what the run before it left and goes on from there.
+    The files of the factory are written and staged after one confirmation,
+    committed with the human key (ssh-keygen asks the passphrase) and pushed
+    after another; on a protected main they go through an owner branch and a
+    pull request (ADR-0009). A file that exists is never replaced. The plan is
+    made again after every step, so a repeated run finds what the run before
+    it left and goes on from there.
     """
     if not args.dry_run:
         guard.require()
@@ -780,18 +783,46 @@ def init(session: Session, args) -> Result:
         except (PermissionError, RuntimeError) as exc:
             raise Environment("file_not_written", str(exc), command(session.command("init"))) from None
         made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
+    declined = None
+    if not args.dry_run:
+        made, declined = _perform_steps(session, made, github, inputs)
     _show_plan(session, made, written, args.dry_run)
     data = _init_data(made, args.dry_run, written)
+    if declined is not None:
+        session.out.show(f"stopped at the step {declined.id}: not confirmed; nothing after it was changed")
+        return Result("done", data, command(session.command("init")))
     blocked = [step for step in made.steps if step.blocked]
     if blocked:
         return Result("refused", data, action(f"{blocked[0].id}: {blocked[0].diagnosis}"),
                       {"code": "init_blocked", "text": f"{len(blocked)} steps are blocked: {', '.join(s.id for s in blocked)}"})
     left = [step for step in made.steps if step.open]
+    waiting = sorted((step for step in made.steps if step.waiting), key=lambda step: not step.work)   # the one with the owner's command first
+    if not left and waiting:
+        return Result("done", data, action(f"{waiting[0].id}: {waiting[0].diagnosis}"))
     if not left:
         return Result("done", data, session.next_from_inbox() if made.repository else None)
     if args.dry_run and made.files:
         return Result("done", data, command(session.command("init")))
     return Result("done", data, action(f"{left[0].id}: {left[0].work}" + (f" ({left[0].diagnosis})" if left[0].diagnosis else "")))
+
+
+def _perform_steps(session: Session, made: project_init.Plan, github, inputs) -> tuple[project_init.Plan, project_init.Step | None]:
+    """Every open step init performs itself, in order, planning again after each. Returns the plan and a declined step."""
+    while (step := next((s for s in made.steps if s.open), None)) is not None:
+        if not stdin_is_terminal():
+            raise Environment("no_terminal", f"the step {step.id} needs a confirmation at a terminal; nothing more was changed",
+                              action("run this command yourself, in a terminal, or look at the plan with --dry-run"))
+        try:
+            outcome = init_run.perform(session, made, step, github, lambda question: confirm(session.out, question))
+        except init_run.Stopped as exc:
+            _show_plan(session, made, [], False)
+            raise Environment("init_step_failed", str(exc), command(session.command("init"))) from None
+        if outcome is None:
+            return made, None
+        if outcome is False:
+            return made, step
+        made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
+    return made, None
 
 
 def _init_data(made: project_init.Plan, dry_run: bool, written: list[str]) -> dict[str, Any]:

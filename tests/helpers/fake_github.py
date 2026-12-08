@@ -46,6 +46,9 @@ IDENTITY = "https://github.com/owner/trusscalc/.github/workflows/verify-trusted.
 
 
 class FakeGitHub(GitHub):
+    # Every method that changes something on GitHub. A reading command and a dry run reach none of them.
+    WRITES = frozenset({"create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request"})
+
     def __init__(self, heads=None):
         self.heads = heads or {}              # branch -> commit, as the remote holds it
         self.pulls = []
