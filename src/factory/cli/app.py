@@ -10,6 +10,7 @@ import argparse
 import json
 import sys
 
+from factory.adapters import adapter_names
 from factory.cli import commands, config
 from factory.cli.errors import EXIT_CODES, CommandError, Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output, scrubbed
@@ -19,6 +20,7 @@ SCHEMA = "factory/cli/1"
 DESCRIPTION = """The command line of the AI Software Factory.
 
   factory doctor                          check the environment and the project
+  factory init [--dry-run]                set up a clone as a project: the plan, then the missing files (RC-010)
   factory inbox                           everything that waits for you
   factory status [--all]                  the table of runs
   factory chain REQ-…                     the chain of a requirement, as a tree
@@ -110,6 +112,17 @@ def build_parser() -> Parser:
     poll = dict(type=_seconds, default=30, metavar="SECONDS", help="pause between two looks at the run (default: 30)")
 
     add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
+    made = add("init", commands.init, "Set up the clone of a repository on GitHub as a project of the factory, the local part: "
+               "a plan of every step of github-and-ci.md 7 and 8, then the missing files of the factory after your "
+               "confirmation, staged and nothing else. A file that exists is never replaced; GitHub is read, never changed. "
+               "The project is this folder unless --project names another; the configuration file is not asked. Runs only "
+               "from a clean checkout of main of the factory (ADR-0014), except --dry-run, which reads only.")
+    made.set_defaults(project_from_file=False)
+    made.add_argument("--dry-run", action="store_true", default=False, dest="dry_run",
+                      help="show the plan as text or --json and change nothing, locally or on GitHub")
+    made.add_argument("--agent", default=None, choices=adapter_names(), help="the adapter of a new project, for its frame")
+    made.add_argument("--confidentiality", default="open", choices=("open", "restricted"),
+                      help="the level of a new project, for its frame (default: open)")
     add("inbox", commands.inbox, "Everything that waits for you, each with its reason and the command that resolves it. "
                                  "Reads the local clone only; fetch first.")
     made = add("status", commands.status, "The table of runs: what the records and GitHub say about each. Reads only.")

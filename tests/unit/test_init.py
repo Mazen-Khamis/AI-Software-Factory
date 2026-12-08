@@ -253,3 +253,133 @@ def test_observe_clone_sees_a_fresh_clone_with_its_remote_and_nothing_of_the_fac
     assert not clone.local_records and clone.remote_records is False and clone.signers is None and not clone.signed_policy
     assert set(clone.files) == set(OWN) | set(SHIPPED) and set(clone.files.values()) == {(MISSING, MISSING)}
     assert project_init.observe_clone(fresh.repo / "no-such-folder").is_repository is False
+
+
+# ----------------------------------------------------------------- dry run
+
+@pytest.mark.req("FR-176", "SR-048")
+def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
+    before = fresh.refs(), fresh.tree()
+    answer = fresh.factory("init", "--dry-run", "--agent", "test")
+    assert answer.code == 0, answer
+    shown = steps_shown(answer)
+    assert all(shown[f"file {path}"] == "to do" for path in OWN + SHIPPED), shown
+    assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
+    assert shown["commit"] == "ok" and shown["records-branch"] == "owner"           # no file yet to commit; the branch is the owner's
+    assert all(shown[f"github {item}"] == "ok" for item in ("protection main", "ruleset factory-records", "workflow permissions",
+                                                            "secret scanning", "event policy", "signing key"))
+    assert shown["check"] == "ok" and "not run" in answer.out
+    assert "Plan: SETUP INCOMPLETE (a dry run: nothing was changed)" in answer.out
+    assert answer.next == "factory init"
+    assert (fresh.refs(), fresh.tree()) == before and fresh.staged() == []
+    assert not WRITING & set(fresh.github.calls), fresh.github.calls
+    assert public(fresh.human).split()[1] not in answer.text and "PRIVATE" not in answer.text
+
+    made = fresh.factory("init", "--dry-run", "--agent", "test", "--json").json
+    assert made["command"] == "init" and made["outcome"] == "done"
+    data = made["data"]
+    assert data["dry_run"] is True and data["result"] == INCOMPLETE and data["repository"] == "owner/trusscalc" and data["written"] == []
+    assert {s["id"] for s in data["plan"] if s["state"] == "to do"} == {f"file {p}" for p in OWN + SHIPPED}
+    assert (fresh.refs(), fresh.tree()) == before
+
+
+@pytest.mark.req("FR-176")
+def test_dry_run_on_a_non_compliant_repository_lists_exactly_the_differences(fresh):
+    fresh.github.protect(enforce_admins={"enabled": False})
+    fresh.github.permissions["default_workflow_permissions"] = "write"
+    (fresh.repo / ".github" / "workflows").mkdir(parents=True)
+    (fresh.repo / ".github" / "workflows" / "verify-trusted.yml").write_bytes(b"name: something else\n")
+    answer = fresh.factory("init", "--dry-run", "--agent", "test")
+    shown = steps_shown(answer)
+    assert answer.code == 1 and "REFUSED (init_blocked)" in answer.out and "Plan: BLOCKED" in answer.out
+    assert shown["file .github/workflows/verify-trusted.yml"] == "BLOCKED" and "replaces no file" in answer.out
+    assert shown["github protection main"] == "next run" and "administrators" in answer.out
+    assert shown["github workflow permissions"] == "next run" and "not read-only" in answer.out
+    assert shown["github secret scanning"] == shown["github event policy"] == "ok"
+    assert fresh.tree() == [".github/workflows/verify-trusted.yml", "README.md"] and fresh.staged() == []
+    assert not WRITING & set(fresh.github.calls)
+
+
+@pytest.mark.req("FR-176", "SR-048")
+def test_dry_run_without_github_access_shows_every_github_item_as_unavailable_and_blocks(fresh):
+    fresh.github.offline_only = True
+    answer = fresh.factory("init", "--dry-run", "--agent", "test", "--json")
+    assert answer.code == 1
+    made = answer.json
+    assert made["outcome"] == "refused" and made["error"]["code"] == "init_blocked" and made["data"]["result"] == BLOCKED
+    github_steps = [s for s in made["data"]["plan"] if s["id"].startswith("github ")]
+    assert len(github_steps) == 6 and all(s["observed"] == UNAVAILABLE and s["blocked"] for s in github_steps)
+    assert "ok" not in {s["state"] for s in github_steps}
+    assert fresh.staged() == [] and fresh.tree() == ["README.md"]
+
+
+@pytest.mark.req("SR-048")
+def test_dry_run_runs_from_any_install_and_init_without_it_asks_the_guard_before_anything_else(fresh, monkeypatch):
+    monkeypatch.setattr(guard, "problem", lambda folder=None: "it is on the branch 'wp/a1-init-local', not on main")
+    assert fresh.factory("init", "--dry-run", "--agent", "test").code == 0
+
+    def asked(*args, **kwargs):
+        raise AssertionError("GitHub was asked before the guard had passed")
+    monkeypatch.setattr(factory.verification, "GhCli", asked)
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 3 and "checkout_not_released" not in answer.out and "not on main" in answer.err
+    assert fresh.tree() == ["README.md"] and fresh.staged() == []
+
+
+@pytest.mark.req("FR-175")
+def test_init_takes_the_working_directory_and_never_the_project_of_the_configuration_file(fresh, tmp_path):
+    home = tmp_path / "home" / ".factory"
+    home.mkdir(parents=True)
+    other = tmp_path / "other"
+    other.mkdir()
+    (home / "config.toml").write_text(f'project = "{str(other).replace(chr(92), "/")}"\n', encoding="utf-8")
+    answer = fresh.factory("init", "--dry-run", "--agent", "test")
+    assert answer.code == 0 and answer.project_line == f"project: {fresh.repo.resolve()} (the working directory)"
+    assert fresh.factory("inbox").project_line.endswith("(the configuration file " + str(home / "config.toml") + ")")
+
+
+# ------------------------------------------------------ a project like trusscalc
+
+@pytest.fixture
+def trusscalc(tmp_path, monkeypatch, capsys):
+    """A project set up as trusscalc is: shipped files, frame and signers on main, a signed policy, both branches on origin."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    made.project.commit("main", {POLICY_PATH: POLICY, SIGNATURE_PATH: signed_policy(made.project.human, POLICY, tmp_path / "sig")})
+    made.project.git("push", "--quiet", "origin", "refs/heads/main:refs/heads/main")
+    made.project.git("reset", "--quiet", "--hard", "main")
+    return made
+
+
+@pytest.mark.req("FR-175", "IR-029")
+def test_a_repository_set_up_as_trusscalc_gives_no_planned_change_and_is_ready(trusscalc):
+    refs = trusscalc.project.git("for-each-ref")
+    tree = sorted(p.name for p in trusscalc.project.repo.rglob("*") if p.is_file() and ".git" not in p.parts)
+    for arguments in (("init", "--dry-run"), ("init",), ("init", "--json")):
+        answer = trusscalc.factory(*arguments)
+        assert answer.code == 0, answer
+        if "--json" in arguments:
+            data = answer.json["data"]
+            assert data["result"] == READY and data["written"] == [] and data["dry_run"] is False
+            assert all(s["state"] == "ok" and not s["work"] for s in data["plan"]), [s for s in data["plan"] if s["state"] != "ok"]
+            assert [s["id"] for s in data["plan"]][-1] == "check" and data["plan"][-1]["observed"] == "passed"
+        else:
+            assert set(steps_shown(answer).values()) == {"ok"} and f"{'Plan' if '--dry-run' in arguments else 'Result'}: READY" in answer.out
+    assert trusscalc.project.git("for-each-ref") == refs and trusscalc.project.git("status", "--porcelain") == ""
+    assert sorted(p.name for p in trusscalc.project.repo.rglob("*") if p.is_file() and ".git" not in p.parts) == tree
+    assert not WRITING & set(trusscalc.github.calls), trusscalc.github.calls
+
+
+@pytest.mark.req("IR-029")
+def test_on_trusscalc_a_setting_that_is_lowered_is_named_by_init_and_by_doctor_alike(trusscalc, monkeypatch):
+    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
+    trusscalc.github.protect(allow_force_pushes={"enabled": True})
+    trusscalc.github.rules["factory-records"] = [{"type": "deletion"}]
+    answer = trusscalc.factory("init", "--dry-run", "--json")
+    steps = {s["id"]: s for s in answer.json["data"]["plan"]}
+    assert steps["github protection main"]["observed"] == "the protection rule of main allows a force push"
+    assert steps["github ruleset factory-records"]["observed"] == ('no active ruleset of factory-records has the rule "block force pushes"; '
+                                                                   'no active ruleset of factory-records has the rule "require linear history"')
+    assert steps["check"]["observed"].startswith("not run")                            # steps are open: the check waits
+    doctor = trusscalc.factory("doctor", "--json").json["data"]
+    rules = next(c for c in doctor["checks"] if c["name"].startswith("rules of the project"))
+    assert not rules["ok"] and "allows a force push" in rules["detail"] and "block force pushes" in rules["detail"]

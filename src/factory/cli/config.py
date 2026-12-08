@@ -129,6 +129,8 @@ def load(options) -> Config:
     The project: `--project`, then FACTORY_PROJECT, then the working directory
     if it is a project of the factory, then the file. If none of them names
     one, it is the working directory, and the command says what it lacks.
+    A subcommand whose parser sets `project_from_file` to False (`init`, which
+    sets up a folder that is no project yet) never takes it from the file.
     """
     from_file = None
 
@@ -157,7 +159,7 @@ def load(options) -> Config:
             from_file = read_file()
         if here is not None:
             project, source = here, WORKING_DIRECTORY
-        elif from_file.get("project"):
+        elif from_file.get("project") and getattr(options, "project_from_file", True):
             project, source = Path(from_file["project"]), FILE
         else:
             project, source = Path("."), WORKING_DIRECTORY

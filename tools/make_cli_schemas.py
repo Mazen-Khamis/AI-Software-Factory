@@ -18,7 +18,7 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
+COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -87,8 +87,16 @@ event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": 
 
 policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number})
 
+STEP_KINDS = ["clone", "file", "key", "github", "check"]
+STEP_STATES = ["ok", "to do", "next run", "owner", "BLOCKED"]
+step = obj({"id": text, "kind": {"enum": STEP_KINDS}, "state": {"enum": STEP_STATES}, "observed": text, "desired": text,
+            "work": text, "blocked": flag, "authority": {"enum": ["none", "owner-confirm", "owner-github"]}, "diagnosis": text})
+
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
+    # RC-010 (FR-175, FR-176): the plan of `factory init`, and what a run wrote
+    "init": obj({"dry_run": flag, "repository": maybe(text), "result": {"enum": ["READY", "SETUP INCOMPLETE", "BLOCKED"]},
+                 "plan": many(step), "written": many(text)}),
     "inbox": obj({"items": many(inbox_item), "count": number}),
     # proposed with RC-003 Draft 5 (FR-147); local records only
     "overview": obj({

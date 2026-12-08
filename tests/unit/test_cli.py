@@ -338,6 +338,7 @@ KEY_COMMANDS = {
     "run": ["run", TASK], "resume": ["resume", "eac8f1"], "verify": ["verify", "RUN-20261126T224700Z-eac8f1"],
     "merge": ["merge", "eac8f1"], "merge owner": ["merge", "owner", "owner/new-task"],
     "session open": ["session", "open"], "session close": ["session", "close"],
+    "init": ["init"],                                                     # guarded without --dry-run (ADR-0014, SR-048)
 }
 
 
@@ -1041,7 +1042,7 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     table = (ROOT / "docs" / "03-architecture" / "spec" / "command-line.md").read_text(encoding="utf-8")
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
-    assert named == ["doctor", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change",
+    assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change",
                      "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export",
                      "session open", "session status", "session close"]
     for name in named:
