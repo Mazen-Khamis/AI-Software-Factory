@@ -326,6 +326,9 @@ def wanted_files(clone: Clone, inputs: Inputs) -> tuple[dict[str, bytes], dict[s
             files[FRAME_PATH], files[SIGNERS_PATH] = made[FRAME_PATH], made[SIGNERS_PATH]
         except ValueError as exc:
             reasons[FRAME_PATH] = reasons[SIGNERS_PATH] = str(exc)
+    for path, other in ((FRAME_PATH, SIGNERS_PATH), (SIGNERS_PATH, FRAME_PATH)):     # one call makes both: neither without the other
+        if other in reasons and path not in reasons:
+            reasons[path] = f"made together with {other}: {reasons[other]}"
     return files, reasons
 
 
