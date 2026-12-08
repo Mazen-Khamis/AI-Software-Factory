@@ -212,9 +212,18 @@ def change(github, what):
     if what == "no protection rule":
         github.protection = None
     elif what == "one required check":
-        github.protect(required_status_checks={"strict": True, "contexts": ["verify-trusted"], "checks": []})
+        github.protect(required_status_checks={"strict": True, "contexts": ["verify-trusted"],
+                                               "checks": [{"context": "verify-trusted", "app_id": 15368}]})
     elif what == "not up to date":
-        github.protect(required_status_checks={"strict": False, "contexts": ["verify-trusted", "approval-gate"]})
+        github.protect(required_status_checks={"strict": False, "contexts": ["verify-trusted", "approval-gate"],
+                                               "checks": [{"context": "verify-trusted", "app_id": 15368},
+                                                          {"context": "approval-gate", "app_id": 15368}]})
+    elif what == "check from any source":
+        github.protect(required_status_checks={"strict": True, "contexts": ["verify-trusted", "approval-gate"],
+                                               "checks": [{"context": "verify-trusted", "app_id": 15368},
+                                                          {"context": "approval-gate", "app_id": None}]})
+    elif what == "one required review":
+        github.protect(required_pull_request_reviews={"required_approving_review_count": 1})
     elif what == "not for administrators":
         github.protect(enforce_admins={"enabled": False})
     elif what == "no ruleset":
@@ -240,6 +249,8 @@ def change(github, what):
     ("one required check", "does not require the check approval-gate"),
     ("not up to date", "does not require the branch to be up to date"),
     ("not for administrators", "does not hold for administrators"),
+    ("check from any source", "does not bind the check approval-gate to the app GitHub Actions"),
+    ("one required review", "requires 1 reviews; one account can give none"),
     ("no ruleset", 'no active ruleset of factory-records has the rule "block force pushes"'),
     ("ruleset allows force push", 'has the rule "block force pushes"'),
     ("rulesets unreadable", "the rulesets of factory-records could not be read"),

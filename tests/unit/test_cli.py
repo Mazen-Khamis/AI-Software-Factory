@@ -526,7 +526,8 @@ def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made
     assert [c["name"] for c in doctor["checks"]] == [
         "git", "gh", "gitleaks", "factory checkout clean on main", "human key present (not read)",
         "recording key present (not read)", "FACTORY_ASSISTANT_API_KEY (value not read)", "ANTHROPIC_API_KEY not set",
-        "no key in an ssh-agent", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)"]
+        "no key in an ssh-agent", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)",
+        "local main is the one of origin (github-and-ci.md, 8.5)"]
     assert doctor["failed"] == 0
 
 
@@ -934,7 +935,7 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     made.github.protection = None
     answer = made.factory("doctor")
     lines = {line.split("  ")[0]: line for line in answer.out.splitlines()[2:-1]}
-    assert answer.code == 3 and len(lines) == 12, answer
+    assert answer.code == 3 and len(lines) == 13, answer
     assert re.search(r"^git\s+ok\s+git version 2\.47\.0$", lines["git"])
     assert "MISSING" in lines["gh"] and "attestations need 2.102.0 or later" in lines["gh"]
     assert "MISSING" in lines["gitleaks"] and "cannot be run" in lines["gitleaks"]
@@ -942,7 +943,8 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     assert re.search(r"recording key present \(not read\)\s+ok", answer.out)
     assert "MISSING" in lines["rules of the project (github-and-ci.md, 8.3)"] and "protection rule" in answer.out
     assert re.search(r"shipped files\s+ok", answer.out)
-    assert answer.err == ("environment: 4 of 12 checks failed: gh, gitleaks, human key present (not read), "
+    assert re.search(r"local main is the one of origin \(github-and-ci.md, 8.5\)\s+ok", answer.out)
+    assert answer.err == ("environment: 4 of 13 checks failed: gh, gitleaks, human key present (not read), "
                           "rules of the project (github-and-ci.md, 8.3)\n")
     assert answer.next.startswith("repair: gh (")
     # the keys are not read: a key file that cannot be a key is present all the same

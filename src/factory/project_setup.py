@@ -42,6 +42,7 @@ from factory.records import new_record_id
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH, RecordsBranch, WriteRefused
 
 REQUIRED_CHECKS = ("verify-trusted", "approval-gate")
+ACTIONS_APP_ID = 15368        # the app GitHub Actions, the only source the required checks may come from (section 7.1)
 # Section 7.3: the workflows of a project and the only events that may start each.
 EVENT_POLICY = {".github/workflows/verify-trusted.yml": ("pull_request_target",),
                 ".github/workflows/approval-gate.yml": ("pull_request_target",),
@@ -240,16 +241,23 @@ def protection_rule_problems(rule: dict[str, Any] | None, default: str) -> list[
         return [f"{default} has no protection rule"]
     problems = []
     status = rule.get("required_status_checks") or {}
-    contexts = set(status.get("contexts") or []) | {c.get("context") for c in status.get("checks") or []}
+    checks = {c.get("context"): c.get("app_id") for c in status.get("checks") or []}
+    contexts = set(status.get("contexts") or []) | set(checks)
     for name in REQUIRED_CHECKS:
         if name not in contexts:
             problems.append(f"the protection rule of {default} does not require the check {name}")
+        elif checks.get(name) != ACTIONS_APP_ID:
+            problems.append(f"the protection rule of {default} does not bind the check {name} to the app GitHub Actions")
     if status.get("strict") is not True:
         problems.append(f"the protection rule of {default} does not require the branch to be up to date")
     if (rule.get("enforce_admins") or {}).get("enabled") is not True:
         problems.append(f"the protection rule of {default} does not hold for administrators (\"Do not allow bypassing the above settings\" is off)")
-    if "required_pull_request_reviews" not in rule:
+    reviews = rule.get("required_pull_request_reviews")
+    if reviews is None:
         problems.append(f"the protection rule of {default} does not require a pull request")
+    elif reviews.get("required_approving_review_count", 0) != 0:
+        problems.append(f"the protection rule of {default} requires {reviews['required_approving_review_count']} reviews; "
+                        "one account can give none")
     for field, meaning in (("allow_force_pushes", "allows a force push"), ("allow_deletions", "allows the deletion of the branch")):
         if (rule.get(field) or {}).get("enabled") is not False:
             problems.append(f"the protection rule of {default} {meaning}")

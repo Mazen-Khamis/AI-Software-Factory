@@ -719,6 +719,9 @@ def doctor(session: Session, args) -> Result:
         except Environment as exc:
             problems = [exc.text]
         check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))
+        behind = project_setup.default_branch_problems(session.project, REMOTE, "main")
+        check("local main is the one of origin (github-and-ci.md, 8.5)", not behind, "; ".join(behind) or f"main at {head[:7]}")
+
     def status(found: dict[str, Any]) -> str:
         return "MISSING" if not found["ok"] else "warning" if found["detail"].startswith(WARNING) else "ok"
 
