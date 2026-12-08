@@ -16,7 +16,7 @@ import factory.verification
 from factory import project_init
 from factory.cli import app, commands, guard
 from factory.project_init import (
-    BLOCKED, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
+    BLOCKED, CLONE, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
     Baseline, Clone, Inputs, Plan, Step, owner_key, steps_of, unavailable, wanted_files,
 )
 from factory.project_setup import shipped_files
@@ -38,7 +38,8 @@ def set_up_clone(**changes):
     files = {path: (PRESENT, PRESENT) for path in OWN} | {path: (SAME, SAME) for path in SHIPPED}
     fields = dict(folder="C:/clone", is_repository=True, head_branch="main", remote_url="https://github.com/owner/trusscalc.git",
                   repository="owner/trusscalc", local_main="a" * 40, remote_main="a" * 40, main_ahead=0, local_records=True,
-                  remote_records=True, files=files, signers=b"owner@role-human ssh-ed25519 AAAAC3Nza\n", signed_policy=True)
+                  remote_records=True, files=files, signers=b"owner@role-human ssh-ed25519 AAAAC3Nza\n", signed_policy=True,
+                  gpg_format="ssh", signing_key="C:/keys/human.pub")
     return Clone(**{**fields, **changes})
 
 
@@ -90,7 +91,7 @@ def test_a_clone_and_a_github_that_are_set_up_give_a_plan_in_which_every_step_is
     assert [step.id for step in steps] == ["repository", "remote", "default-branch", *(f"file {p}" for p in OWN + SHIPPED),
                                            "commit", "records-branch", "github protection main", "github ruleset factory-records",
                                            "github workflow permissions", "github fork approval", "github allowed actions",
-                                           "github secret scanning", "github event policy", "github signing key"]
+                                           "github secret scanning", "github event policy", "github signing key", "signing-config"]
     assert all(step.state == "ok" and not step.work and not step.blocked for step in steps), [s for s in steps if s.state != "ok"]
     assert Plan("owner/trusscalc", tuple(steps), {}).result == READY
 
@@ -187,6 +188,23 @@ def test_the_commit_and_the_records_branch_are_steps_of_the_owner_with_their_com
     assert records.waiting and "recording key" in records.work and records.diagnosis.startswith(f"after {SIGNERS_PATH} is on main")
 
 
+@pytest.mark.req("FR-175", "SR-048")
+def test_the_signing_configuration_of_the_clone_is_set_only_when_nothing_of_it_is_set(tmp_path):
+    """VR-016, finding 4: the owner's own commits in a new project need gpg.format ssh and user.signingkey; a setting that is set stays."""
+    human = keygen(tmp_path, "h")
+    inputs = Inputs(agent="test", human_public_key=public(human), recording_public_key=public(keygen(tmp_path, "r")), human_key=str(human))
+    unset = by_id(steps_of(set_up_clone(gpg_format=None, signing_key=None), set_up_baseline(), {}, {}, inputs))["signing-config"]
+    assert unset.state == "to do" and unset.kind == CLONE and unset.authority == CONFIRM
+    assert unset.work == f"set gpg.format ssh and user.signingkey {human}.pub" and "opens no key" in unset.diagnosis
+    for given in (dict(gpg_format="openpgp", signing_key=None), dict(gpg_format=None, signing_key="ABCDEF"), dict()):
+        kept = by_id(steps_of(set_up_clone(**given), set_up_baseline(), {}, {}, inputs))["signing-config"]
+        assert kept.state == "ok" and "as configured" in kept.diagnosis, given
+    assert by_id(steps_of(set_up_clone(gpg_format="openpgp", signing_key=None), set_up_baseline(), {}, {}, inputs))["signing-config"] \
+        .observed == "gpg.format openpgp, user.signingkey not set"
+    no_key = by_id(steps_of(set_up_clone(gpg_format=None, signing_key=None), set_up_baseline(), {}, {}, Inputs(agent="test")))["signing-config"]
+    assert no_key.blocked and ".pub" in no_key.diagnosis
+
+
 @pytest.mark.req("FR-176")
 def test_the_check_step_is_never_ok_unless_the_check_ran():
     """VR-016, finding 3: "not run" read as ok."""
@@ -256,7 +274,8 @@ def test_a_dry_run_without_agent_on_a_fresh_clone_blocks_the_frame_and_the_list_
     assert shown[f"file {FRAME_PATH}"] == "BLOCKED" and shown[f"file {SIGNERS_PATH}"] == "BLOCKED" and "--agent" in answer.out
     assert shown[f"file {POLICY_PATH}"] == "to do" and all(shown[f"file {path}"] == "to do" for path in SHIPPED)
     assert shown["commit"] == "waiting" and "nothing to commit yet" in answer.out    # VR-016, finding 2: never ok before the commit
-    assert shown["check"] == "waiting"
+    assert shown["check"] == "waiting" and shown["signing-config"] == "to do"
+    assert git(fresh.repo, "config", "--local", "--get-regexp", "gpg|signingkey", check=False) == ""
     assert "Plan: BLOCKED" in answer.out and fresh.tree() == ["README.md"] and not fresh.MUTATING & set(fresh.github.calls)
 
 

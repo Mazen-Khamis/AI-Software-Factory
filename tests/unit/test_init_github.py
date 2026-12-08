@@ -51,7 +51,7 @@ SEND = "Send this change to GitHub? [y/N]"
 def to_ready(fresh):
     """A fresh repository up to the rule of main: files, commit, push, records branch, the items of 7.3 and 7.2."""
     fresh.github.fresh_repository()
-    fresh.answers += [True] * 11            # write, push, records, ruleset, permissions, forks, actions (2), scanning, 2 policies
+    fresh.answers += [True] * 12            # write, push, records, ruleset, permissions, forks, actions (2), scanning, 2 policies, signing
     return fresh.factory("init", "--agent", "test")
 
 
@@ -60,6 +60,9 @@ def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_e
     answer = to_ready(fresh)
     assert answer.code == 0, answer
     assert fresh.answers == [] and fresh.questions.count(SEND) == 8
+    assert fresh.questions[-1] == f"Set gpg.format ssh and user.signingkey {fresh.human}.pub in the configuration of this clone? [y/N]"
+    assert git(fresh.repo, "config", "--local", "--get", "gpg.format") == "ssh"
+    assert git(fresh.repo, "config", "--local", "--get", "user.signingkey") == f"{fresh.human}.pub"      # the path of the .pub file only
     sent = [name for name, body in fresh.github.sent]
     assert sent == ["create_ruleset", "set_workflow_permissions", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions",
                     "set_security", "create_event_policy", "create_event_policy"]
@@ -140,7 +143,7 @@ def test_github_that_cannot_enforce_an_item_blocks_it_and_the_next_run_continues
     assert fresh.github.repository()["security_and_analysis"]["secret_scanning"]["status"] == "disabled"
 
     del fresh.github.refuse["set_security"]
-    fresh.answers += [True] * 3
+    fresh.answers += [True] * 4                                                      # scanning, two policies, the signing configuration
     again = fresh.factory("init", "--agent", "test")
     assert again.code == 0 and fresh.answers == []
     assert [name for name, _ in fresh.github.sent][5:] == ["set_security", "create_event_policy", "create_event_policy"]
@@ -290,7 +293,7 @@ def test_the_whole_plan_and_the_local_steps_on_an_empty_repository_as_github_ans
     assert not [s for s in states.values() if s["blocked"]], [(s["id"], s["diagnosis"]) for s in states.values() if s["blocked"]]
     assert states["github protection main"]["state"] == "waiting" and states["github ruleset factory-records"]["state"] == "to do"
     assert states["commit"]["state"] == states["check"]["state"] == "waiting" and "unavailable" not in plan.out
-    assert plan.json["data"]["result"] == INCOMPLETE
+    assert states["signing-config"]["state"] == "to do" and plan.json["data"]["result"] == INCOMPLETE
     assert all(gh_call.api_method(args) == "GET" for args in github.calls if args[0] == "api"), github.calls
 
     fresh.answers += [True, False]
@@ -300,9 +303,33 @@ def test_the_whole_plan_and_the_local_steps_on_an_empty_repository_as_github_ans
     assert all(gh_call.api_method(args) == "GET" for args in github.calls if args[0] == "api"), github.calls
 
 
+# ------------------------------------------------------------- the signing configuration of the clone (VR-016, finding 4)
+
+@pytest.mark.req("FR-175", "SR-048")
+def test_a_signing_configuration_that_exists_stays_and_a_declined_one_is_not_set(fresh):
+    git(fresh.repo, "config", "--local", "gpg.format", "openpgp")
+    plan = fresh.factory("init", "--dry-run", "--agent", "test")
+    assert steps_shown(plan)["signing-config"] == "ok" and "gpg.format openpgp, user.signingkey not set" in plan.out
+    git(fresh.repo, "config", "--local", "--unset", "gpg.format")
+
+    fresh.github.fresh_repository()
+    fresh.github.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1}
+    fresh.answers += [True] * 12 + [False]                                        # everything up to the signing configuration
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 0 and "stopped at the step signing-config" in answer.out and fresh.answers == []
+    assert git(fresh.repo, "config", "--local", "--get-regexp", "gpg|signingkey", check=False) == ""
+    assert steps_shown(answer)["signing-config"] == "to do" and steps_shown(answer)["check"] == "waiting"
+
+    fresh.answers += [True]
+    done = fresh.factory("init", "--agent", "test")
+    assert done.code == 0 and "Result: READY" in done.out and fresh.answers == []
+    assert git(fresh.repo, "config", "--local", "--get", "user.signingkey") == f"{fresh.human}.pub"
+    assert "PRIVATE" not in done.text                                                                       # the private file is only named
+
+
 # ------------------------------------------------------------- resume (item 6)
 
-CONFIRMATIONS = 12      # write, push, records, the rule, ruleset, permissions, forks, actions (2), scanning, policies (2)
+CONFIRMATIONS = 13      # write, push, records, the rule, ruleset, permissions, forks, actions (2), scanning, policies (2), signing
 
 
 @pytest.mark.req("FR-175", "SR-048")

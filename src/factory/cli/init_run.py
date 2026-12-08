@@ -9,6 +9,7 @@ the signed commit is confirmed by the passphrase `ssh-keygen` asks for.
 from __future__ import annotations
 
 import json
+import os
 
 from factory import project_github, project_init, project_publish, project_setup
 from factory.merge_rule import GitHubError
@@ -49,6 +50,8 @@ def perform(session, made: project_init.Plan, step: project_init.Step, github, c
             return _publish(session, made, step, github, confirm)
         if step.id == "records-branch":
             return _records_branch(session, step, confirm)
+        if step.id == "signing-config":
+            return _signing_config(session, step, confirm)
     except (PublishError, GitHubError, WriteRefused, RecordsInvalid) as exc:
         raise Stopped(f"{step.id}: {exc}") from None
     return None
@@ -91,6 +94,16 @@ def _github_item(session, step: project_init.Step, github, confirm, again: bool)
             raise Blocked(step.id, f"GitHub refused the change: {exc}. The setting stays as it is; init never sets a weaker one. "
                           "A plan, a visibility or a missing permission of your login can be the reason") from None
         session.out.show("sent; read back by the next plan")
+    return True
+
+
+def _signing_config(session, step: project_init.Step, confirm) -> bool:
+    """The signing configuration of the clone for the owner's own commits; only the path of the .pub file is written."""
+    public = f"{os.path.abspath(session.config.key('human'))}.pub"
+    if not confirm(f"Set gpg.format ssh and user.signingkey {public} in the configuration of this clone? [y/N]"):
+        return False
+    project_publish.configure_signing(session.project, public)
+    session.out.show(f"set gpg.format ssh and user.signingkey {public} for this clone")
     return True
 
 

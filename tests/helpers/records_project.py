@@ -84,6 +84,8 @@ class Project:
         self.git("init", "--quiet", "--initial-branch=main")
         self.git("config", "core.autocrlf", "false")
         self.git("config", "commit.gpgsign", "false")
+        self.git("config", "gpg.format", "ssh")                         # the owner's clone signs with the human key already
+        self.git("config", "user.signingkey", f"{self.human}.pub")
         self.signers = (f"owner@role-human {public(self.human)}\n"
                         f"factory@role-factory {public(self.factory)}\n"
                         f"guest@role-human {public(self.guest)}\n").encode()

@@ -9,6 +9,7 @@ the temporary lift of ADR-0008 stays outside `init`.
     commit_signed       commit exactly the named files, signed with the human key, on main or the owner branch
     push                push one branch to origin, with the owner's credentials at the terminal
     fetch               bring one branch of origin here
+    configure_signing   gpg.format ssh and user.signingkey the .pub file of the human key, in the clone
     open_pull_request   the pull request of the owner branch
     switch              switch the working tree to a branch
 """
@@ -87,6 +88,14 @@ def fetch(repo: Path | str, branch: str) -> None:
     done = _git(repo, "fetch", "--quiet", REMOTE, f"refs/heads/{branch}:refs/heads/{branch}", interactive=True)
     if done.returncode != 0:
         raise PublishError(f"{branch} could not be fetched: {_text(done)}")
+
+
+def configure_signing(repo: Path | str, public_key_file: str) -> None:
+    """Set `gpg.format ssh` and `user.signingkey <public_key_file>` in the configuration of the clone. The file is only named."""
+    for name, value in (("gpg.format", "ssh"), ("user.signingkey", public_key_file)):
+        done = _git(repo, "config", "--local", name, value)
+        if done.returncode != 0:
+            raise PublishError(f"{name} could not be set: {_text(done)}")
 
 
 def open_pull_request(github, branch: str, files: list[str]) -> dict:
