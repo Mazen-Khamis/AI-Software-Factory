@@ -196,6 +196,28 @@ def test_a_merged_task_whose_states_changed_afterwards_is_stale_and_asks_nothing
     assert [(item["kind"], item["task"]) for item in items] == [("approve_states", OTHER_TASK)]    # the task never run still waits
 
 
+@pytest.mark.req("FR-146", "FR-150")
+def test_an_abandoned_task_asks_nothing_of_the_owner_until_its_states_are_approved_again_by_hand(tmp_path, monkeypatch, capsys):
+    """Finding of 8 Dec 2026 in trusscalc: TASK-0002, whose blocker was decided abandon, asked a new approval of its states in the
+    inbox and said "needs you" in the workflow; and a run it offered, the core refuses after an abandonment (FR-066)."""
+    failing = CliProject(tmp_path, monkeypatch, capsys, verification="failed")
+    failing.to_evidence()
+    blocker = failing.records("blocker")[0].id
+    assert failing.factory("decide", blocker, "abandon", "--note", "REQ-0001 is met by another task.").code == 0
+    decision = failing.records("decision")[0].id
+    found = stages(failing)
+    assert found["approval_of_states"]["state"] == "waiting" and found["approval_of_states"]["text"].startswith(f"abandoned by the decision {decision}")
+    assert found["approval_of_states"]["records"][-1] == decision and all(found[name]["command"] is None for name in activity.STAGES)
+    failing.project.commit("main", {SUPPORT_FILE: b"# fixtures of the acceptance tests, changed after the abandonment\n"})
+    found = stages(failing)                                                                # stale, as TASK-0002 after the re-keying
+    assert found["task"]["status"] == "stale" and all(found[name]["command"] is None for name in activity.STAGES)
+    items = failing.factory("inbox", "--json").json["data"]["items"]
+    assert [(item["kind"], item["task"]) for item in items] == [("approve_states", OTHER_TASK)]    # the task never run still waits
+    assert failing.factory("approve", "task", TASK).code == 0                              # by hand, the task is taken up again
+    found = stages(failing)
+    assert found["approval_of_states"]["state"] == "completed" and found["verification"]["command"] == f"factory run {TASK}"
+
+
 @pytest.mark.req("FR-150")
 def test_workflow_lists_each_run_with_agent_model_duration_use_and_its_trace_of_records(made):
     run = made.to_evidence()
@@ -227,7 +249,7 @@ def test_a_failed_verification_fails_its_stage_names_its_blocker_and_leaves_the_
 def chained(runs=(), approvals=(), status="approved") -> dict:
     """A task as `views.chain` gives it."""
     return {"id": "TASK-0001", "status": status, "tests": {"state": "sha256:" + "1" * 64, "acceptance_tests": ["tests/test_a.py"]},
-            "approvals": list(approvals), "runs": list(runs)}
+            "approvals": list(approvals), "runs": list(runs), "abandoned": None}
 
 
 def a_run(**changes) -> dict:

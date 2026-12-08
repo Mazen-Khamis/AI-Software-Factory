@@ -76,7 +76,7 @@ The routes the server answers, all with `GET`:
 | `/v0/session` | whether a session is open, what is left of it and the clause of its policy; never the key (RC-005) |
 | `/v0/events` | a stream that only says "fetch again" |
 
-Two more routes belong to the assistant and are no part of the contract yet (RC-009, proposed): `GET /v0/assistant` says whether it is configured and what it used, and `POST /v0/ask` takes a question. See [The assistant](#the-assistant-the-tab-ask).
+Two more routes belong to the assistant and are no part of the contract yet (RC-009, approved on 5 Dec 2026): `GET /v0/assistant` says whether it is configured and what it used, and `POST /v0/ask` takes a question. See [The assistant](#the-assistant-the-tab-ask).
 
 One route takes a decision (RC-005, second step): `POST /v0/changes/{RUN-…}/approve` and `/reject`, sent by `approve.js` after the human confirmed the dialog of a click, while a session is open. The request names the run in its path; an approval carries no body, a rejection carries the reason the human typed as JSON and nothing else. The server takes it only from its own page, with the token it made at its start and wrote into `index.html`, and hands the identifier, and the reason, to the core in a process of its own (`factory approve change RUN --session`, `factory reject RUN --session --reason …`); the core checks the policy, the grant, its time, its count and, for an approval, the evidence of exactly the head commit, and signs with the session key or refuses. See [Approve and Reject](#approve-and-reject-a-click-in-a-session).
 
@@ -162,7 +162,7 @@ sh tests/browser/run.sh
 
 ## The assistant: the tab Ask
 
-Proposed with RC-009 (FR-170, IR-027, SR-046) and the draft ADR-0012; not approved yet. The tab `Ask` of the inspector is a text field. The human types a question, the server asks a model of the provider, and the answer appears below with links to the records, tasks and runs it names. The assistant reads, summarises, explains and can move the command center to a view. It approves, signs, writes and merges nothing and never calls GitHub, whatever a question or a record says: it has eight tools, seven that read what the screens read and one that names a view, and nothing in an answer of a tool can add one.
+Added with RC-009 (FR-170, IR-027, SR-046; approved on 5 Dec 2026) and ADR-0012. The tab `Ask` of the inspector is a text field. The human types a question, the server asks a model of the provider, and the answer appears below with links to the records, tasks and runs it names. The assistant reads, summarises, explains and can move the command center to a view. It approves, signs, writes and merges nothing and never calls GitHub, whatever a question or a record says: it has eight tools, seven that read what the screens read and one that names a view, and nothing in an answer of a tool can add one.
 
 **Switch it on.** The assistant needs an API key of its own in the variable `FACTORY_ASSISTANT_API_KEY`, read once when `factory serve` starts.
 
