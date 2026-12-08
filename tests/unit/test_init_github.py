@@ -289,7 +289,8 @@ def test_the_whole_plan_and_the_local_steps_on_an_empty_repository_as_github_ans
     states = {s["id"]: s for s in plan.json["data"]["plan"]}
     assert not [s for s in states.values() if s["blocked"]], [(s["id"], s["diagnosis"]) for s in states.values() if s["blocked"]]
     assert states["github protection main"]["state"] == "waiting" and states["github ruleset factory-records"]["state"] == "to do"
-    assert states["commit"]["state"] == "waiting" and "unavailable" not in plan.out and plan.json["data"]["result"] == INCOMPLETE
+    assert states["commit"]["state"] == states["check"]["state"] == "waiting" and "unavailable" not in plan.out
+    assert plan.json["data"]["result"] == INCOMPLETE
     assert all(gh_call.api_method(args) == "GET" for args in github.calls if args[0] == "api"), github.calls
 
     fresh.answers += [True, False]

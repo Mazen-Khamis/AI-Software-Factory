@@ -572,8 +572,8 @@ def _check_step(clone: Clone, github, steps: list[Step], clock) -> Step:
     desired = "the check of github-and-ci.md 8.3 passes (factory doctor)"
     left = [step for step in steps if step.open or step.blocked or step.waiting]
     if left or clone.local_main is None:
-        return Step("check", CHECK, f"not run: {len(left)} steps are open or blocked", desired,
-                    diagnosis="run factory init again when the steps above are done")
+        return Step("check", CHECK, f"not run: {len(left)} steps are open, waiting or blocked", desired, waiting=True,
+                    diagnosis="runs when every step above is done")
     problems = check_project(clone.folder, github, clone.local_main, clock).problems
     if problems:
         return Step("check", CHECK, f"{len(problems)} problems: " + "; ".join(problems), desired, blocked=True,

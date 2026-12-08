@@ -187,6 +187,17 @@ def test_the_commit_and_the_records_branch_are_steps_of_the_owner_with_their_com
     assert records.waiting and "recording key" in records.work and records.diagnosis.startswith(f"after {SIGNERS_PATH} is on main")
 
 
+@pytest.mark.req("FR-176")
+def test_the_check_step_is_never_ok_unless_the_check_ran():
+    """VR-016, finding 3: "not run" read as ok."""
+    missing = {path: (MISSING, MISSING) for path in OWN + SHIPPED}
+    steps = steps_of(set_up_clone(files=missing), set_up_baseline(protected=False), {}, {})
+    not_run = project_init._check_step(set_up_clone(files=missing), None, steps, None)
+    assert not_run.waiting and not_run.state == "waiting" and not_run.observed.startswith("not run:") and not not_run.open
+    assert Plan("owner/trusscalc", (*steps, not_run), {}).result == INCOMPLETE
+    assert all(step.state != "ok" or not step.waiting for step in steps)
+
+
 @pytest.mark.req("FR-175", "FR-176")
 def test_the_commit_step_waits_while_no_file_of_the_factory_exists_and_is_ok_only_with_every_file_on_main():
     """VR-016, finding 2: the step showed ok on a fresh clone, where nothing was written yet."""
@@ -245,6 +256,7 @@ def test_a_dry_run_without_agent_on_a_fresh_clone_blocks_the_frame_and_the_list_
     assert shown[f"file {FRAME_PATH}"] == "BLOCKED" and shown[f"file {SIGNERS_PATH}"] == "BLOCKED" and "--agent" in answer.out
     assert shown[f"file {POLICY_PATH}"] == "to do" and all(shown[f"file {path}"] == "to do" for path in SHIPPED)
     assert shown["commit"] == "waiting" and "nothing to commit yet" in answer.out    # VR-016, finding 2: never ok before the commit
+    assert shown["check"] == "waiting"
     assert "Plan: BLOCKED" in answer.out and fresh.tree() == ["README.md"] and not fresh.MUTATING & set(fresh.github.calls)
 
 
@@ -260,7 +272,7 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     assert shown["github protection main"] == "waiting"                             # no rule yet: it waits for the workflows
     assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "fork approval",
                                                             "allowed actions", "secret scanning", "event policy", "signing key"))
-    assert shown["check"] == "ok" and "not run" in answer.out
+    assert shown["check"] == "waiting" and "not run" in answer.out                  # VR-016, finding 3: never ok unless it ran
     assert "Plan: SETUP INCOMPLETE (a dry run: nothing was changed)" in answer.out
     assert answer.next == "factory init"
     assert (fresh.refs(), fresh.tree()) == before and fresh.staged() == []
@@ -460,7 +472,7 @@ def test_on_trusscalc_a_setting_that_is_lowered_is_named_by_init_and_by_doctor_a
     assert steps["github protection main"]["observed"] == "the protection rule of main allows a force push"
     assert steps["github ruleset factory-records"]["observed"] == ('no active ruleset of factory-records has the rule "block force pushes"; '
                                                                    'no active ruleset of factory-records has the rule "require linear history"')
-    assert steps["check"]["observed"].startswith("not run")                            # steps are open: the check waits
+    assert steps["check"]["observed"].startswith("not run") and steps["check"]["state"] == "waiting"
     doctor = trusscalc.factory("doctor", "--json").json["data"]
     rules = next(c for c in doctor["checks"] if c["name"].startswith("rules of the project"))
     assert not rules["ok"] and "allows a force push" in rules["detail"] and "block force pushes" in rules["detail"]
