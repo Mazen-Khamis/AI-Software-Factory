@@ -8,6 +8,7 @@ the temporary lift of ADR-0008 stays outside `init`.
 
     commit_signed       commit exactly the named files, signed with the human key, on main or the owner branch
     push                push one branch to origin, with the owner's credentials at the terminal
+    fetch               bring one branch of origin here
     open_pull_request   the pull request of the owner branch
     switch              switch the working tree to a branch
 """
@@ -79,6 +80,13 @@ def push(repo: Path | str, branch: str) -> None:
     done = _git(repo, "push", "--quiet", "--set-upstream", REMOTE, f"refs/heads/{branch}:refs/heads/{branch}", interactive=True)
     if done.returncode != 0:
         raise PublishError(f"the push of {branch} was refused: {_text(done)}")
+
+
+def fetch(repo: Path | str, branch: str) -> None:
+    """Fetch the branch of origin into the local branch of the same name, which must not exist yet."""
+    done = _git(repo, "fetch", "--quiet", REMOTE, f"refs/heads/{branch}:refs/heads/{branch}", interactive=True)
+    if done.returncode != 0:
+        raise PublishError(f"{branch} could not be fetched: {_text(done)}")
 
 
 def open_pull_request(github, branch: str, files: list[str]) -> dict:

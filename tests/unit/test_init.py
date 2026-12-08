@@ -153,11 +153,12 @@ def test_the_commit_and_the_records_branch_are_steps_of_the_owner_with_their_com
     assert commit.observed == "2 files of the factory are not on main" and "commit -S" in commit.diagnosis
     assert steps[f"file {FRAME_PATH}"].state == "ok" and steps[f"file {FRAME_PATH}"].observed == "in the working tree, not on main yet"
     records = steps["records-branch"]
-    assert records.state == "to do" and "recording key" in records.work and "next run" in records.diagnosis
-    assert by_id(steps_of(set_up_clone(local_records=True, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].diagnosis \
-        == "git push origin factory-records"
+    assert records.waiting and "recording key" in records.work and records.diagnosis.startswith(f"after {SIGNERS_PATH} is on main")
+    assert by_id(steps_of(set_up_clone(local_records=False, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].open
+    assert "git push origin factory-records" in \
+        by_id(steps_of(set_up_clone(local_records=True, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].diagnosis
     fetch = by_id(steps_of(set_up_clone(local_records=False), set_up_baseline(), {}, {}))["records-branch"]
-    assert fetch.authority == NONE and fetch.diagnosis == "git fetch origin factory-records:factory-records"
+    assert fetch.authority == NONE and "git fetch origin factory-records:factory-records" in fetch.diagnosis
     key = by_id(steps_of(set_up_clone(), set_up_baseline(signing_key=["the key of owner@role-human is not an SSH signing key"]), {}, {}))["github signing key"]
     assert key.state == "owner" and key.authority == GITHUB and "gh ssh-key add --type signing" in key.diagnosis
 
@@ -196,7 +197,7 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     shown = steps_shown(answer)
     assert all(shown[f"file {path}"] == "to do" for path in OWN + SHIPPED), shown
     assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
-    assert shown["commit"] == "ok" and shown["records-branch"] == "to do"           # no file yet to commit
+    assert shown["commit"] == "ok" and shown["records-branch"] == "waiting"         # no file yet to commit; the list of signers first
     assert shown["github protection main"] == "waiting"                             # no rule yet: it waits for the workflows
     assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions",
                                                             "secret scanning", "event policy", "signing key"))

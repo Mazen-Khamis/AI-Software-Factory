@@ -10,11 +10,11 @@ import subprocess
 
 import pytest
 
-from factory import project_init
+from factory import project_init, project_setup
 from factory.cli import commands
 from factory.project_init import BLOCKED, INCOMPLETE, READY, Baseline, steps_of
 from factory.project_publish import OWNER_BRANCH
-from factory.records_branch import SIGNERS_PATH
+from factory.records_branch import RECORDS_BRANCH, SIGNERS_PATH
 from factory.session import POLICY_PATH
 from helpers.cli_project import CliProject
 from helpers.fake_github import FakeGitHub
@@ -57,7 +57,7 @@ def test_the_rule_of_main_waits_until_the_gate_workflows_are_on_main_and_have_ru
     assert unread.waiting and "could not be read" in unread.diagnosis
     assert by_id(steps_of(clone, set_up_baseline(runs=["verify-trusted has not run yet"]), {}, {}))["github protection main"].state == "ok"
 
-    fresh.answers += [True, True]                                                  # the files are published; nothing has run
+    fresh.answers += [True, True, False]                                           # the files are published; nothing has run
     fresh.github.run_counts = {"verify-trusted.yml": 0, "approval-gate.yml": 0}
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0 and steps_shown(answer)["github protection main"] == "waiting"
@@ -66,15 +66,57 @@ def test_the_rule_of_main_waits_until_the_gate_workflows_are_on_main_and_have_ru
     assert steps_shown(fresh.factory("init", "--dry-run", "--agent", "test"))["github protection main"] == "next run"
 
 
+# ------------------------------------------------------------- the records branch (item 3)
+
+def signer_of(repo, ref):
+    """The principal Git names for the signature of the commit, against the list of signers of the tree."""
+    done = subprocess.run(["git", "-C", str(repo), "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={repo / SIGNERS_PATH}",
+                           "log", "-1", "--format=%GS", ref], capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+@pytest.mark.req("FR-175", "SR-048")
+def test_init_creates_the_records_branch_with_the_recording_key_after_a_confirmation_and_pushes_it(fresh):
+    fresh.answers += [True, True, True]
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 0, answer
+    assert fresh.questions[-1] == f"Create the branch {RECORDS_BRANCH}, its first commit signed with the recording key {fresh.recording}, and push it? [y/N]"
+    head = git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}")
+    assert git(fresh.remote, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == head
+    assert git(fresh.repo, "ls-tree", "--name-only", head) == "README.md" and git(fresh.repo, "rev-list", "--count", head) == "1"
+    assert signer_of(fresh.repo, head) == "factory@role-factory" and signer_of(fresh.repo, "main") == "owner@role-human"
+    assert steps_shown(answer)["records-branch"] == "ok" and f"created {RECORDS_BRANCH}" in answer.out
+    assert not WRITES & set(fresh.github.calls)
+
+
+@pytest.mark.req("FR-175")
+def test_a_records_branch_that_exists_only_here_or_only_on_origin_is_pushed_or_fetched(fresh):
+    fresh.answers += [True, True, False]                                           # the files; the records branch declined
+    answer = fresh.factory("init", "--agent", "test")
+    assert "stopped at the step records-branch" in answer.out and git(fresh.remote, "for-each-ref", "refs/heads/factory-records") == ""
+    project_setup.create_records_branch(fresh.repo, fresh.recording)              # made by hand, as the guide of stage A had it
+    fresh.answers += [True]
+    answer = fresh.factory("init", "--agent", "test")
+    assert fresh.questions[-1] == f"Push {RECORDS_BRANCH} to origin? [y/N]" and steps_shown(answer)["records-branch"] == "ok"
+    head = git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}")
+    assert git(fresh.remote, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == head
+
+    git(fresh.repo, "branch", "-D", RECORDS_BRANCH)                                 # a second clone of the owner: only origin has it
+    answer = fresh.factory("init", "--agent", "test")
+    assert fresh.answers == [] and git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == head
+    assert f"fetched {RECORDS_BRANCH}" in answer.out and steps_shown(answer)["records-branch"] == "ok"
+
+
 # ------------------------------------------------------------- publishing (item 1)
 
 @pytest.mark.req("FR-175", "SR-048")
 def test_init_commits_exactly_the_files_of_the_factory_signed_with_the_human_key_and_pushes_main_after_a_confirmation(fresh):
     (fresh.repo / "notes.txt").write_bytes(b"unrelated: never committed\n")
-    fresh.answers += [True, True]
+    fresh.answers += [True, True, False]
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0, answer
-    assert fresh.questions == [f"Write 11 files into {fresh.repo.resolve()} and stage them? [y/N]", "Push main to origin? [y/N]"]
+    assert fresh.questions[:2] == [f"Write 11 files into {fresh.repo.resolve()} and stage them? [y/N]", "Push main to origin? [y/N]"]
+    assert fresh.questions[2].startswith(f"Create the branch {RECORDS_BRANCH}")
     assert files_of(fresh.repo) == sorted(OWN + SHIPPED) and verified(fresh.repo)
     assert git(fresh.repo, "log", "-1", "--format=%s") == "Set up the factory"
     assert git(fresh.remote, "rev-parse", "refs/heads/main") == git(fresh.repo, "rev-parse", "main")
@@ -82,7 +124,8 @@ def test_init_commits_exactly_the_files_of_the_factory_signed_with_the_human_key
     shown = steps_shown(answer)
     assert all(shown[f"file {path}"] == "ok" for path in OWN + SHIPPED) and shown["commit"] == shown["default-branch"] == "ok"
     assert "committed" in answer.out and f"verified against {SIGNERS_PATH}" in answer.out and "pushed main to origin" in answer.out
-    assert "Result: SETUP INCOMPLETE" in answer.out and answer.next.startswith("records-branch:")
+    assert "Result: SETUP INCOMPLETE" in answer.out and "stopped at the step records-branch" in answer.out
+    assert fresh.answers == []
     assert not WRITES & set(fresh.github.calls), fresh.github.calls
     assert "PRIVATE" not in answer.text and str(fresh.human) in answer.out              # the path is named, the key never read
 
@@ -95,9 +138,9 @@ def test_a_declined_push_keeps_the_commit_and_the_next_run_asks_only_for_the_pus
     commit = git(fresh.repo, "rev-parse", "main")
     assert git(fresh.remote, "rev-parse", "refs/heads/main") != commit and steps_shown(answer)["default-branch"] == "to do"
 
-    fresh.answers += [True]
+    fresh.answers += [True, False]
     again = fresh.factory("init", "--agent", "test")
-    assert again.code == 0 and fresh.questions[-1] == "Push main to origin? [y/N]" and fresh.answers == []
+    assert again.code == 0 and fresh.questions[-2] == "Push main to origin? [y/N]" and fresh.answers == []
     assert git(fresh.repo, "rev-parse", "main") == commit == git(fresh.remote, "rev-parse", "refs/heads/main")
 
 

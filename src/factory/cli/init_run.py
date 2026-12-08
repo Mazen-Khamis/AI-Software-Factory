@@ -8,9 +8,10 @@ the signed commit is confirmed by the passphrase `ssh-keygen` asks for.
 
 from __future__ import annotations
 
-from factory import project_init, project_publish
+from factory import project_init, project_publish, project_setup
 from factory.merge_rule import GitHubError
 from factory.project_publish import OWNER_BRANCH, PublishError
+from factory.records_branch import RECORDS_BRANCH, RecordsInvalid, WriteRefused
 
 
 class Stopped(Exception):
@@ -27,7 +28,9 @@ def perform(session, made: project_init.Plan, step: project_init.Step, github, c
             return _push_main(session, confirm)
         if step.id == "publish":
             return _publish(session, made, step, github, confirm)
-    except (PublishError, GitHubError) as exc:
+        if step.id == "records-branch":
+            return _records_branch(session, step, confirm)
+    except (PublishError, GitHubError, WriteRefused, RecordsInvalid) as exc:
         raise Stopped(f"{step.id}: {exc}") from None
     return None
 
@@ -47,6 +50,25 @@ def _push_main(session, confirm) -> bool:
         return False
     project_publish.push(session.project, "main")
     session.out.show("pushed main to origin")
+    return True
+
+
+def _records_branch(session, step: project_init.Step, confirm) -> bool:
+    """Create, push or fetch the records branch (8.1, step 4). The recording key signs the first commit; nothing else."""
+    if step.work.startswith("fetch"):
+        project_publish.fetch(session.project, RECORDS_BRANCH)
+        session.out.show(f"fetched {RECORDS_BRANCH} from origin")
+        return True
+    if step.work.startswith("create"):
+        key = session.config.key("recording")
+        if not confirm(f"Create the branch {RECORDS_BRANCH}, its first commit signed with the recording key {key}, and push it? [y/N]"):
+            return False
+        commit = project_setup.create_records_branch(session.project, key)
+        session.out.show(f"created {RECORDS_BRANCH} at {commit[:7]}")
+    elif not confirm(f"Push {RECORDS_BRANCH} to origin? [y/N]"):
+        return False
+    project_publish.push(session.project, RECORDS_BRANCH)
+    session.out.show(f"pushed {RECORDS_BRANCH} to origin")
     return True
 
 

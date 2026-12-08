@@ -451,12 +451,17 @@ def _records_step(clone: Clone) -> Step:
         return Step("records-branch", KEY, "local and on origin", desired)
     if clone.local_records:
         return Step("records-branch", KEY, "local, not on origin", desired, work=f"push {RECORDS_BRANCH} to origin",
-                    authority=CONFIRM, diagnosis=f"git push origin {RECORDS_BRANCH}")
+                    authority=CONFIRM, diagnosis=f"init runs git push origin {RECORDS_BRANCH} after your confirmation")
     if clone.remote_records:
         return Step("records-branch", KEY, "on origin, not local", desired, work=f"fetch {RECORDS_BRANCH}",
-                    authority=NONE, diagnosis=f"git fetch origin {RECORDS_BRANCH}:{RECORDS_BRANCH}")
-    return Step("records-branch", KEY, "none", desired, work=f"create {RECORDS_BRANCH} with the recording key, then push it",
-                authority=CONFIRM, diagnosis="a step of the next run of init (it signs with the recording key)")
+                    authority=NONE, diagnosis=f"init runs git fetch origin {RECORDS_BRANCH}:{RECORDS_BRANCH}")
+    work = f"create {RECORDS_BRANCH} with the recording key, then push it"
+    if clone.files.get(SIGNERS_PATH, (MISSING, MISSING))[1] != PRESENT:
+        return Step("records-branch", KEY, "none", desired, work=work, waiting=True, authority=CONFIRM,
+                    diagnosis=f"after {SIGNERS_PATH} is on main: the first commit is signed with the recording key of that list")
+    return Step("records-branch", KEY, "none", desired, work=work, authority=CONFIRM,
+                diagnosis="init creates the orphan branch after your confirmation; its first commit holds only README.md "
+                          "and is signed with the recording key (8.1, step 4)")
 
 
 def _rule_waits_for(clone: Clone, baseline: Baseline) -> str:

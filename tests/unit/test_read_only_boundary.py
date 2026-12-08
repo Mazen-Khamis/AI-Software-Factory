@@ -31,7 +31,7 @@ WRITING = [
     (verification.Verification, ("open_pull_request", "record_evidence", "advance")),
     (task_branch, ("write_task_branch",)),
     (project_setup, ("create_records_branch", "write_project_files", "write_rule_missing")),
-    (project_publish, ("commit_signed", "push", "open_pull_request")),
+    (project_publish, ("commit_signed", "push", "fetch", "open_pull_request")),
     (commands, ("github_of",)),
 ]
 # Every call of GitHub goes through one of these two classes, taken here before a test helper replaces their names.
