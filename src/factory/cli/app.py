@@ -112,11 +112,13 @@ def build_parser() -> Parser:
     poll = dict(type=_seconds, default=30, metavar="SECONDS", help="pause between two looks at the run (default: 30)")
 
     add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
-    made = add("init", commands.init, "Set up the clone of a repository on GitHub as a project of the factory, the local part: "
-               "a plan of every step of github-and-ci.md 7 and 8, then the missing files of the factory after your "
-               "confirmation, staged and nothing else. A file that exists is never replaced; GitHub is read, never changed. "
-               "The project is this folder unless --project names another; the configuration file is not asked. Runs only "
-               "from a clean checkout of main of the factory (ADR-0014), except --dry-run, which reads only.")
+    made = add("init", commands.init, "Set up the clone of a repository on GitHub as a project of the factory (RC-010): "
+               "a plan of every step of github-and-ci.md 7 and 8, then each open step after your confirmation: the missing "
+               "files of the factory, their commit signed with the human key (ssh-keygen asks the passphrase), the push, the "
+               "records branch, and every setting of GitHub through your gh login, each change shown before it is sent and "
+               "read back afterwards. A file that exists is never replaced, a setting never lowered. The project is this "
+               "folder unless --project names another; the configuration file is not asked. Runs only from a clean checkout "
+               "of main of the factory (ADR-0014), except --dry-run, which reads only.")
     made.set_defaults(project_from_file=False)
     made.add_argument("--dry-run", action="store_true", default=False, dest="dry_run",
                       help="show the plan as text or --json and change nothing, locally or on GitHub")

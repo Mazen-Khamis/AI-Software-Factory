@@ -14,7 +14,7 @@ import yaml
 
 import factory.verification
 from factory import project_init
-from factory.cli import commands, guard
+from factory.cli import app, commands, guard
 from factory.project_init import (
     BLOCKED, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
     Baseline, Clone, Inputs, Plan, Step, owner_key, steps_of, unavailable, wanted_files,
@@ -49,6 +49,21 @@ def set_up_baseline(**changes):
 
 def by_id(steps):
     return {step.id: step for step in steps}
+
+
+# ------------------------------------------------------------- the help
+
+@pytest.mark.req("FR-175", "FR-176")
+def test_the_help_of_init_describes_the_whole_command_not_the_local_part(capsys):
+    """VR-016, finding 1: the help still spoke of the local part and of a GitHub that is never changed."""
+    with pytest.raises(SystemExit) as left:
+        app.main(["init", "--help"])
+    shown = " ".join(capsys.readouterr().out.split())
+    assert left.value.code == 0
+    for words in ("commit signed with the human key", "the records branch", "every setting of GitHub through your gh login",
+                  "read back afterwards", "a setting never lowered", "--dry-run, which reads only"):
+        assert words in shown, words
+    assert "local part" not in shown and "never changed" not in shown
 
 
 # ------------------------------------------------------------- the planner, pure
