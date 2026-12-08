@@ -16,10 +16,10 @@ from helpers.fake_github import FakeGitHub
 from helpers.records_project import keygen, public
 
 
-def git(folder, *args):
+def git(folder, *args, check=True):
     done = subprocess.run(["git", "-C", str(folder), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
                            "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", *args], capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr
+    assert done.returncode == 0 or not check, done.stderr
     return done.stdout.strip()
 
 

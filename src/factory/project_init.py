@@ -23,6 +23,7 @@ verified is not met (RC-010). The steps `init` performs itself are in
 from __future__ import annotations
 
 import calendar
+import os
 import subprocess
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -92,6 +93,7 @@ class Inputs:
     confidentiality: str = "open"
     human_public_key: str | None = None
     recording_public_key: str | None = None
+    human_key: str | None = None            # the path of the human key as configured; init names its .pub file, never opens it
 
 
 @dataclass(frozen=True)
@@ -114,6 +116,8 @@ class Clone:
     files: dict[str, tuple[str, str]] = field(default_factory=dict)
     signers: bytes | None = None            # the list of signers of main, else of the tree
     signed_policy: bool = False
+    gpg_format: str | None = None           # gpg.format of the clone, as configured locally; None if not set
+    signing_key: str | None = None          # user.signingkey of the clone, as configured locally; None if not set
 
 
 @dataclass(frozen=True)
@@ -203,7 +207,14 @@ def observe_clone(folder: Path | str, repository: str | None = None) -> Clone:
     return Clone(str(top), True, head_branch, head_commit, remote_url, repository, local_main, remote_main,
                  _ahead(top, local_main, remote_main), _behind(top, local_main, remote_main),
                  _commit_of(top, f"refs/heads/{RECORDS_BRANCH}") is not None, remote_records, owner_ahead, remote_owner, files, signers,
-                 (top / SIGNATURE_PATH).is_file() or (local_main is not None and _show(top, "main", SIGNATURE_PATH) is not None))
+                 (top / SIGNATURE_PATH).is_file() or (local_main is not None and _show(top, "main", SIGNATURE_PATH) is not None),
+                 _local_config(top, "gpg.format"), _local_config(top, "user.signingkey"))
+
+
+def _local_config(top: Path, name: str) -> str | None:
+    """One setting of the configuration of the clone itself (`--local`), None if not set there."""
+    found = _git(top, "config", "--local", "--get", name)
+    return found.stdout.decode().strip() or None if found.returncode == 0 else None
 
 
 def _commit_of(top: Path, ref: str) -> str | None:
@@ -326,6 +337,9 @@ def wanted_files(clone: Clone, inputs: Inputs) -> tuple[dict[str, bytes], dict[s
             files[FRAME_PATH], files[SIGNERS_PATH] = made[FRAME_PATH], made[SIGNERS_PATH]
         except ValueError as exc:
             reasons[FRAME_PATH] = reasons[SIGNERS_PATH] = str(exc)
+    for path, other in ((FRAME_PATH, SIGNERS_PATH), (SIGNERS_PATH, FRAME_PATH)):     # one call makes both: neither without the other
+        if other in reasons and path not in reasons:
+            reasons[path] = f"made together with {other}: {reasons[other]}"
     return files, reasons
 
 
@@ -422,8 +436,15 @@ def _commit_step(clone: Clone, baseline: Baseline) -> Step:
                  if in_tree in (SAME, PRESENT) and on_main not in (SAME, PRESENT)]
     if clone.owner_ahead:
         return Step("commit", KEY, f"committed on {OWNER_BRANCH}", desired, diagnosis="the step publish follows")
+    if isinstance(baseline.publish, dict):
+        return Step("commit", KEY, f"committed on {OWNER_BRANCH}, in pull request #{baseline.publish['number']}", desired,
+                    diagnosis="the step publish waits for its merge")
+    if all(on_main in (SAME, PRESENT) for _, on_main in clone.files.values()):
+        return Step("commit", KEY, "every file of the factory is on main", desired)
     if not to_commit:
-        return Step("commit", KEY, "every file of the factory that exists is on main", desired)
+        return Step("commit", KEY, "nothing to commit yet", desired, waiting=True, authority=CONFIRM,
+                    work="commit the files of the factory, signed with the human key",
+                    diagnosis="after the files above are written: init runs git commit -S with the human key then")
     found = f"{len(to_commit)} files of the factory are not on main"
     if isinstance(baseline.protected, str):
         return Step("commit", KEY, found, desired, blocked=True,
@@ -532,14 +553,36 @@ def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
     return steps
 
 
-def steps_of(clone: Clone, baseline: Baseline, files: dict[str, bytes], reasons: dict[str, str]) -> list[Step]:
+def _signing_step(clone: Clone, inputs: Inputs) -> Step:
+    """The signing configuration of the clone, for the owner's own commits in the project (VR-016, finding 4).
+
+    Set only when nothing of it is set: `gpg.format ssh` and `user.signingkey`
+    the path of the `.pub` file of the human key. A setting that is set stays,
+    whatever it is; init completes no half configuration.
+    """
+    desired = "gpg.format ssh and user.signingkey the public half of the human key, in the configuration of this clone"
+    if clone.gpg_format or clone.signing_key:
+        found = f"gpg.format {clone.gpg_format or 'not set'}, user.signingkey {clone.signing_key or 'not set'}"
+        return Step("signing-config", CLONE, found, desired, diagnosis="as configured; init changes no setting that is set")
+    if not inputs.human_key or not inputs.human_public_key:
+        return Step("signing-config", CLONE, "not set", desired, blocked=True,
+                    diagnosis="the public key file of the human key was not found (the path of the key, with .pub)")
+    public = f"{os.path.abspath(inputs.human_key)}.pub"
+    return Step("signing-config", CLONE, "not set", desired, work=f"set gpg.format ssh and user.signingkey {public}", authority=CONFIRM,
+                diagnosis="init runs git config --local for both after your confirmation; it writes the path of the .pub file "
+                          "and opens no key")
+
+
+def steps_of(clone: Clone, baseline: Baseline, files: dict[str, bytes], reasons: dict[str, str],
+             inputs: Inputs | None = None) -> list[Step]:
     """Every step of the plan but the check, in the order of the setup."""
     steps = _clone_steps(clone)
     if not clone.is_repository:
         return steps
     publish = _publish_step(clone, baseline)
     return (steps + _file_steps(clone, baseline, files, reasons) + [_commit_step(clone, baseline)]
-            + ([publish] if publish else []) + [_records_step(clone)] + _github_steps(clone, baseline))
+            + ([publish] if publish else []) + [_records_step(clone)] + _github_steps(clone, baseline)
+            + [_signing_step(clone, inputs or Inputs())])
 
 
 def plan(folder: Path | str, github, inputs: Inputs, clock: Clock | None = None, repository: str | None = None) -> Plan:
@@ -549,7 +592,7 @@ def plan(folder: Path | str, github, inputs: Inputs, clock: Clock | None = None,
     files, reasons = wanted_files(clone, inputs)
     baseline = unavailable("the clone names no repository on GitHub") if github is None else \
         observe_github(github, owner_key(clone.signers, inputs, now))
-    steps = steps_of(clone, baseline, files, reasons)
+    steps = steps_of(clone, baseline, files, reasons, inputs)
     if clone.is_repository:
         steps.append(_check_step(clone, github, steps, clock))
     to_write = {step.id.removeprefix("file "): files[step.id.removeprefix("file ")] for step in steps if step.kind == FILE and step.open}
@@ -562,8 +605,8 @@ def _check_step(clone: Clone, github, steps: list[Step], clock) -> Step:
     desired = "the check of github-and-ci.md 8.3 passes (factory doctor)"
     left = [step for step in steps if step.open or step.blocked or step.waiting]
     if left or clone.local_main is None:
-        return Step("check", CHECK, f"not run: {len(left)} steps are open or blocked", desired,
-                    diagnosis="run factory init again when the steps above are done")
+        return Step("check", CHECK, f"not run: {len(left)} steps are open, waiting or blocked", desired, waiting=True,
+                    diagnosis="runs when every step above is done")
     problems = check_project(clone.folder, github, clone.local_main, clock).problems
     if problems:
         return Step("check", CHECK, f"{len(problems)} problems: " + "; ".join(problems), desired, blocked=True,

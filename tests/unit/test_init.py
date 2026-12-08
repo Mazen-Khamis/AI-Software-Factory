@@ -14,9 +14,9 @@ import yaml
 
 import factory.verification
 from factory import project_init
-from factory.cli import commands, guard
+from factory.cli import app, commands, guard
 from factory.project_init import (
-    BLOCKED, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
+    BLOCKED, CLONE, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
     Baseline, Clone, Inputs, Plan, Step, owner_key, steps_of, unavailable, wanted_files,
 )
 from factory.project_setup import shipped_files
@@ -38,7 +38,8 @@ def set_up_clone(**changes):
     files = {path: (PRESENT, PRESENT) for path in OWN} | {path: (SAME, SAME) for path in SHIPPED}
     fields = dict(folder="C:/clone", is_repository=True, head_branch="main", remote_url="https://github.com/owner/trusscalc.git",
                   repository="owner/trusscalc", local_main="a" * 40, remote_main="a" * 40, main_ahead=0, local_records=True,
-                  remote_records=True, files=files, signers=b"owner@role-human ssh-ed25519 AAAAC3Nza\n", signed_policy=True)
+                  remote_records=True, files=files, signers=b"owner@role-human ssh-ed25519 AAAAC3Nza\n", signed_policy=True,
+                  gpg_format="ssh", signing_key="C:/keys/human.pub")
     return Clone(**{**fields, **changes})
 
 
@@ -51,7 +52,38 @@ def by_id(steps):
     return {step.id: step for step in steps}
 
 
+# ------------------------------------------------------------- the help
+
+@pytest.mark.req("FR-175", "FR-176")
+def test_the_help_of_init_describes_the_whole_command_not_the_local_part(capsys):
+    """VR-016, finding 1: the help still spoke of the local part and of a GitHub that is never changed."""
+    with pytest.raises(SystemExit) as left:
+        app.main(["init", "--help"])
+    shown = " ".join(capsys.readouterr().out.split())
+    assert left.value.code == 0
+    for words in ("commit signed with the human key", "the records branch", "every setting of GitHub through your gh login",
+                  "read back afterwards", "a setting never lowered", "--dry-run, which reads only"):
+        assert words in shown, words
+    assert "local part" not in shown and "never changed" not in shown
+
+
 # ------------------------------------------------------------- the planner, pure
+
+@pytest.mark.req("FR-175", "FR-176")
+@pytest.mark.parametrize("given", [dict(agent=None), dict(human_public_key=None), dict(recording_public_key=None)],
+                         ids=["no --agent", "no human key", "no recording key"])
+def test_every_file_of_the_factory_has_a_content_or_a_reason_whatever_input_is_missing(given, tmp_path):
+    """The frame and the list of signers are made together: when one cannot be made, both say why (the owner's KeyError of 8 Dec 2026)."""
+    human, recorder = keygen(tmp_path, "h"), keygen(tmp_path, "r")
+    inputs = Inputs(**{**dict(agent="test", human_public_key=public(human), recording_public_key=public(recorder)), **given})
+    files, reasons = wanted_files(set_up_clone(), inputs)
+    assert all(path in files or path in reasons for path in OWN + SHIPPED)
+    assert {FRAME_PATH, SIGNERS_PATH} <= set(reasons) and not {FRAME_PATH, SIGNERS_PATH} & set(files)
+    clone = set_up_clone(files={path: (MISSING, MISSING) for path in OWN + SHIPPED})
+    steps = by_id(steps_of(clone, set_up_baseline(protected=False), files, reasons))
+    assert steps[f"file {FRAME_PATH}"].blocked and steps[f"file {SIGNERS_PATH}"].blocked and steps[f"file {POLICY_PATH}"].open
+    assert "made together" in steps[f"file {SIGNERS_PATH}"].diagnosis or "made together" in steps[f"file {FRAME_PATH}"].diagnosis
+
 
 @pytest.mark.req("FR-175", "IR-029")
 def test_a_clone_and_a_github_that_are_set_up_give_a_plan_in_which_every_step_is_ok_and_nothing_is_planned():
@@ -59,7 +91,7 @@ def test_a_clone_and_a_github_that_are_set_up_give_a_plan_in_which_every_step_is
     assert [step.id for step in steps] == ["repository", "remote", "default-branch", *(f"file {p}" for p in OWN + SHIPPED),
                                            "commit", "records-branch", "github protection main", "github ruleset factory-records",
                                            "github workflow permissions", "github fork approval", "github allowed actions",
-                                           "github secret scanning", "github event policy", "github signing key"]
+                                           "github secret scanning", "github event policy", "github signing key", "signing-config"]
     assert all(step.state == "ok" and not step.work and not step.blocked for step in steps), [s for s in steps if s.state != "ok"]
     assert Plan("owner/trusscalc", tuple(steps), {}).result == READY
 
@@ -154,6 +186,48 @@ def test_the_commit_and_the_records_branch_are_steps_of_the_owner_with_their_com
     assert steps[f"file {FRAME_PATH}"].state == "ok" and steps[f"file {FRAME_PATH}"].observed == "in the working tree, not on main yet"
     records = steps["records-branch"]
     assert records.waiting and "recording key" in records.work and records.diagnosis.startswith(f"after {SIGNERS_PATH} is on main")
+
+
+@pytest.mark.req("FR-175", "SR-048")
+def test_the_signing_configuration_of_the_clone_is_set_only_when_nothing_of_it_is_set(tmp_path):
+    """VR-016, finding 4: the owner's own commits in a new project need gpg.format ssh and user.signingkey; a setting that is set stays."""
+    human = keygen(tmp_path, "h")
+    inputs = Inputs(agent="test", human_public_key=public(human), recording_public_key=public(keygen(tmp_path, "r")), human_key=str(human))
+    unset = by_id(steps_of(set_up_clone(gpg_format=None, signing_key=None), set_up_baseline(), {}, {}, inputs))["signing-config"]
+    assert unset.state == "to do" and unset.kind == CLONE and unset.authority == CONFIRM
+    assert unset.work == f"set gpg.format ssh and user.signingkey {human}.pub" and "opens no key" in unset.diagnosis
+    for given in (dict(gpg_format="openpgp", signing_key=None), dict(gpg_format=None, signing_key="ABCDEF"), dict()):
+        kept = by_id(steps_of(set_up_clone(**given), set_up_baseline(), {}, {}, inputs))["signing-config"]
+        assert kept.state == "ok" and "as configured" in kept.diagnosis, given
+    assert by_id(steps_of(set_up_clone(gpg_format="openpgp", signing_key=None), set_up_baseline(), {}, {}, inputs))["signing-config"] \
+        .observed == "gpg.format openpgp, user.signingkey not set"
+    no_key = by_id(steps_of(set_up_clone(gpg_format=None, signing_key=None), set_up_baseline(), {}, {}, Inputs(agent="test")))["signing-config"]
+    assert no_key.blocked and ".pub" in no_key.diagnosis
+
+
+@pytest.mark.req("FR-176")
+def test_the_check_step_is_never_ok_unless_the_check_ran():
+    """VR-016, finding 3: "not run" read as ok."""
+    missing = {path: (MISSING, MISSING) for path in OWN + SHIPPED}
+    steps = steps_of(set_up_clone(files=missing), set_up_baseline(protected=False), {}, {})
+    not_run = project_init._check_step(set_up_clone(files=missing), None, steps, None)
+    assert not_run.waiting and not_run.state == "waiting" and not_run.observed.startswith("not run:") and not not_run.open
+    assert Plan("owner/trusscalc", (*steps, not_run), {}).result == INCOMPLETE
+    assert all(step.state != "ok" or not step.waiting for step in steps)
+
+
+@pytest.mark.req("FR-175", "FR-176")
+def test_the_commit_step_waits_while_no_file_of_the_factory_exists_and_is_ok_only_with_every_file_on_main():
+    """VR-016, finding 2: the step showed ok on a fresh clone, where nothing was written yet."""
+    missing = {path: (MISSING, MISSING) for path in OWN + SHIPPED}
+    waiting = by_id(steps_of(set_up_clone(files=missing), set_up_baseline(protected=False), {}, {}))["commit"]
+    assert waiting.state == "waiting" and waiting.waiting and not waiting.open and "signed with the human key" in waiting.work
+    assert waiting.observed == "nothing to commit yet" and waiting.diagnosis.startswith("after the files above are written")
+    some_on_main = {**missing, FRAME_PATH: (PRESENT, PRESENT)}
+    assert by_id(steps_of(set_up_clone(files=some_on_main), set_up_baseline(protected=False), {}, {}))["commit"].state == "waiting"
+    written = {**missing, FRAME_PATH: (PRESENT, MISSING)}
+    assert by_id(steps_of(set_up_clone(files=written), set_up_baseline(protected=False), {}, {}))["commit"].state == "to do"
+    assert by_id(steps_of(set_up_clone(), set_up_baseline(), {}, {}))["commit"].observed == "every file of the factory is on main"
     assert by_id(steps_of(set_up_clone(local_records=False, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].open
     assert "git push origin factory-records" in \
         by_id(steps_of(set_up_clone(local_records=True, remote_records=False), set_up_baseline(), {}, {}))["records-branch"].diagnosis
@@ -189,6 +263,22 @@ def test_observe_clone_sees_a_fresh_clone_with_its_remote_and_nothing_of_the_fac
 
 # ----------------------------------------------------------------- dry run
 
+@pytest.mark.req("FR-176")
+def test_a_dry_run_without_agent_on_a_fresh_clone_blocks_the_frame_and_the_list_of_signers_and_does_not_crash(fresh):
+    """What the owner met on 8 Dec 2026: README.md only, a remote, no file of the factory, `factory init --dry-run` without --agent."""
+    fresh.github.fresh_repository()
+    answer = fresh.factory("init", "--dry-run")
+    assert answer.code == 1 and answer.next.startswith(f"file {FRAME_PATH}: name the adapter of the project with --agent"), answer
+    assert "KeyError" not in answer.err and "error it does not know" not in answer.err
+    shown = steps_shown(answer)
+    assert shown[f"file {FRAME_PATH}"] == "BLOCKED" and shown[f"file {SIGNERS_PATH}"] == "BLOCKED" and "--agent" in answer.out
+    assert shown[f"file {POLICY_PATH}"] == "to do" and all(shown[f"file {path}"] == "to do" for path in SHIPPED)
+    assert shown["commit"] == "waiting" and "nothing to commit yet" in answer.out    # VR-016, finding 2: never ok before the commit
+    assert shown["check"] == "waiting" and shown["signing-config"] == "to do"
+    assert git(fresh.repo, "config", "--local", "--get-regexp", "gpg|signingkey", check=False) == ""
+    assert "Plan: BLOCKED" in answer.out and fresh.tree() == ["README.md"] and not fresh.MUTATING & set(fresh.github.calls)
+
+
 @pytest.mark.req("FR-176", "SR-048")
 def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     before = fresh.refs(), fresh.tree()
@@ -197,11 +287,11 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     shown = steps_shown(answer)
     assert all(shown[f"file {path}"] == "to do" for path in OWN + SHIPPED), shown
     assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
-    assert shown["commit"] == "ok" and shown["records-branch"] == "waiting"         # no file yet to commit; the list of signers first
+    assert shown["commit"] == "waiting" and shown["records-branch"] == "waiting"    # nothing written yet; the list of signers first
     assert shown["github protection main"] == "waiting"                             # no rule yet: it waits for the workflows
     assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "fork approval",
                                                             "allowed actions", "secret scanning", "event policy", "signing key"))
-    assert shown["check"] == "ok" and "not run" in answer.out
+    assert shown["check"] == "waiting" and "not run" in answer.out                  # VR-016, finding 3: never ok unless it ran
     assert "Plan: SETUP INCOMPLETE (a dry run: nothing was changed)" in answer.out
     assert answer.next == "factory init"
     assert (fresh.refs(), fresh.tree()) == before and fresh.staged() == []
@@ -401,7 +491,7 @@ def test_on_trusscalc_a_setting_that_is_lowered_is_named_by_init_and_by_doctor_a
     assert steps["github protection main"]["observed"] == "the protection rule of main allows a force push"
     assert steps["github ruleset factory-records"]["observed"] == ('no active ruleset of factory-records has the rule "block force pushes"; '
                                                                    'no active ruleset of factory-records has the rule "require linear history"')
-    assert steps["check"]["observed"].startswith("not run")                            # steps are open: the check waits
+    assert steps["check"]["observed"].startswith("not run") and steps["check"]["state"] == "waiting"
     doctor = trusscalc.factory("doctor", "--json").json["data"]
     rules = next(c for c in doctor["checks"] if c["name"].startswith("rules of the project"))
     assert not rules["ok"] and "allows a force push" in rules["detail"] and "block force pushes" in rules["detail"]

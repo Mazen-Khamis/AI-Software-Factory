@@ -309,7 +309,12 @@ class GhCli(GitHub):
     def workflow_run_count(self, workflow: str) -> int:
         if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):
             raise ValueError(f"{workflow!r} is not the file name of a workflow")
-        listed = self._api(f"/actions/workflows/{workflow}/runs", "--method", "GET", "-F", "per_page=1")
+        try:
+            listed = self._api(f"/actions/workflows/{workflow}/runs", "--method", "GET", "-F", "per_page=1")
+        except GitHubError as exc:
+            if "HTTP 404" in str(exc):                     # the workflow is not in the repository: it has not run
+                return 0
+            raise
         try:
             return int(listed["total_count"])
         except (KeyError, TypeError, ValueError):
@@ -403,7 +408,12 @@ class GhCli(GitHub):
         return json.loads(self._run("api", "--method", "GET", "-H", "Accept: application/vnd.github+json", path))
 
     def branch_rules(self, branch: str) -> list[dict[str, Any]]:
-        return self._get(f"repos/{self.repo}/rules/branches/{urllib.parse.quote(branch, safe='')}")
+        try:
+            return self._get(f"repos/{self.repo}/rules/branches/{urllib.parse.quote(branch, safe='')}")
+        except GitHubError as exc:
+            if "HTTP 404" in str(exc):                     # the branch does not exist yet: no rule applies to it
+                return []
+            raise
 
     def workflow_permissions(self) -> dict[str, Any]:
         return self._get(f"repos/{self.repo}/actions/permissions/workflow")

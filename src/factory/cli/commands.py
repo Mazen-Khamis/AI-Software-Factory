@@ -766,7 +766,7 @@ def init(session: Session, args) -> Result:
         guard.require()
     inputs = project_init.Inputs(agent=args.agent, confidentiality=args.confidentiality,
                                  human_public_key=_public_key(session.config.human_key),
-                                 recording_public_key=_public_key(session.config.recording_key))
+                                 recording_public_key=_public_key(session.config.recording_key), human_key=session.config.human_key)
     github = _github_or_none(session)
     made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
     written: list[str] = []
