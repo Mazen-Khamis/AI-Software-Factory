@@ -10,6 +10,7 @@ of the two keys. It holds no secret and names no key by its bytes.
     observe_github    what the repository on GitHub has (an edge: the interface GitHub)
     steps_of          the steps of the plan from both observations (pure)
     plan              both observations, the steps, and the check of 8.3 when nothing else is open
+    write_missing     the files a confirmed run writes, each by itself, then staged and nothing else
 
 A step says what was observed, what is desired, the work that is needed, whether
 it is blocked, whose authority the work needs (none, owner-confirm, owner-github)
@@ -431,3 +432,35 @@ def _check_step(clone: Clone, github, steps: list[Step], clock) -> Step:
         return Step("check", CHECK, f"{len(problems)} problems: " + "; ".join(problems), desired, blocked=True,
                     diagnosis="what the check names is not met, or could not be verified")
     return Step("check", CHECK, "passed", desired)
+
+
+# ------------------------------------------------------------- writing
+
+def write_missing(folder: Path | str, files: dict[str, bytes], also_stage: tuple[str, ...] = ()) -> list[str]:
+    """Write the files of the plan into the clone, each by itself, then stage them and `also_stage`. Returns the paths written.
+
+    A file that exists is never replaced: the plan lists only missing ones, and
+    a file that appeared in between is left alone. A file another program holds
+    (PermissionError, as Windows raises it) stops the writing with the files
+    before it in place and nothing staged: the next run continues from there,
+    and `also_stage` names what the run before it wrote.
+    """
+    repo = Path(folder)
+    written = []
+    for path in sorted(files):
+        target = repo / path
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            target.write_bytes(files[path])
+        except PermissionError as exc:
+            raise PermissionError(f"{path} could not be written: another program holds it ({exc.strerror or exc}); "
+                                  f"{len(written)} files were written before it and stay") from None
+        written.append(path)
+    staging = [*written, *(path for path in also_stage if (repo / path).is_file() and path not in written)]
+    if staging:
+        staged = _git(repo, "add", "--", *staging)
+        if staged.returncode != 0:
+            raise RuntimeError(f"the written files could not be staged: {staged.stderr.decode('utf-8', errors='replace').strip()}")
+    return written

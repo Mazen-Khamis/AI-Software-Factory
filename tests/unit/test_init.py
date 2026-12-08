@@ -338,6 +338,92 @@ def test_init_takes_the_working_directory_and_never_the_project_of_the_configura
     assert fresh.factory("inbox").project_line.endswith("(the configuration file " + str(home / "config.toml") + ")")
 
 
+# ------------------------------------------------------------- the real run
+
+@pytest.mark.req("FR-175", "SR-048")
+def test_init_writes_the_missing_files_after_one_confirmation_stages_exactly_them_and_is_safe_to_repeat(fresh):
+    (fresh.repo / "notes.txt").write_bytes(b"unrelated, not staged\n")
+    refs = fresh.refs()
+    fresh.answers.append(True)
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 0, answer
+    assert fresh.answers == [] and fresh.questions == [f"Write 11 files into {fresh.repo.resolve()} and stage them? [y/N]"]
+    written = sorted(OWN + SHIPPED)
+    assert f"written and staged: {', '.join(written)}" in answer.out
+    assert fresh.staged() == written and fresh.tree() == sorted(written + ["README.md", "notes.txt"])
+    assert fresh.refs() == refs                                                       # no branch, no commit
+    assert not WRITING & set(fresh.github.calls)
+    shown = steps_shown(answer)
+    assert all(shown[f"file {path}"] == "ok" for path in written) and shown["commit"] == "owner"
+    assert "Result: SETUP INCOMPLETE" in answer.out and answer.next.startswith("commit: commit the staged files")
+    frame = yaml.safe_load((fresh.repo / FRAME_PATH).read_bytes())
+    assert frame == {"schema": "factory/frame/1", "project": "trusscalc", "owner": "owner@role-human",
+                     "approvers": ["owner@role-human"], "confidentiality": "open", "agent": "test"}
+    signers = (fresh.repo / SIGNERS_PATH).read_bytes()
+    assert signers == f"owner@role-human {public(fresh.human)}\nfactory@role-factory {public(fresh.recording)}\n".encode()
+    for path in SHIPPED:
+        assert (fresh.repo / path).read_bytes() == shipped_files()[path]
+    assert all(b"PRIVATE KEY" not in (fresh.repo / path).read_bytes() for path in written)
+
+    (fresh.repo / FRAME_PATH).write_bytes(b"schema: factory/frame/1\nproject: trusscalc\nowner: owner@role-human\n"
+                                          b"approvers: [owner@role-human]\nconfidentiality: open\nagent: test\nnote: mine\n")
+    again = fresh.factory("init", "--agent", "test")                                  # nothing to write: no question
+    assert again.code == 0 and "written and staged" not in again.out and fresh.answers == []
+    assert fresh.staged() == written and (fresh.repo / FRAME_PATH).read_bytes().endswith(b"note: mine\n")   # never replaced
+    assert fresh.refs() == refs
+
+
+@pytest.mark.req("FR-175")
+def test_a_run_that_stops_at_a_file_another_program_holds_keeps_what_it_wrote_and_the_next_run_continues(fresh, monkeypatch):
+    real = Path.write_bytes
+    holding = fresh.repo / ".factory" / "frame.yaml"
+
+    def write_bytes(self, data):
+        if self.resolve() == holding.resolve():
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+        return real(self, data)
+    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+    fresh.answers.append(True)
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 3 and "environment: .factory/frame.yaml could not be written: another program holds it" in answer.err
+    assert "4 files were written before it and stay" in answer.err and answer.next == "factory init"
+    before_it = [p for p in sorted(OWN + SHIPPED) if p < FRAME_PATH]                 # the agent files and allowed_signers
+    assert len(before_it) == 4 and fresh.staged() == [] and fresh.tree() == sorted(before_it + ["README.md"])
+
+    monkeypatch.setattr(Path, "write_bytes", real)
+    fresh.answers.append(True)
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 0 and fresh.questions[-1].startswith("Write 7 files")
+    assert fresh.staged() == sorted(OWN + SHIPPED)                                    # the four of the run before are staged too
+
+
+@pytest.mark.req("FR-175", "SR-048")
+def test_init_writes_nothing_without_a_yes_and_nothing_without_a_terminal(fresh, monkeypatch):
+    fresh.answers.append(False)
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 0 and "nothing was written" in answer.out and answer.next == "factory init"
+    assert fresh.tree() == ["README.md"] and fresh.staged() == []
+    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    answer = fresh.factory("init", "--agent", "test", "--json")
+    assert answer.code == 3 and answer.json["error"]["code"] == "no_terminal"
+    assert fresh.tree() == ["README.md"]
+
+
+@pytest.mark.req("FR-175")
+def test_after_the_owners_commit_the_files_are_on_main_and_only_the_owner_steps_remain(fresh):
+    fresh.answers.append(True)
+    assert fresh.factory("init", "--agent", "test").code == 0
+    git(fresh.repo, "commit", "-q", "-m", "Set up the factory")
+    answer = fresh.factory("init", "--agent", "test", "--json")
+    data = answer.json["data"]
+    states = {s["id"]: s for s in data["plan"]}
+    assert all(states[f"file {path}"]["observed"] == "on main" for path in OWN + SHIPPED)
+    assert states["commit"]["state"] == "ok" and states["default-branch"]["state"] == "owner"
+    assert states["default-branch"]["observed"].endswith("1 commits that origin lacks") and states["default-branch"]["diagnosis"] == "git push origin main"
+    assert states["records-branch"]["state"] == "owner" and states[f"file {POLICY_PATH}"]["diagnosis"].startswith("not signed yet")
+    assert data["result"] == INCOMPLETE and data["written"] == []
+
+
 # ------------------------------------------------------ a project like trusscalc
 
 @pytest.fixture

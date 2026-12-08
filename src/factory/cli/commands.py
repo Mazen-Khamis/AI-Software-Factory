@@ -74,6 +74,12 @@ def new_clock():
     return factory.adapters.Clock()
 
 
+def confirm(out: Output, question: str) -> bool:
+    """Ask the person at the terminal one yes-or-no question. Only `yes` or `y` is a yes."""
+    out.note(question)
+    return input().strip().lower() in ("y", "yes")
+
+
 def stdin_is_terminal() -> bool:
     """Whether a person sits at standard input. A subcommand with the human key signs nothing otherwise."""
     import sys
@@ -742,12 +748,13 @@ def _github_or_none(session: Session):
 
 
 def init(session: Session, args) -> Result:
-    """The local part of setting up a project: the plan (FR-175, FR-176); the writing of the files follows.
+    """The local part of setting up a project: the plan, then the missing files after one confirmation (FR-175, FR-176).
 
     Without --dry-run the guard comes first (ADR-0014, SR-048): nothing is read
     before it has passed. --dry-run reads only and may run from any install.
     GitHub is read, never changed: a baseline item that is missing is a step of
-    the next run.
+    the next run. A file that exists is never replaced. A repeated run finds
+    what the run before it left and goes on from there.
     """
     if not args.dry_run:
         guard.require()
@@ -757,6 +764,19 @@ def init(session: Session, args) -> Result:
     github = _github_or_none(session)
     made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
     written: list[str] = []
+    if not args.dry_run and made.files:
+        if not stdin_is_terminal():
+            raise Environment("no_terminal", "init writes files only after a confirmation at a terminal; nothing was written",
+                              action("run this command yourself, in a terminal, or look at the plan with --dry-run"))
+        _show_plan(session, made, [], args.dry_run)
+        if not confirm(session.out, f"Write {len(made.files)} files into {session.config.project_folder()} and stage them? [y/N]"):
+            session.out.show("nothing was written")
+            return Result("nothing_to_do", _init_data(made, args.dry_run, []), command(session.command("init")))
+        try:
+            written = project_init.write_missing(session.project, made.files, made.to_stage)
+        except (PermissionError, RuntimeError) as exc:
+            raise Environment("file_not_written", str(exc), command(session.command("init"))) from None
+        made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
     _show_plan(session, made, written, args.dry_run)
     data = _init_data(made, args.dry_run, written)
     blocked = [step for step in made.steps if step.blocked]
