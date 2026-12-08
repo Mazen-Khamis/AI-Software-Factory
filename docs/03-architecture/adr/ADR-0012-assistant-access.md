@@ -1,6 +1,6 @@
 # ADR-0012: The Assistant of the Command Center Calls the Model Provider with an API Key of Its Own
 
-Status: accepted, 5 Dec 2026, Mazen Khamis. It would amend [ADR-0007](ADR-0007-coding-agents-and-access.md), which names subscriptions only; that record is accepted and is not changed here. Belongs to the change record RC-009, which is not approved. Follows the [architecture principles](../principles.md).
+Status: accepted, 5 Dec 2026, Mazen Khamis; in force with RC-009, approved 5 Dec 2026. It amends [ADR-0007](ADR-0007-coding-agents-and-access.md), which names subscriptions only; that record is accepted and its wording is not changed here. Belongs to the change record RC-009. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -22,7 +22,7 @@ FR-170 (the assistant), IR-027 (its one route), SR-046 (its key and what is sent
 | Starting `claude -p` as the assistant | it would use the subscription and bring file tools and a shell into a part that must only read |
 | **An API key of its own, in a variable of its own, with a spending limit at the provider** | recommended |
 
-## Decision (proposed)
+## Decision 
 
 1. **The assistant calls the Messages API of the model provider with an API key of its own.** The local server reads it from the environment variable `FACTORY_ASSISTANT_API_KEY` when it starts, and from nowhere else.
 2. **Never `ANTHROPIC_API_KEY`.** The factory neither reads nor sets it. A machine on which it is set would bill Claude Code per token. `factory doctor` says whether the variable is set and warns; it reads no value (added on 5 Dec 2026 with the check, not reviewed).
@@ -50,4 +50,4 @@ FR-170 (the assistant), IR-027 (its one route), SR-046 (its key and what is sent
 
 ## Accepted by
 
-Open
+Mazen Khamis, 5 Dec 2026
