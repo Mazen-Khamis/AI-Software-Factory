@@ -13,25 +13,29 @@ of the two keys. It holds no secret and names no key by its bytes.
     write_missing     the files a confirmed run writes, each by itself, then staged and nothing else
 
 A step says what was observed, what is desired, the work that is needed, whether
-it is blocked, whose authority the work needs (none, owner-confirm, owner-github)
-and a diagnosis for the owner. What GitHub did not answer is "unavailable" and
-blocks: a rule that cannot be verified is not met (RC-010).
+it is blocked or waits for something the owner does, whose authority the work
+needs (none, owner-confirm, owner-github) and a diagnosis for the owner. What
+GitHub did not answer is "unavailable" and blocks: a rule that cannot be
+verified is not met (RC-010). The steps `init` performs itself are in
+`factory.cli.init_run`; the actions of Git are in `project_publish`.
 """
 
 from __future__ import annotations
 
 import calendar
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, keys_valid_now
 from factory.project_setup import (
-    RECORDS_RULES, _git, _show, check_project, policies_problems, project_files, protection_rule_problems, rules_problems,
-    secret_scanning_problems, shipped_files, workflow_permission_problems,
+    RECORDS_RULES, REQUIRED_CHECKS, _git, _show, actions_problems, bypass_problems, check_project, fork_policy_problems,
+    policies_problems, project_files, protection_rule_problems, records_rules, rules_problems, secret_scanning_problems,
+    shipped_files, workflow_permission_problems,
 )
+from factory.project_publish import OWNER_BRANCH
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH
 from factory.session import NAMESPACE, POLICY_PATH, SIGNATURE_PATH
 
@@ -53,25 +57,32 @@ class Step:
     desired: str
     work: str = ""                  # empty: nothing to do
     blocked: bool = False
+    waiting: bool = False           # nothing to do now: it waits for a step before it, or for the owner
     authority: str = NONE
     diagnosis: str = ""
 
     @property
     def open(self) -> bool:
-        return bool(self.work) and not self.blocked
+        """Whether init does this step now."""
+        return bool(self.work) and not self.blocked and not self.waiting
 
     @property
     def state(self) -> str:
-        """One word for the owner: ok, to do (init writes it), next run (GitHub), owner (a command of theirs), BLOCKED."""
+        """One word for the owner: ok, to do (init does it), waiting, owner (a command of theirs), BLOCKED."""
         if self.blocked:
             return BLOCKED
+        if self.waiting:
+            return "waiting"
         if not self.work:
             return "ok"
-        return {FILE: "to do", REMOTE: "next run"}.get(self.kind, "owner")
+        if self.kind == REMOTE:
+            return "to do"
+        return "owner" if self.authority == GITHUB else "to do"
 
     def as_dict(self) -> dict[str, Any]:
         return {"id": self.id, "kind": self.kind, "state": self.state, "observed": self.observed, "desired": self.desired,
-                "work": self.work, "blocked": self.blocked, "authority": self.authority, "diagnosis": self.diagnosis}
+                "work": self.work, "blocked": self.blocked, "waiting": self.waiting, "authority": self.authority,
+                "diagnosis": self.diagnosis}
 
 
 @dataclass(frozen=True)
@@ -89,13 +100,17 @@ class Clone:
     folder: str
     is_repository: bool = False
     head_branch: str | None = None          # the branch HEAD points to; None if detached
+    head_commit: str | None = None
     remote_url: str | None = None
     repository: str | None = None           # owner/name of the remote origin, if it is on GitHub
     local_main: str | None = None           # the commit of the local branch main; None if the branch does not exist
     remote_main: str | None = None          # the commit of main on origin; None if none; UNAVAILABLE if it did not answer
     main_ahead: int | None = None           # commits of the local main that origin lacks, when both exist and are related
+    main_behind: bool = False               # the local main is an ancestor of the one of origin
     local_records: bool = False
     remote_records: bool | str = False
+    owner_ahead: int | None = None          # commits of the owner branch beyond main, when HEAD is that branch
+    remote_owner: str | None = None         # the commit of the owner branch on origin
     files: dict[str, tuple[str, str]] = field(default_factory=dict)
     signers: bytes | None = None            # the list of signers of main, else of the tree
     signed_policy: bool = False
@@ -110,6 +125,11 @@ class Baseline:
     secret_scanning: list[str] | str
     event_policy: list[str] | str
     signing_key: list[str] | str
+    fork_approval: list[str] | str = field(default_factory=list)
+    allowed_actions: list[str] | str = field(default_factory=list)
+    protected: bool | str = False           # whether main has a protection rule at all: the files then go through ADR-0009
+    publish: dict[str, Any] | None | str = None  # the open pull request of the owner branch, if any
+    runs: list[str] | str = field(default_factory=list)  # which gate workflows have not run yet: the rule of 7.1 waits for them
 
 
 @dataclass(frozen=True)
@@ -123,7 +143,12 @@ class Plan:
     def result(self) -> str:
         if any(step.blocked for step in self.steps):
             return BLOCKED
-        return INCOMPLETE if any(step.open for step in self.steps) else READY
+        return INCOMPLETE if any(step.open or step.waiting for step in self.steps) else READY
+
+    def with_blocked(self, step_id: str, why: str) -> "Plan":
+        """The same plan with one step blocked: GitHub refused to make its change (RC-010: BLOCKED, never a weaker setup)."""
+        steps = tuple(replace(step, blocked=True, waiting=False, diagnosis=why) if step.id == step_id else step for step in self.steps)
+        return replace(self, steps=steps)
 
 
 # ------------------------------------------------------------- the clone
@@ -154,11 +179,16 @@ def observe_clone(folder: Path | str, repository: str | None = None) -> Clone:
         return Clone(str(repo))
     top = Path(found.stdout.decode().strip())
     head = _git(top, "symbolic-ref", "--quiet", "--short", "HEAD")
+    head_branch = head.stdout.decode().strip() if head.returncode == 0 else None
+    head_commit = _commit_of(top, "HEAD")
     url = _git(top, "config", "--get", "remote.origin.url")           # as configured, before any insteadOf rewriting
     remote_url = url.stdout.decode().strip() if url.returncode == 0 and url.stdout.strip() else None
-    local = _git(top, "rev-parse", "--verify", "--quiet", "refs/heads/main^{commit}")
-    local_main = local.stdout.decode().strip() if local.returncode == 0 else None
-    remote_main, remote_records = _remote_heads(top) if remote_url else (None, False)
+    local_main = _commit_of(top, "refs/heads/main")
+    remote_main, remote_records, remote_owner = _remote_heads(top) if remote_url else (None, False, None)
+    owner_ahead = None
+    if head_branch == OWNER_BRANCH and head_commit:
+        counted = _git(top, "rev-list", "--count", f"{local_main}..HEAD" if local_main else "HEAD")
+        owner_ahead = int(counted.stdout.decode().strip()) if counted.returncode == 0 else None
     shipped = shipped_files()
     files = {path: _standing(top, path, shipped.get(path), local_main is not None) for path in (*OWN_FILES, *sorted(shipped))}
     signers = _show(top, "main", SIGNERS_PATH) if local_main else None
@@ -170,20 +200,32 @@ def observe_clone(folder: Path | str, repository: str | None = None) -> Clone:
             repository = name_from_remote(remote_url)
         except ValueError:
             repository = None
-    return Clone(str(top), True, head.stdout.decode().strip() if head.returncode == 0 else None, remote_url, repository,
-                 local_main, remote_main, _ahead(top, local_main, remote_main),
-                 _git(top, "rev-parse", "--verify", "--quiet", f"refs/heads/{RECORDS_BRANCH}^{{commit}}").returncode == 0,
-                 remote_records, files, signers,
+    return Clone(str(top), True, head_branch, head_commit, remote_url, repository, local_main, remote_main,
+                 _ahead(top, local_main, remote_main), _behind(top, local_main, remote_main),
+                 _commit_of(top, f"refs/heads/{RECORDS_BRANCH}") is not None, remote_records, owner_ahead, remote_owner, files, signers,
                  (top / SIGNATURE_PATH).is_file() or (local_main is not None and _show(top, "main", SIGNATURE_PATH) is not None))
 
 
-def _remote_heads(top: Path) -> tuple[str | None, bool | str]:
-    """The commit of main on origin and whether origin has the records branch; both UNAVAILABLE if it did not answer."""
-    listed = _git(top, "ls-remote", "origin", "refs/heads/main", f"refs/heads/{RECORDS_BRANCH}")
+def _commit_of(top: Path, ref: str) -> str | None:
+    found = _git(top, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    return found.stdout.decode().strip() if found.returncode == 0 else None
+
+
+def _remote_heads(top: Path) -> tuple[str | None, bool | str, str | None]:
+    """The commits of main and of the owner branch on origin, and whether origin has the records branch.
+    main and the records branch read UNAVAILABLE if origin did not answer."""
+    listed = _git(top, "ls-remote", "origin", "refs/heads/main", f"refs/heads/{RECORDS_BRANCH}", f"refs/heads/{OWNER_BRANCH}")
     if listed.returncode != 0:
-        return UNAVAILABLE, UNAVAILABLE
+        return UNAVAILABLE, UNAVAILABLE, None
     heads = {line.split()[1]: line.split()[0] for line in listed.stdout.decode().splitlines() if line.strip()}
-    return heads.get("refs/heads/main"), f"refs/heads/{RECORDS_BRANCH}" in heads
+    return heads.get("refs/heads/main"), f"refs/heads/{RECORDS_BRANCH}" in heads, heads.get(f"refs/heads/{OWNER_BRANCH}")
+
+
+def _behind(top: Path, local_main: str | None, remote_main: str | None) -> bool:
+    """Whether the local main is an ancestor of the one of origin: a pull brings them together."""
+    if not local_main or not remote_main or remote_main == UNAVAILABLE or local_main == remote_main:
+        return False
+    return _git(top, "merge-base", "--is-ancestor", local_main, remote_main).returncode == 0
 
 
 def _ahead(top: Path, local_main: str | None, remote_main: str | None) -> int | None:
@@ -233,18 +275,34 @@ def observe_github(github, key: str | None) -> Baseline:
             return [f"the key of {OWNER} is not an SSH signing key of the GitHub account {account}, which owns the repository"]
         return []
 
-    return Baseline(protection=read(lambda: protection_rule_problems(github.branch_protection("main"), "main")),
-                    records_rules=read(lambda: rules_problems(github.branch_rules(RECORDS_BRANCH))),
+    def run_problems() -> list[str]:
+        return [f"{name} has not run yet in the repository" for name in REQUIRED_CHECKS if github.workflow_run_count(f"{name}.yml") == 0]
+
+    def ruleset_problems() -> list[str]:
+        rules, rulesets = records_rules(github)
+        return rules_problems(rules) + bypass_problems(rulesets)
+
+    def actions() -> list[str]:
+        permissions = github.actions_permissions()
+        return actions_problems(permissions, github.selected_actions() if permissions.get("allowed_actions") == "selected" else None)
+
+    rule = read(lambda: github.branch_protection("main"))
+    protected = rule if isinstance(rule, str) else rule is not None
+    return Baseline(protection=rule if isinstance(rule, str) else protection_rule_problems(rule, "main"),
+                    records_rules=read(ruleset_problems),
+                    fork_approval=read(lambda: fork_policy_problems(github.fork_pr_approval())), allowed_actions=read(actions),
                     permissions=read(lambda: workflow_permission_problems(github.workflow_permissions())),
                     secret_scanning=read(lambda: secret_scanning_problems(github.repository())),
                     event_policy=read(lambda: policies_problems(github.event_policies(), github.repository()["owner"]["id"])),
-                    signing_key=read(signing_key_problems))
+                    signing_key=read(signing_key_problems), protected=protected,
+                    publish=read(lambda: next(iter(github.open_pull_requests(OWNER_BRANCH)), None)) if protected is True else None,
+                    runs=read(run_problems))
 
 
 def unavailable(why: str) -> Baseline:
     """The baseline when GitHub cannot be asked at all."""
     text = f"{UNAVAILABLE}: {why}"
-    return Baseline(text, text, text, text, text, text)
+    return Baseline(text, text, text, text, text, text, fork_approval=text, allowed_actions=text, protected=text, runs=text)
 
 
 # ------------------------------------------------------------- the steps
@@ -289,6 +347,9 @@ def _clone_steps(clone: Clone) -> list[Step]:
 
 def _branch_step(clone: Clone) -> Step:
     desired = "HEAD is main, at the commit of main on origin"
+    if clone.head_branch == OWNER_BRANCH:
+        return Step("default-branch", CLONE, f"HEAD is {OWNER_BRANCH}: the setup is being published (ADR-0009)", desired,
+                    diagnosis="init switches back to main once the pull request is open")
     if clone.head_branch != "main":
         found = f"HEAD is {clone.head_branch}" if clone.head_branch else "HEAD is detached"
         return Step("default-branch", CLONE, found, desired, blocked=True, diagnosis="switch to main first: git switch main")
@@ -304,14 +365,18 @@ def _branch_step(clone: Clone) -> Step:
     if clone.remote_main is None or clone.main_ahead:
         count = clone.main_ahead if clone.remote_main else "all"
         return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}: {count} commits that origin lacks", desired,
-                    work="push main to origin", authority=CONFIRM, diagnosis="git push origin main")
+                    work="push main to origin", authority=CONFIRM, diagnosis="init runs git push origin main after your confirmation")
+    if clone.main_behind:
+        return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}, behind origin at {clone.remote_main[:7]}", desired,
+                    blocked=True, diagnosis="bring main up to date first: git pull --ff-only origin main")
     if clone.main_ahead is None:
         return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}, origin has it at {clone.remote_main[:7]}",
                     desired, blocked=True, diagnosis="bring the local branch main and the one of origin together first")
     return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}, as on origin", desired)
 
 
-def _file_steps(clone: Clone, files: dict[str, bytes], reasons: dict[str, str]) -> list[Step]:
+def _file_steps(clone: Clone, baseline: Baseline, files: dict[str, bytes], reasons: dict[str, str]) -> list[Step]:
+    pull = baseline.publish if isinstance(baseline.publish, dict) else None
     steps = []
     for path, (in_tree, on_main) in clone.files.items():
         desired = f"{path} on main" + ("" if path in OWN_FILES else ", the version the factory ships")
@@ -326,12 +391,23 @@ def _file_steps(clone: Clone, files: dict[str, bytes], reasons: dict[str, str]) 
             steps.append(Step(step_id, FILE, "on main with other content", desired, blocked=True,
                               diagnosis="not the version the factory ships; init replaces no file. A shipped file changes "
                                         "by the exception of ADR-0008, point 5"))
-        elif in_tree in (SAME, PRESENT):
-            steps.append(Step(step_id, FILE, "in the working tree, not on main yet", desired,
-                              diagnosis="the step commit puts it on main"))
         elif in_tree == DIFFERS:
             steps.append(Step(step_id, FILE, "in the working tree with other content", desired, blocked=True,
                               diagnosis="init replaces no file; move it away, or bring it to the version the factory ships"))
+        elif pull is not None:
+            steps.append(Step(step_id, FILE, f"in pull request #{pull['number']}, not on main yet", desired, waiting=True,
+                              diagnosis="the step publish waits for its merge"))
+        elif path not in OWN_FILES and baseline.protected is True:
+            steps.append(Step(step_id, FILE, "missing on main, which is protected" if in_tree == MISSING else
+                              "in the working tree; main is protected", desired, blocked=True,
+                              diagnosis="a shipped file reaches a protected main only by the exception of ADR-0008, point 5; "
+                                        "an owner branch may not add it (ADR-0009, point 3)"))
+        elif in_tree in (SAME, PRESENT) and clone.owner_ahead:
+            steps.append(Step(step_id, FILE, f"committed on {OWNER_BRANCH}, not on main yet", desired,
+                              diagnosis="the step publish brings it into a pull request"))
+        elif in_tree in (SAME, PRESENT):
+            steps.append(Step(step_id, FILE, "in the working tree, not on main yet", desired,
+                              diagnosis="the step commit puts it on main"))
         elif path in reasons:
             steps.append(Step(step_id, FILE, "missing", desired, blocked=True, diagnosis=reasons[path]))
         else:
@@ -340,15 +416,47 @@ def _file_steps(clone: Clone, files: dict[str, bytes], reasons: dict[str, str]) 
     return steps
 
 
-def _commit_step(clone: Clone) -> Step:
+def _commit_step(clone: Clone, baseline: Baseline) -> Step:
     desired = "every file of the factory on main, in a commit signed with the human key"
-    waiting = [path for path, (in_tree, on_main) in clone.files.items()
-               if in_tree in (SAME, PRESENT) and on_main not in (SAME, PRESENT)]
-    if not waiting:
+    to_commit = [path for path, (in_tree, on_main) in clone.files.items()
+                 if in_tree in (SAME, PRESENT) and on_main not in (SAME, PRESENT)]
+    if clone.owner_ahead:
+        return Step("commit", KEY, f"committed on {OWNER_BRANCH}", desired, diagnosis="the step publish follows")
+    if not to_commit:
         return Step("commit", KEY, "every file of the factory that exists is on main", desired)
-    return Step("commit", KEY, f"{len(waiting)} files of the factory are not on main", desired,
-                work="commit the staged files of the factory on main, signed with the human key", authority=CONFIRM,
-                diagnosis='git -c gpg.format=ssh -c user.signingkey=<human key> commit -S -m "Set up the factory"')
+    found = f"{len(to_commit)} files of the factory are not on main"
+    if isinstance(baseline.protected, str):
+        return Step("commit", KEY, found, desired, blocked=True,
+                    diagnosis="GitHub did not answer whether main is protected, so init does not know whether to commit on main "
+                              "or on an owner branch (ADR-0009)")
+    if baseline.protected:
+        return Step("commit", KEY, found, desired, authority=CONFIRM,
+                    work=f"commit the files of the factory on the branch {OWNER_BRANCH}, signed with the human key",
+                    diagnosis="main is protected: the files go through a pull request of an owner branch (ADR-0009); "
+                              "ssh-keygen asks the passphrase of the human key")
+    return Step("commit", KEY, found, desired, work="commit the files of the factory on main, signed with the human key",
+                authority=CONFIRM, diagnosis='init runs git commit -S with the human key as user.signingkey; '
+                                             'ssh-keygen asks the passphrase, the factory reads neither key nor passphrase')
+
+
+def _publish_step(clone: Clone, baseline: Baseline) -> Step | None:
+    """The pull request of the owner branch, when main is protected (ADR-0009); None when nothing goes that way."""
+    desired = f"the files of the factory on main through a pull request of {OWNER_BRANCH} (ADR-0009)"
+    if isinstance(baseline.publish, dict):
+        number = baseline.publish["number"]
+        return Step("publish", KEY, f"pull request #{number} is open", desired, waiting=True, authority=GITHUB,
+                    work="merge the pull request", diagnosis=f"factory merge owner {number}; then git switch main and git pull")
+    if clone.owner_ahead:
+        if clone.remote_owner == clone.head_commit:
+            return Step("publish", KEY, f"{OWNER_BRANCH} is on origin, without a pull request", desired, authority=CONFIRM,
+                        work=f"open a pull request for {OWNER_BRANCH}", diagnosis="init opens it after your confirmation")
+        return Step("publish", KEY, f"{OWNER_BRANCH} has {clone.owner_ahead} commits that origin lacks", desired, authority=CONFIRM,
+                    work=f"push {OWNER_BRANCH} and open a pull request", diagnosis="init does both after your confirmation")
+    to_commit = any(in_tree in (SAME, PRESENT) and on_main not in (SAME, PRESENT) for in_tree, on_main in clone.files.values())
+    if baseline.protected is True and to_commit:
+        return Step("publish", KEY, "not started", desired, waiting=True, work=f"push {OWNER_BRANCH} and open a pull request",
+                    diagnosis="after the step commit")
+    return None
 
 
 def _records_step(clone: Clone) -> Step:
@@ -360,21 +468,45 @@ def _records_step(clone: Clone) -> Step:
         return Step("records-branch", KEY, "local and on origin", desired)
     if clone.local_records:
         return Step("records-branch", KEY, "local, not on origin", desired, work=f"push {RECORDS_BRANCH} to origin",
-                    authority=CONFIRM, diagnosis=f"git push origin {RECORDS_BRANCH}")
+                    authority=CONFIRM, diagnosis=f"init runs git push origin {RECORDS_BRANCH} after your confirmation")
     if clone.remote_records:
         return Step("records-branch", KEY, "on origin, not local", desired, work=f"fetch {RECORDS_BRANCH}",
-                    authority=NONE, diagnosis=f"git fetch origin {RECORDS_BRANCH}:{RECORDS_BRANCH}")
-    return Step("records-branch", KEY, "none", desired, work=f"create {RECORDS_BRANCH} with the recording key, then push it",
-                authority=CONFIRM, diagnosis="a step of the next run of init (it signs with the recording key)")
+                    authority=NONE, diagnosis=f"init runs git fetch origin {RECORDS_BRANCH}:{RECORDS_BRANCH}")
+    work = f"create {RECORDS_BRANCH} with the recording key, then push it"
+    if clone.files.get(SIGNERS_PATH, (MISSING, MISSING))[1] != PRESENT:
+        return Step("records-branch", KEY, "none", desired, work=work, waiting=True, authority=CONFIRM,
+                    diagnosis=f"after {SIGNERS_PATH} is on main: the first commit is signed with the recording key of that list")
+    return Step("records-branch", KEY, "none", desired, work=work, authority=CONFIRM,
+                diagnosis="init creates the orphan branch after your confirmation; its first commit holds only README.md "
+                          "and is signed with the recording key (8.1, step 4)")
 
 
-def _github_steps(baseline: Baseline) -> list[Step]:
+def _rule_waits_for(clone: Clone, baseline: Baseline) -> str:
+    """Why the rule of 7.1 cannot be set yet: the gate workflows must be on main and have run once (RC-010); empty if they have."""
+    shipped = [path for path, (in_tree, on_main) in clone.files.items() if path not in OWN_FILES and on_main != SAME]
+    if shipped:
+        return f"{len(shipped)} shipped files are not on main yet"
+    if isinstance(baseline.runs, str):
+        return f"whether the gate workflows have run could not be read ({baseline.runs})"
+    return "; ".join(baseline.runs)
+
+
+RUNS_HOW = ("the rule can name a check only after it has run once: open a pull request from any branch, add the label "
+            "factory-recheck to it (gh pr edit <number> --add-label factory-recheck), wait for both runs to end (red is fine), "
+            "then run factory init again")
+
+
+def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
     items = (("github protection main", baseline.protection, "the protection rule of main", "(7.1): pull request, the checks "
               "verify-trusted and approval-gate from GitHub Actions, up to date, administrators included, no force push, no deletion"),
              ("github ruleset factory-records", baseline.records_rules, "the ruleset of factory-records", "(7.2): no deletion, "
               "no force push, linear history"),
              ("github workflow permissions", baseline.permissions, "the permissions of workflows",
               "(7.3): read only; Actions may not approve pull requests"),
+             ("github fork approval", baseline.fork_approval, "the approval of workflows from forks",
+              "(7.3): needed for all outside collaborators"),
+             ("github allowed actions", baseline.allowed_actions, "the allowed actions",
+              "(7.3): a selection: those by GitHub and the ones the workflows name"),
              ("github secret scanning", baseline.secret_scanning, "secret scanning and push protection", "(7.3): both on"),
              ("github event policy", baseline.event_policy, "the event policy of Actions",
               "(7.3): one active policy per workflow with its events, actor the owner"),
@@ -391,9 +523,12 @@ def _github_steps(baseline: Baseline) -> list[Step]:
             steps.append(Step(step_id, KEY, "; ".join(found), desired, work="add the public key of the owner as an SSH signing key "
                               "of the account", authority=GITHUB, diagnosis="gh ssh-key add --type signing <public key file>; "
                               "init never adds a key to an account"))
+        elif step_id == "github protection main" and (waits := _rule_waits_for(clone, baseline)):
+            steps.append(Step(step_id, REMOTE, "; ".join(found), desired, work=f"set {name}", waiting=True, authority=GITHUB,
+                              diagnosis=f"waits: {waits}. {RUNS_HOW}"))
         else:
             steps.append(Step(step_id, REMOTE, "; ".join(found), desired, work=f"set {name}", authority=GITHUB,
-                              diagnosis="a step of the next run of init; it never lowers an existing setting"))
+                              diagnosis="init sets it after your confirmation, through your gh login; it never lowers a setting"))
     return steps
 
 
@@ -402,7 +537,9 @@ def steps_of(clone: Clone, baseline: Baseline, files: dict[str, bytes], reasons:
     steps = _clone_steps(clone)
     if not clone.is_repository:
         return steps
-    return steps + _file_steps(clone, files, reasons) + [_commit_step(clone), _records_step(clone)] + _github_steps(baseline)
+    publish = _publish_step(clone, baseline)
+    return (steps + _file_steps(clone, baseline, files, reasons) + [_commit_step(clone, baseline)]
+            + ([publish] if publish else []) + [_records_step(clone)] + _github_steps(clone, baseline))
 
 
 def plan(folder: Path | str, github, inputs: Inputs, clock: Clock | None = None, repository: str | None = None) -> Plan:
@@ -423,7 +560,7 @@ def plan(folder: Path | str, github, inputs: Inputs, clock: Clock | None = None,
 
 def _check_step(clone: Clone, github, steps: list[Step], clock) -> Step:
     desired = "the check of github-and-ci.md 8.3 passes (factory doctor)"
-    left = [step for step in steps if step.open or step.blocked]
+    left = [step for step in steps if step.open or step.blocked or step.waiting]
     if left or clone.local_main is None:
         return Step("check", CHECK, f"not run: {len(left)} steps are open or blocked", desired,
                     diagnosis="run factory init again when the steps above are done")

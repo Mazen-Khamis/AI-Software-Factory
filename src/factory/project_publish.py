@@ -1,0 +1,97 @@
+"""Publishing the files of the factory: the signed commit, the push, and the owner branch of ADR-0009 (FR-175, SR-048).
+
+Every signature is made by Git and `ssh-keygen` with the path of the human key;
+the factory never reads the key or a passphrase, and `ssh-keygen` asks for the
+passphrase at the terminal. On a repository whose default branch is protected,
+the files go through a branch `owner/factory-init` and a pull request (ADR-0009);
+the temporary lift of ADR-0008 stays outside `init`.
+
+    commit_signed       commit exactly the named files, signed with the human key, on main or the owner branch
+    push                push one branch to origin, with the owner's credentials at the terminal
+    fetch               bring one branch of origin here
+    open_pull_request   the pull request of the owner branch
+    switch              switch the working tree to a branch
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+from factory.records_branch import SIGNERS_PATH
+
+OWNER_BRANCH = "owner/factory-init"
+COMMIT_MESSAGE = "Set up the factory"
+REMOTE = "origin"
+
+
+class PublishError(Exception):
+    """A step of publishing failed; the message says which and why, and what stays."""
+
+
+def _git(repo: Path | str, *args: str, interactive: bool = False) -> subprocess.CompletedProcess:
+    # Interactive: ssh-keygen may ask the passphrase and Git the credentials; standard input stays with the terminal.
+    return subprocess.run(["git", "-C", str(repo), *args], stdin=None if interactive else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, LC_ALL="C"))
+
+
+def _text(done: subprocess.CompletedProcess) -> str:
+    return (done.stderr or done.stdout).decode("utf-8", errors="replace").strip()
+
+
+def switch(repo: Path | str, branch: str) -> None:
+    """Switch to the branch; create it from HEAD if it does not exist. Staged files come along."""
+    if _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0:
+        done = _git(repo, "switch", "--quiet", branch)
+    else:
+        done = _git(repo, "switch", "--quiet", "-c", branch)
+    if done.returncode != 0:
+        raise PublishError(f"could not switch to {branch}: {_text(done)}")
+
+
+def commit_signed(repo: Path | str, human_key: Path | str, paths: list[str], branch: str | None = None) -> str:
+    """Commit exactly `paths`, signed with the human key; returns the commit.
+
+    With `branch`, the commit is made on that branch, created from HEAD if it
+    does not exist (the owner branch of ADR-0009). The signature is checked
+    against the list of signers of the tree: a commit no key of the list
+    signed is reported, and stays for the owner to look at.
+    """
+    if branch:
+        switch(repo, branch)
+    key = Path(os.path.abspath(human_key))
+    done = _git(repo, "-c", "gpg.format=ssh", "-c", f"user.signingkey={key}", "commit", "--quiet", "-S", "-m", COMMIT_MESSAGE,
+                "--", *paths, interactive=True)
+    if done.returncode != 0:
+        raise PublishError(f"the commit was not made: {_text(done)}")
+    commit = _git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    signers = Path(repo) / SIGNERS_PATH
+    verified = _git(repo, "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={signers}", "-c", "gpg.minTrustLevel=fully",
+                    "verify-commit", commit)
+    if verified.returncode != 0:
+        raise PublishError(f"the commit {commit[:7]} is made, but no key of {SIGNERS_PATH} signed it: {_text(verified)}. "
+                           "The human key must be the one on the list; the commit stays for you to look at")
+    return commit
+
+
+def push(repo: Path | str, branch: str) -> None:
+    """Push the branch to origin and set it as upstream. Git asks the terminal for credentials, never the factory."""
+    done = _git(repo, "push", "--quiet", "--set-upstream", REMOTE, f"refs/heads/{branch}:refs/heads/{branch}", interactive=True)
+    if done.returncode != 0:
+        raise PublishError(f"the push of {branch} was refused: {_text(done)}")
+
+
+def fetch(repo: Path | str, branch: str) -> None:
+    """Fetch the branch of origin into the local branch of the same name, which must not exist yet."""
+    done = _git(repo, "fetch", "--quiet", REMOTE, f"refs/heads/{branch}:refs/heads/{branch}", interactive=True)
+    if done.returncode != 0:
+        raise PublishError(f"{branch} could not be fetched: {_text(done)}")
+
+
+def open_pull_request(github, branch: str, files: list[str]) -> dict:
+    """The pull request of the owner branch (ADR-0009): the owner's signed commits are its approval."""
+    body = ("The files of the factory, written by `factory init` and signed with the human key (ADR-0009):\n\n"
+            + "".join(f"- `{path}`\n" for path in files)
+            + "\nMerge with `factory merge owner <number>`; then `git switch main` and `git pull` in the clone.")
+    return github.create_pull_request(branch, "main", "Set up the factory", body)

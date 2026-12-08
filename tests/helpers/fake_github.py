@@ -46,6 +46,11 @@ IDENTITY = "https://github.com/owner/trusscalc/.github/workflows/verify-trusted.
 
 
 class FakeGitHub(GitHub):
+    # Every method that changes something on GitHub. A reading command and a dry run reach none of them.
+    WRITES = frozenset({"create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request",
+                        "set_branch_protection", "create_ruleset", "update_ruleset", "set_workflow_permissions", "set_security",
+                        "create_event_policy", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions"})
+
     def __init__(self, heads=None):
         self.heads = heads or {}              # branch -> commit, as the remote holds it
         self.pulls = []
@@ -73,11 +78,20 @@ class FakeGitHub(GitHub):
         self.plan = "free"
         self.policies = None                  # the policies of Actions in full; None: the API does not answer
         self.variables = {}                   # the variables of Actions of the repository; none is a secret
+        self.run_counts = {}                  # workflow file -> how often it has run; a file not listed is not on main
+        self.ruleset_list = []                # the rulesets in full; `rules` is derived from them when init creates one
+        self.sent = []                        # (method, body) of every setting init sent, in order
+        self.fork_policy = {"approval_policy": "all_external_contributors"}
+        self.actions = {"enabled": True, "allowed_actions": "selected"}
+        self.selected = {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": []}
+        self.refuse = {}                      # method -> the error GitHub answers instead of doing it
 
     def _called(self, name):
         self.calls.append(name)
         if self.offline_only:
             raise GitHubError(f"no network: {name} was called")
+        if name in self.refuse:
+            raise GitHubError(self.refuse[name])
 
     # ---------------------------------------------------------- the interface
 
@@ -109,6 +123,12 @@ class FakeGitHub(GitHub):
             raise GitHubError("gh api failed: gh: Not Found (HTTP 404)")
         return self.variables[name]
 
+    def workflow_run_count(self, workflow):
+        self._called("workflow_run_count")
+        if workflow not in self.run_counts:
+            raise GitHubError("HTTP 404: Not Found")                      # a workflow file main does not have
+        return self.run_counts[workflow]
+
     def event_policies(self):
         self._called("event_policies")
         if self.policies is None:
@@ -126,7 +146,7 @@ class FakeGitHub(GitHub):
     def create_pull_request(self, branch, base, title, body):
         self._called("create_pull_request")
         pull = {"number": 7 + len(self.pulls), "state": "open", "title": title, "body": body, "base": {"ref": base},
-                "head": {"ref": branch, "sha": self.heads[branch]},
+                "head": {"ref": branch, "sha": self.heads.get(branch, "0" * 40)},     # a branch of the clone GitHub never saw
                 "html_url": f"https://github.com/owner/trusscalc/pull/{7 + len(self.pulls)}"}
         self.pulls.append(pull)
         return pull
@@ -230,6 +250,128 @@ class FakeGitHub(GitHub):
         pull["state"] = "closed"
         self.events.append(("merged", pull_request, head))
 
+    # ------------------------------------------------- the baseline, as init sets it (IR-029)
+
+    def rulesets(self):
+        self._called("rulesets")
+        return [{k: v for k, v in r.items() if k in ("id", "name", "target", "enforcement")} for r in self.ruleset_list]
+
+    def ruleset(self, ruleset_id):
+        self._called("ruleset")
+        found = next((r for r in self.ruleset_list if r["id"] == ruleset_id), None)
+        if found is None:
+            raise GitHubError("HTTP 404: Not Found")
+        return copy.deepcopy(found)
+
+    def fork_pr_approval(self):
+        self._called("fork_pr_approval")
+        return dict(self.fork_policy)
+
+    def actions_permissions(self):
+        self._called("actions_permissions")
+        return dict(self.actions)
+
+    def selected_actions(self):
+        self._called("selected_actions")
+        if self.actions.get("allowed_actions") != "selected":
+            raise GitHubError("HTTP 409: Conflict")                     # no selection while every action is allowed
+        return copy.deepcopy(self.selected)
+
+    def set_fork_pr_approval(self, body):
+        self._called("set_fork_pr_approval")
+        self.sent.append(("set_fork_pr_approval", copy.deepcopy(body)))
+        self.fork_policy = dict(body)
+
+    def set_actions_permissions(self, body):
+        self._called("set_actions_permissions")
+        self.sent.append(("set_actions_permissions", copy.deepcopy(body)))
+        if body.get("allowed_actions") == "selected" and self.actions.get("allowed_actions") != "selected":
+            self.selected = {"github_owned_allowed": False, "verified_allowed": False, "patterns_allowed": []}   # a new selection is empty
+        self.actions = dict(body)
+
+    def set_selected_actions(self, body):
+        self._called("set_selected_actions")
+        self.sent.append(("set_selected_actions", copy.deepcopy(body)))
+        self.selected = copy.deepcopy(body)
+
+    def set_branch_protection(self, branch, body):
+        self._called("set_branch_protection")
+        self.sent.append(("set_branch_protection", copy.deepcopy(body)))
+        status = body.get("required_status_checks")
+        rule = {"enforce_admins": {"enabled": bool(body.get("enforce_admins"))},
+                "allow_force_pushes": {"enabled": bool(body.get("allow_force_pushes"))},
+                "allow_deletions": {"enabled": bool(body.get("allow_deletions"))}}
+        if status is not None:
+            rule["required_status_checks"] = {"strict": status["strict"], "contexts": [c["context"] for c in status["checks"]],
+                                              "checks": copy.deepcopy(status["checks"])}
+        if body.get("required_pull_request_reviews") is not None:
+            rule["required_pull_request_reviews"] = copy.deepcopy(body["required_pull_request_reviews"])
+        if body.get("restrictions"):
+            rule["restrictions"] = {"users": [{"login": u} for u in body["restrictions"]["users"]],
+                                    "teams": [{"slug": t} for t in body["restrictions"]["teams"]],
+                                    "apps": [{"slug": a} for a in body["restrictions"]["apps"]]}
+        for name in ("required_linear_history", "block_creations", "required_conversation_resolution", "lock_branch", "allow_fork_syncing"):
+            if name in body:
+                rule[name] = {"enabled": bool(body[name])}
+        self.protection = rule
+
+    def _apply_ruleset(self, ruleset):
+        for ref in ruleset["conditions"]["ref_name"]["include"]:
+            branch = ref.removeprefix("refs/heads/")
+            kept = [r for r in self.rules.get(branch, []) if r.get("ruleset_id") != ruleset["id"]]
+            self.rules[branch] = kept + ([{**r, "ruleset_id": ruleset["id"]} for r in ruleset["rules"]]
+                                         if ruleset["enforcement"] == "active" else [])
+
+    def create_ruleset(self, body):
+        self._called("create_ruleset")
+        self.sent.append(("create_ruleset", copy.deepcopy(body)))
+        made = {"id": 100 + len(self.ruleset_list), **copy.deepcopy(body)}
+        self.ruleset_list.append(made)
+        if self.rules is None:
+            self.rules = {}
+        self._apply_ruleset(made)
+        return {"id": made["id"], "name": made["name"]}
+
+    def update_ruleset(self, ruleset_id, body):
+        self._called("update_ruleset")
+        self.sent.append(("update_ruleset", copy.deepcopy(body)))
+        found = next(r for r in self.ruleset_list if r["id"] == ruleset_id)
+        found.update(copy.deepcopy(body))
+        self._apply_ruleset(found)
+
+    def set_workflow_permissions(self, body):
+        self._called("set_workflow_permissions")
+        self.sent.append(("set_workflow_permissions", copy.deepcopy(body)))
+        self.permissions.update(body)
+
+    def set_security(self, body):
+        self._called("set_security")
+        self.sent.append(("set_security", copy.deepcopy(body)))
+        security = {**(REPOSITORY["security_and_analysis"] if "security_and_analysis" not in self.repository_changes
+                       else self.repository_changes["security_and_analysis"])}
+        security.update(copy.deepcopy(body["security_and_analysis"]))
+        self.repository_changes["security_and_analysis"] = security
+
+    def create_event_policy(self, body):
+        self._called("create_event_policy")
+        self.sent.append(("create_event_policy", copy.deepcopy(body)))
+        made = recorded_policy()
+        made["id"], made["name"], made["enforcement"] = 200 + len(self.policies or []), body["name"], body["enforcement"]
+        made["conditions"] = copy.deepcopy(body["conditions"])
+        made["rules"] = copy.deepcopy(body["rules"])
+        self.policies = (self.policies or []) + [made]
+        return {"id": made["id"], "name": made["name"]}
+
+    def fresh_repository(self):
+        """What a repository the owner just created has: no rule, no ruleset, the defaults of Actions, no policy."""
+        self.protection, self.rules, self.ruleset_list, self.policies = None, {}, [], []
+        self.permissions = {"default_workflow_permissions": "write", "can_approve_pull_request_reviews": True}
+        self.repository_changes["security_and_analysis"] = {"secret_scanning": {"status": "disabled"},
+                                                            "secret_scanning_push_protection": {"status": "disabled"}}
+        self.run_counts = {}
+        self.fork_policy = {"approval_policy": "first_time_contributors"}
+        self.actions = {"enabled": True, "allowed_actions": "all"}
+
     # ------------------------------------------------------------- for tests
 
     def protect(self, **changes):
@@ -248,10 +390,15 @@ class FakeGitHub(GitHub):
     def set_up(self, human_public_key, **protection):
         """Everything section 7 and 8.2 ask for: both rules, the settings of Actions, and the owner's signing key."""
         self.protect(**protection)
-        self.rules = {"factory-records": [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "required_linear_history"}]}
+        self.ruleset_list = [{"id": 1, "name": "records", "target": "branch", "enforcement": "active", "bypass_actors": [],
+                          "conditions": {"ref_name": {"include": ["refs/heads/factory-records"], "exclude": []}},
+                          "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "required_linear_history"}]}]
+        self.rules = {"factory-records": [{"type": "deletion", "ruleset_id": 1}, {"type": "non_fast_forward", "ruleset_id": 1},
+                                          {"type": "required_linear_history", "ruleset_id": 1}]}
         self.permissions = {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False}
         self.keys = {"owner": [human_public_key]}
         self.policies = policies_of_section_7_3()
+        self.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1, "factory-agent.yml": 0}
 
     def add_check(self, commit, name, conclusion="success", status="completed", started="2026-11-25T10:05:00Z",
                   app="github-actions"):

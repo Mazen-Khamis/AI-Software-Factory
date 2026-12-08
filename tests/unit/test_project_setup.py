@@ -229,7 +229,15 @@ def change(github, what):
     elif what == "no ruleset":
         github.rules = {}
     elif what == "ruleset allows force push":
-        github.rules = {"factory-records": [{"type": "deletion"}, {"type": "required_linear_history"}]}
+        github.rules = {"factory-records": [{"type": "deletion", "ruleset_id": 1}, {"type": "required_linear_history", "ruleset_id": 1}]}
+    elif what == "ruleset with bypass":
+        github.ruleset_list[0]["bypass_actors"] = [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]
+    elif what == "forks need approval only for newcomers":
+        github.fork_policy = {"approval_policy": "first_time_contributors"}
+    elif what == "all actions allowed":
+        github.actions = {"enabled": True, "allowed_actions": "all"}
+    elif what == "verified creators allowed":
+        github.selected["verified_allowed"] = True
     elif what == "rulesets unreadable":
         github.rules = None
     elif what == "workflows may write":
@@ -253,6 +261,10 @@ def change(github, what):
     ("one required review", "requires 1 reviews; one account can give none"),
     ("no ruleset", 'no active ruleset of factory-records has the rule "block force pushes"'),
     ("ruleset allows force push", 'has the rule "block force pushes"'),
+    ("ruleset with bypass", "the ruleset records of factory-records lets 1 actors bypass it"),
+    ("forks need approval only for newcomers", "workflows from forks need approval for 'first_time_contributors', not for all"),
+    ("all actions allowed", "allowed actions are 'all', not a selection"),
+    ("verified creators allowed", "every action of a verified creator is allowed"),
     ("rulesets unreadable", "the rulesets of factory-records could not be read"),
     ("workflows may write", "the default permissions of workflows are not read-only"),
     ("actions may approve", "GitHub Actions is allowed to create and approve pull requests"),

@@ -94,6 +94,10 @@ class GitHub(ABC):
         """The runs of a workflow file started by `pull_request_target`."""
 
     @abstractmethod
+    def workflow_run_count(self, workflow: str) -> int:
+        """How often a workflow file has run in the repository, whatever started it and however it ended."""
+
+    @abstractmethod
     def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
         """One attempt of a run, with `status`, `conclusion` and `html_url`."""
 
@@ -185,6 +189,64 @@ class GitHub(ABC):
         """The value of a variable of Actions of the repository. A variable is not a secret.
         Raises GitHubError if the variable does not exist or cannot be read."""
 
+    # The baseline of github-and-ci.md 7 and 8, read and set by `factory init` (IR-029). Every setter sends the body as it is.
+
+    @abstractmethod
+    def rulesets(self) -> list[dict[str, Any]]:
+        """The rulesets of the repository, as the API lists them (id, name, enforcement)."""
+
+    @abstractmethod
+    def ruleset(self, ruleset_id: int) -> dict[str, Any]:
+        """One ruleset in full: conditions, rules and bypass actors."""
+
+    @abstractmethod
+    def fork_pr_approval(self) -> dict[str, Any]:
+        """`GET …/actions/permissions/fork-pr-contributor-approval`: which workflows from forks need approval."""
+
+    @abstractmethod
+    def actions_permissions(self) -> dict[str, Any]:
+        """`GET …/actions/permissions`: whether Actions is enabled and which actions are allowed."""
+
+    @abstractmethod
+    def selected_actions(self) -> dict[str, Any]:
+        """`GET …/actions/permissions/selected-actions`: the selection, when `allowed_actions` is `selected`."""
+
+    @abstractmethod
+    def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
+        """`PUT …/branches/{branch}/protection`."""
+
+    @abstractmethod
+    def set_fork_pr_approval(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions/fork-pr-contributor-approval`."""
+
+    @abstractmethod
+    def set_actions_permissions(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions`."""
+
+    @abstractmethod
+    def set_selected_actions(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions/selected-actions`."""
+
+    @abstractmethod
+    def create_ruleset(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST …/rulesets`."""
+
+    @abstractmethod
+    def update_ruleset(self, ruleset_id: int, body: dict[str, Any]) -> None:
+        """`PUT …/rulesets/{id}`."""
+
+    @abstractmethod
+    def set_workflow_permissions(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions/workflow`."""
+
+    @abstractmethod
+    def set_security(self, body: dict[str, Any]) -> None:
+        """`PATCH /repos/{o}/{r}` with `security_and_analysis`."""
+
+    @abstractmethod
+    def create_event_policy(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST …/actions/policies`."""
+
 
 class GhCli(GitHub):
     """`GitHub` through `gh` with the login the owner gave `gh`: REST, and `gh pr merge` for the merge."""
@@ -207,6 +269,17 @@ class GhCli(GitHub):
 
     def _api(self, path: str, *args: str) -> Any:
         return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", *args))
+
+    def _send(self, method: str, path: str, body: dict[str, Any]) -> Any:
+        """A writing call with a JSON body on standard input. The body holds settings, never a secret."""
+        args = ["api", "--method", method, "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", "--input", "-"]
+        try:
+            result = subprocess.run([self.executable, *args], input=json.dumps(body).encode("utf-8"), capture_output=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise GitHubError(gh_call.not_run(args, exc)) from None
+        if result.returncode != 0:
+            raise GitHubError(gh_call.failed(args, result.returncode, result.stderr))
+        return json.loads(result.stdout) if result.stdout.strip() else None
 
     def repository(self) -> dict[str, Any]:
         return self._api("")
@@ -232,6 +305,15 @@ class GhCli(GitHub):
 
     def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
         return self._api(f"/actions/runs/{run_id}/attempts/{attempt}")
+
+    def workflow_run_count(self, workflow: str) -> int:
+        if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):
+            raise ValueError(f"{workflow!r} is not the file name of a workflow")
+        listed = self._api(f"/actions/workflows/{workflow}/runs", "--method", "GET", "-F", "per_page=1")
+        try:
+            return int(listed["total_count"])
+        except (KeyError, TypeError, ValueError):
+            raise GitHubError(f"the runs of {workflow} have another form than expected") from None
 
     def result_file(self, run_id: int) -> bytes | None:
         artifacts = [a for a in self._api(f"/actions/runs/{run_id}/artifacts").get("artifacts", [])
@@ -352,6 +434,48 @@ class GhCli(GitHub):
         if not isinstance(found, dict) or not isinstance(found.get("value"), str):
             raise GitHubError(f"the answer for the variable {name} has another form than expected")
         return found["value"]
+
+    def rulesets(self) -> list[dict[str, Any]]:
+        return self._api("/rulesets", "--method", "GET", "-F", "per_page=100")
+
+    def ruleset(self, ruleset_id: int) -> dict[str, Any]:
+        return self._api(f"/rulesets/{int(ruleset_id)}")
+
+    def fork_pr_approval(self) -> dict[str, Any]:
+        return self._api("/actions/permissions/fork-pr-contributor-approval")
+
+    def actions_permissions(self) -> dict[str, Any]:
+        return self._api("/actions/permissions")
+
+    def selected_actions(self) -> dict[str, Any]:
+        return self._api("/actions/permissions/selected-actions")
+
+    def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
+        self._send("PUT", f"/branches/{urllib.parse.quote(branch, safe='')}/protection", body)
+
+    def set_fork_pr_approval(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions/fork-pr-contributor-approval", body)
+
+    def set_actions_permissions(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions", body)
+
+    def set_selected_actions(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions/selected-actions", body)
+
+    def create_ruleset(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/rulesets", body)
+
+    def update_ruleset(self, ruleset_id: int, body: dict[str, Any]) -> None:
+        self._send("PUT", f"/rulesets/{int(ruleset_id)}", body)
+
+    def set_workflow_permissions(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions/workflow", body)
+
+    def set_security(self, body: dict[str, Any]) -> None:
+        self._send("PATCH", "", body)
+
+    def create_event_policy(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/actions/policies", body)
 
 
 # -------------------------------------------------------------------- results
