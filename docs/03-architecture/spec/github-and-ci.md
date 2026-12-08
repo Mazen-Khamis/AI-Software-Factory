@@ -224,6 +224,9 @@ Before work on a project starts and before every merge, the core checks through 
 | owner and first frame as in 8.2 | 8.2 |
 | a `restricted` project is on a plan with protection rules | the plan of the human |
 | event policy of 7.3 active, with the workflows, events and actor of its table | `GET /repos/{o}/{r}/actions/policies`, then `GET /repos/{o}/{r}/actions/policies/{id}` for each policy listed |
+| no ruleset that applies to `factory-records` has a bypass actor (7.2) | `GET /repos/{o}/{r}/rulesets/{id}` for each `ruleset_id` the rules name (added 8 Dec 2026 with RC-010, not reviewed) |
+| workflows from forks need approval for all outside collaborators (7.3) | `GET /repos/{o}/{r}/actions/permissions/fork-pr-contributor-approval` (added 8 Dec 2026 with RC-010, not reviewed) |
+| allowed actions: a selection, the actions of GitHub allowed, no other creator (7.3) | `GET /repos/{o}/{r}/actions/permissions`, then `…/selected-actions` (added 8 Dec 2026 with RC-010, not reviewed) |
 
 Every row of the table is a failure if it does not hold or cannot be read.
 

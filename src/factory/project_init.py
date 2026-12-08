@@ -31,8 +31,9 @@ from typing import Any
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, keys_valid_now
 from factory.project_setup import (
-    RECORDS_RULES, REQUIRED_CHECKS, _git, _show, check_project, policies_problems, project_files, protection_rule_problems,
-    rules_problems, secret_scanning_problems, shipped_files, workflow_permission_problems,
+    RECORDS_RULES, REQUIRED_CHECKS, _git, _show, actions_problems, bypass_problems, check_project, fork_policy_problems,
+    policies_problems, project_files, protection_rule_problems, records_rules, rules_problems, secret_scanning_problems,
+    shipped_files, workflow_permission_problems,
 )
 from factory.project_publish import OWNER_BRANCH
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH
@@ -124,6 +125,8 @@ class Baseline:
     secret_scanning: list[str] | str
     event_policy: list[str] | str
     signing_key: list[str] | str
+    fork_approval: list[str] | str = field(default_factory=list)
+    allowed_actions: list[str] | str = field(default_factory=list)
     protected: bool | str = False           # whether main has a protection rule at all: the files then go through ADR-0009
     publish: dict[str, Any] | None | str = None  # the open pull request of the owner branch, if any
     runs: list[str] | str = field(default_factory=list)  # which gate workflows have not run yet: the rule of 7.1 waits for them
@@ -275,10 +278,19 @@ def observe_github(github, key: str | None) -> Baseline:
     def run_problems() -> list[str]:
         return [f"{name} has not run yet in the repository" for name in REQUIRED_CHECKS if github.workflow_run_count(f"{name}.yml") == 0]
 
+    def ruleset_problems() -> list[str]:
+        rules, rulesets = records_rules(github)
+        return rules_problems(rules) + bypass_problems(rulesets)
+
+    def actions() -> list[str]:
+        permissions = github.actions_permissions()
+        return actions_problems(permissions, github.selected_actions() if permissions.get("allowed_actions") == "selected" else None)
+
     rule = read(lambda: github.branch_protection("main"))
     protected = rule if isinstance(rule, str) else rule is not None
     return Baseline(protection=rule if isinstance(rule, str) else protection_rule_problems(rule, "main"),
-                    records_rules=read(lambda: rules_problems(github.branch_rules(RECORDS_BRANCH))),
+                    records_rules=read(ruleset_problems),
+                    fork_approval=read(lambda: fork_policy_problems(github.fork_pr_approval())), allowed_actions=read(actions),
                     permissions=read(lambda: workflow_permission_problems(github.workflow_permissions())),
                     secret_scanning=read(lambda: secret_scanning_problems(github.repository())),
                     event_policy=read(lambda: policies_problems(github.event_policies(), github.repository()["owner"]["id"])),
@@ -290,7 +302,7 @@ def observe_github(github, key: str | None) -> Baseline:
 def unavailable(why: str) -> Baseline:
     """The baseline when GitHub cannot be asked at all."""
     text = f"{UNAVAILABLE}: {why}"
-    return Baseline(text, text, text, text, text, text, protected=text, runs=text)
+    return Baseline(text, text, text, text, text, text, fork_approval=text, allowed_actions=text, protected=text, runs=text)
 
 
 # ------------------------------------------------------------- the steps
@@ -491,6 +503,10 @@ def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
               "no force push, linear history"),
              ("github workflow permissions", baseline.permissions, "the permissions of workflows",
               "(7.3): read only; Actions may not approve pull requests"),
+             ("github fork approval", baseline.fork_approval, "the approval of workflows from forks",
+              "(7.3): needed for all outside collaborators"),
+             ("github allowed actions", baseline.allowed_actions, "the allowed actions",
+              "(7.3): a selection: those by GitHub and the ones the workflows name"),
              ("github secret scanning", baseline.secret_scanning, "secret scanning and push protection", "(7.3): both on"),
              ("github event policy", baseline.event_policy, "the event policy of Actions",
               "(7.3): one active policy per workflow with its events, actor the owner"),

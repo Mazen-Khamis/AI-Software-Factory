@@ -49,7 +49,7 @@ class FakeGitHub(GitHub):
     # Every method that changes something on GitHub. A reading command and a dry run reach none of them.
     WRITES = frozenset({"create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request",
                         "set_branch_protection", "create_ruleset", "update_ruleset", "set_workflow_permissions", "set_security",
-                        "create_event_policy"})
+                        "create_event_policy", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions"})
 
     def __init__(self, heads=None):
         self.heads = heads or {}              # branch -> commit, as the remote holds it
@@ -81,6 +81,9 @@ class FakeGitHub(GitHub):
         self.run_counts = {}                  # workflow file -> how often it has run; a file not listed is not on main
         self.ruleset_list = []                # the rulesets in full; `rules` is derived from them when init creates one
         self.sent = []                        # (method, body) of every setting init sent, in order
+        self.fork_policy = {"approval_policy": "all_external_contributors"}
+        self.actions = {"enabled": True, "allowed_actions": "selected"}
+        self.selected = {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": []}
         self.refuse = {}                      # method -> the error GitHub answers instead of doing it
 
     def _called(self, name):
@@ -260,6 +263,35 @@ class FakeGitHub(GitHub):
             raise GitHubError("HTTP 404: Not Found")
         return copy.deepcopy(found)
 
+    def fork_pr_approval(self):
+        self._called("fork_pr_approval")
+        return dict(self.fork_policy)
+
+    def actions_permissions(self):
+        self._called("actions_permissions")
+        return dict(self.actions)
+
+    def selected_actions(self):
+        self._called("selected_actions")
+        if self.actions.get("allowed_actions") != "selected":
+            raise GitHubError("HTTP 409: Conflict")                     # no selection while every action is allowed
+        return copy.deepcopy(self.selected)
+
+    def set_fork_pr_approval(self, body):
+        self._called("set_fork_pr_approval")
+        self.sent.append(("set_fork_pr_approval", copy.deepcopy(body)))
+        self.fork_policy = dict(body)
+
+    def set_actions_permissions(self, body):
+        self._called("set_actions_permissions")
+        self.sent.append(("set_actions_permissions", copy.deepcopy(body)))
+        self.actions = dict(body)
+
+    def set_selected_actions(self, body):
+        self._called("set_selected_actions")
+        self.sent.append(("set_selected_actions", copy.deepcopy(body)))
+        self.selected = copy.deepcopy(body)
+
     def set_branch_protection(self, branch, body):
         self._called("set_branch_protection")
         self.sent.append(("set_branch_protection", copy.deepcopy(body)))
@@ -335,6 +367,8 @@ class FakeGitHub(GitHub):
         self.repository_changes["security_and_analysis"] = {"secret_scanning": {"status": "disabled"},
                                                             "secret_scanning_push_protection": {"status": "disabled"}}
         self.run_counts = {}
+        self.fork_policy = {"approval_policy": "first_time_contributors"}
+        self.actions = {"enabled": True, "allowed_actions": "all"}
 
     # ------------------------------------------------------------- for tests
 

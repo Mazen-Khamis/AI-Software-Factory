@@ -151,7 +151,7 @@ def cli_reads(module):
             lambda: gh.branch("main"), lambda: gh.check_runs(COMMIT), lambda: gh.branch_protection("main"),
             lambda: gh.branch_rules("main"), gh.workflow_permissions, lambda: gh.signing_keys("owner"), gh.account,
             gh.event_policies, lambda: gh.variable("FACTORY_AGENT"), lambda: gh.workflow_run_count("approval-gate.yml"),
-            gh.rulesets, lambda: gh.ruleset(1)], (module.GitHubError, KeyError, TypeError)
+            gh.rulesets, lambda: gh.ruleset(1), gh.fork_pr_approval, gh.actions_permissions, gh.selected_actions],         (module.GitHubError, KeyError, TypeError)
 
 
 def platform_reads(module):
@@ -262,6 +262,22 @@ GH_CLI_CALLS = [
     Call("rulesets", lambda gh: gh.rulesets(), [["api", *ACCEPT, f"{R}/rulesets", "--method", "GET", "-F", "per_page=100"]],
          True, f"gh api GET {R}/rulesets"),
     Call("ruleset", lambda gh: gh.ruleset(1), [["api", *ACCEPT, f"{R}/rulesets/1"]], True, f"gh api GET {R}/rulesets/1"),
+    Call("fork_pr_approval", lambda gh: gh.fork_pr_approval(),
+         [["api", *ACCEPT, f"{R}/actions/permissions/fork-pr-contributor-approval"]], True,
+         f"gh api GET {R}/actions/permissions/fork-pr-contributor-approval"),
+    Call("actions_permissions", lambda gh: gh.actions_permissions(),
+         [["api", *ACCEPT, f"{R}/actions/permissions"]], True, f"gh api GET {R}/actions/permissions"),
+    Call("selected_actions", lambda gh: gh.selected_actions(),
+         [["api", *ACCEPT, f"{R}/actions/permissions/selected-actions"]], True, f"gh api GET {R}/actions/permissions/selected-actions"),
+    Call("set_fork_pr_approval", lambda gh: gh.set_fork_pr_approval(SETTING),
+         [["api", "--method", "PUT", *ACCEPT, f"{R}/actions/permissions/fork-pr-contributor-approval", "--input", "-"]], False,
+         f"gh api PUT {R}/actions/permissions/fork-pr-contributor-approval"),
+    Call("set_actions_permissions", lambda gh: gh.set_actions_permissions(SETTING),
+         [["api", "--method", "PUT", *ACCEPT, f"{R}/actions/permissions", "--input", "-"]], False,
+         f"gh api PUT {R}/actions/permissions"),
+    Call("set_selected_actions", lambda gh: gh.set_selected_actions(SETTING),
+         [["api", "--method", "PUT", *ACCEPT, f"{R}/actions/permissions/selected-actions", "--input", "-"]], False,
+         f"gh api PUT {R}/actions/permissions/selected-actions"),
     Call("set_branch_protection", lambda gh: gh.set_branch_protection("main", SETTING),
          [["api", "--method", "PUT", *ACCEPT, f"{R}/branches/main/protection", "--input", "-"]], False,
          f"gh api PUT {R}/branches/main/protection"),

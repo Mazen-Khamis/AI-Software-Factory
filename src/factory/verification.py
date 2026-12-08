@@ -200,8 +200,32 @@ class GitHub(ABC):
         """One ruleset in full: conditions, rules and bypass actors."""
 
     @abstractmethod
+    def fork_pr_approval(self) -> dict[str, Any]:
+        """`GET …/actions/permissions/fork-pr-contributor-approval`: which workflows from forks need approval."""
+
+    @abstractmethod
+    def actions_permissions(self) -> dict[str, Any]:
+        """`GET …/actions/permissions`: whether Actions is enabled and which actions are allowed."""
+
+    @abstractmethod
+    def selected_actions(self) -> dict[str, Any]:
+        """`GET …/actions/permissions/selected-actions`: the selection, when `allowed_actions` is `selected`."""
+
+    @abstractmethod
     def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
         """`PUT …/branches/{branch}/protection`."""
+
+    @abstractmethod
+    def set_fork_pr_approval(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions/fork-pr-contributor-approval`."""
+
+    @abstractmethod
+    def set_actions_permissions(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions`."""
+
+    @abstractmethod
+    def set_selected_actions(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions/selected-actions`."""
 
     @abstractmethod
     def create_ruleset(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -417,8 +441,26 @@ class GhCli(GitHub):
     def ruleset(self, ruleset_id: int) -> dict[str, Any]:
         return self._api(f"/rulesets/{int(ruleset_id)}")
 
+    def fork_pr_approval(self) -> dict[str, Any]:
+        return self._api("/actions/permissions/fork-pr-contributor-approval")
+
+    def actions_permissions(self) -> dict[str, Any]:
+        return self._api("/actions/permissions")
+
+    def selected_actions(self) -> dict[str, Any]:
+        return self._api("/actions/permissions/selected-actions")
+
     def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
         self._send("PUT", f"/branches/{urllib.parse.quote(branch, safe='')}/protection", body)
+
+    def set_fork_pr_approval(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions/fork-pr-contributor-approval", body)
+
+    def set_actions_permissions(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions", body)
+
+    def set_selected_actions(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions/selected-actions", body)
 
     def create_ruleset(self, body: dict[str, Any]) -> dict[str, Any]:
         return self._send("POST", "/rulesets", body)

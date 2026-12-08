@@ -48,7 +48,7 @@ SEND = "Send this change to GitHub? [y/N]"
 def to_ready(fresh):
     """A fresh repository up to the rule of main: files, commit, push, records branch, the items of 7.3 and 7.2."""
     fresh.github.fresh_repository()
-    fresh.answers += [True] * 8                                    # write, push, records, ruleset, permissions, scanning, 2 policies
+    fresh.answers += [True] * 11            # write, push, records, ruleset, permissions, forks, actions (2), scanning, 2 policies
     return fresh.factory("init", "--agent", "test")
 
 
@@ -56,14 +56,18 @@ def to_ready(fresh):
 def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_every_item_read_back(fresh):
     answer = to_ready(fresh)
     assert answer.code == 0, answer
-    assert fresh.answers == [] and fresh.questions.count(SEND) == 5
+    assert fresh.answers == [] and fresh.questions.count(SEND) == 8
     sent = [name for name, body in fresh.github.sent]
-    assert sent == ["create_ruleset", "set_workflow_permissions", "set_security", "create_event_policy", "create_event_policy"]
+    assert sent == ["create_ruleset", "set_workflow_permissions", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions",
+                    "set_security", "create_event_policy", "create_event_policy"]
+    assert fresh.github.fork_policy == {"approval_policy": "all_external_contributors"}
+    assert fresh.github.actions == {"enabled": True, "allowed_actions": "selected"}
+    assert fresh.github.selected == {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": []}
     shown = steps_shown(answer)
     assert shown["github protection main"] == "waiting" and "Result: SETUP INCOMPLETE" in answer.out
-    assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "secret scanning",
-                                                            "event policy", "signing key"))
-    bodies = dict(fresh.github.sent[:3])
+    assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "fork approval",
+                                                            "allowed actions", "secret scanning", "event policy", "signing key"))
+    bodies = dict(fresh.github.sent[:6])
     assert bodies["set_workflow_permissions"] == {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False}
     assert bodies["set_security"] == {"security_and_analysis": {"secret_scanning": {"status": "enabled"},
                                                                 "secret_scanning_push_protection": {"status": "enabled"}}}
@@ -123,19 +127,20 @@ def test_a_stricter_setting_stays_and_init_names_what_it_leaves_to_the_owner(fre
 def test_github_that_cannot_enforce_an_item_blocks_it_and_the_next_run_continues_there(fresh):
     fresh.github.fresh_repository()
     fresh.github.refuse["set_security"] = "gh api repos/owner/trusscalc failed with exit status 1: HTTP 422: Secret scanning is not available"
-    fresh.answers += [True] * 6
+    fresh.answers += [True] * 9
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 1 and "REFUSED (init_blocked)" in answer.out and "Result: BLOCKED" in answer.out
     assert steps_shown(answer)["github secret scanning"] == "BLOCKED" and "Secret scanning is not available" in answer.out
     assert "init never sets a weaker one" in answer.out
-    assert [name for name, _ in fresh.github.sent] == ["create_ruleset", "set_workflow_permissions"]      # refused: not sent
+    assert [name for name, _ in fresh.github.sent] == ["create_ruleset", "set_workflow_permissions", "set_fork_pr_approval",
+                                                       "set_actions_permissions", "set_selected_actions"]   # refused: not sent
     assert fresh.github.repository()["security_and_analysis"]["secret_scanning"]["status"] == "disabled"
 
     del fresh.github.refuse["set_security"]
     fresh.answers += [True] * 3
     again = fresh.factory("init", "--agent", "test")
     assert again.code == 0 and fresh.answers == []
-    assert [name for name, _ in fresh.github.sent][2:] == ["set_security", "create_event_policy", "create_event_policy"]
+    assert [name for name, _ in fresh.github.sent][5:] == ["set_security", "create_event_policy", "create_event_policy"]
 
 
 @pytest.mark.req("FR-175", "IR-029")
@@ -154,8 +159,28 @@ def test_a_dry_run_on_a_fresh_repository_plans_every_item_and_sends_nothing(fres
     answer = fresh.factory("init", "--dry-run", "--agent", "test")
     shown = steps_shown(answer)
     assert answer.code == 0 and all(shown[f"github {item}"] == "to do" for item in ("ruleset factory-records", "workflow permissions",
-                                                                                     "secret scanning", "event policy"))
+                                                                                     "fork approval", "allowed actions", "secret scanning",
+                                                                                     "event policy"))
     assert shown["github protection main"] == "waiting" and fresh.github.sent == [] and not WRITES & set(fresh.github.calls)
+
+
+@pytest.mark.req("IR-029", "SR-048")
+def test_the_items_of_7_3_that_are_narrower_already_stay_and_the_selection_keeps_its_patterns(fresh):
+    github = fresh.github
+    github.actions = {"enabled": True, "allowed_actions": "local_only"}
+    assert project_github.changes_for("github allowed actions", github) == []           # narrower than the baseline: the owner's
+    github.actions = {"enabled": True, "allowed_actions": "selected"}
+    github.selected = {"github_owned_allowed": True, "verified_allowed": True, "patterns_allowed": ["octo/lint@*"]}
+    (change,) = project_github.changes_for("github allowed actions", github)
+    assert change.body == {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": ["octo/lint@*"]}
+    github.fork_policy = {"approval_policy": "all_external_contributors"}
+    assert project_github.changes_for("github fork approval", github) == []
+    github.fork_policy = {"approval_policy": "something_newer"}
+    assert project_github.changes_for("github fork approval", github) == []            # a value this factory does not know is kept
+    github.ruleset_list[0]["bypass_actors"] = [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]
+    assert project_github.changes_for("github ruleset factory-records", github) == []   # a bypass is the owner's to remove
+    answer = fresh.factory("init", "--dry-run", "--agent", "test")
+    assert steps_shown(answer)["github ruleset factory-records"] == "to do" and "lets 1 actors bypass it" in answer.out
 
 
 @pytest.mark.req("IR-029", "SR-048")

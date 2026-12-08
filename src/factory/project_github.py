@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from factory.project_setup import ACTIONS_APP_ID, EVENT_POLICY, RECORDS_RULES, REQUIRED_CHECKS
+from factory.project_setup import ACTIONS_APP_ID, EVENT_POLICY, FORK_POLICIES, RECORDS_RULES, REQUIRED_CHECKS
 from factory.records_branch import RECORDS_BRANCH
 
 RULESET_NAME = "factory-records"
@@ -35,7 +35,8 @@ class Change:
 def changes_for(step: str, github) -> list[Change]:
     """The changes of one step, in order. Empty: nothing can be added without lowering something, or nothing differs."""
     makers = {"github protection main": _protection, "github ruleset factory-records": _ruleset,
-              "github workflow permissions": _permissions, "github secret scanning": _scanning, "github event policy": _policies}
+              "github workflow permissions": _permissions, "github secret scanning": _scanning, "github event policy": _policies,
+              "github fork approval": _fork_approval, "github allowed actions": _allowed_actions}
     return makers[step](github) if step in makers else []
 
 
@@ -139,6 +140,33 @@ def _permissions(github) -> list[Change]:
         return []
     return [Change("github workflow permissions", "workflows read the repository only, and Actions may not approve pull requests",
                    PERMISSIONS, lambda g: g.set_workflow_permissions(PERMISSIONS))]
+
+
+def _fork_approval(github) -> list[Change]:
+    current = github.fork_pr_approval().get("approval_policy")
+    if current not in FORK_POLICIES or FORK_POLICIES.index(current) >= len(FORK_POLICIES) - 1:
+        return []                                                     # already the strictest, or a value this factory does not know
+    body = {"approval_policy": FORK_POLICIES[-1]}
+    return [Change("github fork approval", "workflows from forks need approval for all outside collaborators", body,
+                   lambda g: g.set_fork_pr_approval(body))]
+
+
+def _allowed_actions(github) -> list[Change]:
+    permissions = github.actions_permissions()
+    if permissions.get("enabled") is False or permissions.get("allowed_actions") == "local_only":
+        return []                                                     # disabled or narrower than the baseline: the owner's
+    changes = []
+    if permissions.get("allowed_actions") != "selected":
+        body = {"enabled": True, "allowed_actions": "selected"}
+        changes.append(Change("github allowed actions", "only selected actions are allowed", body, lambda g: g.set_actions_permissions(body)))
+        selected: dict[str, Any] = {"patterns_allowed": []}
+    else:
+        selected = github.selected_actions()
+    wanted = {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": list(selected.get("patterns_allowed") or [])}
+    if changes or {k: selected.get(k) for k in wanted} != wanted:
+        changes.append(Change("github allowed actions", "the selection: the actions of GitHub, no other creator, the patterns kept",
+                              wanted, lambda g: g.set_selected_actions(wanted)))
+    return changes
 
 
 def _scanning(github) -> list[Change]:

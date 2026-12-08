@@ -58,8 +58,8 @@ def test_a_clone_and_a_github_that_are_set_up_give_a_plan_in_which_every_step_is
     steps = steps_of(set_up_clone(), set_up_baseline(), {}, {})
     assert [step.id for step in steps] == ["repository", "remote", "default-branch", *(f"file {p}" for p in OWN + SHIPPED),
                                            "commit", "records-branch", "github protection main", "github ruleset factory-records",
-                                           "github workflow permissions", "github secret scanning", "github event policy",
-                                           "github signing key"]
+                                           "github workflow permissions", "github fork approval", "github allowed actions",
+                                           "github secret scanning", "github event policy", "github signing key"]
     assert all(step.state == "ok" and not step.work and not step.blocked for step in steps), [s for s in steps if s.state != "ok"]
     assert Plan("owner/trusscalc", tuple(steps), {}).result == READY
 
@@ -94,7 +94,7 @@ def test_missing_files_are_to_do_a_file_with_other_content_blocks_and_a_github_i
 def test_github_that_does_not_answer_is_unavailable_and_blocks_never_ok():
     steps = by_id(steps_of(set_up_clone(), unavailable("gh api GET repos/owner/trusscalc failed with exit status 1: no token"), {}, {}))
     github_steps = [step for step in steps.values() if step.id.startswith("github ")]
-    assert len(github_steps) == 6
+    assert len(github_steps) == 8
     assert all(step.observed == UNAVAILABLE and step.blocked and step.state == BLOCKED for step in github_steps)
     assert all("no token" in step.diagnosis for step in github_steps)
     assert Plan("owner/trusscalc", tuple(steps.values()), {}).result == BLOCKED
@@ -199,8 +199,8 @@ def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
     assert shown["repository"] == shown["remote"] == shown["default-branch"] == "ok"
     assert shown["commit"] == "ok" and shown["records-branch"] == "waiting"         # no file yet to commit; the list of signers first
     assert shown["github protection main"] == "waiting"                             # no rule yet: it waits for the workflows
-    assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions",
-                                                            "secret scanning", "event policy", "signing key"))
+    assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "fork approval",
+                                                            "allowed actions", "secret scanning", "event policy", "signing key"))
     assert shown["check"] == "ok" and "not run" in answer.out
     assert "Plan: SETUP INCOMPLETE (a dry run: nothing was changed)" in answer.out
     assert answer.next == "factory init"
@@ -241,7 +241,7 @@ def test_dry_run_without_github_access_shows_every_github_item_as_unavailable_an
     made = answer.json
     assert made["outcome"] == "refused" and made["error"]["code"] == "init_blocked" and made["data"]["result"] == BLOCKED
     github_steps = [s for s in made["data"]["plan"] if s["id"].startswith("github ")]
-    assert len(github_steps) == 6 and all(s["observed"] == UNAVAILABLE and s["blocked"] for s in github_steps)
+    assert len(github_steps) == 8 and all(s["observed"] == UNAVAILABLE and s["blocked"] for s in github_steps)
     assert "ok" not in {s["state"] for s in github_steps}
     assert fresh.staged() == [] and fresh.tree() == ["README.md"]
 
@@ -395,7 +395,7 @@ def test_a_repository_set_up_as_trusscalc_gives_no_planned_change_and_is_ready(t
 def test_on_trusscalc_a_setting_that_is_lowered_is_named_by_init_and_by_doctor_alike(trusscalc, monkeypatch):
     monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
     trusscalc.github.protect(allow_force_pushes={"enabled": True})
-    trusscalc.github.rules["factory-records"] = [{"type": "deletion"}]
+    trusscalc.github.rules["factory-records"] = [{"type": "deletion", "ruleset_id": 1}]
     answer = trusscalc.factory("init", "--dry-run", "--json")
     steps = {s["id"]: s for s in answer.json["data"]["plan"]}
     assert steps["github protection main"]["observed"] == "the protection rule of main allows a force push"

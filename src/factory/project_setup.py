@@ -264,13 +264,19 @@ def protection_rule_problems(rule: dict[str, Any] | None, default: str) -> list[
     return problems
 
 
+def records_rules(github) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The rules that apply to the records branch and, in full, the rulesets they come from. Raises GitHubError."""
+    rules = github.branch_rules(RECORDS_BRANCH)
+    return rules, [github.ruleset(number) for number in sorted({rule["ruleset_id"] for rule in rules if "ruleset_id" in rule})]
+
+
 def records_rules_problems(github) -> list[str]:
-    """Why the ruleset of the records branch is missing or incomplete (section 7.2)."""
+    """Why the ruleset of the records branch is missing, incomplete or open to a bypass (section 7.2)."""
     try:
-        rules = github.branch_rules(RECORDS_BRANCH)
+        rules, rulesets = records_rules(github)
     except GitHubError as exc:
         return [f"the rulesets of {RECORDS_BRANCH} could not be read: {exc}"]
-    return rules_problems(rules)
+    return rules_problems(rules) + bypass_problems(rulesets)
 
 
 def rules_problems(rules: list[dict[str, Any]]) -> list[str]:
@@ -278,6 +284,55 @@ def rules_problems(rules: list[dict[str, Any]]) -> list[str]:
     types = {rule.get("type") for rule in rules}
     return [f"no active ruleset of {RECORDS_BRANCH} has the rule \"{meaning}\"" for kind, meaning in RECORDS_RULES.items()
             if kind not in types]
+
+
+def bypass_problems(rulesets: list[dict[str, Any]]) -> list[str]:
+    """Why one of the rulesets, read in full, lets someone bypass it."""
+    return [f"the ruleset {ruleset.get('name', ruleset.get('id'))} of {RECORDS_BRANCH} lets {len(ruleset['bypass_actors'])} actors bypass it"
+            for ruleset in rulesets if ruleset.get("bypass_actors")]
+
+
+FORK_POLICIES = ("first_time_contributors_new_to_github", "first_time_contributors", "all_external_contributors")  # weakest first
+
+
+def fork_approval_problems(github) -> list[str]:
+    """Why workflows from forks do not need approval for all outside collaborators (section 7.3)."""
+    try:
+        return fork_policy_problems(github.fork_pr_approval())
+    except GitHubError as exc:
+        return [f"the approval of workflows from forks could not be read: {exc}"]
+
+
+def fork_policy_problems(policy: dict[str, Any]) -> list[str]:
+    """Why the policy read is weaker than "all outside collaborators"."""
+    found = policy.get("approval_policy")
+    if found != FORK_POLICIES[-1]:
+        return [f"workflows from forks need approval for {found!r}, not for all outside collaborators"]
+    return []
+
+
+def allowed_actions_problems(github) -> list[str]:
+    """Why the allowed actions are not those of GitHub and the ones the workflows name (section 7.3)."""
+    try:
+        permissions = github.actions_permissions()
+        selected = github.selected_actions() if permissions.get("allowed_actions") == "selected" else None
+    except GitHubError as exc:
+        return [f"the allowed actions could not be read: {exc}"]
+    return actions_problems(permissions, selected)
+
+
+def actions_problems(permissions: dict[str, Any], selected: dict[str, Any] | None) -> list[str]:
+    """Why the permissions of Actions, and the selection if there is one, are not those of section 7.3."""
+    if permissions.get("enabled") is False:
+        return ["GitHub Actions is disabled for the repository"]
+    if permissions.get("allowed_actions") != "selected" or selected is None:
+        return [f"allowed actions are {permissions.get('allowed_actions')!r}, not a selection of those by GitHub and the ones the workflows name"]
+    problems = []
+    if selected.get("github_owned_allowed") is not True:
+        problems.append("the actions of GitHub are not allowed; the workflows use them")
+    if selected.get("verified_allowed"):
+        problems.append("every action of a verified creator is allowed; only those by GitHub and the ones the workflows name should be")
+    return problems
 
 
 def permissions_problems(github) -> list[str]:
@@ -409,6 +464,8 @@ def check_project(repo_dir: Path | str, github, commit: str | None = None, clock
     problems += protection_problems(github, default)                                     # 7.1
     problems += records_rules_problems(github)                                           # 7.2
     problems += permissions_problems(github)                                             # 7.3, permissions
+    problems += fork_approval_problems(github)                                           # 7.3, forks
+    problems += allowed_actions_problems(github)                                         # 7.3, allowed actions
     problems += secret_scanning_problems(repository)                                     # 7.3, secrets
     problems += shipped_problems(repo_dir, default, commit)                              # shipped files
     now = calendar.timegm((clock or Clock()).now().utctimetuple())
