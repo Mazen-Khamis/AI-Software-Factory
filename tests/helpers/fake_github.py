@@ -285,6 +285,8 @@ class FakeGitHub(GitHub):
     def set_actions_permissions(self, body):
         self._called("set_actions_permissions")
         self.sent.append(("set_actions_permissions", copy.deepcopy(body)))
+        if body.get("allowed_actions") == "selected" and self.actions.get("allowed_actions") != "selected":
+            self.selected = {"github_owned_allowed": False, "verified_allowed": False, "patterns_allowed": []}   # a new selection is empty
         self.actions = dict(body)
 
     def set_selected_actions(self, body):

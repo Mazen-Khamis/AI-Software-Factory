@@ -200,6 +200,32 @@ def test_the_body_of_the_rule_adds_the_baseline_and_keeps_what_is_stricter():
     assert kept["allow_force_pushes"] is False and kept["lock_branch"] is True and kept["required_pull_request_reviews"]["required_approving_review_count"] == 0
 
 
+# ------------------------------------------------------------- resume (item 6)
+
+CONFIRMATIONS = 12      # write, push, records, the rule, ruleset, permissions, forks, actions (2), scanning, policies (2)
+
+
+@pytest.mark.req("FR-175", "SR-048")
+@pytest.mark.parametrize("stop_after", range(CONFIRMATIONS))
+def test_a_run_stopped_at_any_step_is_continued_by_the_next_run_without_repeating_or_skipping_a_step(fresh, stop_after):
+    fresh.github.fresh_repository()
+    fresh.github.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1}      # the gate workflows ran once: the rule may be set
+    fresh.answers += [True] * stop_after + [False]
+    stopped = fresh.factory("init", "--agent", "test")
+    assert stopped.code == 0 and fresh.answers == [] and "Result: READY" not in stopped.out
+    assert "stopped at the step" in stopped.out or "nothing was written" in stopped.out
+    sent_before = list(fresh.github.sent)
+
+    fresh.answers += [True] * (CONFIRMATIONS - stop_after)
+    done = fresh.factory("init", "--agent", "test")
+    assert done.code == 0 and fresh.answers == [] and "Result: READY" in done.out, done.out
+    names = [name for name, _ in fresh.github.sent]
+    assert names[:len(sent_before)] == [name for name, _ in sent_before]
+    assert len(names) == len(set(names)) + 1 == 9                                     # two event policies; nothing else twice
+    assert git(fresh.remote, "rev-parse", "main") == git(fresh.repo, "rev-parse", "main")
+    assert git(fresh.remote, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}")
+
+
 # ------------------------------------------------------------- the order (item 2)
 
 @pytest.mark.req("FR-175", "IR-029")
