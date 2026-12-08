@@ -6,14 +6,17 @@ GitHub only. Nothing reaches a network; the owner's login, keys and
 configuration are never used.
 """
 
+import json
 import subprocess
 
+import factory.verification
 import pytest
 
 from factory import project_init, project_setup
 from factory.cli import commands
-from factory import project_github
+from factory import gh_call, project_github
 from factory.project_init import BLOCKED, INCOMPLETE, READY, Baseline, steps_of
+from factory.verification import GhCli
 from factory.project_publish import OWNER_BRANCH
 from factory.records_branch import RECORDS_BRANCH, SIGNERS_PATH
 from factory.session import POLICY_PATH
@@ -198,6 +201,102 @@ def test_the_body_of_the_rule_adds_the_baseline_and_keeps_what_is_stricter():
     kept = project_github.protection_body(rule, baseline=True)
     assert kept["required_status_checks"]["checks"] == [{"context": "approval-gate", "app_id": 15368}, {"context": "verify-trusted", "app_id": 15368}]
     assert kept["allow_force_pushes"] is False and kept["lock_branch"] is True and kept["required_pull_request_reviews"]["required_approving_review_count"] == 0
+
+
+# ------------------------------------------------------------- an empty repository, as GitHub answers for one
+
+@pytest.mark.req("FR-175", "FR-176")
+def test_the_whole_plan_and_the_local_steps_on_an_empty_repository_with_the_fake(fresh):
+    """README.md only, a remote, nothing of the factory, nothing set on GitHub: the plan, then the files and the commit."""
+    fresh.github.fresh_repository()
+    plan = fresh.factory("init", "--dry-run", "--agent", "test", "--json")
+    assert plan.code == 0, plan
+    states = {s["id"]: s for s in plan.json["data"]["plan"]}
+    assert not [s for s in states.values() if s["blocked"]], [s["id"] for s in states.values() if s["blocked"]]
+    assert all(states[f"file {path}"]["state"] == "to do" for path in OWN + SHIPPED)
+    assert states["commit"]["state"] == "ok" and states["records-branch"]["state"] == "waiting"      # nothing written yet
+    assert states["github protection main"]["state"] == "waiting"
+    assert all(states[f"github {item}"]["state"] == "to do" for item in ("ruleset factory-records", "workflow permissions", "fork approval",
+                                                                         "allowed actions", "secret scanning", "event policy"))
+    assert states["github signing key"]["state"] == "ok" and plan.json["data"]["result"] == INCOMPLETE
+    assert fresh.tree() == ["README.md"] and not WRITES & set(fresh.github.calls)
+
+    fresh.answers += [True, False]                                                     # the files; the push is declined
+    done = fresh.factory("init", "--agent", "test")
+    assert done.code == 0, done
+    assert files_of(fresh.repo) == sorted(OWN + SHIPPED) and verified(fresh.repo) and fresh.staged() == []
+    assert steps_shown(done)["default-branch"] == "to do" and "stopped at the step default-branch" in done.out
+    assert not WRITES & set(fresh.github.calls)
+
+
+class GitHubOfAnEmptyRepository:
+    """Stands in for `gh`: answers every read of `init` as GitHub answers for a public repository the owner just created.
+
+    No rule of main and no ruleset: both are a 404 (`Branch not protected`, `Not Found`), not an empty answer.
+    A workflow that is not in the repository has no runs: a 404 as well. Every other command goes to the real program.
+    """
+
+    def __init__(self, run, human_public_key):
+        self.run, self.key, self.calls = run, " ".join(human_public_key.split()[:2]), []
+
+    def __call__(self, command, **options):
+        words = [str(word) for word in command]
+        if words[0] != "gh":
+            return self.run(command, **options)
+        args = words[1:]
+        self.calls.append(args)
+        path = next((a for a in args if a.startswith(("repos/", "users/")) or a == "user"), "").split("?")[0]
+        answer = self.answer(path)
+        if isinstance(answer, str):                                                    # the message of a 404
+            return subprocess.CompletedProcess(command, 1, b"", f"gh: {answer} (HTTP 404)\n".encode())
+        return subprocess.CompletedProcess(command, 0, json.dumps(answer).encode(), b"")
+
+    def answer(self, path):
+        if path == "repos/owner/trusscalc":
+            return {"id": 1, "full_name": "owner/trusscalc", "default_branch": "main", "private": False,
+                    "owner": {"login": "owner", "id": 1100000002},
+                    "security_and_analysis": {"secret_scanning": {"status": "disabled"}, "secret_scanning_push_protection": {"status": "disabled"}}}
+        if path.endswith("/branches/main/protection"):
+            return "Branch not protected"
+        if "/rules/branches/" in path or ("/actions/workflows/" in path and path.endswith("/runs")):
+            return "Not Found"
+        if path.endswith("/rulesets"):
+            return []
+        if path.endswith("/actions/permissions/workflow"):
+            return {"default_workflow_permissions": "write", "can_approve_pull_request_reviews": True}
+        if path.endswith("/actions/permissions"):
+            return {"enabled": True, "allowed_actions": "all"}
+        if path.endswith("/fork-pr-contributor-approval"):
+            return {"approval_policy": "first_time_contributors"}
+        if path.endswith("/actions/policies"):
+            return {"total_count": 0, "policies": []}
+        if path.endswith("/ssh_signing_keys"):
+            return [{"id": 1, "key": self.key, "title": "the human key"}]
+        if path == "user":
+            return {"login": "owner", "plan": {"name": "free"}}
+        raise AssertionError(f"init read something this test does not expect of an empty repository: {path}")
+
+
+@pytest.mark.req("FR-175", "FR-176", "IR-029")
+def test_the_whole_plan_and_the_local_steps_on_an_empty_repository_as_github_answers_for_one(fresh, monkeypatch):
+    """The real `GhCli` over a stand-in for `gh`: the 404 of a missing rule, of missing rulesets and of a workflow without runs."""
+    github = GitHubOfAnEmptyRepository(subprocess.run, fresh.human.with_suffix(".pub").read_text(encoding="utf-8"))
+    monkeypatch.setattr(factory.verification, "GhCli", GhCli)
+    monkeypatch.setattr(factory.verification.subprocess, "run", github)
+
+    plan = fresh.factory("init", "--dry-run", "--agent", "test", "--json")
+    assert plan.code == 0, plan
+    states = {s["id"]: s for s in plan.json["data"]["plan"]}
+    assert not [s for s in states.values() if s["blocked"]], [(s["id"], s["diagnosis"]) for s in states.values() if s["blocked"]]
+    assert states["github protection main"]["state"] == "waiting" and states["github ruleset factory-records"]["state"] == "to do"
+    assert "unavailable" not in plan.out and plan.json["data"]["result"] == INCOMPLETE
+    assert all(gh_call.api_method(args) == "GET" for args in github.calls if args[0] == "api"), github.calls
+
+    fresh.answers += [True, False]
+    done = fresh.factory("init", "--agent", "test")
+    assert done.code == 0, done
+    assert files_of(fresh.repo) == sorted(OWN + SHIPPED) and verified(fresh.repo) and fresh.staged() == []
+    assert all(gh_call.api_method(args) == "GET" for args in github.calls if args[0] == "api"), github.calls
 
 
 # ------------------------------------------------------------- resume (item 6)

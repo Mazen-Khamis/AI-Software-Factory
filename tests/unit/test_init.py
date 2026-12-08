@@ -53,6 +53,22 @@ def by_id(steps):
 
 # ------------------------------------------------------------- the planner, pure
 
+@pytest.mark.req("FR-175", "FR-176")
+@pytest.mark.parametrize("given", [dict(agent=None), dict(human_public_key=None), dict(recording_public_key=None)],
+                         ids=["no --agent", "no human key", "no recording key"])
+def test_every_file_of_the_factory_has_a_content_or_a_reason_whatever_input_is_missing(given, tmp_path):
+    """The frame and the list of signers are made together: when one cannot be made, both say why (the owner's KeyError of 8 Dec 2026)."""
+    human, recorder = keygen(tmp_path, "h"), keygen(tmp_path, "r")
+    inputs = Inputs(**{**dict(agent="test", human_public_key=public(human), recording_public_key=public(recorder)), **given})
+    files, reasons = wanted_files(set_up_clone(), inputs)
+    assert all(path in files or path in reasons for path in OWN + SHIPPED)
+    assert {FRAME_PATH, SIGNERS_PATH} <= set(reasons) and not {FRAME_PATH, SIGNERS_PATH} & set(files)
+    clone = set_up_clone(files={path: (MISSING, MISSING) for path in OWN + SHIPPED})
+    steps = by_id(steps_of(clone, set_up_baseline(protected=False), files, reasons))
+    assert steps[f"file {FRAME_PATH}"].blocked and steps[f"file {SIGNERS_PATH}"].blocked and steps[f"file {POLICY_PATH}"].open
+    assert "made together" in steps[f"file {SIGNERS_PATH}"].diagnosis or "made together" in steps[f"file {FRAME_PATH}"].diagnosis
+
+
 @pytest.mark.req("FR-175", "IR-029")
 def test_a_clone_and_a_github_that_are_set_up_give_a_plan_in_which_every_step_is_ok_and_nothing_is_planned():
     steps = steps_of(set_up_clone(), set_up_baseline(), {}, {})
@@ -188,6 +204,19 @@ def test_observe_clone_sees_a_fresh_clone_with_its_remote_and_nothing_of_the_fac
 
 
 # ----------------------------------------------------------------- dry run
+
+@pytest.mark.req("FR-176")
+def test_a_dry_run_without_agent_on_a_fresh_clone_blocks_the_frame_and_the_list_of_signers_and_does_not_crash(fresh):
+    """What the owner met on 8 Dec 2026: README.md only, a remote, no file of the factory, `factory init --dry-run` without --agent."""
+    fresh.github.fresh_repository()
+    answer = fresh.factory("init", "--dry-run")
+    assert answer.code == 1 and answer.next.startswith(f"file {FRAME_PATH}: name the adapter of the project with --agent"), answer
+    assert "KeyError" not in answer.err and "error it does not know" not in answer.err
+    shown = steps_shown(answer)
+    assert shown[f"file {FRAME_PATH}"] == "BLOCKED" and shown[f"file {SIGNERS_PATH}"] == "BLOCKED" and "--agent" in answer.out
+    assert shown[f"file {POLICY_PATH}"] == "to do" and all(shown[f"file {path}"] == "to do" for path in SHIPPED)
+    assert "Plan: BLOCKED" in answer.out and fresh.tree() == ["README.md"] and not fresh.MUTATING & set(fresh.github.calls)
+
 
 @pytest.mark.req("FR-176", "SR-048")
 def test_dry_run_on_a_fresh_clone_plans_the_files_and_changes_nothing(fresh):
