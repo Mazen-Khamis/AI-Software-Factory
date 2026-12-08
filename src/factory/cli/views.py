@@ -216,6 +216,26 @@ def run_views(records) -> list[RunView]:
     return views
 
 
+def abandoned_tasks(records) -> dict[str, str]:
+    """Each task whose latest blocker was decided `abandon`, with that decision: nothing of it waits for the owner (FR-146).
+
+    An approval of its states that is newer than the decision takes the task up
+    again, by hand, as a start needs one then (FR-066); such a task is not here.
+    """
+    task_of_blocker = {r.id: r.data["affects"]["task"] for r in records if r.kind == "blocker"}
+    abandoned: dict[str, str] = {}
+    for record in records:
+        if record.kind == "decision" and record.data["decision"] == "abandon" and record.data["blocker"] in task_of_blocker:
+            abandoned[task_of_blocker[record.data["blocker"]]] = record.id
+        elif record.kind == "blocker":
+            abandoned.pop(record.data["affects"]["task"], None)
+        elif record.kind == "approval":
+            for covered in record.data["covers"]:
+                if covered.get("kind") == "task":
+                    abandoned.pop(covered["ref"], None)
+    return abandoned
+
+
 def merge_commit(repo: Path | str, view: RunView, branch: str = DEFAULT_BRANCH, known: dict | None = None) -> str | None:
     """The commit of the default branch that merged the change of a run, as far as the local clone knows, or None.
 
@@ -310,14 +330,15 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     phases = {view.run: phase_of(view, merge_commit(repo, view, known=known) is not None) for view in views}
     latest = {view.task: view for view in views}                      # the latest run of each task; views are oldest first
     merged = {task for task, view in latest.items() if phases[view.run] == MERGED}
+    abandoned = abandoned_tasks(records)
     items: list[dict[str, Any]] = []
 
     def item(kind: str, task: str, run: str | None, record: str | None, reason: str, text: str) -> None:
         items.append({"kind": kind, "task": task, "run": run, "record": record, "reason": brief(reason), "command": command(text)})
 
     for task in tasks_of(repo, head):
-        if task in merged:
-            continue                              # its change is on the default branch: a new approval of states permits nothing it waits for
+        if task in merged or task in abandoned:
+            continue                              # merged or abandoned: a new approval of states permits nothing it waits for
         try:
             permission = start_permission(records, repo, head, task)
         except (ArtifactError, ProjectRefused) as exc:

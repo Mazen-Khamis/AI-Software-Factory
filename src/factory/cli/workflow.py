@@ -31,7 +31,8 @@ def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[s
 
     `waiting` are the items of the inbox for the task: a stage that waits for
     the human takes its reason and its command from there. `blockers` are the
-    blockers of the task. One of the latest run stops its stage: an open one
+    blockers of the task; `task["abandoned"]` is the decision that abandoned
+    its latest blocker, or None. One of the latest run stops its stage: an open one
     makes it `blocked` (`failed` for a failed verification) and gives it the
     command that decides it; a decided one leaves it `failed`.
     """
@@ -53,7 +54,7 @@ def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[s
                 state = "failed" if decided or blocker["code"] == "verification_failed" else "blocked"
                 text = f"{blocker['code']}: {blocker['text']}" + (f"; decided: {blocker['decision']}" if decided else "")
         next_command, key = (waits["command"], KEY_OF[waits["kind"]]) if waits else (None, None)
-        if start and not waits and task["status"] == "approved":           # a start is permitted (DR-020)
+        if start and not waits and task["status"] == "approved" and not task["abandoned"]:     # a start is permitted (DR-020)
             next_command, key = command(f"run {task['id']}"), "recording"
         made.append({"id": name, "state": state, "text": views.brief(text), "records": records, "command": next_command,
                      "key": key if next_command else None})
@@ -62,7 +63,10 @@ def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[s
     tests = task["tests"]
     stage("task_and_tests", "completed", f"{len(tests['acceptance_tests'])} acceptance tests, test state {tests['state']}")
     current = [approval["id"] for approval in task["approvals"] if approval["current"]]
-    if current:
+    if task["abandoned"]:                                              # nothing waits; an approval by hand takes the task up again
+        stage("approval_of_states", "waiting", f"abandoned by the decision {task['abandoned']}; a new approval of the states, "
+              "by hand, takes the task up again", [approval["id"] for approval in task["approvals"]] + [task["abandoned"]])
+    elif current:
         stage("approval_of_states", "completed", "the current states are approved", current)
     elif run and run["merge_commit"]:                                  # the states changed after the merge: nothing waits
         stage("approval_of_states", "completed", "the states approved for the merged run are no longer current",
@@ -146,6 +150,7 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
     head = views.default_head(repo)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
     waiting = views.inbox(repo, records, command, known)
+    abandoned = views.abandoned_tasks(records)
     run_views = views.run_views(records)
     events = activity.events(records, run_views)
     details = {view.run: run_detail(view) for view in run_views}
@@ -160,8 +165,8 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
         tasks = []
         for task in chained["tasks"]:
             blockers = _blockers(records, task["id"])
-            stages = stages_of(task, chained["requirement"]["state"], [entry for entry in waiting if entry["task"] == task["id"]],
-                               blockers, command)
+            stages = stages_of({**task, "abandoned": abandoned.get(task["id"])}, chained["requirement"]["state"],
+                               [entry for entry in waiting if entry["task"] == task["id"]], blockers, command)
             runs = [{**details[run["run"]], "outcome": run["outcome"], "phase": run["phase"],
                      "implementation_commit": run["implementation_commit"], "merge_commit": run["merge_commit"],
                      "trace": [event for event in events if event["run"] == run["run"]]} for run in task["runs"]]
