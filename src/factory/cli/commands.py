@@ -807,20 +807,32 @@ def init(session: Session, args) -> Result:
 
 
 def _perform_steps(session: Session, made: project_init.Plan, github, inputs) -> tuple[project_init.Plan, project_init.Step | None]:
-    """Every open step init performs itself, in order, planning again after each. Returns the plan and a declined step."""
+    """Every open step init performs itself, in order, planning again after each. Returns the plan and a declined step.
+
+    A setting is confirmed only by reading it back: a step that is open again
+    after its change was sent stops the run and names what GitHub still shows.
+    """
+    done: list[str] = []
     while (step := next((s for s in made.steps if s.open), None)) is not None:
         if not stdin_is_terminal():
             raise Environment("no_terminal", f"the step {step.id} needs a confirmation at a terminal; nothing more was changed",
                               action("run this command yourself, in a terminal, or look at the plan with --dry-run"))
         try:
-            outcome = init_run.perform(session, made, step, github, lambda question: confirm(session.out, question))
+            outcome = init_run.perform(session, made, step, github, lambda question: confirm(session.out, question), step.id in done)
+        except init_run.NotKept as exc:
+            raise Environment("init_not_confirmed_by_github", str(exc), command(session.command("init"))) from None
         except init_run.Stopped as exc:
             _show_plan(session, made, [], False)
             raise Environment("init_step_failed", str(exc), command(session.command("init"))) from None
+        except init_run.Blocked as exc:
+            return made.with_blocked(exc.step, str(exc)), None
         if outcome is None:
             return made, None
         if outcome is False:
             return made, step
+        if isinstance(outcome, str):
+            raise Environment("init_setting_kept", outcome, command(session.command("init")))
+        done.append(step.id)
         made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
     return made, None
 

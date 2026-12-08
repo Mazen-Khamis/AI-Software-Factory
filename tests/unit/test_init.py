@@ -227,7 +227,7 @@ def test_dry_run_on_a_non_compliant_repository_lists_exactly_the_differences(fre
     assert answer.code == 1 and "REFUSED (init_blocked)" in answer.out and "Plan: BLOCKED" in answer.out
     assert shown["file .github/workflows/verify-trusted.yml"] == "BLOCKED" and "replaces no file" in answer.out
     assert shown["github protection main"] == "waiting" and "administrators" in answer.out   # the shipped files are not on main
-    assert shown["github workflow permissions"] == "next run" and "not read-only" in answer.out
+    assert shown["github workflow permissions"] == "to do" and "not read-only" in answer.out
     assert shown["github secret scanning"] == shown["github event policy"] == "ok"
     assert fresh.tree() == [".github/workflows/verify-trusted.yml", "README.md"] and fresh.staged() == []
     assert not WRITING & set(fresh.github.calls)

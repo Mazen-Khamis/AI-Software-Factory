@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import calendar
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -67,7 +67,7 @@ class Step:
 
     @property
     def state(self) -> str:
-        """One word for the owner: ok, to do (init does it), next run, waiting, owner (a command of theirs), BLOCKED."""
+        """One word for the owner: ok, to do (init does it), waiting, owner (a command of theirs), BLOCKED."""
         if self.blocked:
             return BLOCKED
         if self.waiting:
@@ -75,7 +75,7 @@ class Step:
         if not self.work:
             return "ok"
         if self.kind == REMOTE:
-            return "next run"
+            return "to do"
         return "owner" if self.authority == GITHUB else "to do"
 
     def as_dict(self) -> dict[str, Any]:
@@ -141,6 +141,11 @@ class Plan:
         if any(step.blocked for step in self.steps):
             return BLOCKED
         return INCOMPLETE if any(step.open or step.waiting for step in self.steps) else READY
+
+    def with_blocked(self, step_id: str, why: str) -> "Plan":
+        """The same plan with one step blocked: GitHub refused to make its change (RC-010: BLOCKED, never a weaker setup)."""
+        steps = tuple(replace(step, blocked=True, waiting=False, diagnosis=why) if step.id == step_id else step for step in self.steps)
+        return replace(self, steps=steps)
 
 
 # ------------------------------------------------------------- the clone
@@ -507,7 +512,7 @@ def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
                               diagnosis=f"waits: {waits}. {RUNS_HOW}"))
         else:
             steps.append(Step(step_id, REMOTE, "; ".join(found), desired, work=f"set {name}", authority=GITHUB,
-                              diagnosis="a step of the next run of init; it never lowers an existing setting"))
+                              diagnosis="init sets it after your confirmation, through your gh login; it never lowers a setting"))
     return steps
 
 

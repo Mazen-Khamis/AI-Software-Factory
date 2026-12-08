@@ -68,7 +68,6 @@
                 "enum": [
                   "ok",
                   "to do",
-                  "next run",
                   "waiting",
                   "owner",
                   "BLOCKED"

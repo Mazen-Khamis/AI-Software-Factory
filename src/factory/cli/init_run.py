@@ -8,7 +8,9 @@ the signed commit is confirmed by the passphrase `ssh-keygen` asks for.
 
 from __future__ import annotations
 
-from factory import project_init, project_publish, project_setup
+import json
+
+from factory import project_github, project_init, project_publish, project_setup
 from factory.merge_rule import GitHubError
 from factory.project_publish import OWNER_BRANCH, PublishError
 from factory.records_branch import RECORDS_BRANCH, RecordsInvalid, WriteRefused
@@ -18,10 +20,27 @@ class Stopped(Exception):
     """A step failed; the message says which, why, and what stays. The next run continues from there."""
 
 
-def perform(session, made: project_init.Plan, step: project_init.Step, github, confirm) -> bool | None:
-    """`confirm(question)` asks the owner."""
-    """Perform one open step. True: done; False: the owner declined; None: a step init does not perform."""
+class NotKept(Exception):
+    """A step was done, but the plan read afterwards still shows it open: GitHub did not keep the change."""
+
+
+class Blocked(Exception):
+    """GitHub refused a change of the baseline: the item is BLOCKED, never set weaker (RC-010)."""
+
+    def __init__(self, step: str, why: str) -> None:
+        super().__init__(why)
+        self.step = step
+
+
+def perform(session, made: project_init.Plan, step: project_init.Step, github, confirm, again: bool = False) -> bool | str | None:
+    """Perform one open step. True: done; False: the owner declined; None: a step init does not perform;
+    a text: what init leaves to the owner, because it would have to lower a setting. `confirm(question)` asks the owner.
+    `again`: the step was done in this run and is open again; it is sent once only (SR-048: read back, never repeated blindly)."""
     try:
+        if step.kind == project_init.REMOTE:
+            return _github_item(session, step, github, confirm, again)
+        if again:
+            raise NotKept(f"{step.id} was done, but the plan still shows: {step.observed}")
         if step.id == "commit":
             return _commit(session, made, step)
         if step.id == "default-branch":
@@ -50,6 +69,28 @@ def _push_main(session, confirm) -> bool:
         return False
     project_publish.push(session.project, "main")
     session.out.show("pushed main to origin")
+    return True
+
+
+def _github_item(session, step: project_init.Step, github, confirm, again: bool) -> bool | str:
+    """One item of the baseline: each change shown in full, confirmed, sent. Nothing is ever lowered (SR-048)."""
+    changes = project_github.changes_for(step.id, github)
+    if not changes:
+        return (f"{step.id}: {step.observed}. init lowers no setting, so this stays as it is; change it yourself on GitHub "
+                "if you want the baseline exactly, then run factory init again")
+    if again:
+        raise NotKept(f"{step.id} was set, but reading it back still shows: {step.observed}")
+    for change in changes:
+        session.out.show(f"{step.id}: {change.summary}")
+        session.out.show(json.dumps(change.body, indent=2))
+        if not confirm("Send this change to GitHub? [y/N]"):
+            return False
+        try:
+            change.send(github)
+        except GitHubError as exc:
+            raise Blocked(step.id, f"GitHub refused the change: {exc}. The setting stays as it is; init never sets a weaker one. "
+                          "A plan, a visibility or a missing permission of your login can be the reason") from None
+        session.out.show("sent; read back by the next plan")
     return True
 
 

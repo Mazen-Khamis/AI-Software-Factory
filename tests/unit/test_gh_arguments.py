@@ -48,6 +48,7 @@ GET = ["api", "--method", "GET", *ACCEPT]
 PAGES = ["api", "--paginate", "--slurp", "--method", "GET", *ACCEPT]
 AGENT_WORKFLOW = claude_code.WORKFLOW
 BODY = "the body of a comment, which no message may repeat"
+SETTING = {"enforce_admins": True}                          # a body of a setting goes on standard input, never on the command line
 
 
 def load_copy():
@@ -149,7 +150,8 @@ def cli_reads(module):
             lambda: gh.workflow_runs("verify-trusted.yml"), lambda: gh.run_attempt(RUN, 1), lambda: gh.result_file(RUN),
             lambda: gh.branch("main"), lambda: gh.check_runs(COMMIT), lambda: gh.branch_protection("main"),
             lambda: gh.branch_rules("main"), gh.workflow_permissions, lambda: gh.signing_keys("owner"), gh.account,
-            gh.event_policies, lambda: gh.variable("FACTORY_AGENT"), lambda: gh.workflow_run_count("approval-gate.yml")],         (module.GitHubError, KeyError, TypeError)
+            gh.event_policies, lambda: gh.variable("FACTORY_AGENT"), lambda: gh.workflow_run_count("approval-gate.yml"),
+            gh.rulesets, lambda: gh.ruleset(1)], (module.GitHubError, KeyError, TypeError)
 
 
 def platform_reads(module):
@@ -165,7 +167,7 @@ CALLERS = {
                         {"actions/workflows/verify-trusted.yml/runs", f"actions/runs/{RUN}/artifacts"}),
     "GhCli": (lambda: verification, cli_reads,
               {"pulls", "actions/workflows/verify-trusted.yml/runs", "actions/workflows/approval-gate.yml/runs",
-               f"commits/{COMMIT}/check-runs"}),
+               f"commits/{COMMIT}/check-runs", "rulesets"}),
     "the platform of claude-code": (lambda: claude_code, platform_reads,
                                     {f"actions/workflows/{claude_code.WORKFLOW}/runs", f"actions/runs/{RUN}/attempts/1/jobs",
                                      "check-runs/7/annotations", f"actions/runs/{RUN}/artifacts"}),
@@ -257,6 +259,23 @@ GH_CLI_CALLS = [
     Call("result_file", lambda gh: gh.result_file(RUN),
          [["api", *ACCEPT, f"{R}/actions/runs/{RUN}/artifacts"], ["api", f"{R}/actions/artifacts/7/zip"]],
          True, f"gh api GET {R}/actions/runs/{RUN}/artifacts"),
+    Call("rulesets", lambda gh: gh.rulesets(), [["api", *ACCEPT, f"{R}/rulesets", "--method", "GET", "-F", "per_page=100"]],
+         True, f"gh api GET {R}/rulesets"),
+    Call("ruleset", lambda gh: gh.ruleset(1), [["api", *ACCEPT, f"{R}/rulesets/1"]], True, f"gh api GET {R}/rulesets/1"),
+    Call("set_branch_protection", lambda gh: gh.set_branch_protection("main", SETTING),
+         [["api", "--method", "PUT", *ACCEPT, f"{R}/branches/main/protection", "--input", "-"]], False,
+         f"gh api PUT {R}/branches/main/protection"),
+    Call("create_ruleset", lambda gh: gh.create_ruleset(SETTING),
+         [["api", "--method", "POST", *ACCEPT, f"{R}/rulesets", "--input", "-"]], False, f"gh api POST {R}/rulesets"),
+    Call("update_ruleset", lambda gh: gh.update_ruleset(1, SETTING),
+         [["api", "--method", "PUT", *ACCEPT, f"{R}/rulesets/1", "--input", "-"]], False, f"gh api PUT {R}/rulesets/1"),
+    Call("set_workflow_permissions", lambda gh: gh.set_workflow_permissions(SETTING),
+         [["api", "--method", "PUT", *ACCEPT, f"{R}/actions/permissions/workflow", "--input", "-"]], False,
+         f"gh api PUT {R}/actions/permissions/workflow"),
+    Call("set_security", lambda gh: gh.set_security(SETTING),
+         [["api", "--method", "PATCH", *ACCEPT, R, "--input", "-"]], False, f"gh api PATCH {R}"),
+    Call("create_event_policy", lambda gh: gh.create_event_policy(SETTING),
+         [["api", "--method", "POST", *ACCEPT, f"{R}/actions/policies", "--input", "-"]], False, f"gh api POST {R}/actions/policies"),
     Call("gh_version", lambda gh: gh.gh_version(), [["--version"]], True, "gh --version"),
     Call("attestation_verify", lambda gh: gh.attestation_verify(FILE, REPO, IDENTITY, bundle=BUNDLE, trusted_root=ROOT_FILE),
          [["attestation", "verify", str(FILE), "--repo", REPO, "--cert-identity", IDENTITY, "--deny-self-hosted-runners",
@@ -397,7 +416,9 @@ def test_every_listed_call_of_gh_api_sends_the_method_its_kind_needs(name, call)
             assert method_of(args) in ("POST", "PATCH", "PUT", "DELETE"), f"gh {' '.join(args)} writes and names no method"
     if not call.reads:
         assert call.name in ("create_pull_request", "add_label", "remove_label", "comment", "close_pull_request",
-                             "merge_pull_request", "dispatch", "cancel")
+                             "merge_pull_request", "dispatch", "cancel", "set_branch_protection", "create_ruleset", "update_ruleset",
+                             "set_workflow_permissions", "set_security", "create_event_policy", "set_fork_pr_approval",
+                             "set_actions_permissions", "set_selected_actions")
 
 
 # ------------------------------------------------------- what a failed call says

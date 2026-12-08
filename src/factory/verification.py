@@ -189,6 +189,40 @@ class GitHub(ABC):
         """The value of a variable of Actions of the repository. A variable is not a secret.
         Raises GitHubError if the variable does not exist or cannot be read."""
 
+    # The baseline of github-and-ci.md 7 and 8, read and set by `factory init` (IR-029). Every setter sends the body as it is.
+
+    @abstractmethod
+    def rulesets(self) -> list[dict[str, Any]]:
+        """The rulesets of the repository, as the API lists them (id, name, enforcement)."""
+
+    @abstractmethod
+    def ruleset(self, ruleset_id: int) -> dict[str, Any]:
+        """One ruleset in full: conditions, rules and bypass actors."""
+
+    @abstractmethod
+    def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
+        """`PUT …/branches/{branch}/protection`."""
+
+    @abstractmethod
+    def create_ruleset(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST …/rulesets`."""
+
+    @abstractmethod
+    def update_ruleset(self, ruleset_id: int, body: dict[str, Any]) -> None:
+        """`PUT …/rulesets/{id}`."""
+
+    @abstractmethod
+    def set_workflow_permissions(self, body: dict[str, Any]) -> None:
+        """`PUT …/actions/permissions/workflow`."""
+
+    @abstractmethod
+    def set_security(self, body: dict[str, Any]) -> None:
+        """`PATCH /repos/{o}/{r}` with `security_and_analysis`."""
+
+    @abstractmethod
+    def create_event_policy(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST …/actions/policies`."""
+
 
 class GhCli(GitHub):
     """`GitHub` through `gh` with the login the owner gave `gh`: REST, and `gh pr merge` for the merge."""
@@ -211,6 +245,17 @@ class GhCli(GitHub):
 
     def _api(self, path: str, *args: str) -> Any:
         return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", *args))
+
+    def _send(self, method: str, path: str, body: dict[str, Any]) -> Any:
+        """A writing call with a JSON body on standard input. The body holds settings, never a secret."""
+        args = ["api", "--method", method, "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", "--input", "-"]
+        try:
+            result = subprocess.run([self.executable, *args], input=json.dumps(body).encode("utf-8"), capture_output=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise GitHubError(gh_call.not_run(args, exc)) from None
+        if result.returncode != 0:
+            raise GitHubError(gh_call.failed(args, result.returncode, result.stderr))
+        return json.loads(result.stdout) if result.stdout.strip() else None
 
     def repository(self) -> dict[str, Any]:
         return self._api("")
@@ -365,6 +410,30 @@ class GhCli(GitHub):
         if not isinstance(found, dict) or not isinstance(found.get("value"), str):
             raise GitHubError(f"the answer for the variable {name} has another form than expected")
         return found["value"]
+
+    def rulesets(self) -> list[dict[str, Any]]:
+        return self._api("/rulesets", "--method", "GET", "-F", "per_page=100")
+
+    def ruleset(self, ruleset_id: int) -> dict[str, Any]:
+        return self._api(f"/rulesets/{int(ruleset_id)}")
+
+    def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
+        self._send("PUT", f"/branches/{urllib.parse.quote(branch, safe='')}/protection", body)
+
+    def create_ruleset(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/rulesets", body)
+
+    def update_ruleset(self, ruleset_id: int, body: dict[str, Any]) -> None:
+        self._send("PUT", f"/rulesets/{int(ruleset_id)}", body)
+
+    def set_workflow_permissions(self, body: dict[str, Any]) -> None:
+        self._send("PUT", "/actions/permissions/workflow", body)
+
+    def set_security(self, body: dict[str, Any]) -> None:
+        self._send("PATCH", "", body)
+
+    def create_event_policy(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/actions/policies", body)
 
 
 # -------------------------------------------------------------------- results

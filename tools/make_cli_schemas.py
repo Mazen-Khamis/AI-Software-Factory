@@ -88,7 +88,7 @@ event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": 
 policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number})
 
 STEP_KINDS = ["clone", "file", "key", "github", "check"]
-STEP_STATES = ["ok", "to do", "next run", "waiting", "owner", "BLOCKED"]
+STEP_STATES = ["ok", "to do", "waiting", "owner", "BLOCKED"]
 step = obj({"id": text, "kind": {"enum": STEP_KINDS}, "state": {"enum": STEP_STATES}, "observed": text, "desired": text,
             "work": text, "blocked": flag, "waiting": flag, "authority": {"enum": ["none", "owner-confirm", "owner-github"]},
             "diagnosis": text})

@@ -12,6 +12,7 @@ import pytest
 
 from factory import project_init, project_setup
 from factory.cli import commands
+from factory import project_github
 from factory.project_init import BLOCKED, INCOMPLETE, READY, Baseline, steps_of
 from factory.project_publish import OWNER_BRANCH
 from factory.records_branch import RECORDS_BRANCH, SIGNERS_PATH
@@ -39,13 +40,148 @@ def files_of(repo, commit="HEAD"):
     return sorted(git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", commit).split())
 
 
+# ------------------------------------------------------------- the baseline (item 4)
+
+SEND = "Send this change to GitHub? [y/N]"
+
+
+def to_ready(fresh):
+    """A fresh repository up to the rule of main: files, commit, push, records branch, the items of 7.3 and 7.2."""
+    fresh.github.fresh_repository()
+    fresh.answers += [True] * 8                                    # write, push, records, ruleset, permissions, scanning, 2 policies
+    return fresh.factory("init", "--agent", "test")
+
+
+@pytest.mark.req("FR-175", "IR-029", "SR-048")
+def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_every_item_read_back(fresh):
+    answer = to_ready(fresh)
+    assert answer.code == 0, answer
+    assert fresh.answers == [] and fresh.questions.count(SEND) == 5
+    sent = [name for name, body in fresh.github.sent]
+    assert sent == ["create_ruleset", "set_workflow_permissions", "set_security", "create_event_policy", "create_event_policy"]
+    shown = steps_shown(answer)
+    assert shown["github protection main"] == "waiting" and "Result: SETUP INCOMPLETE" in answer.out
+    assert all(shown[f"github {item}"] == "ok" for item in ("ruleset factory-records", "workflow permissions", "secret scanning",
+                                                            "event policy", "signing key"))
+    bodies = dict(fresh.github.sent[:3])
+    assert bodies["set_workflow_permissions"] == {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False}
+    assert bodies["set_security"] == {"security_and_analysis": {"secret_scanning": {"status": "enabled"},
+                                                                "secret_scanning_push_protection": {"status": "enabled"}}}
+    assert bodies["create_ruleset"]["conditions"] == {"ref_name": {"include": [f"refs/heads/{RECORDS_BRANCH}"], "exclude": []}}
+    assert {r["type"] for r in bodies["create_ruleset"]["rules"]} == {"deletion", "non_fast_forward", "required_linear_history"}
+    policies = [body for name, body in fresh.github.sent if name == "create_event_policy"]
+    assert [p["conditions"]["workflow_path"]["include"] for p in policies] == \
+        [[".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml"], [".github/workflows/factory-agent.yml"]]
+    assert all(p["rules"][1]["parameters"]["allowed_actors"] == [{"id": 1100000002, "type": "User"}] for p in policies)
+    assert "ssh-ed25519" not in answer.out.replace(str(fresh.human), "")          # no key material; the path of the key only
+
+    fresh.github.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1}    # the owner let both workflows run once
+    fresh.answers.append(True)
+    done = fresh.factory("init", "--agent", "test")
+    assert done.code == 0 and "Result: READY" in done.out and fresh.questions[-1] == SEND
+    assert fresh.github.sent[-1][0] == "set_branch_protection"
+    rule = fresh.github.protection
+    assert rule["required_status_checks"] == {"strict": True, "contexts": ["approval-gate", "verify-trusted"],
+                                              "checks": [{"context": "approval-gate", "app_id": 15368}, {"context": "verify-trusted", "app_id": 15368}]}
+    assert rule["enforce_admins"] == {"enabled": True} and rule["required_pull_request_reviews"]["required_approving_review_count"] == 0
+    assert rule["allow_force_pushes"] == {"enabled": False} and rule["allow_deletions"] == {"enabled": False}
+    assert steps_shown(done)["check"] == "ok" and "passed" in done.out
+    again = fresh.factory("init", "--agent", "test")                              # READY is stable: nothing is sent twice
+    assert again.code == 0 and "Result: READY" in again.out and fresh.github.sent[-1][0] == "set_branch_protection"
+
+
+@pytest.mark.req("IR-029", "SR-048")
+def test_a_stricter_setting_stays_and_init_names_what_it_leaves_to_the_owner(fresh):
+    stricter = dict(required_status_checks={"strict": True, "contexts": ["verify-trusted", "approval-gate", "lint"],
+                                            "checks": [{"context": "verify-trusted", "app_id": 15368},
+                                                       {"context": "approval-gate", "app_id": 15368}, {"context": "lint", "app_id": 999}]},
+                    required_pull_request_reviews={"required_approving_review_count": 1, "dismiss_stale_reviews": True},
+                    restrictions={"users": [{"login": "owner"}], "teams": [], "apps": []}, required_linear_history={"enabled": True})
+    fresh.answers += [True, True, True, False]                                     # write, push, records; the rule not yet
+    assert fresh.factory("init", "--agent", "test").code == 0
+    fresh.github.protect(enforce_admins={"enabled": False}, **stricter)             # the owner set a rule of their own meanwhile
+    fresh.answers += [True]
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 3 and "init_setting_kept" not in answer.out
+    assert "github protection main: the protection rule of main requires 1 reviews; one account can give none. init lowers no setting" in answer.err
+    assert answer.next == "factory init"
+    name, body = fresh.github.sent[-1]
+    assert name == "set_branch_protection" and body["enforce_admins"] is True
+    assert body["required_status_checks"]["checks"] == [{"context": "approval-gate", "app_id": 15368}, {"context": "lint", "app_id": 999},
+                                                        {"context": "verify-trusted", "app_id": 15368}]
+    assert body["required_pull_request_reviews"]["required_approving_review_count"] == 1 and body["required_pull_request_reviews"]["dismiss_stale_reviews"] is True
+    assert body["restrictions"] == {"users": ["owner"], "teams": [], "apps": []} and body["required_linear_history"] is True
+    rule = fresh.github.protection
+    assert rule["enforce_admins"] == {"enabled": True} and rule["required_pull_request_reviews"]["required_approving_review_count"] == 1
+
+    again = fresh.factory("init", "--agent", "test")                              # nothing more to add: named again, sent nothing
+    assert again.code == 3 and len(fresh.github.sent) == 1 and "init lowers no setting" in again.err and fresh.answers == []
+    assert project_github.changes_for("github protection main", fresh.github) == []
+
+
+@pytest.mark.req("SR-048")
+def test_github_that_cannot_enforce_an_item_blocks_it_and_the_next_run_continues_there(fresh):
+    fresh.github.fresh_repository()
+    fresh.github.refuse["set_security"] = "gh api repos/owner/trusscalc failed with exit status 1: HTTP 422: Secret scanning is not available"
+    fresh.answers += [True] * 6
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 1 and "REFUSED (init_blocked)" in answer.out and "Result: BLOCKED" in answer.out
+    assert steps_shown(answer)["github secret scanning"] == "BLOCKED" and "Secret scanning is not available" in answer.out
+    assert "init never sets a weaker one" in answer.out
+    assert [name for name, _ in fresh.github.sent] == ["create_ruleset", "set_workflow_permissions"]      # refused: not sent
+    assert fresh.github.repository()["security_and_analysis"]["secret_scanning"]["status"] == "disabled"
+
+    del fresh.github.refuse["set_security"]
+    fresh.answers += [True] * 3
+    again = fresh.factory("init", "--agent", "test")
+    assert again.code == 0 and fresh.answers == []
+    assert [name for name, _ in fresh.github.sent][2:] == ["set_security", "create_event_policy", "create_event_policy"]
+
+
+@pytest.mark.req("FR-175", "IR-029")
+def test_a_change_github_did_not_keep_is_reported_and_not_sent_again(fresh, monkeypatch):
+    fresh.github.fresh_repository()
+    monkeypatch.setattr(fresh.github, "set_workflow_permissions", lambda body: fresh.github.sent.append(("set_workflow_permissions", body)))
+    fresh.answers += [True] * 5
+    answer = fresh.factory("init", "--agent", "test")
+    assert answer.code == 3 and "github workflow permissions was set, but reading it back still shows:" in answer.err
+    assert "not read-only" in answer.err and fresh.github.sent[-1][0] == "set_workflow_permissions" and fresh.answers == []
+
+
+@pytest.mark.req("FR-176", "SR-048")
+def test_a_dry_run_on_a_fresh_repository_plans_every_item_and_sends_nothing(fresh):
+    fresh.github.fresh_repository()
+    answer = fresh.factory("init", "--dry-run", "--agent", "test")
+    shown = steps_shown(answer)
+    assert answer.code == 0 and all(shown[f"github {item}"] == "to do" for item in ("ruleset factory-records", "workflow permissions",
+                                                                                     "secret scanning", "event policy"))
+    assert shown["github protection main"] == "waiting" and fresh.github.sent == [] and not WRITES & set(fresh.github.calls)
+
+
+@pytest.mark.req("IR-029", "SR-048")
+def test_the_body_of_the_rule_adds_the_baseline_and_keeps_what_is_stricter():
+    assert project_github.protection_body(None, baseline=False) == {"required_status_checks": None, "enforce_admins": False,
+                                                                     "required_pull_request_reviews": None, "restrictions": None,
+                                                                     "allow_force_pushes": False, "allow_deletions": False}
+    made = project_github.protection_body(None, baseline=True)
+    assert made["required_status_checks"] == {"strict": True, "checks": [{"context": "approval-gate", "app_id": 15368},
+                                                                          {"context": "verify-trusted", "app_id": 15368}]}
+    assert made["enforce_admins"] is True and made["required_pull_request_reviews"]["required_approving_review_count"] == 0
+    rule = {"required_status_checks": {"strict": False, "contexts": ["verify-trusted"], "checks": [{"context": "verify-trusted", "app_id": None}]},
+            "enforce_admins": {"enabled": True}, "allow_force_pushes": {"enabled": True}, "allow_deletions": {"enabled": False},
+            "lock_branch": {"enabled": True}}
+    kept = project_github.protection_body(rule, baseline=True)
+    assert kept["required_status_checks"]["checks"] == [{"context": "approval-gate", "app_id": 15368}, {"context": "verify-trusted", "app_id": 15368}]
+    assert kept["allow_force_pushes"] is False and kept["lock_branch"] is True and kept["required_pull_request_reviews"]["required_approving_review_count"] == 0
+
+
 # ------------------------------------------------------------- the order (item 2)
 
 @pytest.mark.req("FR-175", "IR-029")
 def test_the_rule_of_main_waits_until_the_gate_workflows_are_on_main_and_have_run_once(fresh):
     missing = ["the protection rule of main is missing"]
     clone, baseline = set_up_clone(), set_up_baseline(protection=missing)
-    assert by_id(steps_of(clone, baseline, {}, {}))["github protection main"].state == "next run"
+    assert by_id(steps_of(clone, baseline, {}, {}))["github protection main"].state == "to do"
     not_run = set_up_baseline(protection=missing, runs=["approval-gate has not run yet in the repository"])
     step = by_id(steps_of(clone, not_run, {}, {}))["github protection main"]
     assert step.waiting and not step.open and step.state == "waiting"
@@ -63,7 +199,7 @@ def test_the_rule_of_main_waits_until_the_gate_workflows_are_on_main_and_have_ru
     assert answer.code == 0 and steps_shown(answer)["github protection main"] == "waiting"
     assert "Result: SETUP INCOMPLETE" in answer.out and not WRITES & set(fresh.github.calls)
     fresh.github.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1}
-    assert steps_shown(fresh.factory("init", "--dry-run", "--agent", "test"))["github protection main"] == "next run"
+    assert steps_shown(fresh.factory("init", "--dry-run", "--agent", "test"))["github protection main"] == "to do"
 
 
 # ------------------------------------------------------------- the records branch (item 3)
@@ -77,10 +213,10 @@ def signer_of(repo, ref):
 
 @pytest.mark.req("FR-175", "SR-048")
 def test_init_creates_the_records_branch_with_the_recording_key_after_a_confirmation_and_pushes_it(fresh):
-    fresh.answers += [True, True, True]
+    fresh.answers += [True, True, True, False]                                     # the rule of main comes after it: declined here
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0, answer
-    assert fresh.questions[-1] == f"Create the branch {RECORDS_BRANCH}, its first commit signed with the recording key {fresh.recording}, and push it? [y/N]"
+    assert fresh.questions[-2] == f"Create the branch {RECORDS_BRANCH}, its first commit signed with the recording key {fresh.recording}, and push it? [y/N]"
     head = git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}")
     assert git(fresh.remote, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == head
     assert git(fresh.repo, "ls-tree", "--name-only", head) == "README.md" and git(fresh.repo, "rev-list", "--count", head) == "1"
@@ -95,13 +231,14 @@ def test_a_records_branch_that_exists_only_here_or_only_on_origin_is_pushed_or_f
     answer = fresh.factory("init", "--agent", "test")
     assert "stopped at the step records-branch" in answer.out and git(fresh.remote, "for-each-ref", "refs/heads/factory-records") == ""
     project_setup.create_records_branch(fresh.repo, fresh.recording)              # made by hand, as the guide of stage A had it
-    fresh.answers += [True]
+    fresh.answers += [True, False]
     answer = fresh.factory("init", "--agent", "test")
-    assert fresh.questions[-1] == f"Push {RECORDS_BRANCH} to origin? [y/N]" and steps_shown(answer)["records-branch"] == "ok"
+    assert fresh.questions[-2] == f"Push {RECORDS_BRANCH} to origin? [y/N]" and steps_shown(answer)["records-branch"] == "ok"
     head = git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}")
     assert git(fresh.remote, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == head
 
     git(fresh.repo, "branch", "-D", RECORDS_BRANCH)                                 # a second clone of the owner: only origin has it
+    fresh.answers += [False]
     answer = fresh.factory("init", "--agent", "test")
     assert fresh.answers == [] and git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == head
     assert f"fetched {RECORDS_BRANCH}" in answer.out and steps_shown(answer)["records-branch"] == "ok"
