@@ -1,6 +1,8 @@
 # ADR-0015: May the Coding Agent Push Its Own Work-Package Branches and Open a Draft Pull Request
 
-Status: proposed, 8 Dec 2026. Draft of a coding agent for the human's decision; not accepted and not in force. Nothing in it is built or switched on: no account, no token, no ruleset and no line of `AGENTS.md` was changed for it. Belongs to the draft change record [RC-011](../../02-requirements/change-requests/RC-011-agent-push-draft.md). Follows the [architecture principles](../principles.md).
+Status: accepted, 9 Dec 2026, Mazen Khamis; in force with RC-011, approved 9 Dec 2026. Written by a coding agent for the human's decision. Until the machine account, its token and the ruleset `agent-branches` exist and the acceptance tests have passed, the agent keeps handing its work over as a bundle. Belongs to the change record RC-011 ([draft](../../02-requirements/change-requests/RC-011-agent-push-draft.md)). Follows the [architecture principles](../principles.md).
+
+Amended at acceptance: the ruleset `main` exists since 9 Dec 2026 with the required check `tests` only and no bypass; `protected-files` stays informative. Where this record names `protected-files` as required or the admin as bypass of `main`, RC-011 decides.
 
 ## Requirements served
 
@@ -100,7 +102,7 @@ Two rulesets of the repository, set by the human in Settings → Rules, both wit
 
 With them the agent's account can create and update branches named `wp/…` and nothing else; `main` changes only through a pull request that the admin merges. The second ruleset binds the human too, for every branch outside `wp/`, until the human uses the bypass; as the admin is on the bypass list, nothing changes for the human's own `owner/*` and release branches. Whether the exclude pattern `wp/**` matches `wp/a1-init-polish` as intended is checked in acceptance test AT-2 before anything else: the documentation gives `qa/**/*` as its example and says that `*` does not match `/`.
 
-## Decision (proposed)
+## Decision 
 
 1. **The coding agent may push its own work-package branches, `wp/<topic>`, to the repository of the factory and open a draft pull request for each**, with a credential of its own that reaches this repository only. The bundle stays the way for every branch that changes a file under `.github/workflows/` (T3), and the fallback when a push is refused.
 2. **The credential is a personal access token (classic) of a machine account of the human**, collaborator of this repository with the write role, scope `public_repo` only, expiry at most one year, made by the human and entered once on the Windows user `factory-agent` with `gh auth login --with-token` and `gh auth setup-git`. It lives in the credential store of Windows for that user and in no file. The agent never prints it (`gh auth token` is not run) and never writes it anywhere (SR-001).
@@ -155,4 +157,4 @@ Run by the human, with the agent's credential (a shell of the Windows user `fact
 
 ## Accepted by
 
-Open
+Mazen Khamis, 9 Dec 2026
