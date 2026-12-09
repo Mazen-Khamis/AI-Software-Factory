@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 SCHEMA = "factory/command-center/0"
+EVENTS_AT_MOST = 300                            # what one answer across projects carries, as `factory overview` of one project
 ANSWERED = ("done", "nothing_to_do")           # the two outcomes that carry data
 COLOUR_OF = {"blocked": "red", "attention": "yellow", "ok": "green", "unknown": "grey"}   # the contract names colours
 
@@ -66,6 +67,27 @@ def inbox(overview_data: dict[str, Any]) -> dict[str, Any]:
     return {"items": [{**item, "project": name} for item in overview_data["waiting"]], "count": len(overview_data["waiting"])}
 
 
+def projects(overview_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `projects` of a server that shows one project: that project, as the registry would list it (RC-012)."""
+    return {"registry": None, "projects": [{"project": project_of(overview_data), "readable": True, "error": None}]}
+
+
+def overview_across(answers: list[dict[str, Any]]) -> dict[str, Any]:
+    """One `overview` from the overviews of several projects: the entries side by side, the totals added, the events in time order."""
+    events = sorted((event for data in answers for event in data["activity"]["events"]), key=lambda event: event["at"])
+    return {"projects": [entry for data in answers for entry in data["projects"]],
+            "totals": {"projects": sum(data["totals"]["projects"] for data in answers),
+                       "waiting": sum(data["totals"]["waiting"] for data in answers)},
+            "activity": {"events": events[-EVENTS_AT_MOST:], "total": sum(data["activity"]["total"] for data in answers)},
+            "exceptions": [found for data in answers for found in data["exceptions"]]}
+
+
+def inbox_across(answers: list[dict[str, Any]]) -> dict[str, Any]:
+    """One `inbox` from the inboxes of several projects, in the order of the registry; every item names its project."""
+    items = [item for data in answers for item in data["items"]]
+    return {"items": items, "count": len(items)}
+
+
 def chain(overview_data: dict[str, Any], chain_data: dict[str, Any]) -> dict[str, Any]:
     """The resource `chain` from `factory chain REQ-… --json`, with the project of the overview."""
     return {"project": project_of(overview_data), "requirement": chain_data["requirement"], "commit": chain_data["commit"],
@@ -87,7 +109,8 @@ def session(overview_data: dict[str, Any], status_data: dict[str, Any]) -> dict[
     return {"project": project_of(overview_data), **{key: value for key, value in status_data.items() if key != "project"}}
 
 
-PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox}
+PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projects": projects}
+ACROSS = {"overview": overview_across, "inbox": inbox_across}      # the resources a registry of projects answers as one (IR-030)
 SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session}     # they take the answer of a second command
 COMMAND_WORDS = {"session": ("session", "status")}         # where the words of the command are not the name of the resource
 

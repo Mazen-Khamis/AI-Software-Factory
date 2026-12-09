@@ -48,7 +48,9 @@ ALLOW_HINT = ("to let its data go to the model provider, add the line assistant_
 ROUTE_SCREENS = ("graph", "workflows", "decisions", "evidence", "activity", "agents", "costs")
 ROUTE_KEYS = ("tasks", "stages", "runs", "records", "agents", "chains")
 ROUTE_NAME = re.compile(r"[\w.:%-]+")
-SYSTEM = """You are the assistant of the Factory command center, a local, read-only console for one software project.
+SYSTEM = """You are the assistant of the Factory command center, a local, read-only console for the software projects of \
+one human: one project, or every project the human registered. Of a project whose confidentiality is not open you are \
+given its name and its status only; say so if the human asks for more of it.
 
 You answer the human's question from the factory's own data, which you read with the tools. You read, summarise, \
 explain and navigate, and nothing else. You cannot approve, sign, write a record, merge, run a command or call GitHub; \
@@ -64,19 +66,23 @@ of cost are estimates, not bills. Use the tool navigate when the human asks to s
 briefly, in plain text without Markdown."""
 
 
-def _tool(name: str, description: str, **properties: dict[str, Any]) -> dict[str, Any]:
+def _tool(name: str, description: str, optional: tuple[str, ...] = (), **properties: dict[str, Any]) -> dict[str, Any]:
     return {"name": name, "description": description,
-            "input_schema": {"type": "object", "properties": properties, "required": sorted(properties), "additionalProperties": False}}
+            "input_schema": {"type": "object", "properties": properties, "required": sorted(set(properties) - set(optional)),
+                             "additionalProperties": False}}
 
 
+PROJECT = {"type": "string", "description": "the identifier of the project, as the overview names it; the first project when left out"}
 TOOLS = (
-    _tool("overview", "The project with its traffic light, what waits, its counts, sums and latest records."),
-    _tool("workflow", "Every task with its seven stages and their states, its blockers and its runs with their traces."),
-    _tool("inbox", "What waits for a decision of the human: each item with its reason, its record and its command."),
-    _tool("chain", "One requirement with its tasks, runs, evidence and approvals.",
-          requirement={"type": "string", "description": "the identifier of the requirement, like REQ-0001"}),
-    _tool("use", "The tokens and the estimated cost of the runs, per access and model. Estimates, never bills."),
-    _tool("graph_summary", "The size of the graph of the code, where it comes from, and the files with the most nodes."),
+    _tool("overview", "Every project with its traffic light, what waits, its counts, sums and latest records."),
+    _tool("workflow", "Every task of a project with its seven stages and their states, its blockers and its runs with their traces.",
+          optional=("project",), project=PROJECT),
+    _tool("inbox", "What waits for a decision of the human, across projects: each item with its project, reason, record and command."),
+    _tool("chain", "One requirement of a project with its tasks, runs, evidence and approvals.", optional=("project",),
+          requirement={"type": "string", "description": "the identifier of the requirement, like REQ-0001"}, project=PROJECT),
+    _tool("use", "The tokens and the estimated cost of the runs, per project, access and model. Estimates, never bills."),
+    _tool("graph_summary", "The size of the graph of the code of a project, where it comes from, and the files with the most nodes.",
+          optional=("project",), project=PROJECT),
     _tool("record", "What the answers hold about one record: its kind, time, task, run and stage.",
           id={"type": "string", "description": "the identifier of the record"}),
     _tool("navigate", "Move the command center to a view. The server accepts only an address the frontend knows.",
@@ -115,29 +121,45 @@ def _data(adapter, resource: str, **named: str) -> dict[str, Any]:
     return answer["data"]
 
 
-def project_of(adapter) -> str:
-    """The identifier of the project this server shows."""
-    projects = _data(adapter, "overview")["projects"]
+def project_of(adapter, given: dict[str, Any] | None = None) -> str:
+    """The project a tool reads: the one named in `given`, if the server shows it, else the first the overview holds."""
+    projects = [entry["project"]["id"] for entry in _data(adapter, "overview")["projects"]]
     if not projects:
         raise Unanswered("the overview holds no project")
-    return projects[0]["project"]["id"]
+    wanted = (given or {}).get("project")
+    if wanted is None:
+        return projects[0]
+    if wanted not in projects:
+        raise Unanswered(f"no project is named {wanted}; the projects are {', '.join(projects)}")
+    return wanted
+
+
+def limited_projects(adapter) -> set[str]:
+    """The projects the assistant reads the name and the status of, and nothing else: those not `open` (SR-050)."""
+    return {entry["project"]["id"] for entry in _data(adapter, "overview")["projects"] if entry["project"].get("confidentiality") != "open"}
+
+
+def name_and_status(entry: dict[str, Any]) -> dict[str, Any]:
+    return {"project": entry["project"]["id"], "status": entry["light"]["colour"],
+            "note": "the assistant reads the name and the status of this project only (SR-050)"}
 
 
 def _chain(adapter, given: dict[str, Any]) -> dict[str, Any]:
     requirement = str(given.get("requirement"))
     if not re.fullmatch(r"REQ-\d{4}", requirement):
         raise Unanswered(f"{requirement} is not the identifier of a requirement (REQ-0001)")
-    return _data(adapter, "chain", project=project_of(adapter), requirement=requirement)
+    return _data(adapter, "chain", project=project_of(adapter, given), requirement=requirement)
 
 
 def _use(adapter, given: dict[str, Any]) -> dict[str, Any]:
+    limited = limited_projects(adapter)
     return {"what": "use of the runs: estimated, not billed",
             "projects": [{"project": entry["project"]["id"], "use": (entry.get("summary") or {}).get("use", "not available")}
-                         for entry in _data(adapter, "overview")["projects"]]}
+                         for entry in _data(adapter, "overview")["projects"] if entry["project"]["id"] not in limited]}
 
 
 def _graph_summary(adapter, given: dict[str, Any]) -> dict[str, Any]:
-    graph = _data(adapter, "graph", project=project_of(adapter))
+    graph = _data(adapter, "graph", project=project_of(adapter, given))
     files = collections.Counter(node.get("file") for node in graph["nodes"] if node.get("file"))
     return {"available": graph["available"], "origin": graph["origin"], "nodes": len(graph["nodes"]), "links": len(graph["links"]),
             "truncated": graph["truncated"], "files_with_most_nodes": dict(files.most_common(10))}
@@ -154,20 +176,46 @@ RECORD_FIELDS = ("record", "text", "kind", "at", "project", "task", "run", "stag
 
 def _record(adapter, given: dict[str, Any]) -> dict[str, Any]:
     wanted = str(given.get("id"))
-    workflow = _data(adapter, "workflow", project=project_of(adapter))
+    workflow = _data(adapter, "workflow", project=project_of(adapter, given))
     traced = [event for requirement in workflow["requirements"] for task in requirement["tasks"] for run in task["runs"]
               for event in run["trace"]]
-    for event in [*_data(adapter, "overview")["activity"]["events"], *traced]:
+    for event in [*_overview_open(adapter)["activity"]["events"], *traced]:
         if event["record"] == wanted:
             return {name: event.get(name) for name in RECORD_FIELDS}       # the projection, never all an answer holds of it
     raise Unanswered(f"neither the latest records of the overview nor the traces of the runs hold {wanted}")
 
 
+def _overview_open(adapter) -> dict[str, Any]:
+    """The overview with the name and the status only of every project that is not open (SR-050)."""
+    data, limited = _data(adapter, "overview"), limited_projects(adapter)
+    return {**data,
+            "projects": [name_and_status(entry) if entry["project"]["id"] in limited else entry for entry in data["projects"]],
+            "exceptions": [found for found in data["exceptions"] if found["project"] not in limited],
+            "activity": {"events": [event for event in data["activity"]["events"] if event["project"] not in limited],
+                         "total": data["activity"]["total"]}}
+
+
+def _inbox_open(adapter) -> dict[str, Any]:
+    data, limited = _data(adapter, "inbox"), limited_projects(adapter)
+    items = [item for item in data["items"] if item["project"] not in limited]
+    return {**data, "items": items, "count": len(items)}
+
+
+def _of_one_project(reader: Callable[[Any, dict[str, Any]], dict[str, Any]]) -> Callable[[Any, dict[str, Any]], dict[str, Any]]:
+    """A reader of one project that answers the name and the status only when the project is not open (SR-050)."""
+    def read(adapter, given):
+        name = project_of(adapter, given)
+        if name in limited_projects(adapter):
+            return name_and_status(next(entry for entry in _data(adapter, "overview")["projects"] if entry["project"]["id"] == name))
+        return reader(adapter, given)
+    return read
+
+
 READERS: dict[str, Callable[[Any, dict[str, Any]], dict[str, Any]]] = {
-    "overview": lambda adapter, given: _data(adapter, "overview"),
-    "workflow": lambda adapter, given: _data(adapter, "workflow", project=project_of(adapter)),
-    "inbox": lambda adapter, given: _data(adapter, "inbox"),
-    "chain": _chain, "use": _use, "graph_summary": _graph_summary, "record": _record,
+    "overview": lambda adapter, given: _overview_open(adapter),
+    "workflow": _of_one_project(lambda adapter, given: _data(adapter, "workflow", project=project_of(adapter, given))),
+    "inbox": lambda adapter, given: _inbox_open(adapter),
+    "chain": _of_one_project(_chain), "use": _use, "graph_summary": _of_one_project(_graph_summary), "record": _of_one_project(_record),
 }
 
 

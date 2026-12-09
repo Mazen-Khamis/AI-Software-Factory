@@ -33,7 +33,7 @@ import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory.cli import activity, guard, init_run, key_agent, portfolio as portfolio_module, registry, views, workflow as workflow_module
-from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
+from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
@@ -968,21 +968,30 @@ def export(session: Session, args) -> Result:
 
 
 def serve(session: Session, args) -> Result:
-    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes no record."""
+    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes no record.
+
+    With a project named by --project, FACTORY_PROJECT or the working directory
+    it shows that project; without one it shows the registered projects (IR-030).
+    """
     from factory.center import adapters, assistant, server
     if args.mock and not adapters.FIXTURES.is_dir():
         raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
                           action("install the factory again, or run it from a checkout of its repository"))
-    adapter = adapters.MockAdapter() if args.mock else adapters.LiveAdapter(session.project)
-    # the use of the assistant is kept beside the cache of the project; the mock has no project and keeps none
-    use_log = None if args.mock else local_cache.state_folder(session.project) / assistant.USE_LOG
+    named = session.config.project_source in (OPTION, VARIABLE) or project_here() is not None
+    if args.mock:
+        adapter, use_log = adapters.MockAdapter(), None            # the mock has no project and keeps no use
+    elif named:
+        adapter, use_log = adapters.LiveAdapter(session.project), local_cache.state_folder(session.project) / assistant.USE_LOG
+    else:                                                          # the use of the assistant is kept beside the registry
+        adapter, use_log = adapters.RegistryAdapter(), local_cache.state_folder(registry.registry_file().parent) / assistant.USE_LOG
+        session.out.note(f"the registered projects of {registry.registry_file()}; name a project with --project to show one")
     try:
         listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
         address = server.serve(adapter, args.port, session.out.note, assistant.access_from_environment(use_log, listed))
     except OSError as exc:
         raise Environment("port_not_usable", f"the port {args.port} on 127.0.0.1 cannot be used: {exc}",
                           action("name another port with --port")) from None
-    return Result("done", {"address": address, "mock": args.mock})
+    return Result("done", {"address": address, "mock": args.mock, "registry": not (args.mock or named)})
 
 
 def projects_add(session: Session, args) -> Result:

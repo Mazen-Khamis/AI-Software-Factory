@@ -178,7 +178,7 @@ DATA = {
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
     "use": obj({"rows": many(use_row)}),
-    "serve": obj({"address": text, "mock": flag}),
+    "serve": obj({"address": text, "mock": flag, "registry": flag}),
     "export": obj({"folder": text, "files": many(text)}),      # proposed with RC-006 (FR-166)
     # RC-012 (FR-177): the registry of the projects of the human; what the clone says is read each time
     "projects add": obj({"id": project_id, "repository": maybe(text), "confidentiality": LEVEL, "folder": text, "count": number}),

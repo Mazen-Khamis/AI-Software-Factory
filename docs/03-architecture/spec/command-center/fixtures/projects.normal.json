@@ -3,6 +3,7 @@
   "resource": "projects",
   "outcome": "done",
   "data": {
+    "registry": "C:\\Users\\owner\\.factory\\projects.toml",
     "projects": [
       {
         "project": {
@@ -10,51 +11,42 @@
           "repository": "example-org/trusscalc",
           "confidentiality": "open",
           "folder": "C:\\work\\trusscalc",
-          "source": "configuration file"
+          "source": "registry"
         },
-        "frame": {
-          "project": "trusscalc",
-          "owner": "owner@role-human",
-          "approvers": [
-            "owner@role-human"
-          ],
-          "confidentiality": "open",
-          "agent": "claude-code"
-        },
-        "factory": {
-          "version": "0.1.0",
-          "shipped_files": "sha256:332ec231b7f985ca1d999d5d0ecba80de0e284224a0dc2da8b2eca899e5b41e6"
-        }
+        "readable": true,
+        "error": null
       },
       {
         "project": {
           "id": "beamcheck",
           "repository": "example-org/beamcheck",
-          "confidentiality": "open",
+          "confidentiality": "restricted",
           "folder": "C:\\work\\beamcheck",
-          "source": "configuration file"
+          "source": "registry"
         },
-        "frame": {
-          "project": "beamcheck",
-          "owner": "owner@role-human",
-          "approvers": [
-            "owner@role-human"
-          ],
-          "confidentiality": "open",
-          "agent": "claude-code"
+        "readable": true,
+        "error": null
+      },
+      {
+        "project": {
+          "id": null,
+          "repository": null,
+          "confidentiality": null,
+          "folder": "C:\\work\\gone",
+          "source": "registry"
         },
-        "factory": {
-          "version": "0.1.0",
-          "shipped_files": null
-        }
+        "readable": false,
+        "error": "C:\\work\\gone is not a project the factory can read: C:\\work\\gone is not a Git repository"
       }
     ]
   },
-  "next": null,
+  "next": {
+    "command": "factory portfolio"
+  },
   "error": null,
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
+    "at": "2026-12-09T21:00:00Z",
     "commits": [
       {
         "project": "trusscalc",

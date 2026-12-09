@@ -21,7 +21,8 @@ from typing import Any, Callable
 
 from factory import code_graph, session as session_module
 from factory.center import resources
-from factory.cli import app, views
+from factory.cli import app, registry, views
+from factory.cli.errors import CommandError
 from factory.cli.output import Output
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
@@ -63,10 +64,13 @@ class MockAdapter:
         return self.get("decision", case=DECISION_FIXTURES[decision])
 
 
-def run_command(project: Path, *words: str) -> dict[str, Any]:
-    """The JSON object of `factory <words> --json` for the project, made in this process by the code of the command line."""
+def run_command(project: Path | None, *words: str) -> dict[str, Any]:
+    """The JSON object of `factory <words> --json` for the project, made in this process by the code of the command line.
+
+    Without a project the command reads the registry of the human, as `factory portfolio` does.
+    """
     out = Output(json_mode=True, stdout=io.StringIO(), stderr=io.StringIO())
-    return app.answer([*words, "--json", "--project", str(project)], out)[1]
+    return app.answer([*words, "--json", *(["--project", str(project)] if project is not None else [])], out)[1]
 
 
 def run_decision(project: Path, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
@@ -138,6 +142,10 @@ class LiveAdapter:
             return resources.failure(resource, "usage", "project_unknown",
                                      f"this server shows the project {name}; no project is named {project}",
                                      {"action": "open the overview"}, "live")
+        if resource == "portfolio":
+            return resources.failure(resource, "usage", "portfolio_not_served", f"this server shows the one project {name}; the "
+                                     "portfolio of the registered projects is served by factory serve without a project (RC-012)",
+                                     {"action": "open the overview"}, "live")
         if resource in resources.PROJECTIONS:
             return resources.envelope(resource, answer, resources.PROJECTIONS[resource](overview), name, overview["commit"])
         words = resources.COMMAND_WORDS.get(resource, (resource,)) + ((requirement,) if requirement else ())
@@ -146,3 +154,118 @@ class LiveAdapter:
             return resources.envelope(resource, answer)
         data = resources.SECOND_PROJECTIONS[resource](overview, answer["data"])
         return resources.envelope(resource, answer, data, name, overview["commit"])
+
+
+class RegistryAdapter:
+    """Answers for the registered projects: one live adapter per project, found again at every look (IR-030; RC-012).
+
+    The registry is read whenever the state is asked for, so a project the
+    human adds or removes is seen within the update interval and without a
+    restart. `overview` and `inbox` hold every project; `projects` lists the
+    registry with what each clone says; `portfolio` is `factory portfolio
+    --json`; a resource of one project goes to the adapter of that project.
+    A decision finds its project by the run and is refused if the run is not
+    unique across the projects.
+    """
+
+    source = "live"
+
+    def __init__(self, folders: Callable[[], list[Path]] = registry.read, make: Callable[[Path], Any] = LiveAdapter,
+                 run: Callable[..., dict[str, Any]] = run_command) -> None:
+        self._folders, self._make, self.run = folders, make, run
+        self._adapters: dict[Path, Any] = {}
+
+    def adapters(self) -> list[Any]:
+        """The adapter of every registered folder, in the order of the registry. Raises what reading the registry raises."""
+        listed = self._folders()
+        self._adapters = {folder: self._adapters.get(folder) or self._make(folder) for folder in listed}
+        return list(self._adapters.values())
+
+    def state(self) -> str:
+        """The registry and what every adapter is derived from; a change of either is a change of the picture."""
+        try:
+            adapters = self.adapters()
+        except CommandError as exc:
+            return exc.text
+        return json.dumps([str(folder) for folder in self._adapters]) + "".join(adapter.state() for adapter in adapters)
+
+    def get(self, resource: str, project: str | None = None, requirement: str | None = None,
+            case: str | None = None) -> dict[str, Any]:
+        try:
+            adapters = self.adapters()
+        except CommandError as exc:
+            return resources.failure(resource, exc.outcome, exc.code, exc.text, exc.next or {"action": "correct the registry"}, "live")
+        if resource == "projects":
+            return self._projects()
+        if resource == "portfolio":
+            return self._portfolio()
+        if resource in ("overview", "inbox"):
+            return self._across(resource, adapters)
+        if project is None and len(adapters) != 1:
+            return resources.failure(resource, "usage", "project_not_named", f"this command center serves {len(adapters)} projects; "
+                                     f"name one: /v0/projects/{{project}}/{resource}", {"action": "choose a project"}, "live")
+        adapter = adapters[0] if project is None else self._named(adapters, project)
+        if adapter is None:
+            return resources.failure(resource, "usage", "project_unknown", f"no registered project is named {project}",
+                                     {"action": "open the overview"}, "live")
+        return adapter.get(resource, project=project, requirement=requirement)
+
+    def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
+        """The decision goes to the one project whose change of this run waits; two projects with the run refuse it (IR-030)."""
+        try:
+            found = [adapter for adapter in self.adapters() if run in _runs_of(adapter)]
+        except CommandError as exc:
+            return resources.failure("decision", exc.outcome, exc.code, exc.text, exc.next or {"action": "correct the registry"}, "live")
+        if len(found) == 1:
+            return found[0].decide(run, decision, reason)
+        code = "run_ambiguous" if found else "run_unknown"
+        text = (f"the run {run} is known to {len(found)} registered projects; nothing was signed" if found
+                else f"no registered project has a change of the run {run} that waits")
+        return resources.failure("decision", "refused", code, text, {"action": "decide in a terminal, in the folder of the project"}, "live")
+
+    def _projects(self) -> dict[str, Any]:
+        rows = [{"project": {**{key: row[key] for key in ("id", "repository", "confidentiality", "folder")}, "source": registry.SOURCE},
+                 "readable": row["readable"], "error": row["error"]} for row in registry.entries(list(self._adapters))]
+        answer = {"outcome": "done", "next": None, "error": None}
+        return resources.envelope("projects", answer, {"registry": str(registry.registry_file()), "projects": rows})
+
+    def _portfolio(self) -> dict[str, Any]:
+        answer = self.run(None, "portfolio")
+        if answer["outcome"] not in resources.ANSWERED:
+            return resources.envelope("portfolio", answer)
+        data = {key: value for key, value in answer["data"].items() if key != "project"}
+        made = resources.envelope("portfolio", answer, data)
+        made["derived"]["commits"] = [{"project": entry["project"]["id"], "default": entry["commit"]} for entry in data["projects"]]
+        return made
+
+    def _across(self, resource: str, adapters: list[Any]) -> dict[str, Any]:
+        """`overview` or `inbox` over every project that answers; a project that does not is left out, `projects` names it."""
+        answers = [adapter.get(resource) for adapter in adapters]
+        good = [answer for answer in answers if answer["outcome"] in resources.ANSWERED]
+        data = resources.ACROSS[resource]([answer["data"] for answer in good])
+        made = resources.envelope(resource, {"outcome": "done", "next": next((a["next"] for a in good if a["next"]), None),
+                                             "error": None}, data)
+        made["derived"]["commits"] = [commit for answer in good for commit in answer["derived"].get("commits", [])]
+        return made
+
+    @staticmethod
+    def _named(adapters: list[Any], project: str) -> Any | None:
+        return next((adapter for adapter in adapters if _id_of(adapter) == project), None)
+
+
+def _id_of(adapter) -> str | None:
+    overview = adapter.get("overview")
+    entries = overview["data"]["projects"] if overview["outcome"] in resources.ANSWERED else []
+    return entries[0]["project"]["id"] if entries else None
+
+
+def _runs_of(adapter) -> set[str]:
+    """The runs a project could decide on: those of its waiting items and of its latest runs."""
+    name = _id_of(adapter)
+    if name is None:
+        return set()
+    inbox, project = adapter.get("inbox"), adapter.get("project", project=name)
+    found = {item["run"] for item in inbox["data"]["items"] if item["run"]} if inbox["outcome"] in resources.ANSWERED else set()
+    if project["outcome"] in resources.ANSWERED:
+        found |= {row["run"] for row in project["data"]["runs"]}
+    return found

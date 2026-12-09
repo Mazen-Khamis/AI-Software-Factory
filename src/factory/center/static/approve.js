@@ -106,7 +106,7 @@ function open(item, picture, session, decision) {
     confirm.disabled = true;
     cancel.disabled = true;
     const envelope = await post(item.run, decision, reason ? typed() : undefined);
-    ["/v0/inbox", "/v0/overview", "/v0/session", `/v0/projects/${item.project}`, `/v0/projects/${item.project}/workflow`].forEach(forget);
+    ["/v0/inbox", "/v0/overview", `/v0/projects/${item.project}/session`, `/v0/projects/${item.project}`, `/v0/projects/${item.project}/workflow`].forEach(forget);
     const close = el("button", { type: "button", autofocus: "" }, "Close");
     close.addEventListener("click", () => dialog.close());
     actions.replaceChildren(close);
@@ -121,7 +121,7 @@ function control(item, picture) {
   const place = el("span", { class: "decide-control" }, command(item.command));
   if (item.kind !== "approve_change" || !item.run) return place;
   const query = parse(location.hash).query;
-  get(`/v0/session${query ? `?${query}` : ""}`).then((envelope) => {
+  get(`/v0/projects/${item.project}/session${query ? `?${query}` : ""}`).then((envelope) => {     // the session of the item's project (SR-050)
     if (!answered(envelope) || !envelope.data.open) return;
     document.getElementById("mode").textContent = "session open";
     place.prepend(...["approve", "reject"].map((decision) => {

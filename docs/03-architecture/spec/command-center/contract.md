@@ -68,10 +68,11 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 
 | Resource | Operation | Status of the data | Built from |
 | --- | --- | --- | --- |
-| `overview` | `GET /v0/overview` | Proposed | per project: `inbox`, `status`, `use`; the rules of section 8 of the blueprint. Proposed as the data of `factory overview --json` |
-| `projects` | `GET /v0/projects` | Proposed | the frame of each project; the configuration of the command center |
+| `overview` | `GET /v0/overview` | Implemented per project (`factory overview --json`); across the registered projects with RC-012 (IR-030) | per project: `inbox`, `status`, `use`; the rules of section 8 of the blueprint; one adapter per registered project, the entries side by side |
+| `projects` | `GET /v0/projects` | Implemented (RC-012: FR-177, IR-030) | the registry of the human, `%USERPROFILE%\.factory\projects.toml`, with what each clone says: `factory projects list --json`. A server that shows one project lists that project |
+| `portfolio` | `GET /v0/portfolio` | Implemented (RC-012: FR-178) | `factory portfolio --json`: every registered project with its light, what waits, blockers, session, the last result of `doctor` and `init`; one inbox across projects; local clones only, never GitHub |
 | `project` | `GET /v0/projects/{project}` | Proposed; most fields Implemented | `chain` per requirement, `status --all`, the frame |
-| `inbox` | `GET /v0/inbox`, `GET /v0/projects/{project}/inbox` | Implemented per project; Approved across projects (FR-141) | `inbox` |
+| `inbox` | `GET /v0/inbox`, `GET /v0/projects/{project}/inbox` | Implemented per project; across the registered projects with RC-012 (FR-141, IR-030) | `inbox`; every item names its project |
 | `chain` | `GET /v0/projects/{project}/chains/{requirement}` | Implemented; the member `graph` Proposed | `chain REQ-…` |
 | `graph` | `GET /v0/projects/{project}/graph` | Proposed | a file of an external tool, through an adapter |
 | `workflow` | `GET /v0/projects/{project}/workflow` | Implemented (FR-150, proposed with RC-007) | `workflow` |
@@ -80,8 +81,8 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 | `cost` | `GET /v0/cost` | Implemented per access and model; groupings Proposed | `use`, run records |
 | `environment` | `GET /v0/projects/{project}/environment` | Implemented | `doctor` |
 | `commands` | `GET /v0/commands` | Implemented | the subcommands of `factory` |
-| `session` | `GET /v0/session` | Proposed (RC-005) | built: `factory session status --json` |
-| `decision` | `POST /v0/changes/{run}/{approve,reject}` | Proposed (RC-005, second step) | built: the core in a process of its own, FR-174, IR-028 |
+| `session` | `GET /v0/session`, `GET /v0/projects/{project}/session` | Proposed (RC-005); per project with RC-012 (SR-050) | built: `factory session status --json`; a session belongs to one project, so a server of several projects answers `/v0/session` only when it serves one and `/v0/projects/{project}/session` always |
+| `decision` | `POST /v0/changes/{run}/{approve,reject}` | Proposed (RC-005, second step) | built: the core in a process of its own, FR-174, IR-028. With a registry (RC-012, IR-030) the server finds the project by the run and refuses `run_ambiguous` when two registered projects know it |
 | `proposals` | `GET /v0/proposals` | Proposed | the server's own memory, not the records branch |
 | `utterance` | `POST /v0/utterances` | Proposed extension | section 9 |
 | `ask` | `POST /v0/ask` | Proposed (RC-009) | the model provider of the assistant, which is given the answers of the reading resources; section 9 |
@@ -92,7 +93,8 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 What each resource holds:
 
 - **`overview`**: one row per project with its traffic light, the count of waiting items, the oldest of them, counts of runs, the newest record and the estimated cost; totals per colour; and the list of exceptions, each with the rule that fired, the records it was derived from and the command a human runs. Implemented with RC-007 (FR-149, proposed): per project `summary` (decisions waiting, evidence per result, the use with its sum and the runs without estimate) and `latest_completed` (the latest merged change with its evidence), and `activity`, every record as an event with its project, task, run and stage. `summary` also counts the records per kind and sums the durations of the runs. Mission Control, the palette, the inspector and the bottom panel with its timeline are drawn from these fields.
-- **`projects`**: per project its reference (identifier, repository, confidentiality, and for the local view the folder), its frame, the version of the factory and the hash of its shipped files.
+- **`projects`** (built with RC-012): the registry of the human and, per registered project, its reference (identifier, repository, confidentiality, folder, and `registry` as its source) with whether its clone could be read and, if not, why. The frame, the version of the factory and the hash of the shipped files of the first draft are not built; nothing asked for them.
+- **`portfolio`** (built with RC-012, FR-178): the data of `factory portfolio --json`: per registered project the traffic light with its rule, what waits, the open blockers, the counts of runs, the last activity, the session, and the last result of `factory doctor` and `factory init` with its time as each stored it in the state of the human; the projects that could not be read under `errors`; one inbox across projects whose items name their project; totals; the newest records as events with their project. From the local clones only; GitHub is never called.
 - **`project`** (the HUD): the frame; every requirement with its tasks and their derived status; the rows of `status`; a summary of what the factory did; and whether a graph of the code exists.
 - **`inbox`**: the items of the command line, unchanged, each with the project, the time it started to wait, and whose decision it is.
 - **`chain`**: the tree of the command line, unchanged, and the same content as nodes and links. A node of a record says who signed it and whether the core verified the signature in this derivation: `verified`, `invalid`, `not checked`, or `not a record`.
@@ -233,6 +235,6 @@ One interface, two adapters behind it.
 
 1. Where the rules of the traffic light live. This draft assumes the core, so that `factory overview` and the command center show the same.
 2. Whether the signature state of a record is checked on every derivation or kept with the commit.
-3. How the command center learns which projects exist (a configuration file is assumed).
+3. ~~How the command center learns which projects exist (a configuration file is assumed).~~ Settled with RC-012 (9 Dec 2026): the registry `%USERPROFILE%\.factory\projects.toml` of the human, paths only, kept with `factory projects add|list|remove` (FR-177); `factory serve` without a named project serves it, one adapter per project, and sees a change of it within the update interval (IR-030).
 4. One call of the core that returns all requirements of a project; today `chain` takes one.
 5. The interval of the live adapter and what "stale" means in minutes.

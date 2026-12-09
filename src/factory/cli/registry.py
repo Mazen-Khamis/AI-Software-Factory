@@ -22,6 +22,7 @@ from factory.cli.errors import CommandError, Environment, Refused, action
 from factory.status import ArtifactError, read_frame
 
 KEY = "folder"                                  # the one key of a [[project]] table
+SOURCE = "registry"                             # where the command center found a project of the registry
 
 
 def registry_file() -> Path:
