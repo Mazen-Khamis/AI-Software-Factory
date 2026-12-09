@@ -19,7 +19,8 @@ COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close"]
+            "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
+            "projects add", "projects list", "projects remove"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -49,6 +50,8 @@ def many(schema):
 
 
 task, requirement = s(r"^TASK-\d{4}$"), s(r"^REQ-\d{4}$")
+project_id = s(r"^[a-z0-9][a-z0-9-]*$")
+LEVEL = {"enum": ["open", "restricted", "local only"]}
 check = obj({"name": text, "ok": flag, "detail": text})
 follow = obj({"task": task, "run": maybe(s(RUN)), "work_order": maybe(rid("WO")), "phase": maybe({"enum": PHASES}),
               "steps": many(obj({"action": text, "written": many(text)})), "evidence": maybe(rid("EV")),
@@ -176,6 +179,11 @@ DATA = {
     "use": obj({"rows": many(use_row)}),
     "serve": obj({"address": text, "mock": flag}),
     "export": obj({"folder": text, "files": many(text)}),      # proposed with RC-006 (FR-166)
+    # RC-012 (FR-177): the registry of the projects of the human; what the clone says is read each time
+    "projects add": obj({"id": project_id, "repository": maybe(text), "confidentiality": LEVEL, "folder": text, "count": number}),
+    "projects list": obj({"projects": many(obj({"id": maybe(project_id), "repository": maybe(text), "confidentiality": maybe(LEVEL),
+                                                "folder": text, "readable": flag, "error": maybe(text)})), "count": number}),
+    "projects remove": obj({"id": maybe(project_id), "folder": text, "session_key_kept": flag, "count": number}),
     # proposed with RC-006 (FR-165); the form of the resource `graph` of the contract, without its project
     "graph": obj({
         "available": flag,

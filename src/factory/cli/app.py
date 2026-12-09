@@ -41,6 +41,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory use                             use per access and model
   factory serve [--mock]                  the command center on 127.0.0.1, read-only (proposal)
   factory export --public FOLDER          a static snapshot of the command center of an open project
+  factory projects add|list|remove        the registry of your projects: paths of local clones (RC-012)
 
 The project is the current folder unless --project names another. A run or a
 blocker may be named by the last six characters of its identifier. A key is
@@ -214,6 +215,21 @@ def build_parser() -> Parser:
                                         "never writes a record and never calls GitHub.")
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
     made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
+
+    projects = subs.add_parser("projects", help="the registry of your projects: paths of local clones in your state (RC-012)",
+                               description="The registry of your projects, %USERPROFILE%\\.factory\\projects.toml: the paths of "
+                                           "local clones and nothing else. factory portfolio and factory serve read it. "
+                                           "Nothing here changes a clone or anything on GitHub.")
+    kinds = projects.add_subparsers(dest="what", metavar="add|list|remove", required=True)
+    made = add("add", commands.projects_add, "Register a local clone: a project the local part of factory doctor accepts, "
+                                             "not the clone of the factory, with an identifier no registered project has.",
+               into=kinds, label="projects add")
+    made.add_argument("folder", metavar="FOLDER", help="the local clone of the project")
+    add("list", commands.projects_list, "Every registered project with what its clone says now. Reads only.", into=kinds,
+        label="projects list")
+    made = add("remove", commands.projects_remove, "Forget a registered project. Nothing on disk or on GitHub is deleted.",
+               into=kinds, label="projects remove")
+    made.add_argument("project", metavar="ID|FOLDER", help="the identifier of the project, or its folder")
     return parser
 
 

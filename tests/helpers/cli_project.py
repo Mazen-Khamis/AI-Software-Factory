@@ -31,7 +31,7 @@ from factory.merge import RECHECK_LABEL, shipped_files
 from helpers.fake_github import REPOSITORY, FakeGitHub
 from helpers.packages import add_remote, scanner
 from helpers.records_project import FRAME, public
-from helpers.task_project import TASK, TaskProject
+from helpers.task_project import TASK, TEST_FRAME, TaskProject
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / "schemas" / "cli"
@@ -252,3 +252,14 @@ class CliProject:
         answer = self.factory("run", task)
         assert answer.code in (0, 1), answer
         return self.run_id()
+
+
+def other_project(tmp_path, identifier="beamcheck"):
+    """A second project with its own identifier and remote, for the tests of several projects (RC-012)."""
+    frame = TEST_FRAME.replace(b"project: trusscalc", f"project: {identifier}".encode())
+    (tmp_path / identifier).mkdir()
+    project = TaskProject(tmp_path / identifier, frame=frame)
+    project.commit("main", shipped_files())
+    add_remote(project)
+    project.git("push", "--quiet", "origin", "refs/heads/factory-records:refs/heads/factory-records")
+    return project
