@@ -150,9 +150,10 @@ def check_json(made):
 class CliProject:
     """A project, its remote, the fake of GitHub, and `factory` called against them."""
 
-    def __init__(self, tmp_path, monkeypatch, capsys, *, verification="passed", looks=1, platform=False):
+    def __init__(self, tmp_path, monkeypatch, capsys, *, verification="passed", looks=1, platform=False, identifier="trusscalc"):
         self.tmp, self.capsys, self.monkeypatch = tmp_path, capsys, monkeypatch
-        self.project = TaskProject(tmp_path, frame=FRAME) if platform else TaskProject(tmp_path)
+        frame = (FRAME if platform else TEST_FRAME).replace(b"project: trusscalc", f"project: {identifier}".encode())
+        self.project = TaskProject(tmp_path, frame=frame)
         self.project.commit("main", shipped_files())
         self.remote = add_remote(self.project)
         self.project.git("push", "--quiet", "origin", "refs/heads/factory-records:refs/heads/factory-records")

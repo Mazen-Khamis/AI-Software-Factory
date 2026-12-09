@@ -95,7 +95,7 @@ def test_only_reading_subcommands_keep_checks_and_the_cache_lies_outside_the_rep
     made = CliProject(tmp_path, monkeypatch, capsys)
     assert RecordsBranch(made.project.repo).remember_checks is False
     assert set(commands.READING) == {"inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status",
-                                     "projects add", "projects list", "projects remove"}
+                                     "projects add", "projects list", "projects remove", "portfolio"}
     made.factory("approve", "task", "TASK-0001")
     folder = local_cache.state_folder(made.project.repo)
     assert not (folder / "passed-checks.json").exists()             # a command with a key keeps nothing

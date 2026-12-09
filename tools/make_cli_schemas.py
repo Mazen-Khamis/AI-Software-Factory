@@ -20,7 +20,7 @@ STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
-            "projects add", "projects list", "projects remove"]
+            "projects add", "projects list", "projects remove", "portfolio"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -69,6 +69,8 @@ run_of_chain = obj({
     "merge_commit": maybe(s(COMMIT))})
 
 LIGHT_RULES = ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress", "nothing_waits"]
+LIGHT_STATUS = ["blocked", "attention", "ok", "unknown"]
+INIT_RESULTS = ["READY", "SETUP INCOMPLETE", "BLOCKED"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
 inbox_item = obj({
     "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
@@ -99,15 +101,14 @@ step = obj({"id": text, "kind": {"enum": STEP_KINDS}, "state": {"enum": STEP_STA
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
     # RC-010 (FR-175, FR-176): the plan of `factory init`, and what a run wrote
-    "init": obj({"dry_run": flag, "repository": maybe(text), "result": {"enum": ["READY", "SETUP INCOMPLETE", "BLOCKED"]},
+    "init": obj({"dry_run": flag, "repository": maybe(text), "result": {"enum": INIT_RESULTS},
                  "plan": many(step), "written": many(text)}),
     "inbox": obj({"items": many(inbox_item), "count": number}),
     # proposed with RC-003 Draft 5 (FR-147); local records only
     "overview": obj({
         "frame": obj({"project": text, "confidentiality": {"enum": ["open", "restricted", "local only"]}, "agent": text}),
         "commit": s(COMMIT),
-        "light": obj({"status": {"enum": ["blocked", "attention", "ok", "unknown"]},
-                      "rule": {"enum": LIGHT_RULES},
+        "light": obj({"status": {"enum": LIGHT_STATUS}, "rule": {"enum": LIGHT_RULES},
                       "text": text, "records": many(text)}),
         "exceptions": many(obj({"rule": {"enum": LIGHT_RULES[:-1]}, "status": {"enum": ["blocked", "attention", "unknown"]},
                                 "text": text, "record": maybe(text), "command": maybe(text)})),
@@ -184,6 +185,25 @@ DATA = {
     "projects list": obj({"projects": many(obj({"id": maybe(project_id), "repository": maybe(text), "confidentiality": maybe(LEVEL),
                                                 "folder": text, "readable": flag, "error": maybe(text)})), "count": number}),
     "projects remove": obj({"id": maybe(project_id), "folder": text, "session_key_kept": flag, "count": number}),
+    # RC-012 (FR-178): every registered project from its local clone, one inbox across projects, never GitHub
+    "portfolio": obj({
+        "registry": text,
+        "projects": many(obj({
+            "project": obj({"id": project_id, "repository": maybe(text), "confidentiality": LEVEL, "folder": text}),
+            "commit": s(COMMIT),
+            "light": obj({"status": {"enum": LIGHT_STATUS}, "rule": {"enum": LIGHT_RULES}, "text": text}),
+            "waiting": many(inbox_item), "blockers": many(inbox_item),
+            "runs": obj({"total": number, "open": number, "merged": number}),
+            "last_activity": maybe(obj({"at": text, "record": text})),
+            "session": obj({"open": flag, "session": maybe(rid("SES")), "valid_until": maybe(text), "approvals_left": maybe(number),
+                            "problem": maybe(text)}),
+            "setup": obj({"doctor": maybe(obj({"result": {"enum": ["passed", "failed"]}, "at": text, "failed": many(text)})),
+                          "init": maybe(obj({"result": {"enum": INIT_RESULTS}, "at": text, "dry_run": flag}))})})),
+        "errors": many(obj({"folder": text, "code": text, "text": text})),
+        "inbox": many(obj({**inbox_item["properties"], "project": project_id})),
+        "totals": obj({"projects": number, "readable": number, "waiting": number, "blockers": number,
+                       "by_status": obj({status: number for status in LIGHT_STATUS})}),
+        "activity": obj({"events": many(obj({**event["properties"], "project": project_id})), "total": number})}),
     # proposed with RC-006 (FR-165); the form of the resource `graph` of the contract, without its project
     "graph": obj({
         "available": flag,

@@ -35,6 +35,7 @@
         "projects add",
         "projects list",
         "projects remove",
+        "portfolio",
         ""
       ]
     },
