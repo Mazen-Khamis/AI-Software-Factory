@@ -6,8 +6,8 @@ Status: Version 1.0, 24 Nov 2026. How the factory itself is developed in this re
 
 | Role | Who | Does | Never |
 | --- | --- | --- | --- |
-| Human | the one person who approves and decides | Decides; approves requirements, changes and decision records; records manual verifications; merges; pushes the default branch | – |
-| Coding agent | Claude Code or Codex on the human's machine, in the devcontainer | Writes code, tests and documents from a prompt, on a branch of a work package | Pushes the default branch; merges; changes `approvals.md` or `verification.md`; accepts a decision |
+| Human | the one person who approves and decides | Decides; approves requirements, changes and decision records; records manual verifications; merges every pull request; the human's own changes reach `main` through pull requests too | – |
+| Coding agent | Claude Code or Codex on the human's machine, in the devcontainer | Writes code, tests and documents from a prompt, on a branch of a work package | Pushes `main`; merges; changes `approvals.md` or `verification.md`; accepts a decision |
 | Assistant | Claude in claude.ai | Writes specifications, plans and prompts; reviews pull requests (section 3, step 8); writes parts of the code when the human asks | The same as the coding agent |
 | Second reviewer | another AI tool, chosen by the human | Reviews documents and decisions on request | – |
 
