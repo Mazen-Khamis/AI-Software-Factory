@@ -65,9 +65,11 @@ The overview of the requirements says: the test names the requirement ID, the ru
 ## 5. CI of this repository
 
 - One workflow, `tests`, on every push to a branch and on every pull request: it installs the package with its development dependencies in the image of the devcontainer and runs pytest with the JUnit report.
-- A second job, `protected-files`, detects a pull request that changes `docs/02-requirements/approvals.md` or `docs/02-requirements/verification.md`, or sets a decision record to "accepted", and fails. The human makes these changes in their own commits outside pull requests. On this private repository on GitHub Free, the human enforces the rule by looking at the check before merging: a procedural control, not a restriction the repository enforces (rule 4 of [rules-from-requirements.md](rules-from-requirements.md); section 7).
+- A second job, `protected-files`, detects a pull request that changes `docs/02-requirements/approvals.md` or `docs/02-requirements/verification.md`, or sets a decision record to "accepted", and fails. The human makes these changes in pull requests from their own branches `owner/<topic>`, on which `protected-files` is red by design. `protected-files` is informative only: it is not a required check of the ruleset below, so its red does not stop a merge; the human reads it before merging (rule 4 of [rules-from-requirements.md](rules-from-requirements.md); section 7).
 - A pull request that changes a file under `.github/workflows/` is marked by `protected-files` for the human's attention, because it could change the checks themselves.
 - No secret is used by the CI of this repository.
+- **The ruleset of `main`** (added on 9 Dec 2026 on the human's finding, written by the coding agent, not reviewed). `main` is protected by a ruleset without bypass, for the human too: every change reaches it through a pull request, the check `tests` must pass, no force push, no deletion. So `tests` stops a merge and `protected-files` does not; and the human's own changes, too, come through pull requests from branches `owner/<topic>`.
+- Among the tests that `tests` runs are the document tests: every relative link resolves (`tests/unit/test_references.py`), the protected files are untouched (`tests/unit/test_protected_files.py`), and no tracked text file holds a merge conflict marker (`tests/unit/test_conflict_markers.py`). The last one follows a finding of 9 Dec 2026: the markers of a conflict in the index of the reports reached `main` through a merge of `main` into a work branch, and nothing caught them. A file that quotes markers on purpose is listed in that test with its reason.
 
 ## 6. Dependencies and environment
 
@@ -78,10 +80,10 @@ The overview of the requirements says: the test names the requirement ID, the ru
 
 ## 7. Limits of this workflow
 
-- This repository is private on GitHub Free. Its default branch cannot be protected, so a red check does not stop a merge; the human does. With a paid plan, `tests` and `protected-files` would become required checks.
-- `protected-files` cannot tell a commit of the human from one of an agent outside a pull request. It protects the path through pull requests, not every push.
+- `protected-files` cannot tell a pull request of the human from one of an agent, and the pull requests it flags are, by design, the human's own, so it cannot be a required check while the ruleset has no bypass; it stays informative (section 5).
+- The ruleset of `main` is a setting on GitHub. No test of this repository reads it back; `factory doctor` checks the rulesets of a project, not of this repository.
 - The devcontainer is not a security boundary against the human's machine. The rule on credentials in section 1 keeps privileged credentials out of the agent's reach; it does not isolate the agent from everything else on the machine.
 
 ## Open
 
-- Whether the human moves to a paid GitHub plan, so that the checks of section 5 become required.
+- Whether `protected-files` could become a required check after all, which would need a way for the human's own changes of the protected files to pass it.
