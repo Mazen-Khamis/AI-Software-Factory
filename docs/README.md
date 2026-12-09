@@ -50,6 +50,7 @@ The numbers give the order in which the documents came to be: from why, over wha
 | Who may do what when a second person joins? | the draft [ADR-0011](03-architecture/adr/ADR-0011-second-human-contributor.md) and the [proposal for a CODEOWNERS file](04-engineering-process/codeowners-proposal.md); both are proposals |
 | Which key and which token exists where? | [rights-and-credentials.md](04-engineering-process/rights-and-credentials.md) |
 | How does the coding agent get a Windows user of its own? | [agent-windows-user.md](04-engineering-process/agent-windows-user.md), a guide that was not tried |
+| How does the coding agent get a push credential of its own (ADR-0015)? | [agent-push-setup.md](04-engineering-process/agent-push-setup.md), a guide that was not yet run |
 | How is a project set up and a task run? | [integration-setup.md](04-engineering-process/integration-setup.md), [walking-skeleton.md](04-engineering-process/walking-skeleton.md) |
 | What did stage A show, and what not? | [stage-a-findings.md](07-optimization/stage-a-findings.md), [v0.1.0-report.md](releases/v0.1.0-report.md) |
 | What does release v0.2.0 hold, and what is open? | [v0.2.0-report.md](releases/v0.2.0-report.md), [CHANGELOG.md](../CHANGELOG.md) |
