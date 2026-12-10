@@ -14,6 +14,7 @@
       "enum": [
         "overview",
         "projects",
+        "portfolio",
         "project",
         "inbox",
         "chain",

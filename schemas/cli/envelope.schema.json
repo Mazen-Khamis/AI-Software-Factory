@@ -32,6 +32,10 @@
         "session open",
         "session status",
         "session close",
+        "projects add",
+        "projects list",
+        "projects remove",
+        "portfolio",
         ""
       ]
     },

@@ -32,12 +32,16 @@
         },
         "mock": {
           "type": "boolean"
+        },
+        "registry": {
+          "type": "boolean"
         }
       },
       "required": [
         "project",
         "address",
-        "mock"
+        "mock",
+        "registry"
       ],
       "additionalProperties": false
     },

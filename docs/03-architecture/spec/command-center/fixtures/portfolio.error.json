@@ -1,0 +1,20 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "portfolio",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "action": "correct or remove C:\\Users\\owner\\.factory\\projects.toml"
+  },
+  "error": {
+    "code": "registry_unreadable",
+    "text": "the registry C:\\Users\\owner\\.factory\\projects.toml cannot be read: TOMLDecodeError"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-09T21:00:00Z",
+    "commits": [],
+    "stale": false,
+    "partial": []
+  }
+}

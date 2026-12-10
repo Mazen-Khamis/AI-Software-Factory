@@ -119,7 +119,7 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC|SES|END)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                 },
                 "x-status": "Proposed",
                 "x-source": "this proposal; the records the rule was derived from (FR-161)"
@@ -193,7 +193,7 @@
                   },
                   "record": {
                     "type": "string",
-                    "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                    "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC|SES|END)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
                     "x-status": "Implemented",
                     "x-source": "identifier of the newest record on `factory-records`"
                   }
@@ -707,7 +707,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC|SES|END)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
             },
             "x-status": "Proposed",
             "x-source": "this proposal"
@@ -741,7 +741,7 @@
             "properties": {
               "record": {
                 "type": "string",
-                "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC|SES|END)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
                 "x-status": "Implemented",
                 "x-source": "`factory overview --json`, field `activity.events[].record` (FR-149, proposed with RC-007)"
               },

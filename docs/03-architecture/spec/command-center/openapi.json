@@ -57,9 +57,9 @@
     "/v0/projects": {
       "get": {
         "operationId": "listProjects",
-        "summary": "the projects the command center knows",
-        "x-status": "Proposed",
-        "x-source": "this proposal; FR-163",
+        "summary": "the registered projects of the human, with what each clone says",
+        "x-status": "Implemented",
+        "x-source": "RC-012 (9 Dec 2026): FR-177, IR-030; the registry %USERPROFILE%\\.factory\\projects.toml, `factory projects list --json`",
         "x-writes-records": false,
         "responses": {
           "200": {
@@ -75,6 +75,48 @@
                       "properties": {
                         "data": {
                           "$ref": "schemas/projects.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/portfolio": {
+      "get": {
+        "operationId": "getPortfolio",
+        "summary": "every registered project in one answer: traffic light, what waits, blockers, session, the last result of doctor and init; one inbox across projects; local clones only, never GitHub",
+        "x-status": "Implemented",
+        "x-source": "RC-012 (9 Dec 2026): FR-178, IR-030; `factory portfolio --json`",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/portfolio.schema.json"
                         }
                       }
                     }
@@ -249,7 +291,7 @@
         "operationId": "getChain",
         "summary": "the chain of a requirement: the tree of the command line, and the same as nodes and links",
         "x-status": "Implemented",
-        "x-source": "`factory chain REQ-\u2026 --json`; the member `graph` is Proposed",
+        "x-source": "`factory chain REQ-… --json`; the member `graph` is Proposed",
         "x-writes-records": false,
         "responses": {
           "200": {
@@ -640,6 +682,59 @@
             }
           }
         }
+      }
+    },
+    "/v0/projects/{project}/session": {
+      "get": {
+        "operationId": "getProjectSession",
+        "summary": "the session of one registered project: whether one is open, what is left of it and the clause of its policy; never the key",
+        "x-status": "Implemented",
+        "x-source": "RC-012 (9 Dec 2026): SR-050, IR-030; `factory session status --json --project FOLDER`; a session belongs to one project",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/session.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        ]
       }
     },
     "/v0/proposals": {

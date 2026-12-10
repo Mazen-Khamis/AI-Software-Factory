@@ -16,7 +16,7 @@ import pytest
 
 from jsonschema import Draft202012Validator
 
-from factory.center import assistant
+from factory.center import assistant, resources
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import ASK, ASK_HEADER, ASKS_PER_MINUTE, HOST, MAX_BODY, make_server
 from factory.cli import config
@@ -503,3 +503,47 @@ def test_the_list_of_projects_comes_from_the_configuration_file_and_holds_identi
         file.write_text(wrong + "\n", encoding="utf-8")
         with pytest.raises(Environment):
             config.read_file(file)
+
+
+# ---------------------------------------------------------------- several projects, and what is read of one that is not open (SR-050)
+
+class Mixed(MockAdapter):
+    """The mock adapter with the second project `beamcheck` restricted; the first stays open."""
+
+    def get(self, resource, **named):
+        answer = super().get(resource, **named)
+        if resource == "overview":
+            answer["data"]["projects"][1]["project"]["confidentiality"] = "restricted"
+        return answer
+
+
+@pytest.mark.req("SR-050")
+def test_of_a_restricted_project_the_tools_read_the_name_and_the_status_only():
+    adapter = Mixed()
+    overview = json.loads(assistant.read(adapter, "overview", {})[0])
+    open_entry, restricted = overview["projects"]
+    assert "waiting" in open_entry and open_entry["project"]["id"] == "trusscalc"
+    assert set(restricted) == {"project", "status", "note"} and restricted["project"] == "beamcheck" and restricted["status"] in resources.COLOUR_OF.values()
+    assert all(event["project"] != "beamcheck" for event in overview["activity"]["events"])
+    assert all(found["project"] != "beamcheck" for found in overview["exceptions"])
+    inbox = json.loads(assistant.read(adapter, "inbox", {})[0])
+    assert inbox["items"] and all(item["project"] != "beamcheck" for item in inbox["items"]) and inbox["count"] == len(inbox["items"])
+    for tool, given in (("workflow", {"project": "beamcheck"}), ("chain", {"project": "beamcheck", "requirement": "REQ-0001"}),
+                        ("graph_summary", {"project": "beamcheck"})):
+        text, failed = assistant.read(adapter, tool, given)
+        assert not failed and set(json.loads(text)) == {"project", "status", "note"}, (tool, text)
+    full, failed = assistant.read(adapter, "workflow", {"project": "trusscalc"})
+    assert not failed and "requirements" in json.loads(full)
+    use = json.loads(assistant.read(adapter, "use", {})[0])
+    assert [row["project"] for row in use["projects"]] == ["trusscalc"]
+
+
+@pytest.mark.req("SR-050", "FR-170")
+def test_a_tool_names_its_project_and_an_unknown_project_is_not_available():
+    adapter = Recording()
+    text, failed = assistant.read(adapter, "workflow", {"project": "beamcheck"})
+    assert not failed and "workflow" in adapter.calls                     # the mock keeps one workflow; a live adapter has one per project
+    text, failed = assistant.read(adapter, "workflow", {"project": "nosuch"})
+    assert failed and "no project is named nosuch" in text and "trusscalc" in text
+    assert all("project" in tool["input_schema"]["properties"] for tool in assistant.TOOLS if tool["name"] in ("workflow", "chain", "graph_summary"))
+    assert all("project" not in tool["input_schema"]["required"] for tool in assistant.TOOLS)

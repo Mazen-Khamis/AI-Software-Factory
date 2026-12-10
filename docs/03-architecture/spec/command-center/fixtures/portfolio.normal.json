@@ -1,0 +1,297 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "portfolio",
+  "outcome": "done",
+  "data": {
+    "registry": "C:/Users/owner/.factory/projects.toml",
+    "projects": [
+      {
+        "project": {
+          "id": "trusscalc",
+          "repository": null,
+          "confidentiality": "open",
+          "folder": "C:/work/trusscalc"
+        },
+        "commit": "9f3d236d240f6f19f9c10bf167a49d99cb3177b4",
+        "light": {
+          "status": "attention",
+          "rule": "decision_waiting",
+          "text": "no approval of the current states (and 1 more)"
+        },
+        "waiting": [
+          {
+            "kind": "approve_states",
+            "task": "TASK-0002",
+            "run": null,
+            "record": null,
+            "reason": "no approval of the current states",
+            "command": "factory approve task TASK-0002 --project \"C:/work/trusscalc\""
+          },
+          {
+            "kind": "approve_change",
+            "task": "TASK-0001",
+            "run": "RUN-20261209T221500Z-a1af00",
+            "record": "EV-20261209T221900Z-0fa59a",
+            "reason": "the change 85a9683 of TASK-0001 has the passed evidence EV-20261209T221900Z-0fa59a and no approval",
+            "command": "factory approve change RUN-20261209T221500Z-a1af00 --project \"C:/work/trusscalc\""
+          }
+        ],
+        "blockers": [],
+        "runs": {
+          "total": 1,
+          "open": 0,
+          "merged": 0
+        },
+        "last_activity": {
+          "at": "2026-12-09T22:19:00Z",
+          "record": "EV-20261209T221900Z-0fa59a"
+        },
+        "session": {
+          "open": true,
+          "session": "SES-20261209T221900Z-7bb851",
+          "valid_until": "2026-12-10T02:19:00Z",
+          "approvals_left": 10,
+          "problem": null
+        },
+        "setup": {
+          "doctor": null,
+          "init": null
+        }
+      },
+      {
+        "project": {
+          "id": "beamcheck",
+          "repository": null,
+          "confidentiality": "open",
+          "folder": "C:/work/beamcheck"
+        },
+        "commit": "8c510ae465408dff69a1dcddadb484c8f3170803",
+        "light": {
+          "status": "blocked",
+          "rule": "blocker_open",
+          "text": "cancelled: The run was cancelled."
+        },
+        "waiting": [
+          {
+            "kind": "approve_states",
+            "task": "TASK-0002",
+            "run": null,
+            "record": null,
+            "reason": "no approval of the current states",
+            "command": "factory approve task TASK-0002 --project \"C:/work/beamcheck\""
+          },
+          {
+            "kind": "blocker",
+            "task": "TASK-0001",
+            "run": "RUN-20261209T221503Z-99b89c",
+            "record": "BLK-20261209T225103Z-0bb05a",
+            "reason": "cancelled: The run was cancelled.",
+            "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\""
+          }
+        ],
+        "blockers": [
+          {
+            "kind": "blocker",
+            "task": "TASK-0001",
+            "run": "RUN-20261209T221503Z-99b89c",
+            "record": "BLK-20261209T225103Z-0bb05a",
+            "reason": "cancelled: The run was cancelled.",
+            "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\""
+          }
+        ],
+        "runs": {
+          "total": 1,
+          "open": 0,
+          "merged": 0
+        },
+        "last_activity": {
+          "at": "2026-12-09T22:51:03Z",
+          "record": "RUN-20261209T221503Z-99b89c"
+        },
+        "session": {
+          "open": false,
+          "session": null,
+          "valid_until": null,
+          "approvals_left": null,
+          "problem": null
+        },
+        "setup": {
+          "doctor": {
+            "result": "passed",
+            "at": "2026-12-09T22:51:03Z",
+            "failed": []
+          },
+          "init": null
+        }
+      }
+    ],
+    "errors": [],
+    "inbox": [
+      {
+        "kind": "approve_states",
+        "task": "TASK-0002",
+        "run": null,
+        "record": null,
+        "reason": "no approval of the current states",
+        "command": "factory approve task TASK-0002 --project \"C:/work/trusscalc\"",
+        "project": "trusscalc"
+      },
+      {
+        "kind": "approve_change",
+        "task": "TASK-0001",
+        "run": "RUN-20261209T221500Z-a1af00",
+        "record": "EV-20261209T221900Z-0fa59a",
+        "reason": "the change 85a9683 of TASK-0001 has the passed evidence EV-20261209T221900Z-0fa59a and no approval",
+        "command": "factory approve change RUN-20261209T221500Z-a1af00 --project \"C:/work/trusscalc\"",
+        "project": "trusscalc"
+      },
+      {
+        "kind": "approve_states",
+        "task": "TASK-0002",
+        "run": null,
+        "record": null,
+        "reason": "no approval of the current states",
+        "command": "factory approve task TASK-0002 --project \"C:/work/beamcheck\"",
+        "project": "beamcheck"
+      },
+      {
+        "kind": "blocker",
+        "task": "TASK-0001",
+        "run": "RUN-20261209T221503Z-99b89c",
+        "record": "BLK-20261209T225103Z-0bb05a",
+        "reason": "cancelled: The run was cancelled.",
+        "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\"",
+        "project": "beamcheck"
+      }
+    ],
+    "totals": {
+      "projects": 2,
+      "readable": 2,
+      "waiting": 4,
+      "blockers": 1,
+      "by_status": {
+        "blocked": 1,
+        "attention": 1,
+        "ok": 0,
+        "unknown": 0
+      }
+    },
+    "activity": {
+      "events": [
+        {
+          "task": "TASK-0001",
+          "run": null,
+          "stage": "approval_of_states",
+          "text": "approval of the states",
+          "record": "APR-20261209T221500Z-5a1402",
+          "kind": "approval",
+          "at": "2026-12-09T22:15:00Z",
+          "project": "trusscalc"
+        },
+        {
+          "task": "TASK-0001",
+          "run": "RUN-20261209T221500Z-a1af00",
+          "stage": "agent_run",
+          "text": "work order",
+          "record": "WO-20261209T221500Z-378283",
+          "kind": "workorder",
+          "at": "2026-12-09T22:15:00Z",
+          "project": "trusscalc"
+        },
+        {
+          "task": "TASK-0001",
+          "run": null,
+          "stage": "approval_of_states",
+          "text": "approval of the states",
+          "record": "APR-20261209T221503Z-b34ea7",
+          "kind": "approval",
+          "at": "2026-12-09T22:15:03Z",
+          "project": "beamcheck"
+        },
+        {
+          "task": "TASK-0001",
+          "run": "RUN-20261209T221503Z-99b89c",
+          "stage": "agent_run",
+          "text": "work order",
+          "record": "WO-20261209T221503Z-cd82bb",
+          "kind": "workorder",
+          "at": "2026-12-09T22:15:03Z",
+          "project": "beamcheck"
+        },
+        {
+          "task": "TASK-0001",
+          "run": "RUN-20261209T221500Z-a1af00",
+          "stage": "agent_run",
+          "text": "run completed",
+          "record": "RUN-20261209T221500Z-a1af00",
+          "kind": "run",
+          "at": "2026-12-09T22:17:00Z",
+          "project": "trusscalc"
+        },
+        {
+          "task": "TASK-0001",
+          "run": "RUN-20261209T221500Z-a1af00",
+          "stage": "verification",
+          "text": "verification passed",
+          "record": "EV-20261209T221900Z-0fa59a",
+          "kind": "evidence",
+          "at": "2026-12-09T22:19:00Z",
+          "project": "trusscalc"
+        },
+        {
+          "task": null,
+          "run": null,
+          "stage": "change_approval",
+          "text": "session opened",
+          "record": "SES-20261209T221900Z-7bb851",
+          "kind": "grant",
+          "at": "2026-12-09T22:19:00Z",
+          "project": "trusscalc"
+        },
+        {
+          "task": "TASK-0001",
+          "run": "RUN-20261209T221503Z-99b89c",
+          "stage": "agent_run",
+          "text": "run interrupted",
+          "record": "RUN-20261209T221503Z-99b89c",
+          "kind": "run",
+          "at": "2026-12-09T22:51:03Z",
+          "project": "beamcheck"
+        },
+        {
+          "task": "TASK-0001",
+          "run": "RUN-20261209T221503Z-99b89c",
+          "stage": "agent_run",
+          "text": "blocker cancelled",
+          "record": "BLK-20261209T225103Z-0bb05a",
+          "kind": "blocker",
+          "at": "2026-12-09T22:51:03Z",
+          "project": "beamcheck"
+        }
+      ],
+      "total": 9
+    }
+  },
+  "next": {
+    "command": "factory approve change RUN-20261209T221500Z-a1af00 --project \"C:/work/trusscalc\""
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-09T21:00:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": null,
+        "default": "9f3d236d240f6f19f9c10bf167a49d99cb3177b4"
+      },
+      {
+        "project": "beamcheck",
+        "records": null,
+        "default": "8c510ae465408dff69a1dcddadb484c8f3170803"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

@@ -1,7 +1,9 @@
 """The server of `factory serve`: the command center on 127.0.0.1, read-only (IR-025, proposed).
 
 GET only, with two exceptions. The resources of the contract that are built, under /v0/, a stream of events under
-/v0/events, and the static frontend. PUT, PATCH and DELETE are answered by the
+/v0/events, and the static frontend. Without a named project the adapter is
+the registry of the human (IR-030, RC-012): every registered project, one
+adapter per project, and a decision finds its project by the run. PUT, PATCH and DELETE are answered by the
 standard library with 501, because no handler for them exists.
 
 The first exception (IR-027, proposed): `POST /v0/ask` takes a question for the
@@ -72,6 +74,13 @@ ROUTES = (
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/graph"), "graph"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/workflow"), "workflow"),
     (re.compile(r"/v0/session"), "session"),
+)
+# The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project and are
+# left as they were: the tests of the read-only boundary cover them by their count.
+REGISTRY_ROUTES = (
+    (re.compile(r"/v0/projects"), "projects"),
+    (re.compile(r"/v0/portfolio"), "portfolio"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/session"), "session"),
 )
 
 
@@ -194,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
         return body["reason"]
 
     def _send_resource(self, path: str, case: str | None) -> None:
-        for pattern, resource in ROUTES:
+        for pattern, resource in ROUTES + REGISTRY_ROUTES:
             match = pattern.fullmatch(path)
             if match:
                 answer = self.server.adapter.get(resource, case=case, **match.groupdict())

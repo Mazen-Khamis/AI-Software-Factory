@@ -1,0 +1,725 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/portfolio.schema.json",
+  "title": "data of `factory portfolio --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "registry": {
+          "type": "string"
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  },
+                  "repository": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confidentiality": {
+                    "enum": [
+                      "open",
+                      "restricted",
+                      "local only"
+                    ]
+                  },
+                  "folder": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "repository",
+                  "confidentiality",
+                  "folder"
+                ],
+                "additionalProperties": false
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "light": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "blocked",
+                      "attention",
+                      "ok",
+                      "unknown"
+                    ]
+                  },
+                  "rule": {
+                    "enum": [
+                      "blocker_open",
+                      "states_unreadable",
+                      "decision_waiting",
+                      "run_in_progress",
+                      "nothing_waits"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "rule",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "approve_states",
+                        "approve_change",
+                        "blocker",
+                        "merge",
+                        "open_run"
+                      ]
+                    },
+                    "task": {
+                      "type": "string",
+                      "pattern": "^TASK-\\d{4}$"
+                    },
+                    "run": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "record": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "task",
+                    "run",
+                    "record",
+                    "reason",
+                    "command"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "blockers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "approve_states",
+                        "approve_change",
+                        "blocker",
+                        "merge",
+                        "open_run"
+                      ]
+                    },
+                    "task": {
+                      "type": "string",
+                      "pattern": "^TASK-\\d{4}$"
+                    },
+                    "run": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "record": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "task",
+                    "run",
+                    "record",
+                    "reason",
+                    "command"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "runs": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "open": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "merged": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "total",
+                  "open",
+                  "merged"
+                ],
+                "additionalProperties": false
+              },
+              "last_activity": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "string"
+                      },
+                      "record": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "record"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "session": {
+                "type": "object",
+                "properties": {
+                  "open": {
+                    "type": "boolean"
+                  },
+                  "session": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "valid_until": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "approvals_left": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "problem": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "open",
+                  "session",
+                  "valid_until",
+                  "approvals_left",
+                  "problem"
+                ],
+                "additionalProperties": false
+              },
+              "setup": {
+                "type": "object",
+                "properties": {
+                  "doctor": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "result": {
+                            "enum": [
+                              "passed",
+                              "failed"
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "failed": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "result",
+                          "at",
+                          "failed"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "init": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "result": {
+                            "enum": [
+                              "READY",
+                              "SETUP INCOMPLETE",
+                              "BLOCKED"
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "dry_run": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "result",
+                          "at",
+                          "dry_run"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "doctor",
+                  "init"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "project",
+              "commit",
+              "light",
+              "waiting",
+              "blockers",
+              "runs",
+              "last_activity",
+              "session",
+              "setup"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "folder": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "folder",
+              "code",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "inbox": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "approve_states",
+                  "approve_change",
+                  "blocker",
+                  "merge",
+                  "open_run"
+                ]
+              },
+              "task": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$"
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "record": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "command": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "project": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              }
+            },
+            "required": [
+              "kind",
+              "task",
+              "run",
+              "record",
+              "reason",
+              "command",
+              "project"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "totals": {
+          "type": "object",
+          "properties": {
+            "projects": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "readable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "waiting": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "blockers": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_status": {
+              "type": "object",
+              "properties": {
+                "blocked": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "attention": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ok": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknown": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "blocked",
+                "attention",
+                "ok",
+                "unknown"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "projects",
+            "readable",
+            "waiting",
+            "blockers",
+            "by_status"
+          ],
+          "additionalProperties": false
+        },
+        "activity": {
+          "type": "object",
+          "properties": {
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "record": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "approval",
+                      "rejection",
+                      "decision",
+                      "evidence",
+                      "workorder",
+                      "run",
+                      "blocker",
+                      "grant",
+                      "session-end"
+                    ]
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "task": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^TASK-\\d{4}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "run": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "stage": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "requirement",
+                          "task_and_tests",
+                          "approval_of_states",
+                          "agent_run",
+                          "verification",
+                          "change_approval",
+                          "merge"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  }
+                },
+                "required": [
+                  "record",
+                  "kind",
+                  "at",
+                  "task",
+                  "run",
+                  "stage",
+                  "text",
+                  "project"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "events",
+            "total"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project",
+        "registry",
+        "projects",
+        "errors",
+        "inbox",
+        "totals",
+        "activity"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}
