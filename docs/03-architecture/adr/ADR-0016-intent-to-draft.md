@@ -1,6 +1,8 @@
 # ADR-0016: From an Intent of the Human to a Draft of Requirement, Task and Acceptance Tests by an Agent
 
-Status: proposed, 9 Dec 2026. Written by a coding agent for the human's decision; nothing of it is built, and nothing of it is in force before the human accepts this record and approves the change request that carries it ([RC-013, draft](../../02-requirements/change-requests/RC-013-intent-draft.md)). Step B.2 of stage B ([portfolio.md](../spec/portfolio.md), section 9).
+Status: accepted, 10 Dec 2026, Mazen Khamis; in force with RC-013, approved 10 Dec 2026. Written by a coding agent for the human's decision; not yet built. Belongs to the change record RC-013 ([draft](../../02-requirements/change-requests/RC-013-intent-draft.md)). Step B.2 of stage B ([portfolio.md](../spec/portfolio.md), section 9).
+
+Decided at acceptance: one approval (factory approve task --from); option A, the drafting agent on GitHub in a context of its own; one task per intent, a plan is step B.3; the intent is typed on the command line.
 
 ## Requirements served
 
@@ -66,7 +68,7 @@ The intent; the answers to the questions; the one approval of the states (step 6
 
 **KPIs this step is to move** ([kpi-baseline-v0.2.md](../../05-evaluation/kpi-baseline-v0.2.md)): K1, interventions of the human per accepted change, today 5 to 7 counted steps plus the uncounted writing of three files; with B.2 the writing becomes one intent, at most one round of answers and one reading, which the rules of counting of section 1 should name as steps from the first draft on. K2, the active time per accepted change, by the minutes the three files took; the human's table of section 3 gains a column "draft read, minutes". K4, the share of tasks completed autonomously, must not fall: a draft that leads to a failed verification counts against B.2. New, to be added to the baseline: the share of drafts approved without a correction by the human, and the number of rounds of answers per draft.
 
-## Decision (proposed)
+## Decision 
 
 1. The flow of the table above, with one approval of the human of the three states, as `factory approve task` gives it today; nothing before it is in force.
 2. Independence by rules I1 to I3; I2 by option A; D as an optional setting of the frame.
@@ -108,4 +110,4 @@ For the change request that builds this, as unit tests with temporary repositori
 
 ## Accepted by
 
-Open
+Mazen Khamis, 10 Dec 2026
