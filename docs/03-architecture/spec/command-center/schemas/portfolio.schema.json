@@ -1,0 +1,828 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/portfolio.schema.json",
+  "title": "the portfolio: every registered project in one answer, from the local clones only",
+  "description": "Part of the contract factory/command-center/0. The data of `factory portfolio --json` without the field `project` (RC-012, FR-178).",
+  "type": "object",
+  "properties": {
+    "registry": {
+      "type": "string",
+      "x-status": "Implemented",
+      "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "repository": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "confidentiality": {
+                "enum": [
+                  "open",
+                  "restricted",
+                  "local only"
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "folder": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              }
+            },
+            "required": [
+              "id",
+              "repository",
+              "confidentiality",
+              "folder"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "light": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "enum": [
+                  "blocked",
+                  "attention",
+                  "ok",
+                  "unknown"
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "rule": {
+                "enum": [
+                  "blocker_open",
+                  "states_unreadable",
+                  "decision_waiting",
+                  "run_in_progress",
+                  "nothing_waits"
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "text": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              }
+            },
+            "required": [
+              "status",
+              "rule",
+              "text"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "approve_states",
+                    "approve_change",
+                    "blocker",
+                    "merge",
+                    "open_run"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "task": {
+                  "type": "string",
+                  "pattern": "^TASK-\\d{4}$",
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "run": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "reason": {
+                  "type": "string",
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "command": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                }
+              },
+              "required": [
+                "kind",
+                "task",
+                "run",
+                "record",
+                "reason",
+                "command"
+              ],
+              "additionalProperties": false
+            },
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "approve_states",
+                    "approve_change",
+                    "blocker",
+                    "merge",
+                    "open_run"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "task": {
+                  "type": "string",
+                  "pattern": "^TASK-\\d{4}$",
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "run": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "reason": {
+                  "type": "string",
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                },
+                "command": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                }
+              },
+              "required": [
+                "kind",
+                "task",
+                "run",
+                "record",
+                "reason",
+                "command"
+              ],
+              "additionalProperties": false
+            },
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "runs": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "open": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "merged": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              }
+            },
+            "required": [
+              "total",
+              "open",
+              "merged"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "last_activity": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                  },
+                  "record": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                  }
+                },
+                "required": [
+                  "at",
+                  "record"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "boolean",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "session": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "valid_until": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "approvals_left": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "problem": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              }
+            },
+            "required": [
+              "open",
+              "session",
+              "valid_until",
+              "approvals_left",
+              "problem"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "setup": {
+            "type": "object",
+            "properties": {
+              "doctor": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "result": {
+                        "enum": [
+                          "passed",
+                          "failed"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                      },
+                      "at": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                      },
+                      "failed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-status": "Implemented",
+                        "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                      }
+                    },
+                    "required": [
+                      "result",
+                      "at",
+                      "failed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "init": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "result": {
+                        "enum": [
+                          "READY",
+                          "SETUP INCOMPLETE",
+                          "BLOCKED"
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                      },
+                      "at": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                      },
+                      "dry_run": {
+                        "type": "boolean",
+                        "x-status": "Implemented",
+                        "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+                      }
+                    },
+                    "required": [
+                      "result",
+                      "at",
+                      "dry_run"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              }
+            },
+            "required": [
+              "doctor",
+              "init"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          }
+        },
+        "required": [
+          "project",
+          "commit",
+          "light",
+          "waiting",
+          "blockers",
+          "runs",
+          "last_activity",
+          "session",
+          "setup"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "code": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "text": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          }
+        },
+        "required": [
+          "folder",
+          "code",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+    },
+    "inbox": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "approve_states",
+              "approve_change",
+              "blocker",
+              "merge",
+              "open_run"
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "reason": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Implemented",
+            "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+          }
+        },
+        "required": [
+          "kind",
+          "task",
+          "run",
+          "record",
+          "reason",
+          "command",
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+    },
+    "totals": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        },
+        "readable": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        },
+        "waiting": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        },
+        "blockers": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        },
+        "by_status": {
+          "type": "object",
+          "properties": {
+            "blocked": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Implemented",
+              "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+            },
+            "attention": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Implemented",
+              "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+            },
+            "ok": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Implemented",
+              "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Implemented",
+              "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+            }
+          },
+          "required": [
+            "blocked",
+            "attention",
+            "ok",
+            "unknown"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        }
+      },
+      "required": [
+        "projects",
+        "readable",
+        "waiting",
+        "blockers",
+        "by_status"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+    },
+    "activity": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "record": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "kind": {
+                "enum": [
+                  "approval",
+                  "rejection",
+                  "decision",
+                  "evidence",
+                  "workorder",
+                  "run",
+                  "blocker",
+                  "grant",
+                  "session-end"
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "at": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "task": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^TASK-\\d{4}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "stage": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "requirement",
+                      "task_and_tests",
+                      "approval_of_states",
+                      "agent_run",
+                      "verification",
+                      "change_approval",
+                      "merge"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "text": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              },
+              "project": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "x-status": "Implemented",
+                "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+              }
+            },
+            "required": [
+              "record",
+              "kind",
+              "at",
+              "task",
+              "run",
+              "stage",
+              "text",
+              "project"
+            ],
+            "additionalProperties": false
+          },
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+        }
+      },
+      "required": [
+        "events",
+        "total"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
+    }
+  },
+  "required": [
+    "registry",
+    "projects",
+    "errors",
+    "inbox",
+    "totals",
+    "activity"
+  ],
+  "additionalProperties": false
+}

@@ -197,7 +197,9 @@ Every command ends with an exit code of a fixed set and a line `Next:` that name
 | `factory overview` | shows the state of the project with a traffic light and its reason |
 | `factory workflow [TASK-…]` | shows the stages of each task, with their state and the next command |
 | `factory graph` | shows the graph of the code, read from a file the tool Graphify wrote |
-| `factory serve [--mock]` | serves the command center on 127.0.0.1, read-only |
+| `factory portfolio` | shows every registered project in one answer, with one inbox across them; never calls GitHub |
+| `factory projects add\|list\|remove` | keeps the registry of your projects, paths of local clones in `%USERPROFILE%\.factory\projects.toml`; nothing is ever deleted |
+| `factory serve [--mock]` | serves the command center on 127.0.0.1, read-only; without a project, every registered project |
 | `factory export --public FOLDER` | writes a static snapshot of the command center of an open project |
 
 The specification is [command-line.md](docs/03-architecture/spec/command-line.md).

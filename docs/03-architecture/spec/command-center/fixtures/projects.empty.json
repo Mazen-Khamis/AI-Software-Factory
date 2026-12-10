@@ -1,17 +1,18 @@
 {
   "schema": "factory/command-center/0",
   "resource": "projects",
-  "outcome": "nothing_to_do",
+  "outcome": "done",
   "data": {
+    "registry": "C:\\Users\\owner\\.factory\\projects.toml",
     "projects": []
   },
   "next": {
-    "action": "name a project in the configuration of the command center"
+    "action": "register a project: factory projects add FOLDER"
   },
   "error": null,
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
+    "at": "2026-12-09T21:00:00Z",
     "commits": [],
     "stale": false,
     "partial": []

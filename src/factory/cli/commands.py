@@ -32,8 +32,8 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
-from factory.cli import activity, guard, init_run, key_agent, views, workflow as workflow_module
-from factory.cli.config import ASSISTANT_PROJECTS, Config, read_file, repository_name
+from factory.cli import activity, guard, init_run, key_agent, portfolio as portfolio_module, registry, views, workflow as workflow_module
+from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
@@ -505,8 +505,11 @@ class Session:
 
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
+WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
+         "merge": "ready to merge", "open_run": "open run"}                             # what an inbox item says it waits for
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
-READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status")
+READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status",
+           "projects add", "projects list", "projects remove", "portfolio")
 
 
 def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
@@ -728,6 +731,8 @@ def doctor(session: Session, args) -> Result:
     session.out.table(("check", "", "detail"), [(c["name"], status(c), c["detail"]) for c in checks])
     failed = [c for c in checks if not c["ok"]]
     data = {"checks": checks, "failed": len(failed)}
+    portfolio_module.store_result(session.project, "doctor", "failed" if failed else "passed", _time(session.clock.now()),
+                                  failed=[c["name"] for c in failed])
     if failed:
         text = f"{len(failed)} of {len(checks)} checks failed: {', '.join(c['name'] for c in failed)}"
         return Result("environment", data, action(f"repair: {failed[0]['name']} ({failed[0]['detail']})"),
@@ -777,7 +782,7 @@ def init(session: Session, args) -> Result:
         _show_plan(session, made, [], args.dry_run)
         if not confirm(session.out, f"Write {len(made.files)} files into {session.config.project_folder()} and stage them? [y/N]"):
             session.out.show("nothing was written")
-            return Result("nothing_to_do", _init_data(made, args.dry_run, []), command(session.command("init")))
+            return Result("nothing_to_do", _init_data(session, made, args.dry_run, []), command(session.command("init")))
         try:
             written = project_init.write_missing(session.project, made.files, made.to_stage)
         except (PermissionError, RuntimeError) as exc:
@@ -787,7 +792,7 @@ def init(session: Session, args) -> Result:
     if not args.dry_run:
         made, declined = _perform_steps(session, made, github, inputs)
     _show_plan(session, made, written, args.dry_run)
-    data = _init_data(made, args.dry_run, written)
+    data = _init_data(session, made, args.dry_run, written)
     if declined is not None:
         session.out.show(f"stopped at the step {declined.id}: not confirmed; nothing after it was changed")
         return Result("done", data, command(session.command("init")))
@@ -837,7 +842,9 @@ def _perform_steps(session: Session, made: project_init.Plan, github, inputs) ->
     return made, None
 
 
-def _init_data(made: project_init.Plan, dry_run: bool, written: list[str]) -> dict[str, Any]:
+def _init_data(session: Session, made: project_init.Plan, dry_run: bool, written: list[str]) -> dict[str, Any]:
+    """What `factory init` answers; the result and its time are stored for the portfolio (FR-178)."""
+    portfolio_module.store_result(session.project, "init", made.result, _time(session.clock.now()), dry_run=dry_run)
     return {"dry_run": dry_run, "repository": made.repository, "result": made.result,
             "plan": [step.as_dict() for step in made.steps], "written": written}
 
@@ -857,10 +864,8 @@ def _show_plan(session: Session, made: project_init.Plan, written: list[str], dr
 def inbox(session: Session, args) -> Result:
     """Everything that waits for the owner, each with its reason and the command that resolves it (FR-146)."""
     items = views.inbox(session.project, session.read(), session.command)
-    words = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
-             "merge": "ready to merge", "open_run": "open run"}
     session.out.table(("waits", "task", "run", "reason", "command"),
-                      [(words[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
+                      [(WAITS[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
                        for i in items],
                       empty=None)                          # an empty inbox is said once, by the line Next:
     return Result("done", {"items": items, "count": len(items)}, _first_step(items))
@@ -963,21 +968,103 @@ def export(session: Session, args) -> Result:
 
 
 def serve(session: Session, args) -> Result:
-    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes no record."""
+    """The command center on 127.0.0.1, read-only, until Ctrl+C (IR-025, proposed). Signs nothing, writes no record.
+
+    With a project named by --project, FACTORY_PROJECT or the working directory
+    it shows that project; without one it shows the registered projects (IR-030).
+    """
     from factory.center import adapters, assistant, server
     if args.mock and not adapters.FIXTURES.is_dir():
         raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
                           action("install the factory again, or run it from a checkout of its repository"))
-    adapter = adapters.MockAdapter() if args.mock else adapters.LiveAdapter(session.project)
-    # the use of the assistant is kept beside the cache of the project; the mock has no project and keeps none
-    use_log = None if args.mock else local_cache.state_folder(session.project) / assistant.USE_LOG
+    named = session.config.project_source in (OPTION, VARIABLE) or project_here() is not None
+    if args.mock:
+        adapter, use_log = adapters.MockAdapter(), None            # the mock has no project and keeps no use
+    elif named:
+        adapter, use_log = adapters.LiveAdapter(session.project), local_cache.state_folder(session.project) / assistant.USE_LOG
+    else:                                                          # the use of the assistant is kept beside the registry
+        adapter, use_log = adapters.RegistryAdapter(), local_cache.state_folder(registry.registry_file().parent) / assistant.USE_LOG
+        session.out.note(f"the registered projects of {registry.registry_file()}; name a project with --project to show one")
     try:
         listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
         address = server.serve(adapter, args.port, session.out.note, assistant.access_from_environment(use_log, listed))
     except OSError as exc:
         raise Environment("port_not_usable", f"the port {args.port} on 127.0.0.1 cannot be used: {exc}",
                           action("name another port with --port")) from None
-    return Result("done", {"address": address, "mock": args.mock})
+    return Result("done", {"address": address, "mock": args.mock, "registry": not (args.mock or named)})
+
+
+def projects_add(session: Session, args) -> Result:
+    """Register a local clone as a project of the human (FR-177). Reads the clone only; nothing on GitHub is asked."""
+    folder, listed = Path(args.folder), registry.read()
+    found = registry.describe(folder)
+    if any(registry.same_folder(folder, known) for known in listed):
+        session.out.show(f"{found['id']} is registered already: {found['folder']}")
+        return Result("nothing_to_do", {**found, "count": len(listed)}, command("factory portfolio"))
+    taken = next((row for row in registry.entries(listed) if row["id"] == found["id"]), None)
+    if taken is not None:
+        raise Refused("identifier_taken", f"a registered project is named {found['id']} already: {taken['folder']}; the command "
+                      "center refuses two projects with one identifier", action("change the frame of one of them, or remove the other"))
+    registry.write([*listed, folder.resolve()])
+    session.out.show(f"registered {found['id']} ({found['repository'] or 'no repository on GitHub'}, {found['confidentiality']}): "
+                     f"{found['folder']}; nothing of the clone was changed", "green")
+    return Result("done", {**found, "count": len(listed) + 1}, command("factory portfolio"))
+
+
+def projects_list(session: Session, args) -> Result:
+    """Every registered project with what its clone says now (FR-177)."""
+    rows = registry.entries(registry.read())
+    session.out.table(("project", "folder", "repository", "confidentiality", "clone"),
+                      [(row["id"] or "-", row["folder"], row["repository"] or "-", row["confidentiality"] or "-",
+                        "readable" if row["readable"] else f"cannot be read: {row['error']}") for row in rows],
+                      empty=f"no project is registered in {registry.registry_file()}")
+    step = command("factory portfolio") if rows else action("register a project: factory projects add FOLDER")
+    return Result("done", {"projects": rows, "count": len(rows)}, step)
+
+
+def projects_remove(session: Session, args) -> Result:
+    """Forget a registered project, named by its identifier or its folder; nothing on disk or on GitHub is deleted (FR-177)."""
+    listed = registry.read()
+    rows = registry.entries(listed)
+    kept = [(folder, row) for folder, row in zip(listed, rows)
+            if not (row["id"] == args.project or registry.same_folder(folder, Path(args.project)))]
+    if len(kept) == len(listed):
+        raise Usage("not_registered", f"no registered project is named {args.project} and none lies at that folder",
+                    command("factory projects list"))
+    (folder, row), = [(folder, row) for folder, row in zip(listed, rows) if (folder, row) not in kept]
+    registry.write([folder for folder, _ in kept])
+    key_kept = session_module.key_file(folder).is_file()
+    session.out.show(f"forgot {row['id'] or row['folder']}; the clone {row['folder']}, its state folder and its repository "
+                     "on GitHub are as they were", "green")
+    if key_kept:
+        session.out.show(f"a session key of this project lies in {session_module.key_file(folder).parent}: close the session with "
+                         f'factory session close --project "{row["folder"]}"', "yellow")
+    return Result("done", {"id": row["id"], "folder": row["folder"], "session_key_kept": key_kept, "count": len(kept)},
+                  command("factory projects list"))
+
+
+def portfolio(session: Session, args) -> Result:
+    """Every registered project in one answer, from the local clones only; GitHub is never asked (FR-178)."""
+    folders = registry.read()
+    data = portfolio_module.read(folders, _epoch(session), _CODE)
+    out = session.out
+
+    def setup(found: dict[str, Any] | None) -> str:
+        return f"{found['result']} {found['at']}" if found else "-"
+
+    out.table(("project", "light", "waits", "blockers", "session", "doctor", "init", "last activity"),
+              [(p["project"]["id"], f"{p['light']['status']} ({p['light']['rule']})", str(len(p["waiting"])), str(len(p["blockers"])),
+                "open" if p["session"]["open"] else "-", setup(p["setup"]["doctor"]), setup(p["setup"]["init"]),
+                p["last_activity"]["at"] if p["last_activity"] else "-") for p in data["projects"]],
+              empty=f"no project is registered in {data['registry']}")
+    for problem in data["errors"]:
+        out.show(f"{problem['folder']}: cannot be read ({problem['code']}): {problem['text']}", "red")
+    out.table(("project", "waits", "task", "run", "reason", "command"),
+              [(i["project"], WAITS[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
+               for i in data["inbox"]], empty=None)
+    if not folders:
+        return Result("done", data, action("register a project: factory projects add FOLDER"))
+    return Result("done", data, _first_step(data["inbox"]))
 
 
 def _state(text: str) -> str:
