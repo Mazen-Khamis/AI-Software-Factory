@@ -501,7 +501,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    "pattern": "^(APR|REJ|WO|RUN|EV|BLK|DEC|SES|END)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                   },
                   {
                     "type": "null"

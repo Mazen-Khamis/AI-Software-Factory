@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/projects-add.schema.json",
+  "title": "data of `factory projects add --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ]
+        },
+        "folder": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "project",
+        "id",
+        "repository",
+        "confidentiality",
+        "folder",
+        "count"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "--project",
+                "FACTORY_PROJECT",
+                "working directory",
+                "configuration file"
+              ]
+            }
+          },
+          "required": [
+            "folder",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

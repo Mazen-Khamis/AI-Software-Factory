@@ -4,15 +4,15 @@
   "outcome": "environment",
   "data": {},
   "next": {
-    "action": "correct the file the message names"
+    "action": "correct or remove C:\\Users\\owner\\.factory\\projects.toml"
   },
   "error": {
-    "code": "configuration_unreadable",
-    "text": "the configuration of the command center cannot be read"
+    "code": "registry_unreadable",
+    "text": "the registry C:\\Users\\owner\\.factory\\projects.toml holds something other than [[project]] tables with the one key folder; it holds the paths of local clones and nothing else"
   },
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
+    "at": "2026-12-09T21:00:00Z",
     "commits": [],
     "stale": false,
     "partial": []

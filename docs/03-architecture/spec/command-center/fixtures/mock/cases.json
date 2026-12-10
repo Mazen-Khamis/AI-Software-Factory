@@ -7,7 +7,9 @@
     "chain": "normal",
     "graph": "normal",
     "workflow": "normal",
-    "session": "normal"
+    "session": "normal",
+    "projects": "normal",
+    "portfolio": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

@@ -15,8 +15,8 @@ import jsonschema
 import pytest
 
 from factory.center import resources
-from factory.center.adapters import LiveAdapter, MockAdapter
-from factory.center.server import HOST, ROUTES, STATIC, make_server
+from factory.center.adapters import LiveAdapter, MockAdapter, RegistryAdapter
+from factory.center.server import HOST, REGISTRY_ROUTES, ROUTES, STATIC, make_server
 from factory.cli import app
 from helpers.cli_project import CliProject
 
@@ -337,3 +337,189 @@ def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request
     assert (STATIC / "ask.js").read_text(encoding="utf-8").count("fetch(") == 1
     assert (STATIC / "approve.js").read_text(encoding="utf-8").count("fetch(") == 1
     assert 'new EventSource("/v0/events")' in (STATIC / "data.js").read_text(encoding="utf-8")      # reconnects by itself
+
+
+# ------------------------------------------------- the registry of projects (IR-030, RC-012)
+
+REGISTRY_PATHS = {"projects": "/v0/projects", "portfolio": "/v0/portfolio", "session": "/v0/projects/trusscalc/session"}
+
+
+def two_projects(tmp_path, monkeypatch, capsys):
+    """trusscalc with a change that waits and an open session, beamcheck with a blocker; both registered, one state folder."""
+    from unit.test_session import opened
+
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    first = CliProject(tmp_path / "a", monkeypatch, capsys)
+    (run,) = opened(first)
+    second = CliProject(tmp_path / "b", monkeypatch, capsys, verification="failed", identifier="beamcheck")
+    second.to_evidence()
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "a" / "state"))
+    for folder in (first.project.repo, second.project.repo):
+        assert second.factory("projects", "add", str(folder)).code == 0
+    return first, second, run
+
+
+@pytest.mark.req("IR-030", "FR-141", "FR-163")
+def test_registry_adapter_serves_every_registered_project_and_finds_one_by_its_identifier(tmp_path, monkeypatch, capsys):
+    first, second, run = two_projects(tmp_path, monkeypatch, capsys)
+    adapter = RegistryAdapter()
+    overview, inbox, projects, portfolio = (adapter.get(name) for name in ("overview", "inbox", "projects", "portfolio"))
+    for answer in (overview, inbox, projects, portfolio):
+        assert answer["outcome"] == "done" and conforms(answer), (answer["resource"], errors(schema("envelope"), answer),
+                                                                  errors(schema(answer["resource"]), answer["data"]))
+    assert [entry["project"]["id"] for entry in overview["data"]["projects"]] == ["trusscalc", "beamcheck"]
+    assert overview["data"]["totals"] == {"projects": 2, "waiting": 4} and len(overview["data"]["exceptions"]) == 4
+    assert [found["project"] for found in overview["data"]["exceptions"]] == ["trusscalc"] * 2 + ["beamcheck"] * 2
+    assert [commit["project"] for commit in overview["derived"]["commits"]] == ["trusscalc", "beamcheck"]
+    events = overview["data"]["activity"]["events"]
+    assert {event["project"] for event in events} == {"trusscalc", "beamcheck"} and events == sorted(events, key=lambda e: e["at"])
+    assert [(item["project"], item["kind"]) for item in inbox["data"]["items"]] == [
+        ("trusscalc", "approve_states"), ("trusscalc", "approve_change"), ("beamcheck", "approve_states"), ("beamcheck", "blocker")]
+    assert [(row["project"]["id"], row["project"]["source"], row["readable"]) for row in projects["data"]["projects"]] == [
+        ("trusscalc", "registry", True), ("beamcheck", "registry", True)]
+    assert projects["data"]["registry"].endswith("projects.toml")
+    assert [entry["project"]["id"] for entry in portfolio["data"]["projects"]] == ["trusscalc", "beamcheck"]
+    assert portfolio["data"]["projects"][0]["session"]["open"] and portfolio["derived"]["commits"][0]["project"] == "trusscalc"
+    # a resource of one project goes to the adapter of that project
+    for name in ("trusscalc", "beamcheck"):
+        project = adapter.get("project", project=name)
+        assert project["outcome"] == "done" and project["data"]["project"]["id"] == name and conforms(project)
+        workflow = adapter.get("workflow", project=name)
+        assert workflow["outcome"] == "done" and workflow["data"]["project"]["id"] == name
+    session = adapter.get("session", project="trusscalc")
+    assert session["outcome"] == "done" and session["data"]["open"] and session["data"]["project"]["id"] == "trusscalc" and conforms(session)
+    assert not adapter.get("session", project="beamcheck")["data"]["open"]
+    unnamed = adapter.get("session")
+    assert unnamed["outcome"] == "usage" and unnamed["error"]["code"] == "project_not_named" and unnamed["data"] == {}
+    unknown = adapter.get("project", project="nosuch")
+    assert unknown["outcome"] == "usage" and unknown["error"]["code"] == "project_unknown" and unknown["data"] == {}
+
+
+@pytest.mark.req("IR-030", "FR-178")
+def test_registry_adapter_lists_a_project_whose_clone_cannot_be_read_and_the_others_answer(tmp_path, monkeypatch, capsys):
+    import shutil
+
+    first, second, run = two_projects(tmp_path, monkeypatch, capsys)
+    shutil.rmtree(second.project.repo)
+    adapter = RegistryAdapter()
+    overview, projects, portfolio = adapter.get("overview"), adapter.get("projects"), adapter.get("portfolio")
+    assert [entry["project"]["id"] for entry in overview["data"]["projects"]] == ["trusscalc"] and conforms(overview)
+    assert [(row["project"]["id"], row["readable"]) for row in projects["data"]["projects"]] == [("trusscalc", True), (None, False)]
+    assert "not a Git repository" in projects["data"]["projects"][1]["error"] and conforms(projects)
+    assert [error["folder"] for error in portfolio["data"]["errors"]] == [str(second.project.repo.resolve())]
+    assert adapter.get("inbox")["data"]["count"] == 2
+
+
+@pytest.mark.req("IR-030", "QR-026")
+def test_a_registered_project_is_seen_within_the_update_interval_without_a_restart(tmp_path, monkeypatch, capsys):
+    from helpers.cli_project import other_project
+
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    assert made.factory("projects", "add", ".").code == 0
+    adapter = RegistryAdapter()
+    assert len(adapter.get("projects")["data"]["projects"]) == 1
+    other = other_project(tmp_path)
+
+    def register():
+        assert made.factory("projects", "add", str(other.repo)).code == 0
+
+    before, after = lines_of_the_stream(adapter, register)
+    assert not [line for line in before if line.startswith("data:")]
+    assert [line for line in after if line.startswith("data:")], after                # one event: fetch again
+    assert [row["project"]["id"] for row in adapter.get("projects")["data"]["projects"]] == ["trusscalc", "beamcheck"]
+    assert adapter.get("overview")["data"]["totals"]["projects"] == 2
+    assert made.factory("projects", "remove", "beamcheck").code == 0
+    assert [row["project"]["id"] for row in adapter.get("projects")["data"]["projects"]] == ["trusscalc"]
+
+
+@pytest.mark.req("IR-030", "SR-050")
+def test_a_registry_that_cannot_be_read_is_an_answer_of_the_server_not_a_crash(tmp_path, monkeypatch, capsys):
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    file = made.tmp / "home" / ".factory" / "projects.toml"
+    file.parent.mkdir(parents=True)
+    file.write_text('[[project]]\nfolder = "x"\nhuman_key = "y"\n', encoding="utf-8")
+    adapter = RegistryAdapter()
+    for resource in ("overview", "projects", "portfolio"):
+        answer = adapter.get(resource)
+        assert answer["outcome"] == "environment" and answer["error"]["code"] == "registry_unreadable" and answer["data"] == {}
+    assert "registry_unreadable" not in adapter.state() and "holds something other than" in adapter.state()
+    decision = adapter.decide("RUN-20261209T000000Z-000000", "approve")
+    assert decision["outcome"] == "environment" and decision["error"]["code"] == "registry_unreadable"
+
+
+class Claiming:
+    """A stand-in for the adapter of one project that knows the runs it is given; its decisions are recorded."""
+    source = "live"
+
+    def __init__(self, name, runs, decided):
+        self.name, self.runs, self.decided = name, runs, decided
+
+    def state(self):
+        return self.name
+
+    def get(self, resource, project=None, requirement=None, case=None):
+        answer = {"outcome": "done", "next": None, "error": None}
+        if resource == "overview":
+            return resources.envelope("overview", answer, {"projects": [{"project": {"id": self.name}}], "totals": {}, "activity": {}, "exceptions": []})
+        if resource == "inbox":
+            return resources.envelope("inbox", answer, {"items": [{"kind": "approve_change", "run": run} for run in self.runs], "count": len(self.runs)})
+        return resources.envelope(resource, answer, {"runs": []})
+
+    def decide(self, run, decision, reason=None):
+        self.decided.append((self.name, run, decision, reason))
+        return resources.envelope("decision", {"outcome": "done", "next": None, "error": None}, {"run": run})
+
+
+@pytest.mark.req("IR-030", "IR-028")
+def test_a_decision_goes_to_the_project_of_its_run_and_is_refused_when_the_run_is_not_unique(tmp_path):
+    decided = []
+    one, two = "RUN-20261209T100000Z-000001", "RUN-20261209T100000Z-000002"
+    folders = [tmp_path / "a", tmp_path / "b"]
+    stand_ins = {folders[0]: Claiming("trusscalc", [one, two], decided), folders[1]: Claiming("beamcheck", [two], decided)}
+    adapter = RegistryAdapter(folders=lambda: folders, make=stand_ins.__getitem__)
+    assert adapter.decide(one, "approve")["outcome"] == "done" and decided == [("trusscalc", one, "approve", None)]
+    ambiguous = adapter.decide(two, "reject", "no")
+    assert ambiguous["outcome"] == "refused" and ambiguous["error"]["code"] == "run_ambiguous" and ambiguous["data"] == {}
+    unknown = adapter.decide("RUN-20261209T100000Z-000009", "approve")
+    assert unknown["outcome"] == "refused" and unknown["error"]["code"] == "run_unknown"
+    assert decided == [("trusscalc", one, "approve", None)]                          # nothing more was handed to a core
+
+
+@pytest.mark.req("IR-030")
+def test_serve_without_a_named_project_serves_the_registry_and_with_one_that_project(tmp_path, monkeypatch, capsys):
+    from factory.center import adapters, server
+
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    served_with = []
+    monkeypatch.setattr(server, "serve", lambda adapter, port, announce, access: served_with.append(adapter) or "http://127.0.0.1:1/")
+    assert made.factory("serve").code == 0                                       # inside the project: that project
+    monkeypatch.chdir(tmp_path)
+    answer = made.factory("serve", "--json")
+    assert answer.code == 0 and answer.json["data"]["registry"] is True
+    assert made.factory("serve", "--project", str(made.project.repo)).code == 0
+    assert [type(adapter) for adapter in served_with] == [adapters.LiveAdapter, adapters.RegistryAdapter, adapters.LiveAdapter]
+
+
+@pytest.mark.req("IR-030")
+def test_the_routes_of_the_registry_take_get_only_and_the_one_project_server_answers_them_too(served):
+    for path in REGISTRY_PATHS.values():
+        for method in WRITE_METHODS:
+            assert served(method, path)[0] in (405, 501), (method, path)
+        status, _, body = served("GET", path)
+        answer = json.loads(body)
+        assert status == 200 and conforms(answer), path
+    assert len(REGISTRY_PATHS) == len(REGISTRY_ROUTES)
+
+
+@pytest.mark.req("IR-030")
+def test_a_server_of_one_project_lists_that_project_and_serves_no_portfolio(tmp_path, monkeypatch, capsys):
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    adapter = LiveAdapter(made.project.repo)
+    projects = adapter.get("projects")
+    assert projects["outcome"] == "done" and conforms(projects) and projects["data"]["registry"] is None
+    assert [row["project"]["id"] for row in projects["data"]["projects"]] == ["trusscalc"]
+    portfolio = adapter.get("portfolio")
+    assert portfolio["outcome"] == "usage" and portfolio["error"]["code"] == "portfolio_not_served"
+    session = adapter.get("session", project="trusscalc")
+    assert session["outcome"] == "done" and session["data"]["open"] is False
