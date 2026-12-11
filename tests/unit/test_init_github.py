@@ -81,7 +81,8 @@ def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_e
     assert {r["type"] for r in bodies["create_ruleset"]["rules"]} == {"deletion", "non_fast_forward", "required_linear_history"}
     policies = [body for name, body in fresh.github.sent if name == "create_event_policy"]
     assert [p["conditions"]["workflow_path"]["include"] for p in policies] == \
-        [[".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml"], [".github/workflows/factory-agent.yml"]]
+        [[".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml"],
+         [".github/workflows/factory-agent.yml", ".github/workflows/factory-draft.yml"]]
     assert all(p["rules"][1]["parameters"]["allowed_actors"] == [{"id": 1100000002, "type": "User"}] for p in policies)
     assert "ssh-ed25519" not in answer.out.replace(str(fresh.human), "")          # no key material; the path of the key only
 
@@ -430,7 +431,7 @@ def test_init_commits_exactly_the_files_of_the_factory_signed_with_the_human_key
     fresh.answers += [True, True, False]
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0, answer
-    assert fresh.questions[:2] == [f"Write 11 files into {fresh.repo.resolve()} and stage them? [y/N]", "Push main to origin? [y/N]"]
+    assert fresh.questions[:2] == [f"Write 13 files into {fresh.repo.resolve()} and stage them? [y/N]", "Push main to origin? [y/N]"]
     assert fresh.questions[2].startswith(f"Create the branch {RECORDS_BRANCH}")
     assert files_of(fresh.repo) == sorted(OWN + SHIPPED) and verified(fresh.repo)
     assert git(fresh.repo, "log", "-1", "--format=%s") == "Set up the factory"

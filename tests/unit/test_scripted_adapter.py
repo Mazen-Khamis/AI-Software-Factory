@@ -267,6 +267,19 @@ def test_check_package_refuses_with_a_reason(candidate, word):
 
 # ------------------------------------------------------------------- registry
 
+@pytest.mark.req("IR-001", "CR-023")
+def test_registry_hands_out_the_drafting_agent_of_an_adapter_so_that_the_core_names_no_model():
+    """RC-013: the model and the platform of the drafting job come from the registry, by the adapter the frame names."""
+    from factory.adapters import drafting_model, drafting_platform
+    assert drafting_model("test").startswith("claude-") and drafting_model("claude-code") == drafting_model("test")
+    platform = drafting_platform("claude-code", "owner/name", "gh", workflow="factory-draft.yml", title="draft {}")
+    assert type(platform).__name__ == "GhPlatform" and (platform.workflow, platform.title) == ("factory-draft.yml", "draft {}")
+    with pytest.raises(UnknownAdapter, match="no drafting agent"):
+        drafting_platform("test", "owner/name", "gh", workflow="factory-draft.yml", title="draft {}")
+    with pytest.raises(UnknownAdapter):
+        drafting_model("no-such-adapter")
+
+
 @pytest.mark.req("IR-002")
 def test_registry_returns_the_test_adapter_by_its_name(clock):
     adapter = get_adapter("test", clock=clock)

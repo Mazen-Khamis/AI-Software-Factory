@@ -28,7 +28,8 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory portfolio                       every registered project in one answer, with one inbox (RC-012)
   factory workflow [TASK]                 the stages of each task, with their state and the next command
   factory graph                           the graph of the code, read from a file of Graphify
-  factory approve task TASK-…             approve the states of a task          (human key)
+  factory intent TASK-… "…"               draft a task from your intent with the drafting agent (recording key; RC-013)
+  factory approve task TASK-… [--from draft/TASK-…]  approve the states of a task; with --from, merge its draft first (human key)
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
   factory verify RUN-…                    follow the verification of a run      (recording key)
@@ -135,6 +136,19 @@ def build_parser() -> Parser:
                                         "and runs, evidence, approval of the change, merge commit. Reads the local clone only.")
     made.add_argument("requirement", metavar="REQ-…", help="identifier of the requirement")
 
+    made = add("intent", commands.intent, "Draft a task that does not exist yet from your intent: the drafting agent asks its "
+                                          "questions, you answer, it writes the requirement, the task and the acceptance tests on a "
+                                          "branch draft/TASK-…; nothing is in force before approve task --from (RC-013). Recording key.")
+    made.add_argument("task", metavar="TASK-…", help="the task to draft")
+    made.add_argument("text", nargs="?", default=None, metavar="TEXT", help="your intent, as you would say it to a colleague")
+    made.add_argument("--file", default=None, metavar="FILE", help="read the intent from this file instead")
+    made.add_argument("--answers", default=None, metavar="FILE", help="your answers to the questions of the drafting agent, verbatim")
+    made.add_argument("--reject", action="store_true", default=False, help="reject the draft; the agent drafts again with your reason")
+    made.add_argument("--reason", default=None, help="why you reject the draft")
+    made.add_argument("--model", default=None, metavar="MODEL",
+                      help="the model of the drafting agent; without it, the model the adapter of the project drafts with")
+    made.add_argument("--poll", **poll)
+
     approve = subs.add_parser("approve", help="approve the states of a task, or the change of a run (human key)",
                               description="Approve with the human key. What is signed is shown before the passphrase is asked.")
     kinds = approve.add_subparsers(dest="what", metavar="task|change", required=True)
@@ -142,6 +156,10 @@ def build_parser() -> Parser:
                                               "as they are on main. Human key.", into=kinds, label="approve task")
     made.add_argument("task", metavar="TASK-…", help="the task whose states are approved")
     made.add_argument("--note", default=None, help="a note for the approval record")
+    made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
+                      help="first merge this draft of the task as a change of the owner, then approve its states: one "
+                           "approval for the requirement, the task and its tests (RC-013)")
+    made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
                            "attempt of the task, for example another pass of the walking skeleton")

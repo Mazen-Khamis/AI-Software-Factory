@@ -70,7 +70,7 @@ def test_project_that_is_set_up_completely_passes_with_the_event_policy_of_secti
 
 # ------------------------------------------------- the event policy (7.3, GC-15)
 
-VERIFY, GATE, AGENT = (f".github/workflows/{name}.yml" for name in ("verify-trusted", "approval-gate", "factory-agent"))
+VERIFY, GATE, AGENT, DRAFT = (f".github/workflows/{name}.yml" for name in ("verify-trusted", "approval-gate", "factory-agent", "factory-draft"))
 OWNER_ID = 1100000002
 
 
@@ -99,10 +99,12 @@ def test_gc15_recorded_answer_of_github_is_read_and_one_policy_per_row_passes():
     assert recorded["enforcement"] == "active" and set(recorded) >= {"id", "conditions", "rules", "target"}
     assert recorded["conditions"]["workflow_path"]["include"] == [VERIFY, GATE, AGENT]
     assert policy_problems(policies_of_section_7_3()) == []
-    assert set(EVENT_POLICY) == {VERIFY, GATE, AGENT}
-    assert EVENT_POLICY[VERIFY] == EVENT_POLICY[GATE] == ("pull_request_target",) and EVENT_POLICY[AGENT] == ("workflow_dispatch",)
+    assert set(EVENT_POLICY) == {VERIFY, GATE, AGENT, DRAFT}
+    assert EVENT_POLICY[VERIFY] == EVENT_POLICY[GATE] == ("pull_request_target",)
+    assert EVENT_POLICY[AGENT] == EVENT_POLICY[DRAFT] == ("workflow_dispatch",)
     two = policies_of_section_7_3()                                             # one policy may hold both rows of one event
     two[0]["conditions"]["workflow_path"]["include"] = [VERIFY, GATE]
+    two[2]["conditions"]["workflow_path"]["include"] = [AGENT, DRAFT]
     assert policy_problems([two[0], two[2]]) == []
 
 
@@ -114,18 +116,19 @@ def test_gc15_recorded_policy_of_the_integration_repository_allows_every_workflo
         f"the event policy 17727 allows {VERIFY} the events pull_request_target, workflow_dispatch; section 7.3 allows only pull_request_target",
         f"the event policy 17727 allows {GATE} the events pull_request_target, workflow_dispatch; section 7.3 allows only pull_request_target",
         f"the event policy 17727 allows {AGENT} the events pull_request_target, workflow_dispatch; section 7.3 allows only workflow_dispatch",
+        f"no event policy of Actions names {DRAFT}",                           # the drafting job came later (RC-013)
     ]
 
 
 def spoil(policies, what):
     """One way in which the policies are not the ones of section 7.3. Returns the policies to judge."""
-    verify, gate, agent = policies
+    verify, gate, agent, draft = policies
     if what == "unreadable":
         return None
     if what == "none":
         return []
     if what == "one workflow not named":
-        return [verify, agent]
+        return [verify, agent, draft]
     if what == "not active":
         gate["enforcement"] = "disabled"
     elif what == "evaluate only":
@@ -190,7 +193,7 @@ def test_gc15_actor_must_be_the_account_that_owns_the_repository():
     assert policy_problems(policies_of_section_7_3(), owner_id=OWNER_ID) == []
     for other in (OWNER_ID + 1, None, str(OWNER_ID)):
         problems = policy_problems(policies_of_section_7_3(), owner_id=other)
-        assert len(problems) == 3 and all("does not restrict the actor" in problem for problem in problems)
+        assert len(problems) == 4 and all("does not restrict the actor" in problem for problem in problems)
 
 
 @pytest.mark.req("SR-023", "FR-066")
@@ -198,7 +201,8 @@ def test_gc15_start_is_refused_with_a_blocker_rule_missing_while_the_event_polic
     factory = Factory(tmp_path)
     factory.setup.github.policies = [recorded_policy()]
     refused = factory.controller().start_task(TASK, factory.project.main)
-    assert isinstance(refused, Refused) and len(refused.reasons) == 3 and all("the event policy 17727 allows" in r for r in refused.reasons)
+    assert isinstance(refused, Refused) and len(refused.reasons) == 4
+    assert all("the event policy 17727 allows" in r for r in refused.reasons[:3]) and refused.reasons[3] == f"no event policy of Actions names {DRAFT}"
     (blocker,) = factory.project.of_kind("blocker")
     assert refused.blocker_id == blocker.id and blocker.data["reason"]["code"] == "rule_missing"
     assert factory.project.of_kind("workorder") == []                            # nothing was started

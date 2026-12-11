@@ -182,6 +182,7 @@ Ruleset `records` on `factory-records`, no bypass: restrict deletions, block for
   | `.github/workflows/verify-trusted.yml` | `pull_request_target` |
   | `.github/workflows/approval-gate.yml` | `pull_request_target` |
   | `.github/workflows/factory-agent.yml` | `workflow_dispatch` |
+  | `.github/workflows/factory-draft.yml` | `workflow_dispatch` (the drafting job, RC-013; added on 11 Dec 2026, not reviewed) |
 
   The API reports a policy with one list of workflow paths and one list of allowed events for all of them (answer recorded on 27 Nov 2026, `tests/fixtures/github/actions-policies.json`). One policy therefore cannot hold different events per workflow: there is one policy per row, or one for the two rows with `pull_request_target` and one for `factory-agent.yml`. A single policy that names all three workflows and allows both events lets `workflow_dispatch` start `verify-trusted` and `approval-gate`, and is not this table.
 
