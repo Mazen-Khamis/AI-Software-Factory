@@ -318,6 +318,17 @@ def test_package_is_cut_to_the_paths_of_the_phase(checkouts, tmp_path, phase):
     assert applied.returncode == 0, applied.stderr
 
 
+@pytest.mark.req("IR-031")
+def test_init_installs_the_workflow_as_a_shipped_file_and_doctor_names_it_when_it_is_missing(tmp_path):
+    """`factory init` writes every shipped file (test_init: "Write 13 files"); the check of shipped files names a missing one."""
+    from factory.project_init import OWN_FILES
+    from factory.project_setup import shipped_files, shipped_problems
+    assert ".github/workflows/factory-draft.yml" in shipped_files() and ".github/workflows/factory-draft.yml" not in OWN_FILES
+    project = Project(tmp_path)                                  # a project without the shipped files on main
+    problems = shipped_problems(project.repo, "main", project.head("main"))
+    assert ".github/workflows/factory-draft.yml is not on main" in problems and ".factory/agent/draft_job.py is not on main" in problems
+
+
 @pytest.mark.req("SR-001")
 def test_no_package_when_the_scanner_finds_a_secret_and_the_report_holds_numbers_and_names_only(checkouts, tmp_path, job_env, monkeypatch):
     checkouts.intent()
