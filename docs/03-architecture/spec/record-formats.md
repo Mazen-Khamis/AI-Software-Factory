@@ -40,6 +40,8 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | `factory-records` | `sessions/SES-….yaml` | grant of a session (RC-005) | human |
 | `factory-records` | `approvals/changes/<commit>/APR-….yaml` | approval of a change given in a session, `by` the session (RC-005) | session key |
 | `factory-records` | `sessions/ends/END-….yaml` | end of a session (RC-005) | session key |
+| `draft/TASK-…` | `.factory/intents/TASK-…/intent.md`, `questions.md`, `answers.md`, `rejected.md` | intent of the human and the questions of the drafting agent (RC-013, section 5.1) | factory, signed with the recording key |
+| `draft/TASK-…` | `requirements/REQ-….yaml`, `tasks/TASK-….yaml`, files under `tests/acceptance/` | the draft of a task, in the forms of section 5; in force only after `factory approve task --from` merged it as an owner change (RC-013) | factory, from the patch of the drafting job |
 
 Artifacts on the default branch change only through an approved pull request (ADR-0005). Records on `factory-records` are added once and never changed (ADR-0006): **one record per commit**, and that commit is signed with the key whose role matches the field `by` of the record. The path of a change approval and of a rejection of a change contains the full commit identifier, so that `approval-gate` finds it.
 
@@ -109,6 +111,29 @@ model: claude-sonnet-5-5             # always set explicitly (ADR-0007)
 ```
 
 **Limit of runs** (SR-008; added to Draft 6, not reviewed). `limits.runs` is the number of work orders the factory writes for the task from one approval of its states. Before a start the core counts the work orders of the task whose `starts_from.approval` is the approval that permits the start. Every work order counts, whatever became of its run: completed, failed, interrupted, refused by the platform, or still open. A start the core refused before it wrote a work order does not count. If the count has reached `limits.runs`, the core writes no work order and a blocker with the reason `run_limit`. A decision `retry` closes that blocker and leaves the count as it is. **A new approval of the states starts the count again**, also when it approves the same states once more: the human who approves decides that the task gets further runs.
+
+### 5.1 Intent and questions (RC-013, ADR-0016; added on 11 Dec 2026, not reviewed)
+
+A draft lives on the branch `draft/TASK-NNNN`, which the core writes and the gate never reads. The core signs every commit of it with the recording key; the drafting agent reaches it only through the patch of its job, cut to the paths of the phase. Nothing on the branch is a record and nothing is in force.
+
+**Intent** (`.factory/intents/TASK-NNNN/intent.md`): a header the core reads back, then the text of the human as typed.
+
+```markdown
+# Intent for TASK-0003
+
+created: 2026-12-11T20:15:03Z
+base: 9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b    # the head of the default branch the intent was written at
+requirement: REQ-0002                            # the requirement the draft adds: the first free identifier
+model: claude-sonnet-5-5                         # the model of the drafting agent
+
+## Intent
+
+Report the axial force of every member as a list, so that a report can be printed from it.
+```
+
+**Questions** (`questions.md`): written by the drafting agent in the phase `questions`, at most seven, numbered, each followed by one line `Assumption if not answered: …`. **Answers** (`answers.md`): the file the human named with `--answers`, verbatim. **Rejected drafts** (`rejected.md`): one section `## Rejected N (<time>, draft <commit>)` with the reason per rejection; the files of the rejected draft are taken off the branch in the same commit, and stay in its history.
+
+The draft itself is the requirement, the task and the acceptance tests in the forms of section 5. `factory approve task TASK-NNNN --from draft/TASK-NNNN` merges the tree of the branch as one owner change on top of the default branch and then writes the one approval of the states of section 6.
 
 ## 6. Records
 

@@ -144,12 +144,16 @@ class Platform(ABC):
 class GhPlatform(Platform):
     """`Platform` through `gh` with the login the owner gave `gh`."""
 
-    def __init__(self, repo: str, executable: str = "gh", default_branch: str = "main") -> None:
+    def __init__(self, repo: str, executable: str = "gh", default_branch: str = "main", *, workflow: str = WORKFLOW,
+                 title: str = "agent {}") -> None:
+        """`workflow` and `title` name another job that is dispatched and found the same way: the drafting job (RC-013)."""
         if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
             raise ValueError(f"{repo!r} is not a repository of the form owner/name")
         if not re.fullmatch(r"[\w./-]+", default_branch) or default_branch.startswith("-"):
             raise ValueError(f"{default_branch!r} is not the name of a branch")
-        self.repo, self.executable, self.default_branch = repo, executable, default_branch
+        if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):
+            raise ValueError(f"{workflow!r} is not the file name of a workflow")
+        self.repo, self.executable, self.default_branch, self.workflow, self.title = repo, executable, default_branch, workflow, title
 
     def _run(self, *args: str, binary: bool = False) -> Any:
         try:
@@ -169,10 +173,10 @@ class GhPlatform(Platform):
             raise PlatformError(f"the answer for {path} is not JSON") from None
 
     def runs(self, run_id: str) -> list[dict[str, Any]]:
-        pages = self._get(f"actions/workflows/{WORKFLOW}/runs", "--paginate", "--slurp",
+        pages = self._get(f"actions/workflows/{self.workflow}/runs", "--paginate", "--slurp",
                           "-f", "event=workflow_dispatch", "-F", "per_page=100")
         try:
-            return [run for page in pages for run in page["workflow_runs"] if run.get("display_title") == f"agent {run_id}"]
+            return [run for page in pages for run in page["workflow_runs"] if run.get("display_title") == self.title.format(run_id)]
         except (KeyError, TypeError, AttributeError):
             raise PlatformError("the list of runs has another form than expected") from None
 
@@ -213,7 +217,7 @@ class GhPlatform(Platform):
             raise PlatformError(f"the artifact {name} is not an archive") from None
 
     def dispatch(self, inputs: dict[str, str]) -> None:
-        args = ["workflow", "run", WORKFLOW, "--repo", self.repo, "--ref", self.default_branch]
+        args = ["workflow", "run", self.workflow, "--repo", self.repo, "--ref", self.default_branch]
         for name, value in inputs.items():
             args += ["-f", f"{name}={value}"]
         self._run(*args)
