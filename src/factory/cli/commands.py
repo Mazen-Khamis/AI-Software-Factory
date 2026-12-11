@@ -1153,6 +1153,8 @@ def approve_task(session: Session, args) -> Result:
     # once the newest approval of the current states is another one than the one the latest run started from.
     # What is signed is shown as for every signature.
     task = _task(args.task)
+    if getattr(args, "from_draft", None):
+        return _approve_draft(session, key, task, args)
     again = bool(getattr(args, "again", False))
     done = approve_states(session.project, key, task, args.note, show=session.out.note, again=again)
     data = {**{key_: done[key_] for key_ in ("task", "approval", "written", "covers")}, "again": again}
@@ -1312,6 +1314,65 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
         return Result("done", {**data, "waits_for": "answers"},
                       action(f"write your answers to a file, then run: {session.command(f'intent {task} --answers FILE')}"))
     return Result("done", {**data, "waits_for": "draft"}, command(session.command(f"intent {task}")))
+
+
+def _approve_draft(session: Session, key, task: str, args) -> Result:
+    """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180)."""
+    branch = args.from_draft
+    if branch != draft_module.branch_of(task):
+        raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
+    found = draft_module.read_draft(session.project, task)
+    if found is None:
+        raise Refused("no_draft", f"there is no branch {branch} in this clone", command(session.command(f"intent {task}")))
+    head = session.head
+    problems = draft_module.approval_problems(session.project, found, head)
+    data: dict[str, Any] = {"task": task, "draft": {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None,
+                                                    "merge": None, "files": draft_module.draft_files(session.project, found)}}
+    if problems:
+        raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems),
+                      action(f"reject the draft with a reason ({session.command(f'intent {task} --reject --reason …')}), or write the task yourself"), data)
+    try:
+        states = current_states(session.project, found.head, task)
+    except status_module.ArtifactError as exc:
+        raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
+    principal = _human(session.records, key)
+    out = session.out
+    out.note(f"signs: the draft of {task} from {branch} at {found.head} as one change of the owner on top of {head}, as {principal}")
+    for path in data["draft"]["files"]:
+        out.note(f"changes: {path}")
+    for kind, state in states.as_dict().items():
+        out.note(f"approves, after the merge: {kind} {states.refs()[kind]} {state}")
+    owner_branch = f"owner/draft-{task}"
+    try:
+        draft_module.owner_commit(session.project, REMOTE, found, owner_branch, key, principal)
+        pull = session.github.create_pull_request(owner_branch, "main", f"Draft of {task}", f"From {branch} at {found.head}.")
+        data["draft"].update(owner_branch=owner_branch, pull_request=int(pull["number"]))
+        step = _merged_owner_change(session, owner_branch, args.poll)
+        if not step.merged:
+            raise Refused("merge_refused", f"nothing signed; {step.action}: " + "; ".join(step.reasons),
+                          command(session.command(f"merge owner {owner_branch}")), data)
+        merged = session.github.branch("main")["sha"]
+        draft_module.bring_default(session.project, REMOTE, merged)
+        done = approve_states(session.project, key, task, args.note, show=out.note)
+        draft_module.delete(session.project, REMOTE, found)
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", str(exc), command(session.command(f"approve task {task} --from {branch}")), data) from None
+    data["draft"]["merge"] = merged
+    data.update({name: done[name] for name in ("approval", "written", "covers")}, again=False)
+    out.show(f"merged: main is at {merged[:7]} with the draft of {task}; approval {done['approval']} written in commit {done['commit']}; "
+             f"the records branch is pushed; {branch} is deleted", "green")
+    return Result("done", data, command(session.command(f"run {task}")))
+
+
+def _merged_owner_change(session: Session, branch: str, poll: float):
+    """The merge of the owner change, asked again while a required check has not ended."""
+    deadline = session.clock.now() + timedelta(minutes=30)
+    while True:
+        step = merge_owner_change(session.project, session.github, branch)
+        waiting = step.reasons and all("has not run" in reason or "still running" in reason for reason in step.reasons)
+        if step.merged or not waiting or session.clock.now() > deadline:
+            return step
+        sleep(poll)
 
 
 def _pushed_or_not(pushed: bool) -> str:

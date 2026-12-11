@@ -1,4 +1,4 @@
-"""Tests of `factory intent` (RC-013, ADR-0016): FR-179, SR-051.
+"""Tests of `factory intent` and `factory approve task --from` (RC-013, ADR-0016): FR-179, FR-180, SR-051.
 
 The project is a temporary one with a bare remote, the fake of GitHub of the command line tests and a fake
 of the drafting platform whose agent is scripted (tests/helpers/fake_draft.py). Nothing here calls a
@@ -173,3 +173,83 @@ def test_the_core_refuses_a_patch_of_the_job_that_leaves_the_paths_of_the_phase(
     assert refused.code == 1 and "outside the allowed paths of the phase questions" in refused.out, refused
     assert refused.next == f"factory intent {NEW}"
     assert on_branch(made, f"{FOLDER}/questions.md") is None and on_branch(made, f"{FOLDER}/intent.md").startswith(b"# Intent for")
+
+
+# ------------------------------------------------------------------ FR-180
+
+@pytest.mark.req("FR-180", "FR-030")
+def test_approve_from_merges_the_draft_as_an_owner_change_and_signs_the_states_in_one_approval(made):
+    to_draft(made)
+    base = made.remote_main()
+    approved = made.factory("approve", "task", NEW, "--from", BRANCH)
+    assert approved.code == 0, approved
+    merged = made.remote_main()
+    assert merged != base and git(made.project.repo, "rev-parse", "main") == merged                # main brought to the merge
+    assert approved.out.index("signs: the draft") < approved.out.index("changes: requirements/REQ-0002.yaml") < approved.out.index("approves, after the merge: tests")
+    assert f"merged: main is at {merged[:7]} with the draft of {NEW}" in approved.out and approved.next == f"factory run {NEW}"
+    assert on_branch(made, f"tasks/{NEW}.yaml", "main") is not None and on_branch(made, f"{FOLDER}/intent.md", "main").startswith(b"# Intent")
+    assert git(made.project.repo, "diff", "--stat", base, merged) and git(made.project.repo, "rev-parse", f"{merged}^{{tree}}") \
+        == git(made.project.repo, "rev-parse", f"owner/draft-{NEW}^{{tree}}")
+    assert signer_of(made, f"owner/draft-{NEW}") == "owner@role-human"                               # the owner's commit
+    records = made.records()
+    assert [r.kind for r in records] == ["approval"]                                                 # exactly one new record
+    covers = {c["kind"]: c for c in records[0].data["covers"]}
+    assert covers["task"]["ref"] == NEW and covers["requirement"]["ref"] == "REQ-0002"
+    assert remote_refs(made.remote).get(f"refs/heads/{BRANCH}") is None                              # the draft branch is deleted
+    pulls = [p for p in made.github.pulls if p["head"]["ref"] == f"owner/draft-{NEW}"]
+    assert len(pulls) == 1 and pulls[0]["state"] == "closed" and ("merged", pulls[0]["number"], pulls[0]["head"]["sha"]) in made.github.events
+    started = made.factory("run", NEW)                                                               # the task is in force: a start is possible
+    assert started.code in (0, 1) and made.records("workorder")[0].data["task"] == NEW, started
+
+
+@pytest.mark.req("FR-180")
+def test_approve_from_refuses_a_draft_whose_base_moved_with_nothing_merged_or_signed(made):
+    to_draft(made)
+    made.project.commit("main", {"README.md": b"moved\n"}, key=made.project.human)
+    made.project.git("push", "--quiet", "origin", "refs/heads/main:refs/heads/main")
+    before = remote_refs(made.remote)
+    refused = made.factory("approve", "task", NEW, "--from", BRANCH)
+    assert refused.code == 1 and "the default branch is at" in refused.out and "nothing merged, nothing signed" in refused.out, refused
+    assert remote_refs(made.remote) == before and made.records() == [] and made.github.pulls == []
+    assert made.factory("intent", NEW).next == f"factory approve task {NEW} --from {BRANCH}"   # the draft itself is unchanged
+
+
+@pytest.mark.req("FR-180", "SR-020")
+def test_approve_from_refuses_a_draft_that_changes_the_tests_of_another_task_or_a_task_that_does_not_fit_its_form(made):
+    def touching(folder, inputs):
+        scripted_agent(folder, inputs)
+        if inputs["phase"] == "draft":
+            (folder / TEST_FILE).write_bytes(b"def test_forces():\n    assert True\n")
+
+    made.drafting.agent = touching
+    to_draft(made)
+    before = remote_refs(made.remote)
+    refused = made.factory("approve", "task", NEW, "--from", BRANCH)
+    assert refused.code == 1 and f"{TEST_FILE} belongs to the acceptance tests of another task" in refused.out, refused
+    assert remote_refs(made.remote) == before and made.records() == [] and made.github.pulls == []
+
+    def unfit(folder, inputs):
+        scripted_agent(folder, inputs)
+        if inputs["phase"] == "draft":
+            path = folder / "tasks" / f"{inputs['task']}.yaml"
+            path.write_text(path.read_text(encoding="utf-8").replace("limits: {time_minutes: 20, turns: 30, runs: 3}\n", ""), encoding="utf-8")
+
+    made.drafting.agent = unfit
+    made.factory("intent", NEW, "--reject", "--reason", "It touches the tests of TASK-0001.")
+    refused = made.factory("approve", "task", NEW, "--from", BRANCH)
+    assert refused.code == 1 and f"tasks/{NEW}.yaml" in refused.out and "limits" in refused.out, refused
+    assert made.records() == [] and made.github.pulls == []
+    assert made.factory("approve", "task", NEW, "--from", "draft/TASK-0004").code == 2
+    assert made.factory("approve", "task", TASK).code == 0                                           # without --from as before
+
+
+@pytest.mark.req("FR-180")
+def test_approve_from_with_a_check_that_has_not_passed_leaves_the_pull_request_and_signs_nothing(made):
+    to_draft(made)
+    made.github.add_check = lambda *args, **kw: None                                                 # no check ever runs
+    made.monkeypatch.setattr(commands, "sleep", lambda seconds: made.clock.advance(10) or setattr(made, "pauses", made.pauses + 1))
+    refused = made.factory("approve", "task", NEW, "--from", BRANCH, "--poll", "1")
+    assert refused.code == 1 and "nothing signed" in refused.out and "has not run" in refused.out, refused
+    assert refused.next == f"factory merge owner owner/draft-{NEW}"
+    assert made.records() == [] and len(made.github.pulls) == 1 and made.github.pulls[0]["state"] == "open"
+    assert made.pauses > 0

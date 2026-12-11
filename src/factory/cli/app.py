@@ -29,7 +29,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory workflow [TASK]                 the stages of each task, with their state and the next command
   factory graph                           the graph of the code, read from a file of Graphify
   factory intent TASK-… "…"               draft a task from your intent with the drafting agent (recording key; RC-013)
-  factory approve task TASK-…             approve the states of a task          (human key)
+  factory approve task TASK-… [--from draft/TASK-…]  approve the states of a task; with --from, merge its draft first (human key)
   factory run TASK-… [--no-wait]          start a task and follow its run       (recording key)
   factory resume RUN-…                    follow a run again                    (recording key)
   factory verify RUN-…                    follow the verification of a run      (recording key)
@@ -155,6 +155,10 @@ def build_parser() -> Parser:
                                               "as they are on main. Human key.", into=kinds, label="approve task")
     made.add_argument("task", metavar="TASK-…", help="the task whose states are approved")
     made.add_argument("--note", default=None, help="a note for the approval record")
+    made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
+                      help="first merge this draft of the task as a change of the owner, then approve its states: one "
+                           "approval for the requirement, the task and its tests (RC-013)")
+    made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
                            "attempt of the task, for example another pass of the walking skeleton")
