@@ -15,6 +15,7 @@ the core would not write.
 from __future__ import annotations
 
 import calendar
+import json
 import os
 import re
 import shutil
@@ -22,7 +23,7 @@ import subprocess
 import tempfile
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -31,10 +32,10 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import code_graph, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
+from factory import code_graph, draft as draft_module, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory.cli import activity, guard, init_run, key_agent, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
-from factory.cli.errors import Environment, Refused, Usage, action, command
+from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
 from factory.records import new_record_id
@@ -1152,6 +1153,8 @@ def approve_task(session: Session, args) -> Result:
     # once the newest approval of the current states is another one than the one the latest run started from.
     # What is signed is shown as for every signature.
     task = _task(args.task)
+    if getattr(args, "from_draft", None):
+        return _approve_draft(session, key, task, args)
     again = bool(getattr(args, "again", False))
     done = approve_states(session.project, key, task, args.note, show=session.out.note, again=again)
     data = {**{key_: done[key_] for key_ in ("task", "approval", "written", "covers")}, "again": again}
@@ -1164,6 +1167,222 @@ def approve_task(session: Session, args) -> Result:
     if again:
         session.out.show(f"asked for with --again: the next run of {task} is a new attempt")
     return Result("done", data, go_on)
+
+
+# ------------------------------------------------------ the drafting of a task (RC-013, ADR-0016)
+
+def draft_platform(session: Session):
+    """The platform of the drafting job, from the registry by the adapter the frame names. A seam the tests replace with a fake."""
+    return factory.adapters.drafting_platform(_adapter_name(session, session.head), session.name, session.config.gh or "gh",
+                                              workflow=draft_module.WORKFLOW, title=draft_module.RUN_TITLE)
+
+
+def _adapter_name(session: Session, head: str) -> str:
+    """The adapter the frame of the project names at this commit of the default branch (ADR-0007)."""
+    frame = yaml.safe_load(subprocess.run(["git", "-C", str(session.project), "show", f"{head}:.factory/frame.yaml"],
+                                          stdin=subprocess.DEVNULL, capture_output=True).stdout.decode("utf-8", errors="replace"))
+    adapter_name = frame.get("agent") if isinstance(frame, dict) else None
+    if not isinstance(adapter_name, str):
+        raise Refused("frame_unreadable", "the frame of the project names no adapter (.factory/frame.yaml, agent)")
+    return adapter_name
+
+
+def intent(session: Session, args) -> Result:
+    """Records the intent of the human for a task that does not exist yet and has the drafting agent draft it (FR-179)."""
+    key = _with_key(session, "recording")
+    task = _task(args.task)
+    text = _intent_text(args)
+    try:
+        found = draft_module.read_draft(session.project, task)
+        principal = session.records.principal_of(key)
+        now = session.clock.now()
+        if text is not None:
+            if found is not None:
+                raise Refused("draft_exists", f"the branch {found.branch} exists; answer its questions, reject its draft or approve it",
+                              command(session.command(f"intent {task}")))
+            model = args.model or factory.adapters.drafting_model(_adapter_name(session, session.head))
+            found = draft_module.start(session.project, REMOTE, task, text, session.head, key, principal, now, model)
+            session.out.show(f"intent for {task} written on {found.branch} at {found.head[:7]}; it adds {found.requirement}", "green")
+        elif args.answers is not None:
+            found = _answer(session, found, task, args.answers, key, principal)
+        elif args.reject:
+            if found is None or not found.has_draft:
+                raise Refused("no_draft", f"there is no draft of {task} to reject", command(session.command(f"intent {task}")))
+            if not args.reason or not args.reason.strip():
+                raise Usage("reason_missing", "--reject needs --reason")
+            found = draft_module.reject(session.project, REMOTE, found, args.reason, now, key, principal)
+            session.out.show(f"draft {found.rejections} of {task} rejected; the reason is on {found.branch}", "yellow")
+        elif found is None:
+            raise Usage("intent_missing", f"there is no draft of {task}; type the intent, or name a file with --file",
+                        command(session.command(f'intent {task} "…"')))
+        phase = found.phase_due
+        if phase == "draft" and found.rejections >= draft_module.MAX_DRAFTS:
+            return _intent_result(session, found, None)
+        if phase is not None:
+            if session.head != found.base:
+                raise Refused("base_moved", f"the default branch moved from {found.base[:7]} to {session.head[:7]} since the intent; "
+                                            f"delete {found.branch} and write the intent again",
+                              command(session.git_command(f"push origin --delete {found.branch}")))
+            found = _run_draft_job(session, found, phase, key, principal, args.poll)
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", str(exc), command(session.command(f"intent {task}"))) from None
+    return _intent_result(session, found, phase)
+
+
+def _intent_text(args) -> str | None:
+    if args.text is not None and args.file is not None:
+        raise Usage("intent_twice", "type the intent or name a file with --file, not both")
+    if args.file is None:
+        return args.text
+    try:
+        text = Path(args.file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Environment("file_unreadable", f"{args.file} cannot be read: {exc}") from None
+    if not text.strip():
+        raise Usage("intent_empty", f"{args.file} is empty")
+    return text
+
+
+def _answer(session: Session, found, task: str, file: str, key, principal):
+    if found is None:
+        raise Refused("no_draft", f"there is no draft of {task} to answer for", command(session.command(f'intent {task} "…"')))
+    if found.phase_due == "questions":
+        raise Refused("no_questions", "the drafting agent has not asked its questions yet", command(session.command(f"intent {task}")))
+    if found.has_draft:
+        raise Refused("draft_present", f"a draft of {task} waits for your decision; approve it, or reject it with --reject --reason",
+                      command(session.command(f"approve task {task} --from {found.branch}")))
+    try:
+        answers = Path(file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Environment("file_unreadable", f"{file} cannot be read: {exc}") from None
+    if not answers.strip():
+        raise Usage("answers_empty", f"{file} is empty")
+    files = {f"{draft_module.folder_of(task)}/answers.md": answers.encode("utf-8")}
+    found = draft_module.add_files(session.project, REMOTE, found, files, f"Answers for {task}", key, principal)
+    session.out.show(f"answers for {task} written on {found.branch} at {found.head[:7]}", "green")
+    return found
+
+
+def _run_draft_job(session: Session, found, phase: str, key, principal, poll: float):
+    """One phase of the drafting job on the platform: dispatched, waited for, its patch applied to the draft branch."""
+    platform, run_id = draft_platform(session), f"{found.task} {found.head}"
+    limit = draft_module.LIMITS["time_minutes"]
+    deadline = session.clock.now() + timedelta(minutes=limit + 15)
+    try:
+        platform.dispatch(found.job_inputs(phase))
+        with session.out.waiting(run_id, limit) as line:
+            line.to("drafting", f"phase {phase}")
+            while True:
+                runs = sorted(platform.runs(run_id), key=lambda run: (run.get("created_at", ""), run.get("id", 0)), reverse=True)
+                attempt = platform.attempt(runs[0]["id"]) if runs else None
+                if attempt is not None and attempt.get("status") == "completed":
+                    break
+                if session.clock.now() > deadline:
+                    raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
+                                          command(session.command(f"intent {found.task}")))
+                sleep(poll)
+        package = platform.artifact(runs[0]["id"], "draft-package")
+        report = platform.artifact(runs[0]["id"], "draft-report") or {}
+    except factory.adapters.PlatformError as exc:
+        raise PlatformProblem("platform", f"the drafting job could not be followed: {exc}", command(session.command(f"intent {found.task}"))) from None
+    if package is None:
+        raise Refused("draft_job_failed", f"the drafting job of {found.task} ended with '{attempt.get('conclusion')}' and no package: "
+                      + _draft_job_reason(report), command(session.command(f"intent {found.task}")))
+    found = draft_module.apply_patch(session.project, REMOTE, found, phase, package["change.patch"], key, principal)
+    session.out.show(f"{'questions' if phase == 'questions' else 'draft'} of the drafting agent written on {found.branch} at {found.head[:7]}", "green")
+    return found
+
+
+def _draft_job_reason(report: dict[str, bytes]) -> str:
+    try:
+        made = json.loads(report["draft-report.json"])
+        return str(made["package"].get("reason") or f"the check step ended with {made['steps']['check']}")
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return "the job left no readable report"
+
+
+def _intent_result(session: Session, found, phase: str | None) -> Result:
+    """What the owner sees of the draft, and the step that follows."""
+    folder, out, task = draft_module.folder_of(found.task), session.out, found.task
+    files = draft_module.draft_files(session.project, found)
+    data = {"task": task, "branch": found.branch, "head": found.head, "base": found.base, "requirement": found.requirement,
+            "phase_run": phase, "rejections": found.rejections, "intent_files": [p.removeprefix(folder + "/") for p in found.files],
+            "draft_files": files}
+    if found.rejections >= draft_module.MAX_DRAFTS and not found.has_draft:
+        text = f"{draft_module.MAX_DRAFTS} drafts of {task} were rejected; no further draft is made. The branch {found.branch} holds them"
+        out.show(text, "red")
+        return Result("refused", {**data, "waits_for": "you"}, action(f"write the task yourself, or delete {found.branch} and start with a new intent"),
+                      {"code": "drafts_exhausted", "text": text})
+    if found.has_draft:
+        out.show(f"the draft of {task} on {found.branch} at {found.head[:7]} changes:")
+        for path in files:
+            out.show(f"  {path}")
+        return Result("done", {**data, "waits_for": "approval"}, command(session.command(f"approve task {task} --from {found.branch}")))
+    if f"{folder}/answers.md" not in found.files:
+        out.show(f"the drafting agent asks ({folder}/questions.md):")
+        out.show(draft_module.file_text(session.project, found, "questions.md").rstrip())
+        return Result("done", {**data, "waits_for": "answers"},
+                      action(f"write your answers to a file, then run: {session.command(f'intent {task} --answers FILE')}"))
+    return Result("done", {**data, "waits_for": "draft"}, command(session.command(f"intent {task}")))
+
+
+def _approve_draft(session: Session, key, task: str, args) -> Result:
+    """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180)."""
+    branch = args.from_draft
+    if branch != draft_module.branch_of(task):
+        raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
+    found = draft_module.read_draft(session.project, task)
+    if found is None:
+        raise Refused("no_draft", f"there is no branch {branch} in this clone", command(session.command(f"intent {task}")))
+    head = session.head
+    problems = draft_module.approval_problems(session.project, found, head)
+    data: dict[str, Any] = {"task": task, "draft": {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None,
+                                                    "merge": None, "files": draft_module.draft_files(session.project, found)}}
+    if problems:
+        raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems),
+                      action(f"reject the draft with a reason ({session.command(f'intent {task} --reject --reason …')}), or write the task yourself"), data)
+    try:
+        states = current_states(session.project, found.head, task)
+    except status_module.ArtifactError as exc:
+        raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
+    principal = _human(session.records, key)
+    out = session.out
+    out.note(f"signs: the draft of {task} from {branch} at {found.head} as one change of the owner on top of {head}, as {principal}")
+    for path in data["draft"]["files"]:
+        out.note(f"changes: {path}")
+    for kind, state in states.as_dict().items():
+        out.note(f"approves, after the merge: {kind} {states.refs()[kind]} {state}")
+    owner_branch = f"owner/draft-{task}"
+    try:
+        draft_module.owner_commit(session.project, REMOTE, found, owner_branch, key, principal)
+        pull = session.github.create_pull_request(owner_branch, "main", f"Draft of {task}", f"From {branch} at {found.head}.")
+        data["draft"].update(owner_branch=owner_branch, pull_request=int(pull["number"]))
+        step = _merged_owner_change(session, owner_branch, args.poll)
+        if not step.merged:
+            raise Refused("merge_refused", f"nothing signed; {step.action}: " + "; ".join(step.reasons),
+                          command(session.command(f"merge owner {owner_branch}")), data)
+        merged = session.github.branch("main")["sha"]
+        draft_module.bring_default(session.project, REMOTE, merged)
+        done = approve_states(session.project, key, task, args.note, show=out.note)
+        draft_module.delete(session.project, REMOTE, found)
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", str(exc), command(session.command(f"approve task {task} --from {branch}")), data) from None
+    data["draft"]["merge"] = merged
+    data.update({name: done[name] for name in ("approval", "written", "covers")}, again=False)
+    out.show(f"merged: main is at {merged[:7]} with the draft of {task}; approval {done['approval']} written in commit {done['commit']}; "
+             f"the records branch is pushed; {branch} is deleted", "green")
+    return Result("done", data, command(session.command(f"run {task}")))
+
+
+def _merged_owner_change(session: Session, branch: str, poll: float):
+    """The merge of the owner change, asked again while a required check has not ended."""
+    deadline = session.clock.now() + timedelta(minutes=30)
+    while True:
+        step = merge_owner_change(session.project, session.github, branch)
+        waiting = step.reasons and all("has not run" in reason or "still running" in reason for reason in step.reasons)
+        if step.merged or not waiting or session.clock.now() > deadline:
+            return step
+        sleep(poll)
 
 
 def _pushed_or_not(pushed: bool) -> str:
@@ -1373,13 +1592,8 @@ def run(session: Session, args) -> Result:
             go_on = command(session.command(f"approve task {task}"))
         return Result("nothing_to_do", data, go_on)
 
-    frame = yaml.safe_load(subprocess.run(["git", "-C", str(session.project), "show", f"{head}:.factory/frame.yaml"],
-                                          stdin=subprocess.DEVNULL, capture_output=True).stdout.decode("utf-8", errors="replace"))
-    adapter_name = frame.get("agent") if isinstance(frame, dict) else None
-    if not isinstance(adapter_name, str):
-        raise Refused("frame_unreadable", "the frame of the project names no adapter (.factory/frame.yaml, agent)")
     session.task = task
-    started = session.controller(adapter_name, key, check_project=True).start_task(task, head)
+    started = session.controller(_adapter_name(session, head), key, check_project=True).start_task(task, head)
     if isinstance(started, Waiting):
         raise Refused("not_approved", f"the task {task} waits for an approval of its states: " + "; ".join(started.reasons),
                       command(session.command(f"approve task {task}")))

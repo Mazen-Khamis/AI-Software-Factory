@@ -18,7 +18,7 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "approve task", "run", "resume", "verify", "approve change", "reject",
+COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
@@ -164,7 +164,14 @@ DATA = {
         "runs": many(run_of_chain)}))}),
     "approve task": obj({"task": task, "approval": rid("APR"), "written": flag, "covers": many(obj({
         "kind": {"enum": ["frame", "requirement", "task", "tests"]}, "ref": text, "state": s(STATE)})),
-        "again": flag}),                                   # asked for with --again (added on 29 Nov 2026)
+        "again": flag,                                     # asked for with --again (added on 29 Nov 2026)
+        # with --from: the draft that was merged first (RC-013); a refusal names it without approval and covers
+        "draft": obj({"branch": text, "head": s(COMMIT), "owner_branch": maybe(text), "pull_request": maybe(number),
+                      "merge": maybe(s(COMMIT)), "files": many(text)})},
+        required=["task"]),
+    "intent": obj({"task": task, "branch": text, "head": s(COMMIT), "base": s(COMMIT), "requirement": requirement,
+                   "phase_run": maybe({"enum": ["questions", "draft"]}), "rejections": number, "intent_files": many(text),
+                   "draft_files": many(text), "waits_for": {"enum": ["answers", "draft", "approval", "you"]}}),
     "run": follow,
     "resume": follow,
     "verify": follow,

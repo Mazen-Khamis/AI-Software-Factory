@@ -28,7 +28,8 @@ def policies_of_section_7_3():
     """One policy per row of the table of section 7.3, each in the recorded form."""
     rows = ((".github/workflows/verify-trusted.yml", "pull_request_target"),
             (".github/workflows/approval-gate.yml", "pull_request_target"),
-            (".github/workflows/factory-agent.yml", "workflow_dispatch"))
+            (".github/workflows/factory-agent.yml", "workflow_dispatch"),
+            (".github/workflows/factory-draft.yml", "workflow_dispatch"))
     made = []
     for number, (workflow, event) in enumerate(rows, start=1):
         policy = recorded_policy()

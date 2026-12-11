@@ -69,15 +69,70 @@
         },
         "again": {
           "type": "boolean"
+        },
+        "draft": {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "type": "string"
+            },
+            "head": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "owner_branch": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pull_request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "merge": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "branch",
+            "head",
+            "owner_branch",
+            "pull_request",
+            "merge",
+            "files"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "project",
-        "task",
-        "approval",
-        "written",
-        "covers",
-        "again"
+        "task"
       ],
       "additionalProperties": false
     },

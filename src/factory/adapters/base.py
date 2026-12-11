@@ -148,6 +148,14 @@ class Description:
     agent: str
 
 
+class PlatformError(ConnectionError):
+    """The platform did not do what was asked. `refused` is true if it answered and said no."""
+
+    def __init__(self, message: str, refused: bool = False) -> None:
+        self.refused = refused
+        super().__init__(message)
+
+
 class CollectRefused(Exception):
     """`collect` was called for a run whose platform end is not confirmed."""
 

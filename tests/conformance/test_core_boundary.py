@@ -8,16 +8,18 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "factory"
 ADAPTERS = SRC / "adapters"
-# The files the factory ships for the agent job of the adapter `claude-code`. They run in the job on
-# the platform, where the agent is, and never in the core; the core only copies them to a project.
-AGENT_JOB = SRC / "project_files" / ".factory" / "agent"
+# The script the factory ships for the agent job of the adapter `claude-code`. It runs in the job on the
+# platform, where the agent is, and never in the core; the core only copies it to a project. The script of
+# the drafting job beside it (RC-013) is inspected like the rest: it names no agent and reaches the agent
+# only through the workflow file.
+AGENT_JOB = SRC / "project_files" / ".factory" / "agent" / "agent_job.py"
 # The name of an agent, but not the folder `.claude/` or `.codex/`: the core may protect
 # such a folder of a project (SR-020) without calling the agent.
 AGENT_EXECUTABLE = re.compile(r"(?<![.\w-])(claude|codex)\b", re.IGNORECASE)
 
 
 def core_modules():
-    return [p for p in sorted(SRC.rglob("*.py")) if ADAPTERS not in p.parents and AGENT_JOB not in p.parents]
+    return [p for p in sorted(SRC.rglob("*.py")) if ADAPTERS not in p.parents and p != AGENT_JOB]
 
 
 @pytest.mark.req("IR-001", "CR-023")

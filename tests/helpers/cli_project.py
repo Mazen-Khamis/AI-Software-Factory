@@ -54,6 +54,10 @@ class WorkingGitHub(FakeGitHub):
     def create_pull_request(self, branch, base, title, body):
         self.heads[branch] = self._remote_git("rev-parse", f"refs/heads/{branch}")
         pull = super().create_pull_request(branch, base, title, body)
+        if branch.startswith("owner/"):               # both required checks pass on an owner change (ADR-0009)
+            for name in ("verify-trusted", "approval-gate"):
+                self.add_check(pull["head"]["sha"], name)
+            return pull
         number = FIRST_RUN + len(self.runs)
         self.add_run(number, pull["number"], pull["head"]["sha"], [("in_progress", None)])
         self.verifications.append(pull["number"])

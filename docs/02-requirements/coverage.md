@@ -32,7 +32,7 @@ Rows of RC-005 (5 Dec 2026, stage A.1; approved on 6 Dec 2026, row RC-005 of [ch
 
 Rows of RC-010 (6 Dec 2026, stage A.1; approved on 7 Dec 2026, row RC-010 of [changes.md](changes.md), with ADR-0014): FR-175, FR-176, IR-029, SR-048, added by the work package of the local part of `factory init` to the text of that row.
 
-Rows of RC-012 (9 Dec 2026, stage B, step B.1, approved; they are counted under B and not yet in the table above): FR-177, FR-178, IR-030, SR-050, QR-026.
+Rows of RC-012 (9 Dec 2026, stage B, step B.1, approved; they are counted under B and not yet in the table above): FR-177, FR-178, IR-030, SR-050, QR-026. Rows of RC-013 (10 Dec 2026, stage B, step B.2, approved; counted under B and not yet in the table above): FR-179, FR-180, IR-031, SR-051.
 
 ## 2. Findings
 

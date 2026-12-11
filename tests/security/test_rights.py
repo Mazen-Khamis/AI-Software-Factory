@@ -54,14 +54,16 @@ def shipped():
 @pytest.mark.req("SR-007")
 def test_document_names_every_job_of_every_shipped_workflow_with_exactly_its_permissions():
     stated, real = documented(), shipped()
-    assert set(stated) == set(real) and len(real) == 4
+    assert set(stated) == set(real) and len(real) == 5
     for job, row in stated.items():
         assert row["permissions"] == real[job]["permissions"], job
         named = set() if row["secrets"] == "none" else set(re.findall(r"`([A-Z][A-Z0-9_]+)`", row["secrets"]))
         assert named == real[job]["secrets"], job
     with_a_secret = [job for job in real if real[job]["secrets"]]
-    assert with_a_secret == [("factory-agent.yml", "agent")]
-    assert stated[with_a_secret[0]]["secrets"] == "`CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only"
+    assert with_a_secret == [("factory-agent.yml", "agent"), ("factory-draft.yml", "draft")]      # the two that run an agent
+    for job in with_a_secret:
+        assert stated[job]["secrets"] == "`CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only"
+        assert real[job]["secret steps"] == ["Run the agent"] and real[job]["permissions"] == {"contents": "read", "actions": "read"}
 
 
 @pytest.mark.req("SR-007", "SR-008")
