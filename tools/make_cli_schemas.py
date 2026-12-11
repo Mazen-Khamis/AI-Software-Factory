@@ -218,8 +218,10 @@ DATA = {
 # an interrupted `run` or `resume` names what exists
 INTERRUPTED = obj({"run": maybe(s(RUN)), "task": task})
 NOTHING = {"type": "object", "maxProperties": 0}
-# which project the call worked on, and where that came from (added on 29 Nov 2026)
-PROJECT = obj({"folder": text, "source": {"enum": ["--project", "FACTORY_PROJECT", "working directory", "configuration file"]}})
+# which project the call worked on, and where that came from (added on 29 Nov 2026); or, for a call that spans the
+# registry (projects, portfolio, serve without a named project), the registry file and no project (11 Dec 2026)
+PROJECT = {"anyOf": [obj({"folder": text, "source": {"enum": ["--project", "FACTORY_PROJECT", "working directory", "configuration file"]}}),
+                     obj({"registry": text})]}
 
 
 def with_project(schema):

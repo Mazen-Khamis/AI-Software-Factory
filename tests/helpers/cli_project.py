@@ -101,10 +101,10 @@ class Answer:
 
     def __init__(self, code, out, err, arguments):
         self.code, self.raw_out, self.err, self.arguments = code, out, err, arguments
-        # The first line of every output names the project. It is kept apart, so that a test of what a
-        # subcommand says looks at `out` as before; `project_line` and `json_project` hold what was taken off.
+        # The first line of every output names the project, or that the call spans the registry. It is kept apart, so that
+        # a test of what a subcommand says looks at `out` as before; `project_line` and `json_project` hold what was taken off.
         first, _, rest = out.partition("\n")
-        named = re.sub(r"\x1b\[[0-9;]*m", "", first).startswith("project: ")
+        named = re.sub(r"\x1b\[[0-9;]*m", "", first).startswith(("project: ", "projects: "))
         self.project_line = re.sub(r"\x1b\[[0-9;]*m", "", first) if named else None
         self.out = rest if named else out
         self.json_project = None

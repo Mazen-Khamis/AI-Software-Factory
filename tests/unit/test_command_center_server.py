@@ -493,12 +493,18 @@ def test_serve_without_a_named_project_serves_the_registry_and_with_one_that_pro
     made = CliProject(tmp_path, monkeypatch, capsys)
     served_with = []
     monkeypatch.setattr(server, "serve", lambda adapter, port, announce, access: served_with.append(adapter) or "http://127.0.0.1:1/")
-    assert made.factory("serve").code == 0                                       # inside the project: that project
+    inside = made.factory("serve")                                               # inside the project: that project
+    assert inside.code == 0 and inside.project_line.startswith(f"project: {made.project.repo.resolve()} (")
     monkeypatch.chdir(tmp_path)
     answer = made.factory("serve", "--json")
     assert answer.code == 0 and answer.json["data"]["registry"] is True
-    assert made.factory("serve", "--project", str(made.project.repo)).code == 0
-    assert [type(adapter) for adapter in served_with] == [adapters.LiveAdapter, adapters.RegistryAdapter, adapters.LiveAdapter]
+    assert answer.json_project == {"registry": str(tmp_path / "home" / ".factory" / "projects.toml")}
+    # the first line names the registry and no single project (finding of VR-018)
+    assert made.factory("serve").project_line == f"projects: all registered projects ({tmp_path / 'home' / '.factory' / 'projects.toml'})"
+    named = made.factory("serve", "--project", str(made.project.repo))
+    assert named.code == 0 and named.project_line.startswith("project: ")
+    assert [type(adapter) for adapter in served_with] == [adapters.LiveAdapter, adapters.RegistryAdapter, adapters.RegistryAdapter,
+                                                          adapters.LiveAdapter]
 
 
 @pytest.mark.req("IR-030")
