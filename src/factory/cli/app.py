@@ -145,7 +145,8 @@ def build_parser() -> Parser:
     made.add_argument("--answers", default=None, metavar="FILE", help="your answers to the questions of the drafting agent, verbatim")
     made.add_argument("--reject", action="store_true", default=False, help="reject the draft; the agent drafts again with your reason")
     made.add_argument("--reason", default=None, help="why you reject the draft")
-    made.add_argument("--model", default=commands.draft_module.DEFAULT_MODEL, metavar="MODEL", help="the model of the drafting agent")
+    made.add_argument("--model", default=None, metavar="MODEL",
+                      help="the model of the drafting agent; without it, the model the adapter of the project drafts with")
     made.add_argument("--poll", **poll)
 
     approve = subs.add_parser("approve", help="approve the states of a task, or the change of a run (human key)",

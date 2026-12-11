@@ -52,7 +52,7 @@ import yaml
 from factory import gh_call
 from factory.adapters.base import (
     COMPLETED, CONTRACT_VERSION, FAILED, INTERRUPTED, NOT_REPORTED, REPORT_INVALID, REPORT_MISSING, REPORT_OK,
-    AgentAdapter, Clock, CollectRefused, Collected, Description, Ended, NotFound, Package, Pending, Running,
+    AgentAdapter, Clock, CollectRefused, Collected, Description, Ended, NotFound, Package, Pending, PlatformError, Running,
     StartRefused, Started, Status, TerminationRequested, Unresolved, collected,
 )
 
@@ -91,14 +91,6 @@ RESULT_TOKENS = (("input", "input_tokens"), ("output", "output_tokens"),
                  ("cache_creation", "cache_creation_input_tokens"), ("cache_read", "cache_read_input_tokens"))
 MODEL_TOKENS = (("input", "inputTokens"), ("output", "outputTokens"),
                 ("cache_creation", "cacheCreationInputTokens"), ("cache_read", "cacheReadInputTokens"))
-
-
-class PlatformError(ConnectionError):
-    """GitHub did not do what was asked. `refused` is true if GitHub answered and said no."""
-
-    def __init__(self, message: str, refused: bool = False) -> None:
-        self.refused = refused
-        super().__init__(message)
 
 
 # ------------------------------------------------------------------- platform

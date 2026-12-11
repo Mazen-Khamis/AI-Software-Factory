@@ -29,7 +29,6 @@ INTENTS = ".factory/intents"
 WORKFLOW = "factory-draft.yml"
 RUN_TITLE = "draft {}"
 MAX_DRAFTS = 3                                   # rejected drafts after which the branch is left to the human
-DEFAULT_MODEL = "claude-sonnet-5-5"
 LIMITS = {"turns": 40, "time_minutes": 20}       # of one phase of the drafting job
 COMMIT = re.compile(r"[0-9a-f]{40}")
 _UNSET = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
@@ -132,7 +131,7 @@ def next_requirement(repo: Path | str, commit: str) -> str:
 # ----------------------------------------------------------------------- writing
 
 def start(repo: Path | str, remote: str, task: str, text: str, base: str, key: Path | str, principal: str,
-          now: datetime, model: str = DEFAULT_MODEL) -> Draft:
+          now: datetime, model: str) -> Draft:
     """Open the draft branch with the intent. Raises DraftError if the task or the branch exists."""
     branch = branch_of(task)
     if _git(repo, "cat-file", "-e", f"{base}:tasks/{task}.yaml").returncode == 0:

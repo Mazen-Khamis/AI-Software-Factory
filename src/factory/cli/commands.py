@@ -1172,9 +1172,19 @@ def approve_task(session: Session, args) -> Result:
 # ------------------------------------------------------ the drafting of a task (RC-013, ADR-0016)
 
 def draft_platform(session: Session):
-    """The platform of the drafting job: GitHub through gh. A seam the tests replace with a fake."""
-    from factory.adapters.claude_code import GhPlatform
-    return GhPlatform(session.name, session.config.gh or "gh", workflow=draft_module.WORKFLOW, title=draft_module.RUN_TITLE)
+    """The platform of the drafting job, from the registry by the adapter the frame names. A seam the tests replace with a fake."""
+    return factory.adapters.drafting_platform(_adapter_name(session, session.head), session.name, session.config.gh or "gh",
+                                              workflow=draft_module.WORKFLOW, title=draft_module.RUN_TITLE)
+
+
+def _adapter_name(session: Session, head: str) -> str:
+    """The adapter the frame of the project names at this commit of the default branch (ADR-0007)."""
+    frame = yaml.safe_load(subprocess.run(["git", "-C", str(session.project), "show", f"{head}:.factory/frame.yaml"],
+                                          stdin=subprocess.DEVNULL, capture_output=True).stdout.decode("utf-8", errors="replace"))
+    adapter_name = frame.get("agent") if isinstance(frame, dict) else None
+    if not isinstance(adapter_name, str):
+        raise Refused("frame_unreadable", "the frame of the project names no adapter (.factory/frame.yaml, agent)")
+    return adapter_name
 
 
 def intent(session: Session, args) -> Result:
@@ -1190,7 +1200,8 @@ def intent(session: Session, args) -> Result:
             if found is not None:
                 raise Refused("draft_exists", f"the branch {found.branch} exists; answer its questions, reject its draft or approve it",
                               command(session.command(f"intent {task}")))
-            found = draft_module.start(session.project, REMOTE, task, text, session.head, key, principal, now, args.model)
+            model = args.model or factory.adapters.drafting_model(_adapter_name(session, session.head))
+            found = draft_module.start(session.project, REMOTE, task, text, session.head, key, principal, now, model)
             session.out.show(f"intent for {task} written on {found.branch} at {found.head[:7]}; it adds {found.requirement}", "green")
         elif args.answers is not None:
             found = _answer(session, found, task, args.answers, key, principal)
@@ -1254,7 +1265,6 @@ def _answer(session: Session, found, task: str, file: str, key, principal):
 
 def _run_draft_job(session: Session, found, phase: str, key, principal, poll: float):
     """One phase of the drafting job on the platform: dispatched, waited for, its patch applied to the draft branch."""
-    from factory.adapters.claude_code import PlatformError
     platform, run_id = draft_platform(session), f"{found.task} {found.head}"
     limit = draft_module.LIMITS["time_minutes"]
     deadline = session.clock.now() + timedelta(minutes=limit + 15)
@@ -1273,7 +1283,7 @@ def _run_draft_job(session: Session, found, phase: str, key, principal, poll: fl
                 sleep(poll)
         package = platform.artifact(runs[0]["id"], "draft-package")
         report = platform.artifact(runs[0]["id"], "draft-report") or {}
-    except PlatformError as exc:
+    except factory.adapters.PlatformError as exc:
         raise PlatformProblem("platform", f"the drafting job could not be followed: {exc}", command(session.command(f"intent {found.task}"))) from None
     if package is None:
         raise Refused("draft_job_failed", f"the drafting job of {found.task} ended with '{attempt.get('conclusion')}' and no package: "
@@ -1582,13 +1592,8 @@ def run(session: Session, args) -> Result:
             go_on = command(session.command(f"approve task {task}"))
         return Result("nothing_to_do", data, go_on)
 
-    frame = yaml.safe_load(subprocess.run(["git", "-C", str(session.project), "show", f"{head}:.factory/frame.yaml"],
-                                          stdin=subprocess.DEVNULL, capture_output=True).stdout.decode("utf-8", errors="replace"))
-    adapter_name = frame.get("agent") if isinstance(frame, dict) else None
-    if not isinstance(adapter_name, str):
-        raise Refused("frame_unreadable", "the frame of the project names no adapter (.factory/frame.yaml, agent)")
     session.task = task
-    started = session.controller(adapter_name, key, check_project=True).start_task(task, head)
+    started = session.controller(_adapter_name(session, head), key, check_project=True).start_task(task, head)
     if isinstance(started, Waiting):
         raise Refused("not_approved", f"the task {task} waits for an approval of its states: " + "; ".join(started.reasons),
                       command(session.command(f"approve task {task}")))

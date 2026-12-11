@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from factory import draft
+from factory.adapters import drafting_model
 from factory.cli import commands
 from helpers.cli_project import CliProject
 from helpers.fake_draft import FakeDraftPlatform, scripted_agent
@@ -21,6 +22,7 @@ from helpers.task_project import TASK, TEST_FILE
 
 DRAFT_WORKFLOW = Path(__file__).resolve().parents[2] / "src" / "factory" / "project_files" / ".github" / "workflows" / "factory-draft.yml"
 NEW = "TASK-0003"
+MODEL = drafting_model("test")                   # the frame of the test project names the adapter `test`
 BRANCH = f"draft/{NEW}"
 FOLDER = f".factory/intents/{NEW}"
 INTENT = "Report the axial force of every member as a list, so that a report can be printed."
@@ -75,7 +77,7 @@ def test_intent_writes_the_intent_and_the_questions_on_the_draft_branch_in_signe
     assert "1. Which members are reported?" in answer.out and "Assumption if not answered" in answer.out
     assert answer.next == f"write your answers to a file, then run: factory intent {NEW} --answers FILE"
     intent = on_branch(made, f"{FOLDER}/intent.md").decode("utf-8")
-    assert intent.startswith(f"# Intent for {NEW}\n\ncreated: ") and f"\nbase: {base}\nrequirement: REQ-0002\nmodel: claude-sonnet-5-5\n" in intent
+    assert intent.startswith(f"# Intent for {NEW}\n\ncreated: ") and f"\nbase: {base}\nrequirement: REQ-0002\nmodel: {MODEL}\n" in intent
     assert intent.endswith(f"## Intent\n\n{INTENT}\n")                                 # the text as typed
     assert on_branch(made, f"{FOLDER}/questions.md").startswith(b"1. Which members")
     head = remote_refs(made.remote)[f"refs/heads/{BRANCH}"]
@@ -84,7 +86,7 @@ def test_intent_writes_the_intent_and_the_questions_on_the_draft_branch_in_signe
     assert git(made.project.repo, "diff", "--name-only", base, head).split() == [f"{FOLDER}/intent.md", f"{FOLDER}/questions.md"]
     # the job was dispatched once, for the questions, on the draft commit the core wrote
     assert made.drafting.dispatches == [{"task": NEW, "draft_commit": commits[-1], "phase": "questions", "requirement": "REQ-0002",
-                                         "model": "claude-sonnet-5-5", "turns": "40", "agent_minutes": "20", "job_minutes": "30"}]
+                                         "model": MODEL, "turns": "40", "agent_minutes": "20", "job_minutes": "30"}]
     assert list(made.drafting.dispatches[0]) == list(yaml.safe_load(DRAFT_WORKFLOW.read_text(encoding="utf-8"))[True]["workflow_dispatch"]["inputs"])
     assert draft.WORKFLOW == DRAFT_WORKFLOW.name and draft.RUN_TITLE.format("x") == "draft x"
     assert made.remote_main() == base and [r.kind for r in made.records()] == []     # nothing on main, no record
