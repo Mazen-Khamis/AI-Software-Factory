@@ -1325,7 +1325,7 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
     files = draft_module.draft_files(session.project, found)
     data = {"task": task, "branch": found.branch, "head": found.head, "base": found.base, "requirement": found.requirement,
             "phase_run": phase, "rejections": found.rejections, "intent_files": [p.removeprefix(folder + "/") for p in found.files],
-            "draft_files": files}
+            "draft_files": files, "redraft_changes": []}
     if found.rejections >= draft_module.MAX_DRAFTS and not found.has_draft:
         text = f"{draft_module.MAX_DRAFTS} drafts of {task} were rejected; no further draft is made. The branch {found.branch} holds them"
         out.show(text, "red")
@@ -1335,6 +1335,7 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
         out.show(f"the draft of {task} on {found.branch} at {found.head[:7]} changes:")
         for path in files:
             out.show(f"  {path}")
+        data["redraft_changes"] = _show_redraft(session, found)
         return Result("done", {**data, "waits_for": "approval"}, command(session.command(f"approve task {task} --from {found.branch}")))
     if f"{folder}/answers.md" not in found.files:
         out.show(f"the drafting agent asks ({folder}/questions.md):")
@@ -1342,6 +1343,22 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
         return Result("done", {**data, "waits_for": "answers"},
                       action(f"write your answers to a file, then run: {session.command(f'intent {task} --answers FILE')}"))
     return Result("done", {**data, "waits_for": "draft"}, command(session.command(f"intent {task}")))
+
+
+def _show_redraft(session: Session, found) -> list[str]:
+    """After a rejection: every difference of the draft against the rejected one, and the notes of the agent, for the human
+    to hold against the reason. The core cannot tell a change the reason asked for from one it did not; the human can."""
+    changes = draft_module.redraft_changes(session.project, found)
+    if not changes:
+        return []
+    folder, out = draft_module.folder_of(found.task), session.out
+    out.show(f"compared with the rejected draft {found.rejections}, this draft:")
+    for line in changes:
+        out.show(f"  {line}")
+    if f"{folder}/notes.md" in found.files:
+        out.show(f"the notes of the drafting agent ({folder}/notes.md):")
+        out.show(draft_module.file_text(session.project, found, "notes.md").rstrip())
+    return changes
 
 
 def _approve_draft(session: Session, key, task: str, args) -> Result:
@@ -1381,14 +1398,37 @@ def _approve_draft(session: Session, key, task: str, args) -> Result:
                           command(session.command(f"merge owner {owner_branch}")), data)
         merged = session.github.branch("main")["sha"]
         draft_module.bring_default(session.project, REMOTE, merged)
-        done = approve_states(session.project, key, task, args.note, show=out.note)
-        draft_module.delete(session.project, REMOTE, found)
     except draft_module.DraftError as exc:
         raise Refused("draft_refused", str(exc), command(session.command(f"approve task {task} --from {branch}")), data) from None
     data["draft"]["merge"] = merged
+    return _sign_merged_draft(session, key, task, args.note, found, merged, data)
+
+
+def _sign_merged_draft(session: Session, key, task: str, note: str | None, found, merged: str, data: dict[str, Any]) -> Result:
+    """The second signature of `approve task --from`, after the merge: the approval of the states (FR-180).
+
+    The owner commit and the approval are two signatures with the human key, and the passphrase is asked for each
+    (ADR-0005, point 2; ADR-0013, point 3: the key is never held unlocked). From here on the draft is on `main`, whatever
+    happens: if the approval is not signed, the message says so and names the plain `approve task`, which signs it.
+    """
+    out = session.out
+    merged_text = f"merged: main is at {merged[:7]} with the draft of {task}"
+    try:
+        draft_module.delete(session.project, REMOTE, found)
+        deleted = f"; {found.branch} is deleted"
+    except draft_module.DraftError as exc:
+        out.show(f"{found.branch} could not be deleted: {exc}; delete it yourself", "yellow")
+        deleted = ""
+    finish = command(session.command(f"approve task {task}"))
+    try:
+        done = approve_states(session.project, key, task, note, show=out.note)
+    except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid) as exc:
+        raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}", finish, data) from None
+    except factory.records_branch.PushFailed as exc:
+        raise PlatformProblem("push_failed", f"{merged_text}; the approval of its states is written, but the records branch could not "
+                              f"be pushed: {exc}", finish, data) from None
     data.update({name: done[name] for name in ("approval", "written", "covers")}, again=False)
-    out.show(f"merged: main is at {merged[:7]} with the draft of {task}; approval {done['approval']} written in commit {done['commit']}; "
-             f"the records branch is pushed; {branch} is deleted", "green")
+    out.show(f"{merged_text}; approval {done['approval']} written in commit {done['commit']}; the records branch is pushed{deleted}", "green")
     return Result("done", data, command(session.command(f"run {task}")))
 
 

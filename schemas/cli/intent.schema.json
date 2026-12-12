@@ -98,6 +98,12 @@
             "approval",
             "you"
           ]
+        },
+        "redraft_changes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -111,7 +117,8 @@
         "rejections",
         "intent_files",
         "draft_files",
-        "waits_for"
+        "waits_for",
+        "redraft_changes"
       ],
       "additionalProperties": false
     },
