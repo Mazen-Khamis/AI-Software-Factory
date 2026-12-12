@@ -1398,14 +1398,37 @@ def _approve_draft(session: Session, key, task: str, args) -> Result:
                           command(session.command(f"merge owner {owner_branch}")), data)
         merged = session.github.branch("main")["sha"]
         draft_module.bring_default(session.project, REMOTE, merged)
-        done = approve_states(session.project, key, task, args.note, show=out.note)
-        draft_module.delete(session.project, REMOTE, found)
     except draft_module.DraftError as exc:
         raise Refused("draft_refused", str(exc), command(session.command(f"approve task {task} --from {branch}")), data) from None
     data["draft"]["merge"] = merged
+    return _sign_merged_draft(session, key, task, args.note, found, merged, data)
+
+
+def _sign_merged_draft(session: Session, key, task: str, note: str | None, found, merged: str, data: dict[str, Any]) -> Result:
+    """The second signature of `approve task --from`, after the merge: the approval of the states (FR-180).
+
+    The owner commit and the approval are two signatures with the human key, and the passphrase is asked for each
+    (ADR-0005, point 2; ADR-0013, point 3: the key is never held unlocked). From here on the draft is on `main`, whatever
+    happens: if the approval is not signed, the message says so and names the plain `approve task`, which signs it.
+    """
+    out = session.out
+    merged_text = f"merged: main is at {merged[:7]} with the draft of {task}"
+    try:
+        draft_module.delete(session.project, REMOTE, found)
+        deleted = f"; {found.branch} is deleted"
+    except draft_module.DraftError as exc:
+        out.show(f"{found.branch} could not be deleted: {exc}; delete it yourself", "yellow")
+        deleted = ""
+    finish = command(session.command(f"approve task {task}"))
+    try:
+        done = approve_states(session.project, key, task, note, show=out.note)
+    except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid) as exc:
+        raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}", finish, data) from None
+    except factory.records_branch.PushFailed as exc:
+        raise PlatformProblem("push_failed", f"{merged_text}; the approval of its states is written, but the records branch could not "
+                              f"be pushed: {exc}", finish, data) from None
     data.update({name: done[name] for name in ("approval", "written", "covers")}, again=False)
-    out.show(f"merged: main is at {merged[:7]} with the draft of {task}; approval {done['approval']} written in commit {done['commit']}; "
-             f"the records branch is pushed; {branch} is deleted", "green")
+    out.show(f"{merged_text}; approval {done['approval']} written in commit {done['commit']}; the records branch is pushed{deleted}", "green")
     return Result("done", data, command(session.command(f"run {task}")))
 
 

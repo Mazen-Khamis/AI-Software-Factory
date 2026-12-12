@@ -14,6 +14,7 @@ import yaml
 
 from factory import draft
 from factory.adapters import drafting_model
+from factory.records_branch import RecordsBranch, WriteRefused
 from factory.cli import commands
 from helpers.cli_project import CliProject
 from helpers.fake_draft import FakeDraftPlatform, scripted_agent
@@ -309,6 +310,30 @@ def test_approve_from_refuses_a_draft_that_changes_the_tests_of_another_task_or_
     assert made.records() == [] and made.github.pulls == []
     assert made.factory("approve", "task", NEW, "--from", "draft/TASK-0004").code == 2
     assert made.factory("approve", "task", TASK).code == 0                                           # without --from as before
+
+
+@pytest.mark.req("FR-180")
+def test_when_the_second_signature_fails_the_message_says_the_draft_is_merged_and_names_the_plain_approval(made):
+    """Finding of 12 Dec 2026: the passphrase is asked twice; the second failed, and nothing said the draft was merged."""
+    to_draft(made)
+    base = made.remote_main()
+    write_record = RecordsBranch.write_record
+
+    def failing_once(self, record, path, signing_key):
+        made.monkeypatch.setattr(RecordsBranch, "write_record", write_record)
+        raise WriteRefused("the commit could not be signed: Load key: incorrect passphrase supplied")
+
+    made.monkeypatch.setattr(RecordsBranch, "write_record", failing_once)
+    failed = made.factory("approve", "task", NEW, "--from", BRANCH)
+    merged = made.remote_main()
+    assert failed.code == 1 and merged != base, failed
+    assert f"merged: main is at {merged[:7]} with the draft of {NEW}, but the approval of its states was not signed: " \
+           "the commit could not be signed" in failed.out, failed
+    assert failed.next == f"factory approve task {NEW}" and made.records() == []
+    assert remote_refs(made.remote).get(f"refs/heads/{BRANCH}") is None                              # gone with the merge
+    signed = made.factory("approve", "task", NEW)
+    assert signed.code == 0 and [r.kind for r in made.records()] == ["approval"] and signed.next == f"factory run {NEW}", signed
+    assert {c["kind"] for c in made.records()[0].data["covers"]} == {"frame", "requirement", "task", "tests"}
 
 
 @pytest.mark.req("FR-180")
