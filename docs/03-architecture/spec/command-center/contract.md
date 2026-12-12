@@ -16,6 +16,10 @@ Files of the contract, all in this folder:
 | [ux-blueprint.md](ux-blueprint.md) | the screens and which resources feed them |
 | [frontend-handoff.md](frontend-handoff.md) | what a frontend agent needs to start |
 | [decisions-and-risks.md](decisions-and-risks.md) | decision register and risk register |
+| [audit-stage-b.md](audit-stage-b.md) | the eight screens against stage B and the vision; capability × CLI / backend / browser (draft, 12 Dec 2026) |
+| [information-architecture-stage-b.md](information-architecture-stage-b.md) | the spine Factory → Project → Intent and Draft → Task → Run → Evidence and Decision; the screens and the assistant (draft) |
+| [design-brief-stage-b.md](design-brief-stage-b.md) | the brief for the mockups of five views and the proposal that extends `tokens.css` (draft) |
+| [roadmap-ui.md](roadmap-ui.md) | UI.0 to UI.4 with their prerequisites (draft); the technology is ADR-0017, the actions ADR-0018, both proposed |
 
 ## 1. Hard limits
 
