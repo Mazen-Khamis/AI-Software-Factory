@@ -63,4 +63,4 @@ Whole suite in the agent's container, as CI runs it (`.github/workflows/tests.ym
 
 ## 6. Diff size
 
-`10 files changed, 380 insertions(+), 33 deletions(-)` for code, tests, tools, schemas and specs (`git diff --shortstat origin/main`), plus the report, its index row and the log row. Under about 400 changed lines.
+`10 files changed, 380 insertions(+), 33 deletions(-)` for code, tests, tools, schemas and specs (`git diff --shortstat origin/main`), plus the report, its index row and the log row. 413 changed lines, slightly above the guide of about 400: three findings, each with its regression tests and its sentence in the two specifications; splitting them would have meant three pull requests for one night's findings.
