@@ -325,13 +325,15 @@ def main(argv: list[str] | None = None) -> int:
 
 def answer(arguments: list[str], out: Output) -> tuple[int, dict]:
     """Run one subcommand and return its exit code and the JSON object of section 5. Writes what a person reads to `out`."""
-    label, session = "", None
+    label, session, spans_registry = "", None, False
     try:
         try:
             args = build_parser().parse_args(arguments)
             label = args.label
             session = commands.Session(config.load(args), out, reading=label in commands.READING)
-            out.show(session.config.project_line())        # the first line of every output: which project, and why
+            spans_registry = commands.spans_registry(label, session.config, args)
+            # the first line of every output: which project, and why; or that the call spans the registry
+            out.show(commands.registry_line() if spans_registry else session.config.project_line())
             result = args.function(session, args)
         except KeyboardInterrupt:
             result = commands.interrupted(session) if session is not None else commands.Result(
@@ -361,7 +363,9 @@ def answer(arguments: list[str], out: Output) -> tuple[int, dict]:
             out.error(text, own_channel=apart)
     out.next(result.next)
     data = result.data
-    if session is not None:                                # in the JSON object the project is a field of the data
+    if spans_registry:                                     # in the JSON object the project is a field of the data
+        data = {"project": {"registry": str(commands.registry.registry_file())}, **data}
+    elif session is not None:
         data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source}, **data}
     return EXIT_CODES[result.outcome], scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": data,
                                                  "next": result.next, "error": result.error})

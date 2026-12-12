@@ -94,6 +94,19 @@ def test_remove_forgets_the_entry_and_deletes_nothing_on_disk_or_on_the_remote(m
 
 
 @pytest.mark.req("FR-177")
+def test_the_first_line_of_a_projects_command_names_the_registry_and_no_single_project(made):
+    """Finding of VR-018: `projects list` named the project of config.toml although it spans every registered project."""
+    line = f"projects: all registered projects ({made.tmp / 'home' / '.factory' / 'projects.toml'})"
+    for arguments in (("projects", "add", "."), ("projects", "list"), ("projects", "remove", "trusscalc")):
+        answer = made.factory(*arguments)
+        assert answer.code == 0 and answer.project_line == line, answer
+        as_json = made.factory(*arguments, "--json")
+        as_json.json
+        assert as_json.json_project == {"registry": str(made.tmp / "home" / ".factory" / "projects.toml")}
+    assert made.factory("inbox").project_line.startswith("project: ")               # a command of one project keeps its line
+
+
+@pytest.mark.req("FR-177")
 def test_remove_names_a_session_key_that_stays_in_the_state_folder(made):
     from unit.test_session import opened
 

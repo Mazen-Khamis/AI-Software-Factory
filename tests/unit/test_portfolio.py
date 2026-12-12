@@ -76,6 +76,19 @@ def test_portfolio_text_names_each_project_and_each_item_with_its_project(two):
 
 
 @pytest.mark.req("FR-178")
+def test_the_first_line_of_the_portfolio_names_the_registry_and_no_single_project(two):
+    """Finding of VR-018: `portfolio` named the project of config.toml although it spans every registered project."""
+    first, second, run = two
+    registry_file = second.tmp / "home" / ".factory" / "projects.toml"
+    answer = second.factory("portfolio")
+    assert answer.code == 0 and answer.project_line == f"projects: all registered projects ({registry_file})", answer
+    as_json = second.factory("portfolio", "--json")
+    as_json.json
+    assert as_json.json_project == {"registry": str(registry_file)}
+    assert second.factory("inbox").project_line.startswith(f"project: {second.project.repo.resolve()} (")
+
+
+@pytest.mark.req("FR-178")
 def test_a_project_that_cannot_be_read_is_reported_and_the_others_answer(tmp_path, monkeypatch, capsys):
     made = CliProject(tmp_path, monkeypatch, capsys)
     other = other_project(tmp_path)

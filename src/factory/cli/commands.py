@@ -511,6 +511,24 @@ WAITS = {"approve_states": "states to approve", "approve_change": "change to app
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
 READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status",
            "projects add", "projects list", "projects remove", "portfolio")
+REGISTRY = ("projects add", "projects list", "projects remove", "portfolio")     # answer for all registered projects
+
+
+def spans_registry(label: str, config: Config, args) -> bool:
+    """Whether the call answers for every registered project and not for one (FR-177, FR-178, IR-030)."""
+    if label == "serve":
+        return not args.mock and not names_a_project(config)
+    return label in REGISTRY
+
+
+def names_a_project(config: Config) -> bool:
+    """Whether --project, FACTORY_PROJECT or the working directory names the project, as against the configuration file."""
+    return config.project_source in (OPTION, VARIABLE) or project_here() is not None
+
+
+def registry_line() -> str:
+    """The first line of the output of a call that spans the registry; it names no single project (VR-018, finding)."""
+    return f"projects: all registered projects ({registry.registry_file()})"
 
 
 def _first_step(items: list[dict[str, Any]]) -> dict[str, str] | None:
@@ -978,14 +996,14 @@ def serve(session: Session, args) -> Result:
     if args.mock and not adapters.FIXTURES.is_dir():
         raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
                           action("install the factory again, or run it from a checkout of its repository"))
-    named = session.config.project_source in (OPTION, VARIABLE) or project_here() is not None
+    named = names_a_project(session.config)
     if args.mock:
         adapter, use_log = adapters.MockAdapter(), None            # the mock has no project and keeps no use
     elif named:
         adapter, use_log = adapters.LiveAdapter(session.project), local_cache.state_folder(session.project) / assistant.USE_LOG
     else:                                                          # the use of the assistant is kept beside the registry
         adapter, use_log = adapters.RegistryAdapter(), local_cache.state_folder(registry.registry_file().parent) / assistant.USE_LOG
-        session.out.note(f"the registered projects of {registry.registry_file()}; name a project with --project to show one")
+        session.out.note("name a project with --project to show that one")
     try:
         listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
         address = server.serve(adapter, args.port, session.out.note, assistant.access_from_environment(use_log, listed))

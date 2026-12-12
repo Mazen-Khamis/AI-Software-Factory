@@ -7,25 +7,41 @@
       "type": "object",
       "properties": {
         "project": {
-          "type": "object",
-          "properties": {
-            "folder": {
-              "type": "string"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
             },
-            "source": {
-              "enum": [
-                "--project",
-                "FACTORY_PROJECT",
-                "working directory",
-                "configuration file"
-              ]
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "folder",
-            "source"
-          ],
-          "additionalProperties": false
+          ]
         },
         "task": {
           "type": "string",
@@ -134,25 +150,41 @@
       "type": "object",
       "properties": {
         "project": {
-          "type": "object",
-          "properties": {
-            "folder": {
-              "type": "string"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
             },
-            "source": {
-              "enum": [
-                "--project",
-                "FACTORY_PROJECT",
-                "working directory",
-                "configuration file"
-              ]
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "folder",
-            "source"
-          ],
-          "additionalProperties": false
+          ]
         }
       },
       "required": [
@@ -164,25 +196,41 @@
       "type": "object",
       "properties": {
         "project": {
-          "type": "object",
-          "properties": {
-            "folder": {
-              "type": "string"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
             },
-            "source": {
-              "enum": [
-                "--project",
-                "FACTORY_PROJECT",
-                "working directory",
-                "configuration file"
-              ]
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "folder",
-            "source"
-          ],
-          "additionalProperties": false
+          ]
         },
         "run": {
           "anyOf": [
