@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from helpers.fake_draft import job_script
+from helpers.fake_draft import job_script, scripted_agent
 from helpers.records_project import Project
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,7 +106,7 @@ def test_steps_check_the_draft_before_the_agent_and_the_agent_has_file_tools_and
 
 
 @pytest.mark.support
-def test_shipped_files_of_the_drafting_job_are_lf_only_and_the_script_uses_the_standard_library_and_the_agent_job_only():
+def test_shipped_files_of_the_drafting_job_are_lf_only_and_the_script_uses_the_standard_library_pyyaml_and_the_shipped_scripts_only():
     from factory.project_setup import shipped_files
     files = shipped_files()
     for path in (".github/workflows/factory-draft.yml", ".factory/agent/draft_job.py"):
@@ -117,7 +117,7 @@ def test_shipped_files_of_the_drafting_job_are_lf_only_and_the_script_uses_the_s
             imported |= {alias.name.split(".")[0] for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
             imported.add((node.module or "").split(".")[0])
-    assert imported - {"agent_job", "__future__"} <= set(sys.stdlib_module_names)
+    assert imported - {"agent_job", "approval_gate", "yaml", "__future__"} <= set(sys.stdlib_module_names)
 
 
 # ---------------------------------------------------------------- the inputs
@@ -261,6 +261,35 @@ def test_instruction_holds_the_intent_the_answers_and_the_reasons_and_nothing_of
     assert "at most 7 questions" in text and "Assumption if not answered:" in text and "Only the loaded ones." not in text
 
 
+@pytest.mark.req("FR-179", "SR-051")
+def test_the_instruction_of_a_redraft_starts_from_the_rejected_draft_with_the_reason_as_the_change_request(checkouts, tmp_path, job_env, monkeypatch):
+    """Finding of 12 Dec 2026: a reason that said "change nothing else" got a rewritten draft. The rejected draft is the start."""
+    checkouts.intent()
+    checkouts.add({f"{FOLDER}/questions.md": b"1. Which members?\n   Assumption if not answered: all.\n"})
+    checkouts.add({f"{FOLDER}/answers.md": b"All.\n"})
+    task_text = f"schema: factory/task/1\nid: {TASK}\n# draft 1 of the task\n"
+    draft = {f"tasks/{TASK}.yaml": task_text.encode(), "tests/acceptance/test_report.py": b"def test_report():\n    assert False\n",
+             "tests/acceptance/members.json": b"[1, 2]\n"}
+    rejected = checkouts.add(draft)
+    reason = "Name the members by their number. Change nothing else."
+    checkouts.add({**{path: None for path in draft},
+                   f"{FOLDER}/rejected.md": f"# Rejected drafts\n\n## Rejected 1 (2026-12-12T08:00:00Z, draft {rejected})\n\n{reason}\n".encode()})
+    project = checkouts.checked_out()
+    for name, value in (("DRAFT_COMMIT", checkouts.commits[-1]), ("BASE_COMMIT", checkouts.base), ("PHASE", "draft")):
+        monkeypatch.setenv(name, value)
+    work = tmp_path / "work"
+    assert script.main(["check", "--project", str(project), "--signers", str(checkouts.signers), "--work", str(work)]) == 0
+    text = (work / "instruction.txt").read_text(encoding="utf-8")
+    assert f"Draft 1 was rejected, and the reason of the human is your change request:\n\n{reason}\n" in text
+    assert "Start from draft 1" in text and "keep everything the reason does not name as it is" in text and "'## Draft 2'" in text
+    assert f"- {FOLDER}/notes.md: what you changed" in text
+    assert f"--- tasks/{TASK}.yaml, as in draft 1 ---\n{task_text}" in text
+    assert "--- tests/acceptance/members.json, as in draft 1 ---\n[1, 2]\n" in text
+    assert "intent.md, as in draft" not in text                        # the intent folder is given as itself, not as the draft
+    assert f"{FOLDER}/notes.md" in script.allowed_paths(checkouts.inputs("draft"))
+    assert f"{FOLDER}/notes.md" not in script.allowed_paths(checkouts.inputs("questions"))
+
+
 # ---------------------------------------------------------------- the package
 
 def scanner(tmp_path, exit_code):
@@ -292,16 +321,12 @@ def agent_wrote(work, folder, inputs):
 def test_package_is_cut_to_the_paths_of_the_phase(checkouts, tmp_path, phase):
     checkouts.intent()
     folder = checkouts.checked_out()
+    inputs = checkouts.inputs(phase)
+    scripted_agent(folder, {**inputs, "phase": "draft"})            # the requirement, the task and one test, in their forms
     (folder / FOLDER / "questions.md").write_bytes(b"1. Which members?\n")
     (folder / FOLDER / "intent.md").write_bytes(b"# changed by the agent\n")
-    (folder / "requirements" / f"{REQUIREMENT}.yaml").write_bytes(b"schema: factory/requirement/1\n")
-    (folder / "tasks").mkdir()
-    (folder / "tasks" / f"{TASK}.yaml").write_bytes(b"schema: factory/task/1\n")
-    (folder / "tests" / "acceptance").mkdir(parents=True)
-    (folder / "tests" / "acceptance" / "test_report.py").write_bytes(b"def test_report():\n    assert False\n")
     (folder / "README.md").write_bytes(b"by the agent\n")
     work = tmp_path / "work"
-    inputs = checkouts.inputs(phase)
     git_dir = agent_wrote(work, folder, inputs)
     out = work / "package"
     assert script.main(["package", "--project", str(folder), "--git-dir", str(git_dir), "--work", str(work),
@@ -316,6 +341,39 @@ def test_package_is_cut_to_the_paths_of_the_phase(checkouts, tmp_path, phase):
     applied = subprocess.run(["git", "-C", str(checkouts.project.repo), "apply", "--check", str(out / "change.patch")],
                              capture_output=True)
     assert applied.returncode == 0, applied.stderr
+
+
+@pytest.mark.req("FR-179")
+@pytest.mark.parametrize("what", ["yaml", "form", "json", "missing"])
+def test_no_package_for_a_draft_that_does_not_parse_or_fit_its_form_and_the_reason_names_the_file(checkouts, tmp_path, what):
+    """Finding of the first live use (12 Dec 2026): an unquoted ': ' in a requirement reached the branch; only the approval found it."""
+    checkouts.intent()
+    folder = checkouts.checked_out()
+    inputs = checkouts.inputs("draft")
+    scripted_agent(folder, inputs)
+    requirement, task = folder / "requirements" / f"{REQUIREMENT}.yaml", folder / "tasks" / f"{TASK}.yaml"
+    if what == "yaml":
+        requirement.write_bytes(b"schema: factory/requirement/1\nid: REQ-0002\nstatement: The report.\n"
+                                b"acceptance_criteria:\n  - Assumption: the report lists: every member\n")
+    elif what == "form":
+        task.write_text(task.read_text(encoding="utf-8").replace("limits: {time_minutes: 20, turns: 30, runs: 3}\n", ""), encoding="utf-8")
+    elif what == "json":
+        (folder / "tests" / "acceptance" / "members.json").write_bytes(b'{"members": [1, 2,]}\n')
+    else:
+        task.unlink()
+    work = tmp_path / "work"
+    git_dir = agent_wrote(work, folder, inputs)
+    assert script.main(["package", "--project", str(folder), "--git-dir", str(git_dir), "--work", str(work),
+                        "--gitleaks", scanner(tmp_path, 0), "--out", str(work / "package")]) == 0
+    state = json.loads((work / "package-state.json").read_text(encoding="utf-8"))
+    expected = {"yaml": f"requirements/{REQUIREMENT}.yaml is not valid YAML (line 5, column ",
+                "form": f"tasks/{TASK}.yaml does not fit the form of a task: ", "json": "tests/acceptance/members.json is not valid JSON (line 1, column ",
+                "missing": f"tasks/{TASK}.yaml was not written"}
+    assert state["made"] is False and expected[what] in state["reason"], state
+    assert ("limits" in state["reason"]) == (what == "form") and "\n" not in state["reason"]
+    assert "every member" not in state["reason"] and "members" not in state["reason"].replace("members.json", "")   # no content of the model
+    assert not (work / "package").exists()
+    assert script.build_report(work)["package"]["reason"] == state["reason"]      # the reason reaches the core
 
 
 @pytest.mark.req("IR-031")

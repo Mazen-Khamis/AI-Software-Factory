@@ -14,6 +14,7 @@ import yaml
 
 from factory import draft
 from factory.adapters import drafting_model
+from factory.records_branch import RecordsBranch, WriteRefused
 from factory.cli import commands
 from helpers.cli_project import CliProject
 from helpers.fake_draft import FakeDraftPlatform, scripted_agent
@@ -134,6 +135,39 @@ def test_a_rejected_draft_is_drafted_again_with_the_reason_and_the_fourth_draft_
 
 
 @pytest.mark.req("FR-179")
+def test_a_redraft_is_compared_with_the_rejected_draft_file_by_file_and_the_notes_of_the_agent_are_shown(made):
+    """Finding of 12 Dec 2026: a rejection that asked for one change got a rewritten draft. Every change is now visible."""
+    def renaming(folder, inputs):
+        scripted_agent(folder, inputs)
+        if inputs["phase"] != "draft":
+            return
+        intents = folder / ".factory" / "intents" / inputs["task"]
+        notes = intents / "rejected.md"
+        attempt = notes.read_text(encoding="utf-8").count("## Rejected ") + 1 if notes.is_file() else 1
+        data = f"members{attempt}.json"
+        (folder / "tests" / "acceptance" / data).write_text('{"members": 3}\n', encoding="utf-8")
+        task = folder / "tasks" / f"{inputs['task']}.yaml"
+        task.write_text(task.read_text(encoding="utf-8").replace("test_support: []", f"test_support: [tests/acceptance/{data}]"), encoding="utf-8")
+        if attempt > 1:
+            (intents / "notes.md").write_text(f"## Draft {attempt}\n- tests/acceptance/{data}: renamed the data file, not asked for\n", encoding="utf-8")
+
+    made.drafting.agent = renaming
+    first = to_draft(made)
+    assert "compared with" not in first.out
+    rejected = made.factory("intent", NEW, "--reject", "--reason", "Report the force in kN. Change nothing else.")
+    assert rejected.code == 0, rejected
+    assert "compared with the rejected draft 1, this draft:" in rejected.out
+    for line in ("changes tests/acceptance/test_report.py (+1 -1)", "removes tests/acceptance/members1.json",
+                 "adds tests/acceptance/members2.json (+1)", f"changes tasks/{NEW}.yaml (+1 -1)"):
+        assert f"\n  {line}\n" in rejected.out, line
+    assert f"the notes of the drafting agent ({FOLDER}/notes.md):\n## Draft 2\n- tests/acceptance/members2.json: renamed" in rejected.out
+    assert on_branch(made, f"{FOLDER}/notes.md").startswith(b"## Draft 2")
+    data = made.factory("intent", NEW, "--json").json["data"]
+    assert len(data["redraft_changes"]) == 5 and "removes tests/acceptance/members1.json" in data["redraft_changes"]
+    assert data["waits_for"] == "approval" and "notes.md" in data["intent_files"] and "notes.md" not in str(data["draft_files"])
+
+
+@pytest.mark.req("FR-179")
 def test_intent_is_refused_for_a_task_that_exists_and_answers_are_refused_before_the_questions(made):
     exists = made.factory("intent", TASK, INTENT)
     assert exists.code == 1 and "exists on the default branch" in exists.out
@@ -175,6 +209,30 @@ def test_the_core_refuses_a_patch_of_the_job_that_leaves_the_paths_of_the_phase(
     assert refused.code == 1 and "outside the allowed paths of the phase questions" in refused.out, refused
     assert refused.next == f"factory intent {NEW}"
     assert on_branch(made, f"{FOLDER}/questions.md") is None and on_branch(made, f"{FOLDER}/intent.md").startswith(b"# Intent for")
+
+
+@pytest.mark.req("FR-179")
+def test_a_draft_whose_yaml_does_not_parse_is_not_committed_and_the_reason_names_the_file(made):
+    """The core checks the files of the draft before it commits them, whatever the job did (finding of 12 Dec 2026)."""
+    def unparsable(folder, inputs):
+        scripted_agent(folder, inputs)
+        if inputs["phase"] == "draft":
+            (folder / "requirements" / f"{inputs['requirement']}.yaml").write_text(
+                f"schema: factory/requirement/1\nid: {inputs['requirement']}\nstatement: The report.\n"
+                "acceptance_criteria:\n  - Assumption: the report lists: every member\n", encoding="utf-8")
+
+    made.drafting.agent = unparsable
+    assert made.factory("intent", NEW, INTENT).code == 0
+    file = made.tmp / "answers.md"
+    file.write_text("Every member.\n", encoding="utf-8")
+    refused = made.factory("intent", NEW, "--answers", str(file))
+    assert refused.code == 1 and "is not committed: requirements/REQ-0002.yaml is not valid YAML: mapping values" in refused.out, refused
+    assert refused.next == f"factory intent {NEW}"
+    assert on_branch(made, "requirements/REQ-0002.yaml") is None and on_branch(made, f"tasks/{NEW}.yaml") is None
+    assert on_branch(made, f"{FOLDER}/answers.md") == b"Every member.\n"                  # the answers stay
+    made.drafting.agent = scripted_agent
+    again = made.factory("intent", NEW)
+    assert again.code == 0 and again.next == f"factory approve task {NEW} --from {BRANCH}", again
 
 
 # ------------------------------------------------------------------ FR-180
@@ -237,12 +295,45 @@ def test_approve_from_refuses_a_draft_that_changes_the_tests_of_another_task_or_
             path.write_text(path.read_text(encoding="utf-8").replace("limits: {time_minutes: 20, turns: 30, runs: 3}\n", ""), encoding="utf-8")
 
     made.drafting.agent = unfit
-    made.factory("intent", NEW, "--reject", "--reason", "It touches the tests of TASK-0001.")
+    rejected = made.factory("intent", NEW, "--reject", "--reason", "It touches the tests of TASK-0001.")
+    assert rejected.code == 1 and f"tasks/{NEW}.yaml" in rejected.out and "limits" in rejected.out, rejected   # not committed
+    assert on_branch(made, f"tasks/{NEW}.yaml") is None
+    # A task that does not fit its form on a draft branch the core did not write is refused at the approval as well.
+    unfit_task = (f"schema: factory/task/1\nid: {NEW}\nrequirement: REQ-0002\nacceptance_tests: [tests/acceptance/test_report.py]\n"
+                  "test_support: []\nallowed_paths: [src/trusscalc/]\ninstruction: Implement the report.\nmodel: claude-x\n")
+    made.project.commit(BRANCH, {f"tasks/{NEW}.yaml": unfit_task.encode("utf-8"), "requirements/REQ-0002.yaml":
+                                 b"schema: factory/requirement/1\nid: REQ-0002\nstatement: The report.\nacceptance_criteria: [x]\n",
+                                 "tests/acceptance/test_report.py": b"def test_report():\n    assert False\n"}, key=made.project.factory)
+    made.project.git("push", "--quiet", "origin", f"refs/heads/{BRANCH}:refs/heads/{BRANCH}")
     refused = made.factory("approve", "task", NEW, "--from", BRANCH)
     assert refused.code == 1 and f"tasks/{NEW}.yaml" in refused.out and "limits" in refused.out, refused
     assert made.records() == [] and made.github.pulls == []
     assert made.factory("approve", "task", NEW, "--from", "draft/TASK-0004").code == 2
     assert made.factory("approve", "task", TASK).code == 0                                           # without --from as before
+
+
+@pytest.mark.req("FR-180")
+def test_when_the_second_signature_fails_the_message_says_the_draft_is_merged_and_names_the_plain_approval(made):
+    """Finding of 12 Dec 2026: the passphrase is asked twice; the second failed, and nothing said the draft was merged."""
+    to_draft(made)
+    base = made.remote_main()
+    write_record = RecordsBranch.write_record
+
+    def failing_once(self, record, path, signing_key):
+        made.monkeypatch.setattr(RecordsBranch, "write_record", write_record)
+        raise WriteRefused("the commit could not be signed: Load key: incorrect passphrase supplied")
+
+    made.monkeypatch.setattr(RecordsBranch, "write_record", failing_once)
+    failed = made.factory("approve", "task", NEW, "--from", BRANCH)
+    merged = made.remote_main()
+    assert failed.code == 1 and merged != base, failed
+    assert f"merged: main is at {merged[:7]} with the draft of {NEW}, but the approval of its states was not signed: " \
+           "the commit could not be signed" in failed.out, failed
+    assert failed.next == f"factory approve task {NEW}" and made.records() == []
+    assert remote_refs(made.remote).get(f"refs/heads/{BRANCH}") is None                              # gone with the merge
+    signed = made.factory("approve", "task", NEW)
+    assert signed.code == 0 and [r.kind for r in made.records()] == ["approval"] and signed.next == f"factory run {NEW}", signed
+    assert {c["kind"] for c in made.records()[0].data["covers"]} == {"frame", "requirement", "task", "tests"}
 
 
 @pytest.mark.req("FR-180")
