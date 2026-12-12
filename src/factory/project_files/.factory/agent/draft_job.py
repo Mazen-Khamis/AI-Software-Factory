@@ -6,9 +6,9 @@ an intent of the human, in two phases: `questions`, then `draft`. It reads the
 default branch at one commit (the trusted checkout) and the branch of the
 draft at one commit, and nothing else: no records branch, no task branch, no
 diff, trace or run of any task. The agent gets the intent, the answers of the
-human and the reasons of rejected drafts as its instruction, has file tools
-only, and what it writes reaches the draft branch only as a patch the core
-applies. The helpers of the agent job are reused: both scripts lie in the
+human and the reasons of rejected drafts as its instruction, after a rejection
+also the rejected draft as its starting point, has file tools only, and what it
+writes reaches the draft branch only as a patch the core applies. The helpers of the agent job are reused: both scripts lie in the
 same folder of the trusted checkout.
 
     check    the draft checkout is the trusted commit plus the intent folder, in signed commits
@@ -43,6 +43,7 @@ COMMIT = re.compile(r"[0-9a-f]{40}")
 PHASES = ("questions", "draft")
 MAX_QUESTIONS = 7
 INTENTS = ".factory/intents"
+REJECTION = re.compile(r"^## Rejected (\d+) \(\S+, draft ([0-9a-f]{40})\)\n\n(.*?)(?=^## Rejected |\Z)", re.M | re.S)
 
 
 def checked_inputs() -> dict[str, Any]:
@@ -69,7 +70,7 @@ def allowed_paths(inputs: dict[str, Any]) -> list[str]:
     folder = f"{INTENTS}/{inputs['task']}"
     if inputs["phase"] == "questions":
         return [f"{folder}/questions.md"]
-    return [f"requirements/{inputs['requirement']}.yaml", f"tasks/{inputs['task']}.yaml", "tests/acceptance"]
+    return [f"requirements/{inputs['requirement']}.yaml", f"tasks/{inputs['task']}.yaml", "tests/acceptance", f"{folder}/notes.md"]
 
 
 # ----------------------------------------------------------------------- check
@@ -135,6 +136,35 @@ Form of tasks/TASK-NNNN.yaml (schema factory/task/1); every field is required:
 """
 
 
+def rejected_draft(project: Path, inputs: dict[str, Any], notes: str) -> tuple[int, str, dict[str, str]] | None:
+    """The last rejected draft: its number, the reason of the human and its files, read at the commit rejected.md names
+    (a commit of the branch, signed with the recording key, as the check saw). None if no draft was rejected."""
+    found = REJECTION.findall(notes)
+    if not found:
+        return None
+    number, commit, reason = found[-1]
+    changed = _git(project, "diff", "--name-only", "--no-renames", inputs["base_commit"], commit)
+    if changed.returncode != 0:
+        raise Refused(f"the rejected draft {number} at {commit} is not in the history of the draft branch")
+    folder = f"{INTENTS}/{inputs['task']}/"
+    paths = [path for path in changed.stdout.decode("utf-8", errors="replace").splitlines() if path and not path.startswith(folder)]
+    return int(number), reason.strip(), {path: _git(project, "show", f"{commit}:{path}").stdout.decode("utf-8", errors="replace")
+                                         for path in sorted(paths)}
+
+
+def redraft_rules(folder: str, number: int, reason: str, files: dict[str, str]) -> str:
+    """The redraft is a change to the rejected draft: the reason is the change request, everything else stays."""
+    parts = [f"This is a redraft. Draft {number} was rejected, and the reason of the human is your change request:\n\n{reason}\n",
+             f"Start from draft {number}, whose files follow. Make exactly the changes the reason asks for, and keep everything "
+             f"the reason does not name as it is: the same files under the same names, the same tests, criteria, limits and "
+             f"paths. Write every file of draft {number} again, changed or unchanged; add, rename or remove a file only if the "
+             f"reason asks for it. Then add to {folder}/notes.md (keep what it holds) a heading '## Draft {number + 1}' and, under "
+             "it, one line per change you made: the file and the part of the reason it answers. A change the reason did not ask "
+             "for is listed there too, with why.\n"]
+    parts += [f"--- {path}, as in draft {number} ---\n{content}" for path, content in files.items()]
+    return "\n".join(parts)
+
+
 def instruction(project: Path, inputs: dict[str, Any], files: list[str]) -> str:
     """What the agent is told: the phase, the intent, the answers, the rejected drafts, the forms. Nothing else."""
     folder = f"{INTENTS}/{inputs['task']}"
@@ -155,6 +185,7 @@ def instruction(project: Path, inputs: dict[str, Any], files: list[str]) -> str:
     else:
         parts.append(f"The questions you asked ({folder}/questions.md):\n\n{text('questions.md')}\n\n"
                      f"The answers of the human ({folder}/answers.md):\n\n{text('answers.md')}\n")
+        rejected = rejected_draft(project, inputs, text("rejected.md"))
         if text("rejected.md"):
             parts.append(f"Earlier drafts were rejected for these reasons; this draft must meet them:\n\n{text('rejected.md')}\n")
         parts.append(f"Phase 2, draft. Write exactly these files and change no other:\n"
@@ -164,7 +195,11 @@ def instruction(project: Path, inputs: dict[str, Any], files: list[str]) -> str:
                      f"model: {inputs['model']}.\n"
                      f"- the acceptance tests under tests/acceptance/, new files only, as pytest tests that name the requirement "
                      f"with @pytest.mark.req(\"{requirement}\"); they must fail on the project as it is and pass when the task is "
-                     f"done. Never change a file another task names.\n\n{FORMS}")
+                     f"done. Never change a file another task names.\n"
+                     + (f"- {folder}/notes.md: what you changed compared with the rejected draft, as told below.\n" if rejected else "")
+                     + f"\n{FORMS}")
+        if rejected:
+            parts.append(redraft_rules(folder, *rejected))
     return "\n".join(parts)
 
 
@@ -197,7 +232,7 @@ def draft_problems(project: Path, inputs: dict[str, Any], files: list[str]) -> l
             text = (project / path).read_text(encoding="utf-8")
             data = json.loads(text) if path.endswith(".json") else yaml.safe_load(text)
         except (OSError, ValueError, yaml.YAMLError) as exc:
-            problems.append(f"{path} is not valid {'JSON' if path.endswith('.json') else 'YAML'}: {' '.join(str(exc).split())}")
+            problems.append(f"{path} is not valid {'JSON' if path.endswith('.json') else 'YAML'}{_where(exc)}")
             continue
         kind = kinds.get(path)
         if kind is None:
@@ -206,8 +241,18 @@ def draft_problems(project: Path, inputs: dict[str, Any], files: list[str]) -> l
         if form:
             problems.append(f"{path} does not fit the form of a {kind}: {form}")
         elif data["id"] != Path(path).stem:
-            problems.append(f"{path} holds the identifier {data['id']}, which does not fit its name")
+            problems.append(f"{path} holds an identifier that does not fit its name")
     return problems
+
+
+def _where(exc: Exception) -> str:
+    """Line and column of a parse error, never the text around it: the report holds no content of the model."""
+    mark = getattr(exc, "problem_mark", None)                                  # yaml.MarkedYAMLError
+    if mark is not None:
+        return f" (line {mark.line + 1}, column {mark.column + 1})"
+    if isinstance(exc, json.JSONDecodeError):
+        return f" (line {exc.lineno}, column {exc.colno})"
+    return ""
 
 
 def package(args) -> int:

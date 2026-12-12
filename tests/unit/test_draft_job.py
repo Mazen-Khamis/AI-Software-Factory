@@ -261,6 +261,35 @@ def test_instruction_holds_the_intent_the_answers_and_the_reasons_and_nothing_of
     assert "at most 7 questions" in text and "Assumption if not answered:" in text and "Only the loaded ones." not in text
 
 
+@pytest.mark.req("FR-179", "SR-051")
+def test_the_instruction_of_a_redraft_starts_from_the_rejected_draft_with_the_reason_as_the_change_request(checkouts, tmp_path, job_env, monkeypatch):
+    """Finding of 12 Dec 2026: a reason that said "change nothing else" got a rewritten draft. The rejected draft is the start."""
+    checkouts.intent()
+    checkouts.add({f"{FOLDER}/questions.md": b"1. Which members?\n   Assumption if not answered: all.\n"})
+    checkouts.add({f"{FOLDER}/answers.md": b"All.\n"})
+    task_text = f"schema: factory/task/1\nid: {TASK}\n# draft 1 of the task\n"
+    draft = {f"tasks/{TASK}.yaml": task_text.encode(), "tests/acceptance/test_report.py": b"def test_report():\n    assert False\n",
+             "tests/acceptance/members.json": b"[1, 2]\n"}
+    rejected = checkouts.add(draft)
+    reason = "Name the members by their number. Change nothing else."
+    checkouts.add({**{path: None for path in draft},
+                   f"{FOLDER}/rejected.md": f"# Rejected drafts\n\n## Rejected 1 (2026-12-12T08:00:00Z, draft {rejected})\n\n{reason}\n".encode()})
+    project = checkouts.checked_out()
+    for name, value in (("DRAFT_COMMIT", checkouts.commits[-1]), ("BASE_COMMIT", checkouts.base), ("PHASE", "draft")):
+        monkeypatch.setenv(name, value)
+    work = tmp_path / "work"
+    assert script.main(["check", "--project", str(project), "--signers", str(checkouts.signers), "--work", str(work)]) == 0
+    text = (work / "instruction.txt").read_text(encoding="utf-8")
+    assert f"Draft 1 was rejected, and the reason of the human is your change request:\n\n{reason}\n" in text
+    assert "Start from draft 1" in text and "keep everything the reason does not name as it is" in text and "'## Draft 2'" in text
+    assert f"- {FOLDER}/notes.md: what you changed" in text
+    assert f"--- tasks/{TASK}.yaml, as in draft 1 ---\n{task_text}" in text
+    assert "--- tests/acceptance/members.json, as in draft 1 ---\n[1, 2]\n" in text
+    assert "intent.md, as in draft" not in text                        # the intent folder is given as itself, not as the draft
+    assert f"{FOLDER}/notes.md" in script.allowed_paths(checkouts.inputs("draft"))
+    assert f"{FOLDER}/notes.md" not in script.allowed_paths(checkouts.inputs("questions"))
+
+
 # ---------------------------------------------------------------- the package
 
 def scanner(tmp_path, exit_code):
@@ -337,11 +366,12 @@ def test_no_package_for_a_draft_that_does_not_parse_or_fit_its_form_and_the_reas
     assert script.main(["package", "--project", str(folder), "--git-dir", str(git_dir), "--work", str(work),
                         "--gitleaks", scanner(tmp_path, 0), "--out", str(work / "package")]) == 0
     state = json.loads((work / "package-state.json").read_text(encoding="utf-8"))
-    expected = {"yaml": f"requirements/{REQUIREMENT}.yaml is not valid YAML: mapping values are not allowed",
-                "form": f"tasks/{TASK}.yaml does not fit the form of a task: ", "json": "tests/acceptance/members.json is not valid JSON: ",
+    expected = {"yaml": f"requirements/{REQUIREMENT}.yaml is not valid YAML (line 5, column ",
+                "form": f"tasks/{TASK}.yaml does not fit the form of a task: ", "json": "tests/acceptance/members.json is not valid JSON (line 1, column ",
                 "missing": f"tasks/{TASK}.yaml was not written"}
     assert state["made"] is False and expected[what] in state["reason"], state
     assert ("limits" in state["reason"]) == (what == "form") and "\n" not in state["reason"]
+    assert "every member" not in state["reason"] and "members" not in state["reason"].replace("members.json", "")   # no content of the model
     assert not (work / "package").exists()
     assert script.build_report(work)["package"]["reason"] == state["reason"]      # the reason reaches the core
 

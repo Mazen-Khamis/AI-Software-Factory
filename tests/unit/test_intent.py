@@ -134,6 +134,39 @@ def test_a_rejected_draft_is_drafted_again_with_the_reason_and_the_fourth_draft_
 
 
 @pytest.mark.req("FR-179")
+def test_a_redraft_is_compared_with_the_rejected_draft_file_by_file_and_the_notes_of_the_agent_are_shown(made):
+    """Finding of 12 Dec 2026: a rejection that asked for one change got a rewritten draft. Every change is now visible."""
+    def renaming(folder, inputs):
+        scripted_agent(folder, inputs)
+        if inputs["phase"] != "draft":
+            return
+        intents = folder / ".factory" / "intents" / inputs["task"]
+        notes = intents / "rejected.md"
+        attempt = notes.read_text(encoding="utf-8").count("## Rejected ") + 1 if notes.is_file() else 1
+        data = f"members{attempt}.json"
+        (folder / "tests" / "acceptance" / data).write_text('{"members": 3}\n', encoding="utf-8")
+        task = folder / "tasks" / f"{inputs['task']}.yaml"
+        task.write_text(task.read_text(encoding="utf-8").replace("test_support: []", f"test_support: [tests/acceptance/{data}]"), encoding="utf-8")
+        if attempt > 1:
+            (intents / "notes.md").write_text(f"## Draft {attempt}\n- tests/acceptance/{data}: renamed the data file, not asked for\n", encoding="utf-8")
+
+    made.drafting.agent = renaming
+    first = to_draft(made)
+    assert "compared with" not in first.out
+    rejected = made.factory("intent", NEW, "--reject", "--reason", "Report the force in kN. Change nothing else.")
+    assert rejected.code == 0, rejected
+    assert "compared with the rejected draft 1, this draft:" in rejected.out
+    for line in ("changes tests/acceptance/test_report.py (+1 -1)", "removes tests/acceptance/members1.json",
+                 "adds tests/acceptance/members2.json (+1)", f"changes tasks/{NEW}.yaml (+1 -1)"):
+        assert f"\n  {line}\n" in rejected.out, line
+    assert f"the notes of the drafting agent ({FOLDER}/notes.md):\n## Draft 2\n- tests/acceptance/members2.json: renamed" in rejected.out
+    assert on_branch(made, f"{FOLDER}/notes.md").startswith(b"## Draft 2")
+    data = made.factory("intent", NEW, "--json").json["data"]
+    assert len(data["redraft_changes"]) == 5 and "removes tests/acceptance/members1.json" in data["redraft_changes"]
+    assert data["waits_for"] == "approval" and "notes.md" in data["intent_files"] and "notes.md" not in str(data["draft_files"])
+
+
+@pytest.mark.req("FR-179")
 def test_intent_is_refused_for_a_task_that_exists_and_answers_are_refused_before_the_questions(made):
     exists = made.factory("intent", TASK, INTENT)
     assert exists.code == 1 and "exists on the default branch" in exists.out

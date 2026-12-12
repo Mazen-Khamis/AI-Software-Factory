@@ -1325,7 +1325,7 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
     files = draft_module.draft_files(session.project, found)
     data = {"task": task, "branch": found.branch, "head": found.head, "base": found.base, "requirement": found.requirement,
             "phase_run": phase, "rejections": found.rejections, "intent_files": [p.removeprefix(folder + "/") for p in found.files],
-            "draft_files": files}
+            "draft_files": files, "redraft_changes": []}
     if found.rejections >= draft_module.MAX_DRAFTS and not found.has_draft:
         text = f"{draft_module.MAX_DRAFTS} drafts of {task} were rejected; no further draft is made. The branch {found.branch} holds them"
         out.show(text, "red")
@@ -1335,6 +1335,7 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
         out.show(f"the draft of {task} on {found.branch} at {found.head[:7]} changes:")
         for path in files:
             out.show(f"  {path}")
+        data["redraft_changes"] = _show_redraft(session, found)
         return Result("done", {**data, "waits_for": "approval"}, command(session.command(f"approve task {task} --from {found.branch}")))
     if f"{folder}/answers.md" not in found.files:
         out.show(f"the drafting agent asks ({folder}/questions.md):")
@@ -1342,6 +1343,22 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
         return Result("done", {**data, "waits_for": "answers"},
                       action(f"write your answers to a file, then run: {session.command(f'intent {task} --answers FILE')}"))
     return Result("done", {**data, "waits_for": "draft"}, command(session.command(f"intent {task}")))
+
+
+def _show_redraft(session: Session, found) -> list[str]:
+    """After a rejection: every difference of the draft against the rejected one, and the notes of the agent, for the human
+    to hold against the reason. The core cannot tell a change the reason asked for from one it did not; the human can."""
+    changes = draft_module.redraft_changes(session.project, found)
+    if not changes:
+        return []
+    folder, out = draft_module.folder_of(found.task), session.out
+    out.show(f"compared with the rejected draft {found.rejections}, this draft:")
+    for line in changes:
+        out.show(f"  {line}")
+    if f"{folder}/notes.md" in found.files:
+        out.show(f"the notes of the drafting agent ({folder}/notes.md):")
+        out.show(draft_module.file_text(session.project, found, "notes.md").rstrip())
+    return changes
 
 
 def _approve_draft(session: Session, key, task: str, args) -> Result:

@@ -75,11 +75,15 @@ class Draft:
             return "draft"
         return None
 
+    def draft_paths(self) -> list[str]:
+        """Where the draft itself lies: the requirement, the task and the acceptance tests."""
+        return [f"requirements/{self.requirement}.yaml", f"tasks/{self.task}.yaml", "tests/acceptance"]
+
     def allowed_paths(self, phase: str) -> list[str]:
         """What the agent may change in this phase: the patch is cut to these paths."""
         if phase == "questions":
             return [f"{folder_of(self.task)}/questions.md"]
-        return [f"requirements/{self.requirement}.yaml", f"tasks/{self.task}.yaml", "tests/acceptance"]
+        return [*self.draft_paths(), f"{folder_of(self.task)}/notes.md"]
 
     def job_inputs(self, phase: str) -> dict[str, str]:
         return {"task": self.task, "draft_commit": self.head, "phase": phase, "requirement": self.requirement,
@@ -173,6 +177,30 @@ def draft_files(repo: Path | str, draft: Draft) -> list[str]:
     """The files of the branch outside the intent folder that differ from the base: the draft itself."""
     changed = _out(repo, "diff", "--name-only", "--no-renames", draft.base, draft.head).splitlines()
     return sorted(path for path in changed if not path.startswith(folder_of(draft.task) + "/"))
+
+
+def rejected_head(repo: Path | str, draft: Draft) -> str | None:
+    """The commit of the last rejected draft, as rejected.md names it; None if no draft was rejected."""
+    if f"{folder_of(draft.task)}/rejected.md" not in draft.files:
+        return None
+    found = re.findall(r"^## Rejected \d+ \(\S+, draft ([0-9a-f]{40})\)$", file_text(repo, draft, "rejected.md"), re.M)
+    return found[-1] if found else None
+
+
+def redraft_changes(repo: Path | str, draft: Draft) -> list[str]:
+    """How the draft differs from the last rejected one, file by file: what the human holds against the reason."""
+    rejected = rejected_head(repo, draft)
+    if rejected is None or not draft.has_draft:
+        return []
+    paths = draft.draft_paths()
+    status = {path: code for code, path in (line.split("\t") for line in
+              _out(repo, "diff", "--name-status", "--no-renames", rejected, draft.head, "--", *paths).splitlines())}
+    verbs, counts = {"A": "adds", "D": "removes", "M": "changes"}, {}
+    for line in _out(repo, "diff", "--numstat", "--no-renames", rejected, draft.head, "--", *paths).splitlines():
+        added, removed, path = line.split("\t")
+        if added != "-":                                                   # a binary file has no line counts
+            counts[path] = f" (+{added} -{removed})" if status[path] == "M" else f" (+{added})" if status[path] == "A" else ""
+    return [f"{verbs.get(code, code)} {path}{counts.get(path, '')}" for path, code in sorted(status.items())]
 
 
 def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: bytes, key: Path | str, principal: str) -> Draft:
