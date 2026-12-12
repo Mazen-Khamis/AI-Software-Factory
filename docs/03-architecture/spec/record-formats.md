@@ -133,7 +133,7 @@ Report the axial force of every member as a list, so that a report can be printe
 
 **Questions** (`questions.md`): written by the drafting agent in the phase `questions`, at most seven, numbered, each followed by one line `Assumption if not answered: …`. **Answers** (`answers.md`): the file the human named with `--answers`, verbatim. **Rejected drafts** (`rejected.md`): one section `## Rejected N (<time>, draft <commit>)` with the reason per rejection; the files of the rejected draft are taken off the branch in the same commit, and stay in its history.
 
-The draft itself is the requirement, the task and the acceptance tests in the forms of section 5. `factory approve task TASK-NNNN --from draft/TASK-NNNN` merges the tree of the branch as one owner change on top of the default branch and then writes the one approval of the states of section 6.
+The draft itself is the requirement, the task and the acceptance tests in the forms of section 5. Before the job packages them, and again before the core commits them, every YAML and JSON file of the draft must parse and the requirement and the task must fit their forms (the job uses the forms of the gate script, the core those of `schemas/`); a draft that fails is not committed, and `factory intent` names the file and the problem (added on 12 Dec 2026 after the first live use, not reviewed). `factory approve task TASK-NNNN --from draft/TASK-NNNN` merges the tree of the branch as one owner change on top of the default branch and then writes the one approval of the states of section 6.
 
 ## 6. Records
 

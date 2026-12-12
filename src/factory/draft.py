@@ -13,6 +13,7 @@ owner change and signs the states of the task.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import re
 import subprocess
@@ -21,6 +22,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from factory.cli import views
 from factory.status import ArtifactError, read_requirement, read_task
@@ -188,10 +191,43 @@ def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: 
         raise DraftError(f"the drafting job changed a file outside the allowed paths of the phase {phase}: {outside[0]}")
     if not changed:
         raise DraftError(f"the drafting job changed nothing in the phase {phase}")
+    if phase == "draft":
+        problems = draft_problems(repo, tree, draft, changed)
+        if problems:
+            raise DraftError("the draft of the drafting job is not committed: " + "; ".join(problems))
     message = f"Questions for {draft.task} by the drafting agent" if phase == "questions" else f"Draft {draft.rejections + 1} of {draft.task} by the drafting agent"
     commit = _sign(repo, tree, draft.head, message, key, principal)
     _push(repo, remote, draft.branch, commit, draft.head)
     return read_draft(repo, draft.task)
+
+
+def draft_problems(repo: Path | str, tree: str, draft: Draft, changed: list[str]) -> list[str]:
+    """Why the files the job wrote cannot become the draft: a YAML or JSON file that does not parse, a requirement or a
+    task that is missing or does not fit its form. The job checks the same before it packages; the core commits nothing
+    the check fails, whatever the job did."""
+    records = {f"requirements/{draft.requirement}.yaml": (read_requirement, draft.requirement),
+               f"tasks/{draft.task}.yaml": (read_task, draft.task)}
+    problems, unparsed = [], set()
+    for path in changed:
+        if not path.endswith((".yaml", ".yml", ".json")) or _git(repo, "cat-file", "-e", f"{tree}:{path}").returncode != 0:
+            continue                                   # not a YAML or JSON file, or a removed one
+        try:
+            text = _show(repo, tree, path).decode("utf-8")
+            json.loads(text) if path.endswith(".json") else yaml.safe_load(text)
+        except (ValueError, yaml.YAMLError) as exc:
+            problems.append(f"{path} is not valid {'JSON' if path.endswith('.json') else 'YAML'}: {' '.join(str(exc).split())}")
+            unparsed.add(path)
+    for path, (read, name) in records.items():
+        if path in unparsed:
+            continue
+        if _git(repo, "cat-file", "-e", f"{tree}:{path}").returncode != 0:
+            problems.append(f"{path} was not written")
+            continue
+        try:
+            read(repo, tree, name)
+        except ArtifactError as exc:
+            problems.append(f"{exc.path}: {' '.join(exc.reason.split())}")
+    return problems
 
 
 def delete(repo: Path | str, remote: str, draft: Draft) -> None:

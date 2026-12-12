@@ -36,7 +36,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -403,8 +403,11 @@ def scan(gitleaks: str, patch: bytes) -> str | None:
 
 
 def make_package(project: Path, git_dir: Path, order_data: dict[str, Any], state: dict[str, Any], gitleaks: str,
-                 out: Path) -> dict[str, Any]:
-    """Make `change.patch` and `manifest.json` under `out` (adapter contract, 4.2, step 5). Returns what happened."""
+                 out: Path, problems_of: Callable[[list[str]], list[str]] = lambda files: []) -> dict[str, Any]:
+    """Make `change.patch` and `manifest.json` under `out` (adapter contract, 4.2, step 5). Returns what happened.
+
+    `problems_of` judges the changed files before anything is packaged: the drafting job checks its draft with it.
+    """
     def none(reason: str, secret: bool = False) -> dict[str, Any]:
         return {"made": False, "reason": reason, "secret_found": secret}
 
@@ -425,6 +428,9 @@ def make_package(project: Path, git_dir: Path, order_data: dict[str, Any], state
     files = sorted(name for name in names.stdout.decode("utf-8", errors="replace").split("\0") if name)
     if not patch or not files:
         return none("the agent changed nothing inside the allowed paths")
+    problems = problems_of(files)
+    if problems:
+        return none("; ".join(problems))
     if len(patch) > MAX_PATCH_BYTES:
         return none(f"the patch has {len(patch)} bytes; the limit is {MAX_PATCH_BYTES}")
     found = scan(gitleaks, patch)

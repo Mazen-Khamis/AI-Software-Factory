@@ -177,6 +177,30 @@ def test_the_core_refuses_a_patch_of_the_job_that_leaves_the_paths_of_the_phase(
     assert on_branch(made, f"{FOLDER}/questions.md") is None and on_branch(made, f"{FOLDER}/intent.md").startswith(b"# Intent for")
 
 
+@pytest.mark.req("FR-179")
+def test_a_draft_whose_yaml_does_not_parse_is_not_committed_and_the_reason_names_the_file(made):
+    """The core checks the files of the draft before it commits them, whatever the job did (finding of 12 Dec 2026)."""
+    def unparsable(folder, inputs):
+        scripted_agent(folder, inputs)
+        if inputs["phase"] == "draft":
+            (folder / "requirements" / f"{inputs['requirement']}.yaml").write_text(
+                f"schema: factory/requirement/1\nid: {inputs['requirement']}\nstatement: The report.\n"
+                "acceptance_criteria:\n  - Assumption: the report lists: every member\n", encoding="utf-8")
+
+    made.drafting.agent = unparsable
+    assert made.factory("intent", NEW, INTENT).code == 0
+    file = made.tmp / "answers.md"
+    file.write_text("Every member.\n", encoding="utf-8")
+    refused = made.factory("intent", NEW, "--answers", str(file))
+    assert refused.code == 1 and "is not committed: requirements/REQ-0002.yaml is not valid YAML: mapping values" in refused.out, refused
+    assert refused.next == f"factory intent {NEW}"
+    assert on_branch(made, "requirements/REQ-0002.yaml") is None and on_branch(made, f"tasks/{NEW}.yaml") is None
+    assert on_branch(made, f"{FOLDER}/answers.md") == b"Every member.\n"                  # the answers stay
+    made.drafting.agent = scripted_agent
+    again = made.factory("intent", NEW)
+    assert again.code == 0 and again.next == f"factory approve task {NEW} --from {BRANCH}", again
+
+
 # ------------------------------------------------------------------ FR-180
 
 @pytest.mark.req("FR-180", "FR-030")
@@ -237,7 +261,16 @@ def test_approve_from_refuses_a_draft_that_changes_the_tests_of_another_task_or_
             path.write_text(path.read_text(encoding="utf-8").replace("limits: {time_minutes: 20, turns: 30, runs: 3}\n", ""), encoding="utf-8")
 
     made.drafting.agent = unfit
-    made.factory("intent", NEW, "--reject", "--reason", "It touches the tests of TASK-0001.")
+    rejected = made.factory("intent", NEW, "--reject", "--reason", "It touches the tests of TASK-0001.")
+    assert rejected.code == 1 and f"tasks/{NEW}.yaml" in rejected.out and "limits" in rejected.out, rejected   # not committed
+    assert on_branch(made, f"tasks/{NEW}.yaml") is None
+    # A task that does not fit its form on a draft branch the core did not write is refused at the approval as well.
+    unfit_task = (f"schema: factory/task/1\nid: {NEW}\nrequirement: REQ-0002\nacceptance_tests: [tests/acceptance/test_report.py]\n"
+                  "test_support: []\nallowed_paths: [src/trusscalc/]\ninstruction: Implement the report.\nmodel: claude-x\n")
+    made.project.commit(BRANCH, {f"tasks/{NEW}.yaml": unfit_task.encode("utf-8"), "requirements/REQ-0002.yaml":
+                                 b"schema: factory/requirement/1\nid: REQ-0002\nstatement: The report.\nacceptance_criteria: [x]\n",
+                                 "tests/acceptance/test_report.py": b"def test_report():\n    assert False\n"}, key=made.project.factory)
+    made.project.git("push", "--quiet", "origin", f"refs/heads/{BRANCH}:refs/heads/{BRANCH}")
     refused = made.factory("approve", "task", NEW, "--from", BRANCH)
     assert refused.code == 1 and f"tasks/{NEW}.yaml" in refused.out and "limits" in refused.out, refused
     assert made.records() == [] and made.github.pulls == []

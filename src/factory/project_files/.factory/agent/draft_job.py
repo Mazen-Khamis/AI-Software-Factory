@@ -12,13 +12,15 @@ applies. The helpers of the agent job are reused: both scripts lie in the
 same folder of the trusted checkout.
 
     check    the draft checkout is the trusted commit plus the intent folder, in signed commits
-    package  the patch of the allowed paths of the phase, scanned for secrets
+    package  the patch of the allowed paths of the phase, scanned for secrets; a draft whose YAML or JSON does
+             not parse, or whose requirement or task does not fit its form, makes no package and names the reason
     report   numbers and names of what happened, never the content of the model
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -26,8 +28,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "gate"))
 import agent_job  # noqa: E402  (the shipped script beside this one)
+import approval_gate  # noqa: E402  (the shipped gate script: the forms of the requirement and the task, one implementation)
 from agent_job import GOOD_SIGNATURE, MODEL, Refused, agent_state, env, number, output, read_json, write_json  # noqa: E402
 
 REPORT_SCHEMA = "factory/draft-report/1"
@@ -177,6 +183,33 @@ def check(args) -> int:
 
 # --------------------------------------------------------------------- package
 
+def draft_problems(project: Path, inputs: dict[str, Any], files: list[str]) -> list[str]:
+    """Why the files the agent wrote cannot become the draft: a YAML or JSON file that does not parse, a requirement or
+    a task that is missing or does not fit its form. Found before the package, so that the job ends with the reason."""
+    if inputs["phase"] != "draft":
+        return []
+    kinds = {f"requirements/{inputs['requirement']}.yaml": "requirement", f"tasks/{inputs['task']}.yaml": "task"}
+    problems = [f"{path} was not written" for path in kinds if path not in files]
+    for path in files:
+        if not path.endswith((".yaml", ".yml", ".json")) or not (project / path).is_file():
+            continue
+        try:
+            text = (project / path).read_text(encoding="utf-8")
+            data = json.loads(text) if path.endswith(".json") else yaml.safe_load(text)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            problems.append(f"{path} is not valid {'JSON' if path.endswith('.json') else 'YAML'}: {' '.join(str(exc).split())}")
+            continue
+        kind = kinds.get(path)
+        if kind is None:
+            continue
+        form = approval_gate.form_problem(approval_gate.OWNER_SCHEMAS[kind], data)
+        if form:
+            problems.append(f"{path} does not fit the form of a {kind}: {form}")
+        elif data["id"] != Path(path).stem:
+            problems.append(f"{path} holds the identifier {data['id']}, which does not fit its name")
+    return problems
+
+
 def package(args) -> int:
     work = Path(args.work)
     inputs = read_json(work / "draft.json")
@@ -184,8 +217,9 @@ def package(args) -> int:
         raise Refused("the inputs of this job are missing; the check did not run")
     order = {"run": f"{inputs['task']} {inputs['draft_commit']}", "base_commit": inputs["draft_commit"],
              "allowed_paths": allowed_paths(inputs)}
-    made = agent_job.make_package(Path(args.project).resolve(), Path(args.git_dir).resolve(), order, agent_state(work),
-                                  args.gitleaks, Path(args.out))
+    project = Path(args.project).resolve()
+    made = agent_job.make_package(project, Path(args.git_dir).resolve(), order, agent_state(work), args.gitleaks, Path(args.out),
+                                  problems_of=lambda files: draft_problems(project, inputs, files))
     write_json(work / "package-state.json", made)
     output("made", "true" if made["made"] else "false")
     print("package made" if made["made"] else f"no package: {made['reason']}")
