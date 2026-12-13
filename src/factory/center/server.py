@@ -88,6 +88,11 @@ def static_files(folder: Path = STATIC) -> dict[str, Path]:
     """Every file of the frontend by the path it is served at; nothing outside this list is ever read."""
     files = {"/" + path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.suffix in CONTENT_TYPES}
     files["/"] = folder / "index.html"
+    dist = folder.parent / "next" / "dist"
+    files.update({"/next/" + path.relative_to(dist).as_posix(): path
+                  for path in dist.rglob("*") if path.suffix in CONTENT_TYPES})
+    if "/next/index.html" in files:
+        files["/next"] = files["/next/"] = files["/next/index.html"]
     return files
 
 
@@ -112,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
         if path is None:
             return self._send(404, TEXT, b"not found\n")
         body = path.read_bytes()
-        if path == self.server.static["/"]:
+        if path in (self.server.static["/"], self.server.static.get("/next")):
             body = body.replace(TOKEN_PLACE, TOKEN_PLACE[:-1] + self.server.token.encode("ascii") + b'"')
         self._send(200, CONTENT_TYPES[path.suffix], body)
 

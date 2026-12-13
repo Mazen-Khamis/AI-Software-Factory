@@ -95,6 +95,10 @@ def test_the_installed_package_serves_every_screen_of_the_mock_without_a_project
     try:
         address = f"http://127.0.0.1:{port}"
         assert get(address, "/", tries=60)[0] == 200
+        assert get(address, "/next")[0] == 200
+        for asset in (STATIC.parent / "next/dist/assets").iterdir():
+            assert get(address, "/next/assets/" + asset.name) == (200, asset.read_bytes())
+        assert get(address, "/next/package.json")[0] == 404
         not_served = [name for name in files_under(STATIC) if get(address, "/" + name)[0] != 200]
         assert not not_served, f"files of the frontend the installed package does not serve: {not_served}"
         for route in ROUTES:

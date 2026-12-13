@@ -49,3 +49,19 @@ RUN set -eu; \
     install -m 0755 "$tmp/actionlint" /usr/local/bin/actionlint; \
     rm -rf "$tmp"; \
     git --version; gh --version; gitleaks version; actionlint -version
+
+# Node LTS for ADR-0017. Checksums from nodejs.org/dist/v24.14.0/SHASUMS256.txt
+ARG NODE_VERSION=24.14.0
+ARG NODE_SHA256_AMD64=dbf5b8665dec15e59e6359a517fefb47b23fdb9152d8def975b9bca3dfc6d355
+ARG NODE_SHA256_ARM64=f44740cd218de8127f1c44c41510a3a740fa5c9c8d1cdce1c3bedada79f3cde7
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x64; checksum="$NODE_SHA256_AMD64" ;; \
+      arm64) arch=arm64; checksum="$NODE_SHA256_ARM64" ;; \
+      *) exit 1 ;; \
+    esac; \
+    archive="$(mktemp)"; \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.gz" -o "$archive"; \
+    echo "$checksum  $archive" | sha256sum -c -; \
+    tar -xzf "$archive" -C /usr/local --strip-components=1; \
+    rm "$archive"; node --version; npm --version
