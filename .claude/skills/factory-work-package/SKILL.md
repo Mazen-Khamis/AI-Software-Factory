@@ -32,9 +32,9 @@ The standing rules for any task in this repository. A task prompt only has to sa
 5. Read your own diff top to bottom (the delete pass of readable-code).
 
 ## Finish
-- One row in `docs/ai-use-log.md`.
+- One file `docs/ai-use-log/<yyyy-mm-dd>-<branch slug>.md` with the five fields of rule 7 of AGENTS.md (tool and model as actually used). Never a row in `docs/ai-use-log.md`, the frozen archive. `python tools/ai_use_log.py` prints the whole log and names a file that lacks a field.
 - Commit with a clear message. Do not push. The owner pushes.
-- Write `report.md` in the folder of the work (or the path the task names). The same text is the pull request description. Keep it short:
+- Write `report.md` under `docs/05-evaluation/reports/<yyyy-mm-dd>-<topic>/` (or the path the task names); there is no index of the reports to edit. The same text is the pull request description. Keep it short:
   1. What the human should read first (at most 5 points)
   2. What was built, with how to run it (one command if possible)
   3. Decisions you took

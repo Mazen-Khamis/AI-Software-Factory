@@ -29,7 +29,7 @@ The numbers give the order in which the documents came to be: from why, over wha
 | [07-optimization/](07-optimization/) | What the use of the factory taught: findings, proposals, the backlog of the command center, research for the next stage |
 | [90-archive/](90-archive/) | Documents from before version 1.0 of the vision. Superseded; their links may be dead |
 | [releases/](releases/) | The report of each release |
-| [ai-use-log.md](ai-use-log.md) | Every work session in which an AI was used, and how its result was checked |
+| [ai-use-log.md](ai-use-log.md), [ai-use-log/](ai-use-log/) | Every work session in which an AI was used, and how its result was checked: the archive until 13 Dec 2026, then one file per session; `python tools/ai_use_log.py` prints both as one table |
 
 ## By question
 
@@ -56,7 +56,7 @@ The numbers give the order in which the documents came to be: from why, over wha
 | What does release v0.2.0 hold, and what is open? | [v0.2.0-report.md](releases/v0.2.0-report.md), [CHANGELOG.md](../CHANGELOG.md) |
 | How is stage B measured, and where does stage A.1 stand? | [kpi-baseline-v0.2.md](05-evaluation/kpi-baseline-v0.2.md) (draft: the four indicators, the counts found, the blanks the human fills) |
 | What is planned or left out? | [stage-a-plan.md](06-backlog/stage-a-plan.md), [backlog.md](06-backlog/backlog.md), [command-center-backlog.md](07-optimization/command-center-backlog.md), [draft 3 of RC-003](02-requirements/change-requests/RC-003-stage-a1-draft.md) and [draft 5](02-requirements/change-requests/RC-003-stage-a1-draft-5.md), [the proposal for `factory init`](03-architecture/spec/factory-init.md), the [RC-005](02-requirements/change-requests/RC-005-session-key-draft.md) (approved) (approval in a session) and the [proposal for keys and an installed package](03-architecture/spec/installed-package-trust.md) |
-| What did a work session deliver? | the reports, listed in [05-evaluation/reports/README.md](05-evaluation/reports/README.md): [contract](05-evaluation/reports/2026-12-03-command-center-contract/report.md), [command center v0](05-evaluation/reports/2026-12-03-command-center-v0/report.md), [night 2](05-evaluation/reports/2026-12-04-night-2/report.md), [workspace](05-evaluation/reports/2026-12-04-workspace/report.md), [stored head on Windows](05-evaluation/reports/2026-12-04-head-store-windows/report.md) |
+| What did a work session deliver? | the reports under [05-evaluation/reports/](05-evaluation/reports/README.md), one folder per session, named by date; among them [contract](05-evaluation/reports/2026-12-03-command-center-contract/report.md), [command center v0](05-evaluation/reports/2026-12-03-command-center-v0/report.md), [night 2](05-evaluation/reports/2026-12-04-night-2/report.md), [workspace](05-evaluation/reports/2026-12-04-workspace/report.md), [stored head on Windows](05-evaluation/reports/2026-12-04-head-store-windows/report.md) |
 | Can the platform enforce the separation at all? | [experiment E1](05-evaluation/experiments/E1-agent-execution-and-trust.md), results [part 1](05-evaluation/experiments/E1-results-part-1.md) and [part 2](05-evaluation/experiments/E1-results-part-2.md) |
 | What does the literature say? | [research-results.md](00-research/research-results.md) |
 

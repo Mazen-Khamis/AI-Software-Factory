@@ -2,14 +2,27 @@
 
 This log fulfils course constraint C5 of the [vision](01-vision/vision.md) and constraint CR-005 of the [requirements](02-requirements/06-constraints.md).
 
+**Frozen on 13 Dec 2026.** The table below is the archive of the entries written up to that day, and nothing is added to it. Every later work session writes one file of its own under [ai-use-log/](ai-use-log/), named `<yyyy-mm-dd>-<branch slug>.md` (the date of the session and the branch without `wp/`, for example `2026-12-13-backend-night-1.md`), with the five fields of a row of this table, one line each:
+
+```
+# wp/<branch slug>, <day> <Mon> <year>
+
+- **Date:** 13 Dec 2026
+- **Tool and model:** <the tool and the model as actually used>
+- **Task:** <what was asked, where, under which rules>
+- **Result and affected files:** <what came of it, and the files>
+- **Human review:** Open
+```
+
+One file per work session and branch, not per commit, and no running number in the name or the text: two branches never have to change the same file, so parallel work packages merge without a conflict (the reason of the change; before, every branch appended a row here and the index of the reports, and parallel branches always conflicted). `python tools/ai_use_log.py` prints the archive and the folder as one table, numbering the files on from the last row below; a test checks that every file has its five fields.
+
 ## Rules
 
-- Every work session in which an AI tool created or changed content of this repository gets an entry.
+- Every work session in which an AI tool created or changed content of this repository gets an entry: a row here until 13 Dec 2026, a file under `ai-use-log/` since.
 - An entry names the date, the tool and model, the task, the result with the affected files, and the state of human review.
-- "Open" in the review column means: generated, but not yet reviewed for content by a human.
-- New entries are added at the end of the table.
+- "Open" in the review field means: generated, but not yet reviewed for content by a human.
 
-## Entries
+## Entries until 13 Dec 2026
 
 | No. | Date | Tool and model | Task | Result and affected files | Human review |
 | --- | --- | --- | --- | --- | --- |
