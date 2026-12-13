@@ -1,6 +1,6 @@
 # ADR-0017: The Technology of the Command Center's Frontend for Stage B
 
-Status: accepted by the owner, 13 Dec 2026, with option (c) and variant (1) of shipping built files (open point 1 decided); open points 2 and 3 are decided at UI.0. Supersedes point 5 of [ADR-0010](ADR-0010-command-center-technology.md) (proposed, never accepted); leaves the contract ([contract.md](../spec/command-center/contract.md)) and the read-only boundary (FR-164, IR-025 to IR-028) as they are. Belongs with the [audit](../spec/command-center/audit-stage-b.md), the [information architecture](../spec/command-center/information-architecture-stage-b.md), the [design brief](../spec/command-center/design-brief-stage-b.md) and the [roadmap](../spec/command-center/roadmap-ui.md). Follows the [architecture principles](../principles.md).
+Status:  accepted, 10 Dec 2026, Mazen Khamis, with option (c) and variant (1) of shipping built files (open point 1 decided); open points 2 and 3 are decided at UI.0. Supersedes point 5 of [ADR-0010](ADR-0010-command-center-technology.md) (proposed, never accepted); leaves the contract ([contract.md](../spec/command-center/contract.md)) and the read-only boundary (FR-164, IR-025 to IR-028) as they are. Belongs with the [audit](../spec/command-center/audit-stage-b.md), the [information architecture](../spec/command-center/information-architecture-stage-b.md), the [design brief](../spec/command-center/design-brief-stage-b.md) and the [roadmap](../spec/command-center/roadmap-ui.md). Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -67,3 +67,7 @@ The server change for UI.0 is one route prefix and one folder in `static_files()
 1. Decided by the owner, 13 Dec 2026: variant (1), the built files are committed.
 2. The schema-to-type generator (two candidates); decided at UI.0.
 3. Whether Playwright is needed at UI.0 or the existing smoke test with fixtures suffices; decided at UI.0.
+
+## Accepted by
+
+Mazen Khamis, 10 Dec 2026
