@@ -94,11 +94,11 @@ git config user.name "factory-agent"
 git config user.email "factory-agent@invalid"
 ```
 
-The repository is public, so the clone needs no sign-in. This user gets **no** sign-in to GitHub: no `gh auth login`, no token, no key of its own on the account of the human.
+The repository is public, so the clone needs no sign-in. Since 13 Dec 2026 (ADR-0015, VR-019; [agent-push-setup.md](agent-push-setup.md), sections 4 and 5) this user has exactly one sign-in to GitHub: `gh` holds the OAuth token of the machine account of the human in the credential store of Windows and is the credential helper of Git for github.com. It is no key, no token of the human's account and no file; the user still has no key of its own and no sign-in to the account of the human. (Until 13 Dec 2026 the user had no sign-in at all, and `gh auth status` said that nobody was logged in.)
 
-Check: `gh auth status` says that nobody is logged in; `cmdkey /list` shows no entry for GitHub; `git push --dry-run origin HEAD` asks for a sign-in or fails. Cancel the question.
+Check: `gh auth status` names the machine account, `github.com`, the protocol `https` and the scopes `gist`, `read:org` and `repo`, and nothing else; `cmdkey /list` shows one entry `gh:github.com` and no `git:https://github.com`; `git push --dry-run origin HEAD:refs/heads/main` is refused by the ruleset `main`.
 
-**How a branch reaches the human** (rule 5 of `AGENTS.md`: the owner pushes). Proposed: a bundle in a handover folder, because a bundle is a file of data, while fetching from a clone of another user makes the Git of the human read the configuration of that clone.
+**How a branch reaches the human.** Since 13 Dec 2026 the agent pushes its own branch `wp/<topic>` and opens a draft pull request (rule 5 of `AGENTS.md`). The bundle in a handover folder stays the way for a package that changes a workflow file and the fallback for a refused push: a bundle is a file of data, while fetching from a clone of another user makes the Git of the human read the configuration of that clone.
 
 - Once, elevated: `New-Item -ItemType Directory C:\factory-handover`, then `icacls C:\factory-handover /grant "factory-agent:(OI)(CI)M" "<owner>:(OI)(CI)M"`.
 - The agent, at the end of a session: `git bundle create C:\factory-handover\<branch>.bundle origin/main..<branch>`.

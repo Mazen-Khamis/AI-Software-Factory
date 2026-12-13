@@ -10,6 +10,7 @@ The standing rules for any task in this repository. A task prompt only has to sa
 ## Before you start
 - Confirm you are in the agent's own clone, never the owner's clone. If not, stop and report.
 - `FACTORY_HUMAN_KEY` stays empty. Never use the owner's configuration, keys or `gh` login.
+- The agent's own `gh` sign-in is the machine account of ADR-0015 (rule 11 of AGENTS.md); never run `gh auth token`, never print or copy the credential, never use it against a project repository.
 - Fetch with `git -c credential.helper= fetch origin main`. One session per clone.
 - Read the requirement or change request the task names. If the task needs something no requirement or proposed change request covers, build nothing for it and report it.
 - The human may be asleep: do not wait for answers. Decide, and record each decision in the report.
@@ -33,7 +34,7 @@ The standing rules for any task in this repository. A task prompt only has to sa
 
 ## Finish
 - One file `docs/ai-use-log/<yyyy-mm-dd>-<branch slug>.md` with the five fields of rule 7 of AGENTS.md (tool and model as actually used). Never a row in `docs/ai-use-log.md`, the frozen archive. `python tools/ai_use_log.py` prints the whole log and names a file that lacks a field.
-- Commit with a clear message. Do not push. The owner pushes.
+- Commit with a clear message. Push your branch `wp/<topic>` with the agent's own credential (`git push -u origin wp/<topic>`) and open a draft pull request (`gh pr create --draft --base main`); its description is the report. Never push `main`, `factory-records`, an `owner/*` branch or a workflow file: for a package that changes a file under `.github/workflows/`, and when a push is refused, write the bundle to `C:\factory-handover` instead. Never approve the pull request, never mark it ready, never merge it, also not after the owner approved it (rule 5 of AGENTS.md). The owner marks it ready and merges.
 - Write `report.md` under `docs/05-evaluation/reports/<yyyy-mm-dd>-<topic>/` (or the path the task names); there is no index of the reports to edit. The same text is the pull request description. Keep it short:
   1. What the human should read first (at most 5 points)
   2. What was built, with how to run it (one command if possible)
@@ -41,7 +42,7 @@ The standing rules for any task in this repository. A task prompt only has to sa
   4. What is uncertain or not done
   5. Checks with their real output (counts, exit codes)
   6. Diff size; if over about 400 changed lines, why
-- At the end print the branch name and the push command.
+- At the end print the branch name and the link of the draft pull request, or the path of the bundle.
 
 ## Stop rules
 - If a check fails and you cannot fix it within the task's scope, stop, commit what is green on the branch, and say so in the report.
