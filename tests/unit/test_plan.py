@@ -34,8 +34,9 @@ def plan_text(minutes=80, cost=0.42, attempts=3):
 def made(tmp_path, monkeypatch, capsys):
     """The project with a plan of its two tasks on main; the second task has a requirement and a test of its own."""
     project = CliProject(tmp_path, monkeypatch, capsys)
+    # its own allowed paths: two tasks of a plan whose paths overlap run one after the other (FR-184, test_plan_run)
     other = fixture("task.yaml").replace(b"id: TASK-0001", b"id: TASK-0002").replace(b"REQ-0001", b"REQ-0002") \
-        .replace(TEST_FILE.encode(), OTHER_TEST.encode())
+        .replace(TEST_FILE.encode(), OTHER_TEST.encode()).replace(b"src/trusscalc/", b"src/report/")
     project.project.commit("main", {
         f"plans/{PLAN}.yaml": plan_text(),
         "requirements/REQ-0002.yaml": fixture("requirement.yaml").replace(b"REQ-0001", b"REQ-0002"),

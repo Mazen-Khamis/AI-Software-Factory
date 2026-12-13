@@ -262,7 +262,7 @@ class ScriptedAdapter(AgentAdapter):
         content = f"prepared change of scenario {run.scenario}\n"
         if self.distinct_changes:
             content += f"run {work_order['run']}\n"
-        return make_package(named_run, work_order["base_commit"], path, content)
+        return make_package(named_run, work_order.get("continues", {}).get("commit") or work_order["base_commit"], path, content)
 
     # ----------------------------------------------------------- test hooks
 

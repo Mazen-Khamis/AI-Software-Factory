@@ -42,7 +42,7 @@ The permissions are those of the `GITHUB_TOKEN`. "Checks out" names what the job
 | `verify-trusted.yml` | `verify-trusted` | `contents: read` | none | the default branch at the commit of the run; the head of the pull request | yes |
 | `verify-trusted.yml` | `attest` | `contents: read`, `id-token: write`, `attestations: write` | none | nothing | no |
 | `approval-gate.yml` | `approval-gate` | `contents: read`, `actions: read`, `attestations: read` | none | the default branch; the records branch; for an owner branch only, the head of the pull request, read and never run | no |
-| `factory-agent.yml` | `agent` | `contents: read`, `actions: read` | `CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only | the default branch at the commit of the run; the records branch; the base commit of the work order | no |
+| `factory-agent.yml` | `agent` | `contents: read`, `actions: read` | `CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only | the default branch at the commit of the run; the records branch; the commit the work order starts from (its base commit, or the head of the task branch a correction attempt continues) | no |
 | `factory-draft.yml` | `draft` | `contents: read`, `actions: read` | `CLAUDE_CODE_OAUTH_TOKEN`, in the step `Run the agent` only | the default branch at the commit of the run; the draft branch at the commit the core named, read and never run | no |
 
 What follows from the table:

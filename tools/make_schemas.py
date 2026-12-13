@@ -28,7 +28,7 @@ def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
     p = {"schema": {"const": f"factory/{kind}/1"}}
     if record:
         p.update({"id": rid({"approval":"APR","rejection":"REJ","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC",
-                             "grant":"SES","session-end":"END"}[kind]),
+                             "grant":"SES","session-end":"END","plan-control":"PLC"}[kind]),
                   "created": s(T), "by": by})
     p.update(props)
     r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
@@ -119,14 +119,22 @@ states4 = obj({k: s(S) for k in ("frame","requirement","task","tests")})
 # `credential` is the access identifier the core read when it wrote the work order. A work order for
 # the adapter claude-code needs it, and its model name has the form of section 4 of the model provider
 # specification; work orders written before work package 11, and those of other adapters, have neither rule.
+# A work order of a task of a plan may be a correction attempt or a restart (RC-015, ADR-0019, proposed): `after` names
+# the run it follows; a correction attempt has `attempt` (2 or more) and `continues` the task branch of the failed
+# attempt at its head; a restart after the default branch moved has `after` alone (FR-182, FR-184).
+BRANCH = r"^factory/TASK-\d{4}/RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
+continues = obj({"branch": s(BRANCH), "commit": s(C)})
 schema("workorder", {"run": rid("RUN"), "task": s(r"^TASK-\d{4}$"), "base_commit": s(C),
         "starts_from": obj({"approval": rid("APR"), "states": states4}),
         "instruction": txt, "allowed_paths": paths, "limits": limits2,
-        "adapter": txt, "model_requested": txt, "credential": s(CRED)},
+        "adapter": txt, "model_requested": txt, "credential": s(CRED),
+        "attempt": {"type": "integer", "minimum": 2}, "after": rid("RUN"), "continues": continues},
        req=["run", "task", "base_commit", "starts_from", "instruction", "allowed_paths", "limits", "adapter", "model_requested"],
        by=factory,
        extra_rules=[{"if": {"properties": {"adapter": {"const": "claude-code"}}, "required": ["adapter"]},
-                     "then": {"required": ["credential"], "properties": {"model_requested": s(MODEL)}}}])
+                     "then": {"required": ["credential"], "properties": {"model_requested": s(MODEL)}}},
+                    {"if": {"required": ["attempt"]}, "then": {"required": ["after", "continues"]}},
+                    {"if": {"required": ["continues"]}, "then": {"required": ["attempt"]}}])
 RUN_CODES = ["none","start_failed","time_limit","turn_limit","agent_error","package_rejected","cancelled"]
 # Usage has two forms. The first is the one of run records written before work package 11. The second
 # is the one of the model provider specification, section 5: reported tokens, the estimate of the tool and
@@ -154,11 +162,13 @@ prov = obj({"adapter": obj({"name": txt, "version": txt}), "agent": obj({"name":
             "session": txt, "platform_run": {"oneOf": [NR, obj({"id": txt, "url": s(r"^https://")})]}},
            req=["adapter", "agent", "provider", "model_requested", "model_reported", "parameters", "usage", "session", "platform_run"])
 schema("run", {"work_order": rid("WO"), "started": {"oneOf": [s(T), {"const": "not started"}]}, "ended": s(T),
+        "attempt": {"type": "integer", "minimum": 2}, "after": rid("RUN"),       # as in the work order (RC-015, proposed)
         "outcome": {"enum": ["completed","failed","interrupted"]},
         "reason": obj({"code": {"enum": RUN_CODES}, "text": {"type": "string"}}),
         "provenance": prov,
         "package": {"oneOf": [{"const": "none"}, obj({"sha256": s(r"^[0-9a-f]{64}$"), "files": paths})]},
-        "implementation_commit": {"oneOf": [s(C), {"const": "none"}]}}, by=factory,
+        "implementation_commit": {"oneOf": [s(C), {"const": "none"}]}},
+       req=["work_order", "started", "ended", "outcome", "reason", "provenance", "package", "implementation_commit"], by=factory,
        extra_rules=[
          {"if": {"properties": {"outcome": {"const": "completed"}}}, "then": {"properties": {"reason": {"properties": {"code": {"const": "none"}}}}}},
          {"if": {"properties": {"outcome": {"enum": ["failed","interrupted"]}}}, "then": {"properties": {"reason": {"properties": {"code": {"not": {"const": "none"}}}}}}},
@@ -171,10 +181,13 @@ schema("evidence", {"task": s(r"^TASK-\d{4}$"), "work_order": rid("WO"), "agent_
                              "seeds": {"oneOf": [{"const": "none"}, {"type": "array", "items": {"type": ["integer","string"]}, "minItems": 1}]}}),
         "result": {"enum": ["passed","failed","not executable"]},
         "attestation": obj({"verified": {"type": "boolean"}, "signer_workflow": txt, "repository_id": txt})}, by=factory)
-BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded"]
+BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded","attempts_exhausted"]
 schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
         "affects": obj({"task": s(r"^TASK-\d{4}$"), "run": {"oneOf": [rid("RUN"), {"const": "none"}]}}),
-        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded"]}, "ref": txt})}, by=factory)
+        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded","attempts_exhausted"]}, "ref": txt})}, by=factory)
+# Pause and resumption of a plan (RC-015, ADR-0019, proposed): written with the recording key at the owner's word;
+# they make nothing happen, they stop and release the starts and merges of the plan (FR-182).
+schema("plan-control", {"plan": rid("PLN"), "action": {"enum": ["pause", "resume"]}, "reason": txt}, by=factory)
 schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt}, by=human)
 # Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
 # is written by the workflow without the factory; read with the same loader.
@@ -185,7 +198,12 @@ schema("result", {"repository_id": {"type": "integer", "minimum": 1},
         "implementation_commit": s(C), "definition_commit": s(C), "test_state": s(S),
         "result": {"enum": ["passed","failed","not executable"]},
         "environment": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}},
-        "tests": obj({k: count for k in ("total","failed","errors","skipped")})}, record=False)
+        "tests": obj({k: count for k in ("total","failed","errors","skipped")}),
+        # the tests that failed or errored, as pytest names them, at most fifty (RC-015, proposed): what a correction
+        # attempt is told; results written before 13 Dec 2026 have none
+        "failed_tests": {"type": "array", "maxItems": 50, "items": s(r"^[\x21-\x7e][\x20-\x7e]{0,199}$")}},
+       req=["repository_id", "run", "task", "run_ref", "pull_request", "implementation_commit", "definition_commit", "test_state",
+            "result", "environment", "tests"], record=False)
 # Result file of the verification run for an owner branch (ADR-0009, decision point 4). No task, no tests:
 # it names the base and the head that were judged. Its own schema, so that it is never read as a result of a task.
 schema("owner-result", {"kind": {"const": "owner_change"}, "repository_id": {"type": "integer", "minimum": 1},

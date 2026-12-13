@@ -52,9 +52,11 @@ import yaml
 from factory import gh_call
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, attempts_of, certificate_problem, run_name, signer_identity
+from factory import plan as plan_module
 from factory.records import RecordError, load_record, new_record_id
 from factory.records_branch import Record, RecordsBranch
-from factory.task_branch import BRANCH_NAME
+from factory.status import read_task
+from factory.task_branch import BRANCH_NAME, branch_name
 
 WORKFLOW = "verify-trusted.yml"
 WORKFLOW_PATH = f".github/workflows/{WORKFLOW}"
@@ -658,7 +660,7 @@ class Verification:
             ("definition_commit", data["definition_commit"], order["base_commit"], "the base commit of the work order"),
             ("test_state", data["test_state"], states["tests"], "the approved test state"),
             ("task", data["task"], order["task"], "the task of the work order"),
-            ("run_ref", data["run_ref"], order["run"], "the run of the work order"),
+            ("run_ref", data["run_ref"], branch_name(order).rsplit("/", 1)[1], "the run of the task branch"),
         ]
         for name, found, expected, meaning in checks:
             if found != expected:
@@ -774,7 +776,7 @@ class Verification:
         if not any(r.id == run_id for r in awaiting_verification(records)):
             return VerificationStep(run_id, "nothing: the verification of this run is recorded")
 
-        pull_request = self.open_pull_request(f"factory/{order['task']}/{run_id}")
+        pull_request = self.open_pull_request(branch_name(order))          # a correction attempt keeps the branch and the pull request
         number = pull_request.number
         if pull_request.head != run["implementation_commit"]:
             blocker = self._blocker(records, order, "verification_failed", number,
@@ -804,6 +806,9 @@ class Verification:
                                     "The verification run reported that the tests could not be executed.")
             return VerificationStep(run_id, "blocker written: verification_not_executable", (blocker,), number)
         if result != "passed" or not found.passed:
+            plan_id = plan_module.plan_of_approval(records, order["starts_from"]["approval"])
+            if result == "failed" and plan_id is not None:
+                return self._failed_in_a_plan(records, order, run, verified, plan_id, number)
             failed = [f"run {r} attempt {a}: {c}" for r, a, c in found.attempts if c != "success"]
             detail = ("The verification run reported failed tests." if result != "passed" else
                       "An attempt of the verification failed; a later attempt that passed does not count "
@@ -814,7 +819,34 @@ class Verification:
         evidence = self.record_evidence(order, run, verified)
         return VerificationStep(run_id, "evidence written: passed", (evidence,), number)
 
-    def _blocker(self, records: list[Record], order: dict[str, Any], code: str, pull_request: int, text: str) -> str:
+    def _failed_in_a_plan(self, records: list[Record], order: dict[str, Any], run: dict[str, Any], verified: VerifiedResult,
+                          plan_id: str, pull_request: int) -> VerificationStep:
+        """A failed verification of a task of a plan (RC-015, proposed; FR-182): the evidence says `failed`, and the next
+        correction attempt follows without a question while the plan allows one; the last failure writes the blocker
+        `attempts_exhausted`, or `run_limit` if the task's limit of runs ends it first (ADR-0019, AT-3 and AT-4)."""
+        run_id = order["run"]
+        evidence = self.record_evidence(order, run, verified)
+        task = read_task(self.repo, order["base_commit"], order["task"])
+        plan = plan_module.read_plan(self.repo, order["base_commit"], plan_id)
+        used = sum(1 for r in records if r.kind == "workorder" and r.data["task"] == order["task"]
+                   and r.data["starts_from"]["approval"] == order["starts_from"]["approval"])
+        if used >= task["limits"]["runs"]:
+            text = (f"The task {order['task']} has reached its limit of {task['limits']['runs']} runs: {used} work orders start from the "
+                    f"approval {order['starts_from']['approval']} of its states, and the verification of the run {run_id} failed. "
+                    f"A new start needs a new approval of the states of the task.")
+            blocker = self._blocker(records, order, "run_limit", pull_request, text, ref=order["starts_from"]["approval"])
+            return VerificationStep(run_id, "evidence and blocker written: failed, run_limit", (evidence, blocker), pull_request)
+        if used > plan["attempts"]["max"]:
+            text = (f"The task {order['task']} has used its {plan['attempts']['max']} correction attempts of the plan {plan_id}: "
+                    f"the verification of attempt {used} (run {run_id}) failed as well. A human decides: retry starts one more "
+                    f"attempt, abandon ends the task.")
+            blocker = self._blocker(records, order, "attempts_exhausted", pull_request, text, ref=plan_id)
+            return VerificationStep(run_id, "evidence and blocker written: failed, attempts_exhausted", (evidence, blocker), pull_request)
+        return VerificationStep(run_id, f"evidence written: failed; correction attempt {used + 1} of {order['task']} may start",
+                                (evidence,), pull_request)
+
+    def _blocker(self, records: list[Record], order: dict[str, Any], code: str, pull_request: int, text: str,
+                 ref: str | None = None) -> str:
         now = self.clock.now()
         blocker = {
             "schema": "factory/blocker/1",
@@ -823,7 +855,7 @@ class Verification:
             "by": "factory",
             "reason": {"code": code, "text": text},
             "affects": {"task": order["task"], "run": order["run"]},
-            "event": {"kind": code, "ref": f"pull request {pull_request}"},
+            "event": {"kind": code, "ref": ref or f"pull request {pull_request}"},
         }
         with tempfile.TemporaryDirectory(prefix="factory-blocker-") as tmp:
             file = Path(tmp) / "blocker.yaml"

@@ -5,7 +5,10 @@ Specification: docs/03-architecture/spec/github-and-ci.md, section 3; ADR-0002, 
 Only the core writes a task branch. It is named `factory/<TASK>/<RUN>`, has
 exactly one commit, the checked tree with the base commit of the work order as
 its parent, and that commit is signed with the recording key of the factory.
-The default branch is never touched here.
+A correction attempt of a task of a plan (RC-015, proposed) continues the
+branch of the failed attempt instead: one more signed commit on top of its
+head, the branch and the pull request stay. The default branch is never
+touched here.
 
 The commit is made with the same controlled configuration as the check of the
 package: no hooks, no configuration of the user. The push needs the user's
@@ -21,7 +24,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from factory.package_check import Accepted, ControlledGit, GitFailed
+from factory.package_check import Accepted, ControlledGit, GitFailed, start_commit
 
 DEFAULT_BRANCH = "main"
 BRANCH_NAME = re.compile(r"^factory/TASK-[0-9]{4}/RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$")
@@ -48,12 +51,30 @@ class BranchExists(TaskBranchError):
         super().__init__(f"the branch {branch} exists already {where}")
 
 
+class BranchMoved(TaskBranchError):
+    """The branch a correction attempt continues is no longer at the head the work order names. Nothing was pushed."""
+
+    def __init__(self, branch: str, where: str, found: str, expected: str) -> None:
+        super().__init__(f"the branch {branch} {where} is at {found}, not at the head {expected} the attempt continues")
+
+
 def branch_name(work_order: dict[str, Any]) -> str:
-    """Name of the task branch of a work order. Raises TaskBranchError if it would not be well formed."""
-    name = f"factory/{work_order['task']}/{work_order['run']}"
+    """Name of the task branch of a work order: its own, or the one a correction attempt continues.
+    Raises TaskBranchError if it would not be well formed."""
+    name = work_order.get("continues", {}).get("branch") or f"factory/{work_order['task']}/{work_order['run']}"
     if not BRANCH_NAME.match(name):
         raise TaskBranchError(f"{name} is not a well-formed name of a task branch")
     return name
+
+
+def merges_cleanly(repo: Path | str, head: str, onto: str) -> bool:
+    """Whether the change at `head` merges onto the commit `onto` without a conflict (FR-184, proposed)."""
+    scratch = Path(tempfile.mkdtemp(prefix="factory-merge-"))
+    try:
+        tried = ControlledGit(repo, scratch).run("merge-tree", "--write-tree", "--no-messages", onto, head, check=False)
+        return tried.returncode == 0
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def _remote_head(git: ControlledGit, remote: str, ref: str) -> str | None:
@@ -85,10 +106,14 @@ def write_task_branch(repo: Path | str, remote: str, work_order: dict[str, Any],
     Raises `BaseMoved` if the default branch, locally or on the remote, is not
     at the base commit of the work order, and `BranchExists` if the task branch
     exists already. In both cases, and after a failed push, nothing is left
-    behind: no branch locally and none on the remote.
+    behind: no branch locally and none on the remote. A correction attempt
+    (`continues` in the work order) commits on top of the head it continues
+    and raises `BranchMoved` if the branch is elsewhere, locally or remotely.
     """
     branch = branch_name(work_order)
     base = work_order["base_commit"]
+    parent = start_commit(work_order)
+    continued = "continues" in work_order
     recording_key = Path(recording_key).absolute()      # Git runs inside the repository; the key is named from here
     scratch = Path(tempfile.mkdtemp(prefix="factory-branch-"))
     git = ControlledGit(repo, scratch)
@@ -101,17 +126,28 @@ def write_task_branch(repo: Path | str, remote: str, work_order: dict[str, Any],
         if remote_head != base:
             raise BaseMoved(f"on {remote}", remote_head or "(missing)", base)
 
-        if git.run("show-ref", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
-            raise BranchExists(branch, "in the local repository")
-        if _remote_head(git, remote, f"refs/heads/{branch}") is not None:
-            raise BranchExists(branch, f"on {remote}")
+        local_branch = git.run("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False)
+        local_branch_head = local_branch.stdout.decode().strip() if local_branch.returncode == 0 else None
+        remote_branch_head = _remote_head(git, remote, f"refs/heads/{branch}")
+        if continued:
+            if local_branch_head != parent:
+                raise BranchMoved(branch, "in the local repository", local_branch_head or "(missing)", parent)
+            if remote_branch_head != parent:
+                raise BranchMoved(branch, f"on {remote}", remote_branch_head or "(missing)", parent)
+        else:
+            if local_branch_head is not None:
+                raise BranchExists(branch, "in the local repository")
+            if remote_branch_head is not None:
+                raise BranchExists(branch, f"on {remote}")
 
         message = (f"Change of {work_order['task']} by run {work_order['run']}\n\n"
                    f"Task: {work_order['task']}\nRun: {work_order['run']}\nWork order: {work_order['id']}\n")
+        if continued:
+            message += f"Attempt: {work_order['attempt']}, after the run {work_order['after']}\n"
         name, email = COMMITTER
         signed = git.run("-c", "gpg.format=ssh", "-c", f"user.signingkey={recording_key}",
                          "-c", f"user.name={name}", "-c", f"user.email={email}",
-                         "commit-tree", "-S", "-p", base, "-m", message, accepted.tree,
+                         "commit-tree", "-S", "-p", parent, "-m", message, accepted.tree,
                          check=False, interactive=True)
         if signed.returncode != 0:
             raise TaskBranchError("the commit could not be signed: "
@@ -124,7 +160,7 @@ def write_task_branch(repo: Path | str, remote: str, work_order: dict[str, Any],
             raise TaskBranchError(f"the push of {branch} to {remote} was refused: "
                                   + pushed.stderr.decode("utf-8", errors="replace").strip())
         # A local branch of the same name keeps the commit reachable here as well.
-        git.run("update-ref", f"refs/heads/{branch}", commit, "0" * 40)
+        git.run("update-ref", f"refs/heads/{branch}", commit, parent if continued else "0" * 40)
         return commit
     except GitFailed as exc:
         raise TaskBranchError(str(exc)) from None

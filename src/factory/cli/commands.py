@@ -34,7 +34,7 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
-from factory.cli import activity, guard, init_run, key_agent, portfolio as portfolio_module, registry, views, workflow as workflow_module
+from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
@@ -1550,9 +1550,10 @@ def plan_status(session: Session, args) -> Result:
                       "run": view.run if view else None, "open_blocker": blocker})
     used = plan_module.used_budget(records, plan_id)
     paused_by = [b.id for b in plan_module.open_blockers(records) if b.data["event"] == {"kind": "budget_exceeded", "ref": plan_id}]
+    control = plan_module.paused_by(records, plan_id)
     data = {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "tasks": tasks,
             "attempts_max": plan["attempts"]["max"], "budget": plan["budget"], "used": used,
-            "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by}
+            "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by, "paused_by_control": control.id if control else None}
     out = session.out
     out.show(f"plan {plan_id}: {plan['goal']}")
     out.show(f"approval: {data['approval'] or 'none'}; budget: {used['minutes']:g} of {plan['budget']['minutes']} minutes used"
@@ -1560,10 +1561,114 @@ def plan_status(session: Session, args) -> Result:
              + f"; {used['runs']} runs" + (f" ({used['open_runs']} open)" if used["open_runs"] else ""))
     if paused_by:
         out.show(f"paused by the blocker {paused_by[-1]} (budget_exceeded); it needs a decision", "yellow")
+    if control is not None:
+        out.show(f"paused by {control.id} ({control.data['reason']}); resume it to go on", "yellow")
     out.table(("task", "status", "phase", "attempts", "blocker"),
               [[t["id"], t["status"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "", str(t["attempts"]), t["open_blocker"] or ""] for t in tasks])
-    go_on = _decide_command(session, paused_by[-1]) if paused_by else None if data["approval"] else command(session.command(f"approve plan {plan_id}"))
+    go_on = (_decide_command(session, paused_by[-1]) if paused_by else command(session.command(f"plan resume {plan_id}")) if control
+             else None if data["approval"] else command(session.command(f"approve plan {plan_id}")))
     return Result("done", data, go_on or session.next_from_inbox())
+
+
+def plan_run(session: Session, args) -> Result:
+    """Works a plan off: starts its tasks in order, follows their runs and verifications, starts the correction attempts,
+    and stops at a pause, at the budget and at every blocker (FR-182, FR-184, proposed). Merges nothing: a passed change
+    waits for the human."""
+    key = _with_key(session, "recording")
+    plan_id = _plan_id(args.plan)
+    head = session.head
+    plan = plan_module.read_plan(session.project, head, plan_id)
+    controller = session.controller(_adapter_name(session, head), key, check_project=True)
+    verification = Verification(session.project, session.records, session.github, key, session.clock)
+    out, steps, started, refused = session.out, [], [], {}
+
+    def note(text: str) -> None:
+        steps.append(text)
+        out.note(text)
+
+    out.note(f"plan {plan_id}: {plan_module.plain(plan['goal'])}")
+    while True:
+        seen = plan_run_module.look(session.project, session.read(), head, plan)
+        if seen.stop:
+            break
+        for run in seen.agent_runs:
+            step = controller.advance(run)
+            if step.written or not step.action.startswith(STILL_OPEN):
+                note(f"{run}: {step.action}")
+        for run in seen.verifications:
+            step = verification.advance(run)
+            if step.written or not step.action.startswith("waiting"):
+                note(f"{run}: {step.action}")
+        moved = False
+        for task in seen.starts:
+            answer = controller.start_task(task, head)
+            if isinstance(answer, StartedRun):
+                started.append(answer.run_id)
+                moved = True
+                order = next(r.data for r in session.read() if r.kind == "workorder" and r.id == answer.work_order_id)
+                how = (f"correction attempt {order['attempt']} after {order['after']}" if "attempt" in order
+                       else f"restart after {order['after']}" if "after" in order else "first run")
+                note(f"{answer.run_id} of {task} started: {how}")
+            elif isinstance(answer, StartRefused) and answer.blocker_id:
+                note(f"the start of {task} was refused: blocker {answer.blocker_id}")
+                seen.stop = f"the start of {task} wrote the blocker {answer.blocker_id}; it needs a decision"
+                break
+            else:
+                reasons = "; ".join(answer.reasons)
+                if refused.get(task) != reasons:
+                    note(f"{task} does not start yet: {reasons}")
+                refused[task] = reasons
+        if seen.stop or not (seen.in_flight or moved):
+            break
+        sleep(args.poll)
+    session.records.push_records(REMOTE, signing_key=key)
+    final = plan_run_module.look(session.project, session.read(), head, plan)
+    tasks = [{"id": t.id, "phase": t.phase, "run": t.run, "attempts": t.attempts, "waits_for": t.waits_for or refused.get(t.id)} for t in final.tasks]
+    data = {"plan": plan_id, "started": started, "steps": steps, "stopped_by": seen.stop, "tasks": tasks}
+    out.table(("task", "phase", "attempts", "waits for"),
+              [[t["id"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "not started", str(t["attempts"]), t["waits_for"] or ""] for t in tasks])
+    if seen.stop:
+        out.show(f"stopped: {seen.stop}", "yellow")
+        blocker = re.search(r"\b(BLK-\d{8}T\d{6}Z-[0-9a-f]{6})\b", seen.stop)
+        go_on = _decide_command(session, blocker.group(1)) if blocker else command(session.command(f"plan resume {plan_id}"))
+        return Result("done", data, go_on)
+    out.show(f"nothing of the plan {plan_id} moves by itself now; {len(started)} run{'s' if len(started) != 1 else ''} started", "green")
+    return Result("done", data, session.next_from_inbox())
+
+
+def plan_pause(session: Session, args) -> Result:
+    """Pauses a plan: a record with the recording key; nothing of the plan starts or merges until it is resumed (FR-182)."""
+    return _plan_control(session, args, "pause", args.reason)
+
+
+def plan_resume(session: Session, args) -> Result:
+    """Resumes a paused plan: a record with the recording key, at the word of a person at the terminal (FR-182)."""
+    return _plan_control(session, args, "resume", args.reason or "resumed by the owner")
+
+
+def _plan_control(session: Session, args, action_name: str, reason: str) -> Result:
+    key = _with_key(session, "recording")
+    if not stdin_is_terminal():
+        raise Environment("no_terminal", f"plan {action_name} is the word of a person at the terminal; nothing was written",
+                          action("run this command yourself, in a terminal"))
+    plan_id = _plan_id(args.plan)
+    plan_module.read_plan(session.project, session.head, plan_id)                 # the plan must exist on main
+    records = session.read()
+    paused = plan_module.paused_by(records, plan_id)
+    data = {"plan": plan_id, "action": action_name, "record": None, "written": False, "pushed": False}
+    go_on = command(session.command(f"plan status {plan_id}"))
+    if (action_name == "pause") == (paused is not None):
+        session.out.show(f"the plan {plan_id} is {'paused by ' + paused.id if paused else 'not paused'} already; nothing was written")
+        return Result("nothing_to_do", data, go_on)
+    now = session.clock.now()
+    record = {"schema": "factory/plan-control/1", "id": new_record_id("PLC", [r.id for r in records], now), "created": _time(now),
+              "by": "factory", "plan": plan_id, "action": action_name, "reason": reason}
+    _write(session.records, record, f"plan-controls/{record['id']}.yaml", key)
+    pushed = push_if_ahead(session.records, session.project)
+    data.update(record=record["id"], written=True, pushed=pushed)
+    what = "paused: nothing of it starts or merges until it is resumed" if action_name == "pause" else "resumed: its tasks may start and merge again"
+    session.out.show(f"plan {plan_id} {what} ({record['id']})" + _pushed_or_not(pushed), "green")
+    return Result("done", data, go_on if action_name == "pause" else command(session.command(f"plan run {plan_id}")))
 
 
 def _merged_owner_change(session: Session, branch: str, poll: float):
@@ -1760,6 +1865,11 @@ def _earlier_attempt(session: Session, found: list, task: str, permission) -> vi
         return None
     if latest.rejections or any(d is not None and d.data["decision"] == "retry" for _, d in latest.blockers):
         return None
+    plan_id = plan_module.plan_of_approval(found, permission.approval_id)
+    if plan_id is not None:                                      # a correction attempt or a restart of a task of a plan (RC-015)
+        plan = plan_module.read_plan(session.project, session.head, plan_id)
+        if isinstance(plan_module.follow_up(session.project, found, task, permission.approval_id, plan, session.head), plan_module.FollowUp):
+            return None
     return latest
 
 
@@ -1833,6 +1943,7 @@ def merge(session: Session, args) -> Result:
     key = _with_key(session, "recording")
     run = _run_of(session, args.target[0])
     view = session.view(run)
+    _not_paused(session, view)
     pull = command(session.git_command("pull --ff-only origin main"))
 
     def merged_before() -> Result | None:
@@ -1867,6 +1978,16 @@ def merge(session: Session, args) -> Result:
     return Result("refused", data, _after_refused_merge(session, step, f"merge {run}"),
                   {"code": "merged_tree_differs" if step.merged else "merge_refused",
                    "text": f"{step.action}: " + "; ".join(step.reasons)})
+
+
+def _not_paused(session: Session, view: views.RunView) -> None:
+    """Nothing of a paused plan is merged until the owner resumes it (FR-182, proposed)."""
+    records = session.read()
+    plan_id = plan_module.plan_of_approval(records, view.order.data["starts_from"]["approval"])
+    paused = plan_module.paused_by(records, plan_id) if plan_id else None
+    if paused is not None:
+        raise Refused("plan_paused", f"the plan {plan_id} is paused by {paused.id} ({paused.data['reason']}); nothing of it is merged "
+                      "until it is resumed", command(session.command(f"plan resume {plan_id}")))
 
 
 def _is_local(session: Session, commit: str) -> bool:

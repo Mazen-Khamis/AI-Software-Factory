@@ -94,6 +94,14 @@
         "skipped"
       ],
       "additionalProperties": false
+    },
+    "failed_tests": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "pattern": "^[\\x21-\\x7e][\\x20-\\x7e]{0,199}$"
+      }
     }
   },
   "required": [

@@ -212,8 +212,9 @@ def check_package(package: Package | None, work_order: dict[str, Any],
         return "the manifest of the package is not a mapping"
     if manifest.get("run_id") != work_order["run"]:
         return f"the manifest names the run {manifest.get('run_id')}, not {work_order['run']}"
-    if manifest.get("base_commit") != work_order["base_commit"]:
-        return f"the manifest names the base commit {manifest.get('base_commit')}, not {work_order['base_commit']}"
+    started_from = work_order.get("continues", {}).get("commit") or work_order["base_commit"]    # a correction attempt (RC-015)
+    if manifest.get("base_commit") != started_from:
+        return f"the manifest names the base commit {manifest.get('base_commit')}, not {started_from}"
     if len(package.patch) > max_bytes:
         return f"the patch has {len(package.patch)} bytes; the limit is {max_bytes}"
     if manifest.get("size") != len(package.patch):

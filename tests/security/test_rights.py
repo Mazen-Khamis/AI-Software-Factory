@@ -138,9 +138,10 @@ def test_checkouts_of_the_document_are_the_checkouts_of_the_workflows():
     assert stated[("approval-gate.yml", "approval-gate")]["checks out"] == (
         "the default branch; the records branch; for an owner branch only, the head of the pull request, read and never run")
     assert real[("factory-agent.yml", "agent")]["checkouts"] == [
-        "${{ github.sha }}", "factory-records", "${{ steps.order.outputs.base_commit }}"]
+        "${{ github.sha }}", "factory-records", "${{ steps.order.outputs.checkout }}"]
     assert stated[("factory-agent.yml", "agent")]["checks out"] == (
-        "the default branch at the commit of the run; the records branch; the base commit of the work order")
+        "the default branch at the commit of the run; the records branch; the commit the work order starts from "
+        "(its base commit, or the head of the task branch a correction attempt continues)")
     assert all(job["persisted"] == [] for job in real.values())            # no checkout leaves a credential behind
 
 
