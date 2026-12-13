@@ -21,8 +21,8 @@ from factory.status import ArtifactError, Permitted, read_task, start_permission
 HELD = {
     "within_allowed_paths": "{count} changed path(s), all within {allowed}",
     "no_dependency": "no dependency file changes",
-    "no_acceptance_test": "no acceptance test changes",
-    "no_workflow_file": "nothing under .github/workflows/ changes",
+    "no_acceptance_test": "no acceptance test and no file the tests run with changes",
+    "no_workflow_file": "nothing under .github/ changes",
     "nothing_under_factory": "nothing under .factory/ changes",
     "no_state_file": "nothing under plans/, tasks/ or requirements/ changes",
 }

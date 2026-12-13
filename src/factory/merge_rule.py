@@ -100,7 +100,9 @@ _PLAN = re.compile(r"^PLN-\d{8}T\d{6}Z-[0-9a-f]{6}$")
 GRADE_CRITERIA = ("evidence_passed_for_head", "plan_approval_covers_task", "within_allowed_paths", "within_budget",
                   "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file")
 DEPENDENCY_FILES = ("pyproject.toml", "setup.py", "setup.cfg", "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock",
-                    "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum")
+                    "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum",
+                    ".gitmodules")
+TEST_SETUP_FILES = ("conftest.py", "pytest.ini", "tox.ini", "noxfile.py", ".gitattributes")   # they change how the acceptance tests run
 STATE_FOLDERS = ("plans/", "tasks/", "requirements/")           # what a plan task may never change: limits, budgets, requirements
 _TASK = re.compile(r"^TASK-\d{4}$")
 
@@ -441,27 +443,32 @@ def _under(path: str, folders) -> bool:
 def path_criteria(changed: list[str], allowed_paths: list[str], acceptance_paths: list[str]) -> dict[str, str | None]:
     """The criteria of grade 1 on the changed paths of a pull request: criterion -> None if it holds, else why not (FR-183).
 
-    A dependency file is one of DEPENDENCY_FILES or a `requirements*.txt`, anywhere
-    in the tree; an acceptance test is one the task names or anything under
-    `tests/acceptance/`; nothing under `.github/workflows/`, `.factory/`, `plans/`,
-    `tasks/` or `requirements/` is ever a routine change.
+    Fail closed: a dependency file is one of DEPENDENCY_FILES or a `requirements*`,
+    `constraints*` list, anywhere in the tree; an acceptance test is one the task
+    names, anything under `tests/acceptance/`, or a file that changes how tests
+    run (TEST_SETUP_FILES, anywhere); nothing under `.github/` (workflows and the
+    actions they use), `.factory/`, `plans/`, `tasks/` or `requirements/` is ever
+    a routine change.
     """
     def names(paths):
         return ", ".join(sorted(paths)[:5]) + (" and more" if len(paths) > 5 else "")
 
+    def base(path):
+        return path.rsplit("/", 1)[-1]
+
     outside = [p for p in changed if not _under(p, allowed_paths)]
-    dependency = [p for p in changed if p.rsplit("/", 1)[-1] in DEPENDENCY_FILES
-                  or (p.rsplit("/", 1)[-1].startswith("requirements") and p.endswith(".txt"))]
-    tests = [p for p in changed if p in acceptance_paths or _under(p, ["tests/acceptance/"])]
-    workflows = [p for p in changed if _under(p, [".github/workflows/"])]
+    dependency = [p for p in changed if base(p) in DEPENDENCY_FILES
+                  or (base(p).startswith(("requirements", "constraints")) and p.endswith((".txt", ".in")))]
+    tests = [p for p in changed if p in acceptance_paths or _under(p, ["tests/acceptance/"]) or base(p) in TEST_SETUP_FILES]
+    workflows = [p for p in changed if _under(p, [".github/"])]
     factory = [p for p in changed if _under(p, [".factory/"])]
     states = [p for p in changed if _under(p, STATE_FOLDERS)]
     return {
         "within_allowed_paths": (f"{len(outside)} changed path(s) outside the allowed paths {', '.join(allowed_paths)}: {names(outside)}"
                                  if outside else None) if changed else "the pull request changes nothing",
         "no_dependency": f"a dependency file changes: {names(dependency)}" if dependency else None,
-        "no_acceptance_test": f"an acceptance test changes: {names(tests)}" if tests else None,
-        "no_workflow_file": f"a workflow file changes: {names(workflows)}" if workflows else None,
+        "no_acceptance_test": f"an acceptance test or a file the tests run with changes: {names(tests)}" if tests else None,
+        "no_workflow_file": f"a file under .github/ changes: {names(workflows)}" if workflows else None,
         "nothing_under_factory": f"a file under .factory/ changes: {names(factory)}" if factory else None,
         "no_state_file": f"a file of the approved states changes: {names(states)}" if states else None,
     }

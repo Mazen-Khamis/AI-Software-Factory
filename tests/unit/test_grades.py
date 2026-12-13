@@ -137,14 +137,19 @@ def test_a_plan_over_its_budget_after_the_run_is_grade_2(tmp_path, monkeypatch, 
 @pytest.mark.req("FR-183")
 @pytest.mark.parametrize("path,criterion", [
     ("pyproject.toml", "no_dependency"), ("src/trusscalc/requirements-dev.txt", "no_dependency"), ("package-lock.json", "no_dependency"),
+    ("constraints.txt", "no_dependency"), ("requirements-dev.in", "no_dependency"), (".gitmodules", "no_dependency"),
     ("tests/acceptance/test_truss_forces.py", "no_acceptance_test"), ("tests/acceptance/conftest.py", "no_acceptance_test"),
-    (".github/workflows/verify-trusted.yml", "no_workflow_file"),
+    ("tests/conftest.py", "no_acceptance_test"), ("src/trusscalc/conftest.py", "no_acceptance_test"), ("pytest.ini", "no_acceptance_test"),
+    ("tox.ini", "no_acceptance_test"), (".gitattributes", "no_acceptance_test"),
+    (".github/workflows/verify-trusted.yml", "no_workflow_file"), (".github/actions/setup/action.yml", "no_workflow_file"),
+    (".github/CODEOWNERS", "no_workflow_file"),
     (".factory/gate/approval_gate.py", "nothing_under_factory"), (".factory/policy.yaml", "nothing_under_factory"),
     (".factory/frame.yaml", "nothing_under_factory"), (".factory/allowed_signers", "nothing_under_factory"),
     ("plans/PLN-20261213T100000Z-1a2b3c.yaml", "no_state_file"), ("tasks/TASK-0001.yaml", "no_state_file"),
     ("requirements/REQ-0001.yaml", "no_state_file"), ("docs/notes.md", "within_allowed_paths")])
 def test_every_forbidden_path_fails_its_criterion_whatever_the_allowed_paths_say(path, criterion):
-    allowed = ["src/trusscalc/", "pyproject.toml", "tests/", ".github/", ".factory/", "plans/", "tasks/", "requirements/", "package-lock.json"]
+    allowed = ["src/trusscalc/", "pyproject.toml", "tests/", ".github/", ".factory/", "plans/", "tasks/", "requirements/", "package-lock.json",
+               "constraints.txt", "requirements-dev.in", ".gitmodules", "pytest.ini", "tox.ini", ".gitattributes"]
     found = path_criteria(["src/trusscalc/forces.py", path], allowed, ["tests/acceptance/test_truss_forces.py", "tests/acceptance/conftest.py"])
     assert found[criterion] and path in found[criterion], found
     assert all(problem is None for name, problem in found.items() if name != criterion), found
