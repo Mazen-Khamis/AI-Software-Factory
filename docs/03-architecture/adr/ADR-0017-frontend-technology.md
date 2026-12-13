@@ -1,6 +1,6 @@
 # ADR-0017: The Technology of the Command Center's Frontend for Stage B
 
-Status: proposed, 12 Dec 2026. Draft of a coding agent for the owner's decision; not accepted and not in force. A prototype follows only after acceptance. Supersedes point 5 of [ADR-0010](ADR-0010-command-center-technology.md) (proposed, never accepted) if accepted; leaves the contract ([contract.md](../spec/command-center/contract.md)) and the read-only boundary (FR-164, IR-025 to IR-028) as they are. Belongs with the [audit](../spec/command-center/audit-stage-b.md), the [information architecture](../spec/command-center/information-architecture-stage-b.md), the [design brief](../spec/command-center/design-brief-stage-b.md) and the [roadmap](../spec/command-center/roadmap-ui.md). Follows the [architecture principles](../principles.md).
+Status: accepted by the owner, 13 Dec 2026, with option (c) and variant (1) of shipping built files (open point 1 decided); open points 2 and 3 are decided at UI.0. Supersedes point 5 of [ADR-0010](ADR-0010-command-center-technology.md) (proposed, never accepted); leaves the contract ([contract.md](../spec/command-center/contract.md)) and the read-only boundary (FR-164, IR-025 to IR-028) as they are. Belongs with the [audit](../spec/command-center/audit-stage-b.md), the [information architecture](../spec/command-center/information-architecture-stage-b.md), the [design brief](../spec/command-center/design-brief-stage-b.md) and the [roadmap](../spec/command-center/roadmap-ui.md). Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -35,7 +35,7 @@ FR-164, FR-167, FR-168, FR-169, FR-170 (what the screens are and that they stay 
 - **Size and the colleague favour (c) once the HUD and the graph are built;** for the eight list screens alone, (a) was and is enough.
 - **(b) is the worst of both:** a dependency without the ecosystem; a colleague learns a niche library; no types.
 
-## Decision (proposed)
+## Decision 
 
 1. **(c): React 19 with TypeScript, built by Vite,** in its own folder `src/factory/center/next/`, served by the existing server at `/next` beside the old frontend until it replaces it (section "Migration"). The old frontend is not touched before UI.1 shows every screen in every state.
 2. **The smallest sustainable set of libraries for the first commit:** React, React DOM, TypeScript, Vite; a schema-to-type generator run in CI from `schemas/` (json-schema-to-typescript or openapi-typescript; one of them, chosen at UI.0); Vitest for unit tests of the data layer and components. Nothing else.
@@ -64,6 +64,6 @@ The server change for UI.0 is one route prefix and one folder in `static_files()
 
 ## Open
 
-1. Variant (1) or (2) of shipping built files (point 4 chooses (1); (2) keeps the repository free of built bytes but needs a build before an editable install serves `/next`).
-2. The schema-to-type generator (two candidates).
-3. Whether Playwright is needed at UI.0 or the existing smoke test with fixtures suffices.
+1. Decided by the owner, 13 Dec 2026: variant (1), the built files are committed.
+2. The schema-to-type generator (two candidates); decided at UI.0.
+3. Whether Playwright is needed at UI.0 or the existing smoke test with fixtures suffices; decided at UI.0.
