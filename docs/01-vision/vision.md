@@ -157,7 +157,7 @@ What I do not have to do: configure agents, write prompts, map tests to requirem
 | --- | --- |
 | H1 | when information is missing |
 | H2 | when requirements contradict each other |
-| H3 | after a failed verification (later: after two failed correction attempts) |
+| H3 | after a failed verification, or, for a task of an approved plan, when its correction attempts are exhausted (at most three, set by the plan) |
 | H4 | when an agent has changed something outside its allowed area |
 | H5 | at the budget limit |
 | H6 | when an approval has lapsed through a later change |
