@@ -226,7 +226,7 @@ def test_gc03_attestation_from_another_workflow_repository_or_run_is_refused(loo
     ({"run": {"id": RUN_NO + 5, "attempt": 1}}, "the verification run the core found"),
     ({"run": {"id": RUN_NO, "attempt": 3}}, "its latest attempt"),
     ({"task": "TASK-0002"}, "the task of the work order"),
-    ({"run_ref": "RUN-20261124T201503Z-ffffff"}, "the run of the work order"),
+    ({"run_ref": "RUN-20261124T201503Z-ffffff"}, "the run of the task branch"),
 ], ids=["pull request", "head", "definition", "test state", "repository", "run", "attempt", "task", "agent run"])
 def test_gc03_result_that_names_something_else_than_the_core_knows_is_refused(looking, change, word):
     data = looking.result(**change)

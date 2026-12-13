@@ -235,7 +235,7 @@ class RunController:
                 if report.problems:
                     blocker = write_rule_missing(self.records, self.recording_key, task_id, "none", report.problems, self.clock)
                     return Refused(tuple(report.problems), blocker_id=blocker)
-            reasons = self._reasons_against_a_start(records, task_id, permission)
+            reasons = self._reasons_against_a_start(records, task_id, permission, base_commit)
             frame = check_project(self.repo, base_commit)
             name = self.adapter.describe().name
             if frame["agent"] != name:
@@ -251,12 +251,16 @@ class RunController:
                                              approval=permission.approval_id)
                 return Refused((text,), blocker_id=self._start_blocker(records, task_id, "run_limit", permission.approval_id, text))
             plan_id = plan_module.plan_of_approval(records, permission.approval_id)
+            follow_up = None
             if plan_id is not None:
                 plan = plan_module.read_plan(self.repo, base_commit, plan_id)
                 over = plan_module.over_budget(plan, plan_module.used_budget(records, plan_id))
                 if over:
                     text = BUDGET_TEXT.format(problem=over, plan=plan_id)
                     return Refused((text,), blocker_id=self._start_blocker(records, task_id, "budget_exceeded", plan_id, text))
+                follow_up = plan_module.follow_up(self.repo, records, task_id, permission.approval_id, plan, self._full_commit(base_commit))
+                if isinstance(follow_up, plan_module.NoStart):
+                    return Refused((follow_up.reason,))
             now = self.clock.now()
             ids = {r.id for r in records}
             order = {
@@ -274,6 +278,9 @@ class RunController:
                 "adapter": frame["agent"],
                 "model_requested": task["model"],
             }
+            if follow_up is not None:                        # a correction attempt or a restart (RC-015, proposed)
+                order.update(follow_up.fields)
+                order["instruction"] = f"{task['instruction']}\n\n{follow_up.text}"
             if self.credential is not None:
                 try:
                     order["credential"] = self.credential()
@@ -312,30 +319,38 @@ class RunController:
         self._write(blocker, f"blockers/{blocker['id']}.yaml")
         return blocker["id"]
 
-    def _reasons_against_a_start(self, records: list[Record], task_id: str, permission: Permitted) -> list[str]:
+    def _reasons_against_a_start(self, records: list[Record], task_id: str, permission: Permitted, base_commit: str) -> list[str]:
         reasons = []
+        plan_id = plan_module.plan_of_approval(records, permission.approval_id)
+        orders = {r.data["run"]: r.data for r in records if r.kind == "workorder"}
         open_runs = self._open_runs(records)
         for order in open_runs:
             if order.data["task"] == task_id:
                 reasons.append(f"the task {task_id} has the open run {order.data['run']}")
+        # Only one run executes at a time (CR-024), except for two tasks of one plan whose allowed paths do not
+        # overlap: they run in parallel, each on its own branch (FR-184, RC-015, proposed).
+        beside = self._beside(records, task_id, plan_id, base_commit)
         for order in open_runs:
-            if order.data["task"] != task_id:
+            if order.data["task"] != task_id and not beside(order.data):
                 reasons.append(f"the run {order.data['run']} of the task {order.data['task']} is open; "
                                "only one run executes at a time")
         # A completed run whose verification is not recorded yet: its verification run is, or will be,
         # executing, and it counts for the limit of one run at a time as well (CR-024).
-        orders = {r.data["run"]: r.data for r in records if r.kind == "workorder"}
         for run in awaiting_verification(records):
-            task = orders[run.id]["task"] if run.id in orders else "an unknown task"
+            order = orders.get(run.id)
+            if order is not None and (order["task"] == task_id or beside(order)):
+                continue
+            task = order["task"] if order is not None else "an unknown task"
             reasons.append(f"the verification of the run {run.id} of {task} is not finished; "
                            "only one run executes at a time")
+        if plan_id is not None:
+            reasons += self._plan_reasons(records, task_id, plan_id, base_commit, orders)
         # A run that a human declared ended, but that the adapter still sees at work, counts as executing.
         recorded = {r.id for r in records if r.kind == "run"}
         for order in records:
             if order.kind == "workorder" and order.data["run"] in self._closed_by_a_human(records) - recorded:
                 if isinstance(self._status(order.data["run"]), (Pending, Running)):
                     reasons.append(f"the run {order.data['run']} is still executing according to the adapter")
-        plan_id = plan_module.plan_of_approval(records, permission.approval_id)
         for blocker in self._open_blockers(records):
             if blocker.data["affects"]["task"] == task_id:
                 reasons.append(f"the task {task_id} has the open blocker {blocker.id} "
@@ -353,6 +368,40 @@ class RunController:
             if position[permission.approval_id] < position[decision.id]:
                 reasons.append(f"the task {task_id} was abandoned by the decision {decision.id}; "
                                "it needs an approval of its states that is newer than this decision")
+        return reasons
+
+    def _beside(self, records: list[Record], task_id: str, plan_id: str | None, base_commit: str) -> Callable[[dict[str, Any]], bool]:
+        """Whether a work order of another task may run beside a start of this task: both of one plan, allowed paths disjoint."""
+        if plan_id is None:
+            return lambda order: False
+        paths = read_task(self.repo, base_commit, task_id)["allowed_paths"]
+        return lambda order: (plan_module.plan_of_approval(records, order["starts_from"]["approval"]) == plan_id
+                              and not plan_module.paths_overlap(order["allowed_paths"], paths))
+
+    def _plan_reasons(self, records: list[Record], task_id: str, plan_id: str, base_commit: str,
+                      orders: dict[str, dict[str, Any]]) -> list[str]:
+        """What stops a start of a task of a plan (RC-015, proposed): a pause, or an unmerged change of another task of the
+        plan whose allowed paths overlap (FR-184: the second starts when the first is merged or abandoned)."""
+        reasons = []
+        paused = plan_module.paused_by(records, plan_id)
+        if paused is not None:
+            reasons.append(f"the plan {plan_id} is paused by {paused.id} ({paused.data['reason']}); nothing of it starts until it is resumed")
+        paths = read_task(self.repo, base_commit, task_id)["allowed_paths"]
+        heads = {r.id: r.data["implementation_commit"] for r in records if r.kind == "run" and r.data["implementation_commit"] != "none"}
+        passed = {r.data["agent_run"] for r in records if r.kind == "evidence" and r.data["result"] == "passed"
+                  and r.data["implementation_commit"] == heads.get(r.data["agent_run"])}
+        task_of_blocker = {b.id: b.data["affects"]["task"] for b in records if b.kind == "blocker"}
+        abandoned = {task_of_blocker[d.data["blocker"]] for d in records
+                     if d.kind == "decision" and d.data["decision"] == "abandon" and d.data["blocker"] in task_of_blocker}
+        for run_id in passed:
+            order = orders.get(run_id)
+            if order is None or order["task"] == task_id or order["task"] in abandoned:
+                continue
+            if plan_module.plan_of_approval(records, order["starts_from"]["approval"]) != plan_id:
+                continue
+            if plan_module.paths_overlap(order["allowed_paths"], paths) and not plan_module.is_ancestor(self.repo, heads[run_id], base_commit):
+                reasons.append(f"the change of the run {run_id} of {order['task']} waits for its merge, and its allowed paths overlap "
+                               f"with those of {task_id}; the second starts when the first is merged or abandoned (FR-184)")
         return reasons
 
     def _request_start(self, order: dict[str, Any]) -> StartedRun | Refused:
@@ -548,6 +597,7 @@ class RunController:
             "work_order": order["id"],
             "started": started,
             "ended": _time(ended),
+            **{name: order[name] for name in ("attempt", "after") if name in order},
             "outcome": outcome,
             "reason": {"code": reason, "text": ("" if reason == "none" else
                                                 _REASON_TEXT[reason].format(detail=detail, **order["limits"]))},

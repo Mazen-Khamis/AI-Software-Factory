@@ -27,6 +27,7 @@ PATHS = {
     "run.yaml": "runs/RUN-20261124T201503Z-3f9a0c.yaml",
     "blocker.yaml": "blockers/BLK-20261124T204000Z-4a5b6c.yaml",
     "decision.yaml": "decisions/DEC-20261124T205000Z-7d8e9f.yaml",
+    "plan-control.yaml": "plan-controls/PLC-20261213T120000Z-3c4d5e.yaml",
 }
 EVIDENCE_FOLDER = "evidence/EV-20261124T203000Z-0d1e2f"
 

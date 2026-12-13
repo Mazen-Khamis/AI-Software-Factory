@@ -233,6 +233,17 @@
             "type": "string",
             "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
           }
+        },
+        "paused_by_control": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^PLC-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -245,7 +256,8 @@
         "budget",
         "used",
         "over_budget",
-        "paused_by"
+        "paused_by",
+        "paused_by_control"
       ],
       "additionalProperties": false
     },

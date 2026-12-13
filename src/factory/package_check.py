@@ -152,9 +152,15 @@ def _protected(path: str, task: dict[str, Any]) -> str | None:
     return None
 
 
+def start_commit(work_order: dict[str, Any]) -> str:
+    """The commit the agent of a work order starts from: the base commit, or for a correction attempt the head of the
+    task branch it continues (RC-015, proposed)."""
+    return work_order.get("continues", {}).get("commit") or work_order["base_commit"]
+
+
 def check_package_tree(repo: Path | str, work_order: dict[str, Any], task: dict[str, Any], package: Package,
                        scan: Callable[[bytes], str | None] = scan_with_gitleaks) -> Accepted | Rejected:
-    """Apply the package at the base commit of the work order and check the resulting tree.
+    """Apply the package at the commit the work order starts from and check the resulting tree.
 
     Returns `Accepted` with the tree and the changed files, or `Rejected` with
     the reason. Leaves no worktree behind and changes no reference.
@@ -163,7 +169,7 @@ def check_package_tree(repo: Path | str, work_order: dict[str, Any], task: dict[
     if refusal is not None:
         return Rejected(refusal)
 
-    base = work_order["base_commit"]
+    base = start_commit(work_order)
     scratch = Path(tempfile.mkdtemp(prefix="factory-check-"))
     worktree = scratch / "tree"
     git = ControlledGit(repo, scratch)

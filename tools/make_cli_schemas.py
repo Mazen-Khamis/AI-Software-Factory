@@ -19,7 +19,7 @@ COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan status",
-            "run", "resume", "verify", "approve change", "reject",
+            "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
@@ -183,7 +183,13 @@ DATA = {
                         "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
                                            "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK"))})),
                         "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number}),
-                        "over_budget": maybe(text), "paused_by": many(rid("BLK"))}),
+                        "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC"))}),
+    # working a plan off, and its pause and resumption (RC-015, proposed)
+    "plan run": obj({"plan": plan, "started": many(s(RUN)), "steps": many(text), "stopped_by": maybe(text),
+                     "tasks": many(obj({"id": task, "phase": maybe({"enum": PHASES}), "run": maybe(s(RUN)), "attempts": number,
+                                        "waits_for": maybe(text)}))}),
+    "plan pause": obj({"plan": plan, "action": {"enum": ["pause", "resume"]}, "record": maybe(rid("PLC")), "written": flag, "pushed": flag}),
+    "plan resume": obj({"plan": plan, "action": {"enum": ["pause", "resume"]}, "record": maybe(rid("PLC")), "written": flag, "pushed": flag}),
     "intent": obj({"task": task, "branch": text, "head": s(COMMIT), "base": s(COMMIT), "requirement": requirement, "plan": maybe(plan),
                    "phase_run": maybe({"enum": ["questions", "draft"]}), "rejections": number, "intent_files": many(text),
                    "draft_files": many(text), "waits_for": {"enum": ["answers", "draft", "approval", "you"]},

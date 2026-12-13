@@ -114,6 +114,32 @@
     "credential": {
       "type": "string",
       "pattern": "^CRED-[a-z0-9][a-z0-9-]*-[1-9][0-9]*$"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "after": {
+      "type": "string",
+      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "continues": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "pattern": "^factory/TASK-\\d{4}/RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      "required": [
+        "branch",
+        "commit"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -154,6 +180,31 @@
             "pattern": "^claude-[a-z0-9.-]{1,60}$"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "attempt"
+        ]
+      },
+      "then": {
+        "required": [
+          "after",
+          "continues"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "continues"
+        ]
+      },
+      "then": {
+        "required": [
+          "attempt"
+        ]
       }
     }
   ]

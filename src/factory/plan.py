@@ -12,9 +12,11 @@ of it is summed from the run records (FR-182). Nothing is written here.
 
 from __future__ import annotations
 
+import json
 import math
 import statistics
 import subprocess
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -22,6 +24,7 @@ from typing import Any, Iterable
 from factory.records import state_of
 from factory.records_branch import Record
 from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, current_states, read_task
+from factory.task_branch import branch_name
 
 MAX_ATTEMPTS = 3                 # correction attempts a plan may allow at most (the owner's decision 3 of 13 Dec 2026)
 EXPECTED_RUNS = 2                # one run and one correction attempt per task: what the budget plans for
@@ -79,15 +82,20 @@ def plan_covers(repo, commit: str, plan: dict[str, Any]) -> list[dict[str, str]]
 
 def summary_lines(repo, commit: str, plan: dict[str, Any]) -> list[str]:
     """The summary the human reads before the one signature: the goal, every task with its purpose and allowed paths, the budget."""
-    lines = [f"plan {plan['id']}: {plan['goal']}"]
+    lines = [f"plan {plan['id']}: {plain(plan['goal'])}"]
     for entry in plan["tasks"]:
         task = read_task(repo, commit, entry["id"])
         after = f" (after {', '.join(entry['after'])})" if entry.get("after") else ""
-        lines.append(f"  {entry['id']}{after}: {entry['purpose']}; may change {', '.join(task['allowed_paths'])}")
+        lines.append(f"  {entry['id']}{after}: {plain(entry['purpose'])}; may change {', '.join(task['allowed_paths'])}")
     budget = plan["budget"]
     lines.append(f"  budget: {budget['minutes']} minutes of runs, {_money(budget['cost_usd'])}; up to {plan['attempts']['max']} "
-                 f"correction attempts per task ({budget['basis']})")
+                 f"correction attempts per task ({plain(budget['basis'])})")
     return lines
+
+
+def plain(text: str) -> str:
+    """Text an agent wrote, as one line of printable characters: nothing that steers a terminal."""
+    return "".join(ch if ch.isprintable() else " " for ch in str(text))
 
 
 def _money(amount: float | None) -> str:
@@ -192,3 +200,109 @@ def attempts_of(records: Iterable[Record], plan_id: str, task_id: str) -> int:
     approvals = {r.id for r in plan_approvals(records, plan_id)}
     return sum(1 for r in records if r.kind == "workorder" and r.data["task"] == task_id
                and r.data["starts_from"]["approval"] in approvals)
+
+
+# ------------------------------------------------------------- pause and resume
+
+def paused_by(records: Iterable[Record], plan_id: str) -> Record | None:
+    """The plan control that pauses the plan, or None: the latest control of the plan, if it is a pause (FR-182)."""
+    controls = [r for r in records if r.kind == "plan-control" and r.data["plan"] == plan_id]
+    return controls[-1] if controls and controls[-1].data["action"] == "pause" else None
+
+
+# -------------------------------------------------------------- parallel tasks
+
+def paths_overlap(some: Iterable[str], other: Iterable[str]) -> bool:
+    """Whether two lists of allowed paths name a common file or folder (FR-184): one is a prefix of the other."""
+    def folders(paths):
+        return [p if p.endswith("/") else p + "/" for p in paths]
+    return any(a.startswith(b) or b.startswith(a) for a in folders(some) for b in folders(other))
+
+
+# --------------------------------------------------------- correction attempts
+
+def result_of(repo, evidence: Record) -> dict[str, Any]:
+    """The result file of the evidence, as the verification stored it; {} if it cannot be read."""
+    folder = evidence.path.rsplit("/", 1)[0]
+    shown = subprocess.run(["git", "-C", str(repo), "show", f"{evidence.commit}:{folder}/result.json"],
+                           stdin=subprocess.DEVNULL, capture_output=True)
+    try:
+        result = json.loads(shown.stdout.decode("utf-8")) if shown.returncode == 0 else {}
+    except ValueError:
+        return {}
+    return result if isinstance(result, dict) else {}
+
+
+@dataclass(frozen=True)
+class FollowUp:
+    """What a new start of a task of a plan continues: a correction attempt or a restart after the default branch moved."""
+    kind: str                     # attempt | restart
+    after: str                    # the run it follows
+    fields: dict[str, Any]        # what the work order gains: attempt, after, continues
+    text: str                     # what the coding agent is told besides the task
+
+
+@dataclass(frozen=True)
+class NoStart:
+    """Why no new run of the task of a plan starts from this approval."""
+    reason: str
+
+
+def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, plan: dict[str, Any],
+              base_commit: str) -> FollowUp | NoStart | None:
+    """For a task of a plan, what a start from this approval would continue (RC-015, proposed):
+
+    a correction attempt, if the latest run from the approval ended with a
+    failed verification and the plan allows one more (FR-182); a restart, if
+    its change passed but the default branch has left its base, so that the
+    verified change can no longer be merged (FR-032, FR-184);
+    None for a first run, or a run after one that ended without a package.
+    `NoStart` says why nothing starts: the attempts are used up, or the change
+    is merged already.
+    """
+    records = list(records)
+    orders = [r for r in records if r.kind == "workorder" and r.data["task"] == task_id and r.data["starts_from"]["approval"] == approval_id]
+    if not orders:
+        return None
+    latest = orders[-1].data
+    run = next((r.data for r in records if r.kind == "run" and r.id == latest["run"]), None)
+    if run is None or run["implementation_commit"] == "none":
+        return None
+    head = run["implementation_commit"]
+    evidence = [r for r in records if r.kind == "evidence" and r.data["agent_run"] == latest["run"] and r.data["implementation_commit"] == head]
+    failed = [e for e in evidence if e.data["result"] == "failed"]
+    if failed:
+        attempt = len(orders) + 1
+        if attempt > 1 + plan["attempts"]["max"]:
+            return NoStart(f"the task {task_id} has used its {plan['attempts']['max']} correction attempts of the plan {plan['id']}; a human decides")
+        text = correction_text(attempt, latest["run"], result_of(repo, failed[-1]))
+        return FollowUp("attempt", latest["run"], {"attempt": attempt, "after": latest["run"],
+                                                   "continues": {"branch": branch_name(latest), "commit": head}}, text)
+    if not any(e.data["result"] == "passed" for e in evidence):
+        return None
+    if is_ancestor(repo, head, base_commit):
+        return NoStart(f"the change {head[:7]} of the run {latest['run']} of {task_id} is merged in the default branch; nothing starts")
+    if base_commit == latest["base_commit"]:
+        return None
+    return FollowUp("restart", latest["run"], {"after": latest["run"]},
+                    f"Restart after the run {latest['run']}: its change passed its verification on the base {latest['base_commit'][:7]}, "
+                    f"but the default branch has moved to {base_commit[:7]}, and only a change verified on the current default "
+                    "branch is merged. Do the task again on the default branch as it is now.")
+
+
+def is_ancestor(repo, commit: str, of: str) -> bool:
+    """Whether the commit is reachable from `of`: a change whose head is one is merged."""
+    return subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", commit, of],
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+
+
+def correction_text(attempt: int, after: str, result: dict[str, Any]) -> str:
+    """What the coding agent of a correction attempt is told besides the task: the failed acceptance tests as the result
+    names them, and nothing of the verifier's environment (FR-182)."""
+    failed = [plain(name) for name in result.get("failed_tests", []) if isinstance(name, str)]
+    counts = result.get("tests")
+    named = ("; ".join(failed) if failed else
+             f"{counts['failed']} failed and {counts['errors']} errored of {counts['total']} tests, their names not reported"
+             if isinstance(counts, dict) else "the names of the failed tests were not reported")
+    return (f"Correction attempt {attempt}. The verification of the run {after} failed: {named}. You continue the task "
+            f"branch of that run as it is: keep what passes, change what fails, within the allowed paths.")

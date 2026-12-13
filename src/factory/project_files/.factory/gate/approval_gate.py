@@ -92,7 +92,8 @@ _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role
 # kind of record -> the roles whose key may sign it (ADR-0013, point 3)
 ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
                  "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
-                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,)}
+                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,),
+                 "plan-control": (ROLE_FACTORY,)}                         # pause and resumption of a plan (RC-015, proposed)
 # The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
 # approver in this namespace. Every session stays within these bounds, whatever the policy says.
 POLICY_PATH = ".factory/policy.yaml"
@@ -113,6 +114,7 @@ _PATHS = (
     ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
     ("grant", re.compile(rf"^sessions/(SES-{_ID})\.yaml$")),
     ("session-end", re.compile(rf"^sessions/ends/(END-{_ID})\.yaml$")),
+    ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
 )
 _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
@@ -732,7 +734,9 @@ def _approval_problems(approval: Entry, by_id: dict[str, Entry], records_dir, he
         ("repository_id", result["repository_id"], repository_id, "the identifier of this repository"),
         ("pull_request", result["pull_request"], pull_request, "this pull request"),
         ("task", result["task"], stated["task"], "the task of the evidence record"),
-        ("run_ref", result["run_ref"], stated["agent_run"], "the run of the evidence record"),
+        # a correction attempt of a task of a plan continues the branch of the first run (RC-015, proposed)
+        ("run_ref", result["run_ref"], order.data.get("continues", {}).get("branch", f"x/x/{stated['agent_run']}").rsplit("/", 1)[1],
+         "the run of the task branch of the evidence record"),
         ("run.id", str(result["run"]["id"]), str(stated["verification"]["run"]["id"]), "the verification run of the evidence record"),
     ]:
         if found != expected:

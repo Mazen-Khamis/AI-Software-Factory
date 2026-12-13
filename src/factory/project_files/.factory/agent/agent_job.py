@@ -311,6 +311,8 @@ def order(args) -> int:
     write_json(work / "order.json", found)
     (work / "instruction.txt").write_bytes(found["instruction"].encode("utf-8"))
     output("base_commit", found["base_commit"])
+    # A correction attempt of a task of a plan starts from the head of the task branch it continues (RC-015, proposed).
+    output("checkout", found.get("continues", {}).get("commit") or found["base_commit"])
     output("model", found["model_requested"])
     print(f"work order {found['id']} read: task {found['task']}, access {found['credential']}, model {found['model_requested']}")
     return 0
@@ -415,7 +417,7 @@ def make_package(project: Path, git_dir: Path, order_data: dict[str, Any], state
     result = state["result"] or {}
     if state["exit_code"] != 0 or result.get("subtype") != "success" or result.get("is_error") is True:
         return none("the agent did not end with success")
-    base = order_data["base_commit"]
+    base = order_data.get("continues", {}).get("commit") or order_data["base_commit"]    # the commit the agent started from
     for path in order_data["allowed_paths"]:
         # A path of the allowlist that exists nowhere is not an error: the agent need not touch every one.
         there = (project / path).exists() or git(git_dir, project, "ls-files", "--", path).stdout.strip()

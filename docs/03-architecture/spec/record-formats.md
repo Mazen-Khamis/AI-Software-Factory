@@ -290,6 +290,20 @@ credential: CRED-trusscalc-1         # identifier of the access, not a secret; r
 
 `credential` is the value of the repository variable `FACTORY_CREDENTIAL_ID` at the moment the core writes the work order (model provider, section 2); its form is `CRED-<project>-<n>`. A work order for the adapter `claude-code` must hold it, and its `model_requested` must match `^claude-[a-z0-9.-]{1,60}$` (model provider, section 4). A work order of the test adapter needs neither, and work orders written before Draft 6 hold no `credential`.
 
+**Correction attempt and restart** (RC-015, ADR-0019, proposed; added on 13 Dec 2026, not reviewed). A work order of a task of a plan may follow an earlier run of the task from the same approval. After a failed verification, the core writes the work order of the next **correction attempt** itself, at most `attempts.max` of the plan and never beyond `limits.runs` of the task (FR-182):
+
+```yaml
+attempt: 2                           # the second run of the task from this approval; 2 or more
+after: RUN-…                         # the run whose verification failed
+continues: {branch: factory/TASK-0001/RUN-…, commit: "<40 hex>"}   # the task branch of the failed attempt and its head
+instruction: |
+  <text of the task>
+
+  Correction attempt 2. The verification of the run RUN-… failed: tests.acceptance.test_truss_forces::test_forces. You continue the task branch of that run as it is: keep what passes, change what fails, within the allowed paths.
+```
+
+The agent of a correction attempt starts from `continues.commit`, not from `base_commit`; its package is applied there, and the core commits it on top of that head on the same branch, so that the pull request stays and the evidence is for the new head. The instruction names the failed acceptance tests as the result file of the verification reports them (`failed_tests`, [github-and-ci.md](github-and-ci.md), 4.3), or their count if it names none, and nothing of the verifier's environment. `base_commit` stays the commit of the default branch, which must not have moved. A **restart** after the default branch moved has `after` alone (FR-184): the change of the run it names passed its verification on a base the default branch has left, and only a change verified on the current default branch is merged (FR-032, github-and-ci.md, section 9), so the task is done again on a new branch from the new base; its instruction says so. The run record of an attempt or restart repeats `attempt` and `after`. A task that is not in a plan never has these fields.
+
 **Run record** (`runs/RUN-….yaml`), written after the end is confirmed (DR-026, DR-021, IR-005)
 
 ```yaml
@@ -324,6 +338,8 @@ package: {sha256: "…", files: [src/trusscalc/forces.py]}   # or "none"
 implementation_commit: "<40 hex>"  # commit the core wrote to the task branch from the package, or "none"
 ```
 
+A run record of a correction attempt or restart (RC-015, proposed) repeats `attempt` and `after` from its work order.
+
 **Usage.** A value the agent did not report is `not reported`, and `not reported` is never zero: a reported `0` stays `0`, and a run without a result has `usage: not reported` as a whole. A value that cannot be a count (a negative number, a text, a fraction of a token) is `not reported` too. With `report: missing` or `report: invalid`, every field of the agent is `not reported`. `credential_expires_at` and `terminal_reason` are copied from the result if they have the form of a time and of a short name, and are `not reported` otherwise; neither decides the outcome of the run. Run records written before Draft 6 have no `credential`, no `report`, no `credential_expires_at` and no `terminal_reason`, and their `usage` has the fields `tokens`, `cost_usd` and `cost_is_estimate`; they stay valid, and the two forms of `usage` are never mixed in one record.
 
 Reason codes: `none`, `start_failed`, `time_limit`, `turn_limit`, `agent_error`, `package_rejected`, `cancelled`. Outcome `completed` has reason `none`; `failed` and `interrupted` never do (IR-005).
@@ -338,6 +354,8 @@ A run record exists only when the end of the run is confirmed. The life of a run
 | Start refused by the platform | run record with outcome `failed`, reason `start_failed`, and a blocker |
 | Start refused by the limit of runs of the task (not reviewed) | a blocker with reason `run_limit` and `run: none`; **no work order and no run record** |
 | Start refused by the budget of the plan (RC-015, proposed) | a blocker with reason `budget_exceeded` and `run: none`, on which the plan pauses; **no work order and no run record** |
+| Verification of a task of a plan failed, attempts left (RC-015, proposed) | an evidence record with `result: failed`, **no blocker**: the next correction attempt follows with its own work order (`attempt`, `after`, `continues`) |
+| Verification of a task of a plan failed, no attempt left (RC-015, proposed) | an evidence record with `result: failed` and a blocker `attempts_exhausted` (event `{kind: attempts_exhausted, ref: PLN-…}`), or `run_limit` if the limit of runs of the task ends it first |
 | Status of the run cannot be established | a blocker with reason `status_unknown` that names the run and the work order; **no run record**. The run stays open until its end is confirmed. |
 
 **Evidence** (`evidence/EV-…/`), four files (DR-022, DR-025, ADR-0004)
@@ -368,12 +386,22 @@ attestation: {verified: true, signer_workflow: "…", repository_id: "…"}
 **Blocker** (`blockers/BLK-….yaml`) (DR-027)
 
 ```yaml
-reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit, budget_exceeded (RC-015, proposed). Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
+reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit, budget_exceeded, attempts_exhausted (the last two RC-015, proposed). Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
 affects: {task: TASK-0001, run: RUN-…}   # run may be "none"
-event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit, budget_exceeded
+event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit, budget_exceeded, attempts_exhausted
 ```
 
 A blocker `run_limit` (not reviewed) has `run: none`, because no run exists; its text names the task, the limit, the count and the approval, and its event is `{kind: run_limit, ref: APR-…}`, the approval whose count is used up. A blocker `budget_exceeded` (RC-015, proposed) has `run: none` as well; it affects the task that would have started, its text names the budget of the plan and what its runs have used, and its event is `{kind: budget_exceeded, ref: PLN-…}`, the plan that pauses on it: no task of that plan starts until a human decides it (`retry` tries again, against the plan as it then is; `abandon` ends the task).
+
+A blocker `attempts_exhausted` (RC-015, proposed) names the run whose verification failed last; its text names the plan, the attempts it allowed and the run, and its event is `{kind: attempts_exhausted, ref: PLN-…}`. `retry` lets one more attempt start, `abandon` ends the task.
+
+**Plan control** (`plan-controls/PLC-….yaml`; RC-015, ADR-0019, proposed; added on 13 Dec 2026, not reviewed). Written with the recording key by `factory plan pause` and `factory plan resume`, at the word of a person at the terminal. The latest control of a plan says whether it is paused: while it is, nothing of the plan starts and nothing of it is merged. The record makes nothing happen; nothing resumes a plan by itself.
+
+```yaml
+plan: PLN-20261213T100000Z-1a2b3c
+action: pause                        # pause | resume
+reason: The owner wants to read the first change before the rest runs.
+```
 
 **Decision that closes a blocker** (`decisions/DEC-….yaml`) (FR-066, DR-027)
 

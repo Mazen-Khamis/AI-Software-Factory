@@ -182,10 +182,24 @@ def build_parser() -> Parser:
     plan = subs.add_parser("plan", help="a plan of several tasks, approved once and run within its budget (RC-015, proposal)",
                            description="A plan (plans/PLN-….yaml on main) names its tasks in order, the correction attempts it allows "
                                        "and its budget; one approval covers every task (ADR-0019, proposed).")
-    kinds = plan.add_subparsers(dest="what", metavar="status", required=True)
+    kinds = plan.add_subparsers(dest="what", metavar="status|run|pause|resume", required=True)
     made = add("status", commands.plan_status, "The tasks of a plan with their state and attempts, and the budget used. Reads only.",
                into=kinds, label="plan status")
     made.add_argument("plan", metavar="PLN-…", help="the plan")
+    made = add("run", commands.plan_run, "Work the plan off: start its tasks in order (side by side only where their allowed "
+                                         "paths do not overlap), follow their runs and verifications, start the correction "
+                                         "attempts the plan allows, and stop at a pause, at the budget and at every blocker. "
+                                         "Merges nothing. Recording key.", into=kinds, label="plan run")
+    made.add_argument("plan", metavar="PLN-…", help="the plan")
+    made.add_argument("--poll", **poll)
+    made = add("pause", commands.plan_pause, "Pause the plan: nothing of it starts or merges until it is resumed. A record with "
+                                             "the recording key, at the word of a person at the terminal.", into=kinds, label="plan pause")
+    made.add_argument("plan", metavar="PLN-…", help="the plan")
+    made.add_argument("--reason", required=True, help="why the plan pauses; it is written into the record")
+    made = add("resume", commands.plan_resume, "Resume a paused plan: its tasks may start and merge again. A record with the "
+                                               "recording key, at the word of a person at the terminal.", into=kinds, label="plan resume")
+    made.add_argument("plan", metavar="PLN-…", help="the plan")
+    made.add_argument("--reason", default=None, help="why the plan goes on (default: resumed by the owner)")
 
     session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
                               description="A session of at most four hours and ten approvals of changes, under the signed policy of "

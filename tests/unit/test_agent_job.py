@@ -96,7 +96,7 @@ def test_first_step_refuses_every_attempt_but_the_first_before_anything_else():
 @pytest.mark.req("IR-008", "SR-008")
 def test_steps_are_in_the_order_of_section_4_2():
     order = ["Refuse every attempt but the first", "Look for an earlier claim", "Claim the run", "Check out the records branch",
-             "Read the work order", "Check out the base commit of the work order", "Take the Git folder out of the reach of the agent",
+             "Read the work order", "Check out the commit the work order starts from", "Take the Git folder out of the reach of the agent",
              "Install the agent in the pinned version", "Run the agent", "Make the package", "Write the report",
              "Upload the change package", "Upload the report"]
     positions = [names().index(name) for name in order]
@@ -106,7 +106,7 @@ def test_steps_are_in_the_order_of_section_4_2():
     assert STEPS["Write the report of a duplicate"]["if"] == "steps.look.outputs.duplicate == 'true'"
     for name in ("Check out the records branch", "Read the work order"):
         assert STEPS[name]["if"] == "steps.claim.outcome == 'success'"
-    for name in names()[names().index("Check out the base commit of the work order"):names().index("Run the agent")]:
+    for name in names()[names().index("Check out the commit the work order starts from"):names().index("Run the agent")]:
         assert STEPS[name]["if"] == "steps.order.outcome == 'success'", name
     # the report is written also after a failure or a step timeout of the agent; a duplicate writes its own
     assert STEPS["Write the report"]["if"] == "always() && steps.claim.outcome == 'success'"
@@ -121,7 +121,7 @@ def test_every_action_is_pinned_and_no_checkout_leaves_a_credential():
     for line in lines:
         assert re.search(r"uses: actions/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), line
     checkouts = [step["with"] for step in JOB["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-    assert [c["ref"] for c in checkouts] == ["${{ github.sha }}", "factory-records", "${{ steps.order.outputs.base_commit }}"]
+    assert [c["ref"] for c in checkouts] == ["${{ github.sha }}", "factory-records", "${{ steps.order.outputs.checkout }}"]
     assert all(c["persist-credentials"] is False for c in checkouts)
     assert [c["path"] for c in checkouts] == ["trusted", "records", "project"]
     verify = (SHIPPED / ".github" / "workflows" / "verify-trusted.yml").read_text(encoding="utf-8")
@@ -416,10 +416,19 @@ def test_order_step_hands_over_base_commit_model_and_instruction(job_env, tmp_pa
     other = {**ORDER, "run": "RUN-20261124T201503Z-ffffff"}
     work = tmp_path / "work"
     assert order_step(tmp_path, records_folder(tmp_path, other, ORDER), work) == 0
-    assert outputs(tmp_path) == {"base_commit": ORDER["base_commit"], "model": "claude-sonnet-5-5"}
+    assert outputs(tmp_path) == {"base_commit": ORDER["base_commit"], "checkout": ORDER["base_commit"], "model": "claude-sonnet-5-5"}
     assert (work / "instruction.txt").read_bytes() == ORDER["instruction"].encode("utf-8")
     assert json.loads((work / "order.json").read_text(encoding="utf-8")) == ORDER
     assert not (work / "start-failed.txt").exists()
+
+
+@pytest.mark.req("FR-182")
+def test_order_step_checks_out_the_head_of_the_task_branch_a_correction_attempt_continues(job_env, tmp_path):
+    head = "3" * 40
+    attempt = {**ORDER, "attempt": 2, "after": "RUN-20261124T201503Z-ffffff",
+               "continues": {"branch": f"factory/{ORDER['task']}/RUN-20261124T201503Z-ffffff", "commit": head}}
+    assert order_step(tmp_path, records_folder(tmp_path, attempt), tmp_path / "work") == 0
+    assert outputs(tmp_path)["checkout"] == head and outputs(tmp_path)["base_commit"] == ORDER["base_commit"]
 
 
 @pytest.mark.req("SR-008", "DR-021")

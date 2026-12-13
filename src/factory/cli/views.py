@@ -278,6 +278,8 @@ def phase_of(view: RunView, merged: bool = False) -> str:
         return REJECTED
     if any(blocker.data["reason"]["code"] in (*VERIFICATION_BLOCKERS, "base_moved") for blocker, _ in view.blockers):
         return ENDED                                       # decided: the task goes on with a new run
+    if any(e.data["result"] == "failed" and e.data["implementation_commit"] == view.head for e in view.evidence):
+        return ENDED                                       # a task of a plan: a correction attempt follows (RC-015, proposed)
     if not view.passed:
         return VERIFICATION
     latest = view.passed[-1].id

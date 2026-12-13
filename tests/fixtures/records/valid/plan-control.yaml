@@ -1,0 +1,7 @@
+schema: factory/plan-control/1
+id: PLC-20261213T120000Z-3c4d5e
+created: "2026-12-13T12:00:00Z"
+by: factory
+plan: PLN-20261213T100000Z-1a2b3c
+action: pause
+reason: The owner wants to read the first change before the rest runs.

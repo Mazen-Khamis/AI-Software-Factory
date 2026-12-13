@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-plan-control-1.schema.json",
+  "title": "factory/plan-control/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/plan-control/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^PLC-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "const": "factory"
+    },
+    "plan": {
+      "type": "string",
+      "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "action": {
+      "enum": [
+        "pause",
+        "resume"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "plan",
+    "action",
+    "reason"
+  ],
+  "additionalProperties": false
+}

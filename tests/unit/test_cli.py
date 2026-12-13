@@ -1048,7 +1048,7 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
     assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "approve plan",
-                     "plan status", "run", "resume", "verify", "approve change",
+                     "plan status", "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change",
                      "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export",
                      "session open", "session status", "session close", "projects add", "projects list", "projects remove"]
     for name in named:

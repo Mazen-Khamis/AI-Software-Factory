@@ -106,7 +106,7 @@ Job `attest`: `needs: verify-trusted`, `if: always()` and the output of step 6 i
 }
 ```
 
-`result` is `passed`, `failed` or `not executable`. Every value comes from the trusted checkout, the event or the run, except `result` and `tests`, which come from the run of the code under test (ADR-0001, ADR-0004).
+`result` is `passed`, `failed` or `not executable`. Every value comes from the trusted checkout, the event or the run, except `result` and `tests`, which come from the run of the code under test (ADR-0001, ADR-0004). A failed result may name the tests that failed or errored in `failed_tests` (RC-015, proposed; added on 13 Dec 2026, not reviewed): at most fifty names of the form `classname::name` as pytest reports them, printable characters only; the core copies them into the work order of the next correction attempt of a task of a plan. Results written before 13 Dec 2026 have none. `run_ref` is the run in the name of the branch; a correction attempt continues that branch, so its result names the first run of the branch.
 
 ## 5. Secret scanner
 

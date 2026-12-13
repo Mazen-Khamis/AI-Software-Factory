@@ -64,6 +64,18 @@ class WorkingGitHub(FakeGitHub):
         self._left[number] = self.looks
         return pull
 
+    def open_pull_requests(self, branch):
+        """A push to the branch of an open pull request moves its head and starts `verify-trusted` again."""
+        pulls = super().open_pull_requests(branch)
+        for pull in pulls:
+            head = self._remote_git("rev-parse", f"refs/heads/{branch}")
+            if head != pull["head"]["sha"]:
+                pull["head"]["sha"] = head
+                number = FIRST_RUN + len(self.runs)
+                self.add_run(number, pull["number"], head, [("in_progress", None)])
+                self._left[number] = self.looks
+        return pulls
+
     def workflow_runs(self, workflow):
         for number, left in list(self._left.items()):
             if left > 0:
@@ -86,7 +98,8 @@ class WorkingGitHub(FakeGitHub):
             "task": task, "run_ref": run_id, "pull_request": pull["number"], "implementation_commit": pull["head"]["sha"],
             "definition_commit": order["base_commit"], "test_state": order["starts_from"]["states"]["tests"],
             "result": "passed" if passed else "failed", "environment": {"runner": "ubuntu-24.04", "python": "3.12.16"},
-            "tests": {"total": 3, "failed": 0 if passed else 1, "errors": 0, "skipped": 0}})
+            "tests": {"total": 3, "failed": 0 if passed else 1, "errors": 0, "skipped": 0},
+            **({} if passed else {"failed_tests": ["tests.acceptance.test_truss_forces::test_forces"]})})
         self.add_check(pull["head"]["sha"], "verify-trusted", OK if passed else BAD)
 
     def add_label(self, pull_request, label):
