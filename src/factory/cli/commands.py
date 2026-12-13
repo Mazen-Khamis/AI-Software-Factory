@@ -34,6 +34,7 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
+from factory import grades
 from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
@@ -317,10 +318,10 @@ def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
     return {**result, "record": record["id"], "written": True, "commit": commit, "pushed": True}
 
 
-def approve_change(repo_dir, github, key, run: str, note: str | None = None, *, session=None, default_head=None, clock=None):
+def approve_change(repo_dir, github, key, run: str, note: str | None = None, *, session=None, default_head=None, clock=None, graded=None):
     """Approve the change of a run with the human key, or with the session key of an open session (FR-033). Returns the step of the core."""
     return Merge(repo_dir, records_of(repo_dir), github, clock).approve_change(run, key, note=note, session=session,
-                                                                               default_head=default_head)
+                                                                               default_head=default_head, graded=graded)
 
 
 def reject_change(repo_dir, github, key, run: str, reason: str, *, session=None, default_head=None, clock=None):
@@ -1578,9 +1579,8 @@ def plan_run(session: Session, args) -> Result:
     plan_id = _plan_id(args.plan)
     head = session.head
     plan = plan_module.read_plan(session.project, head, plan_id)
-    controller = session.controller(_adapter_name(session, head), key, check_project=True)
     verification = Verification(session.project, session.records, session.github, key, session.clock)
-    out, steps, started, refused = session.out, [], [], {}
+    out, steps, started, approved, merged, refused = session.out, [], [], [], [], {}
 
     def note(text: str) -> None:
         steps.append(text)
@@ -1588,6 +1588,8 @@ def plan_run(session: Session, args) -> Result:
 
     out.note(f"plan {plan_id}: {plan_module.plain(plan['goal'])}")
     while True:
+        head = session.head                                # a merge of this loop moves it
+        controller = session.controller(_adapter_name(session, head), key, check_project=True)
         seen = plan_run_module.look(session.project, session.read(), head, plan)
         if seen.stop:
             break
@@ -1600,6 +1602,28 @@ def plan_run(session: Session, args) -> Result:
             if step.written or not step.action.startswith("waiting"):
                 note(f"{run}: {step.action}")
         moved = False
+        # One change at a time: a merge moves the default branch, and every other passed change is looked at again on
+        # the new base (a restart, FR-184). Grade 1 inside a session that covers the plan (FR-183, proposed).
+        for run in seen.reviews:
+            if _grade_one(session, run, plan, head, note, refused):
+                approved.append(run)
+                seen.merges.insert(0, run)
+                moved = True
+                break
+        for run in list(seen.merges):
+            step = merge_change(session.project, session.github, key, run)
+            if step.merged and not step.reasons:
+                merged.append(run)
+                moved = True
+                subprocess.run(["git", "-C", str(session.project), "pull", "--quiet", "--ff-only", REMOTE, "main"],
+                               stdin=subprocess.DEVNULL, capture_output=True)
+            elif not any(word in " ".join(step.reasons) for word in ("is still running", "has not run")):
+                refused[run] = step.action + ": " + "; ".join(step.reasons)
+                seen.merges.remove(run)                    # nothing of this loop lifts it: the table names it
+            if step.written or step.merged or run in refused:
+                note(f"{run}: {step.action}" + (" (" + "; ".join(step.reasons) + ")" if step.reasons else ""))
+            if step.merged:
+                break
         for task in seen.starts:
             answer = controller.start_task(task, head)
             if isinstance(answer, StartedRun):
@@ -1618,13 +1642,15 @@ def plan_run(session: Session, args) -> Result:
                 if refused.get(task) != reasons:
                     note(f"{task} does not start yet: {reasons}")
                 refused[task] = reasons
-        if seen.stop or not (seen.in_flight or moved):
+        if seen.stop or not (seen.in_flight or seen.merges or moved):
             break
         sleep(args.poll)
     session.records.push_records(REMOTE, signing_key=key)
-    final = plan_run_module.look(session.project, session.read(), head, plan)
-    tasks = [{"id": t.id, "phase": t.phase, "run": t.run, "attempts": t.attempts, "waits_for": t.waits_for or refused.get(t.id)} for t in final.tasks]
-    data = {"plan": plan_id, "started": started, "steps": steps, "stopped_by": seen.stop, "tasks": tasks}
+    final = plan_run_module.look(session.project, session.read(), session.head, plan)
+    tasks = [{"id": t.id, "phase": t.phase, "run": t.run, "attempts": t.attempts,
+              "waits_for": refused.get(t.run) or refused.get(t.id) or t.waits_for} for t in final.tasks]
+    data = {"plan": plan_id, "started": started, "approved": approved, "merged": merged, "steps": steps, "stopped_by": seen.stop,
+            "tasks": tasks}
     out.table(("task", "phase", "attempts", "waits for"),
               [[t["id"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "not started", str(t["attempts"]), t["waits_for"] or ""] for t in tasks])
     if seen.stop:
@@ -1632,8 +1658,41 @@ def plan_run(session: Session, args) -> Result:
         blocker = re.search(r"\b(BLK-\d{8}T\d{6}Z-[0-9a-f]{6})\b", seen.stop)
         go_on = _decide_command(session, blocker.group(1)) if blocker else command(session.command(f"plan resume {plan_id}"))
         return Result("done", data, go_on)
-    out.show(f"nothing of the plan {plan_id} moves by itself now; {len(started)} run{'s' if len(started) != 1 else ''} started", "green")
+    out.show(f"nothing of the plan {plan_id} moves by itself now; {len(started)} run{'s' if len(started) != 1 else ''} started, "
+             f"{len(approved)} approved with grade 1, {len(merged)} merged", "green")
     return Result("done", data, session.next_from_inbox())
+
+
+def _grade_one(session: Session, run: str, plan: dict[str, Any], head: str, note, refused: dict[str, str]) -> bool:
+    """Approves a passed change of the plan with the session key if it is grade 1 and a session covers the plan (FR-183).
+
+    Without an open session the change waits for the human and nothing is
+    said. A grade 2 change, or a session that does not cover the plan, is
+    named once; the human approves it one by one.
+    """
+    opened = _open_session(session)
+    if opened is None:
+        return False
+    view = session.view(run)
+    graded = grades.grade_change(session.project, session.read(), view, plan, head)
+    if graded.grade != 1:
+        why = "; ".join(f"{name}: {problem}" for name, problem in graded.failed.items())
+        return _waits(refused, run, f"grade 2, a human approves it: {why}", note)
+    try:
+        step = approve_change(session.project, session.github, None, run, session=opened, default_head=head, clock=session.clock, graded=graded)
+    except ChangeRefused as exc:
+        return _waits(refused, run, f"not approved by the session {opened.id}: {exc}", note)
+    if not step.written:
+        return False
+    note(f"{run}: approved with grade 1 by the session {opened.id}: {step.written[0]}, every criterion checked")
+    return True
+
+
+def _waits(refused: dict[str, str], run: str, text: str, note) -> bool:
+    if refused.get(run) != text:
+        note(f"{run} waits for the human: {text}")
+    refused[run] = text
+    return False
 
 
 def plan_pause(session: Session, args) -> Result:
@@ -2032,13 +2091,23 @@ def session_open(session: Session, args) -> Result:
     except session_module.PolicyInvalid as exc:
         raise Refused("policy_invalid", str(exc), action(f"add a signed {session_module.POLICY_PATH} to the default "
                                                          "branch through an owner change (ADR-0013, point 1)")) from None
+    plans = [_plan_id(name) for name in (args.plan or [])]
+    for plan_id in plans:                                  # a session for a plan: grade 1 by the core (RC-015, proposed)
+        plan_module.read_plan(session.project, head, plan_id)
+        if not policy.allows_plan(plan_id):
+            raise Refused("policy_without_plan", f"the policy of the default branch does not allow a session to approve changes "
+                          f"of the plan {plan_id} by itself; the session is not opened",
+                          action("let the policy approve plan-change for this plan (session.approves and session.plans), "
+                                 "signed by the owner, through an owner change; or open the session without --plan"))
     principal = _human(session.records, key)
     grant_id = new_record_id("SES", [r.id for r in records], session.clock.now())
     key_file = session_module.make_key(session.project)
-    data = session_module.grant_record(grant_id, principal, key_file, policy, now)
+    data = session_module.grant_record(grant_id, principal, key_file, policy, now, plans)
     session.out.note(f"signs: grant of the session {grant_id}, as {principal}")
     session.out.note(f"grants: approvals of changes until {data['valid_until']}, at most {data['max_approvals']}, "
-                     f"under the policy {policy.hash} signed by {policy.signer}")
+                     f"under the policy {policy.hash} signed by {policy.signer}"
+                     + (f"; routine changes of the plan{'s' if len(plans) > 1 else ''} {', '.join(plans)} are approved by the core "
+                        "by itself (grade 1)" if plans else ""))
     try:
         _write(session.records, data, f"sessions/{grant_id}.yaml", key)
     except BaseException:
@@ -2059,7 +2128,8 @@ def session_status(session: Session, args) -> Result:
     now = _epoch(session)
     if opened is None:
         session.out.show("no session is open")
-        return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "policy": None})
+        return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "plans": [],
+                               "policy": None})
     data = _session_data(session, opened, records, now)
     if data["open"]:
         session.out.show(f"session {opened.id} open until {data['valid_until']}, {data['approvals_left']} decisions left "
@@ -2113,7 +2183,7 @@ def _session_data(session: Session, opened: session_module.OpenSession, records:
     ended = opened.over(records, now)
     return {"open": not ended, "session": opened.id, "valid_until": opened.grant.data["valid_until"],
             "approvals_left": max(0, opened.max_approvals - len(opened.decisions(records))), "ended": ended,
-            "policy": session_module.policy_clause(session.project, session.head, opened.policy_hash)}
+            "plans": opened.plans, "policy": session_module.policy_clause(session.project, session.head, opened.policy_hash)}
 
 
 def _merge_owner(session: Session, branch: str) -> Result:

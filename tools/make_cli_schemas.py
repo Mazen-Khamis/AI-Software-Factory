@@ -93,7 +93,9 @@ EVENT_KINDS = RECORD_KINDS + ["grant", "session-end"]
 event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
              "stage": maybe({"enum": STAGES}), "text": text})
 
-policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number})
+policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number,
+                     "approves": many({"enum": ["change", "plan-change"]}),
+                     "plans": {"anyOf": [{"type": "null"}, {"const": "all"}, many(rid("PLN"))]}})
 
 STEP_KINDS = ["clone", "file", "key", "github", "check"]
 STEP_STATES = ["ok", "to do", "waiting", "owner", "BLOCKED"]
@@ -152,9 +154,9 @@ DATA = {
     # RC-005 (FR-172): a session, its grant and what is left of it; never anything of its key. `policy` is the
     # clause of the policy the grant names, as the head of the default branch holds it, or null if it holds another one
     "session open": obj({"open": flag, "session": rid("SES"), "valid_until": text, "approvals_left": number, "ended": many(text),
-                         "policy": maybe(policy_clause)}),
+                         "plans": many(rid("PLN")), "policy": maybe(policy_clause)}),
     "session status": obj({"open": flag, "session": maybe(rid("SES")), "valid_until": maybe(text), "approvals_left": maybe(number),
-                           "ended": many(text), "policy": maybe(policy_clause)}),
+                           "ended": many(text), "plans": many(rid("PLN")), "policy": maybe(policy_clause)}),
     "session close": obj({"open": flag, "session": maybe(rid("SES")), "record": maybe(rid("END")), "approvals": number}),
     "status": obj({"runs": many(obj({"task": task, "run": s(RUN), **{column: text for column in (
         "outcome", "pr", "state", "head", "evidence", "approval", "rejection", "blocker", "verify-trusted", "approval-gate")}})),
@@ -185,7 +187,8 @@ DATA = {
                         "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number}),
                         "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC"))}),
     # working a plan off, and its pause and resumption (RC-015, proposed)
-    "plan run": obj({"plan": plan, "started": many(s(RUN)), "steps": many(text), "stopped_by": maybe(text),
+    "plan run": obj({"plan": plan, "started": many(s(RUN)), "approved": many(s(RUN)), "merged": many(s(RUN)), "steps": many(text),
+                     "stopped_by": maybe(text),
                      "tasks": many(obj({"id": task, "phase": maybe({"enum": PHASES}), "run": maybe(s(RUN)), "attempts": number,
                                         "waits_for": maybe(text)}))}),
     "plan pause": obj({"plan": plan, "action": {"enum": ["pause", "resume"]}, "record": maybe(rid("PLC")), "written": flag, "pushed": flag}),

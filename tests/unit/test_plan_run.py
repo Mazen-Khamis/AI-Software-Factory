@@ -19,7 +19,8 @@ OTHER_TEST = "tests/acceptance/test_report.py"
 FIRST_BRANCH_RUN = 0
 
 
-def project_with_plan(tmp_path, monkeypatch, capsys, *, verification="passed", attempts=3, runs=5, second_paths="src/report/", after=True):
+def project_with_plan(tmp_path, monkeypatch, capsys, *, verification="passed", attempts=3, runs=5, second_paths="src/report/", after=True,
+                      minutes=500):
     """A project with an approved plan of its two tasks; the second has its own requirement, test and allowed paths."""
     made = CliProject(tmp_path, monkeypatch, capsys, verification=verification)
     limits = f"runs: {runs}".encode()
@@ -29,7 +30,7 @@ def project_with_plan(tmp_path, monkeypatch, capsys, *, verification="passed", a
     tasks = [{"id": TASK, "purpose": "Return the forces as a list."},
              {"id": OTHER_TASK, "purpose": "Print the list as a table.", **({"after": [TASK]} if after else {})}]
     plan = {"schema": "factory/plan/1", "id": PLAN, "intent": TASK, "goal": "Forces as a list, then printed as a table.",
-            "tasks": tasks, "attempts": {"max": attempts}, "budget": {"minutes": 500, "cost_usd": None, "basis": "a test"}}
+            "tasks": tasks, "attempts": {"max": attempts}, "budget": {"minutes": minutes, "cost_usd": None, "basis": "a test"}}
     made.project.commit("main", {
         f"plans/{PLAN}.yaml": yaml.safe_dump(plan, sort_keys=False).encode("utf-8"),
         "requirements/REQ-0002.yaml": fixture("requirement.yaml").replace(b"REQ-0001", b"REQ-0002"),

@@ -35,6 +35,15 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 10
+    },
+    "plans": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
     }
   },
   "required": [

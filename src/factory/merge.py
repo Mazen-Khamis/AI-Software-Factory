@@ -111,14 +111,17 @@ class Merge:
             self.records.write_record(file, path, key)
 
     def _session_problems(self, session: session_module.OpenSession, records: list[Record], task: str,
-                          default_head: str | None) -> list[str]:
-        """Why the session may not approve or reject the change of this task now; empty if it may (ADR-0013, point 6)."""
+                          default_head: str | None, plan: str | None = None) -> list[str]:
+        """Why the session may not approve or reject the change of this task now; empty if it may (ADR-0013, point 6).
+
+        With `plan`, why it may not approve a routine change of that plan by itself (FR-183, proposed).
+        """
         try:
             policy = session_module.read_policy(self.repo, default_head) if default_head else None
         except session_module.PolicyInvalid as exc:
             return [str(exc)]
         now = int(calendar.timegm(self.clock.now().timetuple()))
-        return session.problems(records, now, policy, task)
+        return session.problems(records, now, policy, task, plan)
 
     def _human(self, key: Path | str) -> str:
         """The principal of a human key, for the field `by` of a record only a human signs.
@@ -139,7 +142,8 @@ class Merge:
     # --------------------------------------------------------------- approve
 
     def approve_change(self, run_id: str, human_key: Path | str | None, note: str | None = None, *,
-                       session: session_module.OpenSession | None = None, default_head: str | None = None) -> MergeStep:
+                       session: session_module.OpenSession | None = None, default_head: str | None = None,
+                       graded=None) -> MergeStep:
         """Write the approval of the change of a run, for the head of its pull request and its evidence (FR-022).
 
         Then push the records branch and start `approval-gate` again by adding
@@ -156,10 +160,18 @@ class Merge:
         instead of the human key, only if the session is still valid, within
         its count, and the policy at `default_head` is the one of its grant
         and allows the task; the record names the session and the policy.
+
+        With `graded` (factory.grades.Graded of grade 1; RC-015, proposed) the
+        core approves a routine change of a task of a plan by itself: the
+        session must cover the plan, and the record names the plan, the grade
+        and every criterion as checked. A grade other than 1 is refused.
         """
         records, order, run, pull = self._change(run_id)
+        if graded is not None and (session is None or graded.grade != 1):
+            raise ChangeRefused(f"a change of grade {graded.grade} is approved by a human, one by one" if session
+                                else "the core approves a change by itself inside an open session only")
         if session is not None:
-            problems = self._session_problems(session, records, order["task"], default_head)
+            problems = self._session_problems(session, records, order["task"], default_head, graded.plan if graded else None)
             if problems:
                 raise ChangeRefused("; ".join(problems))
         evidence = [r for r in records if r.kind == "evidence" and r.data["agent_run"] == run_id
@@ -180,6 +192,8 @@ class Merge:
                     "by": self._human(human_key) if session is None else session.principal, "covers": [cover]}
             if session is not None:
                 data.update(session=session.id, policy=session.policy_hash)
+            if graded is not None:
+                data.update(plan=graded.plan, grade=1, criteria=dict(graded.checked))
             if note:
                 data["note"] = note
             self._write(data, f"approvals/changes/{pull.head}/{approval_id}.yaml",

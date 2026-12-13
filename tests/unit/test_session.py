@@ -106,8 +106,9 @@ def test_open_approve_and_close_with_the_human_key_once_and_the_session_key_for_
 
     status = made.factory("session", "status", "--json")           # `.json` checks the answer against its schema
     assert status.json["data"] == {"open": True, "session": grant.id, "valid_until": grant.data["valid_until"],
-                                   "approvals_left": 10, "ended": [],
-                                   "policy": {"hash": grant.data["policy"], "tasks": "all", "max_hours": 4, "max_approvals": 10}}
+                                   "approvals_left": 10, "ended": [], "plans": [],
+                                   "policy": {"hash": grant.data["policy"], "tasks": "all", "max_hours": 4, "max_approvals": 10,
+                                              "approves": ["change"], "plans": None}}
 
     approved = made.factory("approve", "change", run)
     assert approved.code == 0 and approved.next == f"factory merge {run}", approved
@@ -503,7 +504,7 @@ def test_reject_with_session_is_refused_beyond_the_count_and_after_valid_until(m
 def test_session_status_names_the_clause_of_the_policy_the_grant_names_and_nothing_once_the_default_branch_holds_another(made):
     opened(made, tasks=[TASK])
     clause = {"hash": session_module.policy_hash(yaml.safe_dump({**yaml.safe_load(POLICY), "session": {**yaml.safe_load(POLICY)["session"], "tasks": [TASK]}}, sort_keys=False).encode()),
-              "tasks": [TASK], "max_hours": 4, "max_approvals": 10}
+              "tasks": [TASK], "max_hours": 4, "max_approvals": 10, "approves": ["change"], "plans": None}
     assert made.factory("session", "status", "--json").json["data"]["policy"] == clause
     on_main(made)                                                    # another policy, signed as well: not the one of the grant
     assert made.factory("session", "status", "--json").json["data"]["policy"] is None

@@ -206,7 +206,10 @@ def build_parser() -> Parser:
                                           "the project (ADR-0013, RC-005). Its key lies in the state folder "
                                           "of the factory and is deleted at the close.")
     kinds = session.add_subparsers(dest="what", metavar="open|status|close", required=True)
-    add("open", commands.session_open, "Open a session: make its key and write its grant. Human key, once.", into=kinds, label="session open")
+    made = add("open", commands.session_open, "Open a session: make its key and write its grant. Human key, once. With --plan the "
+                                             "core approves routine changes of that plan by itself (grade 1), if the policy "
+                                             "allows plan-change for it.", into=kinds, label="session open")
+    made.add_argument("--plan", action="append", metavar="PLN-…", help="a plan the session covers; repeat for several")
     add("status", commands.session_status, "Whether a session is open, until when and how many approvals are left. Reads only.",
         into=kinds, label="session status")
     add("close", commands.session_close, "Write the end record of the session and delete its key.", into=kinds, label="session close")

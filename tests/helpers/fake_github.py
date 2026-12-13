@@ -144,6 +144,15 @@ class FakeGitHub(GitHub):
         self._called("pull_requests")
         return copy.deepcopy(self.pulls)
 
+    def pull_request_files(self, pull_request):
+        """The paths the pull request changes: as a test set them in `files`, else the diff of the remote (SR-052, proposed)."""
+        self._called("pull_request_files")
+        pull = next(p for p in self.pulls if p["number"] == pull_request)
+        if "files" in pull:
+            return list(pull["files"])
+        base = self._remote_git("merge-base", f"refs/heads/{pull['base']['ref']}", pull["head"]["sha"])
+        return sorted(self._remote_git("diff", "--name-only", base, pull["head"]["sha"]).split())
+
     def create_pull_request(self, branch, base, title, body):
         self._called("create_pull_request")
         pull = {"number": 7 + len(self.pulls), "state": "open", "title": title, "body": body, "base": {"ref": base},

@@ -77,9 +77,15 @@ class Policy:
     tasks: Any                # "all" or a list of task identifiers
     max_hours: int
     max_approvals: int
+    approves: tuple = ("change",)   # the kinds a session may approve: change, and with RC-015 (proposed) plan-change
+    plans: Any = None         # "all" or a list of plans whose routine changes a session may approve; None: no plan
 
     def allows_task(self, task: str) -> bool:
         return self.tasks == "all" or task in self.tasks
+
+    def allows_plan(self, plan: str) -> bool:
+        """Whether a session under this policy may approve routine changes of the plan (FR-171 as RC-015 rewords it)."""
+        return "plan-change" in self.approves and (self.plans == "all" or plan in (self.plans or []))
 
 
 def policy_hash(content: bytes) -> str:
@@ -105,7 +111,8 @@ def read_policy(repo_dir: Path | str, commit: str) -> Policy:
         raise PolicyInvalid(f"{POLICY_PATH} at {commit} does not conform to factory/policy/1: {problem or 'wrong schema'}")
     signer = _policy_signer(repo_dir, commit, content, signature)
     session = data["session"]
-    return Policy(policy_hash(content), signer, session["tasks"], session["max_hours"], session["max_approvals"])
+    return Policy(policy_hash(content), signer, session["tasks"], session["max_hours"], session["max_approvals"],
+                  tuple(session["approves"]), session.get("plans"))
 
 
 def _policy_signer(repo_dir: Path | str, commit: str, content: bytes, signature: bytes) -> str:
@@ -137,7 +144,8 @@ def policy_clause(repo_dir: Path | str, commit: str, wanted_hash: str) -> dict[s
     if content is None or policy_hash(content) != wanted_hash:
         return None
     clause = yaml.safe_load(content.decode("utf-8"))["session"]
-    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause["max_hours"], "max_approvals": clause["max_approvals"]}
+    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause["max_hours"], "max_approvals": clause["max_approvals"],
+            "approves": clause["approves"], "plans": clause.get("plans")}
 
 
 def gate_knows_sessions(repo_dir: Path | str, commit: str) -> bool:
@@ -212,6 +220,11 @@ class OpenSession:
     def policy_hash(self) -> str:
         return self.grant.data["policy"]
 
+    @property
+    def plans(self) -> list[str]:
+        """The plans whose routine changes this session covers (RC-015, proposed); empty for a session of changes only."""
+        return list(self.grant.data.get("plans", []))
+
     def decisions(self, records: list[Record]) -> list[Record]:
         """The approvals and the rejections this session signed, in the order of the branch; both count toward its limit."""
         return [r for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == self.id]
@@ -228,8 +241,14 @@ class OpenSession:
             found.append(f"the session {self.id} was valid until {self.grant.data['valid_until']}, which has passed")
         return found
 
-    def problems(self, records: list[Record], now: int, policy: Policy | None = None, task: str | None = None) -> list[str]:
-        """Why the session cannot approve or reject now; empty if it can. `policy` is the one of the default branch, if asked for."""
+    def problems(self, records: list[Record], now: int, policy: Policy | None = None, task: str | None = None,
+                 plan: str | None = None) -> list[str]:
+        """Why the session cannot approve or reject now; empty if it can. `policy` is the one of the default branch, if asked for.
+
+        With `plan`, why it cannot approve a routine change of that plan by
+        itself (grade 1, FR-183): the policy must allow `plan-change` for the
+        plan and the grant must name it.
+        """
         found = self.over(records, now)
         if len(self.decisions(records)) >= self.max_approvals:
             found.append(f"the session {self.id} has given its {self.max_approvals} decisions (approvals and rejections count alike)")
@@ -238,6 +257,10 @@ class OpenSession:
                          f"({self.policy_hash})")
         if policy is not None and task is not None and not policy.allows_task(task):
             found.append(f"the policy does not allow a session to decide on {task}")
+        if plan is not None and policy is not None and not policy.allows_plan(plan):
+            found.append(f"the policy does not allow a session to approve changes of the plan {plan} by itself")
+        if plan is not None and plan not in self.plans:
+            found.append(f"the session {self.id} was not opened for the plan {plan}")
         return found
 
 
@@ -259,12 +282,15 @@ def find_open(repo_dir: Path | str, records: list[Record]) -> OpenSession | None
     raise SessionRefused(f"a session key lies in {key.parent}, but no grant on the records branch names it")
 
 
-def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int) -> dict[str, Any]:
-    """The grant of a new session: valid until the policy's hours, within the bounds of ADR-0013."""
+def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int, plans: list[str] = ()) -> dict[str, Any]:
+    """The grant of a new session: valid until the policy's hours, within the bounds of ADR-0013; `plans` it may cover (RC-015)."""
     hours = min(policy.max_hours, LONGEST_HOURS)
-    return {"schema": "factory/grant/1", "id": grant_id, "created": time_text(now), "by": by,
-            "session_key": public_key(key), "policy": policy.hash, "valid_until": time_text(now + hours * 3600),
-            "max_approvals": min(policy.max_approvals, MOST_APPROVALS)}
+    grant = {"schema": "factory/grant/1", "id": grant_id, "created": time_text(now), "by": by,
+             "session_key": public_key(key), "policy": policy.hash, "valid_until": time_text(now + hours * 3600),
+             "max_approvals": min(policy.max_approvals, MOST_APPROVALS)}
+    if plans:
+        grant["plans"] = list(plans)
+    return grant
 
 
 def end_record(end_id: str, session: OpenSession, records: list[Record], now: int) -> dict[str, Any]:

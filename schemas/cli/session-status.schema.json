@@ -84,6 +84,13 @@
             "type": "string"
           }
         },
+        "plans": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+          }
+        },
         "policy": {
           "anyOf": [
             {
@@ -114,13 +121,41 @@
                 "max_approvals": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "approves": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "change",
+                      "plan-change"
+                    ]
+                  }
+                },
+                "plans": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "const": "all"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                      }
+                    }
+                  ]
                 }
               },
               "required": [
                 "hash",
                 "tasks",
                 "max_hours",
-                "max_approvals"
+                "max_approvals",
+                "approves",
+                "plans"
               ],
               "additionalProperties": false
             },
@@ -137,6 +172,7 @@
         "valid_until",
         "approvals_left",
         "ended",
+        "plans",
         "policy"
       ],
       "additionalProperties": false

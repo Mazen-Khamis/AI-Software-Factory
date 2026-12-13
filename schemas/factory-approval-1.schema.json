@@ -419,6 +419,62 @@
     "policy": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "grade": {
+      "const": 1
+    },
+    "criteria": {
+      "type": "object",
+      "properties": {
+        "evidence_passed_for_head": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_approval_covers_task": {
+          "type": "string",
+          "minLength": 1
+        },
+        "within_allowed_paths": {
+          "type": "string",
+          "minLength": 1
+        },
+        "within_budget": {
+          "type": "string",
+          "minLength": 1
+        },
+        "no_dependency": {
+          "type": "string",
+          "minLength": 1
+        },
+        "no_acceptance_test": {
+          "type": "string",
+          "minLength": 1
+        },
+        "no_workflow_file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nothing_under_factory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "no_state_file": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "evidence_passed_for_head",
+        "plan_approval_covers_task",
+        "within_allowed_paths",
+        "within_budget",
+        "no_dependency",
+        "no_acceptance_test",
+        "no_workflow_file",
+        "nothing_under_factory",
+        "no_state_file"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -509,7 +565,78 @@
     {
       "if": {
         "required": [
-          "plan"
+          "grade"
+        ]
+      },
+      "then": {
+        "required": [
+          "plan",
+          "criteria",
+          "session"
+        ],
+        "properties": {
+          "covers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "change"
+                },
+                "ref": {
+                  "type": "string",
+                  "pattern": "^TASK-\\d{4}$"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                }
+              },
+              "required": [
+                "kind",
+                "ref",
+                "commit",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "criteria"
+        ]
+      },
+      "then": {
+        "required": [
+          "grade"
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "required": [
+              "plan"
+            ]
+          },
+          {
+            "not": {
+              "required": [
+                "grade"
+              ]
+            }
+          }
         ]
       },
       "then": {

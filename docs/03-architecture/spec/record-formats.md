@@ -231,6 +231,28 @@ covers:
   - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
 ```
 
+**Approval of grade 1 under a plan** (RC-015, [ADR-0019](../adr/ADR-0019-plans-and-graded-approvals.md), proposed; added on 13 Dec 2026, not reviewed; FR-183). The same path and form as the approval of a change in a session, written by the core itself, without a click, from `factory plan run`, only inside an open session whose policy allows `plan-change` for the plan and whose grant names it, and only if every criterion of grade 1 holds. Three fields more: the plan, the grade and every criterion as checked. A human never writes a grade; an approval the human gives in a session, by click or command, has none. The gate counts such an approval only under SR-052 (below).
+
+```yaml
+by: SES-20261213T130000Z-4d5e6f@role-session
+session: SES-20261213T130000Z-4d5e6f
+policy: "sha256:…"
+plan: PLN-20261213T100000Z-1a2b3c
+grade: 1
+criteria:                            # every criterion of FR-183, with what was checked; a criterion that fails makes the change grade 2
+  evidence_passed_for_head: the evidence EV-… passed for exactly the head <40 hex>
+  plan_approval_covers_task: the approval APR-… of the plan PLN-… covers TASK-0001 at its current states
+  within_allowed_paths: 1 changed path(s), all within src/trusscalc/
+  within_budget: 12 of 80 minutes and 0.10 of 0.42 USD used
+  no_dependency: no dependency file changes
+  no_acceptance_test: no acceptance test changes
+  no_workflow_file: nothing under .github/workflows/ changes
+  nothing_under_factory: nothing under .factory/ changes
+  no_state_file: nothing under plans/, tasks/ or requirements/ changes
+covers:
+  - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
+```
+
 **Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; RC-005). Written by `factory session open`, signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the approval and the rejection of a change and the end of this session only (ADR-0013, point 3).
 
 ```yaml
@@ -238,6 +260,8 @@ session_key: ssh-ed25519 AAAA…       # the public half; the private half is a 
 policy: "sha256:…"                   # the hash of .factory/policy.yaml at the head of the default branch
 valid_until: 2026-12-05T13:00:00Z    # at most four hours after created, and not more than the policy allows
 max_approvals: 10                    # at most ten, and not more than the policy allows
+plans: [PLN-20261213T100000Z-1a2b3c]  # RC-015, proposed: the plans whose routine changes the core approves by itself in this session
+                                     # (`factory session open --plan`); only plans the policy allows; absent for a session of changes only
 ```
 
 **End of a session** (`sessions/ends/END-….yaml`, schema `factory/session-end/1`; RC-005). Written by `factory session close`, signed with the session key, before `valid_until`; after it the session has ended by its time and no end record is written.
@@ -254,10 +278,21 @@ approvals: 2                         # how many approvals the session gave
 schema: factory/policy/1
 project: trusscalc
 session:
-  approves: [change]                 # in stage A.1 only change
+  approves: [change]                 # in stage A.1 only change; with RC-015 (proposed) also plan-change, see below
   tasks: all                         # or a list of task identifiers
   max_hours: 4                       # at most 4
   max_approvals: 10                  # at most 10
+```
+
+With RC-015 (proposed; FR-171 as it rewords it) `approves` may also hold `plan-change`: the core may then approve routine changes (grade 1) of the plans `plans` names, `all` or a list of plan identifiers, inside a session opened for the plan. A policy that allows `plan-change` must say which plans; one that allows `change` only never lets the core approve anything by itself.
+
+```yaml
+session:
+  approves: [change, plan-change]
+  tasks: all
+  plans: [PLN-20261213T100000Z-1a2b3c]   # or all
+  max_hours: 4
+  max_approvals: 10
 ```
 
 **Rule for a merge.** A change approval counts only if all of the following hold:
@@ -270,6 +305,8 @@ session:
 The point on `result.json` does not rely on the records of the factory, so a stolen recording key cannot make a change pass. The stored bundle and trusted root serve later checks without the platform (DR-025). How `approval-gate` does this is defined in the specification of GitHub and CI.
 
 An approval given in a session counts only if, in addition, the five conditions of ADR-0013, point 4, hold: a grant before it, signed by a human approver, that names the key; the hash of the policy of the grant, equal to the hash of the signed policy at the head of the default branch; a policy that allows the kind and the task, and a grant within it and within four hours and ten approvals; a committer time not after `valid_until`, a time of the check before it, and no end record of the session; and the approval within the count of the grant. A session approval that fails one of them is refused alone; the branch stays valid (RC-005; the gate that checks this is prepared as a patch with RC-005 and not applied).
+
+An approval of grade 1 under a plan (RC-015, proposed) counts only if, beside those, the conditions of SR-052 hold: it is signed by a session key and names grade 1 and every criterion; the policy allows `plan-change` and names the plan (or `all`), and the grant of the session names the plan; the approval of states the work order started from is the approval of that plan, by a human, lies before it on the branch and covers the requirement, the task and the tests of the task in their current states at the head of the default branch; and the paths the pull request changes (asked from GitHub) lie within the allowed paths of the task and include no dependency file, no acceptance test, nothing under `.github/workflows/`, `.factory/`, `plans/`, `tasks/` or `requirements/`. The gate never counts a session approval of states, of a plan, of a decision or of an owner change: such a commit makes the records invalid, whatever the policy says.
 
 **Work order** (`workorders/WO-….yaml`), written before the start (DR-024). The instruction is copied in, so that a work order can be read on its own.
 

@@ -88,7 +88,7 @@ def summary_lines(repo, commit: str, plan: dict[str, Any]) -> list[str]:
         after = f" (after {', '.join(entry['after'])})" if entry.get("after") else ""
         lines.append(f"  {entry['id']}{after}: {plain(entry['purpose'])}; may change {', '.join(task['allowed_paths'])}")
     budget = plan["budget"]
-    lines.append(f"  budget: {budget['minutes']} minutes of runs, {_money(budget['cost_usd'])}; up to {plan['attempts']['max']} "
+    lines.append(f"  budget: {budget['minutes']} minutes of runs, {money(budget['cost_usd'])}; up to {plan['attempts']['max']} "
                  f"correction attempts per task ({plain(budget['basis'])})")
     return lines
 
@@ -98,7 +98,7 @@ def plain(text: str) -> str:
     return "".join(ch if ch.isprintable() else " " for ch in str(text))
 
 
-def _money(amount: float | None) -> str:
+def money(amount: float | None) -> str:
     return "cost not estimable" if amount is None else f"{amount:.2f} USD"
 
 

@@ -54,6 +54,20 @@
             "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
           }
         },
+        "approved": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+          }
+        },
+        "merged": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+          }
+        },
         "steps": {
           "type": "array",
           "items": {
@@ -140,6 +154,8 @@
         "project",
         "plan",
         "started",
+        "approved",
+        "merged",
         "steps",
         "stopped_by",
         "tasks"
