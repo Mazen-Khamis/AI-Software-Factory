@@ -14,7 +14,8 @@ factory = "factory.cli:main"
 
 [project.optional-dependencies]
 # setuptools is the build tool named above; the packaging test builds the package with it, without the network.
-dev = ["pytest>=8", "setuptools>=77"]
+# pytest-xdist runs the suite on every core (addopts below): 16 minutes on one core, under 4 on twelve (13 Dec 2026).
+dev = ["pytest>=8", "pytest-xdist>=3.6", "setuptools>=77"]
 
 # The fixtures of the contract stay with the contract under docs/, and the schemas of the records stay in schemas/.
 # Both are shipped as a folder of the package, so that an installed package serves the mock mode and checks a
@@ -36,7 +37,8 @@ factory = ["project_files/.github/workflows/*.yml", "project_files/.factory/veri
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers -m 'not integration'"
+# -n auto: one worker per core (pytest-xdist); a single file still runs with `-n 0` or `-p no:xdist`.
+addopts = "--strict-markers -m 'not integration' -n auto"
 markers = [
     "req(*ids): verifies the named requirements",
     "support: verifies no requirement by itself",
