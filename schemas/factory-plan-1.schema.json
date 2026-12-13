@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-plan-1.schema.json",
+  "title": "factory/plan/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/plan/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "intent": {
+      "type": "string",
+      "pattern": "^TASK-\\d{4}$"
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "purpose"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 2
+    },
+    "attempts": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
+      "required": [
+        "max"
+      ],
+      "additionalProperties": false
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cost_usd": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ]
+        },
+        "basis": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "minutes",
+        "cost_usd",
+        "basis"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "intent",
+    "goal",
+    "tasks",
+    "attempts",
+    "budget"
+  ],
+  "additionalProperties": false
+}

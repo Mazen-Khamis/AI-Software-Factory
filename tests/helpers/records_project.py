@@ -20,6 +20,7 @@ APPROVED_COMMIT = "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
 # name of the fixture -> path on the records branch
 PATHS = {
     "approval-states.yaml": "approvals/states/APR-20261124T201000Z-1a2b3c.yaml",
+    "approval-plan.yaml": "approvals/states/APR-20261213T101000Z-2b3c4d.yaml",
     "approval-change.yaml": f"approvals/changes/{APPROVED_COMMIT}/APR-20261124T210000Z-aa11bb.yaml",
     "rejection.yaml": f"rejections/changes/{APPROVED_COMMIT}/REJ-20261124T211500Z-c0ffee.yaml",
     "workorder.yaml": "workorders/WO-20261124T201503Z-3f9a0c.yaml",

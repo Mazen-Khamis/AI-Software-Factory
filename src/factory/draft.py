@@ -25,7 +25,10 @@ from typing import Any
 
 import yaml
 
+from factory import plan as plan_module
 from factory.cli import views
+from factory.records import new_record_id
+from factory.records_branch import Record
 from factory.status import ArtifactError, read_requirement, read_task
 
 INTENTS = ".factory/intents"
@@ -60,6 +63,8 @@ class Draft:
     files: tuple[str, ...]    # the files of the intent folder
     rejections: int           # how many drafts the human rejected
     has_draft: bool           # the task file is on the branch
+    plan: str | None = None   # the identifier reserved for a plan, if the intent needs more than one task (RC-015, proposed)
+    has_plan: bool = False    # the plan file is on the branch: the draft is a plan of several tasks
 
     @property
     def branch(self) -> str:
@@ -75,9 +80,13 @@ class Draft:
             return "draft"
         return None
 
+    @property
+    def plan_path(self) -> str | None:
+        return f"plans/{self.plan}.yaml" if self.plan else None
+
     def draft_paths(self) -> list[str]:
-        """Where the draft itself lies: the requirement, the task and the acceptance tests."""
-        return [f"requirements/{self.requirement}.yaml", f"tasks/{self.task}.yaml", "tests/acceptance"]
+        """Where the draft itself lies: requirements, tasks, the acceptance tests and, for a plan, the plan file."""
+        return ["requirements", "tasks", "tests/acceptance", *([self.plan_path] if self.plan else [])]
 
     def allowed_paths(self, phase: str) -> list[str]:
         """What the agent may change in this phase: the patch is cut to these paths."""
@@ -87,8 +96,8 @@ class Draft:
 
     def job_inputs(self, phase: str) -> dict[str, str]:
         return {"task": self.task, "draft_commit": self.head, "phase": phase, "requirement": self.requirement,
-                "model": self.model, "turns": str(LIMITS["turns"]), "agent_minutes": str(LIMITS["time_minutes"]),
-                "job_minutes": str(LIMITS["time_minutes"] + 10)}
+                "model": self.model, "plan": self.plan or "", "turns": str(LIMITS["turns"]),
+                "agent_minutes": str(LIMITS["time_minutes"]), "job_minutes": str(LIMITS["time_minutes"] + 10)}
 
 
 # ----------------------------------------------------------------------- reading
@@ -104,8 +113,10 @@ def read_draft(repo: Path | str, task: str) -> Draft | None:
     header = parse_intent(_show(repo, head, f"{folder}/intent.md"))
     rejected = _show(repo, head, f"{folder}/rejected.md") if f"{folder}/rejected.md" in files else b""
     has_draft = _git(repo, "cat-file", "-e", f"{head}:tasks/{task}.yaml").returncode == 0
+    plan = header.get("plan")
+    has_plan = plan is not None and _git(repo, "cat-file", "-e", f"{head}:plans/{plan}.yaml").returncode == 0
     return Draft(task, head, header["base"], header["requirement"], header["model"], files,
-                 rejected.decode("utf-8", errors="replace").count("\n## Rejected "), has_draft)
+                 rejected.decode("utf-8", errors="replace").count("\n## Rejected "), has_draft, plan, has_plan)
 
 
 def file_text(repo: Path | str, draft: Draft, name: str) -> str:
@@ -114,18 +125,19 @@ def file_text(repo: Path | str, draft: Draft, name: str) -> str:
 
 
 def parse_intent(text: bytes) -> dict[str, str]:
-    """The header of intent.md: `base`, `requirement`, `model`, `created`. Raises DraftError if one is missing."""
-    header = dict(re.findall(r"^(created|base|requirement|model): (\S+)$", text.decode("utf-8", errors="replace"), re.M))
+    """The header of intent.md: `base`, `requirement`, `model`, `created`, and `plan` since RC-015 (older intents lack it).
+    Raises DraftError if one of the four is missing."""
+    header = dict(re.findall(r"^(created|base|requirement|model|plan): (\S+)$", text.decode("utf-8", errors="replace"), re.M))
     missing = [name for name in ("created", "base", "requirement", "model") if name not in header]
     if missing or not COMMIT.fullmatch(header["base"]):
         raise DraftError(f"intent.md has no valid header line for {', '.join(missing) or 'base'}")
     return header
 
 
-def intent_file(task: str, text: str, base: str, requirement: str, model: str, now: datetime) -> bytes:
+def intent_file(task: str, text: str, base: str, requirement: str, model: str, now: datetime, plan: str) -> bytes:
     """`intent.md`: a header the core reads back, then the intent of the human as typed."""
     head = (f"# Intent for {task}\n\ncreated: {now.strftime('%Y-%m-%dT%H:%M:%SZ')}\nbase: {base}\n"
-            f"requirement: {requirement}\nmodel: {model}\n\n## Intent\n\n")
+            f"requirement: {requirement}\nmodel: {model}\nplan: {plan}\n\n## Intent\n\n")
     return (head + text.strip() + "\n").encode("utf-8")
 
 
@@ -146,7 +158,7 @@ def start(repo: Path | str, remote: str, task: str, text: str, base: str, key: P
     if _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0 or _remote_head(repo, remote, branch):
         raise DraftError(f"the branch {branch} exists; continue with it (factory intent {task}) or delete it first")
     requirement = next_requirement(repo, base)
-    file = intent_file(task, text, base, requirement, model, now)
+    file = intent_file(task, text, base, requirement, model, now, new_record_id("PLN", plan_module.plans_of(repo, base), now))
     tree = _tree_with(repo, base, {f"{folder_of(task)}/intent.md": file})
     commit = _sign(repo, tree, base, f"Intent for {task}", key, principal)
     _push(repo, remote, branch, commit, "0" * 40)
@@ -203,8 +215,14 @@ def redraft_changes(repo: Path | str, draft: Draft) -> list[str]:
     return [f"{verbs.get(code, code)} {path}{counts.get(path, '')}" for path, code in sorted(status.items())]
 
 
-def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: bytes, key: Path | str, principal: str) -> Draft:
-    """Apply what the drafting job returned, as one signed commit; refused unless it stays inside the allowed paths."""
+def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: bytes, key: Path | str, principal: str,
+                records: list[Record] = ()) -> Draft:
+    """Apply what the drafting job returned, as one signed commit; refused unless it stays inside the allowed paths.
+
+    A plan the job drafted gets its budget from the core, derived from the
+    tasks of the plan and the run records of the project (`records`); what the
+    agent wrote under `budget` is replaced (RC-015, proposed).
+    """
     with tempfile.TemporaryDirectory(prefix="factory-draft-") as tmp:
         index = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
         _out(repo, "read-tree", draft.head, env=index)
@@ -220,6 +238,8 @@ def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: 
     if not changed:
         raise DraftError(f"the drafting job changed nothing in the phase {phase}")
     if phase == "draft":
+        if draft.plan_path in changed:
+            tree = _with_budget(repo, tree, draft, records)
         problems = draft_problems(repo, tree, draft, changed)
         if problems:
             raise DraftError("the draft of the drafting job is not committed: " + "; ".join(problems))
@@ -229,32 +249,69 @@ def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: 
     return read_draft(repo, draft.task)
 
 
+def _with_budget(repo: Path | str, tree: str, draft: Draft, records: list[Record]) -> str:
+    """The tree with the budget of the plan derived by the core; the tree as it is if the plan cannot be read yet."""
+    try:
+        plan = yaml.safe_load(_show(repo, tree, draft.plan_path).decode("utf-8"))
+        tasks = [read_task(repo, tree, entry["id"]) for entry in plan["tasks"]]
+        attempts = int(plan["attempts"]["max"])
+    except (ValueError, yaml.YAMLError, ArtifactError, KeyError, TypeError):
+        return tree                                    # draft_problems names what is wrong
+    plan["budget"] = plan_module.budget_for(tasks, attempts, records)
+    content = yaml.safe_dump(plan, sort_keys=False, allow_unicode=True).encode("utf-8")
+    return _tree_with(repo, tree, {draft.plan_path: content})
+
+
 def draft_problems(repo: Path | str, tree: str, draft: Draft, changed: list[str]) -> list[str]:
     """Why the files the job wrote cannot become the draft: a YAML or JSON file that does not parse, a requirement or a
-    task that is missing or does not fit its form. The job checks the same before it packages; the core commits nothing
+    task that is missing, does not fit its form or exists on the default branch already, a plan that does not fit its
+    form or names tasks the draft does not write. The job checks the same before it packages; the core commits nothing
     the check fails, whatever the job did."""
-    records = {f"requirements/{draft.requirement}.yaml": (read_requirement, draft.requirement),
-               f"tasks/{draft.task}.yaml": (read_task, draft.task)}
     problems, unparsed = [], set()
-    for path in changed:
-        if not path.endswith((".yaml", ".yml", ".json")) or _git(repo, "cat-file", "-e", f"{tree}:{path}").returncode != 0:
-            continue                                   # not a YAML or JSON file, or a removed one
+    present = [path for path in changed if _git(repo, "cat-file", "-e", f"{tree}:{path}").returncode == 0]
+    for path in present:
+        if not path.endswith((".yaml", ".yml", ".json")):
+            continue
         try:
             text = _show(repo, tree, path).decode("utf-8")
             json.loads(text) if path.endswith(".json") else yaml.safe_load(text)
         except (ValueError, yaml.YAMLError) as exc:
             problems.append(f"{path} is not valid {'JSON' if path.endswith('.json') else 'YAML'}: {' '.join(str(exc).split())}")
             unparsed.add(path)
-    for path, (read, name) in records.items():
-        if path in unparsed:
-            continue
-        if _git(repo, "cat-file", "-e", f"{tree}:{path}").returncode != 0:
+    for path in (f"requirements/{draft.requirement}.yaml", f"tasks/{draft.task}.yaml"):
+        if path not in present:
             problems.append(f"{path} was not written")
+    for path in present:
+        if path in unparsed or not path.startswith(("requirements/", "tasks/")):
+            continue
+        if _git(repo, "cat-file", "-e", f"{draft.base}:{path}").returncode == 0:
+            problems.append(f"{path} exists on the default branch; a draft adds requirements and tasks and changes none")
             continue
         try:
-            read(repo, tree, name)
+            read_requirement(repo, tree, Path(path).stem) if path.startswith("requirements/") else read_task(repo, tree, Path(path).stem)
         except ArtifactError as exc:
             problems.append(f"{exc.path}: {' '.join(exc.reason.split())}")
+    if draft.plan_path in present and draft.plan_path not in unparsed:
+        problems += _plan_problems(repo, tree, draft, present)
+    return problems
+
+
+def _plan_problems(repo: Path | str, tree: str, draft: Draft, present: list[str]) -> list[str]:
+    """Why the plan the job drafted is no plan of this draft (FR-181)."""
+    try:
+        plan = plan_module.read_plan(repo, tree, draft.plan)
+    except ArtifactError as exc:
+        return [f"{exc.path}: {' '.join(exc.reason.split())}"]
+    ids = plan_module.task_ids(plan)
+    problems = []
+    if plan["intent"] != draft.task or ids[0] != draft.task:
+        problems.append(f"{draft.plan_path} must name {draft.task} as its intent and first task")
+    if len(set(ids)) != len(ids):
+        problems.append(f"{draft.plan_path} names a task twice")
+    problems += [f"{draft.plan_path} names {task}, which this draft does not write" for task in ids if f"tasks/{task}.yaml" not in present]
+    for entry in plan["tasks"]:
+        problems += [f"{draft.plan_path}: {entry['id']} comes after {other}, which is not before it in the plan"
+                     for other in entry.get("after", []) if other not in ids[:ids.index(entry["id"])]]
     return problems
 
 
@@ -274,13 +331,19 @@ def approval_problems(repo: Path | str, draft: Draft, default_head: str) -> list
         return [f"the draft was written at {draft.base}, the default branch is at {default_head}; the draft needs a new intent"]
     if not draft.has_draft:
         return [f"the branch {draft.branch} holds no draft of {draft.task} yet"]
-    problems = []
+    files = draft_files(repo, draft)
+    problems = _plan_problems(repo, draft.head, draft, files) if draft.has_plan else []
+    tasks = plan_module.task_ids(plan_module.read_plan(repo, draft.head, draft.plan)) if draft.has_plan and not problems else [draft.task]
+    allowed, named = {draft.plan_path} if draft.has_plan else set(), {}
     try:
-        task = read_task(repo, draft.head, draft.task)
-        requirement = read_requirement(repo, draft.head, draft.requirement)
-        if task["requirement"] != requirement["id"]:
-            problems.append(f"tasks/{draft.task}.yaml names the requirement {task['requirement']}, the draft adds {requirement['id']}")
-        named = set(task["acceptance_tests"]) | set(task["test_support"])
+        for task_id in tasks:
+            task = read_task(repo, draft.head, task_id)
+            requirement = read_requirement(repo, draft.head, task["requirement"])
+            allowed |= {f"requirements/{requirement['id']}.yaml", f"tasks/{task_id}.yaml"}
+            for path in [*task["acceptance_tests"], *task["test_support"]]:
+                named.setdefault(path, task_id)
+        if not draft.has_plan and task["requirement"] != draft.requirement:
+            problems.append(f"tasks/{draft.task}.yaml names another requirement than {draft.requirement}, which the draft adds")
     except ArtifactError as exc:
         return [f"{exc.path}: {exc.reason}"]
     others = set()
@@ -290,19 +353,20 @@ def approval_problems(repo: Path | str, draft: Draft, default_head: str) -> list
             others |= set(found["acceptance_tests"]) | set(found["test_support"])
         except ArtifactError:
             continue
-    allowed = {f"requirements/{draft.requirement}.yaml", f"tasks/{draft.task}.yaml"}
-    for path in draft_files(repo, draft):
+    for path in files:
         if path in allowed:
+            if path.startswith(("requirements/", "tasks/")) and _git(repo, "cat-file", "-e", f"{default_head}:{path}").returncode == 0:
+                problems.append(f"{path} exists on the default branch; a draft adds requirements and tasks and changes none")
             continue
         if not path.startswith("tests/acceptance/"):
             problems.append(f"{path} is outside what a draft may change")
         elif path in others:
             problems.append(f"{path} belongs to the acceptance tests of another task")
         elif path not in named:
-            problems.append(f"{path} is not named by tasks/{draft.task}.yaml")
-    for path in sorted(named):
+            problems.append(f"{path} is not named by a task of the draft")
+    for path, task_id in sorted(named.items()):
         if _git(repo, "cat-file", "-e", f"{draft.head}:{path}").returncode != 0:
-            problems.append(f"{path} is named by the task and missing on the branch")
+            problems.append(f"{path} is named by {task_id} and missing on the branch")
     return problems
 
 

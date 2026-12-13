@@ -18,7 +18,8 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "run", "resume", "verify", "approve change", "reject",
+COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan status",
+            "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
@@ -50,6 +51,8 @@ def many(schema):
 
 
 task, requirement = s(r"^TASK-\d{4}$"), s(r"^REQ-\d{4}$")
+plan = rid("PLN")
+budget = obj({"minutes": number, "cost_usd": maybe({"type": "number", "minimum": 0}), "basis": text})     # of a plan (RC-015, proposed)
 project_id = s(r"^[a-z0-9][a-z0-9-]*$")
 LEVEL = {"enum": ["open", "restricted", "local only"]}
 check = obj({"name": text, "ok": flag, "detail": text})
@@ -169,10 +172,22 @@ DATA = {
         "draft": obj({"branch": text, "head": s(COMMIT), "owner_branch": maybe(text), "pull_request": maybe(number),
                       "merge": maybe(s(COMMIT)), "files": many(text)})},
         required=["task"]),
-    "intent": obj({"task": task, "branch": text, "head": s(COMMIT), "base": s(COMMIT), "requirement": requirement,
+    # the approval of a plan (RC-015, ADR-0019, proposed): one approval of states with the field `plan`, covering the
+    # frame, the plan and every task with its requirement and tests; with --from, the draft that was merged first
+    "approve plan": obj({"plan": plan, "approval": rid("APR"), "written": flag, "tasks": many(task), "covers": many(obj({
+        "kind": {"enum": ["frame", "plan", "requirement", "task", "tests"]}, "ref": text, "state": s(STATE)})),
+        "draft": obj({"branch": text, "head": s(COMMIT), "owner_branch": maybe(text), "pull_request": maybe(number),
+                      "merge": maybe(s(COMMIT)), "files": many(text)})},
+        required=["plan"]),
+    "plan status": obj({"plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number,
+                        "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
+                                           "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK"))})),
+                        "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number}),
+                        "over_budget": maybe(text), "paused_by": many(rid("BLK"))}),
+    "intent": obj({"task": task, "branch": text, "head": s(COMMIT), "base": s(COMMIT), "requirement": requirement, "plan": maybe(plan),
                    "phase_run": maybe({"enum": ["questions", "draft"]}), "rejections": number, "intent_files": many(text),
                    "draft_files": many(text), "waits_for": {"enum": ["answers", "draft", "approval", "you"]},
-                   "redraft_changes": many(text)}),
+                   "redraft_changes": many(text), "is_plan": flag}),
     "run": follow,
     "resume": follow,
     "verify": follow,

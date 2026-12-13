@@ -39,6 +39,8 @@ from agent_job import GOOD_SIGNATURE, MODEL, Refused, agent_state, env, number, 
 REPORT_SCHEMA = "factory/draft-report/1"
 TASK = re.compile(r"TASK-\d{4}")
 REQUIREMENT = re.compile(r"REQ-\d{4}")
+PLAN = re.compile(r"PLN-\d{8}T\d{6}Z-[0-9a-f]{6}")
+MAX_ATTEMPTS = 3                                    # correction attempts a plan may allow at most (ADR-0019, decision 3)
 COMMIT = re.compile(r"[0-9a-f]{40}")
 PHASES = ("questions", "draft")
 MAX_QUESTIONS = 7
@@ -49,7 +51,7 @@ REJECTION = re.compile(r"^## Rejected (\d+) \(\S+, draft ([0-9a-f]{40})\)\n\n(.*
 def checked_inputs() -> dict[str, Any]:
     """The inputs of the workflow and the commit it was dispatched on, each in its form."""
     values = {"task": (env("TASK"), TASK), "requirement": (env("REQUIREMENT"), REQUIREMENT), "model": (env("MODEL"), MODEL),
-              "draft_commit": (env("DRAFT_COMMIT"), COMMIT), "base_commit": (env("BASE_COMMIT"), COMMIT)}
+              "plan": (env("PLAN"), PLAN), "draft_commit": (env("DRAFT_COMMIT"), COMMIT), "base_commit": (env("BASE_COMMIT"), COMMIT)}
     inputs: dict[str, Any] = {}
     for name, (value, form) in values.items():
         if not form.fullmatch(value):
@@ -70,7 +72,9 @@ def allowed_paths(inputs: dict[str, Any]) -> list[str]:
     folder = f"{INTENTS}/{inputs['task']}"
     if inputs["phase"] == "questions":
         return [f"{folder}/questions.md"]
-    return [f"requirements/{inputs['requirement']}.yaml", f"tasks/{inputs['task']}.yaml", "tests/acceptance", f"{folder}/notes.md"]
+    # A draft may add further requirements and tasks when it is a plan (RC-015, proposed); the checks refuse a
+    # change to one that exists, and a plan file other than the one the core reserved.
+    return ["requirements", "tasks", "tests/acceptance", f"plans/{inputs['plan']}.yaml", f"{folder}/notes.md"]
 
 
 # ----------------------------------------------------------------------- check
@@ -133,6 +137,17 @@ Form of tasks/TASK-NNNN.yaml (schema factory/task/1); every field is required:
     instruction: What the coding agent is to build so that the acceptance tests pass.
     limits: {time_minutes: 20, turns: 30, runs: 3}
     model: <the model named in the instruction>
+
+Form of plans/PLN-….yaml (schema factory/plan/1), only when the intent needs more than one task:
+    schema: factory/plan/1
+    id: <the plan identifier named in the instruction>
+    intent: TASK-NNNN                    # the task of the intent, the first task of the plan
+    goal: One sentence that says what the plan achieves for the human.
+    tasks:                               # in the order they run; each one reviewable change
+      - {id: TASK-NNNN, purpose: What this task changes and why.}
+      - {id: TASK-NNNN, purpose: What this task changes and why., after: [TASK-NNNN]}   # after: tasks it needs merged first
+    attempts: {max: 3}                   # correction attempts per task after a failed verification, 0 to 3
+    budget: {minutes: 1, cost_usd: null, basis: filled in by the core}   # leave as it is: the core derives the budget
 """
 
 
@@ -197,6 +212,13 @@ def instruction(project: Path, inputs: dict[str, Any], files: list[str]) -> str:
                      f"with @pytest.mark.req(\"{requirement}\"); they must fail on the project as it is and pass when the task is "
                      f"done. Never change a file another task names.\n"
                      + (f"- {folder}/notes.md: what you changed compared with the rejected draft, as told below.\n" if rejected else "")
+                     + f"\nIf the intent needs more than one change that a human reviews on its own, draft a plan instead of one "
+                     f"task: write plans/{inputs['plan']}.yaml in the form below, with {task} as its first task and further tasks "
+                     f"with the next free identifiers after the ones under tasks/, each a file tasks/TASK-….yaml of its own with "
+                     f"its acceptance tests; a further task names {requirement} or a requirement of its own with the next free "
+                     f"identifier under requirements/. Cut small: each task one change a human reads in one sitting; name in "
+                     f"`after` the tasks a task needs merged first; the goal and each purpose are what the human reads before "
+                     f"one signature. Never change a requirement or a task that exists.\n"
                      + f"\n{FORMS}")
         if rejected:
             parts.append(redraft_rules(folder, *rejected))
@@ -223,18 +245,19 @@ def draft_problems(project: Path, inputs: dict[str, Any], files: list[str]) -> l
     a task that is missing or does not fit its form. Found before the package, so that the job ends with the reason."""
     if inputs["phase"] != "draft":
         return []
-    kinds = {f"requirements/{inputs['requirement']}.yaml": "requirement", f"tasks/{inputs['task']}.yaml": "task"}
-    problems = [f"{path} was not written" for path in kinds if path not in files]
+    needed = (f"requirements/{inputs['requirement']}.yaml", f"tasks/{inputs['task']}.yaml")
+    problems = [f"{path} was not written" for path in needed if path not in files]
+    parsed = {}
     for path in files:
         if not path.endswith((".yaml", ".yml", ".json")) or not (project / path).is_file():
             continue
         try:
             text = (project / path).read_text(encoding="utf-8")
-            data = json.loads(text) if path.endswith(".json") else yaml.safe_load(text)
+            parsed[path] = json.loads(text) if path.endswith(".json") else yaml.safe_load(text)
         except (OSError, ValueError, yaml.YAMLError) as exc:
             problems.append(f"{path} is not valid {'JSON' if path.endswith('.json') else 'YAML'}{_where(exc)}")
-            continue
-        kind = kinds.get(path)
+    for path, data in parsed.items():
+        kind = "requirement" if path.startswith("requirements/") else "task" if path.startswith("tasks/") else None
         if kind is None:
             continue
         form = approval_gate.form_problem(approval_gate.OWNER_SCHEMAS[kind], data)
@@ -242,6 +265,27 @@ def draft_problems(project: Path, inputs: dict[str, Any], files: list[str]) -> l
             problems.append(f"{path} does not fit the form of a {kind}: {form}")
         elif data["id"] != Path(path).stem:
             problems.append(f"{path} holds an identifier that does not fit its name")
+    plan_path = f"plans/{inputs['plan']}.yaml"
+    if plan_path in parsed:
+        problems += [f"{plan_path}: {problem}" for problem in plan_problems(parsed[plan_path], inputs, files)]
+    return problems
+
+
+def plan_problems(plan: Any, inputs: dict[str, Any], files: list[str]) -> list[str]:
+    """Why the plan the agent wrote is no plan: not its form, or tasks it names that are not files of this draft.
+    The core checks the whole form again before it commits; here the agent gets the reason at once."""
+    if not isinstance(plan, dict) or plan.get("schema") != "factory/plan/1" or plan.get("id") != inputs["plan"]:
+        return ["is not a plan with the identifier the instruction named"]
+    tasks = plan.get("tasks")
+    if not isinstance(tasks, list) or len(tasks) < 2 or not all(isinstance(t, dict) and TASK.fullmatch(str(t.get("id", ""))) for t in tasks):
+        return ["must name at least two tasks, each with its identifier"]
+    problems = []
+    if tasks[0]["id"] != inputs["task"] or plan.get("intent") != inputs["task"]:
+        problems.append(f"must name {inputs['task']} as its intent and first task")
+    problems += [f"names {t['id']}, which this draft does not write" for t in tasks if f"tasks/{t['id']}.yaml" not in files]
+    attempts = plan.get("attempts")
+    if not isinstance(attempts, dict) or type(attempts.get("max")) is not int or not 0 <= attempts["max"] <= MAX_ATTEMPTS:
+        problems.append(f"attempts.max must be a whole number from 0 to {MAX_ATTEMPTS}")
     return problems
 
 

@@ -86,8 +86,10 @@ def test_intent_writes_the_intent_and_the_questions_on_the_draft_branch_in_signe
     assert len(commits) == 2 and all(signer_of(made, c) == "factory@role-factory" for c in commits)
     assert git(made.project.repo, "diff", "--name-only", base, head).split() == [f"{FOLDER}/intent.md", f"{FOLDER}/questions.md"]
     # the job was dispatched once, for the questions, on the draft commit the core wrote
+    plan = draft.read_draft(made.project.repo, NEW).plan                               # reserved for a plan, if the agent drafts one
+    assert re.fullmatch(r"PLN-\d{8}T\d{6}Z-[0-9a-f]{6}", plan)
     assert made.drafting.dispatches == [{"task": NEW, "draft_commit": commits[-1], "phase": "questions", "requirement": "REQ-0002",
-                                         "model": MODEL, "turns": "40", "agent_minutes": "20", "job_minutes": "30"}]
+                                         "model": MODEL, "plan": plan, "turns": "40", "agent_minutes": "20", "job_minutes": "30"}]
     assert list(made.drafting.dispatches[0]) == list(yaml.safe_load(DRAFT_WORKFLOW.read_text(encoding="utf-8"))[True]["workflow_dispatch"]["inputs"])
     assert draft.WORKFLOW == DRAFT_WORKFLOW.name and draft.RUN_TITLE.format("x") == "draft x"
     assert made.remote_main() == base and [r.kind for r in made.records()] == []     # nothing on main, no record
@@ -346,3 +348,89 @@ def test_approve_from_with_a_check_that_has_not_passed_leaves_the_pull_request_a
     assert refused.next == f"factory merge owner owner/draft-{NEW}"
     assert made.records() == [] and len(made.github.pulls) == 1 and made.github.pulls[0]["state"] == "open"
     assert made.pauses > 0
+
+
+# ---------------------------------------------------------------- plans (RC-015, ADR-0019, proposed)
+
+SECOND, SECOND_TEST = "TASK-0004", "tests/acceptance/test_table.py"
+
+
+def plan_file(plan_id, task, tasks):
+    entries = "".join(f"  - {{id: {t}, purpose: Step {n}.{after}}}\n" for n, (t, after) in enumerate(tasks, 1))
+    return (f"schema: factory/plan/1\nid: {plan_id}\nintent: {task}\ngoal: Forces as a list, then printed as a table.\n"
+            f"tasks:\n{entries}attempts: {{max: 2}}\nbudget: {{minutes: 1, cost_usd: null, basis: filled in by the core}}\n")
+
+
+def planning_agent(folder, inputs, tasks=None):
+    """A drafting agent that answers the intent with a plan of two tasks: the second has its own requirement and test."""
+    scripted_agent(folder, inputs)
+    if inputs["phase"] != "draft":
+        return
+    (folder / "requirements" / "REQ-0003.yaml").write_text(
+        "schema: factory/requirement/1\nid: REQ-0003\nstatement: The report is printed as a table.\nacceptance_criteria: [two columns]\n",
+        encoding="utf-8", newline="\n")
+    (folder / "tasks" / f"{SECOND}.yaml").write_text(
+        f"schema: factory/task/1\nid: {SECOND}\nrequirement: REQ-0003\nacceptance_tests: [{SECOND_TEST}]\ntest_support: []\n"
+        f"allowed_paths: [src/trusscalc/report/]\ninstruction: Print the report as a table.\nlimits: {{time_minutes: 10, turns: 30, runs: 3}}\n"
+        f"model: {inputs['model']}\n", encoding="utf-8", newline="\n")
+    (folder / SECOND_TEST).write_text('import pytest\n\n\n@pytest.mark.req("REQ-0003")\ndef test_table():\n    assert False\n',
+                                      encoding="utf-8", newline="\n")
+    (folder / "plans").mkdir(exist_ok=True)
+    (folder / "plans" / f"{inputs['plan']}.yaml").write_text(
+        plan_file(inputs["plan"], inputs["task"], tasks or [(inputs["task"], ""), (SECOND, f", after: [{inputs['task']}]")]),
+        encoding="utf-8", newline="\n")
+
+
+@pytest.mark.req("FR-181")
+def test_an_intent_that_needs_several_tasks_is_drafted_as_a_plan_whose_budget_the_core_derives_and_approved_with_one_signature(made):
+    made.drafting.agent = planning_agent
+    answered = to_draft(made)
+    data = made.factory("intent", NEW, "--json").json["data"]
+    plan_id = data["plan"]
+    assert re.fullmatch(r"PLN-\d{8}T\d{6}Z-[0-9a-f]{6}", plan_id) and data["is_plan"] is True
+    assert f"the plan {plan_id} drafted for {NEW}" in answered.out and answered.next == f"factory approve plan {plan_id} --from {BRANCH}"
+    plan = yaml.safe_load(on_branch(made, f"plans/{plan_id}.yaml"))
+    assert plan["tasks"][1] == {"id": SECOND, "purpose": "Step 2.", "after": [NEW]} and plan["attempts"] == {"max": 2}
+    # the budget is the core's, not the agent's: two runs per task at the time limits, no earlier run to go by
+    assert plan["budget"] == {"minutes": 2 * 20 + 2 * 10, "cost_usd": None,
+                              "basis": "no earlier run: the time limits of the tasks; 2 runs per task expected"}
+    assert sorted(data["draft_files"]) == [f"plans/{plan_id}.yaml", "requirements/REQ-0002.yaml", "requirements/REQ-0003.yaml",
+                                           f"tasks/{NEW}.yaml", f"tasks/{SECOND}.yaml", "tests/acceptance/test_report.py", SECOND_TEST]
+    refused = made.factory("approve", "task", NEW, "--from", BRANCH, "--json")                 # a plan is not approved as one task
+    assert refused.code == 1 and refused.json["error"]["code"] == "draft_is_a_plan" and made.records() == [] and made.github.pulls == []
+    assert refused.json["next"]["command"] == f"factory approve plan {plan_id} --from {BRANCH}"
+    approved = made.factory("approve", "plan", plan_id, "--from", BRANCH)
+    assert approved.code == 0, approved
+    for path in (f"plans/{plan_id}.yaml", f"tasks/{NEW}.yaml", f"tasks/{SECOND}.yaml", "requirements/REQ-0003.yaml", SECOND_TEST):
+        assert on_branch(made, path, "main") is not None, path
+    assert on_branch(made, f"tasks/{NEW}.yaml") is None                                        # the draft branch is deleted
+    (record,) = made.records()
+    assert record.kind == "approval" and record.data["plan"] == plan_id and record.signer == "owner@role-human"
+    assert [(c["kind"], c["ref"]) for c in record.data["covers"]] == [("frame", "trusscalc"), ("plan", plan_id), ("requirement", "REQ-0002"),
+                                                                     ("task", NEW), ("tests", NEW), ("requirement", "REQ-0003"),
+                                                                     ("task", SECOND), ("tests", SECOND)]
+    assert approved.next == f"factory plan status {plan_id}"
+    status = made.factory("plan", "status", plan_id, "--json").json["data"]
+    assert [t["status"] for t in status["tasks"]] == ["approved", "approved"] and status["approval"] == record.id
+    assert status["budget"]["minutes"] == 60 and status["used"] == {"minutes": 0, "cost_usd": None, "runs": 0, "open_runs": 0}
+
+
+@pytest.mark.req("FR-181")
+def test_a_plan_that_names_a_task_the_draft_does_not_write_or_changes_a_task_that_exists_is_not_committed(made):
+    made.drafting.agent = lambda folder, inputs: planning_agent(folder, inputs, [(inputs["task"], ""), ("TASK-0005", "")])
+    assert made.factory("intent", NEW, INTENT).code == 0
+    file = made.tmp / "answers.md"
+    file.write_text("Every member.\n", encoding="utf-8")
+    answered = made.factory("intent", NEW, "--answers", str(file))
+    assert answered.code == 1 and "names TASK-0005, which this draft does not write" in answered.out, answered
+    assert on_branch(made, f"tasks/{NEW}.yaml") is None
+
+    def changing(folder, inputs):
+        planning_agent(folder, inputs)
+        if inputs["phase"] == "draft":
+            (folder / "tasks" / f"{TASK}.yaml").write_text("schema: factory/task/1\nid: TASK-0001\n", encoding="utf-8")
+
+    made.drafting.agent = changing
+    answered = made.factory("intent", NEW, "--answers", str(file))
+    assert answered.code == 1 and f"tasks/{TASK}.yaml exists on the default branch" in answered.out, answered
+    assert on_branch(made, f"tasks/{NEW}.yaml") is None and made.records() == []

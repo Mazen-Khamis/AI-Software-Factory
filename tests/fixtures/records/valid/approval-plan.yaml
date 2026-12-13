@@ -1,0 +1,14 @@
+schema: factory/approval/1
+id: APR-20261213T101000Z-2b3c4d
+created: "2026-12-13T10:10:00Z"
+by: owner@role-human
+plan: PLN-20261213T100000Z-1a2b3c
+covers:
+  - {kind: frame, ref: trusscalc, state: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  - {kind: plan, ref: PLN-20261213T100000Z-1a2b3c, state: "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}
+  - {kind: requirement, ref: REQ-0002, state: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+  - {kind: task, ref: TASK-0003, state: "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}
+  - {kind: tests, ref: TASK-0003, state: "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}
+  - {kind: task, ref: TASK-0004, state: "sha256:1111111111111111111111111111111111111111111111111111111111111111"}
+  - {kind: tests, ref: TASK-0004, state: "sha256:2222222222222222222222222222222222222222222222222222222222222222"}
+note: One signature for the plan of two tasks.

@@ -112,6 +112,24 @@ model: claude-sonnet-5-5             # always set explicitly (ADR-0007)
 
 **Limit of runs** (SR-008; added to Draft 6, not reviewed). `limits.runs` is the number of work orders the factory writes for the task from one approval of its states. Before a start the core counts the work orders of the task whose `starts_from.approval` is the approval that permits the start. Every work order counts, whatever became of its run: completed, failed, interrupted, refused by the platform, or still open. A start the core refused before it wrote a work order does not count. If the count has reached `limits.runs`, the core writes no work order and a blocker with the reason `run_limit`. A decision `retry` closes that blocker and leaves the count as it is. **A new approval of the states starts the count again**, also when it approves the same states once more: the human who approves decides that the task gets further runs.
 
+**Plan** (`plans/PLN-<time>-<6 hex>.yaml`; RC-015, [ADR-0019](../adr/ADR-0019-plans-and-graded-approvals.md), proposed; added on 13 Dec 2026, not reviewed). Written by the drafting job when an intent asks for more than one task, under the identifier the core reserved in the intent; merged with the tasks it names as one owner change by `factory approve plan PLN-… --from draft/TASK-…`. Its tasks are task files of their own in the form above; the plan holds the order, the purpose of every task for the human who signs once, the correction attempts it allows and the budget. Two tasks of a plan may run at the same time only if their allowed paths do not overlap and neither names the other in `after` (FR-184).
+
+```yaml
+schema: factory/plan/1
+id: PLN-20261213T100000Z-1a2b3c
+intent: TASK-0003                    # the task the intent was written for; the first task of the plan
+goal: Report the axial force of every member as a list and print it as a table.
+tasks:                               # in the order they start; each one reviewable change
+  - {id: TASK-0003, purpose: Return the forces as a list of (member, force) pairs.}
+  - {id: TASK-0004, purpose: Print the list as a table., after: [TASK-0003]}   # after: tasks that must be merged first
+attempts: {max: 3}                   # correction attempts per task after a failed verification, 0 to 3 (default 3)
+budget: {minutes: 80, cost_usd: 0.42, basis: "3 earlier runs, median 12 minutes and 0.10 USD; 2 runs per task expected"}
+```
+
+**The summary the human reads** before the one signature is the goal, every task with its purpose and its allowed paths, and the budget; `approve plan` prints it from the plan and the task files, so that every task is named. There is no limit on the number of tasks.
+
+**The budget** is derived by the core when it commits the plan to the draft branch, never by the drafting agent (what the agent writes under `budget` is replaced): two runs per task are expected (one run and one correction attempt), never more than `attempts.max + 1`; a run is expected to last the median of the completed runs of the project, at most the time limit of its task, or the time limit if the project has no completed run yet; a run is expected to cost the median of the costs the earlier runs reported, and with none the cost is `null`, not estimable, and only the minutes bound the plan. `basis` says in words what the numbers rest on. Before every start of a task of the plan the core sums the minutes (`ended` minus `started`) and the reported `estimated_cost_usd` of the run records of the plan; a sum above the budget writes a blocker `budget_exceeded` (below) and the plan pauses on it: no task of the plan starts while it is open. Raising the budget changes the plan file, which lapses the approval of the plan: one new signature.
+
 ### 5.1 Intent and questions (RC-013, ADR-0016; added on 11 Dec 2026, not reviewed)
 
 A draft lives on the branch `draft/TASK-NNNN`, which the core writes and the gate never reads. The core signs every commit of it with the recording key; the drafting agent reaches it only through the patch of its job, cut to the paths of the phase. Nothing on the branch is a record and nothing is in force.
@@ -125,6 +143,7 @@ created: 2026-12-11T20:15:03Z
 base: 9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b    # the head of the default branch the intent was written at
 requirement: REQ-0002                            # the requirement the draft adds: the first free identifier
 model: claude-sonnet-5-5                         # the model of the drafting agent
+plan: PLN-20261213T100000Z-1a2b3c                # the identifier reserved for a plan, used only if the agent drafts one (RC-015, proposed)
 
 ## Intent
 
@@ -163,6 +182,20 @@ note: optional text
 covers:
   - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
 note: optional text
+```
+
+**Approval of a plan** (`approvals/states/APR-….yaml`; RC-015, ADR-0019, proposed; added on 13 Dec 2026, not reviewed). The same record with the field `plan`: it covers the frame, the plan and the requirement, the task and the tests of every task of the plan, a requirement once however many tasks name it. For a start of one task, the frame, the plan and the entries of that task count: a state of a task that changes afterwards lapses the cover of that task only, the rest of the plan stands; a change of the plan file lapses the whole approval. The gate reads it as an approval of states: it looks for the tests of the task of the evidence (FR-181).
+
+```yaml
+plan: PLN-20261213T100000Z-1a2b3c
+covers:
+  - {kind: frame, ref: trusscalc, state: "sha256:…"}
+  - {kind: plan, ref: PLN-20261213T100000Z-1a2b3c, state: "sha256:…"}
+  - {kind: requirement, ref: REQ-0002, state: "sha256:…"}
+  - {kind: task, ref: TASK-0003, state: "sha256:…"}
+  - {kind: tests, ref: TASK-0003, state: "sha256:…"}
+  - {kind: task, ref: TASK-0004, state: "sha256:…"}
+  - {kind: tests, ref: TASK-0004, state: "sha256:…"}
 ```
 
 An approval is valid only for exactly the states or the commit it names (FR-031).
@@ -304,6 +337,7 @@ A run record exists only when the end of the run is confirmed. The life of a run
 | Run ended, `failed` or `interrupted` | run record and a blocker |
 | Start refused by the platform | run record with outcome `failed`, reason `start_failed`, and a blocker |
 | Start refused by the limit of runs of the task (not reviewed) | a blocker with reason `run_limit` and `run: none`; **no work order and no run record** |
+| Start refused by the budget of the plan (RC-015, proposed) | a blocker with reason `budget_exceeded` and `run: none`, on which the plan pauses; **no work order and no run record** |
 | Status of the run cannot be established | a blocker with reason `status_unknown` that names the run and the work order; **no run record**. The run stays open until its end is confirmed. |
 
 **Evidence** (`evidence/EV-…/`), four files (DR-022, DR-025, ADR-0004)
@@ -334,12 +368,12 @@ attestation: {verified: true, signer_workflow: "…", repository_id: "…"}
 **Blocker** (`blockers/BLK-….yaml`) (DR-027)
 
 ```yaml
-reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit. Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
+reason: {code: time_limit, text: The run ended at its time limit of 20 minutes.}   # codes: the reason codes of a run, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit, budget_exceeded (RC-015, proposed). Invalid records are reported, never recorded as a blocker on the same branch (ADR-0006)
 affects: {task: TASK-0001, run: RUN-…}   # run may be "none"
-event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit
+event: {kind: run_ended, ref: RUN-…}   # kinds: run_ended, start_refused, status_unknown, verification_failed, verification_not_executable, rule_missing, base_moved, run_limit, budget_exceeded
 ```
 
-A blocker `run_limit` (not reviewed) has `run: none`, because no run exists; its text names the task, the limit, the count and the approval, and its event is `{kind: run_limit, ref: APR-…}`, the approval whose count is used up.
+A blocker `run_limit` (not reviewed) has `run: none`, because no run exists; its text names the task, the limit, the count and the approval, and its event is `{kind: run_limit, ref: APR-…}`, the approval whose count is used up. A blocker `budget_exceeded` (RC-015, proposed) has `run: none` as well; it affects the task that would have started, its text names the budget of the plan and what its runs have used, and its event is `{kind: budget_exceeded, ref: PLN-…}`, the plan that pauses on it: no task of that plan starts until a human decides it (`retry` tries again, against the plan as it then is; `abandon` ends the task).
 
 **Decision that closes a blocker** (`decisions/DEC-….yaml`) (FR-066, DR-027)
 
