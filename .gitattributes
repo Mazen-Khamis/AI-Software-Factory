@@ -18,3 +18,4 @@ src/factory/project_files/** text eol=lf
 
 # The environment script of the owner runs in the Windows command prompt, which needs CRLF.
 *.bat text eol=crlf
+src/factory/center/next/** text eol=lf
