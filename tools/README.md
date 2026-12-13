@@ -4,6 +4,7 @@ Scripts for developing the factory. None of them is installed with the package.
 
 | File | What it does |
 | --- | --- |
+| `ai_use_log.py` | Prints the whole AI use log, the frozen archive and the folder of entries, as one table; exit code 1 names an entry file that lacks a field |
 | `check_packages.py` | Says whether this Python environment has the packages `pyproject.toml` names. Needs no network. |
 | `check_protected_files.py` | The check of CI that a pull request changes no protected file: `python tools/check_protected_files.py origin/main HEAD` |
 | `check_devcontainer.sh` | Runs when the dev container starts: no credential of the host is reachable, the tools have their pinned versions |

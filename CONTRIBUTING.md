@@ -32,7 +32,7 @@ No step of the setup needs a key, an account or a project. Do not put a key, a t
 
 | What | Command | Time |
 | --- | --- | --- |
-| The whole unit suite | `python -m pytest` | about 13 minutes on Linux |
+| The whole unit suite | `python -m pytest` | in parallel on every core (pytest-xdist, `-n auto` in `pyproject.toml`): under 4 minutes on 12 cores, 16 minutes on one; `python -m pytest -p no:xdist` runs it serially |
 | One file | `python -m pytest tests/unit/test_workspace.py` | seconds |
 | The tests of the command center | `python -m pytest tests/unit/test_workspace.py tests/unit/test_command_center_server.py tests/unit/test_command_center_contract.py tests/unit/test_export.py tests/unit/test_packaging.py tests/unit/test_read_only_boundary.py` | about a minute |
 | The browser checks | `sh tests/browser/run.sh` | about 2 minutes; needs Chromium, see [tests/browser/README.md](tests/browser/README.md) |
