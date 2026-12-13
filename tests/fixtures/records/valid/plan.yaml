@@ -1,0 +1,9 @@
+schema: factory/plan/1
+id: PLN-20261213T100000Z-1a2b3c
+intent: TASK-0003
+goal: Report the axial force of every member as a list and print it as a table.
+tasks:
+  - {id: TASK-0003, purpose: "Return the forces as a list of (member, force) pairs."}
+  - {id: TASK-0004, purpose: "Print the list as a table with two columns.", after: [TASK-0003]}
+attempts: {max: 3}
+budget: {minutes: 80, cost_usd: 0.42, basis: "3 earlier runs, median 12 minutes and 0.10 USD; 2 runs per task expected"}

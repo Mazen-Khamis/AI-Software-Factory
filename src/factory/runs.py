@@ -41,6 +41,7 @@ from factory.adapters import (
     COMPLETED, NOT_REPORTED, AgentAdapter, Clock, Collected, Ended, NotFound, Pending, Running, StartRefused,
     Started, Unresolved,
 )
+from factory import plan as plan_module
 from factory.package_check import Rejected as PackageRejected
 from factory.package_check import check_package_tree, scan_with_gitleaks
 from factory.project_setup import default_branch_problems, write_rule_missing
@@ -66,6 +67,9 @@ _REASON_TEXT = {
 # The blocker of a start that the limit `runs` of the task refused (SR-008). It names the limit and the count.
 RUN_LIMIT_TEXT = ("The task {task} has reached its limit of {limit} runs: {count} work orders start from the approval "
                   "{approval} of its states. A new start needs a new approval of the states of the task.")
+# The blocker of a start that the budget of the plan refused (FR-182, proposed): the plan pauses on it.
+BUDGET_TEXT = ("{problem}. The plan is paused: nothing of it starts or merges until this blocker is decided. "
+               "Raise the budget in plans/{plan}.yaml and approve the plan again, or abandon.")
 
 
 @dataclass(frozen=True)
@@ -210,6 +214,11 @@ class RunController:
         work order counts, whatever became of its run. A new approval of
         the states starts the count again.
 
+        For a task of a plan (RC-015, proposed), returns `Refused` with a
+        blocker `budget_exceeded`, and writes no work order, if the runs of
+        the plan have used its budget; the plan pauses on that blocker, and
+        no task of it starts while it is open (FR-182).
+
         The work order is on the records branch before the adapter is asked to
         start (DR-024).
         """
@@ -240,7 +249,14 @@ class RunController:
             if count >= task["limits"]["runs"]:
                 text = RUN_LIMIT_TEXT.format(task=task_id, limit=task["limits"]["runs"], count=count,
                                              approval=permission.approval_id)
-                return Refused((text,), blocker_id=self._run_limit_blocker(records, task_id, permission.approval_id, text))
+                return Refused((text,), blocker_id=self._start_blocker(records, task_id, "run_limit", permission.approval_id, text))
+            plan_id = plan_module.plan_of_approval(records, permission.approval_id)
+            if plan_id is not None:
+                plan = plan_module.read_plan(self.repo, base_commit, plan_id)
+                over = plan_module.over_budget(plan, plan_module.used_budget(records, plan_id))
+                if over:
+                    text = BUDGET_TEXT.format(problem=over, plan=plan_id)
+                    return Refused((text,), blocker_id=self._start_blocker(records, task_id, "budget_exceeded", plan_id, text))
             now = self.clock.now()
             ids = {r.id for r in records}
             order = {
@@ -280,17 +296,18 @@ class RunController:
         return sum(1 for r in records if r.kind == "workorder" and r.data["task"] == task_id
                    and r.data["starts_from"]["approval"] == approval_id)
 
-    def _run_limit_blocker(self, records: list[Record], task_id: str, approval_id: str, text: str) -> str:
-        """Write the blocker of a start that the limit of runs refused. No run exists, so it names none."""
+    def _start_blocker(self, records: list[Record], task_id: str, code: str, ref: str, text: str) -> str:
+        """Write the blocker of a start the core refused before a work order: by the limit of runs (the event names the
+        approval) or by the budget of the plan (the event names the plan). No run exists, so it names none."""
         now = self.clock.now()
         blocker = {
             "schema": "factory/blocker/1",
             "id": new_record_id("BLK", {r.id for r in records}, now),
             "created": _time(now),
             "by": "factory",
-            "reason": {"code": "run_limit", "text": text},
+            "reason": {"code": code, "text": text},
             "affects": {"task": task_id, "run": "none"},
-            "event": {"kind": "run_limit", "ref": approval_id},
+            "event": {"kind": code, "ref": ref},
         }
         self._write(blocker, f"blockers/{blocker['id']}.yaml")
         return blocker["id"]
@@ -318,10 +335,13 @@ class RunController:
             if order.kind == "workorder" and order.data["run"] in self._closed_by_a_human(records) - recorded:
                 if isinstance(self._status(order.data["run"]), (Pending, Running)):
                     reasons.append(f"the run {order.data['run']} is still executing according to the adapter")
+        plan_id = plan_module.plan_of_approval(records, permission.approval_id)
         for blocker in self._open_blockers(records):
             if blocker.data["affects"]["task"] == task_id:
                 reasons.append(f"the task {task_id} has the open blocker {blocker.id} "
                                f"({blocker.data['reason']['code']}); it needs a decision")
+            elif plan_id is not None and blocker.data["event"] == {"kind": "budget_exceeded", "ref": plan_id}:
+                reasons.append(f"the plan {plan_id} is paused by the open blocker {blocker.id} (budget_exceeded); it needs a decision")
         position = {r.id: index for index, r in enumerate(records)}
         blockers = {r.id: r for r in records if r.kind == "blocker"}
         for decision in records:

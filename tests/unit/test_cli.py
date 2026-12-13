@@ -488,7 +488,8 @@ def test_cl07_only_the_four_subcommands_of_the_table_take_the_human_key_and_no_o
                             r'|rejecting_key\(session, args\))', text)
     # `approve change` signs with the session key instead while a session is open (RC-005); `_approving_key` says which.
     # `reject` checks the reason, then signs with the session key with --session (RC-005, O-8 as corrected); `_rejecting_key` does both
-    assert sorted(with_human) == ["approve_change_command", "approve_task", "decide", "reject", "session_open"]
+    # `approve plan` signs the approval of a plan of several tasks with the human key (RC-015, proposed)
+    assert sorted(with_human) == ["approve_change_command", "approve_plan", "approve_task", "decide", "reject", "session_open"]
     options = {action.dest for sub in _leaves(parser) for action in sub._actions}
     assert not {"yes", "force", "quiet", "no_show", "batch", "passphrase"} & options
     assert "ssh-add" not in text and "SSH_AUTH_SOCK" not in text and "passphrase" not in text.replace("the passphrase", "")
@@ -1046,7 +1047,8 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     table = (ROOT / "docs" / "03-architecture" / "spec" / "command-line.md").read_text(encoding="utf-8")
     rows = re.findall(r"^\| `factory ([^`]+)` \|", table, flags=re.M)
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
-    assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "run", "resume", "verify", "approve change",
+    assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "approve plan",
+                     "plan status", "run", "resume", "verify", "approve change",
                      "reject", "decide", "merge", "merge owner", "shipped", "use", "serve", "export",
                      "session open", "session status", "session close", "projects add", "projects list", "projects remove"]
     for name in named:

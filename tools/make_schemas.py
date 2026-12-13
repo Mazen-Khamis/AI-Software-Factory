@@ -61,14 +61,36 @@ covers_states = {"type": "array", "minItems": 4, "maxItems": 4,
               for k in ("frame","requirement","task","tests")]}
 covers_change = {"type": "array", "minItems": 1, "maxItems": 1,
     "items": obj({"kind": {"const": "change"}, "ref": s(r"^TASK-\d{4}$"), "commit": s(C), "evidence": rid("EV")})}
+# The approval of a plan (RC-015, ADR-0019, proposed) is an approval of states with the field `plan`: it covers the
+# frame, the plan and the requirement, the task and the tests of every task of the plan (FR-181).
+def contains(kind, least=1, most=None):
+    rule = {"contains": {"properties": {"kind": {"const": kind}}, "required": ["kind"]}, "minContains": least}
+    return {**rule, "maxContains": most} if most else rule
+covers_plan = {"type": "array", "minItems": 5,
+    "items": {"oneOf": [state_cover("frame", project), state_cover("plan", rid("PLN")), state_cover("requirement", s(r"^REQ-\d{4}$")),
+                        state_cover("task", s(r"^TASK-\d{4}$")), state_cover("tests", s(r"^TASK-\d{4}$"))]},
+    "allOf": [contains("frame", 1, 1), contains("plan", 1, 1), contains("requirement"), contains("task"), contains("tests")]}
+names_a_plan = {"contains": {"properties": {"kind": {"const": "plan"}}, "required": ["kind"]}}
 # An approval of a change may be signed by a session key (RC-005, FR-173): then `by` is the principal of
 # the session, and the record names the grant and the hash of the policy. An approval of states never is.
 session = s(SESSION)
-schema("approval", {"covers": {"oneOf": [covers_states, covers_change]}, "note": {"type": "string"},
-        "session": rid("SES"), "policy": s(S)},
+schema("approval", {"covers": {"oneOf": [covers_states, covers_plan, covers_change]}, "note": {"type": "string"},
+        "plan": rid("PLN"), "session": rid("SES"), "policy": s(S)},
        req=["covers"], by={"oneOf": [human, session]},
        extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"], "properties": {"covers": covers_change}}},
-                    {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}}])
+                    {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}},
+                    {"if": {"required": ["plan"]}, "then": {"properties": {"covers": covers_plan}}},
+                    {"if": {"properties": {"covers": names_a_plan}}, "then": {"required": ["plan"]}}])
+# The plan (RC-015, ADR-0019, proposed): an artifact of the default branch like a task. Its tasks are files of their
+# own; the plan holds the order, the purpose of each task for the human who signs once, the correction attempts
+# it allows (at most three) and the budget the core derived (FR-181).
+plan_task = obj({"id": s(r"^TASK-\d{4}$"), "purpose": txt,
+                 "after": {"type": "array", "items": s(r"^TASK-\d{4}$"), "uniqueItems": True}}, req=["id", "purpose"])
+money = {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 0}]}
+schema("plan", {"id": rid("PLN"), "intent": s(r"^TASK-\d{4}$"), "goal": txt,
+        "tasks": {"type": "array", "items": plan_task, "minItems": 2},
+        "attempts": obj({"max": {"type": "integer", "minimum": 0, "maximum": 3}}),
+        "budget": obj({"minutes": {"type": "integer", "minimum": 1}, "cost_usd": money, "basis": txt})}, record=False)
 # The grant of a session (RC-005, FR-172): signed with the human key; it names the public session key, the hash
 # of the policy it was opened under, the time until which the session is valid and how many approvals it may give.
 schema("grant", {"session_key": s(PUBLIC_KEY), "policy": s(S), "valid_until": s(T),
@@ -149,10 +171,10 @@ schema("evidence", {"task": s(r"^TASK-\d{4}$"), "work_order": rid("WO"), "agent_
                              "seeds": {"oneOf": [{"const": "none"}, {"type": "array", "items": {"type": ["integer","string"]}, "minItems": 1}]}}),
         "result": {"enum": ["passed","failed","not executable"]},
         "attestation": obj({"verified": {"type": "boolean"}, "signer_workflow": txt, "repository_id": txt})}, by=factory)
-BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit"]
+BLK_CODES = [c for c in RUN_CODES if c != "none"] + ["status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded"]
 schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
         "affects": obj({"task": s(r"^TASK-\d{4}$"), "run": {"oneOf": [rid("RUN"), {"const": "none"}]}}),
-        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit"]}, "ref": txt})}, by=factory)
+        "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded"]}, "ref": txt})}, by=factory)
 schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt}, by=human)
 # Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
 # is written by the workflow without the factory; read with the same loader.

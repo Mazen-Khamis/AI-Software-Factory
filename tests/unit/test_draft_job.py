@@ -29,8 +29,9 @@ WORKFLOW = yaml.safe_load(TEXT)
 JOB = WORKFLOW["jobs"]["draft"]
 STEPS = {step["name"]: step for step in JOB["steps"]}
 AGENT_STEPS = {step["name"]: step for step in yaml.safe_load(AGENT_FILE.read_text(encoding="utf-8"))["jobs"]["agent"]["steps"]}
-INPUTS = ("task", "draft_commit", "phase", "requirement", "model", "turns", "agent_minutes", "job_minutes")
+INPUTS = ("task", "draft_commit", "phase", "requirement", "model", "plan", "turns", "agent_minutes", "job_minutes")
 TASK, REQUIREMENT, MODEL = "TASK-0003", "REQ-0002", "claude-sonnet-5-5"
+PLAN = "PLN-20261213T100000Z-1a2b3c"                                   # the identifier the core reserves for a plan (RC-015)
 FOLDER = f".factory/intents/{TASK}"
 script = job_script()
 
@@ -124,7 +125,7 @@ def test_shipped_files_of_the_drafting_job_are_lf_only_and_the_script_uses_the_s
 
 @pytest.fixture
 def job_env(monkeypatch, tmp_path):
-    values = {"TASK": TASK, "DRAFT_COMMIT": "a" * 40, "PHASE": "questions", "REQUIREMENT": REQUIREMENT, "MODEL": MODEL,
+    values = {"TASK": TASK, "DRAFT_COMMIT": "a" * 40, "PHASE": "questions", "REQUIREMENT": REQUIREMENT, "MODEL": MODEL, "PLAN": PLAN,
               "BASE_COMMIT": "b" * 40, "TURNS": "40", "AGENT_MINUTES": "20", "JOB_MINUTES": "30", "RUN_ATTEMPT": "1",
               "PLATFORM_RUN": "2000000001", "GITHUB_OUTPUT": str(tmp_path / "github-output")}
     for name, value in values.items():
@@ -134,9 +135,9 @@ def job_env(monkeypatch, tmp_path):
 
 @pytest.mark.req("SR-008")
 def test_inputs_are_accepted_only_in_their_form(job_env, monkeypatch):
-    assert script.checked_inputs() == {"task": TASK, "requirement": REQUIREMENT, "model": MODEL, "draft_commit": "a" * 40,
+    assert script.checked_inputs() == {"task": TASK, "requirement": REQUIREMENT, "model": MODEL, "plan": PLAN, "draft_commit": "a" * 40,
                                        "base_commit": "b" * 40, "phase": "questions", "turns": 40, "agent_minutes": 20, "job_minutes": 30}
-    for name, value in (("TASK", "TASK-1"), ("TASK", f"{TASK} --ref x"), ("PHASE", "plan"), ("REQUIREMENT", "REQ-2"),
+    for name, value in (("TASK", "TASK-1"), ("TASK", f"{TASK} --ref x"), ("PHASE", "plan"), ("REQUIREMENT", "REQ-2"), ("PLAN", "PLN-1"),
                         ("MODEL", "gpt-5"), ("DRAFT_COMMIT", "a" * 39), ("BASE_COMMIT", ""), ("TURNS", "0"), ("JOB_MINUTES", "121"),
                         ("JOB_MINUTES", "19")):
         monkeypatch.setenv(name, value)
@@ -150,7 +151,7 @@ def test_inputs_are_accepted_only_in_their_form(job_env, monkeypatch):
 def intent_file(base, requirement):
     """`intent.md` as the core writes it (record-formats.md, 5.1)."""
     lines = [f"# Intent for {TASK}", "", "created: 2026-12-11T20:00:00Z", f"base: {base}", f"requirement: {requirement}",
-             f"model: {MODEL}", "", "## Intent", "", "Report the force of every member.", ""]
+             f"model: {MODEL}", f"plan: {PLAN}", "", "## Intent", "", "Report the force of every member.", ""]
     return chr(10).join(lines).encode("utf-8")
 
 
@@ -185,7 +186,7 @@ class Checkouts:
         return self.folder / "project"
 
     def inputs(self, phase="questions", head=None):
-        return {"task": TASK, "requirement": REQUIREMENT, "model": MODEL, "draft_commit": head or self.commits[-1],
+        return {"task": TASK, "requirement": REQUIREMENT, "model": MODEL, "plan": PLAN, "draft_commit": head or self.commits[-1],
                 "base_commit": self.base, "phase": phase, "turns": 40, "agent_minutes": 20, "job_minutes": 30}
 
 
@@ -249,6 +250,7 @@ def test_instruction_holds_the_intent_the_answers_and_the_reasons_and_nothing_of
     assert "Report the force of every member." in text and "Only the loaded ones." in text and "Too wide." in text
     assert "Which members?" in text and f"requirements/{REQUIREMENT}.yaml" in text and f"tasks/{TASK}.yaml" in text
     assert "schema: factory/task/1" in text and "limits:" in text and f'@pytest.mark.req("{REQUIREMENT}")' in text
+    assert f"plans/{PLAN}.yaml" in text and "schema: factory/plan/1" in text and "more than one change" in text    # RC-015: a plan, if needed
     for forbidden in ("WO-", "RUN-", "diff", "trace", "evidence", "factory-records"):
         assert forbidden not in text, forbidden
     assert json.loads((work / "draft.json").read_text(encoding="utf-8"))["phase"] == "draft"

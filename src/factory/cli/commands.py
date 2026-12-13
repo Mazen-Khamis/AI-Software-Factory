@@ -15,6 +15,7 @@ the core would not write.
 from __future__ import annotations
 
 import calendar
+import functools
 import json
 import os
 import re
@@ -32,7 +33,7 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import code_graph, draft as draft_module, local_cache, project_init, project_setup, session as session_module, status as status_module, use as use_module
+from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory.cli import activity, guard, init_run, key_agent, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
@@ -244,6 +245,39 @@ def approve_states(repo_dir, key, task: str, note: str | None = None, show: Call
     commit = _write(records, approval, f"approvals/states/{approval['id']}.yaml", key)
     records.push_records(REMOTE)
     return {"task": task, "approval": approval["id"], "written": True, "commit": commit, "covers": covers, "pushed": True}
+
+
+def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, show: Callable[[str], None] = print) -> dict[str, Any]:
+    """Approve a plan with the human key: one approval of states with the field `plan`, covering the frame, the plan and
+    every task of the plan with its requirement and tests (FR-181, proposed); the records branch is pushed.
+
+    Shows the summary of the plan (its goal, every task with its purpose and allowed paths, the budget) and every state
+    before the record is written. Writes nothing if an approval of exactly these states exists. Raises ArtifactError if
+    the plan or one of its tasks is missing or does not conform.
+    """
+    head = views.default_head(repo_dir)
+    records = records_of(repo_dir)
+    found = records.read_records()
+    plan = plan_module.read_plan(repo_dir, head, plan_id)
+    covers = plan_module.plan_covers(repo_dir, head, plan)
+    existing = next((a.id for a in reversed(plan_module.plan_approvals(found, plan_id)) if a.data["covers"] == covers), None)
+    result = {"plan": plan_id, "tasks": plan_module.task_ids(plan), "covers": covers}
+    if existing:
+        return {**result, "approval": existing, "written": False, "commit": None, "pushed": push_if_ahead(records, repo_dir)}
+    principal = _human(records, key)
+    show(f"signs: approval of the plan {plan_id} at the commit {head} of the default branch, as {principal}")
+    for line in plan_module.summary_lines(repo_dir, head, plan):
+        show(line)
+    for cover in covers:
+        show(f"approves: {cover['kind']} {cover['ref']} {cover['state']}")
+    now = _now()
+    approval = {"schema": "factory/approval/1", "id": new_record_id("APR", [r.id for r in found], now),
+                "created": _time(now), "by": principal, "plan": plan_id, "covers": covers}
+    if note:
+        approval["note"] = note
+    commit = _write(records, approval, f"approvals/states/{approval['id']}.yaml", key)
+    records.push_records(REMOTE)
+    return {**result, "approval": approval["id"], "written": True, "commit": commit, "pushed": True}
 
 
 def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
@@ -509,7 +543,7 @@ NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states"
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
          "merge": "ready to merge", "open_run": "open run"}                             # what an inbox item says it waits for
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
-READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status",
+READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status", "plan status",
            "projects add", "projects list", "projects remove", "portfolio")
 REGISTRY = ("projects add", "projects list", "projects remove", "portfolio")     # answer for all registered projects
 
@@ -1306,7 +1340,7 @@ def _run_draft_job(session: Session, found, phase: str, key, principal, poll: fl
     if package is None:
         raise Refused("draft_job_failed", f"the drafting job of {found.task} ended with '{attempt.get('conclusion')}' and no package: "
                       + _draft_job_reason(report), command(session.command(f"intent {found.task}")))
-    found = draft_module.apply_patch(session.project, REMOTE, found, phase, package["change.patch"], key, principal)
+    found = draft_module.apply_patch(session.project, REMOTE, found, phase, package["change.patch"], key, principal, session.read())
     session.out.show(f"{'questions' if phase == 'questions' else 'draft'} of the drafting agent written on {found.branch} at {found.head[:7]}", "green")
     return found
 
@@ -1324,19 +1358,21 @@ def _intent_result(session: Session, found, phase: str | None) -> Result:
     folder, out, task = draft_module.folder_of(found.task), session.out, found.task
     files = draft_module.draft_files(session.project, found)
     data = {"task": task, "branch": found.branch, "head": found.head, "base": found.base, "requirement": found.requirement,
-            "phase_run": phase, "rejections": found.rejections, "intent_files": [p.removeprefix(folder + "/") for p in found.files],
-            "draft_files": files, "redraft_changes": []}
+            "plan": found.plan, "is_plan": found.has_plan, "phase_run": phase, "rejections": found.rejections,
+            "intent_files": [p.removeprefix(folder + "/") for p in found.files], "draft_files": files, "redraft_changes": []}
     if found.rejections >= draft_module.MAX_DRAFTS and not found.has_draft:
         text = f"{draft_module.MAX_DRAFTS} drafts of {task} were rejected; no further draft is made. The branch {found.branch} holds them"
         out.show(text, "red")
         return Result("refused", {**data, "waits_for": "you"}, action(f"write the task yourself, or delete {found.branch} and start with a new intent"),
                       {"code": "drafts_exhausted", "text": text})
     if found.has_draft:
-        out.show(f"the draft of {task} on {found.branch} at {found.head[:7]} changes:")
+        what = f"the plan {found.plan} drafted for {task}" if found.has_plan else f"the draft of {task}"
+        out.show(f"{what} on {found.branch} at {found.head[:7]} changes:")
         for path in files:
             out.show(f"  {path}")
         data["redraft_changes"] = _show_redraft(session, found)
-        return Result("done", {**data, "waits_for": "approval"}, command(session.command(f"approve task {task} --from {found.branch}")))
+        approve = f"approve plan {found.plan}" if found.has_plan else f"approve task {task}"
+        return Result("done", {**data, "waits_for": "approval"}, command(session.command(f"{approve} --from {found.branch}")))
     if f"{folder}/answers.md" not in found.files:
         out.show(f"the drafting agent asks ({folder}/questions.md):")
         out.show(draft_module.file_text(session.project, found, "questions.md").rstrip())
@@ -1363,73 +1399,171 @@ def _show_redraft(session: Session, found) -> list[str]:
 
 def _approve_draft(session: Session, key, task: str, args) -> Result:
     """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180)."""
-    branch = args.from_draft
+    found, data = _draft_to_merge(session, task, args.from_draft, {"task": task})
+    if found.has_plan:
+        raise Refused("draft_is_a_plan", f"the draft of {task} is the plan {found.plan}; it is approved as a plan, with one signature "
+                      "for every task", command(session.command(f"approve plan {found.plan} --from {found.branch}")), data)
+    try:
+        states = current_states(session.project, found.head, task)
+    except status_module.ArtifactError as exc:
+        raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
+    approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
+    merged = _merge_draft(session, key, found, data, approves, args.poll, f"approve task {task} --from {found.branch}")
+    sign = functools.partial(approve_states, session.project, key, task, args.note, show=session.out.note)
+    return _sign_merged_draft(session, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False})
+
+
+def _approve_plan_draft(session: Session, key, plan_id: str, args) -> Result:
+    """One approval puts the draft of a plan in force: merged as an owner change, then the plan signed (FR-181, proposed)."""
+    task = re.fullmatch(r"draft/(TASK-\d{4})", args.from_draft)
+    if task is None:
+        raise Usage("draft_mismatch", f"{args.from_draft} is not the branch of a draft (draft/TASK-…)")
+    found, data = _draft_to_merge(session, task.group(1), args.from_draft, {"plan": plan_id})
+    if not found.has_plan or found.plan != plan_id:
+        raise Refused("draft_refused", f"nothing merged, nothing signed: the draft of {found.task} holds no plan {plan_id}"
+                      + (f"; it is the plan {found.plan}" if found.has_plan else ""), None, data)
+    try:
+        plan = plan_module.read_plan(session.project, found.head, plan_id)
+        for line in plan_module.summary_lines(session.project, found.head, plan):
+            session.out.note(line)
+        covers = plan_module.plan_covers(session.project, found.head, plan)
+    except status_module.ArtifactError as exc:
+        raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
+    approves = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
+    merged = _merge_draft(session, key, found, data, approves, args.poll, f"approve plan {plan_id} --from {found.branch}")
+    sign = functools.partial(approve_plan_states, session.project, key, plan_id, args.note, show=session.out.note)
+    return _sign_merged_draft(session, found, merged, data, sign, f"approve plan {plan_id}", f"plan status {plan_id}",
+                              {"tasks": plan_module.task_ids(plan)})
+
+
+def _draft_to_merge(session: Session, task: str, branch: str, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """The draft the branch holds, if it may be approved as it stands; the data of the answer names it."""
     if branch != draft_module.branch_of(task):
         raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
     found = draft_module.read_draft(session.project, task)
     if found is None:
         raise Refused("no_draft", f"there is no branch {branch} in this clone", command(session.command(f"intent {task}")))
-    head = session.head
-    problems = draft_module.approval_problems(session.project, found, head)
-    data: dict[str, Any] = {"task": task, "draft": {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None,
-                                                    "merge": None, "files": draft_module.draft_files(session.project, found)}}
+    problems = draft_module.approval_problems(session.project, found, session.head)
+    data["draft"] = {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None, "merge": None,
+                     "files": draft_module.draft_files(session.project, found)}
     if problems:
         raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems),
                       action(f"reject the draft with a reason ({session.command(f'intent {task} --reject --reason …')}), or write the task yourself"), data)
-    try:
-        states = current_states(session.project, found.head, task)
-    except status_module.ArtifactError as exc:
-        raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
+    return found, data
+
+
+def _merge_draft(session: Session, key, found, data: dict[str, Any], approves: list[str], poll: float, again: str) -> str:
+    """The draft as one change of the owner on top of the default branch, merged; the commit of the merge (FR-180)."""
+    head, out = session.head, session.out
     principal = _human(session.records, key)
-    out = session.out
-    out.note(f"signs: the draft of {task} from {branch} at {found.head} as one change of the owner on top of {head}, as {principal}")
+    out.note(f"signs: the draft of {found.task} from {found.branch} at {found.head} as one change of the owner on top of {head}, as {principal}")
     for path in data["draft"]["files"]:
         out.note(f"changes: {path}")
-    for kind, state in states.as_dict().items():
-        out.note(f"approves, after the merge: {kind} {states.refs()[kind]} {state}")
-    owner_branch = f"owner/draft-{task}"
+    for line in approves:
+        out.note(f"approves, after the merge: {line}")
+    owner_branch = f"owner/draft-{found.task}"
     try:
         draft_module.owner_commit(session.project, REMOTE, found, owner_branch, key, principal)
-        pull = session.github.create_pull_request(owner_branch, "main", f"Draft of {task}", f"From {branch} at {found.head}.")
+        pull = session.github.create_pull_request(owner_branch, "main", f"Draft of {found.task}", f"From {found.branch} at {found.head}.")
         data["draft"].update(owner_branch=owner_branch, pull_request=int(pull["number"]))
-        step = _merged_owner_change(session, owner_branch, args.poll)
+        step = _merged_owner_change(session, owner_branch, poll)
         if not step.merged:
             raise Refused("merge_refused", f"nothing signed; {step.action}: " + "; ".join(step.reasons),
                           command(session.command(f"merge owner {owner_branch}")), data)
         merged = session.github.branch("main")["sha"]
         draft_module.bring_default(session.project, REMOTE, merged)
     except draft_module.DraftError as exc:
-        raise Refused("draft_refused", str(exc), command(session.command(f"approve task {task} --from {branch}")), data) from None
+        raise Refused("draft_refused", str(exc), command(session.command(again)), data) from None
     data["draft"]["merge"] = merged
-    return _sign_merged_draft(session, key, task, args.note, found, merged, data)
+    return merged
 
 
-def _sign_merged_draft(session: Session, key, task: str, note: str | None, found, merged: str, data: dict[str, Any]) -> Result:
-    """The second signature of `approve task --from`, after the merge: the approval of the states (FR-180).
+def _sign_merged_draft(session: Session, found, merged: str, data: dict[str, Any], sign: Callable[[], dict[str, Any]],
+                       finish: str, go_on: str, more: dict[str, Any]) -> Result:
+    """The second signature of `approve … --from`, after the merge: the approval of the states (FR-180); `more` is what
+    the answer holds besides the approval.
 
     The owner commit and the approval are two signatures with the human key, and the passphrase is asked for each
     (ADR-0005, point 2; ADR-0013, point 3: the key is never held unlocked). From here on the draft is on `main`, whatever
-    happens: if the approval is not signed, the message says so and names the plain `approve task`, which signs it.
+    happens: if the approval is not signed, the message says so and names the plain approval (`finish`), which signs it.
     """
     out = session.out
-    merged_text = f"merged: main is at {merged[:7]} with the draft of {task}"
+    merged_text = f"merged: main is at {merged[:7]} with the draft of {found.task}"
     try:
         draft_module.delete(session.project, REMOTE, found)
         deleted = f"; {found.branch} is deleted"
     except draft_module.DraftError as exc:
         out.show(f"{found.branch} could not be deleted: {exc}; delete it yourself", "yellow")
         deleted = ""
-    finish = command(session.command(f"approve task {task}"))
     try:
-        done = approve_states(session.project, key, task, note, show=out.note)
+        done = sign()
     except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid) as exc:
-        raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}", finish, data) from None
+        raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}",
+                      command(session.command(finish)), data) from None
     except factory.records_branch.PushFailed as exc:
         raise PlatformProblem("push_failed", f"{merged_text}; the approval of its states is written, but the records branch could not "
-                              f"be pushed: {exc}", finish, data) from None
-    data.update({name: done[name] for name in ("approval", "written", "covers")}, again=False)
+                              f"be pushed: {exc}", command(session.command(finish)), data) from None
+    data.update({name: done[name] for name in ("approval", "written", "covers")}, **more)
     out.show(f"{merged_text}; approval {done['approval']} written in commit {done['commit']}; the records branch is pushed{deleted}", "green")
-    return Result("done", data, command(session.command(f"run {task}")))
+    return Result("done", data, command(session.command(go_on)))
+
+
+# ------------------------------------------------------------ plans (RC-015, ADR-0019, proposed)
+
+def _plan_id(text: str) -> str:
+    if not re.fullmatch(r"PLN-\d{8}T\d{6}Z-[0-9a-f]{6}", text):
+        raise Usage("identifier_malformed", f"{text!r} is not the identifier of a plan (PLN-20261213T100000Z-1a2b3c)")
+    return text
+
+
+def approve_plan(session: Session, args) -> Result:
+    """Approves a plan: one signature for the frame, the plan and every task with its requirement and tests (FR-181)."""
+    key = _with_key(session, "human")
+    plan_id = _plan_id(args.plan)
+    if getattr(args, "from_draft", None):
+        return _approve_plan_draft(session, key, plan_id, args)
+    done = approve_plan_states(session.project, key, plan_id, args.note, show=session.out.note)
+    data = {name: done[name] for name in ("plan", "approval", "written", "covers", "tasks")}
+    go_on = command(session.command(f"plan status {plan_id}"))
+    if not done["written"]:
+        session.out.show(f"approval {done['approval']} of the plan {plan_id} in its current states exists already; nothing was written"
+                         + _pushed_or_not(done["pushed"]))
+        return Result("nothing_to_do", data, go_on)
+    session.out.show(f"approval {done['approval']} written in commit {done['commit']}; the records branch is pushed", "green")
+    return Result("done", data, go_on)
+
+
+def plan_status(session: Session, args) -> Result:
+    """The tasks of a plan with their state and attempts, and the budget used (FR-181, FR-182)."""
+    plan_id = _plan_id(args.plan)
+    head, records = session.head, session.read()
+    plan = plan_module.read_plan(session.project, head, plan_id)
+    approvals = plan_module.plan_approvals(records, plan_id)
+    latest = {view.task: view for view in views.run_views(records)}
+    tasks = []
+    for entry in plan["tasks"]:
+        derived = status_module.derived_status(records, session.project, head, entry["id"])
+        view = latest.get(entry["id"])
+        blocker = next((b.id for b in reversed(plan_module.open_blockers(records, entry["id"]))), None)
+        tasks.append({"id": entry["id"], "purpose": entry["purpose"], "after": list(entry.get("after", [])), "status": derived.status,
+                      "phase": session.phase(view) if view else None, "attempts": plan_module.attempts_of(records, plan_id, entry["id"]),
+                      "run": view.run if view else None, "open_blocker": blocker})
+    used = plan_module.used_budget(records, plan_id)
+    paused_by = [b.id for b in plan_module.open_blockers(records) if b.data["event"] == {"kind": "budget_exceeded", "ref": plan_id}]
+    data = {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "tasks": tasks,
+            "attempts_max": plan["attempts"]["max"], "budget": plan["budget"], "used": used,
+            "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by}
+    out = session.out
+    out.show(f"plan {plan_id}: {plan['goal']}")
+    out.show(f"approval: {data['approval'] or 'none'}; budget: {used['minutes']:g} of {plan['budget']['minutes']} minutes used"
+             + (f", {used['cost_usd']:.2f} of {plan['budget']['cost_usd']:.2f} USD" if used["cost_usd"] is not None and plan["budget"]["cost_usd"] is not None else "")
+             + f"; {used['runs']} runs" + (f" ({used['open_runs']} open)" if used["open_runs"] else ""))
+    if paused_by:
+        out.show(f"paused by the blocker {paused_by[-1]} (budget_exceeded); it needs a decision", "yellow")
+    out.table(("task", "status", "phase", "attempts", "blocker"),
+              [[t["id"], t["status"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "", str(t["attempts"]), t["open_blocker"] or ""] for t in tasks])
+    go_on = _decide_command(session, paused_by[-1]) if paused_by else None if data["approval"] else command(session.command(f"approve plan {plan_id}"))
+    return Result("done", data, go_on or session.next_from_inbox())
 
 
 def _merged_owner_change(session: Session, branch: str, poll: float):

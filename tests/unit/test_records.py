@@ -24,7 +24,7 @@ def test_every_kind_has_a_valid_example():
     kinds = {load_record(p)["schema"] for p in VALID}
     assert kinds == {f"factory/{k}/1" for k in
                      ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result", "rejection",
-                      "grant", "session-end", "policy")}                     # the last three with RC-005
+                      "grant", "session-end", "policy", "plan")}             # grant, session-end, policy with RC-005; plan with RC-015
 
 
 # Each invalid example and a word the reason must contain.
@@ -56,6 +56,8 @@ INVALID = {
     "approval-session-of-states.yaml": "covers",
     "approval-session-without-grant.yaml": "session",
     "policy-too-long.yaml": "max_hours",
+    # RC-015 (proposed): an approval that covers a plan names it in the field `plan`
+    "approval-plan-without-field.yaml": "plan",
 }
 
 

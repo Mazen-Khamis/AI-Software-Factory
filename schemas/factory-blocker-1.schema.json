@@ -34,7 +34,8 @@
             "verification_not_executable",
             "rule_missing",
             "base_moved",
-            "run_limit"
+            "run_limit",
+            "budget_exceeded"
           ]
         },
         "text": {
@@ -85,7 +86,8 @@
             "verification_not_executable",
             "rule_missing",
             "base_moved",
-            "run_limit"
+            "run_limit",
+            "budget_exceeded"
           ]
         },
         "ref": {

@@ -149,9 +149,9 @@ def build_parser() -> Parser:
                       help="the model of the drafting agent; without it, the model the adapter of the project drafts with")
     made.add_argument("--poll", **poll)
 
-    approve = subs.add_parser("approve", help="approve the states of a task, or the change of a run (human key)",
+    approve = subs.add_parser("approve", help="approve the states of a task, a plan of several tasks, or the change of a run (human key)",
                               description="Approve with the human key. What is signed is shown before the passphrase is asked.")
-    kinds = approve.add_subparsers(dest="what", metavar="task|change", required=True)
+    kinds = approve.add_subparsers(dest="what", metavar="task|plan|change", required=True)
     made = add("task", commands.approve_task, "Approve the current states of a task: frame, requirement, task and tests "
                                               "as they are on main. Human key.", into=kinds, label="approve task")
     made.add_argument("task", metavar="TASK-…", help="the task whose states are approved")
@@ -163,6 +163,14 @@ def build_parser() -> Parser:
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
                            "attempt of the task, for example another pass of the walking skeleton")
+    made = add("plan", commands.approve_plan, "Approve a plan of several tasks with one signature: the frame, the plan and the "
+                                             "requirement, the task and the tests of every task as they are on main (RC-015, "
+                                             "proposal). Human key.", into=kinds, label="approve plan")
+    made.add_argument("plan", metavar="PLN-…", help="the plan whose tasks are approved")
+    made.add_argument("--note", default=None, help="a note for the approval record")
+    made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
+                      help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
+    made.add_argument("--poll", **poll)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
                                                           "its latest passed evidence. Human key.", into=kinds, label="approve change")
     made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
@@ -170,6 +178,14 @@ def build_parser() -> Parser:
     made.add_argument("--session", action="store_true", default=False,
                       help="sign with the key of an open session only, never with the human key; refused without a session. "
                            "What the command center sends after a confirmed click (proposal)")
+
+    plan = subs.add_parser("plan", help="a plan of several tasks, approved once and run within its budget (RC-015, proposal)",
+                           description="A plan (plans/PLN-….yaml on main) names its tasks in order, the correction attempts it allows "
+                                       "and its budget; one approval covers every task (ADR-0019, proposed).")
+    kinds = plan.add_subparsers(dest="what", metavar="status", required=True)
+    made = add("status", commands.plan_status, "The tasks of a plan with their state and attempts, and the budget used. Reads only.",
+               into=kinds, label="plan status")
+    made.add_argument("plan", metavar="PLN-…", help="the plan")
 
     session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
                               description="A session of at most four hours and ten approvals of changes, under the signed policy of "

@@ -19,6 +19,8 @@
         "graph",
         "intent",
         "approve task",
+        "approve plan",
+        "plan status",
         "run",
         "resume",
         "verify",

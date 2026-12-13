@@ -37,6 +37,7 @@ SIGNERS_PATH = ".factory/allowed_signers"
 
 SUPPORTED_LEVELS = ("open", "restricted")
 STATE_KINDS = ("frame", "requirement", "task", "tests")
+PLAN_PATH = "plans/{}.yaml"                  # the plan an approval of states may cover as well (RC-015, proposed)
 
 NOT_APPROVED, APPROVED, IMPLEMENTED, VERIFIED, STALE = "not approved", "approved", "implemented", "verified", "stale"
 STATUSES = (NOT_APPROVED, APPROVED, IMPLEMENTED, VERIFIED, STALE)
@@ -241,10 +242,18 @@ def _concerns(approval: Record, task_id: str) -> bool:
 
 
 def _gaps(approval: Record, states: States) -> list[str]:
-    """Why this approval does not cover exactly the current states; empty if it does."""
+    """Why this approval does not cover exactly the current states; empty if it does.
+
+    The approval of a plan covers several tasks (RC-015, proposed): of its
+    entries, the frame and those of this task, its requirement and its tests
+    count here; the plan itself is checked by `_plan_gaps`.
+    """
     gaps = []
     wanted, refs = states.as_dict(), states.refs()
     covers = approval.data["covers"]
+    in_plan = "plan" in approval.data
+    if in_plan:
+        covers = [c for c in covers if c.get("kind") == "frame" or c.get("ref") == refs.get(c.get("kind"))]
     for kind in STATE_KINDS:
         entries = [c for c in covers if c.get("kind") == kind]
         if len(entries) != 1:
@@ -256,9 +265,30 @@ def _gaps(approval: Record, states: States) -> list[str]:
         elif entry.get("state") != wanted[kind]:
             gaps.append(f"{approval.id} approves the {kind} of {refs[kind]} in the state {entry.get('state')}; "
                         f"its current state is {wanted[kind]}")
-    if len(covers) != len(STATE_KINDS):
+    if len(covers) != len(STATE_KINDS) and not in_plan:
         gaps.append(f"{approval.id} has {len(covers)} entries; exactly the four of frame, requirement, task and tests are needed")
     return gaps
+
+
+def _plan_gaps(approval: Record, repo: Path | str, commit: str) -> list[str]:
+    """Why the approval of a plan does not cover the plan in its current state; empty if it does, or for no plan."""
+    plan_id = approval.data.get("plan")
+    if plan_id is None:
+        return []
+    entries = [c for c in approval.data["covers"] if c.get("kind") == "plan"]
+    if len(entries) != 1 or entries[0].get("ref") != plan_id:
+        return [f"{approval.id} names the plan {plan_id} but does not cover exactly it"]
+    try:
+        current = _state(repo, commit, [PLAN_PATH.format(plan_id)])
+    except ArtifactError as exc:
+        return [f"{approval.id} approves the plan {plan_id}, whose file {exc.reason}"]
+    if entries[0].get("state") != current:
+        return [f"{approval.id} approves the plan {plan_id} in the state {entries[0].get('state')}; its current state is {current}"]
+    return []
+
+
+def _all_gaps(approval: Record, states: States, repo: Path | str, commit: str) -> list[str]:
+    return _gaps(approval, states) + _plan_gaps(approval, repo, commit)
 
 
 def start_permission(records: Iterable[Record], repo: Path | str, commit: str, task_id: str) -> Permitted | Waiting:
@@ -278,7 +308,7 @@ def start_permission(records: Iterable[Record], repo: Path | str, commit: str, t
     reasons: list[str] = []
     permitting = None
     for approval in _state_approvals(records):
-        gaps = _gaps(approval, states)
+        gaps = _all_gaps(approval, states, repo, commit)
         if not gaps:
             permitting = approval                  # the latest approval of the current states
         elif _concerns(approval, task_id):
@@ -316,7 +346,7 @@ def derived_status(records: Iterable[Record], repo: Path | str, commit: str, tas
     states = current_states(repo, commit, task_id)
     current = states.as_dict()
 
-    valid = {a.id for a in _state_approvals(records) if not _gaps(a, states)}
+    valid = {a.id for a in _state_approvals(records) if not _all_gaps(a, states, repo, commit)}
     by_kind = {kind: [r for r in records if r.kind == kind] for kind in ("workorder", "run", "evidence")}
     orders = [o for o in by_kind["workorder"] if o.data["task"] == task_id]
     order_ids = {o.id for o in orders}
