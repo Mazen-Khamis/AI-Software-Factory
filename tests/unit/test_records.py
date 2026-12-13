@@ -59,6 +59,10 @@ INVALID = {
     # RC-015 (proposed): an approval that covers a plan names it in the field `plan`
     "approval-plan-without-field.yaml": "plan",
     "plan-control-wrong-action.yaml": "action",
+    # RC-015 (proposed): a grade belongs to a session approval under a plan, with every criterion; plan-change names its plans
+    "approval-grade-by-human.yaml": "session",
+    "approval-criteria-without-grade.yaml": "grade",
+    "policy-plan-change-without-plans.yaml": "plans",
 }
 
 

@@ -104,6 +104,10 @@ class GitHub(ABC):
         """One attempt of a run, with `status`, `conclusion` and `html_url`."""
 
     @abstractmethod
+    def pull_request_files(self, pull_request: int) -> list[str]:
+        """The paths a pull request changes, a renamed file under both of its names (SR-052, proposed)."""
+
+    @abstractmethod
     def result_file(self, run_id: int) -> bytes | None:
         """`result.json` from the artifact `result` of the latest attempt of a run, or None."""
 
@@ -307,6 +311,12 @@ class GhCli(GitHub):
 
     def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
         return self._api(f"/actions/runs/{run_id}/attempts/{attempt}")
+
+    def pull_request_files(self, pull_request: int) -> list[str]:
+        pages = json.loads(self._run("api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
+                                     f"repos/{self.repo}/pulls/{int(pull_request)}/files", "-F", "per_page=100"))
+        files = [entry for page in pages for entry in page]
+        return sorted({name for entry in files for name in (entry.get("filename"), entry.get("previous_filename")) if name})
 
     def workflow_run_count(self, workflow: str) -> int:
         if not re.fullmatch(r"[\w.-]+\.ya?ml", workflow):

@@ -104,9 +104,18 @@ def workflow(overview_data: dict[str, Any], workflow_data: dict[str, Any]) -> di
     return {**workflow_data, "project": project_of(overview_data)}
 
 
+SESSION_FIELDS = ("open", "session", "valid_until", "approvals_left", "ended")
+POLICY_FIELDS = ("hash", "tasks", "max_hours", "max_approvals")
+
+
 def session(overview_data: dict[str, Any], status_data: dict[str, Any]) -> dict[str, Any]:
-    """The resource `session` from `factory session status --json`: what is left of a session and the clause of its policy; never the key."""
-    return {"project": project_of(overview_data), **{key: value for key, value in status_data.items() if key != "project"}}
+    """The resource `session` from `factory session status --json`: what is left of a session and the clause of its policy; never the key.
+
+    The plans of a session and what its policy approves (RC-015, proposed) are not in the contract yet and stay out.
+    """
+    policy = status_data["policy"]
+    return {"project": project_of(overview_data), **{key: status_data[key] for key in SESSION_FIELDS},
+            "policy": {key: policy[key] for key in POLICY_FIELDS} if policy else None}
 
 
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projects": projects}

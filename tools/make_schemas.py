@@ -74,12 +74,19 @@ names_a_plan = {"contains": {"properties": {"kind": {"const": "plan"}}, "require
 # An approval of a change may be signed by a session key (RC-005, FR-173): then `by` is the principal of
 # the session, and the record names the grant and the hash of the policy. An approval of states never is.
 session = s(SESSION)
+# An approval of grade 1 (RC-015, ADR-0019, proposed; FR-183): the core signs the change of a task of a plan with the
+# session key by itself. It names the plan, the grade and every criterion of grade 1 as checked; a human never has a grade.
+GRADE_CRITERIA = ("evidence_passed_for_head", "plan_approval_covers_task", "within_allowed_paths", "within_budget",
+                  "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file")
+criteria = obj({name: txt for name in GRADE_CRITERIA})
 schema("approval", {"covers": {"oneOf": [covers_states, covers_plan, covers_change]}, "note": {"type": "string"},
-        "plan": rid("PLN"), "session": rid("SES"), "policy": s(S)},
+        "plan": rid("PLN"), "session": rid("SES"), "policy": s(S), "grade": {"const": 1}, "criteria": criteria},
        req=["covers"], by={"oneOf": [human, session]},
        extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"], "properties": {"covers": covers_change}}},
                     {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}},
-                    {"if": {"required": ["plan"]}, "then": {"properties": {"covers": covers_plan}}},
+                    {"if": {"required": ["grade"]}, "then": {"required": ["plan", "criteria", "session"], "properties": {"covers": covers_change}}},
+                    {"if": {"required": ["criteria"]}, "then": {"required": ["grade"]}},
+                    {"if": {"allOf": [{"required": ["plan"]}, {"not": {"required": ["grade"]}}]}, "then": {"properties": {"covers": covers_plan}}},
                     {"if": {"properties": {"covers": names_a_plan}}, "then": {"required": ["plan"]}}])
 # The plan (RC-015, ADR-0019, proposed): an artifact of the default branch like a task. Its tasks are files of their
 # own; the plan holds the order, the purpose of each task for the human who signs once, the correction attempts
@@ -93,17 +100,26 @@ schema("plan", {"id": rid("PLN"), "intent": s(r"^TASK-\d{4}$"), "goal": txt,
         "budget": obj({"minutes": {"type": "integer", "minimum": 1}, "cost_usd": money, "basis": txt})}, record=False)
 # The grant of a session (RC-005, FR-172): signed with the human key; it names the public session key, the hash
 # of the policy it was opened under, the time until which the session is valid and how many approvals it may give.
+# With RC-015 (proposed) a grant may name the plans whose routine changes the session covers (FR-183, SR-052).
 schema("grant", {"session_key": s(PUBLIC_KEY), "policy": s(S), "valid_until": s(T),
-        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}}, by=human)
+        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10},
+        "plans": {"type": "array", "items": rid("PLN"), "minItems": 1, "uniqueItems": True}},
+       req=["session_key", "policy", "valid_until", "max_approvals"], by=human)
 # The end of a session, signed with its own key; `approvals` counts what the session gave.
 schema("session-end", {"session": rid("SES"), "approvals": {"type": "integer", "minimum": 0}}, by=session)
 # The policy of a project (RC-005, FR-171): a file of the default branch, signed as a file in the namespace
-# factory-policy. In stage A.1 a session approves changes only, for at most four hours and ten approvals.
-schema("policy", {"project": project,
-        "session": obj({"approves": {"type": "array", "items": {"const": "change"}, "minItems": 1, "uniqueItems": True},
-                        "tasks": {"oneOf": [{"const": "all"}, {"type": "array", "items": s(r"^TASK-\d{4}$"), "minItems": 1, "uniqueItems": True}]},
-                        "max_hours": {"type": "integer", "minimum": 1, "maximum": 4},
-                        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}})}, record=False)
+# factory-policy. In stage A.1 a session approves changes only, for at most four hours and ten approvals. With RC-015
+# (proposed) it may also allow `plan-change`, the routine changes of named plans or of all, which the core then
+# approves by itself inside a session opened for the plan (FR-183).
+session_clause = obj({"approves": {"type": "array", "items": {"enum": ["change", "plan-change"]}, "minItems": 1, "uniqueItems": True},
+                      "tasks": {"oneOf": [{"const": "all"}, {"type": "array", "items": s(r"^TASK-\d{4}$"), "minItems": 1, "uniqueItems": True}]},
+                      "plans": {"oneOf": [{"const": "all"}, {"type": "array", "items": rid("PLN"), "minItems": 1, "uniqueItems": True}]},
+                      "max_hours": {"type": "integer", "minimum": 1, "maximum": 4},
+                      "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}},
+                     req=["approves", "tasks", "max_hours", "max_approvals"])
+session_clause["if"] = {"properties": {"approves": {"contains": {"const": "plan-change"}}}}
+session_clause["then"] = {"required": ["plans"]}
+schema("policy", {"project": project, "session": session_clause}, record=False)
 # Rejection of a change (FR-034): the commit it names is never merged; the reason is required. In a session it is signed
 # like an approval (RC-005, O-8 as corrected on 6 Dec 2026), with the grant, the policy and a reason of at most
 # 500 characters; a rejection of the human key has neither field, and the length of its reason is not bounded here.

@@ -1,0 +1,18 @@
+schema: factory/approval/1
+id: APR-20261213T140000Z-6f7a8b
+created: "2026-12-13T14:00:00Z"
+by: owner@role-human
+plan: PLN-20261213T100000Z-1a2b3c
+grade: 1
+criteria:
+  evidence_passed_for_head: the evidence EV-20261124T203000Z-0d1e2f passed for exactly the head 9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b
+  plan_approval_covers_task: the approval APR-20261213T101500Z-2b3c4d of the plan PLN-20261213T100000Z-1a2b3c covers TASK-0001 at its current states
+  within_allowed_paths: 1 changed path(s), all within src/trusscalc/
+  within_budget: 12 of 80 minutes and 0.10 of 0.42 USD used
+  no_dependency: no dependency file changes
+  no_acceptance_test: no acceptance test changes
+  no_workflow_file: nothing under .github/workflows/ changes
+  nothing_under_factory: nothing under .factory/ changes
+  no_state_file: nothing under plans/, tasks/ or requirements/ changes
+covers:
+  - {kind: change, ref: TASK-0001, commit: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b", evidence: EV-20261124T203000Z-0d1e2f}

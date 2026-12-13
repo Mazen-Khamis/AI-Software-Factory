@@ -17,7 +17,10 @@
         "approves": {
           "type": "array",
           "items": {
-            "const": "change"
+            "enum": [
+              "change",
+              "plan-change"
+            ]
           },
           "minItems": 1,
           "uniqueItems": true
@@ -32,6 +35,22 @@
               "items": {
                 "type": "string",
                 "pattern": "^TASK-\\d{4}$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "plans": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
               },
               "minItems": 1,
               "uniqueItems": true
@@ -55,7 +74,21 @@
         "max_hours",
         "max_approvals"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "approves": {
+            "contains": {
+              "const": "plan-change"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "plans"
+        ]
+      }
     }
   },
   "required": [

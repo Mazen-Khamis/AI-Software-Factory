@@ -41,6 +41,8 @@ class Look:
     tasks: list[TaskLook] = field(default_factory=list)
     agent_runs: list[str] = field(default_factory=list)       # runs in the agent phase: advance them
     verifications: list[str] = field(default_factory=list)    # completed runs whose verification is not recorded
+    reviews: list[str] = field(default_factory=list)          # passed changes without an approval: grade them in a session
+    merges: list[str] = field(default_factory=list)           # approved changes on the current base: merge them
     starts: list[str] = field(default_factory=list)           # tasks that may start now, in the order of the plan
     stop: str | None = None                                   # why the plan stops: a pause, its budget, a blocker
 
@@ -94,8 +96,12 @@ def _waiting_change(repo, records, head, plan, seen: TaskLook, view: views.RunVi
     if isinstance(next_step, plan_module.FollowUp) and next_step.kind == "restart":
         found.starts.append(seen.id)
         return
-    seen.waits_for = (f"your approval of the change of the run {view.run}" if seen.phase == views.REVIEW
-                      else f"the merge of the approved change of the run {view.run}")
+    if seen.phase == views.REVIEW:
+        found.reviews.append(view.run)
+        seen.waits_for = f"your approval of the change of the run {view.run}"
+    else:
+        found.merges.append(view.run)
+        seen.waits_for = f"the merge of the approved change of the run {view.run}"
 
 
 def _ready(repo, records, head, entry, seen: TaskLook, merged: set[str], found: Look) -> None:
