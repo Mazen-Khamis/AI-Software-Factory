@@ -1014,7 +1014,8 @@ def export(session: Session, args) -> Result:
     """Write a static, read-only snapshot of the command center of an open project (FR-166). Writes no record."""
     from factory.center import export as public
     try:
-        files = public.write(args.public, public.answers(session.project, session.read()))
+        records = session.read()
+        files = public.write(args.public, public.answers(session.project, records, _plans_data(session, records)))
     except public.ExportRefused as exc:
         raise Refused("export_refused", str(exc), action("nothing was written")) from None
     session.out.show(f"{len(files)} files written to {args.public}; open index.html in a browser, or host the folder as it is")
@@ -1538,37 +1539,92 @@ def plan_status(session: Session, args) -> Result:
     """The tasks of a plan with their state and attempts, and the budget used (FR-181, FR-182)."""
     plan_id = _plan_id(args.plan)
     head, records = session.head, session.read()
+    data = _plan_data(session, plan_id, head, records)
+    used, budget, paused_by, control = data["used"], data["budget"], data["paused_by"], data["paused_by_control"]
+    out = session.out
+    out.show(f"plan {plan_id}: {data['goal']}")
+    out.show(f"approval: {data['approval'] or 'none'}; budget: {used['minutes']:g} of {budget['minutes']} minutes used"
+             + (f", {used['cost_usd']:.2f} of {budget['cost_usd']:.2f} USD" if used["cost_usd"] is not None and budget["cost_usd"] is not None else "")
+             + f"; {used['runs']} runs" + (f" ({used['open_runs']} open)" if used["open_runs"] else ""))
+    if paused_by:
+        out.show(f"paused by the blocker {paused_by[-1]} (budget_exceeded); it needs a decision", "yellow")
+    if control is not None:
+        out.show(f"paused by {control}; resume it to go on", "yellow")
+    out.table(("task", "status", "phase", "attempts", "blocker"),
+              [[t["id"], t["status"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "", str(t["attempts"]), t["open_blocker"] or ""]
+               for t in data["tasks"]])
+    go_on = (_decide_command(session, paused_by[-1]) if paused_by else command(data["commands"]["resume"]) if control
+             else None if data["approval"] else command(session.command(f"approve plan {plan_id}")))
+    return Result("done", data, go_on or session.next_from_inbox())
+
+
+def plan_list(session: Session, args) -> Result:
+    """Every plan of the project with its tasks, the chain of attempts, the grade of every approval and the budget used:
+    what the command center shows, read-only (IR-032, proposed)."""
+    plans, out = _plans_data(session, session.read()), session.out
+    if not plans:
+        out.show("no plan on the default branch (plans/PLN-….yaml)")
+    out.table(("plan", "tasks", "attempts", "minutes used", "grade 1", "state"),
+              [[p["plan"], str(len(p["tasks"])), str(sum(t["attempts"] for t in p["tasks"])),
+                f"{p['used']['minutes']:g} of {p['budget']['minutes']}", str(len(p["approved_by_plan"])), _plan_state(p)] for p in plans])
+    return Result("done", {"plans": plans}, session.next_from_inbox())
+
+
+def _plans_data(session: Session, records: list) -> list[dict[str, Any]]:
+    """Every plan on the default branch, as `_plan_data` reads it."""
+    head = session.head
+    return [_plan_data(session, plan_id, head, records) for plan_id in plan_module.plans_of(session.project, head)]
+
+
+def _plan_state(data: dict[str, Any]) -> str:
+    if data["paused"]:
+        return "paused"
+    if data["over_budget"]:
+        return "over budget"
+    return "open" if data["approval"] else "not approved"
+
+
+def _plan_data(session: Session, plan_id: str, head: str, records: list) -> dict[str, Any]:
+    """A plan with its tasks, the chain of attempts under each task, the grade of every approval and the budget used
+    (FR-181, FR-182, IR-032, proposed). Reads the local clone only."""
     plan = plan_module.read_plan(session.project, head, plan_id)
     approvals = plan_module.plan_approvals(records, plan_id)
-    latest = {view.task: view for view in views.run_views(records)}
+    approval_ids = {a.id for a in approvals}
+    every_view = views.run_views(records)
+    latest = {view.task: view for view in every_view}
     tasks = []
     for entry in plan["tasks"]:
         derived = status_module.derived_status(records, session.project, head, entry["id"])
         view = latest.get(entry["id"])
         blocker = next((b.id for b in reversed(plan_module.open_blockers(records, entry["id"]))), None)
+        attempts = [_attempt_row(session, v) for v in every_view
+                    if v.task == entry["id"] and v.order.data["starts_from"]["approval"] in approval_ids]
         tasks.append({"id": entry["id"], "purpose": entry["purpose"], "after": list(entry.get("after", [])), "status": derived.status,
-                      "phase": session.phase(view) if view else None, "attempts": plan_module.attempts_of(records, plan_id, entry["id"]),
-                      "run": view.run if view else None, "open_blocker": blocker})
+                      "phase": session.phase(view) if view else None, "attempts": len(attempts),
+                      "run": view.run if view else None, "open_blocker": blocker, "runs": attempts})
     used = plan_module.used_budget(records, plan_id)
     paused_by = [b.id for b in plan_module.open_blockers(records) if b.data["event"] == {"kind": "budget_exceeded", "ref": plan_id}]
     control = plan_module.paused_by(records, plan_id)
-    data = {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "tasks": tasks,
+    approved = [{"approval": row["approval"], "run": row["run"], "task": task["id"], "created": row["approved_at"]}
+                for task in tasks for row in task["runs"] if row["grade"]]
+    return {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "tasks": tasks,
             "attempts_max": plan["attempts"]["max"], "budget": plan["budget"], "used": used,
-            "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by, "paused_by_control": control.id if control else None}
-    out = session.out
-    out.show(f"plan {plan_id}: {plan['goal']}")
-    out.show(f"approval: {data['approval'] or 'none'}; budget: {used['minutes']:g} of {plan['budget']['minutes']} minutes used"
-             + (f", {used['cost_usd']:.2f} of {plan['budget']['cost_usd']:.2f} USD" if used["cost_usd"] is not None and plan["budget"]["cost_usd"] is not None else "")
-             + f"; {used['runs']} runs" + (f" ({used['open_runs']} open)" if used["open_runs"] else ""))
-    if paused_by:
-        out.show(f"paused by the blocker {paused_by[-1]} (budget_exceeded); it needs a decision", "yellow")
-    if control is not None:
-        out.show(f"paused by {control.id} ({control.data['reason']}); resume it to go on", "yellow")
-    out.table(("task", "status", "phase", "attempts", "blocker"),
-              [[t["id"], t["status"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "", str(t["attempts"]), t["open_blocker"] or ""] for t in tasks])
-    go_on = (_decide_command(session, paused_by[-1]) if paused_by else command(session.command(f"plan resume {plan_id}")) if control
-             else None if data["approval"] else command(session.command(f"approve plan {plan_id}")))
-    return Result("done", data, go_on or session.next_from_inbox())
+            "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by, "paused_by_control": control.id if control else None,
+            "paused": bool(paused_by or control),
+            # prepared for the command center: IR-028 lets it start nothing, so it shows the text to copy (IR-032)
+            "commands": {"pause": session.command(f'plan pause {plan_id} --reason "<why>"'), "resume": session.command(f"plan resume {plan_id}")},
+            "approved_by_plan": approved}
+
+
+def _attempt_row(session: Session, view: views.RunView) -> dict[str, Any]:
+    """One attempt of a plan task: its run, what it followed, how it ended, and the approval of its change with its grade."""
+    approval = view.approvals[-1] if view.approvals else None
+    return {"run": view.run, "attempt": view.order.data.get("attempt", 1), "after": view.order.data.get("after"),
+            "outcome": view.record.data["outcome"] if view.record is not None else "open", "phase": session.phase(view),
+            "verification": view.evidence[-1].data["result"] if view.evidence else None,
+            "approval": approval.id if approval else None, "grade": approval.data.get("grade") if approval else None,
+            "approved_by": ("session" if approval.data["by"].endswith("@role-session") else "human") if approval else None,
+            "approved_at": approval.data["created"] if approval else None}
 
 
 def plan_run(session: Session, args) -> Result:

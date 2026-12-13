@@ -182,7 +182,10 @@ def build_parser() -> Parser:
     plan = subs.add_parser("plan", help="a plan of several tasks, approved once and run within its budget (RC-015, proposal)",
                            description="A plan (plans/PLN-….yaml on main) names its tasks in order, the correction attempts it allows "
                                        "and its budget; one approval covers every task (ADR-0019, proposed).")
-    kinds = plan.add_subparsers(dest="what", metavar="status|run|pause|resume", required=True)
+    kinds = plan.add_subparsers(dest="what", metavar="list|status|run|pause|resume", required=True)
+    add("list", commands.plan_list, "Every plan of the project with its tasks, the chain of attempts under each, the grade of "
+                                    "every approval and the budget used; what the command center shows. Reads only.",
+        into=kinds, label="plan list")
     made = add("status", commands.plan_status, "The tasks of a plan with their state and attempts, and the budget used. Reads only.",
                into=kinds, label="plan status")
     made.add_argument("plan", metavar="PLN-…", help="the plan")

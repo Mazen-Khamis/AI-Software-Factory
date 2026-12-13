@@ -14,12 +14,13 @@ import * as chain from "/screens/chain.js";
 import * as decisions from "/screens/decisions.js";
 import * as lists from "/screens/lists.js";
 import * as workflows from "/screens/workflows.js";
+import * as plans from "/screens/plans.js";
 
-const MODULES = { mission, projects, project, chain, decisions, workflows, evidence: { render: lists.evidence },
+const MODULES = { mission, projects, project, chain, decisions, workflows, plans, evidence: { render: lists.evidence },
                   activity: { render: lists.activity }, agents: { render: lists.agents },
                   costs: { render: lists.costs, needs: inspector.assistantNeeds } };
 const MOCK_CASES = ["normal", "warning", "empty", "partial", "error"];
-const GLYPHS = { mission: "MC", projects: "PR", workflows: "WF", decisions: "DE", evidence: "EV", activity: "AC", agents: "AG", costs: "CO" };
+const GLYPHS = { mission: "MC", projects: "PR", workflows: "WF", plans: "PL", decisions: "DE", evidence: "EV", activity: "AC", agents: "AG", costs: "CO" };
 
 const byId = (id) => document.getElementById(id);
 const screen = byId("screen");
@@ -88,7 +89,8 @@ async function show(quiet = false) {
   if (!quiet) screen.replaceChildren(el("p", { class: "loading dim", role: "status" }, "Loading…"));
   const raw = await picture(selection.query);
   const module = MODULES[selection.screen];
-  const answers = module && answered(raw.overview) ? await Promise.all((module.needs?.(selection) ?? []).map((path) => get(path + tail))) : [];
+  const ids = answered(raw.overview) ? raw.overview.data.projects.map((entry) => entry.project.id) : [];       // what a screen may need per project
+  const answers = module && answered(raw.overview) ? await Promise.all((module.needs?.(selection, ids) ?? []).map((path) => get(path + tail))) : [];
   if (turn !== turns) return;
   const cases = showDerived(raw.overview.derived ?? {}, selection);
   const read = (envelope) => (answered(envelope) ? envelope.data : undefined);

@@ -116,8 +116,8 @@ def state_of(project):
 @pytest.mark.req("IR-025")
 def test_the_server_answers_get_only_and_refuses_every_other_method_on_every_path():
     paths = ["/v0/overview", "/v0/inbox", "/v0/projects/trusscalc", "/v0/projects/trusscalc/chains/REQ-0001",
-             "/v0/projects/trusscalc/graph", "/v0/projects/trusscalc/workflow", "/v0/session", "/v0/events", "/", "/app.js",
-             "/v0/unknown"]
+             "/v0/projects/trusscalc/graph", "/v0/projects/trusscalc/workflow", "/v0/projects/trusscalc/plans", "/v0/session",
+             "/v0/events", "/", "/app.js", "/v0/unknown"]
     assert len([path for path in paths if any(pattern.fullmatch(path) for pattern, _ in ROUTES)]) == len(ROUTES)     # every route
     asked = [(method, path) for path in paths for method in OTHER_METHODS]
     for (method, path), status in zip(asked, requests_to(MockAdapter(), asked)):
@@ -136,7 +136,8 @@ def test_no_route_signs_writes_a_record_merges_approves_or_calls_github_for_a_re
     adapter = LiveAdapter(made.project.repo)
     name = adapter.get("overview")["data"]["projects"][0]["project"]["id"]
     paths = ["/v0/overview", "/v0/inbox", f"/v0/projects/{name}", f"/v0/projects/{name}/chains/REQ-0001",
-             f"/v0/projects/{name}/graph", f"/v0/projects/{name}/workflow", "/v0/session", "/v0/events", "/", "/app.js"]
+             f"/v0/projects/{name}/graph", f"/v0/projects/{name}/workflow", f"/v0/projects/{name}/plans", "/v0/session",
+             "/v0/events", "/", "/app.js"]
     assert len([path for path in paths if any(pattern.fullmatch(path) for pattern, _ in ROUTES)]) == len(ROUTES)     # every route
     statuses = dict(zip(paths, requests_to(LiveAdapter(made.project.repo), [("GET", path) for path in paths])))
     assert reached == [], reached

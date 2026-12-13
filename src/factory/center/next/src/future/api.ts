@@ -14,7 +14,9 @@ export const actions = {
   doctor: ['Check this project and its tools','Check setup','done'],
   open: ['Grant limited signing authority','Open session','done'],
   close: ['End signing authority','Close session','done'],
-  shipped: ['Verify replaced factory files','Check shipped files','done']
+  shipped: ['Verify replaced factory files','Check shipped files','done'],
+  pause: ['Pause a plan: nothing of it starts or merges until it is resumed','Pause plan','done'],
+  resume: ['Resume a paused plan','Resume plan','done']
 } as const
 export type Step = keyof typeof actions
 

@@ -1,0 +1,140 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "plans",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "plans": [
+      {
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "goal": "Report the force of every member and the reaction at every support",
+        "approval": "APR-20261213T101500Z-2b3c4d",
+        "attempts_max": 3,
+        "tasks": [
+          {
+            "id": "TASK-0001",
+            "purpose": "Compute the force of every member of the truss",
+            "after": [],
+            "status": "verified",
+            "phase": "merged",
+            "attempts": 2,
+            "run": "RUN-20261213T110500Z-4d5e6f",
+            "open_blocker": null,
+            "runs": [
+              {
+                "run": "RUN-20261213T103000Z-3c4d5e",
+                "attempt": 1,
+                "after": null,
+                "outcome": "completed",
+                "phase": "needs_decision",
+                "verification": "failed",
+                "approval": null,
+                "grade": null,
+                "approved_by": null,
+                "approved_at": null
+              },
+              {
+                "run": "RUN-20261213T110500Z-4d5e6f",
+                "attempt": 2,
+                "after": "RUN-20261213T103000Z-3c4d5e",
+                "outcome": "completed",
+                "phase": "merged",
+                "verification": "passed",
+                "approval": "APR-20261213T114000Z-6f7a8b",
+                "grade": 1,
+                "approved_by": "session",
+                "approved_at": "2026-12-13T11:40:00Z"
+              }
+            ]
+          },
+          {
+            "id": "TASK-0002",
+            "purpose": "Report the reaction at every support",
+            "after": [],
+            "status": "implemented",
+            "phase": "ready_for_review",
+            "attempts": 1,
+            "run": "RUN-20261213T103100Z-5e6f7a",
+            "open_blocker": null,
+            "runs": [
+              {
+                "run": "RUN-20261213T103100Z-5e6f7a",
+                "attempt": 1,
+                "after": null,
+                "outcome": "completed",
+                "phase": "ready_for_review",
+                "verification": "passed",
+                "approval": null,
+                "grade": null,
+                "approved_by": null,
+                "approved_at": null
+              }
+            ]
+          },
+          {
+            "id": "TASK-0003",
+            "purpose": "Write the report of forces and reactions",
+            "after": [
+              "TASK-0001",
+              "TASK-0002"
+            ],
+            "status": "approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 31,
+          "cost_usd": 0.17,
+          "runs": 3,
+          "open_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261213T100000Z-1a2b3c --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261213T100000Z-1a2b3c"
+        },
+        "approved_by_plan": [
+          {
+            "approval": "APR-20261213T114000Z-6f7a8b",
+            "run": "RUN-20261213T110500Z-4d5e6f",
+            "task": "TASK-0001",
+            "created": "2026-12-13T11:40:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "next": {
+    "command": "factory approve change RUN-20261213T103100Z-5e6f7a"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-13T16:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

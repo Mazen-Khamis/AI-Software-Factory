@@ -4,10 +4,12 @@ import {Command} from './Overview'
 
 const prompts:Partial<Record<Step,string>> = {
   intent:'What would you like to change?', answers:'Your answer', reject:'Reason for a revision',
-  decide:'Why retry?', add:'Folder path', remove:'Project ID', shipped:'Previous and factory commit IDs, separated by a space'
+  decide:'Why retry?', add:'Folder path', remove:'Project ID', shipped:'Previous and factory commit IDs, separated by a space',
+  pause:'Reason for the pause'
 }
-const consequential = ['approve','review','merge','decide','init','remove','open','close']
+const consequential = ['approve','review','merge','decide','init','remove','open','close','pause','resume']
 const needsTask = ['intent','answers','reject','approve','run']
+const needsPlan = ['pause','resume']                      // a plan is paused and resumed with the recording key (RC-015, proposed)
 const journey = ['intent','answers','approve','run','review','merge','done']
 const stations = ['Goal','Questions','Draft','Run','Checks','Merge','Done']
 
@@ -17,6 +19,7 @@ function command(step:Step,task:string,text:string,id:string) {
   const [before,factory] = text.trim().split(/\s+/)
   if (['review','merge'].includes(step) && !/^RUN-\d{8}T\d{6}Z-[a-f0-9]{6}$/.test(id)) return
   if (step === 'decide' && !/^BLK-\d{8}T\d{6}Z-[a-f0-9]{6}$/.test(id)) return
+  if (needsPlan.includes(step) && !/^PLN-\d{8}T\d{6}Z-[a-f0-9]{6}$/.test(id)) return
   if (step === 'shipped' && !/^[a-f0-9]{40}\s+[a-f0-9]{40}$/.test(text.trim())) return
   if (needsTask.includes(step) && !/^TASK-\d{4}$/.test(task)) return
   if (prompts[step] && !text.trim()) return
@@ -26,7 +29,8 @@ function command(step:Step,task:string,text:string,id:string) {
     run:'run ' + task, review:'approve change ' + id, merge:'merge ' + id,
     decide:'decide ' + id + ' retry --note ' + quote, init:'init', add:'projects add ' + quote,
     remove:'projects remove ' + quote, doctor:'doctor',open:'session open',close:'session close',
-    shipped:'shipped --before ' + before + ' --factory ' + factory,done:''
+    shipped:'shipped --before ' + before + ' --factory ' + factory,done:'',
+    pause:'plan pause ' + id + ' --reason ' + quote, resume:'plan resume ' + id
   }
   return 'factory ' + commands[step]
 }
@@ -76,7 +80,7 @@ export function Studio({preview,track}:{preview:boolean,track?:(message:string) 
     <h2>{preview ? step === 'done' && draft.length < 2 ? 'Simulation complete' : title : label}</h2>
     {!preview && needsTask.includes(step) && <label>Task ID, for example TASK-0004
       <input value={task} onChange={event => name(event.target.value)}/></label>}
-    {!preview && ['review','merge','decide'].includes(step) && <label>{step === 'decide' ? 'Blocker' : 'Run'} ID
+    {!preview && ['review','merge','decide',...needsPlan].includes(step) && <label>{step === 'decide' ? 'Blocker' : needsPlan.includes(step) ? 'Plan' : 'Run'} ID
       <input value={id} onChange={event => identify(event.target.value)}/></label>}
     {preview && draft.map((value,index) => <p key={index}><b>{['Goal','Expected result'][index] ?? 'Revision'}</b> · {value}</p>)}
     {preview && step === 'approve' && <p>Acceptance test · Follow the user journey above and check the expected result.

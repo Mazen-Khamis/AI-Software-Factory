@@ -1093,6 +1093,59 @@
         ]
       }
     },
+    "/v0/projects/{project}/plans": {
+      "get": {
+        "operationId": "listPlans",
+        "summary": "the plans of a project, each as a group of tasks with the chain of attempts under each task, the grade of every approval and the budget used; read-only",
+        "x-status": "Proposed",
+        "x-source": "RC-015 (proposed), IR-032; `factory plan list --json`; pause and resume are prepared as commands, the contract starts nothing (IR-028)",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/plans.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        ]
+      }
+    },
     "/v0/ask": {
       "post": {
         "operationId": "askAssistant",

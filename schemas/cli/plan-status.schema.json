@@ -138,6 +138,116 @@
                     "type": "null"
                   }
                 ]
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "string",
+                      "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "after": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "phase": {
+                      "enum": [
+                        "agent",
+                        "verification",
+                        "ready_for_review",
+                        "needs_decision",
+                        "ready_to_merge",
+                        "merged",
+                        "rejected",
+                        "ended",
+                        "closed"
+                      ]
+                    },
+                    "verification": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approval": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "grade": {
+                      "anyOf": [
+                        {
+                          "const": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approved_by": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "human",
+                            "session"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "approved_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "attempt",
+                    "after",
+                    "outcome",
+                    "phase",
+                    "verification",
+                    "approval",
+                    "grade",
+                    "approved_by",
+                    "approved_at"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -148,7 +258,8 @@
               "phase",
               "attempts",
               "run",
-              "open_blocker"
+              "open_blocker",
+              "runs"
             ],
             "additionalProperties": false
           }
@@ -244,6 +355,69 @@
               "type": "null"
             }
           ]
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "commands": {
+          "type": "object",
+          "properties": {
+            "pause": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "resume": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "pause",
+            "resume"
+          ],
+          "additionalProperties": false
+        },
+        "approved_by_plan": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "approval": {
+                "type": "string",
+                "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              "run": {
+                "type": "string",
+                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              "task": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$"
+              },
+              "created": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "approval",
+              "run",
+              "task",
+              "created"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -257,7 +431,10 @@
         "used",
         "over_budget",
         "paused_by",
-        "paused_by_control"
+        "paused_by_control",
+        "paused",
+        "commands",
+        "approved_by_plan"
       ],
       "additionalProperties": false
     },

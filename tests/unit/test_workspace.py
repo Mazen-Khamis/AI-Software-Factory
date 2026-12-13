@@ -407,7 +407,7 @@ def test_the_shell_has_navigation_inspector_bottom_panel_and_palette_and_every_s
     for part in ('<nav id="nav"', '<aside id="inspector"', '<section id="bottom"', '<dialog id="palette"', '<select id="project"'):
         assert part in page, part
     titles = re.search(r"export const TITLES = \{(.*?)\};", state, flags=re.S)[1]
-    assert re.findall(r'"([A-Z][A-Za-z ]+)"', titles) == ["Mission Control", "Projects", "Workflows", "Decisions", "Evidence",
+    assert re.findall(r'"([A-Z][A-Za-z ]+)"', titles) == ["Mission Control", "Projects", "Workflows", "Plans", "Decisions", "Evidence",
                                                          "Activity", "Agents", "Costs"]
     assert re.search(r"const KEYS = \{[^}]*tasks: \"task\"[^}]*runs: \"run\"[^}]*records: \"record\"", state)
     assert "hashchange" in SOURCES["app.js"] and 'event.key.toLowerCase() === "k"' in SOURCES["app.js"]

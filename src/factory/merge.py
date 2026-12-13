@@ -39,6 +39,7 @@ from factory import merge_rule, project_setup, session as session_module
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError
 from factory.records import new_record_id
+from factory.task_branch import branch_name
 from factory.records_branch import ROLE_HUMAN, SIGNERS_PATH, Record, RecordsBranch, role_of
 from factory.verification import GitHub, PullRequest
 
@@ -94,7 +95,7 @@ class Merge:
         run, order = runs[0].data, orders[0].data
         if run["outcome"] != "completed":
             raise ChangeRefused(f"the run {run_id} did not end completed; it has no change")
-        branch = f"factory/{order['task']}/{run_id}"
+        branch = branch_name(order)                       # a correction attempt continues the branch of the failed one (FR-182)
         pulls = self.github.open_pull_requests(branch)
         if not pulls:
             raise ChangeRefused(f"the task branch {branch} has no open pull request")

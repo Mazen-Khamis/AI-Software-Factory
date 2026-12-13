@@ -2,13 +2,14 @@ import {useEffect,useState} from 'react'
 import {readFactory,watch,type Picture} from './data'
 import {Queue,Lines,Activity} from './Overview'
 import {Work} from './Work'
+import {Plans} from './Plans'
 import {Assistant} from './Assistant'
 import {Studio} from './Studio'
 import overview from '../../../../../docs/03-architecture/spec/command-center/fixtures/overview.warning.json'
 import inbox from '../../../../../docs/03-architecture/spec/command-center/fixtures/inbox.normal.json'
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', workflows:'Workflows', decisions:'Decisions',
+  mission:'Overview', projects:'Projects', workflows:'Workflows', plans:'Plans', decisions:'Decisions',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 export const sample = {overview,inbox:inbox.data,portfolio:undefined,derived:overview.derived} as unknown as Picture
@@ -21,13 +22,19 @@ export function View({screen,picture,preview,project,query,revision,error}:{
   const partial = picture.derived?.partial
   const rows = picture.portfolio?.projects ?? picture.overview?.data.projects
   const items = picture.portfolio?.inbox ?? picture.inbox?.items
-  const work = screen === 'agents' || screen === 'workflows' || !!project
+  const work = screen === 'agents' || screen === 'workflows' || (!!project && !['plans','decisions'].includes(screen))
+  const inScope = rows?.filter(row => !project || row.project.id === project) ?? []
   return <>
     {(picture.derived?.stale || partial?.length || picture.portfolio?.errors.length) ?
       <p className="yellow">▲ {picture.derived?.stale && 'Stale · '}Partial information · {partial?.join(', ')} · Refresh to retry.</p> : null}
     <div className={screen === 'mission' ? 'grid' : ''}>
       {['mission','decisions'].includes(screen) && <Queue items={items} preview={preview}
         count={picture.portfolio?.totals.waiting ?? picture.inbox?.count}/>}
+      {screen === 'decisions' && inScope.map(row =>
+        <Plans key={row.project.id + query} id={row.project.id} preview={preview} query={query} revision={revision} audit/>)}
+      {screen === 'plans' && (inScope.length ? inScope.map(row =>
+        <Plans key={row.project.id + query} id={row.project.id} preview={preview} query={query} revision={revision}/>) :
+        <p>No projects available.</p>)}
       {['mission','projects','costs','evidence'].includes(screen) && !project &&
         <Lines picture={picture} screen={screen}/>}
       {['mission','activity'].includes(screen) && <Activity picture={picture}/>}

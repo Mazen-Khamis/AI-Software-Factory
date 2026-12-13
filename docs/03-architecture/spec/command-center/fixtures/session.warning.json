@@ -15,11 +15,16 @@
     "ended": [
       "the session SES-20261206T080000Z-5e5510 was valid until 2026-12-06T12:00:00Z, which has passed"
     ],
+    "plans": [],
     "policy": {
       "hash": "sha256:9c9294a5d4b5a5fb0f72c1c80083707547f16ddca0a317cde0f96260462a73cd",
       "tasks": "all",
       "max_hours": 4,
-      "max_approvals": 10
+      "max_approvals": 10,
+      "approves": [
+        "change"
+      ],
+      "plans": null
     }
   },
   "next": {
