@@ -67,16 +67,6 @@ def branch_name(work_order: dict[str, Any]) -> str:
     return name
 
 
-def merges_cleanly(repo: Path | str, head: str, onto: str) -> bool:
-    """Whether the change at `head` merges onto the commit `onto` without a conflict (FR-184, proposed)."""
-    scratch = Path(tempfile.mkdtemp(prefix="factory-merge-"))
-    try:
-        tried = ControlledGit(repo, scratch).run("merge-tree", "--write-tree", "--no-messages", onto, head, check=False)
-        return tried.returncode == 0
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
-
-
 def _remote_head(git: ControlledGit, remote: str, ref: str) -> str | None:
     listed = git.run("ls-remote", remote, ref, user_config=True, check=False)
     if listed.returncode != 0:

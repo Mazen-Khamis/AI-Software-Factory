@@ -8,8 +8,9 @@ controller and the verification do, when the command acts on the look.
 Tasks start in the order of the plan, each after the tasks it names in
 `after` are merged; two run side by side only if their allowed paths do not
 overlap, which the controller enforces (FR-184). A failed verification is
-followed by a correction attempt, a change that no longer merges by a restart
-(FR-182, FR-184): the controller finds both from the records (plan.follow_up).
+followed by a correction attempt, a passed change whose base the default branch
+has left by a restart (FR-182, FR-184): the controller finds both from the
+records (plan.follow_up).
 The plan stops at a pause, at its budget and at every blocker.
 """
 

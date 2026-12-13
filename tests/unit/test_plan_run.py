@@ -158,22 +158,22 @@ def test_tasks_whose_allowed_paths_overlap_run_one_after_the_other_the_second_af
 
 
 @pytest.mark.req("FR-184")
-def test_a_passed_change_that_no_longer_merges_after_the_default_branch_moved_is_restarted_without_a_question(tmp_path, monkeypatch, capsys):
+def test_a_passed_change_whose_base_the_default_branch_left_is_restarted_without_a_question(tmp_path, monkeypatch, capsys):
     made = project_with_plan(tmp_path, monkeypatch, capsys, after=False)
     first = made.factory("plan", "run", PLAN, "--json").json["data"]
     run_one, run_two = first["started"]
-    # the owner changes the very file the first change adds: the first change no longer merges, the second still does
-    made.project.commit("main", {f"src/trusscalc/changed_by_{run_one}.txt": b"the owner was here first\n"})
-    made.project.git("push", "--quiet", "origin", "main")
+    # the first change is merged: the default branch leaves the base the second change was verified on (FR-032)
+    assert made.factory("approve", "change", run_one).code == 0 and made.factory("merge", run_one).code == 0
+    made.pull_main()
     again = made.factory("plan", "run", PLAN, "--json")
     assert again.code == 0, again
     data = again.json["data"]
-    assert len(data["started"]) == 1
-    restart = orders_of(made, TASK)[-1]
-    assert restart["after"] == run_one and "attempt" not in restart and "continues" not in restart            # AT-10
-    assert "Restart after the run" in restart["instruction"] and "no longer merges" in restart["instruction"]
-    assert restart["base_commit"] == made.project.main and len(orders_of(made, OTHER_TASK)) == 1
-    assert [t["phase"] for t in data["tasks"]] == ["ready_for_review", "ready_for_review"]
+    assert len(data["started"]) == 1 and len(orders_of(made, TASK)) == 1
+    restart = orders_of(made, OTHER_TASK)[-1]
+    assert restart["after"] == run_two and "attempt" not in restart and "continues" not in restart            # AT-10
+    assert "Restart after the run" in restart["instruction"] and "the default branch has moved" in restart["instruction"]
+    assert restart["base_commit"] == made.project.main
+    assert [t["phase"] for t in data["tasks"]] == ["merged", "ready_for_review"]
     assert made.records("blocker") == []
 
 

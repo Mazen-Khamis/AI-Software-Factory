@@ -24,7 +24,7 @@ from typing import Any, Iterable
 from factory.records import state_of
 from factory.records_branch import Record
 from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, current_states, read_task
-from factory.task_branch import branch_name, merges_cleanly
+from factory.task_branch import branch_name
 
 MAX_ATTEMPTS = 3                 # correction attempts a plan may allow at most (the owner's decision 3 of 13 Dec 2026)
 EXPECTED_RUNS = 2                # one run and one correction attempt per task: what the budget plans for
@@ -254,7 +254,8 @@ def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, p
 
     a correction attempt, if the latest run from the approval ended with a
     failed verification and the plan allows one more (FR-182); a restart, if
-    its change passed but no longer merges onto the default branch (FR-184);
+    its change passed but the default branch has left its base, so that the
+    verified change can no longer be merged (FR-032, FR-184);
     None for a first run, or a run after one that ended without a package.
     `NoStart` says why nothing starts: the attempts are used up, or the change
     is merged already.
@@ -281,11 +282,12 @@ def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, p
         return None
     if is_ancestor(repo, head, base_commit):
         return NoStart(f"the change {head[:7]} of the run {latest['run']} of {task_id} is merged in the default branch; nothing starts")
-    if merges_cleanly(repo, head, base_commit):
+    if base_commit == latest["base_commit"]:
         return None
     return FollowUp("restart", latest["run"], {"after": latest["run"]},
-                    f"Restart after the run {latest['run']}: its change passed its verification, but the default branch has moved "
-                    f"and the change no longer merges onto {base_commit[:7]}. Do the task again on the default branch as it is now.")
+                    f"Restart after the run {latest['run']}: its change passed its verification on the base {latest['base_commit'][:7]}, "
+                    f"but the default branch has moved to {base_commit[:7]}, and only a change verified on the current default "
+                    "branch is merged. Do the task again on the default branch as it is now.")
 
 
 def is_ancestor(repo, commit: str, of: str) -> bool:
