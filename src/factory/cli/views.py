@@ -300,8 +300,8 @@ def run_summary(repo: Path | str, view: RunView, known: dict | None = None) -> d
         "implementation_commit": view.head,
         "evidence": [{"id": e.id, "result": e.data["result"], "test_state": e.data["test_state"],
                       "implementation_commit": e.data["implementation_commit"]} for e in view.evidence],
-        "approvals": [{"id": a.id, "commit": a.data["covers"][0]["commit"], "evidence": a.data["covers"][0]["evidence"]}
-                      for a in view.approvals],
+        "approvals": [{"id": a.id, "commit": a.data["covers"][0]["commit"], "evidence": a.data["covers"][0]["evidence"],
+                       "grade": a.data.get("grade")} for a in view.approvals],      # grade 1: signed by the core (RC-015, proposed)
         "rejections": [{"id": r.id, "commit": r.data["covers"][0]["commit"]} for r in view.rejections],
         "blockers": [{"id": b.id, "code": b.data["reason"]["code"], "decision": d.data["decision"] if d is not None else None}
                      for b, d in view.blockers],

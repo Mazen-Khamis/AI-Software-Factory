@@ -44,6 +44,7 @@ The mock adapter answers every operation of `openapi.json` with a fixture. Until
 | `GET /v0/projects/trusscalc/environment` | `environment.normal.json` | `warning`, `error` |
 | `GET /v0/commands` | `commands.normal.json` | `error` |
 | `GET /v0/session` | `session.normal.json` | `empty`, `warning`, `error` |
+| `GET /v0/projects/{project}/plans` | `plans.normal.json` | `empty`, `warning`, `error` (RC-015, proposed) |
 | `GET /v0/proposals` | `proposals.normal.json` | `empty`, `warning`, `error` |
 | `POST /v0/utterances` | `utterance.committed.json` | `provisional`, `corrected`, `abandoned`, `error` |
 | `GET /v0/public` | `public.normal.json` | `empty`, `error` |

@@ -1,7 +1,7 @@
 // Application state: what the address selects, and the few things this browser remembers.
 // No data of the core lives here; a selection only names identifiers.
 
-export const TITLES = { mission: "Mission Control", projects: "Projects", workflows: "Workflows", decisions: "Decisions",
+export const TITLES = { mission: "Mission Control", projects: "Projects", workflows: "Workflows", plans: "Plans", decisions: "Decisions",
                         evidence: "Evidence", activity: "Activity", agents: "Agents", costs: "Costs" };
 export const SCREENS = Object.keys(TITLES);                 // the entries of the navigation, in their order
 const KEYS = { tasks: "task", stages: "stage", runs: "run", records: "record", agents: "agent", chains: "requirement" };

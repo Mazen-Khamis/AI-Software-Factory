@@ -185,7 +185,7 @@ def test_without_a_session_the_click_is_refused_and_the_human_key_is_not_asked_f
     made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
     with live(made) as page:
         assert page.session() == {"project": page.session()["project"], "open": False, "session": None, "valid_until": None,
-                                  "approvals_left": None, "ended": [], "policy": None}
+                                  "approvals_left": None, "ended": [], "plans": [], "policy": None}
         status, answer = page.decide(run, "approve")
     assert status == 409 and answer["error"]["code"] == "no_session" and answer["next"]["command"].startswith("factory session open --project ")
     assert change_approvals(made) == []

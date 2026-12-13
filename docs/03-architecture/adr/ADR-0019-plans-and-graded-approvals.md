@@ -96,7 +96,7 @@ Named here because `future-api.md` of the frontend was not on `origin/main`; eve
 | --- | --- | --- |
 | read plans, attempts, grades, the budget (`plans` resource) | none | yes, read-only, first |
 | approve a plan | human | prepared: the dialog shows the plan with its summary and the command; signed in the terminal |
-| pause or resume a plan | recording | yes, one click with the token of IR-028, if the contract allows it under IR-028; otherwise prepared as a command |
+| pause or resume a plan | recording | prepared as a command: the contract allows one write under IR-028, the decision on a change, and nothing that starts or stops a run; B.3 package 4 shows the text to copy beside each plan and in the command dock |
 | decide a blocker (`retry`, `abandon`) | human | prepared, signed in the terminal |
 | open a session for a plan | human | terminal only (ADR-0013, point 2) |
 | approve or reject a change of grade 2 in a session | session | as today (FR-174) |

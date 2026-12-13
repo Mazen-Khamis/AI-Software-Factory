@@ -73,6 +73,7 @@ ROUTES = (
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/chains/(?P<requirement>REQ-\d{4})"), "chain"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/graph"), "graph"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/workflow"), "workflow"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/plans"), "plans"),
     (re.compile(r"/v0/session"), "session"),
 )
 # The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project and are

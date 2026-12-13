@@ -18,7 +18,7 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan status",
+COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio"]
@@ -66,7 +66,7 @@ run_of_chain = obj({
     "outcome": {"enum": ["open", "completed", "failed", "interrupted"]}, "phase": {"enum": PHASES},
     "implementation_commit": maybe(s(COMMIT)),
     "evidence": many(obj({"id": rid("EV"), "result": text, "test_state": s(STATE), "implementation_commit": s(COMMIT)})),
-    "approvals": many(obj({"id": rid("APR"), "commit": s(COMMIT), "evidence": rid("EV")})),
+    "approvals": many(obj({"id": rid("APR"), "commit": s(COMMIT), "evidence": rid("EV"), "grade": maybe({"const": 1})})),
     "rejections": many(obj({"id": rid("REJ"), "commit": s(COMMIT)})),
     "blockers": many(obj({"id": rid("BLK"), "code": text, "decision": maybe({"enum": ["retry", "abandon"]})})),
     "merge_commit": maybe(s(COMMIT))})
@@ -102,6 +102,20 @@ STEP_STATES = ["ok", "to do", "waiting", "owner", "BLOCKED"]
 step = obj({"id": text, "kind": {"enum": STEP_KINDS}, "state": {"enum": STEP_STATES}, "observed": text, "desired": text,
             "work": text, "blocked": flag, "waiting": flag, "authority": {"enum": ["none", "owner-confirm", "owner-github"]},
             "diagnosis": text})
+
+# A plan with the chain of attempts under each task, the grade of every approval and its budget: what `plan status` and
+# `plan list` answer and the command center shows (RC-015, IR-032, proposed)
+attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "outcome": text, "phase": {"enum": PHASES},
+                   "verification": maybe(text), "approval": maybe(rid("APR")), "grade": maybe({"const": 1}),
+                   "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text)})
+plan_status_data = obj({
+    "plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number,
+    "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
+                       "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "runs": many(attempt_row)})),
+    "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number}),
+    "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC")), "paused": flag,
+    "commands": obj({"pause": maybe(text), "resume": maybe(text)}),              # none in a public snapshot (FR-166)
+    "approved_by_plan": many(obj({"approval": rid("APR"), "run": s(RUN), "task": task, "created": text}))})
 
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
@@ -181,11 +195,8 @@ DATA = {
         "draft": obj({"branch": text, "head": s(COMMIT), "owner_branch": maybe(text), "pull_request": maybe(number),
                       "merge": maybe(s(COMMIT)), "files": many(text)})},
         required=["plan"]),
-    "plan status": obj({"plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number,
-                        "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
-                                           "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK"))})),
-                        "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number}),
-                        "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC"))}),
+    "plan status": plan_status_data,
+    "plan list": obj({"plans": many(plan_status_data)}),
     # working a plan off, and its pause and resumption (RC-015, proposed)
     "plan run": obj({"plan": plan, "started": many(s(RUN)), "approved": many(s(RUN)), "merged": many(s(RUN)), "steps": many(text),
                      "stopped_by": maybe(text),

@@ -9,7 +9,8 @@
     "workflow": "normal",
     "session": "normal",
     "projects": "normal",
-    "portfolio": "normal"
+    "portfolio": "normal",
+    "plans": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

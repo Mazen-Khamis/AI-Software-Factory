@@ -26,6 +26,7 @@
         "environment",
         "commands",
         "session",
+        "plans",
         "proposals",
         "utterance",
         "public",

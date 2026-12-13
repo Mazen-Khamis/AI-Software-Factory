@@ -25,6 +25,8 @@ The existing session decision remains on the current contract.
 | open | Yes | FR-174 amendment | done |
 | close | No, session | FR-172 | done |
 | shipped | No | ADR-0008 | done |
+| pause | No, recording | FR-182 (RC-015, proposed) | done |
+| resume | No, recording | FR-182 (RC-015, proposed) | done |
 
 All rows share this request JSON Schema. The demo uses a task ID for context.
 Text holds the answer, goal, revision, folder, project ID, note or pair of

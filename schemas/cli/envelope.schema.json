@@ -20,6 +20,7 @@
         "intent",
         "approve task",
         "approve plan",
+        "plan list",
         "plan status",
         "plan run",
         "plan pause",

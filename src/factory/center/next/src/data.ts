@@ -4,11 +4,12 @@ import type {Inbox} from '../generated/inbox'
 import type {Portfolio} from '../generated/portfolio'
 import type {Workflow} from '../generated/workflow'
 import type {Session} from '../generated/session'
+import type {Plans} from '../generated/plans'
 import type {Ask} from '../generated/ask'
 import type {Decision} from '../generated/decision'
 
 type Resources = {overview: Overview, inbox: Inbox, portfolio: Portfolio, workflow: Workflow,
-  session: Session, ask: Ask, decision: Decision}
+  session: Session, plans: Plans, ask: Ask, decision: Decision}
 
 export async function request<K extends keyof Resources>(resource: K, path: string, options?: RequestInit) {
   const response = await fetch('/v0/' + path, options)

@@ -56,6 +56,7 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `getEnvironment` | `GET /v0/projects/{project}/environment` | Implemented | `factory doctor --json` |
 | `listCommands` | `GET /v0/commands` | Implemented | the subcommands of `factory` |
 | `getSession` | `GET /v0/session` | Proposed | RC-005: FR-172; built in command center v0 from `factory session status --json`; never the key |
+| `listPlans` | `GET /v0/projects/{project}/plans` | Proposed | RC-015 (proposed): IR-032; built in command center v0 from `factory plan list --json`; read-only: pause and resume are prepared as commands, the contract starts nothing (IR-028) |
 | `decideChange` | `POST /v0/changes/{run}/{decision}` | Proposed | RC-005, second step: FR-174, IR-028; built in command center v0; the one operation with `x-writes-records: true`: the core writes the approval, or the rejection with its reason, with the session key in a process of its own (O-8 as corrected on 6 Dec 2026) |
 | `listProposals` | `GET /v0/proposals` | Proposed | this proposal |
 | `dismissProposal` | `POST /v0/proposals/{proposal}/dismiss` | Proposed | this proposal; changes the state of a proposal, writes no record |
@@ -431,6 +432,43 @@ One row per field of every schema. `[]` marks the items of a list.
 | `session.policy.tasks` | Proposed | RC-005, second step (6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
 | `session.policy.max_hours` | Proposed | RC-005, second step (6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
 | `session.policy.max_approvals` | Proposed | RC-005, second step (6 Dec 2026): FR-172, FR-174; `factory session status --json` (`schemas/cli/session-status.schema.json`) |
+| `session.plans` | Proposed | RC-015 (proposed): FR-183; `factory session status --json`; the plans the grant names (`session open --plan`) and what the policy approves |
+| `session.policy.approves` | Proposed | RC-015 (proposed): FR-183; `factory session status --json`; the plans the grant names (`session open --plan`) and what the policy approves |
+| `session.policy.plans` | Proposed | RC-015 (proposed): FR-183; `factory session status --json`; the plans the grant names (`session open --plan`) and what the policy approves |
+| `plans.project` | Implemented | `data.project` of every command, with the identifier of the frame in place of the folder |
+| `plans.plans` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].plan` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].goal` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].approval` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].attempts_max` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].id` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].purpose` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].after` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].status` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].phase` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].attempts` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].run` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].open_blocker` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].run` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].attempt` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].after` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].outcome` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].phase` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].verification` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].approval` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].grade` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].approved_by` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].tasks[].runs[].approved_at` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].budget` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].used` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].over_budget` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].paused_by` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].paused_by_control` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].paused` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].commands` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
+| `plans.plans[].approved_by_plan` | Proposed | RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`) |
 | `decision.run` | Proposed | RC-005, second step (6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
 | `decision.task` | Proposed | RC-005, second step (6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
 | `decision.commit` | Proposed | RC-005, second step (6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
