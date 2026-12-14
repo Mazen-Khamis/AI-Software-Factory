@@ -2,6 +2,14 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Correction attempts of a plan (RC-015) – 14 Dec 2026
+
+Decided by the owner at the acceptance of RC-015 and ADR-0019, 14 Dec 2026. The version of the vision stays 1.1.
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 9, table "When the factory stops and asks", H3 | "after a failed verification (later: after two failed correction attempts)" becomes "after a failed verification, or, for a task of an approved plan, when its correction attempts are exhausted (at most three, set by the plan)". | RC-015 and ADR-0019, decision 2: the owner allows a plan up to three correction attempts (decision of 13 Dec 2026). |
+
 ## Wording for the public release v0.1.0 – 1 and 2 Dec 2026
 
 Wording only, made by the coding agent for the release and not approved. The version of the vision is still 1.1; whether these changes need a new version and a new approval is the human's decision. The rows below this section are unchanged and keep the wording of their time. On 2 Dec 2026 the rows 1, 3, 5 and 9 were corrected: the first wording, "constraint of the project", said of C2 and C7 something the project does not do. The places where a reason was replaced by "external constraint", and the constraints that no longer match a later decision (C2, C6, C7, C9), are listed in the [report of the release](../releases/v0.1.0-report.md) as candidates for a change record.
