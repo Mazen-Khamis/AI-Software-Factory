@@ -34,6 +34,17 @@ Rows of RC-010 (6 Dec 2026, stage A.1; approved on 7 Dec 2026, row RC-010 of [ch
 
 Rows of RC-012 (9 Dec 2026, stage B, step B.1, approved; they are counted under B and not yet in the table above): FR-177, FR-178, IR-030, SR-050, QR-026. Rows of RC-013 (10 Dec 2026, stage B, step B.2, approved; counted under B and not yet in the table above): FR-179, FR-180, IR-031, SR-051.
 
+Rows of RC-015 (stage B, step B.3). The tests below carry the corresponding requirement marker under `tests/unit/`.
+
+| ID | Tests |
+| --- | --- |
+| FR-181 | `test_intent.py`, `test_merge_rule_grades.py`, `test_plan.py` |
+| FR-182 | `test_agent_job.py`, `test_merge_rule_grades.py`, `test_plan.py`, `test_plan_center.py`, `test_plan_run.py` |
+| FR-183 | `test_grades.py`, `test_merge_rule_grades.py`, `test_plan_center.py` |
+| FR-184 | `test_plan_run.py` |
+| SR-052 | `test_grades.py`, `test_merge_rule_grades.py` |
+| IR-032 | `test_plan_center.py` |
+
 ## 2. Findings
 
 **From the requirements to the vision**
