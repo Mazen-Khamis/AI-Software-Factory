@@ -26,7 +26,7 @@ The standing rules for any task in this repository. A task prompt only has to sa
 - Nothing new is installed on the owner's machine. Run things only in your own container.
 
 ## Checks before the commit (all must pass)
-1. Whole unit suite in your own container built from `.devcontainer/Dockerfile`.
+1. Whole unit suite in your own container built from `.devcontainer/Dockerfile`. Start it with `docker run --init` so PID 1 reaps orphaned Git processes.
 2. `actionlint` on the workflows.
 3. `tools/check_protected_files.py origin/main HEAD`.
 4. `tools/make_gate_script.py --check` and `tools/check_packages.py`.

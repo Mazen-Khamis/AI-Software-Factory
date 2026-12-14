@@ -139,6 +139,11 @@ docker run --rm -v "C:\Users\<owner>:/x" alpine ls /x
 
 Expected: both versions are shown; the greeting is printed; **the third command fails or lists nothing.** If it lists the home folder of `<owner>`, Docker hands the agent what Windows refuses, and the separation is not reached on this machine: remove the user from the group again and run the agent's containers elsewhere.
 
+Always start the agent's test container with `docker run --init`. Without an init process as PID 1,
+orphaned Git processes from the test suite can remain as zombies. The init process reaps them.
+For example, after building the image as `factory-agent`, start a disposable container with
+`docker run --init --rm -it factory-agent bash`.
+
 The image of the agent's own container (about ten minutes to build) is built again under the new user if the first `docker images` there is empty.
 
 Undo: `Remove-LocalGroupMember -Group docker-users -Member factory-agent`.
