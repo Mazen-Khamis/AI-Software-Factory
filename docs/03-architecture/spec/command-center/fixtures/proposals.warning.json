@@ -9,7 +9,6 @@
         "created": "2026-12-03T09:28:18Z",
         "origin": "assistant",
         "input": "voice",
-        "utterance": "UTT-20261203T092815Z-71d3f2",
         "kind": "navigate",
         "summary": "open the chain of REQ-0001 in trusscalc",
         "grounded_in": [

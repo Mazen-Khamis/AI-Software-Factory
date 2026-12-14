@@ -4,7 +4,12 @@ import {readFileSync} from 'node:fs'
 import {screens,View} from './App'
 import {actions,simulate,type Step} from './future/api'
 import {readFactory,watch,type Picture} from './data'
-import {Studio} from './Studio'
+import {Studio,command} from './Studio'
+
+it('FR-179 prepares a PowerShell command with a literal request',() => {
+  expect(command('intent','TASK-0001',"Reader's view",'')).toBe("factory intent TASK-0001 'Reader''s view'")
+  expect(command('intent','invalid','Example','')).toBeUndefined()
+})
 
 const folder = '../../../../docs/03-architecture/spec/command-center/'
 function fixture(name:string) {

@@ -1,5 +1,20 @@
 import {useState} from 'react'
 import {request} from './data'
+import {command} from './Studio'
+import {Command} from './Overview'
+
+function PrepareChange() {
+  const [task,name] = useState('')
+  const [goal,edit] = useState('')
+  const line = command('intent',task,goal,'')
+  return <details><summary>Prepare a change</summary>
+    <p>Run in PowerShell in your project. Nothing is sent here.</p>
+    <label>New task ID<input placeholder="TASK-0001" value={task} onChange={event => name(event.target.value)}/></label>
+    <label>Change request<textarea maxLength={4000} value={goal} onChange={event => edit(event.target.value)}/></label>
+    {line ? <Command key={line} text={line}/> : <p>Enter a task ID and a change request. Use straight quotes.</p>}
+    <button onClick={() => {name(''); edit('')}}>Dismiss</button>
+  </details>
+}
 
 export function Assistant({preview}:{preview:boolean}) {
   const [question,edit] = useState('')
@@ -17,6 +32,7 @@ export function Assistant({preview}:{preview:boolean}) {
     finally { wait(false) }
   }
   return <details><summary>Ask the assistant</summary>
+    {!preview && <PrepareChange/>}
     <label>Question<textarea value={question} onChange={event => edit(event.target.value)}/></label>
     <button disabled={busy || !question.trim()} onClick={ask}>{preview ? 'Simulate question' : 'Ask live'}</button>
     <p role="status">{busy ? 'Asking…' : answer}</p></details>

@@ -13,7 +13,7 @@ const needsPlan = ['pause','resume']                      // a plan is paused an
 const journey = ['intent','answers','approve','run','review','merge','done']
 const stations = ['Goal','Questions','Draft','Run','Checks','Merge','Done']
 
-function command(step:Step,task:string,text:string,id:string) {
+export function command(step:Step,task:string,text:string,id:string) {
   if (/[‘’‚‛\u0000]/.test(text)) return
   const quote = "'" + text.replaceAll("'","''") + "'"
   const [before,factory] = text.trim().split(/\s+/)

@@ -82,7 +82,6 @@ def test_every_resource_has_a_fixture_for_the_normal_case_and_for_an_error():
         assert "error" in cases[name], name
         assert cases[name] - {"error"}, name
     assert {"empty", "warning", "error", "normal"} <= cases["overview"]
-    assert {"provisional", "corrected", "abandoned", "committed"} <= cases["utterance"]
 
 
 def test_every_field_event_and_operation_is_classified_as_exactly_one_status():
@@ -98,7 +97,19 @@ def test_every_field_event_and_operation_is_classified_as_exactly_one_status():
     assert len({entry["operationId"] for entry in operations}) == len(operations)
 
 
-def test_no_operation_creates_a_record_and_no_proposal_or_utterance_is_approval_evidence():
+@pytest.mark.req("IR-025", "FR-179")
+def test_both_assistants_prepare_local_commands_without_a_new_write_route():
+    center = ROOT / "src/factory/center"
+    for path in (center / "static/ask.js", center / "next/src/Assistant.tsx"):
+        source = path.read_text(encoding="utf-8")
+        assert "Prepare a change" in source and "Dismiss" in source
+        assert "/utterances" not in source and "/dismiss" not in source
+    assert {path for path, methods in OPENAPI["paths"].items() if "post" in methods} == {
+        "/v0/ask", "/v0/changes/{run}/{decision}"}
+
+
+@pytest.mark.req("IR-025", "IR-027", "IR-028")
+def test_only_session_decisions_write_records_and_proposals_are_never_evidence():
     # One operation is the deliberate exception (RC-005, second step; contract.md, hard limit 2, amendment): a
     # confirmed click of the human while a session is open. The core writes the approval in a process of its own; the server
     # holds no key. tests/unit/test_decision_route.py checks it; here it is the only one allowed.
@@ -110,16 +121,13 @@ def test_no_operation_creates_a_record_and_no_proposal_or_utterance_is_approval_
                 assert method == "post" and path == "/v0/changes/{run}/{decision}"
                 continue
             assert entry["x-writes-records"] is False, path
-            assert method == "get" or entry["operationId"] in ("dismissProposal", "postUtterance", "askAssistant"), path
+            assert method == "get" or (method == "post" and path == "/v0/ask"), path
             assert method == "get" or not any(f"/{folder}" in path for folder in RECORD_FOLDERS), path
             assert "approv" not in path and "reject" not in path and "decide" not in path and "merge" not in path, path
     proposal = SCHEMAS["proposals"]["properties"]["proposals"]["items"]
-    for schema in (proposal, SCHEMAS["utterance"]):
-        assert schema["properties"]["is_approval_evidence"]["const"] is False
-        assert "is_approval_evidence" in schema["required"]
-    intents = SCHEMAS["utterance"]["properties"]["intent"]["anyOf"][0]["properties"]["name"]["enum"]
-    assert not {"approve", "reject", "decide", "merge"} & set(intents) and not {"approve", "reject", "decide", "merge"} & set(
-        proposal["properties"]["kind"]["enum"])
+    assert proposal["properties"]["is_approval_evidence"]["const"] is False
+    assert "is_approval_evidence" in proposal["required"]
+    assert not {"approve", "reject", "decide", "merge"} & set(proposal["properties"]["kind"]["enum"])
     offered = SCHEMAS["commands"]["properties"]["commands"]["items"]["properties"]["offered"]["enum"]
     assert offered == ["shown as text", "not offered"]
 
