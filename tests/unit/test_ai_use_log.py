@@ -1,6 +1,8 @@
 """The AI use log in two parts (CR-005): the frozen archive `docs/ai-use-log.md` and one file per work session
 under `docs/ai-use-log/`, printed as one table by `tools/ai_use_log.py`."""
 import importlib.util
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -68,6 +70,18 @@ def test_a_file_without_a_field_or_with_a_wrong_name_or_date_is_named_with_its_p
         "2026-12-13-short.md: the field `Human review` is missing or empty",
         "notes.md: the name is not <yyyy-mm-dd>-<branch slug>.md",
     ]
+
+
+def test_the_tool_prints_an_arrow_even_on_a_cp1252_console(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    write_log(docs, {"2026-12-14-arrow.md": ENTRY.format(slug="arrow", date="14 Dec 2026", task="plan → task")})
+    scripts = tmp_path / "tools"
+    scripts.mkdir()
+    tool = shutil.copy(TOOL, scripts)
+    done = subprocess.run([sys.executable, tool], env={**os.environ, "PYTHONIOENCODING": "cp1252:strict"},
+                          capture_output=True, encoding="utf-8", check=True)
+    assert "plan → task" in done.stdout
 
 
 def test_the_tool_prints_the_archive_and_the_folder_as_one_table_and_exits_with_zero():
