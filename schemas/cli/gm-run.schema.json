@@ -108,8 +108,8 @@
               },
               "kind": {
                 "enum": [
-                  "approve",
-                  "decide",
+                  "approval",
+                  "decision",
                   "blocker",
                   "budget",
                   "review",

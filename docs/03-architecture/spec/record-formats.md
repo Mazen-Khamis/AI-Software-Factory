@@ -503,7 +503,7 @@ created: "2026-12-15T08:00:12Z"
 by: factory
 run: GMR-20261215T080000Z-6f7a8b
 project: trusscalc
-kind: approve                        # approve | decide | blocker | budget | review | setup | session | portfolio
+kind: approval                       # what waits: approval | decision | blocker | budget | review | setup | session | portfolio
 rank: 1
 fact: the change 9a0b1c2 of TASK-0003 has the passed evidence EV-20261124T203000Z-0d1e2f and no approval
 reason: The oldest item of the portfolio; its verification passed two days ago and nothing else of trusscalc waits.

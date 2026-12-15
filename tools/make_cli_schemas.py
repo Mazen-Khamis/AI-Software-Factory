@@ -126,7 +126,7 @@ plan_status_data = obj({
 
 # A proposal of the General Manager (RC-017, ADR-0021, point 4, proposed): the fact the core found, the reason of the model, the
 # links and the command the core prepared; `rank` 1 is what the human should do first
-GM_KINDS = ["approve", "decide", "blocker", "budget", "review", "setup", "session", "portfolio"]
+GM_KINDS = ["approval", "decision", "blocker", "budget", "review", "setup", "session", "portfolio"]
 GM_OUTCOMES = ["completed", "refused", "over_limit", "nothing_to_propose"]
 proposal_row = obj({"schema": {"const": "factory/proposal/1"}, "id": rid("PRP"), "created": text, "by": {"const": "factory"}, "run": rid("GMR"),
                     "project": maybe(project_id), "kind": {"enum": GM_KINDS}, "rank": {"type": "integer", "minimum": 1}, "fact": text,

@@ -245,7 +245,7 @@ schema("review", {"role": {"enum": REVIEWING_ROLES}, "role_run": rid("RR"), "tas
 # The run of the General Manager and its proposals (RC-017, ADR-0021, points 3 and 4, proposed): files of the human's state
 # (`%USERPROFILE%\.factory\general-manager\`), not records of a project, so unsigned; `by` names the core that wrote them.
 # The command of a proposal is the core's, never the model's.
-GM_KINDS = ["approve", "decide", "blocker", "budget", "review", "setup", "session", "portfolio"]
+GM_KINDS = ["approval", "decision", "blocker", "budget", "review", "setup", "session", "portfolio"]
 left_out = obj({"fact": txt, "why": txt})
 schema("gm-run", {"role": {"const": "general-manager"}, "adapter": txt, "provider": txt,
         "credential": s(r"^(?!.*(gh[pousr]_|sk-|BEGIN ))\S{1,200}$"), "model_requested": txt, "model_reported": txt,

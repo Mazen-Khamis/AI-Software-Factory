@@ -22,8 +22,8 @@ from factory.records import new_record_id
 from factory.role_runs import Access, Input, Ranking, Request, RoleAdapter, RoleRefused
 
 ROLE = "general-manager"
-KINDS = ("approve", "decide", "blocker", "budget", "review", "setup", "session", "portfolio")
-KIND_OF_ITEM = {"approve_states": "approve", "approve_change": "approve", "merge": "decide", "open_run": "decide", "blocker": "blocker"}
+KINDS = ("approval", "decision", "blocker", "budget", "review", "setup", "session", "portfolio")
+KIND_OF_ITEM = {"approve_states": "approval", "approve_change": "approval", "merge": "decision", "open_run": "decision", "blocker": "blocker"}
 COMPLETED, REFUSED, OVER_LIMIT, NOTHING = "completed", "refused", "over_limit", "nothing_to_propose"
 OUTCOMES = (COMPLETED, REFUSED, OVER_LIMIT, NOTHING)
 OPEN, DISMISSED = "open", "dismissed"

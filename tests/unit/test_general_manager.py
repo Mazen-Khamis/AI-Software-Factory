@@ -69,8 +69,8 @@ def test_a_run_writes_ranked_proposals_from_the_portfolio_with_fact_reason_links
     data = ran.json["data"]
     assert data["outcome"] == "completed" and data["candidates"] == 4 and data["left_out"] == 0 and data["reason"] is None
     ranks = [(p["rank"], p["project"], p["kind"]) for p in data["proposals"]]
-    assert ranks[0] == (1, "trusscalc", "approve") and (4, "beamcheck", "blocker") in ranks       # oldest first: the test adapter's order
-    change = next(p for p in data["proposals"] if p["project"] == "trusscalc" and p["kind"] == "approve" and p["command"] and "approve change" in p["command"])
+    assert ranks[0] == (1, "trusscalc", "approval") and (4, "beamcheck", "blocker") in ranks       # oldest first: the test adapter's order
+    change = next(p for p in data["proposals"] if p["project"] == "trusscalc" and p["kind"] == "approval" and p["command"] and "approve change" in p["command"])
     assert change["command"] == f'factory approve change {run} --project "{first.project.repo.resolve()}"'
     assert {"kind": "record", "ref": run, "project": "trusscalc"} in change["evidence"] and change["since"] and change["reason"] == change["fact"]
     blocker = next(p for p in data["proposals"] if p["kind"] == "blocker")
@@ -138,7 +138,7 @@ def test_an_empty_portfolio_asks_no_model_and_an_unreadable_project_is_a_proposa
     ran = made.factory("gm", "run", "--json", repo=False)
     assert ran.code == 0, ran
     kinds = {(p["project"], p["kind"]) for p in ran.json["data"]["proposals"]}
-    assert (None, "portfolio") in kinds and any(k == "approve" for _, k in kinds)
+    assert (None, "portfolio") in kinds and any(k == "approval" for _, k in kinds)
     portfolio = next(p for p in ran.json["data"]["proposals"] if p["kind"] == "portfolio")
     assert portfolio["command"] == "factory projects list" and str(gone) in portfolio["fact"] and portfolio["evidence"][0]["kind"] == "folder"
 
