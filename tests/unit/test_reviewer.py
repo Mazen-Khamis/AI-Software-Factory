@@ -149,7 +149,7 @@ def test_a_reviewer_the_core_refuses_leaves_no_record_and_the_change_waits_with_
 
 @pytest.mark.req("SR-052")
 def test_the_reviewing_roles_the_gate_requires_are_the_built_reviewing_roles_of_the_catalog():
-    assert list(merge_rule.REVIEWING_ROLES) == [r.key for r in roles.CATALOG if r.stage == roles.REVIEWING and r.built] == ["reviewer"]
+    assert list(merge_rule.REVIEWING_ROLES) == [r.key for r in roles.CATALOG if r.stage == roles.REVIEWING and r.built] == ["reviewer", "security-engineer"]
     assert "no_blocking_finding" in merge_rule.GRADE_CRITERIA
 
 

@@ -21,7 +21,7 @@ FIRST_BRANCH_RUN = 0
 
 
 def project_with_plan(tmp_path, monkeypatch, capsys, *, verification="passed", attempts=3, runs=5, second_paths="src/report/", after=True,
-                      minutes=500):
+                      minutes=500, goal="Forces as a list, then printed as a table."):
     """A project with an approved plan of its two tasks; the second has its own requirement, test and allowed paths."""
     made = CliProject(tmp_path, monkeypatch, capsys, verification=verification)
     limits = f"runs: {runs}".encode()
@@ -30,7 +30,7 @@ def project_with_plan(tmp_path, monkeypatch, capsys, *, verification="passed", a
               .replace(TEST_FILE.encode(), OTHER_TEST.encode()).replace(b"src/trusscalc/", second_paths.encode()).replace(b"runs: 3", limits))
     tasks = [{"id": TASK, "purpose": "Return the forces as a list."},
              {"id": OTHER_TASK, "purpose": "Print the list as a table.", **({"after": [TASK]} if after else {})}]
-    plan = {"schema": "factory/plan/1", "id": PLAN, "intent": TASK, "goal": "Forces as a list, then printed as a table.",
+    plan = {"schema": "factory/plan/1", "id": PLAN, "intent": TASK, "goal": goal,
             "tasks": tasks, "attempts": {"max": attempts}, "budget": {"minutes": minutes, "cost_usd": None, "basis": "a test"}}
     plan["team"] = roles.select(plan, {TASK: yaml.safe_load(first), OTHER_TASK: yaml.safe_load(second)})     # the team the rules give (FR-185)
     made.project.commit("main", {

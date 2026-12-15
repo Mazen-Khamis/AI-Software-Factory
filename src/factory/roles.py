@@ -59,7 +59,7 @@ CATALOG: tuple[Role, ...] = (
     Role("security-engineer", "Security Engineer", REVIEWING, "secrets, injection, authentication, input handling, network and dependencies of one change",
          ("task", "tests", "diff", "evidence", "dependency_files"), _REVIEW, _REVIEWER_NEVER_SEES,
          "a task or its paths speak of authentication, a password, a session, a token, a secret, a credential, a permission, the network, "
-         "HTTP, a request, a socket, an upload, parsing or validating input, or a dependency, or a dependency file lies within the allowed paths", False),
+         "HTTP, a request, a socket, an upload, parsing or validating input, or a dependency, or a dependency file lies within the allowed paths", True),
     Role("devops-release", "DevOps/Release", REVIEWING, "the build, the workflows and the versioning of a release change",
          ("task", "diff", "workflow_files", "build_files"), _REVIEW, _REVIEWER_NEVER_SEES,
          "the allowed paths hold .github/, a Dockerfile, a build or packaging file, or a task speaks of a release, a deployment, a version or CI", False),
