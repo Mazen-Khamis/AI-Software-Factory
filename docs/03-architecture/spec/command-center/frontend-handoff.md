@@ -15,8 +15,8 @@ Status: **proposal, not approved.** Draft 1, 3 Dec 2026. What an agent that buil
 
 ## 2. The rules you build under
 
-1. **Read only.** The frontend calls `GET` operations, plus `POST /v0/utterances` and `POST /v0/proposals/{proposal}/dismiss`. It never builds another writing call, and it never runs a command.
-2. **No approve button.** Where a decision is needed, show the command as text with a copy control. Do not make it a link, a form or a shortcut that executes.
+1. **Server boundary.** Only questions (IR-027) and confirmed decisions in an open session (IR-028) use POST.
+2. **Commands.** Show `factory gm dismiss PRP-…` as a command. Only the human runs it in a terminal.
 3. **Compute no status.** Show what the resource says. Do not derive a colour, a phase or a count from other fields; if a value is missing from a resource, report it instead of computing it.
 4. **Every answer is an envelope.** Read `outcome` first. `done` and `nothing_to_do` carry `data`; every other outcome carries `error` and an empty `data`. Do not rely on the HTTP status alone.
 5. **Show `derived`.** Every screen shows the time of derivation, `mock` or `live`, and the words "stale" and "partial" when they apply.
@@ -46,7 +46,6 @@ The mock adapter answers every operation of `openapi.json` with a fixture. Until
 | `GET /v0/session` | `session.normal.json` | `empty`, `warning`, `error` |
 | `GET /v0/projects/{project}/plans` | `plans.normal.json` | `empty`, `warning`, `error` (RC-015, proposed) |
 | `GET /v0/proposals` | `proposals.normal.json` | `empty`, `warning`, `error` |
-| `POST /v0/utterances` | `utterance.committed.json` | `provisional`, `corrected`, `abandoned`, `error` |
 | `GET /v0/public` | `public.normal.json` | `empty`, `error` |
 | `GET /v0/digest` | `digest.normal.json` | `empty` |
 | `GET /v0/events` | `events.replay.json`, one event per second | `events.empty.json`, `event.reset.json` |

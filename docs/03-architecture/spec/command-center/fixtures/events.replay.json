@@ -147,18 +147,6 @@
   },
   {
     "specversion": "1.0",
-    "id": "111",
-    "source": "/",
-    "type": "utterance.changed",
-    "time": "2026-12-03T09:28:15Z",
-    "subject": "UTT-20261203T092815Z-71d3f2",
-    "data": {
-      "project": null,
-      "refetch": []
-    }
-  },
-  {
-    "specversion": "1.0",
     "id": "112",
     "source": "/",
     "type": "proposal.changed",

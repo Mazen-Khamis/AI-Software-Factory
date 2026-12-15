@@ -34,7 +34,6 @@
         "graph.updated",
         "session.changed",
         "proposal.changed",
-        "utterance.changed",
         "stream.reset",
         "digest.ready"
       ],
@@ -133,10 +132,6 @@
     "proposal.changed": {
       "x-status": "Proposed",
       "x-source": "a proposal was made, superseded or dismissed"
-    },
-    "utterance.changed": {
-      "x-status": "Proposed",
-      "x-source": "an utterance changed its state (proposed extension)"
     },
     "stream.reset": {
       "x-status": "Proposed",
