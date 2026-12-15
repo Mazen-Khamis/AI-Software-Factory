@@ -103,7 +103,7 @@ GRADE_CRITERIA = ("evidence_passed_for_head", "plan_approval_covers_task", "with
                   "no_blocking_finding")
 # The reviewing roles the factory runs (RC-016, ADR-0020, point 4, proposed): a grade 1 approval needs a review `ok` of each
 # one the plan's team names, for exactly the head, before the approval. The catalog (factory.roles) marks the same ones built.
-REVIEWING_ROLES = ("reviewer",)
+REVIEWING_ROLES = ("reviewer", "security-engineer")
 DEPENDENCY_FILES = ("pyproject.toml", "setup.py", "setup.cfg", "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock",
                     "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum",
                     ".gitmodules")

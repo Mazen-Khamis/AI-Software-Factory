@@ -76,7 +76,8 @@ def test_the_catalog_holds_every_role_of_the_owners_decision_with_purpose_scope_
     assert found["reviewer"]["reads"] == ["task", "tests", "diff", "evidence"] and "the Implementer's trace" in found["reviewer"]["never_sees"]
     assert found["reviewer"]["configured"] == {"model": "gpt-5", "provider": "openai", "credential": "set"}    # the name is never shown
     assert found["security-engineer"]["configured"] == {"model": None, "provider": None, "credential": "not set"}
-    assert {r["built"] for k, r in found.items() if k in ("architect", "security-engineer", "general-manager")} == {False}
+    assert {r["built"] for k, r in found.items() if k in ("architect", "devops-release", "general-manager")} == {False}
+    assert found["security-engineer"]["built"] is True and found["security-engineer"]["reads"][-1] == "dependency_files"
     shown = made.factory("roles")
     assert "Reviewer" in shown.out and "gpt-5" in shown.out and "FACTORY_REVIEWER_KEY" not in shown.out
 
@@ -236,7 +237,7 @@ def test_a_role_never_runs_with_the_owners_key_the_implementers_model_a_secret_i
     with pytest.raises(RoleRefused, match="the model the Implementer reported"):               # item 10 (AT-9)
         runner.perform("reviewer", run, Access(reported, "test", "FACTORY_REVIEWER_KEY"))
     with pytest.raises(RoleRefused, match="not built yet"):                                     # a selected role that is not built
-        runner.perform("security-engineer", run, ACCESS)
+        runner.perform("devops-release", run, ACCESS)
     assert adapter.requests == [] and made.records("role-run") == []                            # refused before any request
     # a plan over its budget starts no role run (item 12)
     adapter.minutes = 600
