@@ -20,6 +20,7 @@ from factory.cli import commands
 from factory.role_runs import Access, Ranking, RoleRefused
 from helpers.cli_project import CliProject
 from test_portfolio import registered
+from test_roles import OWNERS_NAMES, owners_name
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = '[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\ncredential = "FACTORY_GM_KEY"\n'
@@ -201,14 +202,24 @@ def test_the_commands_of_the_proposals_are_the_cores_and_a_secret_in_a_candidate
 @pytest.mark.parametrize("text, problem", [
     ('[roles.general-manager]\nprovider = "test"\ncredential = "FACTORY_GM_KEY"\n', "no model: set model in the table [roles.general-manager]"),
     ('[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\n', "no credential"),
-    ('[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\ncredential = "FACTORY_ASSISTANT_API_KEY"\n', "owner's own key or login"),
     ('[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\ncredential = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"\n', "form of a secret"),
 ])
-def test_the_general_manager_refuses_an_access_that_is_missing_or_the_owners_own_before_any_request(two, tmp_path, text, problem):
+def test_the_general_manager_refuses_an_access_that_is_missing_or_has_the_form_of_a_secret_before_any_request(two, tmp_path, text, problem):
     first, second, run, folder = two
     configured(tmp_path, text)
     refused = second.factory("gm", "run", "--json")
     assert refused.code == 1 and problem in refused.out and second.role_adapter.requests == [] and not folder.exists()
+
+
+@pytest.mark.req("SR-053", "SR-054")
+@pytest.mark.parametrize("name", OWNERS_NAMES)
+def test_the_general_manager_refuses_a_credential_that_names_the_owners_keys_or_the_gh_login_of_any_registered_project(two, tmp_path, monkeypatch, name):
+    first, second, run, folder = two
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "gh"))
+    credential = owners_name(name, second.project.human, second.project.factory, first.project.repo, tmp_path / "gh")   # trusscalc's session key
+    configured(tmp_path, CONFIG.replace('credential = "FACTORY_GM_KEY"', f"credential = '{credential}'"))
+    refused = second.factory("gm", "run", "--json")
+    assert refused.code == 1 and "owner's own key or login" in refused.out and second.role_adapter.requests == [] and not folder.exists()
 
 
 @pytest.mark.req("FR-189")

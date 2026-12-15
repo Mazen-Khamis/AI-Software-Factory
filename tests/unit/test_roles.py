@@ -13,7 +13,7 @@ from factory import plan as plan_module
 from factory import roles
 from factory.adapters import get_role_adapter
 from factory.records_branch import RecordsInvalid, WriteRefused
-from factory.role_runs import Access, Finding, RoleRefused, RoleRunner, access_for
+from factory.role_runs import Access, Finding, RoleRefused, RoleRunner, access_for, forbidden_credentials, names_the_owner
 from helpers.records_project import fixture
 from factory import session as session_module
 from factory.cli import commands
@@ -52,8 +52,20 @@ def reviewed(tmp_path, monkeypatch, capsys, adapter=None, **how):
     assert made.factory("plan", "run", PLAN).code == 0
     adapter = adapter or get_role_adapter("test", clock=made.clock)
     runner = RoleRunner(made.project.repo, made.project.records, made.project.factory, made.clock, adapter,
-                        forbidden_credentials=(str(made.project.human), str(made.project.factory), "gh"))
+                        forbidden_credentials(made.project.human, made.project.factory, session_module.key_file(made.project.repo)))
     return made, runner, adapter
+
+
+OWNERS_NAMES = ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY", "GH_TOKEN", "GITHUB_TOKEN", "ANTHROPIC_API_KEY", "FACTORY_ASSISTANT_API_KEY",
+                "human key file", "recording key file", "session key file", "session key file, spelled with ..", "hosts file of gh")
+
+
+def owners_name(name, human, recording, repo, gh_folder):
+    """A credential that names one of the owner's keys or the gh login (SR-053): a variable by its name, a file by its path."""
+    key = session_module.key_file(repo)
+    files = {"human key file": human, "recording key file": recording, "session key file": key,
+             "session key file, spelled with ..": key.parent / ".." / "session" / key.name, "hosts file of gh": gh_folder / "hosts.yml"}
+    return str(files.get(name, name))
 
 
 # ------------------------------------------------------------------ FR-185: the catalog and the rules
@@ -245,6 +257,18 @@ def test_a_role_never_runs_with_the_owners_key_the_implementers_model_a_secret_i
     assert runner.perform("reviewer", run, ACCESS).outcome == "completed"
     with pytest.raises(RoleRefused, match="no role run starts: the runs of the plan .* have used"):
         runner.perform("reviewer", run, ACCESS)
+
+
+@pytest.mark.req("SR-053")
+@pytest.mark.parametrize("name", OWNERS_NAMES)
+def test_a_role_run_refuses_a_credential_that_names_the_owners_keys_or_the_gh_login_before_any_request(tmp_path, monkeypatch, name):
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "gh"))
+    human, recording, repo = tmp_path / "keys" / "human", tmp_path / "keys" / "factory", tmp_path / "repo"
+    adapter = get_role_adapter("test")
+    runner = RoleRunner(repo, None, recording, adapter.clock, adapter, forbidden_credentials(human, recording, session_module.key_file(repo)))
+    with pytest.raises(RoleRefused, match="owner's own key or login"):
+        runner.perform("reviewer", "RUN-20261215T090000Z-abcdef", Access("test-reviewer", "test", owners_name(name, human, recording, repo, tmp_path / "gh")))
+    assert adapter.requests == [] and not names_the_owner(ACCESS.credential, runner.forbidden)        # a name of its own passes this check
 
 
 @pytest.mark.req("SR-053")
