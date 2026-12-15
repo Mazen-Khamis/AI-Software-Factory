@@ -1618,7 +1618,7 @@ def _plan_data(session: Session, plan_id: str, head: str, records: list) -> dict
         derived = status_module.derived_status(records, session.project, head, entry["id"])
         view = latest.get(entry["id"])
         blocker = next((b.id for b in reversed(plan_module.open_blockers(records, entry["id"]))), None)
-        attempts = [_attempt_row(session, v) for v in every_view
+        attempts = [_attempt_row(session, v, records) for v in every_view
                     if v.task == entry["id"] and v.order.data["starts_from"]["approval"] in approval_ids]
         tasks.append({"id": entry["id"], "purpose": entry["purpose"], "after": list(entry.get("after", [])), "status": derived.status,
                       "phase": session.phase(view) if view else None, "attempts": len(attempts),
@@ -1628,7 +1628,7 @@ def _plan_data(session: Session, plan_id: str, head: str, records: list) -> dict
     control = plan_module.paused_by(records, plan_id)
     approved = [{"approval": row["approval"], "run": row["run"], "task": task["id"], "created": row["approved_at"]}
                 for task in tasks for row in task["runs"] if row["grade"]]
-    return {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "tasks": tasks,
+    return {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "team": _team_rows(plan), "tasks": tasks,
             "attempts_max": plan["attempts"]["max"], "budget": plan["budget"], "used": used,
             "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by, "paused_by_control": control.id if control else None,
             "paused": bool(paused_by or control),
@@ -1637,10 +1637,25 @@ def _plan_data(session: Session, plan_id: str, head: str, records: list) -> dict
             "approved_by_plan": approved}
 
 
-def _attempt_row(session: Session, view: views.RunView) -> dict[str, Any]:
-    """One attempt of a plan task: its run, what it followed, how it ended, and the approval of its change with its grade."""
+def _team_rows(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    """The team of the plan as the rules chose it, each role with its name and whether the factory runs it (RC-016, IR-033)."""
+    return [{"role": entry["role"], "name": roles_module.BY_KEY[entry["role"]].name, "specialisation": entry.get("specialisation"),
+             "reason": entry["reason"], "built": roles_module.BY_KEY[entry["role"]].built} for entry in plan.get("team", [])]
+
+
+def _review_rows(records: list, view: views.RunView) -> list[dict[str, Any]]:
+    """The reviews of the head of the run, each with its findings and the model its role run reported (RC-016, IR-033)."""
+    reported = {r.id: r.data["model_reported"] for r in records if r.kind == "role-run"}
+    return [{"review": r.id, "role": r.data["role"], "verdict": r.data["verdict"], "findings": r.data["findings"],
+             "role_run": r.data["role_run"], "model": reported.get(r.data["role_run"], role_runs.NOT_REPORTED)}
+            for r in records if r.kind == "review" and r.data["run"] == view.run and r.data["head"] == view.head]
+
+
+def _attempt_row(session: Session, view: views.RunView, records: list) -> dict[str, Any]:
+    """One attempt of a plan task: its run, what it followed, how it ended, its reviews, and the approval of its change with its grade."""
     approval = view.approvals[-1] if view.approvals else None
     return {"run": view.run, "attempt": view.order.data.get("attempt", 1), "after": view.order.data.get("after"),
+            "reviews": _review_rows(records, view),
             "outcome": view.record.data["outcome"] if view.record is not None else "open", "phase": session.phase(view),
             "verification": view.evidence[-1].data["result"] if view.evidence else None,
             "approval": approval.id if approval else None, "grade": approval.data.get("grade") if approval else None,

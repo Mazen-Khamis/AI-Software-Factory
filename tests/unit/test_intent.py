@@ -415,7 +415,7 @@ def test_an_intent_that_needs_several_tasks_is_drafted_as_a_plan_whose_budget_th
     assert approved.next == f"factory plan status {plan_id}"
     status = made.factory("plan", "status", plan_id, "--json").json["data"]
     assert [t["status"] for t in status["tasks"]] == ["approved", "approved"] and status["approval"] == record.id
-    assert status["budget"]["minutes"] == 68 and status["used"] == {"minutes": 0, "cost_usd": None, "runs": 0, "open_runs": 0}
+    assert status["budget"]["minutes"] == 68 and status["used"] == {"minutes": 0, "cost_usd": None, "runs": 0, "open_runs": 0, "role_runs": 0}
 
 
 @pytest.mark.req("FR-181")

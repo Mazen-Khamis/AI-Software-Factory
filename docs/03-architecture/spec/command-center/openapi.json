@@ -1096,7 +1096,7 @@
     "/v0/projects/{project}/plans": {
       "get": {
         "operationId": "listPlans",
-        "summary": "the plans of a project, each as a group of tasks with the chain of attempts under each task, the grade of every approval and the budget used; read-only",
+        "summary": "the plans of a project, each as a group of tasks with the chain of attempts under each task, the grade of every approval and the budget used; with RC-016 (proposed) the team of each plan and the reviews of every attempt with their findings; read-only",
         "x-status": "Proposed",
         "x-source": "RC-015 (proposed), IR-032; `factory plan list --json`; pause and resume are prepared as commands, the contract starts nothing (IR-028)",
         "x-writes-records": false,

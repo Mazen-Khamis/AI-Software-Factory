@@ -106,14 +106,20 @@ step = obj({"id": text, "kind": {"enum": STEP_KINDS}, "state": {"enum": STEP_STA
 
 # A plan with the chain of attempts under each task, the grade of every approval and its budget: what `plan status` and
 # `plan list` answer and the command center shows (RC-015, IR-032, proposed)
+# The reviews of a reviewing role on the head of an attempt, and the team the rules chose for the plan (RC-016, IR-033, proposed)
+finding = obj({"severity": {"enum": ["blocking", "should", "note"]}, "path": text, "text": text})
+review_row = obj({"review": rid("REV"), "role": text, "verdict": {"enum": ["ok", "changes_requested"]}, "findings": many(finding),
+                  "role_run": rid("RR"), "model": text})
+team_row = obj({"role": text, "name": text, "specialisation": maybe(text), "reason": text, "built": flag})
 attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "outcome": text, "phase": {"enum": PHASES},
                    "verification": maybe(text), "approval": maybe(rid("APR")), "grade": maybe({"const": 1}),
-                   "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text)})
+                   "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text), "reviews": many(review_row)})
 plan_status_data = obj({
-    "plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number,
+    "plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number, "team": many(team_row),
     "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
                        "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "runs": many(attempt_row)})),
-    "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number}),
+    "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number,
+                 "role_runs": number}),
     "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC")), "paused": flag,
     "commands": obj({"pause": maybe(text), "resume": maybe(text)}),              # none in a public snapshot (FR-166)
     "approved_by_plan": many(obj({"approval": rid("APR"), "run": s(RUN), "task": task, "created": text}))})
