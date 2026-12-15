@@ -2,8 +2,7 @@
 
 `factory gm proposals --json` answers the proposals ranked with the fact, the reason, the links and the command the core
 prepared; the server projects them as the resource `proposals`, across the registry; both frontends show them and prepare
-the dismissal as the command `factory gm dismiss`, because the route of the contract has no handler and the page starts
-nothing (IR-028).
+the dismissal as the command `factory gm dismiss`, which only the human runs in a terminal (IR-028).
 """
 
 import json
@@ -55,8 +54,8 @@ def test_the_fixture_is_what_the_projection_delivers_and_both_frontends_show_the
     assert made == fixture["data"] and errors(schema("proposals"), made) == []
     openapi = json.loads((CONTRACT / "openapi.json").read_text(encoding="utf-8"))["paths"]
     assert openapi["/v0/proposals"]["get"]["x-writes-records"] is False
-    dismiss = openapi["/v0/proposals/{proposal}/dismiss"]["post"]
-    assert dismiss["x-writes-records"] is False and "factory gm dismiss" in dismiss["x-source"]
+    assert "/v0/proposals/{proposal}/dismiss" not in openapi
+    assert "/v0/utterances" not in openapi
     old = (STATIC / "screens" / "mission.js").read_text(encoding="utf-8")
     assert "proposal.reason" in old and "proposal.evidence" in old and "proposal.command" in old and "factory gm dismiss ${proposal.id}" in old
     assert "fetch(" not in old and "POST" not in old and "/v0/proposals" in (STATIC / "data.js").read_text(encoding="utf-8")
@@ -66,7 +65,7 @@ def test_the_fixture_is_what_the_projection_delivers_and_both_frontends_show_the
 
 
 @pytest.mark.req("IR-034", "IR-028")
-def test_the_dismiss_route_of_the_contract_has_no_handler_and_the_mock_serves_the_proposals(served):
+def test_the_server_refuses_dismissal_and_the_mock_serves_proposals(served):
     status, _, body = served("POST", "/v0/proposals/PRP-20261215T080012Z-7b2d4f/dismiss")
     assert status == 405 and b"GET only" in body
     status, _, body = served("GET", "/v0/proposals")

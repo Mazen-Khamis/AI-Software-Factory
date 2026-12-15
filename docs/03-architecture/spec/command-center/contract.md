@@ -30,7 +30,7 @@ These hold for every version of the contract. A change to one of them is a chang
    *Amendment (RC-005, second step, 6 Dec 2026; RC-005 is approved):* one operation, `decideChange`, carries `x-writes-records: true`. It is a confirmed click of the human while a session of RC-005 is open, `Approve` or `Reject`; the server still holds no key, asks for no passphrase and computes no approval or rejection: it hands the identifier of the run, and the reason of a rejection, to the core in a process of its own, and the core signs with the session key or refuses. The test asserts that this is the only such operation. See section 4, `decision`, and IR-028 (proposed).
 3. **The interface shows, filters and proposes.** Where a human decision is needed, the command center shows the command to run in a terminal. Approval and verification stay with the human and the signed records.
    *Amendment (RC-005, second step):* while a session is open, the command center also offers `Approve` and `Reject` for a change the policy covers, with a dialog that shows what would be signed; the command stays shown beside them (IR-021). Without a session, nothing changes.
-4. **A voice command or a text command is never approval evidence.** Utterances and proposals carry the field `is_approval_evidence` with the only value `false`. No intent and no kind of proposal approves, rejects, decides or merges.
+4. **A voice command or a text command is never approval evidence.** Proposals carry the field `is_approval_evidence` with the only value `false`. No intent and no kind of proposal approves, rejects, decides or merges.
 5. **Nothing secret leaves the server**, and nothing of a project that is not `open` leaves the machine. Every text passes the removal of token-like text that the command line applies (`factory.cli.output.scrub`, SR-001).
 
 ## 2. Classification
@@ -46,9 +46,9 @@ Every field, operation and event carries exactly one status, in the schema itsel
 
 Rules of reading: the first that applies wins, from top to bottom. "Implemented" says that the **data** exists in the core; the local server and its operations do not exist, and the server as a whole is Proposed. A container that is Proposed can hold fields that are Implemented (the overview is new, the count of waiting items is not). An approved requirement of stage C that this proposal moves forward stays Approved; that it is moved forward is the proposal.
 
-**A field tagged Proposed is optional in the schemas** (changed on 3 Dec 2026 with command center v0): an answer may leave it out, and a frontend shows a missing field as "not available". The same holds for five fields that are Implemented and that the first live server does not ask for, because they need GitHub or another command: `pr`, `state`, `verify-trusted` and `approval-gate` of a run in `project`, and `estimated_cost_usd` in `overview`. `schema`, `resource` and `derived` of the envelope are Implemented since command center v0 and required: the server sends them on every answer. One Proposed field stays required: `is_approval_evidence`, the constant `false` of a proposal and of an utterance, so that its absence remains a schema error. The rule of the traffic light got one more value, `states_unreadable`, which `factory overview` uses.
+**A field tagged Proposed is optional in the schemas** (changed on 3 Dec 2026 with command center v0): an answer may leave it out, and a frontend shows a missing field as "not available". The same holds for five fields that are Implemented and that the first live server does not ask for, because they need GitHub or another command: `pr`, `state`, `verify-trusted` and `approval-gate` of a run in `project`, and `estimated_cost_usd` in `overview`. `schema`, `resource` and `derived` of the envelope are Implemented since command center v0 and required: the server sends them on every answer. One Proposed field stays required: `is_approval_evidence`, the constant `false` of a proposal, so that its absence remains a schema error. The rule of the traffic light got one more value, `states_unreadable`, which `factory overview` uses.
 
-Counts of the draft: 411 fields (208 Implemented, 3 Approved, 188 Proposed, 12 Future), 19 operations, 13 kinds of event. [core-mapping.md](core-mapping.md) lists each.
+See the schemas for the fields and event kinds and OpenAPI for the current operations.
 
 ## 3. The envelope
 
@@ -89,7 +89,6 @@ Every answer is one object, modelled on the envelope of the command line (`facto
 | `plans` | `GET /v0/projects/{project}/plans` | Proposed (RC-015, IR-032; added on 13 Dec 2026, not reviewed) | built: `factory plan list --json`; every plan of the project with the chain of attempts under each task, the grade of every approval, the budget used and the approvals the plan gave by itself; read-only, pause and resume prepared as commands |
 | `decision` | `POST /v0/changes/{run}/{approve,reject}` | Proposed (RC-005, second step) | built: the core in a process of its own, FR-174, IR-028. With a registry (RC-012, IR-030) the server finds the project by the run and refuses `run_ambiguous` when two registered projects know it |
 | `proposals` | `GET /v0/proposals` | Proposed (RC-017, IR-034; added on 15 Dec 2026, not reviewed) | built: `factory gm proposals --json`, the files of the General Manager in the state of the human, across the registry; read-only, dismissing is prepared as the command `factory gm dismiss`; the proposals of the interface and of the assistant remain the server's own memory, not built |
-| `utterance` | `POST /v0/utterances` | Proposed extension | section 9 |
 | `ask` | `POST /v0/ask` | Proposed (RC-009) | the model provider of the assistant, which is given the answers of the reading resources; section 9 |
 | `assistant` | `GET /v0/assistant` | Proposed (RC-009) | the environment of the server; the log of the assistant's use in the local state folder |
 | `public` | `GET /v0/public` | Proposed | section 10 |
@@ -115,7 +114,7 @@ What each resource holds:
 - **`decision`** (the second step of RC-005): the answer of the core to a confirmed click on `Approve` or `Reject` for the change of a run while a session is open: run, task, head commit, the record written (an approval or a rejection), the evidence it covers and the pull request. The only resource behind a `POST` that leads to a record. A rejection carries the reason the human typed, at most 500 characters, and is signed with the session key under the same checks as an approval (RC-005, O-8 as the human corrected it on 6 Dec 2026).
 - **`ask`** (Proposed with RC-009): the answer of the assistant to one typed question as plain text, the view it named if the server accepted it, whether the answer was cut at the limit of tokens, the project the answer is about, and the use of the question: model, input and output tokens, rounds of tools, and whether the use was logged.
 - **`assistant`** (Proposed with RC-009): whether the assistant is configured, the model it would ask, how to set it up if it is not, and the sums of its use per model, each with an estimate where the list price of the model is known and `null` otherwise. Never the key and never a part of it.
-- **`proposals`**: what the General Manager proposed across the registered projects (RC-017, IR-034, proposed): ranked, each with the fact the core found, the reason its model gave, links to the evidence, the command the core prepared, and a state (`open` or `dismissed`); with the last run. The page shows every command as text, `factory gm dismiss PRP-…` included: the route `POST /v0/proposals/{proposal}/dismiss` has no handler. The same resource is meant for what the interface or the assistant proposed (origin `interface`, `assistant`; not built). A proposal is not a record of the factory, is not stored on the records branch and is never approval evidence.
+- **`proposals`**: what the General Manager proposed across the registered projects (RC-017, IR-034, proposed): ranked, each with the fact the core found, the reason its model gave, links to the evidence, the command the core prepared, and a state (`open` or `dismissed`); with the last run. The page shows every command as text, `factory gm dismiss PRP-…` included. The same resource is meant for what the interface or the assistant proposed (origin `interface`, `assistant`; not built). A proposal is not a record of the factory, is not stored on the records branch and is never approval evidence.
 
 ## 5. The project identifier
 
@@ -125,9 +124,9 @@ A project is named by the field `project` of its frame (pattern `^[a-z0-9][a-z0-
 
 The contract carries no command that changes the state of a project. It carries the **list** of the commands of the core (`commands`), so that an item of the inbox, an exception or a proposal can show the exact command, as the command line does in its line "Next:".
 
-Two operations change state of the command center itself and write no record: `POST /v0/proposals/{proposal}/dismiss` and `POST /v0/utterances`. Both are Proposed.
+To dismiss a proposal, run the prepared command `factory gm dismiss PRP-…` in a terminal (IR-034).
 
-A third operation takes a body and changes no state, neither of a project nor of the command center: `POST /v0/ask` (Proposed with RC-009, section 9). It asks the assistant and returns the answer; the only thing kept is one line of use in the local state folder, which is no record of the factory.
+`POST /v0/ask` (RC-009, section 9) sends a question to the assistant. The core logs one line of usage in the local state folder.
 
 Whether the command center may ever start what the recording key may do today (`run`, `resume`, `verify`, `merge`) is not part of this draft. If it is wanted, it needs its own decision; the place for it would be an operation that calls the same function as the command line and is refused wherever the command line would refuse.
 
@@ -146,7 +145,7 @@ Whether the command center may ever start what the recording key may do today (`
 - **One stream per client**, for all projects; `source` names the project.
 - The server sends a comment line as keep-alive; `204` ends the stream.
 
-Kinds of event: `record.added`, `check.changed`, `run.phase_changed`, `task.status_changed`, `inbox.item_added`, `inbox.item_resolved`, `light.changed`, `graph.updated`, `session.changed`, `proposal.changed`, `utterance.changed`, `stream.reset` (all Proposed), `digest.ready` (Future).
+Kinds of event: `record.added`, `check.changed`, `run.phase_changed`, `task.status_changed`, `inbox.item_added`, `inbox.item_resolved`, `light.changed`, `graph.updated`, `session.changed`, `proposal.changed`, `stream.reset` (all Proposed), `digest.ready` (Future).
 
 Where events come from in the live adapter: the server looks at the head of the local records branch and at the checks of the platform at an interval and compares. Nothing in the core emits events. The interval is the "documented update interval" of IR-024.
 
@@ -168,31 +167,13 @@ The outcomes of the command line are the classes; the transport status is added.
 
 `error.code` is the stable code of the core where the error comes from the core. Three states are not errors and a screen has to tell them apart: **empty** (`nothing_to_do`), **stale** (`derived.stale`), **partial** (`derived.partial` not empty; the data from the sources that answered is still returned).
 
-## 9. Proposed extension: assistant, text and voice
+## 9. Assistant questions
 
-The whole section is Proposed and can be left out without touching the rest.
-
-An **utterance** is what the human said or typed to the assistant. It has one of four states:
-
-| State | Meaning | What may happen |
-| --- | --- | --- |
-| `provisional` | recognised so far, may still change | it is shown; nothing acts on it |
-| `corrected` | replaces an earlier utterance (`supersedes`) | everything grounded in the earlier one is withdrawn |
-| `abandoned` | withdrawn without replacement | nothing |
-| `committed` | final | an intent is derived; proposals may follow |
-
-- Only a committed utterance gets an **intent**, one of `read`, `summarise`, `navigate`, `propose`, `none`. The list is closed.
-- A **proposal** names the utterance it is grounded in. When an utterance is corrected or abandoned, its proposals become `superseded`.
-- Reading, summarising and navigating act at once. Anything that would change the state of a project is a proposal of the kind `show_command`: it shows the command, and the human runs it in a terminal.
-- An utterance that asks for an approval is answered with the outcome `refused` and the code `approval_by_voice` (fixture `utterance.error.json`).
-- What goes into a prompt of a model is a projection: identifiers and the fields needed, never whole records, and nothing of a project whose frame is not `open`.
-- The assistant's own use of a model is recorded apart from the use of agent runs. Its form of access is a decision the research leaves to the human.
-
-**What command center v0 builds of this** (FR-170, IR-027 and SR-046, proposed with RC-009 and the draft ADR-0012, added on 5 Dec 2026; nothing of it is in force). It builds a typed question and nothing of the utterance: `POST /v0/utterances`, the four states, voice and proposals stay as written above and unbuilt.
+FR-170 and IR-027 cover typed questions. Questions never create approval evidence.
 
 - **`POST /v0/ask`** takes `{question, conversation, view}`: a question of at most 2,000 characters, the earlier questions and answers of the page, and the address of the view on screen. The server answers it only if `Host` is its own loopback address, `Origin` is its own page and the header `X-Factory-Ask: 1` is there, so that no other page can send one (403 otherwise); the body has at most 16 KiB (413), and at most 10 questions per minute are taken (429). The answer is the resource `ask`.
 - **The model may call a closed list of eight tools.** Seven read: `overview`, `workflow`, `inbox`, `chain`, `use`, `graph_summary`, `record`, each one answer of the adapter that the screens use. One, `navigate`, names a view, which the server accepts only if it has the form of an address of the frontend. A question ends after at most five rounds of tools. No tool approves, signs, writes a record, merges or calls GitHub, and text of a record is data that can add none (hard limits 2 to 4).
-- **A question that asks for an approval** is answered in words by the model, with the outcome `done`; the code `approval_by_voice` belongs to the utterance and is not used.
+- **A question that asks for an approval** is answered in words by the model, with the outcome `done`.
 - **`GET /v0/assistant`** returns the resource `assistant`. Without the key, `configured` is `false`, and `POST /v0/ask` answers with the outcome `environment` and the code `assistant_not_configured`.
 - **The form of access** is the draft ADR-0012: an API key of the assistant's own in the variable `FACTORY_ASSISTANT_API_KEY`, read by the server when it starts, never sent to the browser and never written anywhere.
 - **What goes to the model is a projection:** the answer of a reading resource, as the screens get it and without the folder of the project; the tool `record` returns only the fields the command center shows of a record (identifier, what, kind, time, project, task, run, stage), never the record itself.
@@ -208,7 +189,7 @@ An **utterance** is what the human said or typed to the assistant. It has one of
 
 - The name of the contract is `factory/command-center/0`. The `0` says "proposal"; the first approved version is `1`.
 - Within a version only additions are allowed: a new optional field, a new resource, a new kind of event, a new value of `error.code`. A client ignores what it does not know.
-- A removed or renamed field, a changed meaning, or a new value in a closed list a client must handle (outcome, state of an utterance) is a new version, served under a new path prefix (`/v1/`).
+- A removed or renamed field, a changed meaning, or a new value in a closed list a client must handle (outcome) is a new version, served under a new path prefix (`/v1/`).
 - The contract has its own version, apart from `factory/cli/1` and from the record schemas. A change of the command line's `data` is a change of this contract where a resource takes it over unchanged; the test of the contract fails when the lists differ.
 - The schemas of the contract live in this folder and never under `schemas/` at the root, which holds the record schemas and their tests.
 
