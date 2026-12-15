@@ -52,7 +52,7 @@ Tests: `tests/unit/test_general_manager.py` (items 1 to 3: one test for the dism
 
 ## 6. Diff size
 
-See the end of the pull request description: under 300 changed lines in nine files of code, tests and specification, plus this report and the AI use log.
+`git diff origin/main --shortstat` before this last commit: 11 files changed, 232 insertions(+), 49 deletions(-); of them 190 insertions and 49 deletions in the nine files of code, tests and specification, the rest this report and the AI use log. Pull request: https://github.com/Mazen-Khamis/AI-Software-Factory/pull/115 (draft, base `main`).
 
 ## 7. The sentence for ADR-0021 (item 5)
 
@@ -62,6 +62,4 @@ ADR-0021 is accepted and was not changed. In "Decided by the owner, 15 Dec 2026"
 
 with
 
-> Built by #PULL.
-
-where #PULL is the number of this pull request.
+> Built by #115.
