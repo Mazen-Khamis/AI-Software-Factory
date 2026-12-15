@@ -76,7 +76,7 @@ CATALOG: tuple[Role, ...] = (
          "always: CI, no agent (verify-trusted as since stage A)", True),
     Role("general-manager", "General Manager", PORTFOLIO, "proposals across projects",
          ("portfolio", "records"), ("proposal",), ("any key", "any credential", "the intent of the human"),
-         "never for a plan: it runs above all projects (ADR-0021, step B.4)", False),
+         "never for a plan: it runs above all projects (ADR-0021, step B.4)", True),
 )
 BY_KEY = {role.key: role for role in CATALOG}
 REVIEWING_ROLES = tuple(role.key for role in CATALOG if role.stage == REVIEWING)

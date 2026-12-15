@@ -10,10 +10,11 @@ Stacked work packages of 14 and 15 Dec 2026, one branch and one draft pull reque
 | 3, the Security Engineer | `wp/b5-security` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/108 | `wp/b5-reviewer` |
 | 4, the command center, this report | `wp/b5-center` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/109 | `wp/b5-security` |
 
-Step B.4 (packages 5 to 7, the General Manager) follows on `wp/b4-decisions`, `wp/b4-gm` and `wp/b4-center`, stacked on package 4; section 10 says how far it came. This report is written in package 4 and extended in the last B.4 package reached.
+Step B.4 (the General Manager) follows on the same stack: package 5 (`wp/b4-decisions`, #110, base `wp/b5-center`) and package 6 (`wp/b4-gm`, #111, base `wp/b4-decisions`); sections 12 and 13 describe them, section 14 the live acceptance of B.4. Package 7 (`wp/b4-center`, the proposals in the command center) is the next package; section 15 says whether it was reached. This report was written in package 4 and extended in package 6.
 
 ## What the owner must decide or do first
 
+0. **Accept or change RC-017 and ADR-0021** (B.4, sections 12 and 13): the General Manager runs on your machine from `factory gm run` and your own task scheduler, its proposals are unsigned files in your state folder, the model ranks and explains only what the core found, and it decides, signs, starts and merges nothing. Four open points with recommendations (schedule once a day; no proposals about the factory repository; a dismissed fact stays dismissed; budget proposals allowed). Set `[roles.general-manager]` with `model`, `provider`, `credential` and `limit` before the first run.
 1. **Accept or change RC-016 and ADR-0020.** Both stay proposed; the packages build on them. The six open points of ADR-0020 are each answered by a recommendation the packages follow (section 8); every one is reversible by a small change. The rewordings of accepted records an acceptance needs (FR-183, SR-051, SR-052) are named in the ADR and in section 8; nothing of them was changed (rules 2 and 3 of `AGENTS.md`).
 2. **Set the model access of the reviewing roles** in `config.toml` before the first live `plan run`: `[roles.reviewer]` and `[roles.security-engineer]`, each with `model`, `provider` (`anthropic` or `openai`) and `credential` (the name of an environment variable or the path of a file that holds a key of its own, never the key and never `ANTHROPIC_API_KEY` or `FACTORY_ASSISTANT_API_KEY`). Without them, beside a live coding agent, `plan run` refuses the role run and the change waits for the owner as grade 2 with the reason.
 3. **Merge the stack in order** (#97, #106, #107, #108, #109), each after review.
@@ -142,3 +143,39 @@ Preconditions: the stack merged; the gate file shipped (section 7); `[roles.revi
 
 - The container leaves one defunct `git` process per test that uses Git (PID 1 does not reap); a restart before each full run clears it.
 - The whole suite with one worker per core ran the host out of memory on 14 Dec 2026; the runs of this session used three or four workers (`-n 4`) and took about seven to eight minutes.
+
+## 12. Package 5: ADR-0021 and RC-017, the General Manager (`wp/b4-decisions`, #110)
+
+**Read first.** ADR-0021 words the owner's brief: a role of the framework of ADR-0020 above all projects; it reads the portfolio of every registered project and proposes; it decides, signs, starts and merges nothing, never sees a key, never writes an approval, a decision or an intent. Where it runs: on the owner's machine in the core's process (`factory gm run`), on demand and from the owner's task scheduler; not GitHub Actions (the portfolio exists only on the owner's machine; a workflow would need every project's records and a credential in the cloud; an agent may not change workflow files). The core finds the facts and prepares every command; the model ranks and explains; an answer that names what the candidates do not name is refused. Proposals are unsigned files in the owner's state folder. RC-017 proposes FR-188, FR-189, SR-054 and IR-034; nothing accepted is reworded.
+
+**Built.** Documents only: `docs/03-architecture/adr/ADR-0021-general-manager.md`, row RC-017 of `docs/02-requirements/changes.md`.
+
+**Decisions.** Option C1 for the proposals (files of the human's state, so a proposal may be about the portfolio itself and no key is involved); limits per run (`input_tokens` 60 000, `output_tokens` 4 000, `cost_usd` 1.00 compared with the reported cost); no candidates, no request.
+
+**Checks.** Suite `1863 passed, 1 failed` (a link of the new ADR to a wrongly named file, fixed, reference tests rerun green); the four checks ok. Diff 2 files, +114.
+
+## 13. Package 6: the General Manager and its commands (`wp/b4-gm`, #111)
+
+**Read first.** `factory gm run` reads the portfolio as `factory portfolio` does (local clones only, no GitHub) and builds candidates: every item that waits with its age and the command the inbox prepared, a change whose review requests changes (kind `review`), a plan paused by a control (`plan resume`), a failed `doctor` (`doctor`), an open session with nothing waiting (`session close`), an unreadable registered project (`projects list`). The General Manager's own model (`[roles.general-manager]`: `model`, `provider`, `credential`, `limit`) ranks them and gives a reason; the core refuses an answer that names a candidate it did not give. The proposals and the run are files under `%USERPROFILE%\.factory\general-manager\` (schemas `factory/proposal/1`, `factory/gm-run/1`), unsigned. `factory gm proposals` lists them ranked with the prepared command as text; `factory gm dismiss PRP-…` marks one dismissed. `factory gm run --schedule` prints the line for the Windows Task Scheduler and for `cron` and runs nothing. A run over its cost limit is marked `over_limit`, and the next run refuses until the limit is raised.
+
+**Built.** `src/factory/general_manager.py` (candidates, the request cut to the input limit and scanned for secrets, the check of the answer, the files), `role_runs.Ranking` and `RoleAdapter.propose`, the test role adapter (ranks oldest first; a prepared ranking for the tests) and the provider adapter (`RANKING_FORM`, `max_tokens` from the limit), the General Manager `built` in the catalog, the record kinds `GMR` and `PRP`, `config.py` (`limit` as a table of numbers in a role's table), `gm run`, `gm proposals`, `gm dismiss` in `commands.py` and `app.py` (reading commands that span the registry), schemas (`factory-gm-run-1`, `factory-proposal-1`, the CLI schemas of the three commands, the envelope), `command-line.md`, `record-formats.md`, `tests/unit/test_general_manager.py` (AT-1 to AT-8 of ADR-0021 and the items of "what is never automated"), the command lists of `test_cli.py` and `test_local_cache.py`, `test_roles.py`.
+
+**Decisions.** The age of an item comes from the time in the identifier of its record or run, else from the project's last activity. The test role adapter ranks by age and takes the fact as the reason, so the tests need no model. The reason of a proposal is cut to 600 characters. A candidate the model neither ranks nor leaves out is recorded as "not named by the model". The General Manager is not run by `RoleRunner` (which serves the reviewing roles of one project) but by its own module with the same contract of inputs, access and adapter. The "done" marking of a proposal whose item no longer waits (a mitigation named in the ADR) is not built: `gm proposals` shows the time of the last run instead.
+
+**What is never automated, the tests.** (1) no key: `gm run` is a reading command; the test replaces every key path of the commands with an assertion and the files carry no signature; (2) starts nothing: the agent adapters and GitHub are replaced with assertions; (3) approves and merges nothing: the records branches and default branches of both projects are unchanged after a run and a dismissal; (4) writes nothing outside its folder: the registry and the clones are unchanged; (5) the commands are the core's: an answer with an unknown identifier is refused and leaves no proposal; (6) a candidate with the form of a secret stops the request; (7) the cost is bounded and recorded: `over_limit`, the refusal of the next run, the input limit leaving candidates out.
+
+**Checks.** Suite `1876 passed, 15 skipped in 432.66s`; the four checks ok. Diff 27 files changed, 2115 insertions(+), 43 deletions(-), of which about 900 lines are generated schemas.
+
+## 14. Plan for the live acceptance of B.4, run by the owner
+
+Preconditions: the stack merged; `[roles.general-manager]` in `config.toml` with `model`, `provider` (`anthropic` or `openai`), `credential` (a variable name or a file path of a key of its own) and, if wanted, `limit`; at least trusscalc registered (`factory projects list`).
+
+1. `factory gm run`: the first line names the registry; the run says `completed`, the count of candidates and proposals; the table shows the proposals ranked with their commands. `factory gm proposals` shows the same; the files lie under `%USERPROFILE%\.factory\general-manager\`.
+2. Read one reason and run its command yourself (for example `factory approve change RUN-… --project "…"`); run `factory gm run` again: the fact is gone from the candidates.
+3. `factory gm dismiss PRP-…` for one proposal; `factory gm proposals` hides it, `--all` shows it.
+4. `factory gm run --schedule`, and put the printed line into the Task Scheduler if a daily run is wanted.
+5. Record the run as a verification in `verification.md` (the owner's file), with the reported cost of the run from the run file.
+
+## 15. How far B.4 came
+
+Packages 5 and 6 are pushed as draft pull requests. Package 7 (the proposals in the command center, both frontends, read-only, with the dismissal prepared as a command) is described in ADR-0021 (AT-9, IR-034) and not yet built at the time of this package; if the session reached it, its pull request is listed in the table at the top and this section is updated.

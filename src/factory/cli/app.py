@@ -277,6 +277,24 @@ def build_parser() -> Parser:
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
     made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
 
+    gm = subs.add_parser("gm", help="the General Manager: proposals across every registered project, read-only (RC-017, ADR-0021, proposal)",
+                         description="The General Manager reads the portfolio of every registered project and proposes what to do "
+                                     "first, with the reason and the command you would run. It decides, signs, starts and merges "
+                                     "nothing; it holds no key; its only writes are its own files beside the configuration file.")
+    kinds = gm.add_subparsers(dest="what", metavar="run|proposals|dismiss", required=True)
+    made = add("run", commands.gm_run, "One run: read the portfolio of the registered projects (local clones only), ask the "
+                                      "General Manager's own model to rank and explain what the core found, write the proposals. "
+                                      "Needs [roles.general-manager] in the configuration file. Reads the projects only.",
+               into=kinds, label="gm run")
+    made.add_argument("--schedule", action="store_true", default=False,
+                      help="print the line for the task scheduler of this machine and run nothing")
+    made = add("proposals", commands.gm_proposals, "The open proposals, ranked, each with its fact, reason, links and the prepared "
+                                                  "command as text. Reads only.", into=kinds, label="gm proposals")
+    made.add_argument("--all", action="store_true", default=False, help="dismissed proposals too")
+    made = add("dismiss", commands.gm_dismiss, "Mark one proposal dismissed. Nothing else changes; nothing is acted on.",
+               into=kinds, label="gm dismiss")
+    made.add_argument("proposal", metavar="PRP-…", help="the proposal, or the last six characters of its identifier")
+
     projects = subs.add_parser("projects", help="the registry of your projects: paths of local clones in your state (RC-012)",
                                description="The registry of your projects, %USERPROFILE%\\.factory\\projects.toml: the paths of "
                                            "local clones and nothing else. factory portfolio and factory serve read it. "

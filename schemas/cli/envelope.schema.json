@@ -44,6 +44,9 @@
         "projects list",
         "projects remove",
         "portfolio",
+        "gm run",
+        "gm proposals",
+        "gm dismiss",
         ""
       ]
     },

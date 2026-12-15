@@ -34,11 +34,11 @@ import factory.adapters
 import factory.records_branch
 import factory.verification
 from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
-from factory import grades
+from factory import general_manager, grades
 from factory import role_runs
 from factory import roles as roles_module
 from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
-from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
+from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, config_file, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
@@ -62,9 +62,10 @@ STATUS_ROWS = 10                                     # how many runs `status` sh
 # The code an answer of `overview` was derived with: a changed checkout of the factory derives again.
 _CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, activity, workflow_module, use_module, status_module, factory.records_branch)))
 
-_FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}")}
+_FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}"),
+         "PRP": re.compile(r"PRP-\d{8}T\d{6}Z-[0-9a-f]{6}")}
 _SHORT = re.compile(r"[0-9a-f]{6}")
-_NAMES = {"RUN": "run", "BLK": "blocker"}
+_NAMES = {"RUN": "run", "BLK": "blocker", "PRP": "proposal"}
 
 
 # ------------------------------------------------- seams the tests replace
@@ -552,8 +553,8 @@ WAITS = {"approve_states": "states to approve", "approve_change": "change to app
          "merge": "ready to merge", "open_run": "open run"}                             # what an inbox item says it waits for
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
 READING = ("inbox", "status", "chain", "overview", "workflow", "use", "roles", "serve", "export", "session status", "plan status",
-           "projects add", "projects list", "projects remove", "portfolio")
-REGISTRY = ("projects add", "projects list", "projects remove", "portfolio")     # answer for all registered projects
+           "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss")
+REGISTRY = ("projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss")   # all registered projects
 
 
 def spans_registry(label: str, config: Config, args) -> bool:
@@ -1196,6 +1197,91 @@ def roles_catalog(session: Session, args) -> Result:
     return Result("done", {"roles": found})
 
 
+# ------------------------------------------------------------------ the General Manager (RC-017, ADR-0021, proposed)
+
+GM_SCHEDULE = {"windows": 'schtasks /Create /SC DAILY /ST 08:00 /TN "factory gm run" /TR "factory gm run"',
+               "cron": "0 8 * * * factory gm run"}
+
+
+def gm_run(session: Session, args) -> Result:
+    """One run of the General Manager: the portfolio of every registered project, one request to its own model, proposals as
+    files of the human's state (FR-188, SR-054). Reads the clones only; holds no key; starts nothing; writes only its folder."""
+    out = session.out
+    if args.schedule:
+        out.show("the line of the task scheduler of this machine, once a day at 08:00; the factory ships no scheduler (ADR-0021, point 2):")
+        for name, line in GM_SCHEDULE.items():
+            out.show(f"  {name}: {line}")
+        return Result("done", {"schedule": dict(GM_SCHEDULE)})
+    store = general_manager.Store(_gm_folder())
+    configured = session.config.roles.get(general_manager.ROLE, {})
+    limit = general_manager.limit_of(configured)
+    try:
+        access = role_runs.access_for(general_manager.ROLE, configured, "")
+        if access.credential in _forbidden_credentials(session):
+            raise role_runs.RoleRefused("the credential of the General Manager names the owner's own key or login; a role never uses it")
+        refusal = general_manager.refusal_before(store, limit)
+        if refusal:
+            raise role_runs.RoleRefused(refusal)
+        now = session.clock.now()
+        portfolio = portfolio_module.read(registry.read(), _epoch(session), _CODE)
+        details = {p["project"]["id"]: general_manager.Details(
+            Path(p["project"]["folder"]), factory.records_branch.RecordsBranch(p["project"]["folder"], remember_checks=True).read_records(),
+            views.default_head(p["project"]["folder"])) for p in portfolio["projects"]}
+        found = general_manager.candidates(portfolio, details, now)
+        outcome = general_manager.run(store, found, access, _role_adapter(access, session.clock), limit, session.clock,
+                                      str(registry.registry_file()))
+    except role_runs.RoleRefused as exc:
+        raise Refused("general_manager_refused", f"the General Manager did not run: {exc}",
+                      action(f"set the table [roles.{general_manager.ROLE}] of the configuration file, then run factory gm run again")) from None
+    record = outcome.run
+    out.show(f"run {record['id']}: {record['outcome']}; {record['candidates']} candidate(s), {len(outcome.proposals)} proposal(s), "
+             f"{len(record['left_out'])} left out" + (f"; {record['reason']}" if record.get("reason") else ""))
+    _gm_table(out, outcome.proposals)
+    return Result("done", {"run": record["id"], "outcome": record["outcome"], "candidates": record["candidates"],
+                           "left_out": len(record["left_out"]), "reason": record.get("reason"), "proposals": outcome.proposals},
+                  command("factory gm proposals"))
+
+
+def gm_proposals(session: Session, args) -> Result:
+    """The open proposals of the General Manager, ranked, each with its fact, reason, links and prepared command (FR-189). Reads only."""
+    store = general_manager.Store(_gm_folder())
+    runs = store.runs()
+    found = [p for p in store.proposals() if args.all or p["state"] == general_manager.OPEN]
+    found.sort(key=lambda p: (p["created"], p["rank"]), reverse=False)
+    found.sort(key=lambda p: p["created"], reverse=True)
+    last = {"run": runs[-1]["id"], "created": runs[-1]["created"], "outcome": runs[-1]["outcome"]} if runs else None
+    if last:
+        session.out.show(f"last run {last['run']} at {last['created']}: {last['outcome']}")
+    else:
+        session.out.show("the General Manager has not run yet: factory gm run")
+    _gm_table(session.out, found)
+    return Result("done", {"proposals": found, "last_run": last})
+
+
+def gm_dismiss(session: Session, args) -> Result:
+    """Mark one proposal dismissed; nothing else changes, and nothing is acted on (FR-189)."""
+    store = general_manager.Store(_gm_folder())
+    proposals = store.proposals()
+    proposal_id = resolve(args.proposal, "PRP", [p["id"] for p in proposals])
+    proposal = next(p for p in proposals if p["id"] == proposal_id)
+    if proposal["state"] == general_manager.DISMISSED:
+        return Result("nothing_to_do", {"proposal": proposal_id, "state": proposal["state"]})
+    changed = general_manager.dismiss(store, proposal, session.clock.now())
+    session.out.show(f"{proposal_id} dismissed; the fact stays in the portfolio until the human acts on it")
+    return Result("done", {"proposal": proposal_id, "state": changed["state"]})
+
+
+def _gm_folder() -> Path:
+    """The folder of the General Manager beside the configuration file: the only place it writes (ADR-0021, point 4)."""
+    return config_file().with_name("general-manager")
+
+
+def _gm_table(out, proposals: list[dict[str, Any]]) -> None:
+    out.table(("rank", "proposal", "project", "kind", "since (UTC)", "fact", "command"),
+              [(str(p["rank"]), p["id"], p["project"] or "portfolio", p["kind"], p["since"] or "-", p["fact"], p["command"] or "-")
+               for p in proposals], empty="no proposal")
+
+
 def _cells(lines: list[str]) -> list[str]:
     """The lines of an aligned text table with exactly two spaces between their cells."""
     return [re.sub(r" {2,}", "  ", line.strip()) for line in lines]
@@ -1821,15 +1907,19 @@ def _perform_role(session: Session, role, view: views.RunView, adapter_name: str
     """One role run on the change of the run: what it performed, or the text that says why no review came of it."""
     try:
         access = _role_access(session, role, adapter_name, view.record.data["provenance"]["provider"])
-        forbidden = (session.config.human_key, session.config.recording_key, ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE)
         runner = role_runs.RoleRunner(session.project, session.records, key, session.clock, _role_adapter(access, session.clock),
-                                      forbidden_credentials=forbidden)
+                                      forbidden_credentials=_forbidden_credentials(session))
         performed = runner.perform(role.key, view.run, access)
     except (role_runs.RoleRefused, factory.adapters.UnknownAdapter) as exc:
         return f"no review by the {role.name}: {exc}"
     if performed.outcome == "failed":
         return f"no review by the {role.name}: its role run {performed.role_run} failed: {performed.reason}"
     return performed
+
+
+def _forbidden_credentials(session: Session) -> tuple[str | None, ...]:
+    """The owner's own key paths and key variables: no role ever runs with one of them (SR-053, SR-054)."""
+    return (session.config.human_key, session.config.recording_key, ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE)
 
 
 def _role_access(session: Session, role, adapter_name: str, implementer_provider: str) -> role_runs.Access:

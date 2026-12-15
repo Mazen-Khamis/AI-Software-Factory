@@ -28,7 +28,8 @@ def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
     p = {"schema": {"const": f"factory/{kind}/1"}}
     if record:
         p.update({"id": rid({"approval":"APR","rejection":"REJ","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC",
-                             "grant":"SES","session-end":"END","plan-control":"PLC","role-run":"RR","review":"REV"}[kind]),
+                             "grant":"SES","session-end":"END","plan-control":"PLC","role-run":"RR","review":"REV",
+                             "gm-run":"GMR","proposal":"PRP"}[kind]),
                   "created": s(T), "by": by})
     p.update(props)
     r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
@@ -220,7 +221,7 @@ schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abando
 # on the change of an Implementer's run. It names the inputs the role was given (kind, reference and the state of the text),
 # the records it wrote, its model and its usage; `credential` is a name, never a key. A failed role run names its reason.
 RECORD_ID = r"^[A-Z]{2,3}-\d{8}T\d{6}Z-[0-9a-f]{6}$"
-INPUT_KINDS = ["task", "tests", "diff", "evidence", "requirement", "dependency_files", "result"]
+INPUT_KINDS = ["task", "tests", "diff", "evidence", "requirement", "dependency_files", "result", "portfolio", "records"]
 role_input = obj({"kind": {"enum": INPUT_KINDS}, "ref": txt, "state": s(S)})
 schema("role-run", {"role": {"enum": REVIEWING_ROLES}, "plan": rid("PLN"), "task": s(r"^TASK-\d{4}$"), "run": rid("RUN"), "head": s(C),
         "adapter": txt, "provider": txt, "credential": s(r"^(?!.*(gh[pousr]_|sk-|BEGIN ))\S{1,200}$"),
@@ -241,6 +242,28 @@ schema("review", {"role": {"enum": REVIEWING_ROLES}, "role_run": rid("RR"), "tas
        by=factory,
        extra_rules=[{"if": {"properties": {"verdict": {"const": "changes_requested"}}}, "then": {"properties": {"findings": has_blocking}}},
                     {"if": {"properties": {"verdict": {"const": "ok"}}}, "then": {"properties": {"findings": {"not": has_blocking}}}}])
+# The run of the General Manager and its proposals (RC-017, ADR-0021, points 3 and 4, proposed): files of the human's state
+# (`%USERPROFILE%\.factory\general-manager\`), not records of a project, so unsigned; `by` names the core that wrote them.
+# The command of a proposal is the core's, never the model's.
+GM_KINDS = ["approve", "decide", "blocker", "budget", "review", "setup", "session", "portfolio"]
+left_out = obj({"fact": txt, "why": txt})
+schema("gm-run", {"role": {"const": "general-manager"}, "adapter": txt, "provider": txt,
+        "credential": s(r"^(?!.*(gh[pousr]_|sk-|BEGIN ))\S{1,200}$"), "model_requested": txt, "model_reported": txt,
+        "inputs": {"type": "array", "items": role_input, "maxItems": 1}, "outputs": {"type": "array", "items": rid("PRP"), "uniqueItems": True},
+        "candidates": {"type": "integer", "minimum": 0}, "left_out": {"type": "array", "items": left_out},
+        "limit": obj({"input_tokens": {"type": "number", "exclusiveMinimum": 0}, "output_tokens": {"type": "number", "exclusiveMinimum": 0},
+                      "cost_usd": {"type": "number", "exclusiveMinimum": 0}}),
+        "usage": usage, "started": s(T), "ended": s(T), "outcome": {"enum": ["completed", "refused", "over_limit", "nothing_to_propose"]}, "reason": txt},
+       req=["role", "adapter", "provider", "credential", "model_requested", "model_reported", "inputs", "outputs", "candidates", "left_out",
+            "limit", "usage", "started", "ended", "outcome"], by=factory,
+       extra_rules=[{"if": {"properties": {"outcome": {"enum": ["refused", "over_limit"]}}}, "then": {"required": ["reason"]}},
+                    {"if": {"properties": {"outcome": {"const": "refused"}}}, "then": {"properties": {"outputs": {"maxItems": 0}}}}])
+schema("proposal", {"run": rid("GMR"), "project": {"oneOf": [s(r"^[a-z0-9][a-z0-9-]*$"), {"type": "null"}]}, "kind": {"enum": GM_KINDS},
+        "rank": {"type": "integer", "minimum": 1}, "fact": txt, "reason": txt, "since": {"oneOf": [s(T), {"type": "null"}]},
+        "evidence": {"type": "array", "items": obj({"kind": txt, "ref": txt, "project": {"oneOf": [s(r"^[a-z0-9][a-z0-9-]*$"), {"type": "null"}]}})},
+        "command": {"oneOf": [txt, {"type": "null"}]}, "state": {"enum": ["open", "dismissed"]}, "dismissed": s(T)},
+       req=["run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state"], by=factory,
+       extra_rules=[{"if": {"properties": {"state": {"const": "dismissed"}}}, "then": {"required": ["dismissed"]}}])
 # Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
 # is written by the workflow without the factory; read with the same loader.
 count = {"type": "integer", "minimum": 0}

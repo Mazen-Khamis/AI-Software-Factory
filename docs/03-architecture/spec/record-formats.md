@@ -42,6 +42,8 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | `factory-records` | `sessions/ends/END-….yaml` | end of a session (RC-005) | session key |
 | `factory-records` | `role-runs/RR-….yaml` | run of a role of the team on one change (RC-016, ADR-0020, proposed) | factory |
 | `factory-records` | `reviews/REV-….yaml` | review of a reviewing role: findings and verdict (RC-016, proposed) | factory |
+| the human's state, `%USERPROFILE%\.factory\general-manager\` | `runs/GMR-….yaml` | run of the General Manager (RC-017, ADR-0021, proposed); a file, not a record of a project, unsigned | – |
+| the human's state, `%USERPROFILE%\.factory\general-manager\` | `proposals/PRP-….yaml` | proposal of the General Manager (RC-017, proposed); a file, unsigned, safe to delete | – |
 | `draft/TASK-…` | `.factory/intents/TASK-…/intent.md`, `questions.md`, `answers.md`, `rejected.md` | intent of the human and the questions of the drafting agent (RC-013, section 5.1) | factory, signed with the recording key |
 | `draft/TASK-…` | `requirements/REQ-….yaml`, `tasks/TASK-….yaml`, files under `tests/acceptance/` | the draft of a task, in the forms of section 5; in force only after `factory approve task --from` merged it as an owner change (RC-013) | factory, from the patch of the drafting job |
 
@@ -490,6 +492,27 @@ evidence: EV-20261124T203000Z-0d1e2f
 findings:
   - {severity: should, path: src/trusscalc/forces.py, text: The sign convention is not named in the docstring.}
 verdict: ok                          # ok | changes_requested
+```
+
+**Run of the General Manager and its proposals** (`runs/GMR-….yaml`, `proposals/PRP-….yaml` under `%USERPROFILE%\.factory\general-manager\`; RC-017, [ADR-0021](../adr/ADR-0021-general-manager.md), proposed; added on 15 Dec 2026, not reviewed). Files of the human's state with the form of records (schemas `factory/gm-run/1` and `factory/proposal/1`), not records of a project: unsigned, read by no gate and no project, safe to delete. The run names the one input the General Manager was given (the candidates the core found in the portfolio, as text, by its state), the model asked and reported, the credential by its name, the limits of the run, its usage, the candidates left out and why, and how it ended (`completed`, `refused` when the answer named what the candidates did not name, `over_limit` when the reported cost exceeded the limit, `nothing_to_propose` when the portfolio held no candidate). A proposal names its run, the project (or none for a fact about the portfolio itself), its kind, its rank (1 first), the fact the core found, the reason of the model, since when the fact holds, the links to the records and the command the core prepared; `state` is `open` or `dismissed` with the time.
+
+```yaml
+schema: factory/proposal/1
+id: PRP-20261215T080012Z-7a8b9c
+created: "2026-12-15T08:00:12Z"
+by: factory
+run: GMR-20261215T080000Z-6f7a8b
+project: trusscalc
+kind: approve                        # approve | decide | blocker | budget | review | setup | session | portfolio
+rank: 1
+fact: the change 9a0b1c2 of TASK-0003 has the passed evidence EV-20261124T203000Z-0d1e2f and no approval
+reason: The oldest item of the portfolio; its verification passed two days ago and nothing else of trusscalc waits.
+since: "2026-12-13T10:30:00Z"
+evidence:
+  - {kind: task, ref: TASK-0003, project: trusscalc}
+  - {kind: record, ref: EV-20261124T203000Z-0d1e2f, project: trusscalc}
+command: factory approve change RUN-20261124T201503Z-3f9a0c --project "C:\projects\trusscalc"
+state: open                          # open | dismissed (then `dismissed: <time>`)
 ```
 
 **Decision that closes a blocker** (`decisions/DEC-….yaml`) (FR-066, DR-027)
