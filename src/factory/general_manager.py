@@ -78,8 +78,8 @@ class Outcome:
 # ------------------------------------------------------------ the candidates
 
 def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: datetime) -> list[Candidate]:
-    """The facts of the portfolio, each with its command: what waits with its age, the blockers, the paused plans, a failed
-    doctor, an idle session, an unreadable project. The core prepares every command (ADR-0021, point 3)."""
+    """The facts of the portfolio, each with its command: what waits with its age, the blockers, the paused plans, the plans
+    over their budget, a failed doctor, an idle session, an unreadable project. The core prepares every command (ADR-0021, point 3)."""
     found: list[Candidate] = []
 
     def add(project: str | None, kind: str, fact: str, since: str | None, evidence: list[dict], command: str | None) -> None:
@@ -103,6 +103,9 @@ def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: date
                 add(pid, "budget", f"the plan {plan_id} is paused by {control.id}: {control.data['reason']}", control.data["created"],
                     [{"kind": "plan", "ref": plan_id, "project": pid}, {"kind": "record", "ref": control.id, "project": pid}],
                     _command(folder, f"plan resume {plan_id}"))
+            exceeded = _budget_exceeded(pid, folder, detail, plan_id)
+            if exceeded:
+                add(pid, "budget", *exceeded, _command(folder, f"approve plan {plan_id}"))
         doctor = project["setup"]["doctor"]
         if doctor and doctor["result"] == "failed":
             add(pid, "setup", f"factory doctor failed at {doctor['at']}: {', '.join(doctor.get('failed', [])) or 'see the checks'}",
@@ -115,6 +118,23 @@ def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: date
         add(None, "portfolio", f"the registered project at {problem['folder']} cannot be read: {problem['text']}", None,
             [{"kind": "folder", "ref": problem["folder"], "project": None}], "factory projects list")
     return found
+
+
+def _budget_exceeded(pid: str, folder: str, detail: Details, plan_id: str) -> tuple[str, str | None, list[dict]] | None:
+    """The fact, the time and the links when the runs and the role runs of the plan have used more than its budget; None while
+    they are within it. The human may raise the budget, which changes the plan file and needs one new approval of the plan,
+    so the command is `approve plan` (ADR-0021, decided point 4). Raises ArtifactError for a plan file that is not a plan."""
+    plan = plan_module.read_plan(folder, detail.head, plan_id)
+    used = plan_module.used_budget(detail.records, plan_id)
+    over = plan_module.over_budget(plan, used)
+    if not over:
+        return None
+    role_runs = [r for r in detail.records if r.kind == "role-run" and r.data["plan"] == plan_id]
+    approvals = plan_module.plan_approvals(detail.records, plan_id)
+    fact = f"{over}; {used['role_runs']} role run(s) of its team count toward it; raising the budget changes the plan file and needs one new signature"
+    since = role_runs[-1].data["created"] if role_runs else None
+    links = [{"kind": "plan", "ref": plan_id, "project": pid}] + [{"kind": "record", "ref": a.id, "project": pid} for a in approvals[-1:]]
+    return fact, since, links
 
 
 def _changes_requested(records: list, run: str | None) -> str | None:
@@ -161,6 +181,24 @@ def request_for(found: list[Candidate], access: Access, limit: dict[str, float],
     if SECRETS.search(text):
         raise RoleRefused("a candidate has the form of a secret; the General Manager sees none of the portfolio until it is removed")
     return Request(ROLE, access.model, INSTRUCTION, (Input("portfolio", registry, text),)), kept, left
+
+
+def still_dismissed(found: list[Candidate], proposals: list[dict[str, Any]]) -> tuple[list[Candidate], list[dict[str, str]]]:
+    """The candidates without those a dismissed proposal already names for the same item and the same records, and why each
+    was left out: a dismissed proposal stays dismissed; a new record is a new proposal (ADR-0021, decided point 3)."""
+    dismissed = {_item_of(one["project"], one["kind"], one["evidence"]): one for one in proposals if one["state"] == DISMISSED}
+    kept, left = [], []
+    for one in found:
+        before = dismissed.get(_item_of(one.project, one.kind, one.evidence))
+        if before is None:
+            kept.append(one)
+        else:
+            left.append({"fact": one.fact, "why": f"dismissed as {before['id']} on {before['dismissed']}: the same item and the same records"})
+    return kept, left
+
+
+def _item_of(project: str | None, kind: str, evidence) -> tuple:
+    return project, kind, tuple(sorted((link["kind"], link["ref"], link["project"] or "") for link in evidence))
 
 
 def ranking_problem(ranking: Ranking, kept: list[Candidate]) -> str | None:
@@ -223,18 +261,20 @@ def run(store: Store, found: list[Candidate], access: Access, adapter: RoleAdapt
         registry: str) -> Outcome:
     """One run of the General Manager: the request if there are candidates, the check of the answer, the files. Nothing else."""
     started = clock.now()
-    ids = {one["id"] for one in store.runs()} | {one["id"] for one in store.proposals()}
+    earlier = store.proposals()
+    ids = {one["id"] for one in store.runs()} | {one["id"] for one in earlier}
     run_id = new_record_id("GMR", ids, started)
     record = {"schema": "factory/gm-run/1", "id": run_id, "created": None, "by": "factory", "role": ROLE,
               "adapter": adapter.describe(), "provider": access.provider, "credential": access.credential,
               "model_requested": access.model, "model_reported": "not reported", "inputs": [], "outputs": [],
               "candidates": len(found), "left_out": [], "limit": dict(limit), "usage": "not reported",
               "started": _time(started), "ended": None, "outcome": NOTHING}
+    found, record["left_out"] = still_dismissed(found, earlier)
     if not found:
         return _finish(store, record, [], clock.now())
     request, kept, left = request_for(found, access, limit, started, registry)
     record["inputs"] = [{"kind": one.kind, "ref": one.ref, "state": one.state()} for one in request.inputs]
-    record["left_out"] = [{"fact": one.fact, "why": "left out for the input limit of the run"} for one in left]
+    record["left_out"] += [{"fact": one.fact, "why": "left out for the input limit of the run"} for one in left]
     ranking = adapter.propose(request, int(limit["output_tokens"]))
     ended = clock.now()
     record.update({"model_reported": ranking.model_reported, "usage": ranking.usage})

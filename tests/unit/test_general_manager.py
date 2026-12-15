@@ -7,6 +7,7 @@ ranks the candidates oldest first and needs no model.
 """
 
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from factory.cli import commands
 from factory.role_runs import Access, Ranking, RoleRefused
 from helpers.cli_project import CliProject
 from test_portfolio import registered
+from test_roles import OWNERS_NAMES, owners_name
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = '[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\ncredential = "FACTORY_GM_KEY"\n'
@@ -200,14 +202,24 @@ def test_the_commands_of_the_proposals_are_the_cores_and_a_secret_in_a_candidate
 @pytest.mark.parametrize("text, problem", [
     ('[roles.general-manager]\nprovider = "test"\ncredential = "FACTORY_GM_KEY"\n', "no model: set model in the table [roles.general-manager]"),
     ('[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\n', "no credential"),
-    ('[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\ncredential = "FACTORY_ASSISTANT_API_KEY"\n', "owner's own key or login"),
     ('[roles.general-manager]\nmodel = "test-gm"\nprovider = "test"\ncredential = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"\n', "form of a secret"),
 ])
-def test_the_general_manager_refuses_an_access_that_is_missing_or_the_owners_own_before_any_request(two, tmp_path, text, problem):
+def test_the_general_manager_refuses_an_access_that_is_missing_or_has_the_form_of_a_secret_before_any_request(two, tmp_path, text, problem):
     first, second, run, folder = two
     configured(tmp_path, text)
     refused = second.factory("gm", "run", "--json")
     assert refused.code == 1 and problem in refused.out and second.role_adapter.requests == [] and not folder.exists()
+
+
+@pytest.mark.req("SR-053", "SR-054")
+@pytest.mark.parametrize("name", OWNERS_NAMES)
+def test_the_general_manager_refuses_a_credential_that_names_the_owners_keys_or_the_gh_login_of_any_registered_project(two, tmp_path, monkeypatch, name):
+    first, second, run, folder = two
+    monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "gh"))
+    credential = owners_name(name, second.project.human, second.project.factory, first.project.repo, tmp_path / "gh")   # trusscalc's session key
+    configured(tmp_path, CONFIG.replace('credential = "FACTORY_GM_KEY"', f"credential = '{credential}'"))
+    refused = second.factory("gm", "run", "--json")
+    assert refused.code == 1 and "owner's own key or login" in refused.out and second.role_adapter.requests == [] and not folder.exists()
 
 
 @pytest.mark.req("FR-189")
@@ -229,6 +241,62 @@ def test_dismiss_marks_one_proposal_and_changes_nothing_else_and_the_schedule_pr
     schedule = second.factory("gm", "run", "--schedule", "--json")
     assert schedule.code == 0 and schedule.json["data"]["schedule"]["cron"] == "0 8 * * * factory gm run" and "schtasks" in schedule.json["data"]["schedule"]["windows"]
     assert len(second.role_adapter.requests) == requests and len(files(folder)) == 5
+
+
+@pytest.mark.req("FR-189")
+def test_a_dismissed_proposal_stays_dismissed_for_the_same_item_and_records_and_a_new_record_is_a_new_proposal(two):
+    first, second, run, folder = two
+    proposals = second.factory("gm", "run", "--json").json["data"]["proposals"]
+    change = next(p for p in proposals if p["command"] and "approve change" in p["command"])
+    assert second.factory("gm", "dismiss", change["id"]).code == 0
+    dismissed_at = files(folder)[f"proposals/{change['id']}.yaml"]["dismissed"]
+    again = second.factory("gm", "run", "--json").json["data"]
+    assert again["outcome"] == "completed" and again["candidates"] == 4 and again["left_out"] == 1 and len(again["proposals"]) == 3
+    assert all(p["command"] != change["command"] for p in again["proposals"])
+    record = next(one for one in files(folder).values() if one.get("schema") == "factory/gm-run/1" and one["id"] == again["run"])
+    assert record["left_out"] == [{"fact": change["fact"], "why": f"dismissed as {change['id']} on {dismissed_at}: the same item and the same records"}]
+    listed = second.factory("gm", "proposals", "--json").json["data"]["proposals"]
+    assert change["id"] not in [p["id"] for p in listed] and all(p["command"] != change["command"] for p in listed)
+    for proposal in listed:                                                              # every item dismissed: no request, nothing proposed
+        assert second.factory("gm", "dismiss", proposal["id"]).code == 0
+    requests = len(second.role_adapter.requests)
+    nothing = second.factory("gm", "run", "--json").json["data"]
+    assert nothing["outcome"] == "nothing_to_propose" and nothing["left_out"] == 4 and nothing["proposals"] == []
+    assert len(second.role_adapter.requests) == requests
+    # a new record for the same item is a new proposal: the candidate names another record than the dismissed proposal
+    same = general_manager.Candidate("C1", "trusscalc", "approval", "a change waits", None,
+                                     ({"kind": "task", "ref": "TASK-0001", "project": "trusscalc"}, {"kind": "record", "ref": "RUN-a", "project": "trusscalc"}),
+                                     "factory approve change RUN-a")
+    newer = replace(same, id="C2", evidence=(same.evidence[0], {"kind": "record", "ref": "RUN-b", "project": "trusscalc"}), command="factory approve change RUN-b")
+    before = {"id": "PRP-x", "project": "trusscalc", "kind": "approval", "evidence": [dict(link) for link in reversed(same.evidence)],
+              "state": "dismissed", "dismissed": "2026-12-15T09:00:00Z"}
+    kept, left = general_manager.still_dismissed([same, newer], [before, {**before, "id": "PRP-open", "state": "open"}])
+    assert kept == [newer] and left == [{"fact": "a change waits", "why": "dismissed as PRP-x on 2026-12-15T09:00:00Z: the same item and the same records"}]
+
+
+@pytest.mark.req("FR-188", "SR-054")
+def test_a_plan_whose_role_runs_used_more_than_its_budget_becomes_a_budget_proposal_with_approve_plan_and_nothing_is_signed(tmp_path, monkeypatch, capsys):
+    from test_plan_run import PLAN, project_with_plan
+
+    (tmp_path / "a").mkdir()
+    made = project_with_plan(tmp_path / "a", monkeypatch, capsys, cost_usd=0.25)
+    made.role_adapter.cost_usd = 0.5
+    assert made.factory("plan", "run", PLAN).code == 0                            # the Reviewer's run costs twice the budget
+    (role_run,) = made.records("role-run")
+    approvals, tree = [r.id for r in made.records("approval")], made.project.git("status", "--porcelain")
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "a" / "home"))
+    configured(tmp_path)
+    registered(made, ".")
+    ran = made.factory("gm", "run", "--json", repo=False)
+    assert ran.code == 0, ran
+    budget = next(p for p in ran.json["data"]["proposals"] if p["kind"] == "budget")
+    assert budget["command"] == f'factory approve plan {PLAN} --project "{made.project.repo.resolve()}"'
+    assert budget["fact"] == (f"the runs of the plan {PLAN} have cost 0.50 USD; its budget is 0.25 USD; 1 role run(s) of its team count "
+                              "toward it; raising the budget changes the plan file and needs one new signature")
+    assert budget["since"] == role_run.data["created"] and budget["evidence"] == [
+        {"kind": "plan", "ref": PLAN, "project": "trusscalc"}, {"kind": "record", "ref": approvals[0], "project": "trusscalc"}]
+    assert [r.id for r in made.records("approval")] == approvals                 # the core prepared the command; nothing is signed
+    assert made.project.git("status", "--porcelain") == tree
 
 
 @pytest.mark.req("FR-188")

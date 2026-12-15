@@ -67,19 +67,6 @@
             "x-status": "Proposed",
             "x-source": "this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence"
           },
-          "utterance": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^UTT-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "x-status": "Proposed",
-            "x-source": "this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence"
-          },
           "kind": {
             "enum": [
               "navigate",

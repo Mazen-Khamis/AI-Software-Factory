@@ -1217,7 +1217,7 @@ def gm_run(session: Session, args) -> Result:
     limit = general_manager.limit_of(configured)
     try:
         access = role_runs.access_for(general_manager.ROLE, configured, "")
-        if access.credential in _forbidden_credentials(session):
+        if role_runs.names_the_owner(access.credential, _forbidden_credentials(session, *registry.read())):
             raise role_runs.RoleRefused("the credential of the General Manager names the owner's own key or login; a role never uses it")
         refusal = general_manager.refusal_before(store, limit)
         if refusal:
@@ -1903,7 +1903,7 @@ def _perform_role(session: Session, role, view: views.RunView, adapter_name: str
     try:
         access = _role_access(session, role, adapter_name, view.record.data["provenance"]["provider"])
         runner = role_runs.RoleRunner(session.project, session.records, key, session.clock, _role_adapter(access, session.clock),
-                                      forbidden_credentials=_forbidden_credentials(session))
+                                      _forbidden_credentials(session))
         performed = runner.perform(role.key, view.run, access)
     except (role_runs.RoleRefused, factory.adapters.UnknownAdapter) as exc:
         return f"no review by the {role.name}: {exc}"
@@ -1912,9 +1912,12 @@ def _perform_role(session: Session, role, view: views.RunView, adapter_name: str
     return performed
 
 
-def _forbidden_credentials(session: Session) -> tuple[str | None, ...]:
-    """The owner's own key paths and key variables: no role ever runs with one of them (SR-053, SR-054)."""
-    return (session.config.human_key, session.config.recording_key, ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE)
+def _forbidden_credentials(session: Session, *folders: Path) -> frozenset[str]:
+    """What no role's credential may name (SR-053, SR-054): the owner's key variables and files, the gh login, and the session
+    key of the project, or of every registered project for the General Manager, which belongs to none."""
+    projects = folders or ((session.project,) if session.project else ())
+    return role_runs.forbidden_credentials(session.config.human_key, session.config.recording_key,
+                                           *(session_module.key_file(folder) for folder in projects))
 
 
 def _role_access(session: Session, role, adapter_name: str, implementer_provider: str) -> role_runs.Access:

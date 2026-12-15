@@ -11,6 +11,7 @@ inputs it was given, its model and its cost (FR-186, SR-053). Nothing here appro
 from __future__ import annotations
 
 import hashlib
+import os
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
@@ -34,6 +35,9 @@ VERDICTS = (OK, CHANGES_REQUESTED)
 NO_PATH = "none"
 NOT_REPORTED = "not reported"
 OTHER_PROVIDER = {"anthropic": "openai", "openai": "anthropic"}      # the default of a reviewing role: not the Implementer's provider
+# The variables no role's credential may name (SR-053): the owner's keys, the gh login and the model keys of the human;
+# the key files come per project from `forbidden_credentials`.
+OWNER_VARIABLES = ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY", "GH_TOKEN", "GITHUB_TOKEN", "ANTHROPIC_API_KEY", "FACTORY_ASSISTANT_API_KEY")
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -140,22 +144,52 @@ def access_for(role_key: str, configured: dict[str, str], implementer_provider: 
     return Access(configured["model"], provider, configured["credential"])
 
 
+def forbidden_credentials(*key_files: Path | str | None) -> frozenset[str]:
+    """What no role's credential may name (SR-053): the owner's variables, the hosts file of gh and the key files given (the
+    human key, the recording key, the session key of a project), each as written and as the path it resolves to."""
+    names = set(OWNER_VARIABLES)
+    for file in (gh_hosts_file(), *key_files):
+        if file:
+            names.update((str(file), _resolved(file)))
+    return frozenset(names)
+
+
+def names_the_owner(credential: str, forbidden: frozenset[str]) -> bool:
+    """Whether the credential is one of the forbidden names, as written or as the path it resolves to."""
+    return credential in forbidden or _resolved(credential) in forbidden
+
+
+def gh_hosts_file() -> Path:
+    """Where `gh` keeps its login: `hosts.yml` in `GH_CONFIG_DIR`, else in `%APPDATA%\\GitHub CLI` on Windows, else in
+    `$XDG_CONFIG_HOME/gh` or `~/.config/gh`."""
+    folder = os.environ.get("GH_CONFIG_DIR")
+    if not folder and os.name == "nt":
+        folder = str(Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "GitHub CLI")
+    if not folder:
+        folder = str(Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "gh")
+    return Path(folder) / "hosts.yml"
+
+
+def _resolved(path: Path | str) -> str:
+    return os.path.normcase(str(Path(path).expanduser().resolve()))
+
+
 # ------------------------------------------------------------------- the runner
 
 class RoleRunner:
     """Performs role runs for the changes of one project and writes their records with the recording key."""
 
     def __init__(self, repo: Path | str, records, key: Path | str, clock, adapter: RoleAdapter,
-                 forbidden_credentials: tuple[str | None, ...] = ()) -> None:
+                 forbidden: frozenset[str] = frozenset()) -> None:
         self.repo, self.records, self.key, self.clock, self.adapter = repo, records, key, clock, adapter
-        self.forbidden = {name for name in forbidden_credentials if name}      # the owner's own key paths and gh login
+        self.forbidden = forbidden                 # what `forbidden_credentials` gives: the owner's own key names and gh login
 
     def perform(self, role_key: str, run_id: str, access: Access) -> Performed:
         """One run of a reviewing role on the change of the Implementer's run. Raises RoleRefused when nothing may start."""
         role = roles.BY_KEY[role_key]
         if not role.built or role.stage != roles.REVIEWING:
             raise RoleRefused(f"the {role.name} is selected and shown, but not built yet: it runs nothing")
-        if access.credential in self.forbidden:
+        if names_the_owner(access.credential, self.forbidden):
             raise RoleRefused(f"the credential of the {role.name} names the owner's own key or login; a role never uses it")
         found = self.records.read_records()
         order, run, evidence, plan = self._change(found, run_id)
