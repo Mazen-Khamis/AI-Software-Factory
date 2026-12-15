@@ -7,6 +7,7 @@ ranks the candidates oldest first and needs no model.
 """
 
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -229,6 +230,37 @@ def test_dismiss_marks_one_proposal_and_changes_nothing_else_and_the_schedule_pr
     schedule = second.factory("gm", "run", "--schedule", "--json")
     assert schedule.code == 0 and schedule.json["data"]["schedule"]["cron"] == "0 8 * * * factory gm run" and "schtasks" in schedule.json["data"]["schedule"]["windows"]
     assert len(second.role_adapter.requests) == requests and len(files(folder)) == 5
+
+
+@pytest.mark.req("FR-189")
+def test_a_dismissed_proposal_stays_dismissed_for_the_same_item_and_records_and_a_new_record_is_a_new_proposal(two):
+    first, second, run, folder = two
+    proposals = second.factory("gm", "run", "--json").json["data"]["proposals"]
+    change = next(p for p in proposals if p["command"] and "approve change" in p["command"])
+    assert second.factory("gm", "dismiss", change["id"]).code == 0
+    dismissed_at = files(folder)[f"proposals/{change['id']}.yaml"]["dismissed"]
+    again = second.factory("gm", "run", "--json").json["data"]
+    assert again["outcome"] == "completed" and again["candidates"] == 4 and again["left_out"] == 1 and len(again["proposals"]) == 3
+    assert all(p["command"] != change["command"] for p in again["proposals"])
+    record = next(one for one in files(folder).values() if one.get("schema") == "factory/gm-run/1" and one["id"] == again["run"])
+    assert record["left_out"] == [{"fact": change["fact"], "why": f"dismissed as {change['id']} on {dismissed_at}: the same item and the same records"}]
+    listed = second.factory("gm", "proposals", "--json").json["data"]["proposals"]
+    assert change["id"] not in [p["id"] for p in listed] and all(p["command"] != change["command"] for p in listed)
+    for proposal in listed:                                                              # every item dismissed: no request, nothing proposed
+        assert second.factory("gm", "dismiss", proposal["id"]).code == 0
+    requests = len(second.role_adapter.requests)
+    nothing = second.factory("gm", "run", "--json").json["data"]
+    assert nothing["outcome"] == "nothing_to_propose" and nothing["left_out"] == 4 and nothing["proposals"] == []
+    assert len(second.role_adapter.requests) == requests
+    # a new record for the same item is a new proposal: the candidate names another record than the dismissed proposal
+    same = general_manager.Candidate("C1", "trusscalc", "approval", "a change waits", None,
+                                     ({"kind": "task", "ref": "TASK-0001", "project": "trusscalc"}, {"kind": "record", "ref": "RUN-a", "project": "trusscalc"}),
+                                     "factory approve change RUN-a")
+    newer = replace(same, id="C2", evidence=(same.evidence[0], {"kind": "record", "ref": "RUN-b", "project": "trusscalc"}), command="factory approve change RUN-b")
+    before = {"id": "PRP-x", "project": "trusscalc", "kind": "approval", "evidence": [dict(link) for link in reversed(same.evidence)],
+              "state": "dismissed", "dismissed": "2026-12-15T09:00:00Z"}
+    kept, left = general_manager.still_dismissed([same, newer], [before, {**before, "id": "PRP-open", "state": "open"}])
+    assert kept == [newer] and left == [{"fact": "a change waits", "why": "dismissed as PRP-x on 2026-12-15T09:00:00Z: the same item and the same records"}]
 
 
 @pytest.mark.req("FR-188")
