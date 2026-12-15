@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/gm-dismiss.schema.json",
+  "title": "data of `factory gm dismiss --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "proposal": {
+          "type": "string",
+          "pattern": "^PRP-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "dismissed"
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "proposal",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

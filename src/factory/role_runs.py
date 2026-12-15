@@ -86,12 +86,26 @@ class Answer:
     verdict: str | None = None
 
 
+@dataclass(frozen=True)
+class Ranking:
+    """What the General Manager's adapter returns: the candidates in order, each with a reason, and those left out with why
+    (RC-017, ADR-0021, point 3); identifiers only, never a command."""
+    model_reported: str
+    usage: Any
+    ranked: tuple[tuple[str, str], ...]
+    left_out: tuple[tuple[str, str], ...] = ()
+
+
 class RoleAdapter(ABC):
     """How the core reaches the model of a role: one request, one answer, no tools, no file system."""
 
     @abstractmethod
     def answer(self, request: Request) -> Answer:
         """Send the request with the role's own access and return the answer."""
+
+    def propose(self, request: Request, max_tokens: int) -> Ranking:
+        """Rank the candidates of the General Manager; an adapter without a model for it refuses."""
+        raise RoleRefused(f"the adapter {self.describe()} ranks nothing; the General Manager needs one that does")
 
     @abstractmethod
     def describe(self) -> str:

@@ -76,7 +76,8 @@ def test_the_catalog_holds_every_role_of_the_owners_decision_with_purpose_scope_
     assert found["reviewer"]["reads"] == ["task", "tests", "diff", "evidence"] and "the Implementer's trace" in found["reviewer"]["never_sees"]
     assert found["reviewer"]["configured"] == {"model": "gpt-5", "provider": "openai", "credential": "set"}    # the name is never shown
     assert found["security-engineer"]["configured"] == {"model": None, "provider": None, "credential": "not set"}
-    assert {r["built"] for k, r in found.items() if k in ("architect", "devops-release", "general-manager")} == {False}
+    assert {r["built"] for k, r in found.items() if k in ("architect", "devops-release", "technical-writer")} == {False}
+    assert found["general-manager"]["built"] is True and found["general-manager"]["stage"] == "portfolio"          # B.4, ADR-0021
     assert found["security-engineer"]["built"] is True and found["security-engineer"]["reads"][-1] == "dependency_files"
     shown = made.factory("roles")
     assert "Reviewer" in shown.out and "gpt-5" in shown.out and "FACTORY_REVIEWER_KEY" not in shown.out

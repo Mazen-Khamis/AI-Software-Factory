@@ -21,7 +21,7 @@ OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platfor
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
-            "projects add", "projects list", "projects remove", "portfolio"]
+            "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -124,6 +124,16 @@ plan_status_data = obj({
     "commands": obj({"pause": maybe(text), "resume": maybe(text)}),              # none in a public snapshot (FR-166)
     "approved_by_plan": many(obj({"approval": rid("APR"), "run": s(RUN), "task": task, "created": text}))})
 
+# A proposal of the General Manager (RC-017, ADR-0021, point 4, proposed): the fact the core found, the reason of the model, the
+# links and the command the core prepared; `rank` 1 is what the human should do first
+GM_KINDS = ["approval", "decision", "blocker", "budget", "review", "setup", "session", "portfolio"]
+GM_OUTCOMES = ["completed", "refused", "over_limit", "nothing_to_propose"]
+proposal_row = obj({"schema": {"const": "factory/proposal/1"}, "id": rid("PRP"), "created": text, "by": {"const": "factory"}, "run": rid("GMR"),
+                    "project": maybe(project_id), "kind": {"enum": GM_KINDS}, "rank": {"type": "integer", "minimum": 1}, "fact": text,
+                    "reason": text, "since": maybe(text), "evidence": many(obj({"kind": text, "ref": text, "project": maybe(project_id)})),
+                    "command": maybe(text), "state": {"enum": ["open", "dismissed"]}, "dismissed": text},
+                   required=["schema", "id", "created", "by", "run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state"])
+
 DATA = {
     "doctor": obj({"checks": many(check), "failed": number}),
     # RC-010 (FR-175, FR-176): the plan of `factory init`, and what a run wrote
@@ -203,6 +213,13 @@ DATA = {
                       "merge": maybe(s(COMMIT)), "files": many(text)})},
         required=["plan"]),
     "plan status": plan_status_data,
+    # RC-017 (FR-188, FR-189, proposed): the General Manager; proposals are files of the human's state, never records of a project
+    "gm run": {"anyOf": [obj({"run": rid("GMR"), "outcome": {"enum": GM_OUTCOMES}, "candidates": number, "left_out": number,
+                             "reason": maybe(text), "proposals": many(proposal_row)}),
+                         obj({"schedule": obj({"windows": text, "cron": text})})]},
+    "gm proposals": obj({"proposals": many(proposal_row),
+                         "last_run": maybe(obj({"run": rid("GMR"), "created": text, "outcome": {"enum": GM_OUTCOMES}}))}),
+    "gm dismiss": obj({"proposal": rid("PRP"), "state": {"enum": ["open", "dismissed"]}}),
     "plan list": obj({"plans": many(plan_status_data)}),
     # working a plan off, and its pause and resumption (RC-015, proposed)
     "plan run": obj({"plan": plan, "started": many(s(RUN)), "approved": many(s(RUN)), "merged": many(s(RUN)), "steps": many(text),

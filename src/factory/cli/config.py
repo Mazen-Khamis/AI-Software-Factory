@@ -34,6 +34,7 @@ ASSISTANT_PROJECTS = "assistant_projects"
 # The model access of a role of the team (ADR-0020, point 5, proposed): one table per role, names only.
 ROLES = "roles"
 ROLE_SETTINGS = ("model", "provider", "credential")
+LIMIT, LIMIT_SETTINGS = "limit", ("input_tokens", "output_tokens", "cost_usd")     # of the General Manager (RC-017, ADR-0021, point 6)
 REMOTE = re.compile(r"github\.com[:/]+([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
 
@@ -64,16 +65,24 @@ def read_file(path: Path | None = None) -> dict[str, Any]:
             raise Environment("config_unreadable",
                               f"the configuration file {path} holds {name!r}; it holds only the paths "
                               f"{', '.join(VARIABLES)}, each as text, the list {ASSISTANT_PROJECTS} of project identifiers, "
-                              f"and the tables [{ROLES}.<role>] with {', '.join(ROLE_SETTINGS)}, each as text",
+                              f"and the tables [{ROLES}.<role>] with {', '.join(ROLE_SETTINGS)}, each as text, and {LIMIT} as a table "
+                              f"of the numbers {', '.join(LIMIT_SETTINGS)}",
                               action(f"correct or remove {path}"))
     return found
 
 
 def _roles_tables(value: Any) -> bool:
-    """Whether `roles` holds only tables of the three settings of a role, each as text: no team, nothing else (FR-185)."""
+    """Whether `roles` holds only tables of the three settings of a role, each as text, and the limits of the General Manager as
+    numbers: no team, nothing else (FR-185)."""
     return isinstance(value, dict) and all(
-        isinstance(table, dict) and all(name in ROLE_SETTINGS and isinstance(text, str) for name, text in table.items())
-        for table in value.values())
+        isinstance(table, dict) and all(_role_setting(name, setting) for name, setting in table.items()) for table in value.values())
+
+
+def _role_setting(name: str, setting: Any) -> bool:
+    if name == LIMIT:
+        return isinstance(setting, dict) and all(
+            key in LIMIT_SETTINGS and isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 for key, value in setting.items())
+    return name in ROLE_SETTINGS and isinstance(setting, str)
 
 
 # where the project of a call came from, as the JSON form names it
@@ -113,7 +122,7 @@ class Config:
     recording_key: str | None
     gh: str | None
     repo: str | None                    # owner/name, if the owner named it
-    roles: dict[str, dict[str, str]] = field(default_factory=dict)     # [roles.<role>] of the file: model, provider, credential name
+    roles: dict[str, dict[str, Any]] = field(default_factory=dict)     # [roles.<role>] of the file: model, provider, credential name, limit
 
     def project_line(self) -> str:
         """The first line of every output: the project, and where it came from."""
