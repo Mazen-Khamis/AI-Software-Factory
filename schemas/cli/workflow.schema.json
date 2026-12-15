@@ -523,7 +523,10 @@
                                     "run",
                                     "blocker",
                                     "grant",
-                                    "session-end"
+                                    "session-end",
+                                    "plan-control",
+                                    "role-run",
+                                    "review"
                                   ]
                                 },
                                 "at": {

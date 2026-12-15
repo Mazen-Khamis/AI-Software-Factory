@@ -86,7 +86,8 @@ _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role
 ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
                  "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
                  "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,),
-                 "plan-control": (ROLE_FACTORY,)}                         # pause and resumption of a plan (RC-015, proposed)
+                 "plan-control": (ROLE_FACTORY,),                         # pause and resumption of a plan (RC-015, proposed)
+                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,)}  # a role holds no key (RC-016, ADR-0020, proposed)
 # The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
 # approver in this namespace. Every session stays within these bounds, whatever the policy says.
 POLICY_PATH = ".factory/policy.yaml"
@@ -98,7 +99,11 @@ _PLAN = re.compile(r"^PLN-\d{8}T\d{6}Z-[0-9a-f]{6}$")
 # The criteria of grade 1 (FR-183, SR-052; RC-015, ADR-0019, proposed): an approval the core signs with the session key
 # names every one of them as checked. The gate checks the ones it can see again and refuses the approval alone otherwise.
 GRADE_CRITERIA = ("evidence_passed_for_head", "plan_approval_covers_task", "within_allowed_paths", "within_budget",
-                  "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file")
+                  "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file",
+                  "no_blocking_finding")
+# The reviewing roles the factory runs (RC-016, ADR-0020, point 4, proposed): a grade 1 approval needs a review `ok` of each
+# one the plan's team names, for exactly the head, before the approval. The catalog (factory.roles) marks the same ones built.
+REVIEWING_ROLES = ("reviewer",)
 DEPENDENCY_FILES = ("pyproject.toml", "setup.py", "setup.cfg", "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock",
                     "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum",
                     ".gitmodules")
@@ -119,6 +124,8 @@ _PATHS = (
     ("grant", re.compile(rf"^sessions/(SES-{_ID})\.yaml$")),
     ("session-end", re.compile(rf"^sessions/ends/(END-{_ID})\.yaml$")),
     ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
+    ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
+    ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
 )
 _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
@@ -529,13 +536,28 @@ def _grade_problems(approval: Entry, records: list[Entry], by_id: dict[str, Entr
         problems += _cover_gaps(approved, trusted_dir, default_head, task)
     try:
         task_file = _yaml_at(Path(trusted_dir), default_head, f"tasks/{task}.yaml")
+        plan_file = _yaml_at(Path(trusted_dir), default_head, f"plans/{plan_id}.yaml")
         changed = gh.pull_request_files(pull_request)
     except (RuleError, GitHubError, yaml.YAMLError) as exc:
-        return problems + [f"the task or the changed paths of the pull request cannot be read: {exc}"]
+        return problems + [f"the task, the plan or the changed paths of the pull request cannot be read: {exc}"]
+    problems += _review_gaps(approval, records, evidence.data["implementation_commit"], plan_file.get("team") or [])
     acceptance = list(task_file.get("acceptance_tests", [])) + list(task_file.get("test_support", []))
     for criterion, problem in path_criteria(changed, task_file["allowed_paths"], acceptance).items():
         if problem:
             problems.append(f"{criterion}: {problem}")
+    return problems
+
+
+def _review_gaps(approval: Entry, records: list[Entry], head: str, team: list) -> list[str]:
+    """Why the reviews the team requires for the head do not lie before the approval, or request changes (ADR-0020, point 4)."""
+    problems = []
+    before = records[:records.index(approval)]
+    for role in (entry.get("role") for entry in team if entry.get("role") in REVIEWING_ROLES):
+        reviews = [r for r in before if r.kind == "review" and r.data.get("role") == role and r.data.get("head") == head]
+        if not reviews:
+            problems.append(f"no_blocking_finding: no review of the role {role} for the head {head} lies before the approval")
+        elif reviews[-1].data.get("verdict") != "ok":
+            problems.append(f"no_blocking_finding: the review {reviews[-1].id} of the role {role} requests changes for the head {head}")
     return problems
 
 

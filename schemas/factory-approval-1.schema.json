@@ -461,6 +461,10 @@
         "no_state_file": {
           "type": "string",
           "minLength": 1
+        },
+        "no_blocking_finding": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -472,7 +476,8 @@
         "no_acceptance_test",
         "no_workflow_file",
         "nothing_under_factory",
-        "no_state_file"
+        "no_state_file",
+        "no_blocking_finding"
       ],
       "additionalProperties": false
     }

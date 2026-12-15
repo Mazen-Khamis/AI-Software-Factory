@@ -140,6 +140,10 @@
         "commit"
       ],
       "additionalProperties": false
+    },
+    "review": {
+      "type": "string",
+      "pattern": "^REV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
     }
   },
   "required": [
@@ -199,6 +203,18 @@
       "if": {
         "required": [
           "continues"
+        ]
+      },
+      "then": {
+        "required": [
+          "attempt"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "review"
         ]
       },
       "then": {

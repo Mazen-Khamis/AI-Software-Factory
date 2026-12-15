@@ -16,6 +16,7 @@ from factory.records_branch import RecordsInvalid, WriteRefused
 from factory.role_runs import Access, Finding, RoleRefused, RoleRunner, access_for
 from helpers.records_project import fixture
 from factory import session as session_module
+from factory.cli import commands
 from helpers.task_project import TASK, TEST_FILE
 from test_grades import with_policy
 from test_plan import plan_text
@@ -40,9 +41,14 @@ def chosen(team):
     return [(e["role"], e.get("specialisation")) for e in team]
 
 
+def no_reviewer(access, clock):
+    raise RoleRefused("the test reviews by hand")
+
+
 def reviewed(tmp_path, monkeypatch, capsys, adapter=None, **how):
     """A plan whose first task has a passed change, and the runner that reviews it with the test role adapter."""
     made = project_with_plan(tmp_path, monkeypatch, capsys, **how)
+    monkeypatch.setattr(commands, "_role_adapter", no_reviewer)               # `plan run` reviews nothing here: the test does
     assert made.factory("plan", "run", PLAN).code == 0
     adapter = adapter or get_role_adapter("test", clock=made.clock)
     runner = RoleRunner(made.project.repo, made.project.records, made.project.factory, made.clock, adapter,

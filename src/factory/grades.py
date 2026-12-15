@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from factory import plan as plan_module
+from factory import roles
 from factory.merge_rule import GRADE_CRITERIA, path_criteria
 from factory.status import ArtifactError, Permitted, read_task, start_permission
 
@@ -57,6 +58,7 @@ def grade_change(repo, records: list, view, plan: dict[str, Any], default_head: 
     criterion("within_budget", plan_module.over_budget(plan, used),
               f"{used['minutes']} of {budget['minutes']} minutes and "
               f"{plan_module.money(used['cost_usd'])} of {plan_module.money(budget['cost_usd'])} used")
+    criterion("no_blocking_finding", *review_state(records, plan.get("team", []), head))
     changed = changed_paths(repo, order["base_commit"], head)
     try:
         task_file = read_task(repo, default_head, task)
@@ -74,6 +76,23 @@ def grade_change(repo, records: list, view, plan: dict[str, Any], default_head: 
     failed = {name: problem for name, (problem, _) in found.items() if problem}
     checked = {name: (found[name][0] or found[name][1]) for name in GRADE_CRITERIA}
     return Graded(plan["id"], 1 if not failed else 2, checked, failed)
+
+
+def review_state(records, team: list[dict[str, str]], head: str | None) -> tuple[str | None, str]:
+    """Whether every reviewing role of the team said `ok` on exactly this head (ADR-0020, point 4): the problem, and what held."""
+    latest = plan_module.latest_reviews(records, team, head)
+    problems, held = [], []
+    for role in roles.reviewing(team):
+        review = latest.get(role.key)
+        if review is None:
+            problems.append(f"no review of the {role.name} for the head {head}")
+            continue
+        blocking = [f["text"] for f in review.data["findings"] if f["severity"] == "blocking"]
+        if blocking:
+            problems.append(f"the review {review.id} of the {role.name} requests changes: " + "; ".join(blocking))
+        else:
+            held.append(f"the review {review.id} of the {role.name} is ok with {len(review.data['findings'])} finding(s)")
+    return "; ".join(problems) or None, "; ".join(held) or "the team has no reviewing role"
 
 
 def _cover_problem(repo, records, task: str, approval: str, plan: dict[str, Any], default_head: str) -> str | None:

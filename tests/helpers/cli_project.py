@@ -192,6 +192,8 @@ class CliProject:
 
             monkeypatch.setattr(factory.adapters, "get_adapter", get_adapter)
 
+        self.role_adapter = factory.adapters.get_role_adapter("test", clock=self.clock)     # the Reviewer of `plan run` (RC-016)
+        monkeypatch.setattr(commands, "_role_adapter", lambda access, clock: self.role_adapter)
         monkeypatch.setattr(factory.verification, "GhCli", lambda name, *more: self.github)
         monkeypatch.setattr(commands, "new_clock", lambda: self.clock)
         monkeypatch.setattr(commands, "sleep", self.pause)

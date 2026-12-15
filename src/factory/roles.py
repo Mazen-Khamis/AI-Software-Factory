@@ -81,6 +81,11 @@ CATALOG: tuple[Role, ...] = (
 BY_KEY = {role.key: role for role in CATALOG}
 REVIEWING_ROLES = tuple(role.key for role in CATALOG if role.stage == REVIEWING)
 
+
+def reviewing(team: list[dict[str, str]]) -> list[Role]:
+    """The reviewing roles of a plan's team that the factory runs: each reviews every change of the plan (ADR-0020, point 4)."""
+    return [BY_KEY[entry["role"]] for entry in team if BY_KEY[entry["role"]].stage == REVIEWING and BY_KEY[entry["role"]].built]
+
 # ------------------------------------------------------------------- the rules
 
 def _words(*stems: str) -> re.Pattern:

@@ -16,5 +16,6 @@ criteria:
   no_workflow_file: nothing under .github/workflows/ changes
   nothing_under_factory: nothing under .factory/ changes
   no_state_file: nothing under plans/, tasks/ or requirements/ changes
+  no_blocking_finding: the review REV-20261124T204452Z-5e6f7a of the Reviewer is ok with 1 finding(s)
 covers:
   - {kind: change, ref: TASK-0001, commit: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b", evidence: EV-20261124T203000Z-0d1e2f}

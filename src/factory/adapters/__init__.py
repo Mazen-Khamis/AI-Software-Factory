@@ -46,6 +46,8 @@ _DRAFTING = {
 # adapter `test` answers with prepared verdicts and needs no model; an adapter per provider follows with the Reviewer.
 _ROLE_REGISTRY = {
     "test": ("factory.adapters.scripted_role", "ScriptedRoleAdapter"),
+    "anthropic": ("factory.adapters.http_role", "HttpRoleAdapter"),
+    "openai": ("factory.adapters.http_role", "HttpRoleAdapter"),
 }
 
 

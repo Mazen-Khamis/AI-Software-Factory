@@ -130,7 +130,9 @@ def test_a_plan_over_its_budget_after_the_run_is_grade_2(tmp_path, monkeypatch, 
     with_policy(made)
     assert made.factory("session", "open", "--plan", PLAN).code == 0
     data = made.factory("plan", "run", PLAN, "--json").json["data"]
-    assert data["approved"] == [] and "within_budget: the runs of the plan" in data["tasks"][0]["waits_for"]
+    # over its budget, the plan starts no role run either (ADR-0020, item 12): the change waits before it is graded
+    assert data["approved"] == [] and "no role run starts: the runs of the plan" in data["tasks"][0]["waits_for"]
+    assert "its budget is 1 minutes" in data["tasks"][0]["waits_for"] and made.records("role-run") == []
     assert "have used 3 minutes; its budget is 1 minutes" in data["tasks"][0]["waits_for"]
 
 
@@ -164,5 +166,6 @@ def test_the_criteria_of_the_schema_are_the_criteria_of_the_rule_and_of_the_gate
     assert tuple(schema["properties"]["criteria"]["properties"]) == GRADE_CRITERIA == tuple(schema["properties"]["criteria"]["required"])
     gate = (ROOT / "src" / "factory" / "project_files" / ".factory" / "gate" / "approval_gate.py").read_text(encoding="utf-8")
     assert "GRADE_CRITERIA = (" in gate and all(name in gate for name in GRADE_CRITERIA)
-    assert set(grades.HELD) == set(GRADE_CRITERIA) - {"evidence_passed_for_head", "plan_approval_covers_task", "within_budget"}
+    assert set(grades.HELD) == set(GRADE_CRITERIA) - {"evidence_passed_for_head", "plan_approval_covers_task", "within_budget",
+                                                      "no_blocking_finding"}
     assert merge_rule.SESSION_KINDS == ("change", "plan-change")

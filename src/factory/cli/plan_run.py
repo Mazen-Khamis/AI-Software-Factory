@@ -93,12 +93,13 @@ def _waiting_change(repo, records, head, plan, seen: TaskLook, view: views.RunVi
     """A passed change waits for the human, unless the default branch moved under it: then the task restarts."""
     approval = view.order.data["starts_from"]["approval"]
     next_step = plan_module.follow_up(repo, records, seen.id, approval, plan, head)
-    if isinstance(next_step, plan_module.FollowUp) and next_step.kind == "restart":
+    if isinstance(next_step, plan_module.FollowUp):      # a restart, or a correction attempt after a review (FR-187)
         found.starts.append(seen.id)
         return
     if seen.phase == views.REVIEW:
         found.reviews.append(view.run)
-        seen.waits_for = f"your approval of the change of the run {view.run}"
+        seen.waits_for = (f"your decision on the change of the run {view.run}: {next_step.reason}" if next_step
+                          else f"your approval of the change of the run {view.run}")
     else:
         found.merges.append(view.run)
         seen.waits_for = f"the merge of the approved change of the run {view.run}"
