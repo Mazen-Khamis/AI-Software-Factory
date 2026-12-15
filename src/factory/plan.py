@@ -7,7 +7,8 @@ and the tests of every task of the plan; a task whose states change afterwards
 loses the cover of that task only, a plan file that changes loses it for every
 task (FR-181). The budget of a plan is derived here from the limits of its
 tasks and the recorded runs of the project; what the runs of a plan have used
-of it is summed from the run records (FR-182). Nothing is written here.
+of it is summed from the run records and the role run records of its team
+(FR-182; RC-016, proposed). Nothing is written here.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from factory import roles
 from factory.records import state_of
 from factory.records_branch import Record
 from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, current_states, read_task
@@ -28,6 +30,7 @@ from factory.task_branch import branch_name
 
 MAX_ATTEMPTS = 3                 # correction attempts a plan may allow at most (the owner's decision 3 of 13 Dec 2026)
 EXPECTED_RUNS = 2                # one run and one correction attempt per task: what the budget plans for
+ROLE_RUN_MINUTES = 2             # what a role run is expected to take while the project has none to go by (ADR-0020, point 6)
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -90,6 +93,7 @@ def summary_lines(repo, commit: str, plan: dict[str, Any]) -> list[str]:
     budget = plan["budget"]
     lines.append(f"  budget: {budget['minutes']} minutes of runs, {money(budget['cost_usd'])}; up to {plan['attempts']['max']} "
                  f"correction attempts per task ({plain(budget['basis'])})")
+    lines += [plain(line) for line in roles.team_lines(plan.get("team", []))]          # the roles the rules chose (FR-185)
     return lines
 
 
@@ -116,31 +120,43 @@ def plan_of_approval(records: Iterable[Record], approval_id: str) -> str | None:
 
 # ---------------------------------------------------------------------- budget
 
-def budget_for(tasks: list[dict[str, Any]], attempts_max: int, records: Iterable[Record]) -> dict[str, Any]:
-    """The budget of a plan: the estimate the human signs, derived from the tasks' limits and the recorded runs.
+def budget_for(tasks: list[dict[str, Any]], attempts_max: int, records: Iterable[Record],
+               team: Iterable[dict[str, Any]] = ()) -> dict[str, Any]:
+    """The budget of a plan: the estimate the human signs, derived from the tasks' limits, the recorded runs and the team.
 
     Two runs per task are expected (one run and one correction attempt), never
     more than the attempts allow. A run is expected to last the median of the
     completed runs of the project, at most the time limit of its task, or the
     time limit if the project has no completed run yet. A run is expected to
     cost the median of the costs the earlier runs reported; with none, the cost
-    is not estimable and only the minutes bound the plan.
+    is not estimable and only the minutes bound the plan. Every reviewing role
+    of the team adds one role run per expected run, at the median of the earlier
+    role runs, or two minutes and no estimable cost without one (ADR-0020, point 6).
     """
+    records = list(records)
     runs_each = min(EXPECTED_RUNS, 1 + attempts_max)
-    durations, costs = _earlier(records)
+    durations, costs = _earlier(records, "run")
     median_minutes = statistics.median(durations) if durations else None
     minutes = sum(runs_each * min(median_minutes or task["limits"]["time_minutes"], task["limits"]["time_minutes"]) for task in tasks)
     cost = round(runs_each * len(tasks) * statistics.median(costs), 2) if costs else None
     basis = (f"{len(durations)} earlier run{'s' if len(durations) != 1 else ''}, median {median_minutes:g} minutes"
              + (f" and {statistics.median(costs):.2f} USD" if costs else ", no reported cost")
              if durations else "no earlier run: the time limits of the tasks") + f"; {runs_each} run{'s' if runs_each != 1 else ''} per task expected"
+    reviewing = sum(1 for entry in team if entry["role"] in roles.REVIEWING_ROLES)
+    if reviewing:
+        role_minutes, role_costs = _earlier(records, "role-run")
+        each = statistics.median(role_minutes) if role_minutes else ROLE_RUN_MINUTES
+        minutes += reviewing * runs_each * len(tasks) * each
+        if cost is not None and role_costs:
+            cost = round(cost + reviewing * runs_each * len(tasks) * statistics.median(role_costs), 2)
+        basis += f"; {reviewing} reviewing role{'s' if reviewing != 1 else ''} at {each:g} minutes per run"
     return {"minutes": max(1, math.ceil(minutes)), "cost_usd": cost, "basis": basis}
 
 
-def _earlier(records: Iterable[Record]) -> tuple[list[float], list[float]]:
-    """Durations in minutes and reported costs of the completed runs of the project."""
+def _earlier(records: Iterable[Record], kind: str) -> tuple[list[float], list[float]]:
+    """Durations in minutes and reported costs of the completed runs, or role runs, of the project."""
     durations, costs = [], []
-    for run in (r.data for r in records if r.kind == "run" and r.data["outcome"] == "completed"):
+    for run in (r.data for r in records if r.kind == kind and r.data["outcome"] == "completed"):
         durations.append(_minutes(run))
         cost = _cost(run)
         if cost is not None:
@@ -156,7 +172,8 @@ def _minutes(run: dict[str, Any]) -> float:
 
 
 def _cost(run: dict[str, Any]) -> float | None:
-    usage = run["provenance"].get("usage")
+    """The reported cost of a run record, or of a role run record, which carries its usage at the top."""
+    usage = run["provenance"].get("usage") if "provenance" in run else run.get("usage")
     if not isinstance(usage, dict):
         return None
     amount = usage.get("estimated_cost_usd", usage.get("cost_usd"))
@@ -164,13 +181,15 @@ def _cost(run: dict[str, Any]) -> float | None:
 
 
 def used_budget(records: Iterable[Record], plan_id: str) -> dict[str, Any]:
-    """What the runs of the plan have used: minutes and reported cost of every run record, and how many runs there are."""
+    """What the plan has used: the minutes and the reported cost of every run record and every role run record of the plan
+    (every role run counts, ADR-0020 point 6), and how many runs of the Implementer there are."""
     records = list(records)
     approvals = {r.id for r in plan_approvals(records, plan_id)}
     orders = {r.data["run"] for r in records if r.kind == "workorder" and r.data["starts_from"]["approval"] in approvals}
     runs = [r.data for r in records if r.kind == "run" and r.id in orders]
-    costs = [cost for cost in (_cost(run) for run in runs) if cost is not None]
-    return {"minutes": round(sum(_minutes(run) for run in runs), 1), "cost_usd": round(sum(costs), 2) if costs else None,
+    counted = runs + [r.data for r in records if r.kind == "role-run" and r.data["plan"] == plan_id]
+    costs = [cost for cost in (_cost(run) for run in counted) if cost is not None]
+    return {"minutes": round(sum(_minutes(run) for run in counted), 1), "cost_usd": round(sum(costs), 2) if costs else None,
             "runs": len(runs), "open_runs": len(orders) - len(runs)}
 
 

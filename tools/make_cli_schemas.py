@@ -18,7 +18,7 @@ RUN = r"^RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 COMMIT = r"^[0-9a-f]{40}$"
 STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
-COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status",
+COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio"]
@@ -221,6 +221,12 @@ DATA = {
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
     "use": obj({"rows": many(use_row)}),
+    # the catalog of roles and the rules (RC-016, ADR-0020, proposed; FR-185, IR-033): the configured model and provider
+    # of a role, and whether its credential is named, never the name or the value of the credential
+    "roles": obj({"roles": many(obj({
+        "key": s(r"^[a-z][a-z-]*$"), "name": text, "stage": {"enum": ["drafting", "implementing", "reviewing", "ci", "portfolio"]},
+        "built": flag, "purpose": text, "reads": many(text), "writes": many(text), "never_sees": many(text), "rule": text,
+        "configured": obj({"model": maybe(text), "provider": maybe(text), "credential": {"enum": ["set", "not set"]}})}))}),
     "serve": obj({"address": text, "mock": flag, "registry": flag}),
     "export": obj({"folder": text, "files": many(text)}),      # proposed with RC-006 (FR-166)
     # RC-012 (FR-177): the registry of the projects of the human; what the clone says is read each time

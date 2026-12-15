@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from factory import plan as plan_module
+from factory import roles
 from factory.records_branch import Record
 from factory.status import APPROVED, NOT_APPROVED, STALE, Permitted, Waiting, derived_status, start_permission
 from helpers.cli_project import CliProject
@@ -21,13 +22,19 @@ PLAN = "PLN-20261213T100000Z-1a2b3c"
 OTHER_TEST = "tests/acceptance/test_report.py"
 
 
-def plan_text(minutes=80, cost=0.42, attempts=3):
-    return yaml.safe_dump({
-        "schema": "factory/plan/1", "id": PLAN, "intent": TASK, "goal": "Forces as a list, then printed as a table.",
-        "tasks": [{"id": TASK, "purpose": "Return the forces as a list."},
-                  {"id": OTHER_TASK, "purpose": "Print the list as a table.", "after": [TASK]}],
-        "attempts": {"max": attempts}, "budget": {"minutes": minutes, "cost_usd": cost, "basis": "a test"}},
-        sort_keys=False).encode("utf-8")
+def plan_text(minutes=80, cost=0.42, attempts=3, team=None):
+    plan = {"schema": "factory/plan/1", "id": PLAN, "intent": TASK, "goal": "Forces as a list, then printed as a table.",
+            "tasks": [{"id": TASK, "purpose": "Return the forces as a list."},
+                      {"id": OTHER_TASK, "purpose": "Print the list as a table.", "after": [TASK]}],
+            "attempts": {"max": attempts}, "budget": {"minutes": minutes, "cost_usd": cost, "basis": "a test"}}
+    tasks = {TASK: yaml.safe_load(fixture("task.yaml")), OTHER_TASK: yaml.safe_load(other_task())}
+    plan["team"] = roles.select(plan, tasks) if team is None else team           # the team the rules give (FR-185)
+    return yaml.safe_dump(plan, sort_keys=False).encode("utf-8")
+
+
+def other_task():
+    return fixture("task.yaml").replace(b"id: TASK-0001", b"id: TASK-0002").replace(b"REQ-0001", b"REQ-0002") \
+        .replace(TEST_FILE.encode(), OTHER_TEST.encode()).replace(b"src/trusscalc/", b"src/report/")
 
 
 @pytest.fixture
@@ -35,8 +42,7 @@ def made(tmp_path, monkeypatch, capsys):
     """The project with a plan of its two tasks on main; the second task has a requirement and a test of its own."""
     project = CliProject(tmp_path, monkeypatch, capsys)
     # its own allowed paths: two tasks of a plan whose paths overlap run one after the other (FR-184, test_plan_run)
-    other = fixture("task.yaml").replace(b"id: TASK-0001", b"id: TASK-0002").replace(b"REQ-0001", b"REQ-0002") \
-        .replace(TEST_FILE.encode(), OTHER_TEST.encode()).replace(b"src/trusscalc/", b"src/report/")
+    other = other_task()
     project.project.commit("main", {
         f"plans/{PLAN}.yaml": plan_text(),
         "requirements/REQ-0002.yaml": fixture("requirement.yaml").replace(b"REQ-0001", b"REQ-0002"),

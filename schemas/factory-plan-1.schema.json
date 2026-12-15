@@ -92,6 +92,49 @@
         "basis"
       ],
       "additionalProperties": false
+    },
+    "team": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "analyst",
+              "architect",
+              "planner",
+              "ux-ui-designer",
+              "test-designer",
+              "implementer",
+              "reviewer",
+              "security-engineer",
+              "devops-release",
+              "performance-engineer",
+              "accessibility-reviewer",
+              "technical-writer",
+              "verifier",
+              "general-manager"
+            ]
+          },
+          "specialisation": {
+            "enum": [
+              "backend",
+              "frontend",
+              "data"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "role",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
     }
   },
   "required": [

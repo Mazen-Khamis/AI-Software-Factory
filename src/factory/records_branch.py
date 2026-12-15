@@ -103,6 +103,8 @@ ROLES_OF_KIND = {
     "evidence": (ROLE_FACTORY,),
     "blocker": (ROLE_FACTORY,),
     "plan-control": (ROLE_FACTORY,),                 # pause and resumption of a plan (RC-015, proposed)
+    "role-run": (ROLE_FACTORY,),                     # a run of a role of the team, and its review (RC-016, proposed): the core
+    "review": (ROLE_FACTORY,),                       # writes them with the recording key; a role holds no key
 }
 
 EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
@@ -119,6 +121,8 @@ _PATHS = (
     ("grant", re.compile(rf"^sessions/(SES-{_ID})\.yaml$")),
     ("session-end", re.compile(rf"^sessions/ends/(END-{_ID})\.yaml$")),
     ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
+    ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
+    ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
     ("evidence", re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")),
 )
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)

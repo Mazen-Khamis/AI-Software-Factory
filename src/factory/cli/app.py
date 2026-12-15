@@ -266,6 +266,9 @@ def build_parser() -> Parser:
                                  "project folder with --code-only. The factory never runs that tool. Reads only.")
     add("use", commands.use, "Use per access and model, from the run records: reported tokens, estimated cost, runs without "
                              "reported usage counted as unknown. Reads the local clone only.")
+    add("roles", commands.roles_catalog, "The catalog of roles of a project agent team (RC-016, ADR-0020, proposed): purpose, what "
+                                         "each reads and writes and never sees, when the rules select it, and the model the "
+                                         "configuration names for it. Reads nothing of a project.")
     made = add("export", commands.export, "Write a static, read-only snapshot of the command center, without commands, into a "
                                           "folder that can be hosted anywhere. Only for a project whose confidentiality is open.")
     made.add_argument("--public", required=True, metavar="FOLDER", help="the folder to write; empty, new, or written by an export before")

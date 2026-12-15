@@ -9,6 +9,7 @@ verification passes or fails as the test says. Nothing here calls GitHub or a mo
 import pytest
 import yaml
 
+from factory import roles
 from factory.records_branch import WriteRefused, RecordsInvalid
 from helpers.cli_project import CliProject
 from helpers.records_project import fixture
@@ -31,6 +32,7 @@ def project_with_plan(tmp_path, monkeypatch, capsys, *, verification="passed", a
              {"id": OTHER_TASK, "purpose": "Print the list as a table.", **({"after": [TASK]} if after else {})}]
     plan = {"schema": "factory/plan/1", "id": PLAN, "intent": TASK, "goal": "Forces as a list, then printed as a table.",
             "tasks": tasks, "attempts": {"max": attempts}, "budget": {"minutes": minutes, "cost_usd": None, "basis": "a test"}}
+    plan["team"] = roles.select(plan, {TASK: yaml.safe_load(first), OTHER_TASK: yaml.safe_load(second)})     # the team the rules give (FR-185)
     made.project.commit("main", {
         f"plans/{PLAN}.yaml": yaml.safe_dump(plan, sort_keys=False).encode("utf-8"),
         "requirements/REQ-0002.yaml": fixture("requirement.yaml").replace(b"REQ-0001", b"REQ-0002"),
