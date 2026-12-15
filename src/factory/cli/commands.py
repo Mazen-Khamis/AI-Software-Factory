@@ -35,6 +35,7 @@ import factory.records_branch
 import factory.verification
 from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory import grades
+from factory import role_runs
 from factory import roles as roles_module
 from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
@@ -1681,7 +1682,10 @@ def plan_run(session: Session, args) -> Result:
         # One change at a time: a merge moves the default branch, and every other passed change is looked at again on
         # the new base (a restart, FR-184). Grade 1 inside a session that covers the plan (FR-183, proposed).
         for run in seen.reviews:
-            if _grade_one(session, run, plan, head, note, refused):
+            state = _reviewed(session, run, plan, _adapter_name(session, head), key, note, refused)
+            if state == REQUESTED:
+                moved = True                                 # the next look starts the correction attempt
+            if state == GRADE_NOW and _grade_one(session, run, plan, head, note, refused):
                 approved.append(run)
                 seen.merges.insert(0, run)
                 moved = True
@@ -1706,7 +1710,8 @@ def plan_run(session: Session, args) -> Result:
                 started.append(answer.run_id)
                 moved = True
                 order = next(r.data for r in session.read() if r.kind == "workorder" and r.id == answer.work_order_id)
-                how = (f"correction attempt {order['attempt']} after {order['after']}" if "attempt" in order
+                how = (f"correction attempt {order['attempt']} after {order['after']}" + (f" (review {order['review']})" if "review" in order else "")
+                       if "attempt" in order
                        else f"restart after {order['after']}" if "after" in order else "first run")
                 note(f"{answer.run_id} of {task} started: {how}")
             elif isinstance(answer, StartRefused) and answer.blocker_id:
@@ -1762,6 +1767,69 @@ def _grade_one(session: Session, run: str, plan: dict[str, Any], head: str, note
         return False
     note(f"{run}: approved with grade 1 by the session {opened.id}: {step.written[0]}, every criterion checked")
     return True
+
+
+GRADE_NOW, REQUESTED, REVIEW_WAITS = "grade", "requested", "waits"  # what follows the reviews of a change in `plan run`
+
+
+def _reviewed(session: Session, run: str, plan: dict[str, Any], adapter_name: str, key: str, note, refused: dict[str, str]) -> str:
+    """Runs every reviewing role of the plan's team that has not reviewed the head of the change yet (FR-187; ADR-0020, point 4).
+
+    One role run and one review each, written by the core with the recording
+    key. Then the change is graded (GRADE_NOW: the reviews are on record, ok or
+    not), or a review written now requests changes and the next look starts
+    the correction attempt (REQUESTED), or a role refused or failed and the
+    change waits with the reason named once (REVIEW_WAITS).
+    """
+    view = session.view(run)
+    team = plan.get("team", [])
+    verdicts = {role: review.data["verdict"] for role, review in plan_module.latest_reviews(session.read(), team, view.head).items()}
+    requesting = []
+    for role in roles_module.reviewing(team):
+        if role.key in verdicts:
+            continue
+        performed = _perform_role(session, role, view, adapter_name, key)
+        if isinstance(performed, str):
+            _waits(refused, run, performed, note)
+            return REVIEW_WAITS
+        note(f"{run}: the {role.name} reviewed the head {view.head[:7]}: role run {performed.role_run}, review {performed.review}, "
+             f"verdict {performed.verdict}")
+        if performed.verdict == role_runs.CHANGES_REQUESTED:
+            requesting.append(role.name)
+    if requesting:
+        note(f"{run}: changes requested by the {', '.join(requesting)}; a correction attempt follows within attempts.max")
+        return REQUESTED
+    return GRADE_NOW
+
+
+def _perform_role(session: Session, role, view: views.RunView, adapter_name: str, key: str):
+    """One role run on the change of the run: what it performed, or the text that says why no review came of it."""
+    try:
+        access = _role_access(session, role, adapter_name, view.record.data["provenance"]["provider"])
+        forbidden = (session.config.human_key, session.config.recording_key, ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE)
+        runner = role_runs.RoleRunner(session.project, session.records, key, session.clock, _role_adapter(access, session.clock),
+                                      forbidden_credentials=forbidden)
+        performed = runner.perform(role.key, view.run, access)
+    except (role_runs.RoleRefused, factory.adapters.UnknownAdapter) as exc:
+        return f"no review by the {role.name}: {exc}"
+    if performed.outcome == "failed":
+        return f"no review by the {role.name}: its role run {performed.role_run} failed: {performed.reason}"
+    return performed
+
+
+def _role_access(session: Session, role, adapter_name: str, implementer_provider: str) -> role_runs.Access:
+    """The access of a role from the configuration; beside the test adapter of a project an unconfigured role needs none."""
+    configured = session.config.roles.get(role.key, {})
+    if not configured and adapter_name == TEST_ADAPTER:
+        return role_runs.TEST_ACCESS
+    return role_runs.access_for(role.key, configured, implementer_provider)
+
+
+def _role_adapter(access: role_runs.Access, clock) -> role_runs.RoleAdapter:
+    """The adapter that reaches the model of a role: the test adapter needs nothing; a provider is reached with the access."""
+    if access.provider == TEST_ADAPTER:
+        return factory.adapters.get_role_adapter(TEST_ADAPTER, clock=clock)
+    return factory.adapters.get_role_adapter(access.provider, access=access)
 
 
 def _waits(refused: dict[str, str], run: str, text: str, note) -> bool:

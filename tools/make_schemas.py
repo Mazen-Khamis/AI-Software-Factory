@@ -77,7 +77,8 @@ session = s(SESSION)
 # An approval of grade 1 (RC-015, ADR-0019, proposed; FR-183): the core signs the change of a task of a plan with the
 # session key by itself. It names the plan, the grade and every criterion of grade 1 as checked; a human never has a grade.
 GRADE_CRITERIA = ("evidence_passed_for_head", "plan_approval_covers_task", "within_allowed_paths", "within_budget",
-                  "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file")
+                  "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file",
+                  "no_blocking_finding")
 criteria = obj({name: txt for name in GRADE_CRITERIA})
 schema("approval", {"covers": {"oneOf": [covers_states, covers_plan, covers_change]}, "note": {"type": "string"},
         "plan": rid("PLN"), "session": rid("SES"), "policy": s(S), "grade": {"const": 1}, "criteria": criteria},
@@ -145,20 +146,22 @@ states4 = obj({k: s(S) for k in ("frame","requirement","task","tests")})
 # specification; work orders written before work package 11, and those of other adapters, have neither rule.
 # A work order of a task of a plan may be a correction attempt or a restart (RC-015, ADR-0019, proposed): `after` names
 # the run it follows; a correction attempt has `attempt` (2 or more) and `continues` the task branch of the failed
-# attempt at its head; a restart after the default branch moved has `after` alone (FR-182, FR-184).
+# attempt at its head; a restart after the default branch moved has `after` alone (FR-182, FR-184). A correction attempt
+# after a review names the review that requested the changes (RC-016, FR-187, proposed).
 BRANCH = r"^factory/TASK-\d{4}/RUN-\d{8}T\d{6}Z-[0-9a-f]{6}$"
 continues = obj({"branch": s(BRANCH), "commit": s(C)})
 schema("workorder", {"run": rid("RUN"), "task": s(r"^TASK-\d{4}$"), "base_commit": s(C),
         "starts_from": obj({"approval": rid("APR"), "states": states4}),
         "instruction": txt, "allowed_paths": paths, "limits": limits2,
         "adapter": txt, "model_requested": txt, "credential": s(CRED),
-        "attempt": {"type": "integer", "minimum": 2}, "after": rid("RUN"), "continues": continues},
+        "attempt": {"type": "integer", "minimum": 2}, "after": rid("RUN"), "continues": continues, "review": rid("REV")},
        req=["run", "task", "base_commit", "starts_from", "instruction", "allowed_paths", "limits", "adapter", "model_requested"],
        by=factory,
        extra_rules=[{"if": {"properties": {"adapter": {"const": "claude-code"}}, "required": ["adapter"]},
                      "then": {"required": ["credential"], "properties": {"model_requested": s(MODEL)}}},
                     {"if": {"required": ["attempt"]}, "then": {"required": ["after", "continues"]}},
-                    {"if": {"required": ["continues"]}, "then": {"required": ["attempt"]}}])
+                    {"if": {"required": ["continues"]}, "then": {"required": ["attempt"]}},
+                    {"if": {"required": ["review"]}, "then": {"required": ["attempt"]}}])
 RUN_CODES = ["none","start_failed","time_limit","turn_limit","agent_error","package_rejected","cancelled"]
 # Usage has two forms. The first is the one of run records written before work package 11. The second
 # is the one of the model provider specification, section 5: reported tokens, the estimate of the tool and

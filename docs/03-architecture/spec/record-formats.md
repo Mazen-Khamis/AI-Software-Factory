@@ -259,6 +259,7 @@ criteria:                            # every criterion of FR-183, with what was 
   no_workflow_file: nothing under .github/workflows/ changes
   nothing_under_factory: nothing under .factory/ changes
   no_state_file: nothing under plans/, tasks/ or requirements/ changes
+  no_blocking_finding: the review REV-… of the Reviewer is ok with 1 finding(s)   # RC-016, ADR-0020, proposed
 covers:
   - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
 ```
@@ -348,6 +349,8 @@ instruction: |
 
   Correction attempt 2. The verification of the run RUN-… failed: tests.acceptance.test_truss_forces::test_forces. You continue the task branch of that run as it is: keep what passes, change what fails, within the allowed paths.
 ```
+
+A correction attempt may also follow a review whose verdict is `changes_requested` (RC-016, ADR-0020, proposed; added on 15 Dec 2026, not reviewed; FR-187): then the work order names the review in `review: REV-…`, and its instruction carries the blocking findings, each with the path it concerns, instead of the failed tests; the attempts of both kinds together stay within `attempts.max`.
 
 The agent of a correction attempt starts from `continues.commit`, not from `base_commit`; its package is applied there, and the core commits it on top of that head on the same branch, so that the pull request stays and the evidence is for the new head. The instruction names the failed acceptance tests as the result file of the verification reports them (`failed_tests`, [github-and-ci.md](github-and-ci.md), 4.3), or their count if it names none, and nothing of the verifier's environment. `base_commit` stays the commit of the default branch, which must not have moved. A **restart** after the default branch moved has `after` alone (FR-184): the change of the run it names passed its verification on a base the default branch has left, and only a change verified on the current default branch is merged (FR-032, github-and-ci.md, section 9), so the task is done again on a new branch from the new base; its instruction says so. The run record of an attempt or restart repeats `attempt` and `after`. A task that is not in a plan never has these fields.
 

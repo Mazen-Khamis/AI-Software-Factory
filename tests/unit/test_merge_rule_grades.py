@@ -77,17 +77,26 @@ def refused(made, records_ref, word, *, alone=True, **how):
     return decision
 
 
-def forged_approval(made, number, key=None, **changes):
+def forged_approval(made, number, key=None, parent=None, **changes):
     """The honest grade 1 approval with fields changed, as a sibling commit signed with the session key unless another is given."""
     data = {**made.approval.data, "id": new_id("APR", number), **changes}
     commit = data["covers"][0]["commit"]
     return made.project.commit("factory-records", {f"approvals/changes/{commit}/{data['id']}.yaml": yaml.safe_dump(data, sort_keys=False).encode()},
-                               key=key or made.session_key, parents=[made.before], move=False)
+                               key=key or made.session_key, parents=[parent or made.before], move=False)
 
 
-def forged_record(made, path, data, key):
+def forged_record(made, path, data, key, parent=None):
     return made.project.commit("factory-records", {path: yaml.safe_dump(data, sort_keys=False).encode()}, key=key,
-                               parents=[made.before], move=False)
+                               parents=[parent or made.before], move=False)
+
+
+def forged_review(made, number, verdict, key, parent=None):
+    """A review of the Reviewer for the head of the graded change, as a sibling commit signed with the key given (ADR-0020)."""
+    (honest,) = [r for r in made.records("review") if r.data["head"] == made.head]
+    findings = [{"severity": "blocking", "path": f"src/trusscalc/changed_by_{honest.data['run']}.txt", "text": "Forged."}] \
+        if verdict == "changes_requested" else []
+    data = {**honest.data, "id": new_id("REV", number), "findings": findings, "verdict": verdict}
+    return forged_record(made, f"reviews/{data['id']}.yaml", data, key, parent)
 
 
 def changed_files(made, *paths):
@@ -107,7 +116,8 @@ def test_the_honest_grade_1_approval_passes_the_gate_and_the_copy_decides_the_sa
 
 @pytest.mark.req("SR-052")
 @pytest.mark.parametrize("case", ["plan approval does not cover the task", "diff leaves the allowed paths", "grant does not name the plan",
-                                  "policy without plan-change", "a human approval with a grade", "a criterion missing"])
+                                  "policy without plan-change", "a human approval with a grade", "a criterion missing",
+                                  "no review of the team before the approval", "the review requests changes"])
 def test_a_grade_1_approval_that_fails_a_condition_of_sr_052_is_refused_alone(tmp_path, monkeypatch, capsys, case):
     made = graded_project(tmp_path, monkeypatch, capsys)
     records = made.approval.commit
@@ -126,11 +136,26 @@ def test_a_grade_1_approval_that_fails_a_condition_of_sr_052_is_refused_alone(tm
     elif case == "a human approval with a grade":
         records = forged_approval(made, 2, key=made.project.human, by="owner@role-human")
         word = "a grade is given by the core with a session key only"
-    else:
+    elif case == "a criterion missing":
         criteria = {name: text for name, text in made.approval.data["criteria"].items() if name != "no_dependency"}
         records = forged_approval(made, 3, criteria=criteria)
         word = "names every criterion of grade 1"
+    elif case == "no review of the team before the approval":                                   # AT-8 of ADR-0020
+        (review,) = [r for r in made.records("review") if r.data["head"] == made.head]
+        records = forged_approval(made, 4, parent=made.project.git("rev-parse", f"{review.commit}^").strip())
+        word = f"no_blocking_finding: no review of the role reviewer for the head {made.head} lies before the approval"
+    else:
+        requesting = forged_review(made, 5, "changes_requested", made.project.factory)
+        records = forged_approval(made, 6, parent=requesting)
+        word = "no_blocking_finding: the review REV-20261213T150500Z-000005 of the role reviewer requests changes"
     refused(made, records, word)
+
+
+@pytest.mark.req("SR-052", "SR-053")
+def test_a_review_forged_with_the_session_key_makes_the_records_invalid_and_the_gate_refuses_everything(tmp_path, monkeypatch, capsys):
+    made = graded_project(tmp_path, monkeypatch, capsys)
+    forged = forged_review(made, 7, "ok", made.session_key)
+    refused(made, forged_approval(made, 8, parent=forged), "a record of kind review must be signed with a key of role factory", alone=False)
 
 
 # ------------------------------------- what is never automated (ADR-0019, decision 6), whatever the policy says

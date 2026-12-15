@@ -67,6 +67,12 @@ def _places(records, run_views) -> dict[str, tuple]:
             places[record.id] = (None, None, "change_approval", "session opened")
         elif record.kind == "session-end":
             places[record.id] = (None, None, "change_approval", "session ended")
+        elif record.kind == "plan-control":                # a pause stops starts and merges (RC-015, proposed)
+            places[record.id] = (None, None, "merge", f"plan {record.data['action']}d")
+        elif record.kind == "role-run":                    # a reviewing role on the change of a run (RC-016, proposed)
+            places[record.id] = (record.data["task"], record.data["run"], "change_approval", f"role run {record.data['role']} {record.data['outcome']}")
+        elif record.kind == "review":
+            places[record.id] = (record.data["task"], record.data["run"], "change_approval", f"review of the {record.data['role']}: {record.data['verdict']}")
     for record in records:
         if record.kind == "decision":
             task, run, stage, _ = places.get(record.data["blocker"], (None, None, None, None))

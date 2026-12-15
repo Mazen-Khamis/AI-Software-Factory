@@ -653,10 +653,13 @@
                                 "run",
                                 "blocker",
                                 "grant",
-                                "session-end"
+                                "session-end",
+                                "plan-control",
+                                "role-run",
+                                "review"
                               ],
                               "x-status": "Implemented",
-                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].kind` (FR-150, proposed with RC-007); `grant` and `session-end` with RC-005"
+                              "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace[].kind` (FR-150, proposed with RC-007); `grant` and `session-end` with RC-005; `plan-control` with RC-015 and `role-run` and `review` with RC-016 (both proposed)"
                             },
                             "at": {
                               "type": "string",

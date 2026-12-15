@@ -47,6 +47,9 @@ class Access:
     credential: str          # the name of an environment variable or the path of a file that holds the key
 
 
+TEST_ACCESS = Access("test-reviewer", "test", "none")                # beside the test adapter of a project, a role needs no model either
+
+
 @dataclass(frozen=True)
 class Input:
     """One input the core hands a role: its kind as the catalog names it, what it refers to, and the text itself."""
@@ -117,6 +120,9 @@ def access_for(role_key: str, configured: dict[str, str], implementer_provider: 
     for name in ("model", "credential"):
         if not configured.get(name):
             raise RoleRefused(f"the {role.name} has no {name}: set {name} in the table [roles.{role_key}] of the configuration file")
+    if SECRETS.search(configured["credential"]):
+        raise RoleRefused(f"the credential of the {role.name} in the table [roles.{role_key}] has the form of a secret; it must be "
+                          "the name of a variable or the path of a file that holds the key, never the key")
     return Access(configured["model"], provider, configured["credential"])
 
 
@@ -194,7 +200,7 @@ class RoleRunner:
         """The role run record, then the review the catalog lets the role write; a malformed answer leaves a failed role run."""
         ids = {r.id for r in found}
         role_run_id = new_record_id("RR", ids, started)
-        problem = _review_problem(answer, _changed(request))
+        problem = _review_problem(answer, changed_paths(request))
         review_id = None if problem else new_record_id("REV", ids | {role_run_id}, ended)
         record = {"schema": "factory/role-run/1", "id": role_run_id, "created": _time(ended), "by": "factory",
                   "role": role.key, "plan": plan["id"], "task": evidence.data["task"], "run": run["id"],
@@ -242,7 +248,7 @@ def _instruction(role: roles.Role) -> str:
             "changes_requested. Only a blocking finding requests changes. You approve nothing and change nothing.")
 
 
-def _changed(request: Request) -> set[str]:
+def changed_paths(request: Request) -> set[str]:
     """The paths the diff of the request touches: the only paths a finding may name."""
     diff = next((one.text for one in request.inputs if one.kind == "diff"), "")
     return {line[6:] for line in diff.splitlines() if line.startswith("+++ b/")}

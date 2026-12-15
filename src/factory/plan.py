@@ -301,6 +301,15 @@ def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, p
         return None
     if is_ancestor(repo, head, base_commit):
         return NoStart(f"the change {head[:7]} of the run {latest['run']} of {task_id} is merged in the default branch; nothing starts")
+    requested = [r for r in latest_reviews(records, plan.get("team", []), head).values() if r.data["verdict"] == "changes_requested"]
+    if requested:                                       # a review requests changes (FR-187, proposed)
+        attempt = len(orders) + 1
+        if attempt > 1 + plan["attempts"]["max"]:
+            return NoStart(f"the review {requested[0].id} requests changes, and the task {task_id} has used its {plan['attempts']['max']} "
+                           f"correction attempts of the plan {plan['id']}; a human decides on the change")
+        return FollowUp("attempt", latest["run"], {"attempt": attempt, "after": latest["run"], "review": requested[0].id,
+                                                   "continues": {"branch": branch_name(latest), "commit": head}},
+                        review_text(attempt, latest["run"], requested[0]))
     if base_commit == latest["base_commit"]:
         return None
     return FollowUp("restart", latest["run"], {"after": latest["run"]},
@@ -313,6 +322,22 @@ def is_ancestor(repo, commit: str, of: str) -> bool:
     """Whether the commit is reachable from `of`: a change whose head is one is merged."""
     return subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", commit, of],
                           stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+
+
+def latest_reviews(records: Iterable[Record], team: list[dict[str, str]], head: str | None) -> dict[str, Record]:
+    """The latest review of each reviewing role of the team for exactly this head, by the key of the role."""
+    wanted = {role.key for role in roles.reviewing(team)}
+    return {r.data["role"]: r for r in records if r.kind == "review" and r.data["head"] == head and r.data["role"] in wanted}
+
+
+def review_text(attempt: int, after: str, review: Record) -> str:
+    """What the coding agent of a correction attempt after a review is told besides the task: the blocking findings, each
+    with the path it concerns (FR-187)."""
+    findings = "; ".join(f"{f['path']}: {f['text']}" if f["path"] != "none" else f["text"]
+                         for f in review.data["findings"] if f["severity"] == "blocking")
+    return (f"Correction attempt {attempt}. The review {review.id} of the {roles.BY_KEY[review.data['role']].name} requests changes "
+            f"to the change of the run {after}: {findings}. You continue the task branch of that run as it is: address every "
+            "finding, keep what passes, within the allowed paths.")
 
 
 def correction_text(attempt: int, after: str, result: dict[str, Any]) -> str:

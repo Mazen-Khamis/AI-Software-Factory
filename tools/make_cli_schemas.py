@@ -87,8 +87,9 @@ RESULTS = ["passed", "failed", "not executable"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
 STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
-# the grant and the end of a session (RC-005) appear as events; the sums above are those of the command center
-EVENT_KINDS = RECORD_KINDS + ["grant", "session-end"]
+# the grant and the end of a session (RC-005), the plan controls (RC-015) and the role runs and reviews (RC-016, proposed)
+# appear as events; the sums above are those of the command center
+EVENT_KINDS = RECORD_KINDS + ["grant", "session-end", "plan-control", "role-run", "review"]
 # one record as an event: its time, and the task, the run and the stage of the work it belongs to
 event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
              "stage": maybe({"enum": STAGES}), "text": text})
