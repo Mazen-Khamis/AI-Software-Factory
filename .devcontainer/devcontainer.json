@@ -1,5 +1,6 @@
 {
   "name": "ai-software-factory",
+  "runArgs": ["--init"],
   "build": {
     "dockerfile": "Dockerfile"
   },

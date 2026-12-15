@@ -37,6 +37,12 @@ def test_this_environment_has_the_packages_pyproject_names_with_the_development_
 
 
 @pytest.mark.req("IR-043")
+def test_devcontainer_starts_with_an_init_process_to_reap_orphaned_git_processes():
+    text = (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+    assert re.search(r'^\s*"runArgs": \[.*"--init".*\]', text, re.MULTILINE)
+
+
+@pytest.mark.req("IR-043")
 def test_devcontainer_installs_the_project_with_its_development_packages_when_made_and_at_every_start():
     text = (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
     created = re.search(r'^\s*"postCreateCommand": "(.*)",?$', text, re.MULTILINE).group(1)
