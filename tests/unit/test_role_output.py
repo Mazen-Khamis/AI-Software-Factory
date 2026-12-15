@@ -23,16 +23,22 @@ JSON = '{"verdict": "ok", "findings": [{"severity": "note", "path": "src/x.py", 
     ("bare json", JSON),
     ("bare yaml", YAML),
     ("windows line endings", f"```yaml\r\n{YAML.replace(chr(10), chr(13) + chr(10))}```"),
+    # the review of #116: prose before a colon reads as YAML, and a fence that quotes the diff comes before the answer
+    ("prose with a colon, no fence", f"Looking at the diff:\n{JSON}"),
+    ("a quoted yaml fence before the answer", f"The task file says:\n```yaml\nid: TASK-0001\nallowed_paths: [src/]\n```\nMy review:\n```yaml\n{YAML}```"),
+    ("a quoted json fence before the answer", 'The diff adds\n```json\n{"name": "x"}\n```\nso:\n```json\n' + JSON + "\n```"),
 ])
 def test_the_one_object_of_an_answer_is_read_in_every_form_a_model_gives_it(name, text):
-    assert role_output.read_document(text) == REVIEW, name
+    assert role_output.read_document(text, "verdict") == REVIEW, name
 
 
 @pytest.mark.req("FR-186", "FR-187")
 @pytest.mark.parametrize("text", ["I cannot review this change.", "OK", "", "```python\nprint(1)\n```", "- a list\n- not a mapping\n",
-                                  "verdict ok findings none"])
-def test_a_text_that_holds_no_object_is_read_as_nothing(text):
-    assert role_output.read_document(text) is None                       # the role run fails; the text is kept, never guessed at
+                                  "verdict ok findings none", "Looking at the diff:\n  nothing to say", '{"findings": []}',
+                                  "```yaml\nid: TASK-0001\n```"])
+def test_a_text_that_holds_no_object_with_the_required_field_is_read_as_nothing(text):
+    assert role_output.read_document(text, "verdict") is None            # the role run fails; the text is kept, never guessed at
+    assert role_output.read_document('{"ranked": []}', "verdict") is None and role_output.read_document('{"ranked": []}', "ranked") == {"ranked": []}
 
 
 @pytest.mark.req("FR-187")

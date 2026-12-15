@@ -34,12 +34,15 @@ _NO_PATH_WORDS = ("", "none", "null", "n/a", "-")
 
 # ------------------------------------------------------------------ the text of the model
 
-def read_document(text: str) -> dict[str, Any] | None:
-    """The one object the answer holds: the first code fence that is one, else the whole text as JSON or YAML, else the text
-    between the outermost braces, else the YAML from the first line `verdict:` or `findings:`. None when nothing is one."""
+def read_document(text: str, required: str) -> dict[str, Any] | None:
+    """The one object the answer holds, known by its required field (`verdict` for a review, `ranked` for the General Manager):
+    the first code fence that is such an object, else the whole text as JSON or YAML, else the text between the outermost
+    braces, else the YAML from the first line `verdict:` or `findings:`. None when nothing is one. An object without the field
+    is passed over: prose before a colon reads as YAML (`{"Looking at the diff": {...}}`), and a fence that quotes the diff is
+    not the answer (the review of #116)."""
     for candidate in _candidates(text):
         data = _parse(candidate)
-        if isinstance(data, dict):
+        if isinstance(data, dict) and required in data:
             return data
     return None
 

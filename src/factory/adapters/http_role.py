@@ -75,9 +75,9 @@ def _message(access: Access, request: Request, key: str, form: str, max_tokens: 
     return json.dumps(body).encode("utf-8"), {**headers, "content-type": "application/json"}
 
 
-def _reply(provider: str, reply: dict[str, Any]) -> tuple[dict[str, Any], str, str, dict[str, Any]]:
-    """The object the model answered (empty when its text holds none), the text itself, the model reported and the usage in the
-    run record's form, with the cost at the list price of the reported model where the factory knows one."""
+def _reply(provider: str, reply: dict[str, Any], required: str) -> tuple[dict[str, Any], str, str, dict[str, Any]]:
+    """The object the model answered, known by its required field (empty when its text holds none), the text itself, the model
+    reported and the usage in the run record's form, with the cost at the list price of the reported model where the factory knows one."""
     if provider == "anthropic":
         text = "".join(block.get("text", "") for block in reply.get("content", []) if block.get("type") == "text")
         tokens = {"input": reply.get("usage", {}).get("input_tokens", NOT_REPORTED), "output": reply.get("usage", {}).get("output_tokens", NOT_REPORTED)}
@@ -88,12 +88,12 @@ def _reply(provider: str, reply: dict[str, Any]) -> tuple[dict[str, Any], str, s
     model = reply.get("model", NOT_REPORTED)
     usage = {"billing": "api", "source": f"the messages API of {provider}", "models": {model: tokens} if model != NOT_REPORTED else NOT_REPORTED,
              "tokens": tokens, "estimated_cost_usd": use.estimate_cost(model, tokens), "billed_cost_usd": None, "turns": 1}
-    return role_output.read_document(text) or {}, text, model, usage
+    return role_output.read_document(text, required) or {}, text, model, usage
 
 
 def _answer(provider: str, reply: dict[str, Any]) -> Answer:
     """The answer of the provider as the core takes it; a text that holds no object leaves no verdict, so the role run fails."""
-    data, text, model, usage = _reply(provider, reply)
+    data, text, model, usage = _reply(provider, reply, "verdict")
     findings = tuple(Finding(str(f.get("severity")), str(f.get("path", NO_PATH)), str(f.get("text", "")))
                      for f in data.get("findings") or () if isinstance(f, dict))
     return Answer(model, usage, findings, data.get("verdict"), text)
@@ -101,7 +101,7 @@ def _answer(provider: str, reply: dict[str, Any]) -> Answer:
 
 def _ranking(provider: str, reply: dict[str, Any]) -> Ranking:
     """The ranking of the General Manager as the core takes it: identifiers and texts only; the core checks the identifiers."""
-    data, _, model, usage = _reply(provider, reply)
+    data, _, model, usage = _reply(provider, reply, "ranked")
     ranked = tuple((str(one.get("id")), str(one.get("reason", ""))) for one in data.get("ranked", []) if isinstance(one, dict))
     left_out = tuple((str(one.get("id")), str(one.get("why", ""))) for one in data.get("left_out", []) if isinstance(one, dict))
     return Ranking(model, usage, ranked, left_out)
