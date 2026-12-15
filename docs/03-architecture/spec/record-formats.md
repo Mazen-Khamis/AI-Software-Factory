@@ -40,6 +40,8 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | `factory-records` | `sessions/SES-….yaml` | grant of a session (RC-005) | human |
 | `factory-records` | `approvals/changes/<commit>/APR-….yaml` | approval of a change given in a session, `by` the session (RC-005) | session key |
 | `factory-records` | `sessions/ends/END-….yaml` | end of a session (RC-005) | session key |
+| `factory-records` | `role-runs/RR-….yaml` | run of a role of the team on one change (RC-016, ADR-0020, proposed) | factory |
+| `factory-records` | `reviews/REV-….yaml` | review of a reviewing role: findings and verdict (RC-016, proposed) | factory |
 | `draft/TASK-…` | `.factory/intents/TASK-…/intent.md`, `questions.md`, `answers.md`, `rejected.md` | intent of the human and the questions of the drafting agent (RC-013, section 5.1) | factory, signed with the recording key |
 | `draft/TASK-…` | `requirements/REQ-….yaml`, `tasks/TASK-….yaml`, files under `tests/acceptance/` | the draft of a task, in the forms of section 5; in force only after `factory approve task --from` merged it as an owner change (RC-013) | factory, from the patch of the drafting job |
 
@@ -52,7 +54,7 @@ Artifacts on the default branch change only through an approved pull request (AD
 | Requirement, task | `REQ-0001`, `TASK-0001`, numbered in sequence, never reused | human |
 | Records | `<KIND>-<time>-<6 hex>`, for example `RUN-20261124T201503Z-3f9a0c` | factory, from the time of creation and 3 random bytes |
 
-`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`, and, with RC-005, `SES` (the grant of a session) and `END` (its end). Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
+`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`, and, with RC-005, `SES` (the grant of a session) and `END` (its end); with RC-015, `PLN` (a plan, an artifact with the form of a record identifier) and `PLC` (a plan control); with RC-016 (proposed), `RR` (a role run) and `REV` (a review). Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
 
 ## 4. State identifier
 
@@ -124,7 +126,15 @@ tasks:                               # in the order they start; each one reviewa
   - {id: TASK-0004, purpose: Print the list as a table., after: [TASK-0003]}   # after: tasks that must be merged first
 attempts: {max: 3}                   # correction attempts per task after a failed verification, 0 to 3 (default 3)
 budget: {minutes: 80, cost_usd: 0.42, basis: "3 earlier runs, median 12 minutes and 0.10 USD; 2 runs per task expected"}
+team:                                # RC-016 (ADR-0020, proposed): the roles the fixed rules chose, each with its reason; written by the core
+  - {role: analyst, reason: "always: it drafted the plan"}
+  - {role: planner, reason: "always: it drafted the plan"}
+  - {role: test-designer, reason: "always: it drafted the plan"}
+  - {role: implementer, specialisation: backend, reason: "the allowed paths of TASK-0003 (no interface and no data files), TASK-0004 (no interface and no data files)"}
+  - {role: reviewer, reason: "always: every change of a plan task is reviewed before any merge"}
 ```
+
+**The team** (RC-016, [ADR-0020](../adr/ADR-0020-project-agent-teams.md), proposed; added on 15 Dec 2026, not reviewed) is derived by the core when it commits the plan to the draft branch, as the budget is, by the fixed rules of `factory.roles` from the plan's goal and the purpose, instruction and allowed paths of its tasks: the Analyst, the Planner, the Test Designer and the Reviewer always, the Implementer per specialisation of its tasks, the other roles when a rule of the catalog fires (`factory roles` lists the rules). Whatever the drafting agent wrote under `team` is replaced. `approve plan` prints the team with its reasons in the summary and refuses a plan whose team is not what the rules give for its tasks; a plan written before RC-016 has no team and is refused the same way until it holds one (FR-185). The human never configures a team.
 
 **The summary the human reads** before the one signature is the goal, every task with its purpose and its allowed paths, and the budget; `approve plan` prints it from the plan and the task files, so that every task is named. There is no limit on the number of tasks.
 
@@ -438,6 +448,45 @@ A blocker `attempts_exhausted` (RC-015, proposed) names the run whose verificati
 plan: PLN-20261213T100000Z-1a2b3c
 action: pause                        # pause | resume
 reason: The owner wants to read the first change before the rest runs.
+```
+
+**Role run** (`role-runs/RR-….yaml`; RC-016, [ADR-0020](../adr/ADR-0020-project-agent-teams.md), proposed; added on 15 Dec 2026, not reviewed). Written by the core with the recording key when a reviewing role of the plan's team worked on the change of an Implementer's run. It names the inputs the role was given, each by kind, reference and the state of the text, so that what the role saw is on record; the model asked and reported; the credential by its name, never the key; the records it wrote; its usage in the form of a run record; and how it ended. A role run `failed` left no review and names the reason (an answer outside the forms, or a finding on a path the diff does not touch).
+
+```yaml
+role: reviewer                       # a reviewing role of the catalog
+plan: PLN-20261213T100000Z-1a2b3c
+task: TASK-0003
+run: RUN-20261124T201503Z-3f9a0c     # the Implementer's run whose change was reviewed
+head: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
+adapter: openai-messages
+provider: openai
+credential: FACTORY_REVIEWER_KEY     # the name of a variable or the path of a file, never the key
+model_requested: gpt-5
+model_reported: gpt-5
+inputs:                              # exactly the scope of the role; never the trace, the run record or the work order
+  - {kind: task, ref: TASK-0003, state: "sha256:…"}
+  - {kind: tests, ref: TASK-0003, state: "sha256:…"}
+  - {kind: diff, ref: "3f2c1a9b…..9a0b1c2d…", state: "sha256:…"}
+  - {kind: evidence, ref: EV-20261124T203000Z-0d1e2f, state: "sha256:…"}
+outputs: [REV-20261124T204500Z-5e6f7a]
+usage: {billing: api, source: reported by the provider, models: not reported, tokens: {input: 5120, output: 310}, estimated_cost_usd: 0.03, billed_cost_usd: null, turns: 1}
+started: "2026-11-24T20:44:10Z"
+ended: "2026-11-24T20:44:52Z"
+outcome: completed                   # completed | failed (then `reason`)
+```
+
+**Review** (`reviews/REV-….yaml`; RC-016, ADR-0020, proposed; added on 15 Dec 2026, not reviewed). The findings and the verdict of a reviewing role on the head of a change, written by the core after it checked the answer. A finding names a path of the diff or `none`. The verdict is `changes_requested` exactly when a finding is `blocking`; `should` and `note` inform. A review approves nothing: `ok` is one criterion of grade 1 among ten, `changes_requested` makes the change grade 2 and, within `attempts.max`, starts a correction attempt that carries the findings (FR-187; built with the Reviewer).
+
+```yaml
+role: reviewer
+role_run: RR-20261124T204410Z-4d5e6f
+task: TASK-0003
+run: RUN-20261124T201503Z-3f9a0c
+head: "9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b"
+evidence: EV-20261124T203000Z-0d1e2f
+findings:
+  - {severity: should, path: src/trusscalc/forces.py, text: The sign convention is not named in the docstring.}
+verdict: ok                          # ok | changes_requested
 ```
 
 **Decision that closes a blocker** (`decisions/DEC-….yaml`) (FR-066, DR-027)

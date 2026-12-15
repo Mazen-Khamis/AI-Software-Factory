@@ -24,7 +24,8 @@ def test_every_kind_has_a_valid_example():
     kinds = {load_record(p)["schema"] for p in VALID}
     assert kinds == {f"factory/{k}/1" for k in
                      ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result", "rejection",
-                      "grant", "session-end", "policy", "plan", "plan-control")}   # grant, session-end, policy with RC-005; plan, plan-control with RC-015
+                      "grant", "session-end", "policy", "plan", "plan-control",     # grant, session-end, policy with RC-005; plan, plan-control with RC-015
+                      "role-run", "review")}                                          # role-run, review with RC-016 (proposed)
 
 
 # Each invalid example and a word the reason must contain.
@@ -63,6 +64,9 @@ INVALID = {
     "approval-grade-by-human.yaml": "session",
     "approval-criteria-without-grade.yaml": "grade",
     "policy-plan-change-without-plans.yaml": "plans",
+    # RC-016 (proposed): a role run names its credential, never a key; a review requests changes only with a blocking finding
+    "role-run-credential-is-a-secret.yaml": "credential",
+    "review-changes-requested-without-blocking.yaml": "findings",
 }
 
 

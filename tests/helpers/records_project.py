@@ -28,6 +28,8 @@ PATHS = {
     "blocker.yaml": "blockers/BLK-20261124T204000Z-4a5b6c.yaml",
     "decision.yaml": "decisions/DEC-20261124T205000Z-7d8e9f.yaml",
     "plan-control.yaml": "plan-controls/PLC-20261213T120000Z-3c4d5e.yaml",
+    "role-run.yaml": "role-runs/RR-20261124T204410Z-4d5e6f.yaml",
+    "review.yaml": "reviews/REV-20261124T204452Z-5e6f7a.yaml",
 }
 EVIDENCE_FOLDER = "evidence/EV-20261124T203000Z-0d1e2f"
 

@@ -1,0 +1,270 @@
+"""A role run: the core hands a role exactly the inputs its scope names, takes one answer back and writes the records
+(RC-016, ADR-0020, points 3 to 6, proposed).
+
+A role holds no key and no checkout. The core builds the inputs from the records branch and the project repository in
+the scope the catalog gives the role (`factory.roles`), scans them for the form of a secret, sends them to the role's
+adapter as text and takes back one answer. The answer reaches the records branch only as the records the catalog lets
+the role write, after the core checked their form and their scope; the role run itself is a record that names the
+inputs it was given, its model and its cost (FR-186, SR-053). Nothing here approves, signs, starts or merges.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import subprocess
+import tempfile
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from factory import plan as plan_module
+from factory import roles
+from factory.cli.output import SECRETS
+from factory.records import new_record_id
+from factory.records_branch import Record
+from factory.status import read_task
+
+SEVERITIES = ("blocking", "should", "note")
+OK, CHANGES_REQUESTED = "ok", "changes_requested"
+VERDICTS = (OK, CHANGES_REQUESTED)
+NO_PATH = "none"
+NOT_REPORTED = "not reported"
+OTHER_PROVIDER = {"anthropic": "openai", "openai": "anthropic"}      # the default of a reviewing role: not the Implementer's provider
+_TIME = "%Y-%m-%dT%H:%M:%SZ"
+
+
+# ------------------------------------------------------------------ the contract
+
+@dataclass(frozen=True)
+class Access:
+    """The model access of one role: names only, never a key (ADR-0020, point 5)."""
+    model: str
+    provider: str
+    credential: str          # the name of an environment variable or the path of a file that holds the key
+
+
+@dataclass(frozen=True)
+class Input:
+    """One input the core hands a role: its kind as the catalog names it, what it refers to, and the text itself."""
+    kind: str
+    ref: str
+    text: str
+
+    def state(self) -> str:
+        return "sha256:" + hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Request:
+    """What a role's adapter is given: the role, the model, the instruction of the core and the inputs; nothing else."""
+    role: str
+    model: str
+    instruction: str
+    inputs: tuple[Input, ...]
+
+
+@dataclass(frozen=True)
+class Finding:
+    severity: str
+    path: str                # a path of the diff, or `none`
+    text: str
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What a role's adapter returns: data, never a signature and never a record."""
+    model_reported: str
+    usage: Any               # the usage of the run record's form, or `not reported`
+    findings: tuple[Finding, ...] = ()
+    verdict: str | None = None
+
+
+class RoleAdapter(ABC):
+    """How the core reaches the model of a role: one request, one answer, no tools, no file system."""
+
+    @abstractmethod
+    def answer(self, request: Request) -> Answer:
+        """Send the request with the role's own access and return the answer."""
+
+    @abstractmethod
+    def describe(self) -> str:
+        """The name of the adapter."""
+
+
+class RoleRefused(Exception):
+    """No role run starts, and nothing is written; the text says why."""
+
+
+@dataclass(frozen=True)
+class Performed:
+    """What a role run left: its record, the review it wrote if any, and how it ended."""
+    role_run: str
+    outcome: str             # completed | failed
+    review: str | None = None
+    verdict: str | None = None
+    reason: str | None = None
+
+
+def access_for(role_key: str, configured: dict[str, str], implementer_provider: str) -> Access:
+    """The access of a role from the owner's `[roles.<role>]` table (ADR-0020, point 5): the provider defaults to another than
+    the Implementer's; the model and the credential name must be configured. Raises RoleRefused with what to set."""
+    role = roles.BY_KEY[role_key]
+    provider = configured.get("provider") or OTHER_PROVIDER.get(implementer_provider, "openai")
+    for name in ("model", "credential"):
+        if not configured.get(name):
+            raise RoleRefused(f"the {role.name} has no {name}: set {name} in the table [roles.{role_key}] of the configuration file")
+    return Access(configured["model"], provider, configured["credential"])
+
+
+# ------------------------------------------------------------------- the runner
+
+class RoleRunner:
+    """Performs role runs for the changes of one project and writes their records with the recording key."""
+
+    def __init__(self, repo: Path | str, records, key: Path | str, clock, adapter: RoleAdapter,
+                 forbidden_credentials: tuple[str | None, ...] = ()) -> None:
+        self.repo, self.records, self.key, self.clock, self.adapter = repo, records, key, clock, adapter
+        self.forbidden = {name for name in forbidden_credentials if name}      # the owner's own key paths and gh login
+
+    def perform(self, role_key: str, run_id: str, access: Access) -> Performed:
+        """One run of a reviewing role on the change of the Implementer's run. Raises RoleRefused when nothing may start."""
+        role = roles.BY_KEY[role_key]
+        if not role.built or role.stage != roles.REVIEWING:
+            raise RoleRefused(f"the {role.name} is selected and shown, but not built yet: it runs nothing")
+        if access.credential in self.forbidden:
+            raise RoleRefused(f"the credential of the {role.name} names the owner's own key or login; a role never uses it")
+        found = self.records.read_records()
+        order, run, evidence, plan = self._change(found, run_id)
+        if run["provenance"]["model_reported"] == access.model:
+            raise RoleRefused(f"the {role.name} would run on {access.model}, the model the Implementer reported for {run_id}; "
+                              "a reviewing role needs another model")
+        over = plan_module.over_budget(plan, plan_module.used_budget(found, plan["id"]))
+        if over:
+            raise RoleRefused(f"no role run starts: {over}")
+        inputs = self._inputs(role, order, run, evidence)
+        request = Request(role.key, access.model, _instruction(role), inputs)
+        started = self.clock.now()
+        answer = self.adapter.answer(request)
+        ended = self.clock.now()
+        return self._record(role, run, evidence, plan, access, request, answer, started, ended, found)
+
+    def _change(self, found: list[Record], run_id: str) -> tuple[dict, dict, Record, dict]:
+        """The work order, the run record, the passed evidence of the head and the plan of the Implementer's run."""
+        order = next((r.data for r in found if r.kind == "workorder" and r.data["run"] == run_id), None)
+        run = next((r.data for r in found if r.kind == "run" and r.id == run_id), None)
+        if order is None or run is None or run["outcome"] != "completed":
+            raise RoleRefused(f"the run {run_id} has no completed change to review")
+        head = run["implementation_commit"]
+        evidence = next((r for r in found if r.kind == "evidence" and r.data["agent_run"] == run_id
+                         and r.data["implementation_commit"] == head and r.data["result"] == "passed"), None)
+        if evidence is None:
+            raise RoleRefused(f"the change {head} of the run {run_id} has no passed evidence; a review follows a passed verification")
+        plan_id = plan_module.plan_of_approval(found, order["starts_from"]["approval"])
+        if plan_id is None:
+            raise RoleRefused(f"the run {run_id} is not a run of a plan task; only plan tasks are reviewed")
+        return order, run, evidence, plan_module.read_plan(self.repo, order["base_commit"], plan_id)
+
+    def _inputs(self, role: roles.Role, order: dict, run: dict, evidence: Record) -> tuple[Input, ...]:
+        """The inputs of the role's scope, built from the default branch, the task branch and the records; nothing else."""
+        base, head, task_id = order["base_commit"], run["implementation_commit"], order["task"]
+        builders = {
+            "task": lambda: Input("task", task_id, self._show(base, f"tasks/{task_id}.yaml")),
+            "tests": lambda: Input("tests", task_id, "".join(f"# {path}\n{self._show(head, path)}\n"
+                                                             for path in read_task(self.repo, base, task_id)["acceptance_tests"])),
+            "diff": lambda: Input("diff", f"{base}..{head}", self._git("diff", "--no-renames", base, head)),
+            "evidence": lambda: Input("evidence", evidence.id, self._git("show", f"{evidence.commit}:{evidence.path}")),
+            "dependency_files": lambda: Input("dependency_files", head, "".join(
+                f"# {path}\n{self._show(head, path)}\n" for path in self._paths(head) if roles.DEPENDENCY_FILES.search(path))),
+        }
+        inputs = []
+        for kind in role.reads:
+            if kind not in builders:
+                raise RoleRefused(f"the input {kind} of the {role.name} is not built yet")
+            inputs.append(builders[kind]())
+        for one in inputs:
+            if SECRETS.search(one.text):
+                raise RoleRefused(f"the input {one.kind} {one.ref} has the form of a secret; no role sees it")
+        return tuple(inputs)
+
+    def _record(self, role, run, evidence, plan, access, request, answer, started, ended, found) -> Performed:
+        """The role run record, then the review the catalog lets the role write; a malformed answer leaves a failed role run."""
+        ids = {r.id for r in found}
+        role_run_id = new_record_id("RR", ids, started)
+        problem = _review_problem(answer, _changed(request))
+        review_id = None if problem else new_record_id("REV", ids | {role_run_id}, ended)
+        record = {"schema": "factory/role-run/1", "id": role_run_id, "created": _time(ended), "by": "factory",
+                  "role": role.key, "plan": plan["id"], "task": evidence.data["task"], "run": run["id"],
+                  "head": run["implementation_commit"], "adapter": self.adapter.describe(), "provider": access.provider,
+                  "credential": access.credential, "model_requested": access.model, "model_reported": answer.model_reported,
+                  "inputs": [{"kind": one.kind, "ref": one.ref, "state": one.state()} for one in request.inputs],
+                  "outputs": [review_id] if review_id else [], "usage": answer.usage,
+                  "started": _time(started), "ended": _time(ended),
+                  "outcome": "failed" if problem else "completed", **({"reason": problem} if problem else {})}
+        self._write(record, f"role-runs/{role_run_id}.yaml")
+        if problem:
+            return Performed(role_run_id, "failed", reason=problem)
+        review = {"schema": "factory/review/1", "id": review_id, "created": _time(ended), "by": "factory",
+                  "role": role.key, "role_run": role_run_id, "task": evidence.data["task"], "run": run["id"],
+                  "head": run["implementation_commit"], "evidence": evidence.id,
+                  "findings": [{"severity": f.severity, "path": f.path, "text": f.text} for f in answer.findings],
+                  "verdict": answer.verdict}
+        self._write(review, f"reviews/{review_id}.yaml")
+        return Performed(role_run_id, "completed", review_id, answer.verdict)
+
+    # ------------------------------------------------------------------ edges
+
+    def _git(self, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(self.repo), *args], stdin=subprocess.DEVNULL, capture_output=True)
+        if done.returncode != 0:
+            raise RoleRefused(f"git {args[0]} failed in the project repository: {done.stderr.decode('utf-8', 'replace').strip()}")
+        return done.stdout.decode("utf-8", errors="replace")
+
+    def _show(self, commit: str, path: str) -> str:
+        return self._git("show", f"{commit}:{path}")
+
+    def _paths(self, commit: str) -> list[str]:
+        return self._git("ls-tree", "-r", "--name-only", commit).split()
+
+    def _write(self, data: dict[str, Any], path: str) -> None:
+        with tempfile.TemporaryDirectory(prefix="factory-role-") as tmp:
+            file = Path(tmp) / "record.yaml"
+            file.write_bytes(yaml.safe_dump(data, sort_keys=False, allow_unicode=True).encode("utf-8"))
+            self.records.write_record(file, path, self.key)
+
+
+def _instruction(role: roles.Role) -> str:
+    return (f"You are the {role.name} of the factory: {role.purpose}. Read the inputs and answer with findings, each with a severity "
+            f"({', '.join(SEVERITIES)}), the path of the diff it concerns or none, and a text, and with the verdict ok or "
+            "changes_requested. Only a blocking finding requests changes. You approve nothing and change nothing.")
+
+
+def _changed(request: Request) -> set[str]:
+    """The paths the diff of the request touches: the only paths a finding may name."""
+    diff = next((one.text for one in request.inputs if one.kind == "diff"), "")
+    return {line[6:] for line in diff.splitlines() if line.startswith("+++ b/")}
+
+
+def _review_problem(answer: Answer, changed: set[str]) -> str | None:
+    """Why the answer is no review: a verdict or a severity outside the forms, a path outside the diff, or a verdict that does
+    not follow from the findings. Such an answer is recorded as a failed role run and never as a review."""
+    if answer.verdict not in VERDICTS:
+        return f"the verdict {answer.verdict!r} is not one of {', '.join(VERDICTS)}"
+    for finding in answer.findings:
+        if finding.severity not in SEVERITIES:
+            return f"the severity {finding.severity!r} is not one of {', '.join(SEVERITIES)}"
+        if finding.path != NO_PATH and finding.path not in changed:
+            return f"the finding names {finding.path}, which the diff does not touch"
+        if not finding.text.strip():
+            return "a finding has no text"
+    blocking = any(f.severity == "blocking" for f in answer.findings)
+    if blocking != (answer.verdict == CHANGES_REQUESTED):
+        return "the verdict is changes_requested exactly when a finding is blocking"
+    return None
+
+
+def _time(when: datetime) -> str:
+    return when.strftime(_TIME)

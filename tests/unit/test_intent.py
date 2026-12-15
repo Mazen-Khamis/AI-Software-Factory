@@ -391,9 +391,12 @@ def test_an_intent_that_needs_several_tasks_is_drafted_as_a_plan_whose_budget_th
     assert f"the plan {plan_id} drafted for {NEW}" in answered.out and answered.next == f"factory approve plan {plan_id} --from {BRANCH}"
     plan = yaml.safe_load(on_branch(made, f"plans/{plan_id}.yaml"))
     assert plan["tasks"][1] == {"id": SECOND, "purpose": "Step 2.", "after": [NEW]} and plan["attempts"] == {"max": 2}
-    # the budget is the core's, not the agent's: two runs per task at the time limits, no earlier run to go by
-    assert plan["budget"] == {"minutes": 2 * 20 + 2 * 10, "cost_usd": None,
-                              "basis": "no earlier run: the time limits of the tasks; 2 runs per task expected"}
+    # the budget is the core's, not the agent's: two runs per task at the time limits, no earlier run to go by, and one run of the
+    # Reviewer per expected run at two minutes (ADR-0020, point 6); the team is the core's as well (AT-2 of ADR-0020)
+    assert plan["budget"] == {"minutes": 2 * 20 + 2 * 10 + 2 * 2 * 2, "cost_usd": None,
+                              "basis": "no earlier run: the time limits of the tasks; 2 runs per task expected; 1 reviewing role at 2 minutes per run"}
+    assert [(e["role"], e.get("specialisation")) for e in plan["team"]] == [("analyst", None), ("planner", None), ("test-designer", None),
+                                                                            ("implementer", "backend"), ("reviewer", None)]
     assert sorted(data["draft_files"]) == [f"plans/{plan_id}.yaml", "requirements/REQ-0002.yaml", "requirements/REQ-0003.yaml",
                                            f"tasks/{NEW}.yaml", f"tasks/{SECOND}.yaml", "tests/acceptance/test_report.py", SECOND_TEST]
     refused = made.factory("approve", "task", NEW, "--from", BRANCH, "--json")                 # a plan is not approved as one task
@@ -412,7 +415,7 @@ def test_an_intent_that_needs_several_tasks_is_drafted_as_a_plan_whose_budget_th
     assert approved.next == f"factory plan status {plan_id}"
     status = made.factory("plan", "status", plan_id, "--json").json["data"]
     assert [t["status"] for t in status["tasks"]] == ["approved", "approved"] and status["approval"] == record.id
-    assert status["budget"]["minutes"] == 60 and status["used"] == {"minutes": 0, "cost_usd": None, "runs": 0, "open_runs": 0}
+    assert status["budget"]["minutes"] == 68 and status["used"] == {"minutes": 0, "cost_usd": None, "runs": 0, "open_runs": 0}
 
 
 @pytest.mark.req("FR-181")

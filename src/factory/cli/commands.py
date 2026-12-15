@@ -35,6 +35,7 @@ import factory.records_branch
 import factory.verification
 from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory import grades
+from factory import roles as roles_module
 from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
@@ -260,6 +261,11 @@ def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, sh
     records = records_of(repo_dir)
     found = records.read_records()
     plan = plan_module.read_plan(repo_dir, head, plan_id)
+    differs = roles_module.team_problems(plan, {task: read_task(repo_dir, head, task) for task in plan_module.task_ids(plan)})
+    if differs:                                        # the factory picks the team, never a person or the drafting agent (FR-185)
+        raise Refused("team_differs", f"the team of the plan {plan_id} is not what the rules give: " + "; ".join(differs),
+                      action("the core writes the team when it commits a drafted plan; redraft the plan, or correct "
+                             "the plan file by an owner change so that it holds the team the rules give"))
     covers = plan_module.plan_covers(repo_dir, head, plan)
     existing = next((a.id for a in reversed(plan_module.plan_approvals(found, plan_id)) if a.data["covers"] == covers), None)
     result = {"plan": plan_id, "tasks": plan_module.task_ids(plan), "covers": covers}
@@ -544,7 +550,7 @@ NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states"
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
          "merge": "ready to merge", "open_run": "open run"}                             # what an inbox item says it waits for
 # The subcommands that only read records: they keep passed checks in the local cache (FR-148, proposed).
-READING = ("inbox", "status", "chain", "overview", "workflow", "use", "serve", "export", "session status", "plan status",
+READING = ("inbox", "status", "chain", "overview", "workflow", "use", "roles", "serve", "export", "session status", "plan status",
            "projects add", "projects list", "projects remove", "portfolio")
 REGISTRY = ("projects add", "projects list", "projects remove", "portfolio")     # answer for all registered projects
 
@@ -1173,6 +1179,20 @@ def use(session: Session, args) -> Result:
         for line in text.splitlines():
             session.out.show(line)
     return Result("done", {"rows": use_module.as_data(rows)}, session.next_from_inbox())
+
+
+def roles_catalog(session: Session, args) -> Result:
+    """The catalog of roles and the rules that pick the team of a plan (FR-185, IR-033, proposed). Reads nothing of a project;
+    the configured model and provider of each role come from the configuration file, never a credential's value."""
+    found = []
+    for role in roles_module.CATALOG:
+        configured = session.config.roles.get(role.key, {})
+        found.append({**roles_module.as_data(role), "configured": {
+            "model": configured.get("model"), "provider": configured.get("provider"),
+            "credential": "set" if configured.get("credential") else "not set"}})
+    session.out.table(("role", "stage", "built", "selected when", "model"),
+                      [(r["name"], r["stage"], "yes" if r["built"] else "not yet", r["rule"], r["configured"]["model"] or "-") for r in found])
+    return Result("done", {"roles": found})
 
 
 def _cells(lines: list[str]) -> list[str]:

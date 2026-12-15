@@ -26,6 +26,7 @@ from typing import Any
 import yaml
 
 from factory import plan as plan_module
+from factory import roles
 from factory.cli import views
 from factory.records import new_record_id
 from factory.records_branch import Record
@@ -239,7 +240,7 @@ def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: 
         raise DraftError(f"the drafting job changed nothing in the phase {phase}")
     if phase == "draft":
         if draft.plan_path in changed:
-            tree = _with_budget(repo, tree, draft, records)
+            tree = _with_team_and_budget(repo, tree, draft, records)
         problems = draft_problems(repo, tree, draft, changed)
         if problems:
             raise DraftError("the draft of the drafting job is not committed: " + "; ".join(problems))
@@ -249,15 +250,17 @@ def apply_patch(repo: Path | str, remote: str, draft: Draft, phase: str, patch: 
     return read_draft(repo, draft.task)
 
 
-def _with_budget(repo: Path | str, tree: str, draft: Draft, records: list[Record]) -> str:
-    """The tree with the budget of the plan derived by the core; the tree as it is if the plan cannot be read yet."""
+def _with_team_and_budget(repo: Path | str, tree: str, draft: Draft, records: list[Record]) -> str:
+    """The tree with the team and the budget of the plan derived by the core, whatever the agent wrote for them (FR-181,
+    FR-185); the tree as it is if the plan cannot be read yet."""
     try:
         plan = yaml.safe_load(_show(repo, tree, draft.plan_path).decode("utf-8"))
-        tasks = [read_task(repo, tree, entry["id"]) for entry in plan["tasks"]]
+        tasks = {entry["id"]: read_task(repo, tree, entry["id"]) for entry in plan["tasks"]}
         attempts = int(plan["attempts"]["max"])
+        plan["team"] = roles.select(plan, tasks)
     except (ValueError, yaml.YAMLError, ArtifactError, KeyError, TypeError):
         return tree                                    # draft_problems names what is wrong
-    plan["budget"] = plan_module.budget_for(tasks, attempts, records)
+    plan["budget"] = plan_module.budget_for(list(tasks.values()), attempts, records, plan["team"])
     content = yaml.safe_dump(plan, sort_keys=False, allow_unicode=True).encode("utf-8")
     return _tree_with(repo, tree, {draft.plan_path: content})
 

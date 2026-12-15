@@ -22,6 +22,7 @@ __all__ = [
     "AgentAdapter", "Clock", "Collected", "CollectRefused", "Description", "Ended", "FakeClock", "NotFound",
     "Package", "Pending", "PlatformError", "Running", "StartRefused", "Started", "Status", "TerminationRequested",
     "Unresolved", "check_package", "UnknownAdapter", "adapter_names", "drafting_model", "drafting_platform", "get_adapter",
+    "get_role_adapter",
 ]
 
 # name of the adapter -> (module, class). The module is imported only when the adapter is asked for.
@@ -38,6 +39,13 @@ _REGISTRY = {
 _DRAFTING = {
     "claude-code": ("factory.adapters.claude_code", "GhPlatform", "claude-sonnet-5-5"),
     "test": (None, None, "claude-sonnet-5-5"),
+}
+
+
+# name of a role adapter -> (module, class): how the core reaches the model of a role (RC-016, ADR-0020, proposed). The
+# adapter `test` answers with prepared verdicts and needs no model; an adapter per provider follows with the Reviewer.
+_ROLE_REGISTRY = {
+    "test": ("factory.adapters.scripted_role", "ScriptedRoleAdapter"),
 }
 
 
@@ -60,6 +68,15 @@ def get_adapter(name: str, **options: Any) -> AgentAdapter:
     if adapter.describe().name != name:
         raise UnknownAdapter(f"the adapter registered as {name!r} describes itself as {adapter.describe().name!r}")
     return adapter
+
+
+def get_role_adapter(name: str, **options: Any):
+    """A new adapter for role runs by its name (`factory.role_runs.RoleAdapter`)."""
+    try:
+        module, cls = _ROLE_REGISTRY[name]
+    except KeyError:
+        raise UnknownAdapter(f"unknown role adapter {name!r}; registered: {', '.join(sorted(_ROLE_REGISTRY))}") from None
+    return getattr(import_module(module), cls)(**options)
 
 
 def drafting_model(name: str) -> str:

@@ -7,3 +7,9 @@ tasks:
   - {id: TASK-0004, purpose: "Print the list as a table with two columns.", after: [TASK-0003]}
 attempts: {max: 3}
 budget: {minutes: 80, cost_usd: 0.42, basis: "3 earlier runs, median 12 minutes and 0.10 USD; 2 runs per task expected"}
+team:
+  - {role: analyst, reason: "always: it drafted the plan"}
+  - {role: planner, reason: "always: it drafted the plan"}
+  - {role: test-designer, reason: "always: it drafted the plan"}
+  - {role: implementer, specialisation: backend, reason: "the allowed paths of TASK-0003 (no interface and no data files), TASK-0004 (no interface and no data files)"}
+  - {role: reviewer, reason: "always: every change of a plan task is reviewed before any merge"}

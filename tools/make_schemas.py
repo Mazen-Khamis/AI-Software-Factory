@@ -28,7 +28,7 @@ def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
     p = {"schema": {"const": f"factory/{kind}/1"}}
     if record:
         p.update({"id": rid({"approval":"APR","rejection":"REJ","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC",
-                             "grant":"SES","session-end":"END","plan-control":"PLC"}[kind]),
+                             "grant":"SES","session-end":"END","plan-control":"PLC","role-run":"RR","review":"REV"}[kind]),
                   "created": s(T), "by": by})
     p.update(props)
     r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
@@ -94,10 +94,18 @@ schema("approval", {"covers": {"oneOf": [covers_states, covers_plan, covers_chan
 plan_task = obj({"id": s(r"^TASK-\d{4}$"), "purpose": txt,
                  "after": {"type": "array", "items": s(r"^TASK-\d{4}$"), "uniqueItems": True}}, req=["id", "purpose"])
 money = {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 0}]}
+# With RC-016 (ADR-0020, proposed) the core writes `team`: the roles the fixed rules chose for the plan, each with its reason;
+# a plan written before it has none (FR-185).
+ROLE_KEYS = ["analyst", "architect", "planner", "ux-ui-designer", "test-designer", "implementer", "reviewer", "security-engineer",
+             "devops-release", "performance-engineer", "accessibility-reviewer", "technical-writer", "verifier", "general-manager"]
+REVIEWING_ROLES = ["reviewer", "security-engineer", "devops-release", "performance-engineer", "accessibility-reviewer", "technical-writer"]
+team_entry = obj({"role": {"enum": ROLE_KEYS}, "specialisation": {"enum": ["backend", "frontend", "data"]}, "reason": txt}, req=["role", "reason"])
 schema("plan", {"id": rid("PLN"), "intent": s(r"^TASK-\d{4}$"), "goal": txt,
         "tasks": {"type": "array", "items": plan_task, "minItems": 2},
         "attempts": obj({"max": {"type": "integer", "minimum": 0, "maximum": 3}}),
-        "budget": obj({"minutes": {"type": "integer", "minimum": 1}, "cost_usd": money, "basis": txt})}, record=False)
+        "budget": obj({"minutes": {"type": "integer", "minimum": 1}, "cost_usd": money, "basis": txt}),
+        "team": {"type": "array", "items": team_entry, "minItems": 1}},
+       req=["id", "intent", "goal", "tasks", "attempts", "budget"], record=False)
 # The grant of a session (RC-005, FR-172): signed with the human key; it names the public session key, the hash
 # of the policy it was opened under, the time until which the session is valid and how many approvals it may give.
 # With RC-015 (proposed) a grant may name the plans whose routine changes the session covers (FR-183, SR-052).
@@ -205,6 +213,31 @@ schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
 # they make nothing happen, they stop and release the starts and merges of the plan (FR-182).
 schema("plan-control", {"plan": rid("PLN"), "action": {"enum": ["pause", "resume"]}, "reason": txt}, by=factory)
 schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt}, by=human)
+# A role run (RC-016, ADR-0020, point 3, proposed): written by the core with the recording key when a role of the team worked
+# on the change of an Implementer's run. It names the inputs the role was given (kind, reference and the state of the text),
+# the records it wrote, its model and its usage; `credential` is a name, never a key. A failed role run names its reason.
+RECORD_ID = r"^[A-Z]{2,3}-\d{8}T\d{6}Z-[0-9a-f]{6}$"
+INPUT_KINDS = ["task", "tests", "diff", "evidence", "requirement", "dependency_files", "result"]
+role_input = obj({"kind": {"enum": INPUT_KINDS}, "ref": txt, "state": s(S)})
+schema("role-run", {"role": {"enum": REVIEWING_ROLES}, "plan": rid("PLN"), "task": s(r"^TASK-\d{4}$"), "run": rid("RUN"), "head": s(C),
+        "adapter": txt, "provider": txt, "credential": s(r"^(?!.*(gh[pousr]_|sk-|BEGIN ))\S{1,200}$"),
+        "model_requested": txt, "model_reported": txt,
+        "inputs": {"type": "array", "items": role_input, "minItems": 1},
+        "outputs": {"type": "array", "items": s(RECORD_ID), "uniqueItems": True},
+        "usage": usage, "started": s(T), "ended": s(T), "outcome": {"enum": ["completed", "failed"]}, "reason": txt},
+       req=["role", "plan", "task", "run", "head", "adapter", "provider", "credential", "model_requested", "model_reported", "inputs",
+            "outputs", "usage", "started", "ended", "outcome"], by=factory,
+       extra_rules=[{"if": {"properties": {"outcome": {"const": "failed"}}}, "then": {"required": ["reason"]}},
+                    {"if": {"properties": {"outcome": {"const": "completed"}}}, "then": {"not": {"required": ["reason"]}}}])
+# A review (RC-016, ADR-0020, point 4, proposed): the findings and the verdict of a reviewing role on the head of a change.
+# The verdict is `changes_requested` exactly when a finding is blocking; a review approves nothing (FR-187).
+finding = obj({"severity": {"enum": ["blocking", "should", "note"]}, "path": {"oneOf": [s(PATH), {"const": "none"}]}, "text": txt})
+has_blocking = {"contains": {"properties": {"severity": {"const": "blocking"}}, "required": ["severity"]}}
+schema("review", {"role": {"enum": REVIEWING_ROLES}, "role_run": rid("RR"), "task": s(r"^TASK-\d{4}$"), "run": rid("RUN"), "head": s(C),
+        "evidence": rid("EV"), "findings": {"type": "array", "items": finding}, "verdict": {"enum": ["ok", "changes_requested"]}},
+       by=factory,
+       extra_rules=[{"if": {"properties": {"verdict": {"const": "changes_requested"}}}, "then": {"properties": {"findings": has_blocking}}},
+                    {"if": {"properties": {"verdict": {"const": "ok"}}}, "then": {"properties": {"findings": {"not": has_blocking}}}}])
 # Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
 # is written by the workflow without the factory; read with the same loader.
 count = {"type": "integer", "minimum": 0}
