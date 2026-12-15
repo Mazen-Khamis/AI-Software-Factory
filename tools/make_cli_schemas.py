@@ -114,7 +114,7 @@ team_row = obj({"role": text, "name": text, "specialisation": maybe(text), "reas
 attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "outcome": text, "phase": {"enum": PHASES},
                    "verification": maybe(text), "approval": maybe(rid("APR")), "grade": maybe({"const": 1}),
                    "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text), "reviews": many(review_row)})
-plan_status_data = obj({
+plan_status_fields = {
     "plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number, "team": many(team_row),
     "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
                        "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "runs": many(attempt_row)})),
@@ -122,7 +122,10 @@ plan_status_data = obj({
                  "role_runs": number}),
     "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC")), "paused": flag,
     "commands": obj({"pause": maybe(text), "resume": maybe(text)}),              # none in a public snapshot (FR-166)
-    "approved_by_plan": many(obj({"approval": rid("APR"), "run": s(RUN), "task": task, "created": text}))})
+    "approved_by_plan": many(obj({"approval": rid("APR"), "run": s(RUN), "task": task, "created": text}))}
+plan_status_data = obj(plan_status_fields)
+# a failed role run whose head the role has not reviewed since, with where the answers of the model are kept on this machine
+failed_role_run = obj({"role_run": rid("RR"), "role": text, "run": s(RUN), "reason": text, "kept": maybe(text)})
 
 # A proposal of the General Manager (RC-017, ADR-0021, point 4, proposed): the fact the core found, the reason of the model, the
 # links and the command the core prepared; `rank` 1 is what the human should do first
@@ -212,7 +215,7 @@ DATA = {
         "draft": obj({"branch": text, "head": s(COMMIT), "owner_branch": maybe(text), "pull_request": maybe(number),
                       "merge": maybe(s(COMMIT)), "files": many(text)})},
         required=["plan"]),
-    "plan status": plan_status_data,
+    "plan status": obj({**plan_status_fields, "failed_role_runs": many(failed_role_run)}),
     # RC-017 (FR-188, FR-189, proposed): the General Manager; proposals are files of the human's state, never records of a project
     "gm run": {"anyOf": [obj({"run": rid("GMR"), "outcome": {"enum": GM_OUTCOMES}, "candidates": number, "left_out": number,
                              "reason": maybe(text), "proposals": many(proposal_row)}),

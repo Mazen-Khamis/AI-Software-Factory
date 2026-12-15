@@ -15,7 +15,7 @@ import os
 import subprocess
 import tempfile
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -23,17 +23,16 @@ from typing import Any
 import yaml
 
 from factory import plan as plan_module
+from factory import role_output
 from factory import roles
-from factory.cli.output import SECRETS
-from factory.records import new_record_id
+from factory.records import form_problem, new_record_id
 from factory.records_branch import Record
+from factory.role_output import CHANGES_REQUESTED, NO_PATH, NOT_REPORTED, OK
+from factory.secret_forms import SECRETS
 from factory.status import read_task
 
 SEVERITIES = ("blocking", "should", "note")
-OK, CHANGES_REQUESTED = "ok", "changes_requested"
 VERDICTS = (OK, CHANGES_REQUESTED)
-NO_PATH = "none"
-NOT_REPORTED = "not reported"
 OTHER_PROVIDER = {"anthropic": "openai", "openai": "anthropic"}      # the default of a reviewing role: not the Implementer's provider
 # The variables no role's credential may name (SR-053): the owner's keys, the gh login and the model keys of the human;
 # the key files come per project from `forbidden_credentials`.
@@ -67,11 +66,14 @@ class Input:
 
 @dataclass(frozen=True)
 class Request:
-    """What a role's adapter is given: the role, the model, the instruction of the core and the inputs; nothing else."""
+    """What a role's adapter is given: the role, the model, the instruction of the core and the inputs; nothing else. For the
+    one corrective retry, also the previous answer of the model and why it was not accepted."""
     role: str
     model: str
     instruction: str
     inputs: tuple[Input, ...]
+    previous: str | None = None
+    correction: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,11 +85,12 @@ class Finding:
 
 @dataclass(frozen=True)
 class Answer:
-    """What a role's adapter returns: data, never a signature and never a record."""
+    """What a role's adapter returns: data, never a signature and never a record; `text` is the answer as the model gave it."""
     model_reported: str
     usage: Any               # the usage of the run record's form, or `not reported`
     findings: tuple[Finding, ...] = ()
     verdict: str | None = None
+    text: str = ""
 
 
 @dataclass(frozen=True)
@@ -122,12 +125,16 @@ class RoleRefused(Exception):
 
 @dataclass(frozen=True)
 class Performed:
-    """What a role run left: its record, the review it wrote if any, and how it ended."""
+    """What a role run left: its record, the review it wrote if any, how it ended, its usage, and for a failed one where the
+    answers of the model are kept."""
     role_run: str
     outcome: str             # completed | failed
     review: str | None = None
     verdict: str | None = None
     reason: str | None = None
+    usage: Any = None
+    model: str | None = None  # the model reported
+    kept: str | None = None   # where the answers of a failed role run are kept, or why they could not be
 
 
 def access_for(role_key: str, configured: dict[str, str], implementer_provider: str) -> Access:
@@ -142,6 +149,26 @@ def access_for(role_key: str, configured: dict[str, str], implementer_provider: 
         raise RoleRefused(f"the credential of the {role.name} in the table [roles.{role_key}] has the form of a secret; it must be "
                           "the name of a variable or the path of a file that holds the key, never the key")
     return Access(configured["model"], provider, configured["credential"])
+
+
+def read_credential(credential: str) -> str:
+    """The key the credential names: the value of the variable, else the content of the file; empty when there is neither.
+    Never shown, never recorded."""
+    value = os.environ.get(credential, "").strip()
+    if value:
+        return value
+    try:
+        return Path(credential).read_text(encoding="utf-8").strip() if Path(credential).is_file() else ""
+    except OSError:
+        return ""
+
+
+def credential_problem(credential: str) -> str | None:
+    """Why the credential gives this process no key, or None while it does; the value is read and never shown."""
+    if read_credential(credential):
+        return None
+    return (f"the credential {credential} gives this process no key: the variable {credential} is not set and no file {credential} "
+            "can be read; a window opened before the variable was set does not see it")
 
 
 def forbidden_credentials(*key_files: Path | str | None) -> frozenset[str]:
@@ -202,9 +229,22 @@ class RoleRunner:
         inputs = self._inputs(role, order, run, evidence)
         request = Request(role.key, access.model, _instruction(role), inputs)
         started = self.clock.now()
-        answer = self.adapter.answer(request)
+        answer, problems, texts = self._ask(request)
         ended = self.clock.now()
-        return self._record(role, run, evidence, plan, access, request, answer, started, ended, found)
+        return self._record(role, run, evidence, plan, access, request, answer, problems, texts, started, ended, found)
+
+    def _ask(self, request: Request) -> tuple[Answer, list[str], list[str]]:
+        """One answer, and after one that is no review, one corrected answer from the same model: the error goes back once.
+        Returns the last answer in the forms of the record, the problem of every answer, and every answer as text."""
+        changed = changed_paths(request)
+        answer = role_output.conform(self.adapter.answer(request), self.repo)
+        problem = _review_problem(answer, changed)
+        if problem is None:
+            return answer, [], [answer.text]
+        again = role_output.conform(self.adapter.answer(replace(request, previous=answer.text, correction=problem)), self.repo)
+        again = replace(again, usage=role_output.summed_usage(answer.usage, again.usage))
+        second = _review_problem(again, changed)
+        return again, [problem, *([second] if second else [])], [answer.text, again.text]
 
     def _change(self, found: list[Record], run_id: str) -> tuple[dict, dict, Record, dict]:
         """The work order, the run record, the passed evidence of the head and the plan of the Implementer's run."""
@@ -244,12 +284,23 @@ class RoleRunner:
                 raise RoleRefused(f"the input {one.kind} {one.ref} has the form of a secret; no role sees it")
         return tuple(inputs)
 
-    def _record(self, role, run, evidence, plan, access, request, answer, started, ended, found) -> Performed:
-        """The role run record, then the review the catalog lets the role write; a malformed answer leaves a failed role run."""
+    def _record(self, role, run, evidence, plan, access, request, answer, problems, texts, started, ended, found) -> Performed:
+        """The role run record, then the review the catalog lets the role write; an answer that is no review, also after the
+        retry, leaves a failed role run whose answers are kept in the state of the human."""
         ids = {r.id for r in found}
         role_run_id = new_record_id("RR", ids, started)
-        problem = _review_problem(answer, changed_paths(request))
-        review_id = None if problem else new_record_id("REV", ids | {role_run_id}, ended)
+        review_id = new_record_id("REV", ids | {role_run_id}, ended)
+        review = {"schema": "factory/review/1", "id": review_id, "created": _time(ended), "by": "factory",
+                  "role": role.key, "role_run": role_run_id, "task": evidence.data["task"], "run": run["id"],
+                  "head": run["implementation_commit"], "evidence": evidence.id,
+                  "findings": [{"severity": f.severity, "path": f.path, "text": f.text} for f in answer.findings],
+                  "verdict": answer.verdict}
+        problem = problems[-1] if len(problems) == len(texts) else None   # every answer failed: the role run fails
+        if problem is None and (form := form_problem(review)):             # the form is checked before anything is written
+            problem = f"the review does not conform to its format: {form}"
+            problems.append(problem)
+        if problem:
+            review_id = None
         record = {"schema": "factory/role-run/1", "id": role_run_id, "created": _time(ended), "by": "factory",
                   "role": role.key, "plan": plan["id"], "task": evidence.data["task"], "run": run["id"],
                   "head": run["implementation_commit"], "adapter": self.adapter.describe(), "provider": access.provider,
@@ -260,14 +311,10 @@ class RoleRunner:
                   "outcome": "failed" if problem else "completed", **({"reason": problem} if problem else {})}
         self._write(record, f"role-runs/{role_run_id}.yaml")
         if problem:
-            return Performed(role_run_id, "failed", reason=problem)
-        review = {"schema": "factory/review/1", "id": review_id, "created": _time(ended), "by": "factory",
-                  "role": role.key, "role_run": role_run_id, "task": evidence.data["task"], "run": run["id"],
-                  "head": run["implementation_commit"], "evidence": evidence.id,
-                  "findings": [{"severity": f.severity, "path": f.path, "text": f.text} for f in answer.findings],
-                  "verdict": answer.verdict}
+            kept = role_output.kept_sentence(role_run_id, texts, problems)
+            return Performed(role_run_id, "failed", reason=problem, usage=answer.usage, model=answer.model_reported, kept=kept)
         self._write(review, f"reviews/{review_id}.yaml")
-        return Performed(role_run_id, "completed", review_id, answer.verdict)
+        return Performed(role_run_id, "completed", review_id, answer.verdict, usage=answer.usage, model=answer.model_reported)
 
     # ------------------------------------------------------------------ edges
 
@@ -303,8 +350,10 @@ def changed_paths(request: Request) -> set[str]:
 
 
 def _review_problem(answer: Answer, changed: set[str]) -> str | None:
-    """Why the answer is no review: a verdict or a severity outside the forms, a path outside the diff, or a verdict that does
-    not follow from the findings. Such an answer is recorded as a failed role run and never as a review."""
+    """Why the answer is no review: no verdict, a verdict or a severity outside the forms, a path outside the diff, or a verdict
+    that does not follow from the findings. Such an answer is recorded as a failed role run and never as a review."""
+    if answer.verdict is None:
+        return "the answer holds no verdict: it must be one object with the fields verdict and findings"
     if answer.verdict not in VERDICTS:
         return f"the verdict {answer.verdict!r} is not one of {', '.join(VERDICTS)}"
     for finding in answer.findings:

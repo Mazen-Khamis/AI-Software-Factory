@@ -14,10 +14,15 @@ sum of that kind a lower bound, and the row says so.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterable
 
 NOT_REPORTED = "not reported"
+# The list prices the factory estimates with, data beside the code (model-prices.json); the assistant and the role runs use them.
+USD_PER_MILLION = {model: (price["input"], price["output"]) for model, price in
+                   json.loads((Path(__file__).with_name("model-prices.json")).read_text(encoding="utf-8"))["usd_per_million_tokens"].items()}
 KINDS = ("input", "output", "cache_creation", "cache_read")
 SEVERAL_MODELS = "several models"
 
@@ -113,6 +118,22 @@ def estimate_of(usage: Any) -> float | None:
     # the form of run records before work package 11 names the estimate `cost_usd`
     cost = usage["estimated_cost_usd"] if "estimated_cost_usd" in usage else usage.get("cost_usd")
     return cost if _number(cost) else None
+
+
+def estimate_cost(model: str, tokens: Any) -> float | str:
+    """The cost of the reported input and output tokens at the list price of the model, or `not reported` where the model has no
+    price or a count is missing: the factory never guesses a price (model provider, section 6)."""
+    price = USD_PER_MILLION.get(model)
+    counts = [tokens.get(kind) for kind in ("input", "output")] if isinstance(tokens, dict) else [None, None]
+    if price is None or not all(type(count) is int and count >= 0 for count in counts):
+        return NOT_REPORTED
+    return round((counts[0] * price[0] + counts[1] * price[1]) / 1e6, 6)
+
+
+def cost_text(usage: Any, model: str) -> str:
+    """The estimate of a role run in words: the amount, or why there is none."""
+    cost = estimate_of(usage)
+    return f"estimated cost {cost:.4f} USD" if cost is not None else f"cost not estimated: no list price for the model {model}"
 
 
 def as_data(rows: list[UseRow]) -> list[dict[str, Any]]:

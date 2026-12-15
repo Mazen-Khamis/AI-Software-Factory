@@ -213,7 +213,7 @@ def test_the_assistant_imports_nothing_that_signs_writes_merges_or_calls_github(
                 for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
     assert imported == {"__future__.annotations", "collections", "json", "os", "re", "urllib.error", "urllib.request",
                         "dataclasses.dataclass", "pathlib.Path", "typing.Any", "typing.Callable", "factory.local_cache",
-                        "factory.center.resources"}
+                        "factory.center.resources", "factory.use.USD_PER_MILLION"}
     assert sorted([*assistant.READERS, "navigate"]) == sorted(TOOL_NAMES)
     assert "subprocess" not in imported and "ANTHROPIC_API_KEY" not in Path(assistant.__file__).read_text(encoding="utf-8").replace(
         "never ANTHROPIC_API_KEY", "")

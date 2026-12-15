@@ -17,11 +17,12 @@ a token or of a private key.
 from __future__ import annotations
 
 import os
-import re
 import sys
 import time
 from contextlib import contextmanager
 from typing import Any, Iterable
+
+from factory.secret_forms import SECRETS
 
 GREEN, YELLOW, RED = "green", "yellow", "red"
 COLOURS = {
@@ -35,11 +36,7 @@ COLOURS = {
 }
 _COLOUR_OF = {word: colour for colour, words in COLOURS.items() for word in words}
 
-# What has the form of a secret: tokens of GitHub and of the model provider, and the head of a private key.
-SECRETS = re.compile(
-    r"gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{8,}|"
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)")
-REPLACED = "[removed: has the form of a secret]"
+REPLACED = "[removed: has the form of a secret]"      # what replaces a text of the form SECRETS names
 
 
 def scrub(text: str) -> str:

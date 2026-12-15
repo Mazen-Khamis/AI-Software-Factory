@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from factory.adapters.base import Clock
+import json
 import re
+
+from factory.adapters.base import Clock
 
 from factory.role_runs import CHANGES_REQUESTED, NO_PATH, Answer, Finding, Ranking, Request, RoleAdapter, changed_paths
 
@@ -34,7 +36,8 @@ class ScriptedRoleAdapter(RoleAdapter):
         if verdict == CHANGES_REQUESTED and not findings:
             path = min(changed_paths(request), default=NO_PATH)
             findings = (Finding("blocking", path, "The test adapter requests a change here."),)
-        return Answer(self.model_reported, usage, findings, verdict)
+        text = json.dumps({"verdict": verdict, "findings": [{"severity": f.severity, "path": f.path, "text": f.text} for f in findings]})
+        return Answer(self.model_reported, usage, findings, verdict, text)
 
     def propose(self, request: Request, max_tokens: int) -> Ranking:
         """The candidates oldest first, each with its fact as the reason; or the ranking the test prepared."""

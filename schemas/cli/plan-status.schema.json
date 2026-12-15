@@ -526,6 +526,46 @@
             ],
             "additionalProperties": false
           }
+        },
+        "failed_role_runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role_run": {
+                "type": "string",
+                "pattern": "^RR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              "role": {
+                "type": "string"
+              },
+              "run": {
+                "type": "string",
+                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "kept": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "role_run",
+              "role",
+              "run",
+              "reason",
+              "kept"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -543,7 +583,8 @@
         "paused_by_control",
         "paused",
         "commands",
-        "approved_by_plan"
+        "approved_by_plan",
+        "failed_role_runs"
       ],
       "additionalProperties": false
     },

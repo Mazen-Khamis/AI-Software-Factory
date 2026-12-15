@@ -18,7 +18,7 @@ import yaml
 
 from factory import local_cache, plan as plan_module
 from factory.cli.config import config_file
-from factory.cli.output import SECRETS
+from factory.secret_forms import SECRETS
 from factory.records import new_record_id
 from factory.role_runs import Access, Input, Ranking, Request, RoleAdapter, RoleRefused
 
