@@ -1,6 +1,6 @@
 # ADR-0020: Project Agent Teams: a Catalog of Roles, Chosen by Rules, Working Through Records (Step B.5)
 
-Status: proposed, 14 Dec 2026. Written by a coding agent from the owner's six decisions of 14 Dec 2026 for the owner's acceptance; not accepted, not in force. Step B.5 is built on it as a proposal: nothing of it reaches a project before RC-016 is approved and this record accepted. Belongs to the change record RC-016, proposed in [changes.md](../../02-requirements/changes.md). Builds on [ADR-0016](ADR-0016-intent-to-draft.md) (the drafting agent, independence I1 to I3), [ADR-0019](ADR-0019-plans-and-graded-approvals.md) (plans, correction attempts, grade 1) and [ADR-0013](ADR-0013-session-key.md) (the session key). Follows the [architecture principles](../principles.md). The General Manager of step B.4 is one more role of this framework, above all projects (ADR-0021, proposed with step B.4).
+Status: accepted, 15 Dec 2026, Mazen Khamis; in force with RC-016, approved 15 Dec 2026. Written by a coding agent from the owner's six decisions of 14 Dec 2026 for the owner's decision; the six open points were decided by the owner on 15 Dec 2026, each as the record recommended. Step B.5 was built on it as a proposal (pull requests #97 and #106 to #109 of 14 Dec 2026); nothing of it reaches a project before the owner ships the changed gate file (ADR-0008). Belongs to the change record RC-016 in [changes.md](../../02-requirements/changes.md). Builds on [ADR-0016](ADR-0016-intent-to-draft.md) (the drafting agent, independence I1 to I3), [ADR-0019](ADR-0019-plans-and-graded-approvals.md) (plans, correction attempts, grade 1) and [ADR-0013](ADR-0013-session-key.md) (the session key). Follows the [architecture principles](../principles.md). The General Manager of step B.4 is one more role of this framework, above all projects ([ADR-0021](ADR-0021-general-manager.md), accepted 15 Dec 2026).
 
 ## Requirements served
 
@@ -147,17 +147,17 @@ Unit tests with temporary repositories, the test adapters and the fake of GitHub
 | AT-11 | the role adapter of a test | needs no model and no network; answers prepared verdicts; the records it yields pass the schemas |
 | AT-12 | the command center | the team, the role runs and the reviews of a plan are shown read-only in both frontends, from the contract's resources |
 
-## Open for the human
+## Decided by the owner, 15 Dec 2026
 
-Points these decisions do not settle; each answerable in one line.
+The six points that were open for the human; the owner took the recommendation of this record on each, and step B.5 is built to them.
 
-1. **The default model names of the second provider.** Recommendation: ship `openai` with the model name the owner sets once in `config.toml`; until then the Reviewer refuses to run and says what to set.
-2. **May the Security Engineer be selected for every plan** rather than by the rules of point 2? Recommendation: by the rules; the owner may widen a rule by a change record.
-3. **Should a finding of severity `should` start a correction attempt** as `blocking` does? Recommendation: no; only `blocking` requests changes, the rest informs.
-4. **Where the reviewing roles run.** Recommendation: on the owner's machine in the core's process (A1); a GitHub job (A2) when a role needs a checkout.
-5. **Do role runs count toward the ten approvals of a session?** Recommendation: no; a role approves nothing.
-6. **Should the reviews be shown to the Implementer of the next task of the plan?** Recommendation: no; only the findings of its own change in a correction attempt.
+1. **The model of the second provider**: the factory ships `openai` as the provider and no model name; the owner sets the model name once in `config.toml`, and until then the Reviewer refuses to run and says what to set.
+2. **The Security Engineer is selected by the rules** of point 2, not for every plan; the owner may widen a rule by a change record.
+3. **Only a finding of severity `blocking` requests changes** and starts a correction attempt; `should` and `note` inform.
+4. **The reviewing roles run on the owner's machine in the core's process** (A1); a GitHub job (A2) when a role needs a checkout.
+5. **Role runs do not count toward the ten approvals of a session**: a role approves nothing.
+6. **The reviews are not shown to the Implementer of the next task** of the plan; it gets only the findings of its own change in a correction attempt.
 
 ## Accepted by
 
-Open
+Mazen Khamis, 15 Dec 2026
