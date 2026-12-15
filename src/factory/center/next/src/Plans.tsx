@@ -6,11 +6,12 @@ import sample from '../../../../../docs/03-architecture/spec/command-center/fixt
 
 type Plan = PlansData['plans'][number]
 type Attempt = Plan['tasks'][number]['runs'][number]
+type Finding = Attempt['reviews'][number]['findings'][number] & {run:string, role:string}
 
 function budgetText(plan:Plan) {
   const cost = plan.used.cost_usd !== null && plan.budget.cost_usd !== null ?
     ' · ' + plan.used.cost_usd.toFixed(2) + ' of ' + plan.budget.cost_usd.toFixed(2) + ' USD' : ''
-  return plan.used.minutes + ' of ' + plan.budget.minutes + ' minutes' + cost + ' · ' + plan.used.runs + ' runs'
+  return plan.used.minutes + ' of ' + plan.budget.minutes + ' minutes' + cost + ' · ' + plan.used.runs + ' runs · ' + plan.used.role_runs + ' role runs'
 }
 
 function stateText(plan:Plan) {
@@ -24,14 +25,37 @@ function gradeText(attempt:Attempt) {
   return attempt.approval ? 'grade 2 · signed by the human' : '–'
 }
 
-// The chain of attempts of one task: each run, the run it followed, how it ended and the approval of its change with its grade.
+function reviewsText(attempt:Attempt) {
+  if (!attempt.reviews.length) return '–'
+  return attempt.reviews.map(review => review.role + ': ' + review.verdict + ' · ' + review.findings.length + ' finding(s) · ' + review.model).join('; ')
+}
+
+// The team the rules chose for the plan, each role with the reason (RC-016): shown, never configured here.
+function Team({team}:{team:Plan['team']}) {
+  return <table><thead><tr><th>Role</th><th>Specialisation</th><th>Selected because</th><th>Runs in the factory</th></tr></thead>
+    <tbody>{team.map(role => <tr key={role.role + (role.specialisation ?? '')}>
+      <td>{role.name}</td><td>{role.specialisation ?? '–'}</td><td>{role.reason}</td><td>{role.built ? 'built' : 'not built yet'}</td>
+    </tr>)}</tbody></table>
+}
+
+// The chain of attempts of one task: each run, the run it followed, how it ended, its reviews and the approval of its change.
 function Attempts({attempts}:{attempts:Attempt[]}) {
   if (!attempts.length) return <p>Not started yet.</p>
-  return <table><thead><tr><th>Attempt</th><th>Run</th><th>After</th><th>Outcome</th><th>Verification</th><th>Approval</th><th>Grade</th></tr></thead>
+  return <table><thead><tr><th>Attempt</th><th>Run</th><th>After</th><th>Outcome</th><th>Verification</th><th>Reviews</th><th>Approval</th><th>Grade</th></tr></thead>
     <tbody>{attempts.map(attempt => <tr key={attempt.run}>
       <td>{attempt.attempt}</td><td><code>{attempt.run}</code></td><td><code>{attempt.after ?? '–'}</code></td>
-      <td>{attempt.outcome}</td><td>{attempt.verification ?? '–'}</td><td><code>{attempt.approval ?? '–'}</code></td><td>{gradeText(attempt)}</td>
+      <td>{attempt.outcome}</td><td>{attempt.verification ?? '–'}</td><td>{reviewsText(attempt)}</td>
+      <td><code>{attempt.approval ?? '–'}</code></td><td>{gradeText(attempt)}</td>
     </tr>)}</tbody></table>
+}
+
+// Every finding of the reviews of a task, with the run and the role it comes from; nothing when there is none.
+function Findings({attempts}:{attempts:Attempt[]}) {
+  const findings:Finding[] = attempts.flatMap(attempt => attempt.reviews.flatMap(review =>
+    review.findings.map(finding => ({...finding, run:attempt.run, role:review.role}))))
+  if (!findings.length) return null
+  return <ul>{findings.map((finding, index) => <li key={index}>
+    <code>{finding.run}</code> · {finding.role} · {finding.severity} · <code>{finding.path}</code> · {finding.text}</li>)}</ul>
 }
 
 function PlanCard({plan}:{plan:Plan}) {
@@ -39,11 +63,14 @@ function PlanCard({plan}:{plan:Plan}) {
     <h3><code>{plan.plan}</code></h3>
     <p><b>{plan.goal}</b></p>
     <p>{stateText(plan)}<br/>Budget used · {budgetText(plan)}<br/>Attempts allowed per task · {plan.attempts_max}</p>
+    <h4>Team</h4>
+    <Team team={plan.team}/>
     {plan.tasks.map(task => <details key={task.id}>
       <summary>{task.id} · {task.purpose} · {task.status} · {task.phase ?? 'not started'} · attempts {task.attempts} of {plan.attempts_max}
         {task.open_blocker && <> · blocker {task.open_blocker}</>}</summary>
       {task.after.length > 0 && <p>After {task.after.join(', ')}</p>}
       <Attempts attempts={task.runs}/>
+      <Findings attempts={task.runs}/>
     </details>)}
     <h4>Approved by the plan, read it</h4>
     <Audit rows={plan.approved_by_plan}/>

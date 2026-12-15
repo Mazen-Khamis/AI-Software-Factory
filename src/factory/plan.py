@@ -190,7 +190,7 @@ def used_budget(records: Iterable[Record], plan_id: str) -> dict[str, Any]:
     counted = runs + [r.data for r in records if r.kind == "role-run" and r.data["plan"] == plan_id]
     costs = [cost for cost in (_cost(run) for run in counted) if cost is not None]
     return {"minutes": round(sum(_minutes(run) for run in counted), 1), "cost_usd": round(sum(costs), 2) if costs else None,
-            "runs": len(runs), "open_runs": len(orders) - len(runs)}
+            "runs": len(runs), "open_runs": len(orders) - len(runs), "role_runs": len(counted) - len(runs)}
 
 
 def over_budget(plan: dict[str, Any], used: dict[str, Any]) -> str | None:

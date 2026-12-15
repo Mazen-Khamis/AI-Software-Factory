@@ -14,6 +14,43 @@
         "goal": "Report the force of every member and the reaction at every support",
         "approval": "APR-20261213T101500Z-2b3c4d",
         "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
         "tasks": [
           {
             "id": "TASK-0001",
@@ -35,7 +72,8 @@
                 "approval": null,
                 "grade": null,
                 "approved_by": null,
-                "approved_at": null
+                "approved_at": null,
+                "reviews": []
               },
               {
                 "run": "RUN-20261213T110500Z-4d5e6f",
@@ -47,7 +85,23 @@
                 "approval": "APR-20261213T114000Z-6f7a8b",
                 "grade": 1,
                 "approved_by": "session",
-                "approved_at": "2026-12-13T11:40:00Z"
+                "approved_at": "2026-12-13T11:40:00Z",
+                "reviews": [
+                  {
+                    "review": "REV-20261213T113500Z-5e6f7a",
+                    "role": "reviewer",
+                    "verdict": "ok",
+                    "findings": [
+                      {
+                        "severity": "should",
+                        "path": "src/trusscalc/forces.py",
+                        "text": "The sign convention is not named in the docstring."
+                      }
+                    ],
+                    "role_run": "RR-20261213T113000Z-4d5e6f",
+                    "model": "gpt-5"
+                  }
+                ]
               }
             ]
           },
@@ -71,7 +125,8 @@
                 "approval": null,
                 "grade": null,
                 "approved_by": null,
-                "approved_at": null
+                "approved_at": null,
+                "reviews": []
               }
             ]
           },
@@ -99,7 +154,8 @@
           "minutes": 31,
           "cost_usd": 0.17,
           "runs": 3,
-          "open_runs": 0
+          "open_runs": 0,
+          "role_runs": 1
         },
         "over_budget": null,
         "paused_by": [],

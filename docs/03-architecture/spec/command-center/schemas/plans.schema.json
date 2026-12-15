@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://factory.invalid/command-center/0/schemas/plans.schema.json",
-  "title": "data of the plans of a project: each plan as a group of tasks with the chain of attempts under each task, the grade of every approval and the budget used",
+  "title": "data of the plans of a project: each plan as a group of tasks with the chain of attempts under each task, the grade of every approval and the budget used; with RC-016 (proposed) the team of each plan and the reviews of every attempt with their findings",
   "description": "Proposal, not approved (RC-015, ADR-0019; IR-032). The data of `factory plan list --json` with the project of the server. Read-only: the server and the frontend derive nothing and start nothing; pause and resume are prepared as commands the human runs (IR-028).",
   "type": "object",
   "properties": {
@@ -88,6 +88,58 @@
             "minimum": 0,
             "x-status": "Proposed",
             "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+          },
+          "team": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "x-status": "Proposed",
+                  "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                },
+                "name": {
+                  "type": "string",
+                  "x-status": "Proposed",
+                  "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                },
+                "specialisation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Proposed",
+                  "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                },
+                "reason": {
+                  "type": "string",
+                  "x-status": "Proposed",
+                  "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                },
+                "built": {
+                  "type": "boolean",
+                  "x-status": "Proposed",
+                  "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                }
+              },
+              "x-status": "Proposed",
+              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)",
+              "required": [
+                "role",
+                "name",
+                "specialisation",
+                "reason",
+                "built"
+              ],
+              "additionalProperties": false
+            },
+            "x-status": "Proposed",
+            "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
           },
           "tasks": {
             "type": "array",
@@ -292,6 +344,94 @@
                         ],
                         "x-status": "Proposed",
                         "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                      },
+                      "reviews": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "review": {
+                              "type": "string",
+                              "pattern": "^REV-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$",
+                              "x-status": "Proposed",
+                              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                            },
+                            "role": {
+                              "type": "string",
+                              "x-status": "Proposed",
+                              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                            },
+                            "verdict": {
+                              "enum": [
+                                "ok",
+                                "changes_requested"
+                              ],
+                              "x-status": "Proposed",
+                              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                            },
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "severity": {
+                                    "enum": [
+                                      "blocking",
+                                      "should",
+                                      "note"
+                                    ],
+                                    "x-status": "Proposed",
+                                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                                  },
+                                  "path": {
+                                    "type": "string",
+                                    "x-status": "Proposed",
+                                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "x-status": "Proposed",
+                                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                                  }
+                                },
+                                "x-status": "Proposed",
+                                "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)",
+                                "required": [
+                                  "severity",
+                                  "path",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "x-status": "Proposed",
+                              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                            },
+                            "role_run": {
+                              "type": "string",
+                              "pattern": "^RR-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$",
+                              "x-status": "Proposed",
+                              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                            },
+                            "model": {
+                              "type": "string",
+                              "x-status": "Proposed",
+                              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                            }
+                          },
+                          "x-status": "Proposed",
+                          "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)",
+                          "required": [
+                            "review",
+                            "role",
+                            "verdict",
+                            "findings",
+                            "role_run",
+                            "model"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "x-status": "Proposed",
+                        "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
                       }
                     },
                     "required": [
@@ -304,7 +444,8 @@
                       "approval",
                       "grade",
                       "approved_by",
-                      "approved_at"
+                      "approved_at",
+                      "reviews"
                     ],
                     "additionalProperties": false,
                     "x-status": "Proposed",
@@ -402,13 +543,20 @@
                 "minimum": 0,
                 "x-status": "Proposed",
                 "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+              },
+              "role_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "x-status": "Proposed",
+                "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
               }
             },
             "required": [
               "minutes",
               "cost_usd",
               "runs",
-              "open_runs"
+              "open_runs",
+              "role_runs"
             ],
             "additionalProperties": false,
             "x-status": "Proposed",
@@ -521,6 +669,7 @@
           "goal",
           "approval",
           "attempts_max",
+          "team",
           "tasks",
           "budget",
           "used",

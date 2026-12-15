@@ -1,5 +1,6 @@
 // Plans: per project each plan as a group of tasks, the chain of attempts under each task, the grade of every approval
-// and the budget used, as `factory plan list` delivers them (IR-032, proposed). Read-only: pause and resume come prepared
+// and the budget used, as `factory plan list` delivers them (IR-032, proposed); the team of the plan and the reviews of
+// every attempt with their findings (RC-016, IR-033, proposed). Read-only: pause and resume come prepared
 // as text to copy, because the contract lets this page start nothing (IR-028).
 
 import { command, commandHeader, el, facts, panel, pick, shown, status, table, when } from "/shared.js";
@@ -35,12 +36,33 @@ function gradeOf(run) {
   return run.approval ? shown("grade 2 · signed by the human") : shown(null);
 }
 
-// The chain of attempts of one task: each run, the run it followed, how it ended and the approval of its change.
+// The team the rules chose for the plan, each role with the reason (RC-016, proposed): shown, never configured here.
+function teamTable(plan) {
+  return table(["Role", "Specialisation", "Selected because", "Runs in the factory"], plan.team.map((role) => [
+    shown(role.name), shown(role.specialisation), role.reason, role.built ? status("ok", "built") : shown("not built yet")]));
+}
+
+// The reviews of the head of one attempt: each role with its verdict, coloured, and the count of its findings.
+function reviewsOf(run) {
+  if (!run.reviews.length) return shown(null);
+  return el("span", {}, run.reviews.flatMap((review) => [
+    status(review.verdict, `${review.role}: ${review.verdict}, ${review.findings.length} finding(s), model ${review.model}`), " "]));
+}
+
+// The chain of attempts of one task: each run, the run it followed, how it ended, its reviews and the approval of its change.
 function attemptsTable(selection, project, task) {
   const to = (run) => (run ? pick(selection, { project, task: task.id, run, record: undefined }, run) : shown(null));
-  return table(["Attempt", "Run", "After", "Outcome", "Verification", "Approval", "Grade", "Approved (UTC)"],
-    task.runs.map((run) => [shown(run.attempt), to(run.run), to(run.after), word(run.outcome), word(run.verification),
+  return table(["Attempt", "Run", "After", "Outcome", "Verification", "Reviews", "Approval", "Grade", "Approved (UTC)"],
+    task.runs.map((run) => [shown(run.attempt), to(run.run), to(run.after), word(run.outcome), word(run.verification), reviewsOf(run),
                             shown(run.approval), gradeOf(run), run.approved_at ? shown(run.approved_at, when) : shown(null)]));
+}
+
+// Every finding of the reviews of a task, with the run and the role it comes from; nothing when there is none.
+function findingsTable(selection, project, task) {
+  const rows = task.runs.flatMap((run) => run.reviews.flatMap((review) => review.findings.map((finding) => [
+    pick(selection, { project, task: task.id, run: run.run, record: undefined }, run.run), shown(review.role), status(finding.severity),
+    shown(finding.path), finding.text])));
+  return rows.length ? [el("h3", {}, `Findings on ${task.id}`), table(["Run", "Role", "Severity", "Path", "Finding"], rows)] : [];
 }
 
 function tasksTable(selection, project, plan) {
@@ -74,8 +96,10 @@ function planPanel(selection, project, plan) {
     facts([["Goal", plan.goal], ["State", stateOf(plan)], ["Approval of the plan", shown(plan.approval)],
            ["Attempts allowed per task", shown(plan.attempts_max)], ["Budget used", budgetLine(plan)],
            ["Paused by", shown(plan.paused_by_control ?? plan.paused_by.at(-1) ?? null)]]),
+    el("h3", {}, "Team"), teamTable(plan),
     tasksTable(selection, project, plan),
-    plan.tasks.filter((task) => task.runs.length).map((task) => [el("h3", {}, `Attempts of ${task.id}`), attemptsTable(selection, project, task)]),
+    plan.tasks.filter((task) => task.runs.length).map((task) => [el("h3", {}, `Attempts of ${task.id}`), attemptsTable(selection, project, task),
+                                                                 findingsTable(selection, project, task)]),
     el("h3", {}, "Approved by the plan, read it"), auditTable(selection, auditRows(project, [plan])),
     prepared(plan));
 }

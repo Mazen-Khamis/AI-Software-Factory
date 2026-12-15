@@ -65,6 +65,44 @@
           "type": "integer",
           "minimum": 0
         },
+        "team": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "specialisation": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "built": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "role",
+              "name",
+              "specialisation",
+              "reason",
+              "built"
+            ],
+            "additionalProperties": false
+          }
+        },
         "tasks": {
           "type": "array",
           "items": {
@@ -232,6 +270,70 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "review": {
+                            "type": "string",
+                            "pattern": "^REV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "verdict": {
+                            "enum": [
+                              "ok",
+                              "changes_requested"
+                            ]
+                          },
+                          "findings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "severity": {
+                                  "enum": [
+                                    "blocking",
+                                    "should",
+                                    "note"
+                                  ]
+                                },
+                                "path": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "severity",
+                                "path",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "role_run": {
+                            "type": "string",
+                            "pattern": "^RR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          "model": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "review",
+                          "role",
+                          "verdict",
+                          "findings",
+                          "role_run",
+                          "model"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -244,7 +346,8 @@
                     "approval",
                     "grade",
                     "approved_by",
-                    "approved_at"
+                    "approved_at",
+                    "reviews"
                   ],
                   "additionalProperties": false
                 }
@@ -318,13 +421,18 @@
             "open_runs": {
               "type": "integer",
               "minimum": 0
+            },
+            "role_runs": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
             "minutes",
             "cost_usd",
             "runs",
-            "open_runs"
+            "open_runs",
+            "role_runs"
           ],
           "additionalProperties": false
         },
@@ -426,6 +534,7 @@
         "goal",
         "approval",
         "attempts_max",
+        "team",
         "tasks",
         "budget",
         "used",
