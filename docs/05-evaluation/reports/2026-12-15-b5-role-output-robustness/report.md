@@ -1,6 +1,6 @@
 # Report: robustness of role output (wp/b5-role-output-robustness)
 
-One branch from `main`, one draft pull request with the base `main`, two commits (the package, then this report), green on the whole suite in the agent's own container started with `docker run --init`. Nothing is marked ready, approved or merged; no accepted record, no workflow file and no project repository was touched; no model was called and no key appears anywhere.
+One branch from `main`, one draft pull request with the base `main`, three commits (the package, this report, then its link), green on the whole suite in the agent's own container started with `docker run --init`. Nothing is marked ready, approved or merged; no accepted record, no workflow file and no project repository was touched; no model was called and no key appears anywhere.
 
 The cause of the live findings, as far as the code shows it: the HTTP role adapter read the model's text with `json.loads` alone. A reviewing model on the Anthropic API, which has no JSON mode, answers inside a code fence or after a sentence; the parse gave an empty object, the verdict `None`, and the role run failed although the model had answered (the four `RR-…` failures). The one `record_invalid` refusal came from a finding path that passed the diff check in the core but not the pattern of the review record; the core had written nothing but then raised the refusal from a deleted temp file through `plan run`. The raw text of those five answers was not kept, so the forms below are the realistic ones, each a fixture of a test.
 
@@ -62,4 +62,4 @@ Run: `factory plan run PLN-…` on a plan with a configured Reviewer; `factory p
 
 ## 6. Diff size
 
-`git diff --stat origin/main` at the commit of the package: 23 files changed, 749 insertions(+), 88 deletions(-). Of them about 300 lines are tests and 60 the two specification paragraphs and the AI use log; the code itself is about 290 lines added and 85 removed, under the limit of about 400 when the tests are set aside. Pull request: the draft pull request of the branch `wp/b5-role-output-robustness` (base `main`); its link is added in the commit of this report.
+`git diff --stat origin/main` at the commit of the package: 23 files changed, 749 insertions(+), 88 deletions(-). Of them about 300 lines are tests and 60 the two specification paragraphs and the AI use log; the code itself is about 290 lines added and 85 removed, under the limit of about 400 when the tests are set aside. Pull request: https://github.com/Mazen-Khamis/AI-Software-Factory/pull/116 (draft, base `main`).
