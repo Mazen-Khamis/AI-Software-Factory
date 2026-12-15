@@ -33,7 +33,7 @@ Listed by what a first command center with real data needs, most needed first. N
 | M-13 | Policy and session of the human key | `session`, `decision` | RC-005: `factory session status --json` delivers `session` (first step, 5 Dec 2026); `factory approve change RUN --session --json` and `factory reject RUN --session --reason … --json` answer a confirmed click (second step, 6 Dec 2026, FR-174, IR-028); RC-005 approved on 6 Dec 2026 |
 | M-14 | A graph of the code | `graph` | an external tool and an adapter; nothing exists |
 | M-15 | The public projection and its export | `public` | nothing exists |
-| M-16 | Proposals and utterances | `proposals`, `utterance` | the proposals of the General Manager exist with RC-017 (proposed): files in the state of the human, `factory gm proposals --json`; the proposals of the interface and of the assistant, and the utterances, are state of the command center, not of the core, and not built |
+| M-16 | Proposals | `proposals` | the proposals of the General Manager exist with RC-017 (approved 15 Dec 2026): files in the state of the human, `factory gm proposals --json`; the proposals of the interface and of the assistant are state of the command center, not of the core, and not built; the utterance resource was removed with the field `utterance` of a proposal (no handler, no requirement) |
 | M-17 | Budget per project; human time per change | `cost.budget`, `cost.human_time` | approved requirements FR-144 (stage B) and FR-145 (stage D), not built |
 
 M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that exist; each is small and each changes the JSON form of a command, which needs the change request of stage A.1. M-1, M-6 and M-12 can live in the server without touching the core.
@@ -60,7 +60,6 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `decideChange` | `POST /v0/changes/{run}/{decision}` | Proposed | RC-005, second step: FR-174, IR-028; built in command center v0; the one operation with `x-writes-records: true`: the core writes the approval, or the rejection with its reason, with the session key in a process of its own (O-8 as corrected on 6 Dec 2026) |
 | `listProposals` | `GET /v0/proposals` | Proposed | RC-017 (proposed): FR-189, IR-034; built in command center v0 from `factory gm proposals --json`, across the registry; read-only; the proposals of the interface and of the assistant: this proposal |
 | `dismissProposal` | `POST /v0/proposals/{proposal}/dismiss` | Proposed | this proposal; changes the state of a proposal, writes no record; no handler in command center v0: the page prepares `factory gm dismiss PRP-…` as text (RC-017, IR-034) |
-| `postUtterance` | `POST /v0/utterances` | Proposed | this proposal, proposed extension for text and voice; writes no record |
 | `askAssistant` | `POST /v0/ask` | Proposed | RC-009 (proposed): FR-170, IR-027, SR-046; built in command center v0; writes no record |
 | `getAssistant` | `GET /v0/assistant` | Proposed | RC-009 (proposed): IR-027, SR-046; built in command center v0 |
 | `getPublic` | `GET /v0/public` | Proposed | this proposal; the content of the static export |
@@ -81,7 +80,6 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `graph.updated` | Proposed | the graph of the code was generated again |
 | `session.changed` | Proposed | a session of the human key was opened or closed (RC-005) |
 | `proposal.changed` | Proposed | a proposal was made, superseded or dismissed |
-| `utterance.changed` | Proposed | an utterance changed its state (proposed extension) |
 | `stream.reset` | Proposed | the client must load every resource again |
 | `digest.ready` | Future | the digest of a day was written (stage B or later) |
 
@@ -498,7 +496,6 @@ One row per field of every schema. `[]` marks the items of a list.
 | `proposals.proposals[].rank` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.proposals[].origin` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.proposals[].input` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].utterance` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
 | `proposals.proposals[].kind` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`); the kinds of the General Manager name what waits, never an action |
 | `proposals.proposals[].fact` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.proposals[].reason` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
@@ -517,18 +514,6 @@ One row per field of every schema. `[]` marks the items of a list.
 | `proposals.last_run.run` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.last_run.created` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.last_run.outcome` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
-| `utterance.id` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.at` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.input` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.state` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.text` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.language` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.supersedes` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.intent` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.intent.name` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.intent.target` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.proposals` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
-| `utterance.is_approval_evidence` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
 | `public.generated_at` | Proposed | this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041) |
 | `public.contract` | Proposed | this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041) |
 | `public.projects` | Proposed | this proposal; D-contract-needs.md N-20; only projects whose frame says `open` (SR-041) |
