@@ -1,6 +1,6 @@
 # ADR-0021: The General Manager: a Role Above All Projects That Reads the Portfolio and Proposes (Step B.4)
 
-Status: proposed, 15 Dec 2026. Written by a coding agent from the owner's brief of 14 Dec 2026 for the owner's acceptance; not accepted, not in force. Step B.4 is built on it as a proposal: nothing of it runs for the owner before RC-017 is approved and this record accepted. Belongs to the change record RC-017, proposed in [changes.md](../../02-requirements/changes.md). Builds on [ADR-0020](ADR-0020-project-agent-teams.md) (the framework of roles, proposed), on the portfolio of step B.1 ([portfolio.md](../spec/portfolio.md), FR-177, FR-178) and on [ADR-0014](ADR-0014-installed-package-trust.md) (the guard: every key use only from code the guard accepts).
+Status: accepted, 15 Dec 2026, Mazen Khamis; in force with RC-017, approved 15 Dec 2026. Written by a coding agent from the owner's brief of 14 Dec 2026 for the owner's decision; the four open points were decided by the owner on 15 Dec 2026, each as the record recommended. Step B.4 was built on it as a proposal (pull requests #110 to #112 of 15 Dec 2026); it changes no shipped file, and it runs for the owner once `[roles.general-manager]` is set in the owner's configuration. Belongs to the change record RC-017 in [changes.md](../../02-requirements/changes.md). Builds on [ADR-0020](ADR-0020-project-agent-teams.md) (the framework of roles, accepted 15 Dec 2026), on the portfolio of step B.1 ([portfolio.md](../spec/portfolio.md), FR-177, FR-178) and on [ADR-0014](ADR-0014-installed-package-trust.md) (the guard: every key use only from code the guard accepts).
 
 ## Requirements served
 
@@ -99,15 +99,15 @@ Unit tests with temporary repositories and registries, the test adapter and the 
 | AT-8 | `[roles.general-manager]` with a credential that names the owner's keys, or without a model | refused before any request |
 | AT-9 | the command center | the proposals ranked, read-only, with reason, links and the prepared command, in both frontends; dismissal prepared as a command |
 
-## Open for the human
+## Decided by the owner, 15 Dec 2026
 
-Points the brief does not settle; each answerable in one line.
+The four points that were open for the human; the owner took the recommendation of this record on each.
 
-1. **How often should the schedule run?** Recommendation: once a day in the morning, from the owner's task scheduler, with `factory gm run --schedule` printing the line.
-2. **Should a proposal also cover the factory repository itself** (open pull requests of the agent, the age of a draft)? Recommendation: no; the General Manager reads registered projects, and the factory is not one.
-3. **Should a dismissed proposal stay dismissed when the next run finds the same fact?** Recommendation: yes, for the same item and the same record; a new record is a new proposal.
-4. **May the General Manager read the cost of the role runs of every plan** (`used.cost_usd`) and propose a budget change? Recommendation: yes, as a proposal of the kind `budget` with the command `approve plan` of the raised plan; it still signs nothing.
+1. **The schedule**: once a day in the morning, from the owner's task scheduler, with the line `factory gm run --schedule` prints.
+2. **No proposals about the factory repository itself** (open pull requests of the agent, the age of a draft): the General Manager reads registered projects, and the factory is not one.
+3. **A dismissed proposal stays dismissed** when the next run finds the same fact, for the same item and the same record; a new record is a new proposal. Decided, not yet built: a follow-up package builds it.
+4. **The General Manager may read the cost of the role runs of every plan** (`used.cost_usd`) and propose a budget change, as a proposal of the kind `budget` with the command `approve plan` of the raised plan; it still signs nothing. Decided, not yet built: a follow-up package builds it.
 
 ## Accepted by
 
-Open
+Mazen Khamis, 15 Dec 2026
