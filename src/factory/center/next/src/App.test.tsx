@@ -2,6 +2,7 @@ import {it,expect,vi} from 'vitest'
 import {renderToStaticMarkup as render} from 'react-dom/server'
 import {readFileSync} from 'node:fs'
 import {screens,View} from './App'
+import {Proposals} from './Overview'
 import {actions,simulate,type Step} from './future/api'
 import {readFactory,watch,type Picture} from './data'
 import {Studio} from './Studio'
@@ -14,7 +15,7 @@ function fixture(name:string) {
 for (const screen of Object.keys(screens)) {
   it.each(['normal','empty','loading','partial','error'])('FR-167 QR-024 ' + screen + ' %s',state => {
     const picture:Picture|undefined = state === 'loading' ? undefined : {
-      overview:fixture('overview.' + state), portfolio:undefined, derived:fixture('overview.' + state).derived,
+      overview:fixture('overview.' + state), portfolio:undefined, proposals:undefined, derived:fixture('overview.' + state).derived,
       inbox:fixture('inbox.' + (state === 'partial' ? 'warning' : state)).data
     }
     const error = state === 'error' ? fixture('overview.error').error.text : undefined
@@ -54,6 +55,18 @@ it('FR-164 discarding preview cancels work without submitting',async () => {
   await expect(pending).rejects.toMatchObject({name:'AbortError'})
   expect(fetch).not.toHaveBeenCalled()
   vi.unstubAllGlobals()
+})
+
+it('FR-189 IR-034 the proposals of the General Manager are ranked with reason, evidence and commands, dismissal as a command',() => {
+  const normal = fixture('proposals.normal').data
+  const page = render(<Proposals data={normal}/>)
+  expect(page).toContain(normal.proposals[0].reason)
+  expect(page).toContain(normal.proposals[0].evidence[0].ref)
+  expect(page).toContain('factory gm dismiss ' + normal.proposals[0].id)
+  expect(page.indexOf(normal.proposals[0].fact)).toBeLessThan(page.indexOf(normal.proposals[1].fact))
+  expect(render(<Proposals data={normal} project="beamcheck"/>)).not.toContain(normal.proposals[0].fact)
+  expect(render(<Proposals data={fixture('proposals.empty').data}/>)).toContain('No open proposal')
+  expect(render(<Proposals/>)).toContain('not available')
 })
 
 it('IR-028 previews and live commands are distinct',() => {

@@ -17,6 +17,7 @@ from typing import Any
 import yaml
 
 from factory import local_cache, plan as plan_module
+from factory.cli.config import config_file
 from factory.cli.output import SECRETS
 from factory.records import new_record_id
 from factory.role_runs import Access, Input, Ranking, Request, RoleAdapter, RoleRefused
@@ -188,6 +189,12 @@ class Store:
     def proposals(self) -> list[dict[str, Any]]:
         return self._read(self.folder / "proposals")
 
+    def state(self) -> str:
+        """What is derived from the folder: the names and times of its files, so that a run or a dismissal is a change."""
+        if not self.folder.is_dir():
+            return ""
+        return ";".join(f"{file.relative_to(self.folder).as_posix()}:{file.stat().st_mtime_ns}" for file in sorted(self.folder.rglob("*.yaml")))
+
     def write(self, data: dict[str, Any], where: str) -> None:
         local_cache.write_in_one_step(self.folder / where / f"{data['id']}.yaml",
                                       yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
@@ -268,6 +275,11 @@ def dismiss(store: Store, proposal: dict[str, Any], now: datetime) -> dict[str, 
     changed = {**proposal, "state": DISMISSED, "dismissed": _time(now)}
     store.write(changed, "proposals")
     return changed
+
+
+def folder() -> Path:
+    """The folder of the General Manager: `general-manager` beside the configuration file of the human."""
+    return config_file().with_name("general-manager")
 
 
 def limit_of(configured: dict[str, Any]) -> dict[str, float]:

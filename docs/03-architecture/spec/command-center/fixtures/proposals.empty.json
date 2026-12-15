@@ -1,22 +1,19 @@
 {
   "schema": "factory/command-center/0",
   "resource": "proposals",
-  "outcome": "nothing_to_do",
+  "outcome": "done",
   "data": {
-    "proposals": []
+    "proposals": [],
+    "last_run": null
   },
-  "next": null,
+  "next": {
+    "command": "factory gm run"
+  },
   "error": null,
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
-    "commits": [
-      {
-        "project": "trusscalc",
-        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
-        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
-      }
-    ],
+    "at": "2026-12-15T08:05:00Z",
+    "commits": [],
     "stale": false,
     "partial": []
   }

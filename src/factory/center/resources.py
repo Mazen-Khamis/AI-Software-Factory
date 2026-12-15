@@ -123,6 +123,18 @@ def plans(overview_data: dict[str, Any], list_data: dict[str, Any]) -> dict[str,
     return {"project": project_of(overview_data), "plans": list_data["plans"]}
 
 
+PROPOSAL_FIELDS = ("id", "created", "run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state", "dismissed")
+
+
+def proposals(list_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `proposals` from `factory gm proposals --json` (RC-017, IR-034, proposed): the General Manager's proposals across
+    the registered projects, ranked, each with its fact, reason, links and the command the core prepared; never approval evidence.
+    Read-only: the page shows the commands as text, dismissing included."""
+    return {"proposals": [{**{key: one[key] for key in PROPOSAL_FIELDS if key in one}, "origin": "general-manager", "is_approval_evidence": False}
+                          for one in list_data["proposals"]],
+            "last_run": list_data["last_run"]}
+
+
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projects": projects}
 ACROSS = {"overview": overview_across, "inbox": inbox_across}      # the resources a registry of projects answers as one (IR-030)
 SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session, "plans": plans}   # they take a second command's answer

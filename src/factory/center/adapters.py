@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import code_graph, session as session_module
+from factory import code_graph, general_manager, session as session_module
 from factory.center import resources
 from factory.cli import app, registry, views
 from factory.cli.errors import CommandError
@@ -101,8 +101,25 @@ def _core_not_answered(text: str) -> dict[str, Any]:
     return {"outcome": "environment", "data": {}, "next": {"command": "factory doctor"}, "error": {"code": "core_not_answered", "text": text}}
 
 
+def proposals_answer(run: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+    """The resource `proposals`: what `factory gm proposals --json` answers across the registry, the General Manager's files in the
+    state of the human (RC-017, IR-034). It belongs to no project, so every server answers it."""
+    answer = run(None, "gm", "proposals")
+    if answer["outcome"] not in resources.ANSWERED:
+        return resources.envelope("proposals", answer)
+    made = resources.envelope("proposals", answer, resources.proposals(answer["data"]))
+    made["derived"]["commits"] = []
+    return made
+
+
+def proposals_state() -> str:
+    """What the proposals are derived from: the files of the General Manager, so that a run or a dismissal is a change (IR-026)."""
+    return general_manager.Store(general_manager.folder()).state()
+
+
 class LiveAdapter:
-    """Answers from one project, through the reading commands that neither sign nor call GitHub: overview, chain, graph, workflow."""
+    """Answers from one project, through the reading commands that neither sign nor call GitHub: overview, chain, graph, workflow;
+    and the proposals of the General Manager, which belong to the human, not to a project."""
 
     source = "live"
 
@@ -114,6 +131,8 @@ class LiveAdapter:
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None) -> dict[str, Any]:
         """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed)."""
+        if resource == "proposals":
+            return proposals_answer(self.run)
         now = self.state()
         if now != self._derived_from:
             self._derived_from, self._answers = now, {}
@@ -124,7 +143,7 @@ class LiveAdapter:
 
     def state(self) -> str:
         """What the answers are derived from: the commits of the branches, the configuration of the clone, the graph file, the key file."""
-        return views.snapshot(self.project) + code_graph.file_state(self.project) + session_module.key_state(self.project)
+        return views.snapshot(self.project) + code_graph.file_state(self.project) + session_module.key_state(self.project) + proposals_state()
 
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The answer of the core to a decision on the change of a run, as the envelope of the resource `decision`."""
@@ -163,7 +182,8 @@ class RegistryAdapter:
     human adds or removes is seen within the update interval and without a
     restart. `overview` and `inbox` hold every project; `projects` lists the
     registry with what each clone says; `portfolio` is `factory portfolio
-    --json`; a resource of one project goes to the adapter of that project.
+    --json`; `proposals` is `factory gm proposals --json`; a resource of one
+    project goes to the adapter of that project.
     A decision finds its project by the run and is refused if the run is not
     unique across the projects.
     """
@@ -187,7 +207,7 @@ class RegistryAdapter:
             adapters = self.adapters()
         except CommandError as exc:
             return exc.text
-        return json.dumps([str(folder) for folder in self._adapters]) + "".join(adapter.state() for adapter in adapters)
+        return json.dumps([str(folder) for folder in self._adapters]) + "".join(adapter.state() for adapter in adapters) + proposals_state()
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None) -> dict[str, Any]:
@@ -199,6 +219,8 @@ class RegistryAdapter:
             return self._projects()
         if resource == "portfolio":
             return self._portfolio()
+        if resource == "proposals":
+            return proposals_answer(self.run)
         if resource in ("overview", "inbox"):
             return self._across(resource, adapters)
         if project is None and len(adapters) != 1:

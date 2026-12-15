@@ -341,7 +341,8 @@ def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request
 
 # ------------------------------------------------- the registry of projects (IR-030, RC-012)
 
-REGISTRY_PATHS = {"projects": "/v0/projects", "portfolio": "/v0/portfolio", "session": "/v0/projects/trusscalc/session"}
+REGISTRY_PATHS = {"projects": "/v0/projects", "portfolio": "/v0/portfolio", "session": "/v0/projects/trusscalc/session",
+                  "proposals": "/v0/proposals"}
 
 
 def two_projects(tmp_path, monkeypatch, capsys):

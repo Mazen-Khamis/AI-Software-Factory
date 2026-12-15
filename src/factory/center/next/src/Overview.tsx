@@ -1,6 +1,7 @@
 import type {Picture} from './data'
 import {Decision} from './Decision'
 import type {Inbox} from '../generated/inbox'
+import type {Proposals as ProposalsData} from '../generated/proposals'
 import {useState} from 'react'
 
 const lights = {
@@ -32,6 +33,26 @@ export function Queue({items,preview,count}:{items?:Inbox['items'],preview:boole
       <a href={'#/projects/' + item.project + '/workflows'}>Inspect work →</a>
       {!preview && item.kind === 'approve_change' && item.run && <Decision key={item.run} project={item.project} run={item.run}/>}
       {!preview && item.command && !item.command.includes('…') && <Command text={item.command}/>}
+    </details>)}
+  </section>
+}
+
+// What the General Manager proposes (RC-017, proposed): ranked, with the fact the core found, the reason of its model, the
+// evidence and the command the core prepared. Every command is text to copy, dismissing included: the page starts nothing.
+export function Proposals({data,project}:{data?:ProposalsData,project?:string}) {
+  const listed = data?.proposals?.filter(proposal => !project || proposal.project === project)
+  const last = data?.last_run
+  return <section><h2>General Manager <small>{listed?.length}</small></h2>
+    {!data && <p>Proposals not available. Refresh to retry.</p>}
+    {data && <p>{last ? 'Last run ' + last.run + ' at ' + last.created + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
+    {listed?.length === 0 && <p>No open proposal.</p>}
+    {listed?.map((proposal,index) => <details key={proposal.id ?? index}>
+      <summary><b>{proposal.rank ?? '–'}</b> · <code>{proposal.project ?? 'portfolio'}</code> · {proposal.kind ?? 'kind not available'} ·
+        since {proposal.since ?? 'not available'}<span>{proposal.fact ?? 'Fact not available'}</span></summary>
+      <p>{proposal.reason ?? 'Reason not available'}</p>
+      <p>Evidence · {proposal.evidence?.length ? proposal.evidence.map(item => <code key={item.ref}>{item.ref} </code>) : 'none'}</p>
+      {proposal.command && <Command text={proposal.command}/>}
+      {proposal.id && <Command text={'factory gm dismiss ' + proposal.id}/>}
     </details>)}
   </section>
 }

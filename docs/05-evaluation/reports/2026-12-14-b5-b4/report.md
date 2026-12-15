@@ -9,8 +9,11 @@ Stacked work packages of 14 and 15 Dec 2026, one branch and one draft pull reque
 | 2, the Reviewer | `wp/b5-reviewer` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/107 | `wp/b5-roles` |
 | 3, the Security Engineer | `wp/b5-security` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/108 | `wp/b5-reviewer` |
 | 4, the command center, this report | `wp/b5-center` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/109 | `wp/b5-security` |
+| 5, ADR-0021 and RC-017 (B.4) | `wp/b4-decisions` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/110 | `wp/b5-center` |
+| 6, the General Manager and its commands (B.4) | `wp/b4-gm` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/111 | `wp/b4-decisions` |
+| 7, the proposals in the command center (B.4), the end of this report | `wp/b4-center` | https://github.com/Mazen-Khamis/AI-Software-Factory/pull/112 | `wp/b4-gm` |
 
-Step B.4 (the General Manager) follows on the same stack: package 5 (`wp/b4-decisions`, #110, base `wp/b5-center`) and package 6 (`wp/b4-gm`, #111, base `wp/b4-decisions`); sections 12 and 13 describe them, section 14 the live acceptance of B.4. Package 7 (`wp/b4-center`, the proposals in the command center) is the next package; section 15 says whether it was reached. This report was written in package 4 and extended in package 6.
+Step B.4 (the General Manager) follows on the same stack: package 5 (`wp/b4-decisions`, #110), package 6 (`wp/b4-gm`, #111) and package 7 (`wp/b4-center`, #112); sections 12, 13 and 15 describe them, section 14 the live acceptance of B.4. All seven packages of the night are pushed. This report was written in package 4 and extended in packages 6 and 7.
 
 ## What the owner must decide or do first
 
@@ -174,8 +177,19 @@ Preconditions: the stack merged; `[roles.general-manager]` in `config.toml` with
 2. Read one reason and run its command yourself (for example `factory approve change RUN-… --project "…"`); run `factory gm run` again: the fact is gone from the candidates.
 3. `factory gm dismiss PRP-…` for one proposal; `factory gm proposals` hides it, `--all` shows it.
 4. `factory gm run --schedule`, and put the printed line into the Task Scheduler if a daily run is wanted.
+4a. `factory serve` without a project, open the command center: Mission Control shows the panel "General Manager" with the same proposals ranked, each with fact, reason, evidence links, the command and the dismiss command as text; `/next` shows them under "General Manager" on the overview. Run `factory gm dismiss PRP-…` in a terminal: the page updates within the interval of the event stream without a refresh. Nothing on the page runs or dismisses anything.
 5. Record the run as a verification in `verification.md` (the owner's file), with the reported cost of the run from the run file.
 
-## 15. How far B.4 came
+## 15. Package 7: the proposals in the command center (`wp/b4-center`, #112)
 
-Packages 5 and 6 are pushed as draft pull requests. Package 7 (the proposals in the command center, both frontends, read-only, with the dismissal prepared as a command) is described in ADR-0021 (AT-9, IR-034) and not yet built at the time of this package; if the session reached it, its pull request is listed in the table at the top and this section is updated.
+**Read first.** The contract already had the resource `proposals` (`GET /v0/proposals`, Proposed, for the interface's and the assistant's proposals, never built) and the route `POST /v0/proposals/{proposal}/dismiss` without a handler. The General Manager's proposals are served through that resource with `origin: general-manager` and the fields of the record (`run`, `project`, `rank`, `fact`, `reason`, `since`, `evidence`, `dismissed`, and `last_run` beside the list); every proposal carries `is_approval_evidence: false`. The server answers it across the registry from `factory gm proposals --json`, read-only; the server of one project answers it too, because the proposals belong to the human, not to a project. Both frontends show the proposals on Mission Control (old) and the overview (`/next`), ranked, each with fact, reason, evidence links and the prepared command; **dismissing is prepared as the command `factory gm dismiss PRP-…`**, because the route of the contract has no handler and the page starts nothing (IR-028). A run or a dismissal in a terminal changes the state the event stream watches, so an open page follows. A public snapshot (`factory export --public`) carries no proposals: they are the human's own.
+
+**Built.** `src/factory/center/resources.py` (`proposals`), `adapters.py` (`proposals_answer`, `proposals_state`, both adapters), `server.py` (the route, GET only), `general_manager.py` (`folder`, `Store.state`), `cli/commands.py` (uses `general_manager.folder`); the contract: `schemas/proposals.schema.json` (extended, every new field `Proposed` with its source), the fixtures `proposals.normal/warning/empty.json` (the General Manager's; `error` unchanged), `mock/cases.json`, `openapi.json`, `contract.md`, `core-mapping.md`; the old frontend `static/screens/mission.js` and `static/data.js`; `/next` `data.ts`, `Overview.tsx`, `App.tsx`, `App.test.tsx`, `dist/` rebuilt; `tests/unit/test_gm_center.py`, `test_command_center_server.py` (the registry paths).
+
+**Decisions.** One resource `proposals` for every origin rather than a second resource: the contract's own words ("what was proposed, why, grounded in which records, the command to run, a state") fit the General Manager exactly, and a second "proposals" would confuse. The assistant's fields (`input`, `utterance`, `summary`, `grounded_in`) stay in the schema, Proposed and not built. The fixtures of the resource now show the General Manager's proposals; the assistant's example moved out, its error fixture stays. No "done" marking of a proposal whose fact is gone (see package 6).
+
+**Checks.** Suite `1879 passed, 15 skipped in 497.84s`; `/next` build and 51 vitest tests ok; the four checks ok. Diff 25 files changed, 564 insertions(+), 123 deletions(-).
+
+## 16. How far the night came
+
+All seven packages are pushed as draft pull requests, each green on the whole suite before its push: #97, #106, #107, #108, #109 (B.5) and #110, #111, #112 (B.4). Nothing is marked ready, approved or merged. The owner decides first what section "What the owner must decide or do first" lists; the live acceptances are in sections 10 and 14.
