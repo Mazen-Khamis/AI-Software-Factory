@@ -38,12 +38,14 @@ export function forget(path) {
 // `query` is the mock's ?case=.
 export async function picture(query) {
   const tail = query ? `?${query}` : "";
-  const [overview, inbox] = await Promise.all([get(`/v0/overview${tail}`), get(`/v0/inbox${tail}`)]);
+  // The proposals of the General Manager are the human's own and never part of a public snapshot (RC-017).
+  const [overview, inbox, proposals] = await Promise.all([get(`/v0/overview${tail}`), get(`/v0/inbox${tail}`),
+                                                          snapshot ? null : get(`/v0/proposals${tail}`)]);
   const ids = answered(overview) ? overview.data.projects.map((entry) => entry.project.id) : [];
   const [projects, workflows] = await Promise.all(["", "/workflow"].map((part) =>
     Promise.all(ids.map((id) => get(`/v0/projects/${id}${part}${tail}`)))));
   const byId = (answers) => Object.fromEntries(ids.map((id, index) => [id, answers[index]]));
-  return { overview, inbox, projects: byId(projects), workflows: byId(workflows) };
+  return { overview, inbox, proposals, projects: byId(projects), workflows: byId(workflows) };
 }
 
 // Live updates: an event carries no state, it only says "fetch again". The browser reconnects by itself;

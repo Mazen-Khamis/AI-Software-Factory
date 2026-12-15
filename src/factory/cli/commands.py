@@ -38,7 +38,7 @@ from factory import general_manager, grades
 from factory import role_runs
 from factory import roles as roles_module
 from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
-from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, config_file, project_here, read_file, repository_name
+from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
@@ -1212,7 +1212,7 @@ def gm_run(session: Session, args) -> Result:
         for name, line in GM_SCHEDULE.items():
             out.show(f"  {name}: {line}")
         return Result("done", {"schedule": dict(GM_SCHEDULE)})
-    store = general_manager.Store(_gm_folder())
+    store = general_manager.Store(general_manager.folder())
     configured = session.config.roles.get(general_manager.ROLE, {})
     limit = general_manager.limit_of(configured)
     try:
@@ -1244,7 +1244,7 @@ def gm_run(session: Session, args) -> Result:
 
 def gm_proposals(session: Session, args) -> Result:
     """The open proposals of the General Manager, ranked, each with its fact, reason, links and prepared command (FR-189). Reads only."""
-    store = general_manager.Store(_gm_folder())
+    store = general_manager.Store(general_manager.folder())
     runs = store.runs()
     found = [p for p in store.proposals() if args.all or p["state"] == general_manager.OPEN]
     found.sort(key=lambda p: (p["created"], p["rank"]), reverse=False)
@@ -1260,7 +1260,7 @@ def gm_proposals(session: Session, args) -> Result:
 
 def gm_dismiss(session: Session, args) -> Result:
     """Mark one proposal dismissed; nothing else changes, and nothing is acted on (FR-189)."""
-    store = general_manager.Store(_gm_folder())
+    store = general_manager.Store(general_manager.folder())
     proposals = store.proposals()
     proposal_id = resolve(args.proposal, "PRP", [p["id"] for p in proposals])
     proposal = next(p for p in proposals if p["id"] == proposal_id)
@@ -1269,11 +1269,6 @@ def gm_dismiss(session: Session, args) -> Result:
     changed = general_manager.dismiss(store, proposal, session.clock.now())
     session.out.show(f"{proposal_id} dismissed; the fact stays in the portfolio until the human acts on it")
     return Result("done", {"proposal": proposal_id, "state": changed["state"]})
-
-
-def _gm_folder() -> Path:
-    """The folder of the General Manager beside the configuration file: the only place it writes (ADR-0021, point 4)."""
-    return config_file().with_name("general-manager")
 
 
 def _gm_table(out, proposals: list[dict[str, Any]]) -> None:

@@ -1,6 +1,7 @@
 // Mission Control: what needs the human, what is happening, what was completed, what it cost.
 // Every status and every number is a field of the overview; a missing one is shown as "not available".
 
+import { answered } from "/data.js";
 import { command, commandHeader, el, eventTable, facts, light, next, panel, pick, short, shown, table, when } from "/shared.js";
 import { inProject, lastVisit, link } from "/state.js";
 
@@ -30,6 +31,27 @@ function latestCompleted(entry, selection) {
     ["Merge commit", shown(done.merge_commit, short)],
     [COST, done.estimated_cost_usd === null ? "not reported by the run" : shown(done.estimated_cost_usd, usd)],
   ]);
+}
+
+// What the General Manager proposes (RC-017, proposed): ranked, each with the fact the core found, the reason of its model,
+// the evidence and the command the core prepared. Nothing here runs or dismisses anything: dismissing is a command too.
+function proposals(envelope, selection) {
+  if (!envelope) return null;
+  if (!answered(envelope)) {
+    return panel("General Manager", el("p", { class: "not-available" }, `not available: ${envelope.error?.text ?? "the proposals were not answered"}`));
+  }
+  const data = envelope.data, listed = data.proposals.filter(inProject(selection));
+  const lastRun = data.last_run ? `Last run ${data.last_run.run} at ${when(data.last_run.created)} UTC: ${data.last_run.outcome}.`
+                                : "The General Manager has not run yet.";
+  if (!listed.length) return panel("General Manager", el("p", { class: "dim" }, `${lastRun} No open proposal.`), next(envelope.next));
+  const evidence = (proposal) => proposal.evidence.map((item) =>
+    [item.kind === "folder" ? el("code", {}, item.ref) : pick(selection, { screen: "activity", project: item.project, record: item.ref }, item.ref), " "]);
+  return panel("General Manager", el("p", { class: "dim" }, lastRun),
+    table(["Rank", "Project", "What waits", "Since (UTC)", "Fact and reason", "Evidence", commandHeader, "To dismiss"], listed.map((proposal) => [
+      String(proposal.rank), proposal.project ? pick(selection, { screen: "project", project: proposal.project }, proposal.project) : "portfolio",
+      proposal.kind, proposal.since ? when(proposal.since) : "–", el("span", {}, el("strong", {}, proposal.fact), el("br"), proposal.reason),
+      evidence(proposal), command(proposal.command), command(`factory gm dismiss ${proposal.id}`),
+    ])));
 }
 
 function happeningNow(entries, selection) {
@@ -80,6 +102,7 @@ export function render(picture, selection) {
   const said = waiting && (step ? waiting.some((item) => item.command === step.command) : !waiting.length);
   return [
     panel("Needs you", needsYou(waiting, selection), said ? "" : next(step)),
+    proposals(picture.proposals, selection) ?? "",
     panel("Happening now", happeningNow(entries, selection)),
     panel("Completed, verification and cost", ...entries.map((entry) => latestCompleted(entry, selection)), metrics(entries, selection)),
     panel("Since your last visit", sinceLastVisit(data.activity?.events.filter(inProject(selection)), selection)),

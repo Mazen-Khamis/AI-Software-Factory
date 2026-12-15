@@ -10,7 +10,8 @@
     "session": "normal",
     "projects": "normal",
     "portfolio": "normal",
-    "plans": "normal"
+    "plans": "normal",
+    "proposals": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

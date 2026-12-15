@@ -740,9 +740,9 @@
     "/v0/proposals": {
       "get": {
         "operationId": "listProposals",
-        "summary": "proposals of the interface and of the assistant; never records of the factory",
+        "summary": "the proposals of the General Manager across the registered projects, ranked, each with its fact, reason, links and the command the core prepared (RC-017); and, proposed, those of the interface and of the assistant; never records of the factory",
         "x-status": "Proposed",
-        "x-source": "this proposal",
+        "x-source": "RC-017 (proposed): FR-189, IR-034; `factory gm proposals --json`; the proposals of the interface and of the assistant: this proposal",
         "x-writes-records": false,
         "responses": {
           "200": {
@@ -784,7 +784,7 @@
         "operationId": "dismissProposal",
         "summary": "proposals of the interface and of the assistant; never records of the factory",
         "x-status": "Proposed",
-        "x-source": "this proposal; changes the state of a proposal, writes no record",
+        "x-source": "this proposal; changes the state of a proposal, writes no record; not served by `factory serve`: the command center prepares `factory gm dismiss PRP-…` as text and the human runs it (RC-017, IR-034)",
         "x-writes-records": false,
         "responses": {
           "200": {

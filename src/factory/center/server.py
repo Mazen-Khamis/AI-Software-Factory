@@ -82,6 +82,7 @@ REGISTRY_ROUTES = (
     (re.compile(r"/v0/projects"), "projects"),
     (re.compile(r"/v0/portfolio"), "portfolio"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/session"), "session"),
+    (re.compile(r"/v0/proposals"), "proposals"),       # the General Manager's, across the registry (RC-017, IR-034); GET only
 )
 
 

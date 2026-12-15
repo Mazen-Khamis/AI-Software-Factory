@@ -33,7 +33,7 @@ Listed by what a first command center with real data needs, most needed first. N
 | M-13 | Policy and session of the human key | `session`, `decision` | RC-005: `factory session status --json` delivers `session` (first step, 5 Dec 2026); `factory approve change RUN --session --json` and `factory reject RUN --session --reason … --json` answer a confirmed click (second step, 6 Dec 2026, FR-174, IR-028); RC-005 approved on 6 Dec 2026 |
 | M-14 | A graph of the code | `graph` | an external tool and an adapter; nothing exists |
 | M-15 | The public projection and its export | `public` | nothing exists |
-| M-16 | Proposals and utterances | `proposals`, `utterance` | nothing exists; they are state of the command center, not of the core |
+| M-16 | Proposals and utterances | `proposals`, `utterance` | the proposals of the General Manager exist with RC-017 (proposed): files in the state of the human, `factory gm proposals --json`; the proposals of the interface and of the assistant, and the utterances, are state of the command center, not of the core, and not built |
 | M-17 | Budget per project; human time per change | `cost.budget`, `cost.human_time` | approved requirements FR-144 (stage B) and FR-145 (stage D), not built |
 
 M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that exist; each is small and each changes the JSON form of a command, which needs the change request of stage A.1. M-1, M-6 and M-12 can live in the server without touching the core.
@@ -58,8 +58,8 @@ M-2, M-4, M-5, M-7, M-8, M-9 and M-10 are additions to reading functions that ex
 | `getSession` | `GET /v0/session` | Proposed | RC-005: FR-172; built in command center v0 from `factory session status --json`; never the key |
 | `listPlans` | `GET /v0/projects/{project}/plans` | Proposed | RC-015 (proposed): IR-032; built in command center v0 from `factory plan list --json`; read-only: pause and resume are prepared as commands, the contract starts nothing (IR-028) |
 | `decideChange` | `POST /v0/changes/{run}/{decision}` | Proposed | RC-005, second step: FR-174, IR-028; built in command center v0; the one operation with `x-writes-records: true`: the core writes the approval, or the rejection with its reason, with the session key in a process of its own (O-8 as corrected on 6 Dec 2026) |
-| `listProposals` | `GET /v0/proposals` | Proposed | this proposal |
-| `dismissProposal` | `POST /v0/proposals/{proposal}/dismiss` | Proposed | this proposal; changes the state of a proposal, writes no record |
+| `listProposals` | `GET /v0/proposals` | Proposed | RC-017 (proposed): FR-189, IR-034; built in command center v0 from `factory gm proposals --json`, across the registry; read-only; the proposals of the interface and of the assistant: this proposal |
+| `dismissProposal` | `POST /v0/proposals/{proposal}/dismiss` | Proposed | this proposal; changes the state of a proposal, writes no record; no handler in command center v0: the page prepares `factory gm dismiss PRP-…` as text (RC-017, IR-034) |
 | `postUtterance` | `POST /v0/utterances` | Proposed | this proposal, proposed extension for text and voice; writes no record |
 | `askAssistant` | `POST /v0/ask` | Proposed | RC-009 (proposed): FR-170, IR-027, SR-046; built in command center v0; writes no record |
 | `getAssistant` | `GET /v0/assistant` | Proposed | RC-009 (proposed): IR-027, SR-046; built in command center v0 |
@@ -490,18 +490,33 @@ One row per field of every schema. `[]` marks the items of a list.
 | `decision.written` | Proposed | RC-005, second step (6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
 | `decision.evidence` | Proposed | RC-005, second step (6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
 | `decision.pull_request` | Proposed | RC-005, second step (6 Dec 2026): FR-174, IR-028; the data `change` of `factory approve change RUN --session --json` or `factory reject RUN --session --reason … --json` (`schemas/cli/approve-change.schema.json`, `reject.schema.json`), made by the core in a process of its own |
-| `proposals.proposals` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].id` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].created` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].origin` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
+| `proposals.proposals` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].id` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].created` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].run` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].project` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].rank` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].origin` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.proposals[].input` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
 | `proposals.proposals[].utterance` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].kind` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
+| `proposals.proposals[].kind` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`); the kinds of the General Manager name what waits, never an action |
+| `proposals.proposals[].fact` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].reason` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].since` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].evidence` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].evidence[].kind` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].evidence[].ref` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].evidence[].project` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `proposals.proposals[].summary` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
 | `proposals.proposals[].grounded_in` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].command` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].state` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
-| `proposals.proposals[].is_approval_evidence` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence |
+| `proposals.proposals[].command` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].state` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].dismissed` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.proposals[].is_approval_evidence` | Proposed | this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.last_run` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.last_run.run` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.last_run.created` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
+| `proposals.last_run.outcome` | Proposed | RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`) |
 | `utterance.id` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
 | `utterance.at` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |
 | `utterance.input` | Proposed | this proposal; proposed extension for voice and natural language; research: sources/B-voice-and-intent.md, B16 |

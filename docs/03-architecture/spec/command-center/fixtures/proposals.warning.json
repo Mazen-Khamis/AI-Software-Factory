@@ -5,34 +5,68 @@
   "data": {
     "proposals": [
       {
-        "id": "PRP-20261203T092818Z-e04b6c",
-        "created": "2026-12-03T09:28:18Z",
-        "origin": "assistant",
-        "input": "voice",
-        "utterance": "UTT-20261203T092815Z-71d3f2",
-        "kind": "navigate",
-        "summary": "open the chain of REQ-0001 in trusscalc",
-        "grounded_in": [
-          "REQ-0001"
+        "id": "PRP-20261215T080012Z-7b2d4f",
+        "created": "2026-12-15T08:00:12Z",
+        "run": "GMR-20261215T080000Z-3a9c1e",
+        "project": "trusscalc",
+        "kind": "approval",
+        "rank": 1,
+        "fact": "the change of TASK-0002 (RUN-20261202T140733Z-a81c27) passed its verification and waits for the approval of the human",
+        "reason": "Verified work that waits blocks the plan behind it; the evidence is complete, so this is the one decision that moves the most.",
+        "since": "2026-12-02T14:39:58Z",
+        "evidence": [
+          {
+            "kind": "record",
+            "ref": "RUN-20261202T140733Z-a81c27",
+            "project": "trusscalc"
+          },
+          {
+            "kind": "record",
+            "ref": "EV-20261202T143958Z-b3a7c4",
+            "project": "trusscalc"
+          }
         ],
-        "command": null,
-        "state": "superseded",
+        "command": "factory approve change RUN-20261202T140733Z-a81c27 --project \"C:/work/trusscalc\"",
+        "state": "open",
+        "origin": "general-manager",
         "is_approval_evidence": false
+      },
+      {
+        "id": "PRP-20261215T080012Z-9c3e5a",
+        "created": "2026-12-15T08:00:12Z",
+        "run": "GMR-20261215T080000Z-3a9c1e",
+        "project": "beamcheck",
+        "kind": "blocker",
+        "rank": 2,
+        "fact": "the blocker BLK-20261203T091500Z-c4d5e6 (verification_failed) on TASK-0001 is open and waits for a decision",
+        "reason": "A failed verification stops the task until the human decides between retry and abandon; the run before it is in the evidence.",
+        "since": "2026-12-03T09:15:00Z",
+        "evidence": [
+          {
+            "kind": "record",
+            "ref": "BLK-20261203T091500Z-c4d5e6",
+            "project": "beamcheck"
+          }
+        ],
+        "command": "factory decide BLK-20261203T091500Z-c4d5e6 --project \"C:/work/beamcheck\"",
+        "state": "dismissed",
+        "origin": "general-manager",
+        "is_approval_evidence": false,
+        "dismissed": "2026-12-15T08:20:00Z"
       }
-    ]
+    ],
+    "last_run": {
+      "run": "GMR-20261215T081500Z-4d0f2b",
+      "created": "2026-12-15T08:15:30Z",
+      "outcome": "over_limit"
+    }
   },
   "next": null,
   "error": null,
   "derived": {
     "source": "mock",
-    "at": "2026-12-03T09:30:00Z",
-    "commits": [
-      {
-        "project": "trusscalc",
-        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
-        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
-      }
-    ],
+    "at": "2026-12-15T08:05:00Z",
+    "commits": [],
     "stale": false,
     "partial": []
   }

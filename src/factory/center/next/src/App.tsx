@@ -1,18 +1,19 @@
 import {useEffect,useState} from 'react'
 import {readFactory,watch,type Picture} from './data'
-import {Queue,Lines,Activity} from './Overview'
+import {Queue,Lines,Activity,Proposals} from './Overview'
 import {Work} from './Work'
 import {Plans} from './Plans'
 import {Assistant} from './Assistant'
 import {Studio} from './Studio'
 import overview from '../../../../../docs/03-architecture/spec/command-center/fixtures/overview.warning.json'
 import inbox from '../../../../../docs/03-architecture/spec/command-center/fixtures/inbox.normal.json'
+import proposals from '../../../../../docs/03-architecture/spec/command-center/fixtures/proposals.normal.json'
 
 export const screens:Record<string,string> = {
   mission:'Overview', projects:'Projects', workflows:'Workflows', plans:'Plans', decisions:'Decisions',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
-export const sample = {overview,inbox:inbox.data,portfolio:undefined,derived:overview.derived} as unknown as Picture
+export const sample = {overview,inbox:inbox.data,portfolio:undefined,proposals:proposals.data,derived:overview.derived} as unknown as Picture
 
 export function View({screen,picture,preview,project,query,revision,error}:{
   screen:string, picture?:Picture, preview:boolean, project?:string, query:string, revision:number, error?:string
@@ -30,6 +31,7 @@ export function View({screen,picture,preview,project,query,revision,error}:{
     <div className={screen === 'mission' ? 'grid' : ''}>
       {['mission','decisions'].includes(screen) && <Queue items={items} preview={preview}
         count={picture.portfolio?.totals.waiting ?? picture.inbox?.count}/>}
+      {screen === 'mission' && <Proposals data={picture.proposals} project={project}/>}
       {screen === 'decisions' && inScope.map(row =>
         <Plans key={row.project.id + query} id={row.project.id} preview={preview} query={query} revision={revision} audit/>)}
       {screen === 'plans' && (inScope.length ? inScope.map(row =>
