@@ -78,8 +78,8 @@ class Outcome:
 # ------------------------------------------------------------ the candidates
 
 def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: datetime) -> list[Candidate]:
-    """The facts of the portfolio, each with its command: what waits with its age, the blockers, the paused plans, a failed
-    doctor, an idle session, an unreadable project. The core prepares every command (ADR-0021, point 3)."""
+    """The facts of the portfolio, each with its command: what waits with its age, the blockers, the paused plans, the plans
+    over their budget, a failed doctor, an idle session, an unreadable project. The core prepares every command (ADR-0021, point 3)."""
     found: list[Candidate] = []
 
     def add(project: str | None, kind: str, fact: str, since: str | None, evidence: list[dict], command: str | None) -> None:
@@ -103,6 +103,9 @@ def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: date
                 add(pid, "budget", f"the plan {plan_id} is paused by {control.id}: {control.data['reason']}", control.data["created"],
                     [{"kind": "plan", "ref": plan_id, "project": pid}, {"kind": "record", "ref": control.id, "project": pid}],
                     _command(folder, f"plan resume {plan_id}"))
+            exceeded = _budget_exceeded(pid, folder, detail, plan_id)
+            if exceeded:
+                add(pid, "budget", *exceeded, _command(folder, f"approve plan {plan_id}"))
         doctor = project["setup"]["doctor"]
         if doctor and doctor["result"] == "failed":
             add(pid, "setup", f"factory doctor failed at {doctor['at']}: {', '.join(doctor.get('failed', [])) or 'see the checks'}",
@@ -115,6 +118,23 @@ def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: date
         add(None, "portfolio", f"the registered project at {problem['folder']} cannot be read: {problem['text']}", None,
             [{"kind": "folder", "ref": problem["folder"], "project": None}], "factory projects list")
     return found
+
+
+def _budget_exceeded(pid: str, folder: str, detail: Details, plan_id: str) -> tuple[str, str | None, list[dict]] | None:
+    """The fact, the time and the links when the runs and the role runs of the plan have used more than its budget; None while
+    they are within it. The human may raise the budget, which changes the plan file and needs one new approval of the plan,
+    so the command is `approve plan` (ADR-0021, decided point 4). Raises ArtifactError for a plan file that is not a plan."""
+    plan = plan_module.read_plan(folder, detail.head, plan_id)
+    used = plan_module.used_budget(detail.records, plan_id)
+    over = plan_module.over_budget(plan, used)
+    if not over:
+        return None
+    role_runs = [r for r in detail.records if r.kind == "role-run" and r.data["plan"] == plan_id]
+    approvals = plan_module.plan_approvals(detail.records, plan_id)
+    fact = f"{over}; {used['role_runs']} role run(s) of its team count toward it; raising the budget changes the plan file and needs one new signature"
+    since = role_runs[-1].data["created"] if role_runs else None
+    links = [{"kind": "plan", "ref": plan_id, "project": pid}] + [{"kind": "record", "ref": a.id, "project": pid} for a in approvals[-1:]]
+    return fact, since, links
 
 
 def _changes_requested(records: list, run: str | None) -> str | None:

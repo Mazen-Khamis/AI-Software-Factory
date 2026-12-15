@@ -263,6 +263,31 @@ def test_a_dismissed_proposal_stays_dismissed_for_the_same_item_and_records_and_
     assert kept == [newer] and left == [{"fact": "a change waits", "why": "dismissed as PRP-x on 2026-12-15T09:00:00Z: the same item and the same records"}]
 
 
+@pytest.mark.req("FR-188", "SR-054")
+def test_a_plan_whose_role_runs_used_more_than_its_budget_becomes_a_budget_proposal_with_approve_plan_and_nothing_is_signed(tmp_path, monkeypatch, capsys):
+    from test_plan_run import PLAN, project_with_plan
+
+    (tmp_path / "a").mkdir()
+    made = project_with_plan(tmp_path / "a", monkeypatch, capsys, cost_usd=0.25)
+    made.role_adapter.cost_usd = 0.5
+    assert made.factory("plan", "run", PLAN).code == 0                            # the Reviewer's run costs twice the budget
+    (role_run,) = made.records("role-run")
+    approvals, tree = [r.id for r in made.records("approval")], made.project.git("status", "--porcelain")
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "a" / "home"))
+    configured(tmp_path)
+    registered(made, ".")
+    ran = made.factory("gm", "run", "--json", repo=False)
+    assert ran.code == 0, ran
+    budget = next(p for p in ran.json["data"]["proposals"] if p["kind"] == "budget")
+    assert budget["command"] == f'factory approve plan {PLAN} --project "{made.project.repo.resolve()}"'
+    assert budget["fact"] == (f"the runs of the plan {PLAN} have cost 0.50 USD; its budget is 0.25 USD; 1 role run(s) of its team count "
+                              "toward it; raising the budget changes the plan file and needs one new signature")
+    assert budget["since"] == role_run.data["created"] and budget["evidence"] == [
+        {"kind": "plan", "ref": PLAN, "project": "trusscalc"}, {"kind": "record", "ref": approvals[0], "project": "trusscalc"}]
+    assert [r.id for r in made.records("approval")] == approvals                 # the core prepared the command; nothing is signed
+    assert made.project.git("status", "--porcelain") == tree
+
+
 @pytest.mark.req("FR-188")
 def test_a_changes_requested_review_and_a_paused_plan_and_a_failed_doctor_become_candidates_with_their_commands(tmp_path, monkeypatch, capsys):
     from test_plan_run import PLAN, project_with_plan
