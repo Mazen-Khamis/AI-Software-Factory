@@ -14,7 +14,7 @@ from factory import merge_rule, roles
 from factory import plan as plan_module
 from factory.adapters.http_role import ENDPOINTS, HttpRoleAdapter
 from factory.role_runs import Access, RoleRefused
-from helpers.task_project import TASK
+from helpers.task_project import OTHER_TASK, TASK
 from test_grades import graded_approvals, with_policy
 from test_plan_run import PLAN, orders_of, project_with_plan
 
@@ -198,7 +198,7 @@ def test_the_http_adapter_reads_the_key_from_a_file_too_and_refuses_without_one_
     from factory.role_runs import Request
     monkeypatch.delenv("FACTORY_REVIEWER_KEY", raising=False)
     request = Request("reviewer", "m", "Review.", ())
-    with pytest.raises(RoleRefused, match="names no variable that is set and no file"):
+    with pytest.raises(RoleRefused, match="gives this process no key: the variable FACTORY_REVIEWER_KEY is not set"):
         HttpRoleAdapter(Access("m", "anthropic", "FACTORY_REVIEWER_KEY"), send=lambda *a: {}).answer(request)
     key_file = tmp_path / "reviewer.key"
     key_file.write_text(TOKEN_LIKE + "\n", encoding="utf-8")
@@ -209,3 +209,125 @@ def test_the_http_adapter_reads_the_key_from_a_file_too_and_refuses_without_one_
     assert answer.verdict is None and answer.findings == () and answer.model_reported == "not reported"      # a failed role run, no review
     with pytest.raises(RoleRefused, match="no role adapter reaches the provider 'other'"):
         HttpRoleAdapter(Access("m", "other", "X"))
+
+
+# ------------------------------------------------------------------ the answer of a real model: fences, prose, cost (acceptance of 15 Dec 2026)
+
+FENCED = 'Here is my review.\n\n```json\n{"verdict": "OK", "findings": [{"severity": "note", "path": "./src/x.py:12", "text": "Fine."}]}\n```\n'
+
+
+def anthropic_reply(text, model="claude-opus-5-5", tokens=(10, 5)):
+    return {"model": model, "content": [{"type": "text", "text": text}], "usage": {"input_tokens": tokens[0], "output_tokens": tokens[1]}}
+
+
+@pytest.mark.req("FR-186", "FR-187")
+def test_the_http_adapter_reads_a_fenced_answer_after_prose_keeps_its_text_and_estimates_the_cost_at_the_list_price(monkeypatch):
+    from factory.role_runs import Input, Request
+    request = Request("reviewer", "claude-opus-5-5", "Review the change.", (Input("diff", "a..b", "+++ b/src/x.py\n+1"),))
+    send, calls = sent(monkeypatch, anthropic_reply(FENCED))
+    answer = HttpRoleAdapter(Access("claude-opus-5-5", "anthropic", "FACTORY_REVIEWER_KEY"), send=send).answer(request)
+    assert answer.verdict == "OK" and answer.text == FENCED                                   # the spelling is the runner's to conform
+    assert [(f.severity, f.path, f.text) for f in answer.findings] == [("note", "./src/x.py:12", "Fine.")]
+    assert answer.usage["estimated_cost_usd"] == pytest.approx((10 * 4.0 + 5 * 20.0) / 1e6) and answer.usage["models"] == {"claude-opus-5-5": {"input": 10, "output": 5}}
+    send, calls = sent(monkeypatch, anthropic_reply("```yaml\nverdict: changes requested\nfindings:\n  - {severity: blocking, path: src/x.py, text: Wrong.}\n```", "claude-sonnet-5-5", (1000, 100)))
+    answer = HttpRoleAdapter(Access("claude-sonnet-5-5", "anthropic", "FACTORY_REVIEWER_KEY"), send=send).answer(request)
+    assert answer.verdict == "changes requested" and answer.findings[0].path == "src/x.py" and answer.usage["estimated_cost_usd"] == pytest.approx(0.003)
+    send, calls = sent(monkeypatch, anthropic_reply("I cannot review this.", "claude-new-model"))
+    answer = HttpRoleAdapter(Access("claude-new-model", "anthropic", "FACTORY_REVIEWER_KEY"), send=send).answer(request)
+    assert answer.verdict is None and answer.text == "I cannot review this." and answer.usage["estimated_cost_usd"] == "not reported"   # no price: no guess
+
+
+@pytest.mark.req("FR-187")
+def test_the_http_adapter_sends_the_first_answer_and_the_problem_back_for_the_one_corrective_retry(monkeypatch):
+    from factory.role_runs import Input, Request
+    request = Request("reviewer", "m", "Review.", (Input("diff", "a..b", "+1"),), previous="Sure, approved!", correction="the answer holds no verdict")
+    for provider, variable, first in (("anthropic", "FACTORY_REVIEWER_KEY", 0), ("openai", "FACTORY_REVIEWER_KEY", 1)):
+        send, calls = sent(monkeypatch, anthropic_reply("{}") if provider == "anthropic" else
+                           {"model": "gpt-x", "choices": [{"message": {"content": "{}"}}], "usage": {}})
+        HttpRoleAdapter(Access("m", provider, variable), send=send).answer(request)
+        messages = calls[0][1]["messages"][first:]
+        assert [m["role"] for m in messages] == ["user", "assistant", "user"] and messages[1]["content"] == "Sure, approved!"
+        assert messages[2]["content"] == "The answer above was not accepted: the answer holds no verdict. Answer once more, in exactly the form asked for, and nothing else."
+
+
+# ------------------------------------------------------------------ a failed review never stops the plan; the owner is told what to do
+
+@pytest.mark.req("FR-187", "FR-182")
+def test_a_role_output_that_fails_twice_leaves_the_task_waiting_with_the_kept_answer_and_the_plan_goes_on(tmp_path, monkeypatch, capsys):
+    made = project_with_plan(tmp_path, monkeypatch, capsys, after=False, second_paths="src/report/")
+    made.role_adapter.next = [("approved", ()), ("Approved!", ())]        # the first change: two answers outside the forms; the second change: ok
+    ran = made.factory("plan", "run", PLAN, "--json")
+    assert ran.code == 0, ran
+    data = ran.json["data"]
+    first, second = (next(t for t in data["tasks"] if t["id"] == task) for task in (TASK, OTHER_TASK))
+    (failed,) = [r for r in made.records("role-run") if r.data["outcome"] == "failed"]
+    kept = tmp_path / "home" / ".factory" / "role-outputs" / f"{failed.id}.txt"
+    assert first["phase"] == "ready_for_review" and first["waits_for"] == (
+        f"no review by the Reviewer: its role run {failed.id} failed: the verdict 'Approved!' is not one of ok, changes_requested; "
+        f"the answer of the model is kept at {kept}")
+    assert kept.is_file() and "Approved!" in kept.read_text(encoding="utf-8")
+    assert second["phase"] == "ready_for_review" and second["waits_for"].startswith("your approval of the change")   # the other task went on
+    assert len([r for r in made.records("review")]) == 1 and len(made.role_adapter.requests) == 3
+    assert ran.json["next"] == {"command": f"factory plan run {PLAN}"}
+    status = made.factory("plan", "status", PLAN, "--json")
+    (row,) = status.json["data"]["failed_role_runs"]
+    assert row == {"role_run": failed.id, "role": "reviewer", "run": first["run"], "reason": failed.data["reason"], "kept": str(kept)}
+    shown = made.factory("plan", "status", PLAN)
+    assert f"role run {failed.id} of the Reviewer on {first['run']} failed" in shown.out and str(kept) in shown.out
+    again = made.factory("plan", "run", PLAN, "--json")                                            # the retry the next line names
+    assert again.code == 0 and len(made.records("review")) == 2 and again.json["data"]["tasks"][0]["waits_for"].startswith("your approval")
+    assert made.factory("plan", "status", PLAN, "--json").json["data"]["failed_role_runs"] == []  # the head is reviewed now
+    assert any("estimated cost 0.0100 USD" in step for step in again.json["data"]["steps"])
+
+
+@pytest.mark.req("FR-187")
+def test_a_review_record_the_core_cannot_write_fails_that_role_run_only_and_the_plan_goes_on(tmp_path, monkeypatch, capsys):
+    from factory.records import RecordError
+    from factory.role_runs import RoleRunner
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+
+    def refused(self, role_key, run_id, access):
+        raise RecordError(tmp_path / "Temp" / "factory-role-x" / "record.yaml", "findings/3/path: does not match any of the allowed forms")
+
+    monkeypatch.setattr(RoleRunner, "perform", refused)
+    ran = made.factory("plan", "run", PLAN)
+    assert ran.code == 0, ran
+    run = made.run_id()
+    assert f"{run} waits for the human: no review by the Reviewer: " in ran.out and "findings/3/path" in ran.out
+    assert f"{run}: factory plan run {PLAN} again retries the review; factory approve change {run} decides without it" in ran.out
+    assert ran.next == f"factory plan run {PLAN}" and "correct the file" not in ran.out
+
+
+@pytest.mark.req("FR-187")
+def test_the_cost_of_a_role_run_is_said_with_every_review_and_a_model_without_a_price_is_said_so(tmp_path, monkeypatch, capsys):
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+    made.role_adapter.cost_usd = None
+    ran = made.factory("plan", "run", PLAN, "--json")
+    assert ran.code == 0 and any("verdict ok; cost not estimated: no list price for the model test-reviewer" in step for step in ran.json["data"]["steps"])
+
+
+# ------------------------------------------------------------------ the credential of a role is checked before any run starts
+
+@pytest.mark.req("SR-053", "FR-187")
+def test_plan_run_and_doctor_refuse_a_role_credential_that_gives_this_process_no_key_before_any_run_starts(tmp_path, monkeypatch, capsys):
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+    home = tmp_path / "home" / ".factory"
+    home.mkdir(parents=True)
+    (home / "config.toml").write_text('[roles.reviewer]\nmodel = "gpt-5"\nprovider = "openai"\ncredential = "FACTORY_REVIEWER_KEY"\n', encoding="utf-8")
+    monkeypatch.delenv("FACTORY_REVIEWER_KEY", raising=False)
+    ran = made.factory("plan", "run", PLAN, "--json")
+    assert ran.code == 3 and ran.json["error"]["code"] == "role_credential_missing", ran
+    assert ran.json["error"]["text"] == ("the Reviewer cannot run: the credential FACTORY_REVIEWER_KEY gives this process no key: the variable "
+                                         "FACTORY_REVIEWER_KEY is not set and no file FACTORY_REVIEWER_KEY can be read; a window opened before "
+                                         "the variable was set does not see it")
+    assert ran.json["next"]["action"].endswith(f"then run factory plan run {PLAN} again") and made.records("workorder") == []   # nothing started
+    doctor = made.factory("doctor", "--json").json
+    (check,) = [c for c in doctor["data"]["checks"] if c["name"].startswith("credential of the Reviewer")]
+    assert check["name"] == "credential of the Reviewer (FACTORY_REVIEWER_KEY, value not shown)" and not check["ok"] and "window opened before" in check["detail"]
+    monkeypatch.setenv("FACTORY_REVIEWER_KEY", TOKEN_LIKE)
+    doctor = made.factory("doctor", "--json").json
+    (check,) = [c for c in doctor["data"]["checks"] if c["name"].startswith("credential of the Reviewer")]
+    assert check["ok"] and check["detail"] == "gives this process a key" and TOKEN_LIKE not in str(doctor)
+    ran = made.factory("plan", "run", PLAN, "--json")
+    assert ran.code == 0 and len(made.records("role-run")) >= 1 and made.records("role-run")[0].data["credential"] == "FACTORY_REVIEWER_KEY"
+    assert TOKEN_LIKE not in str(made.records()) and TOKEN_LIKE not in ran.out

@@ -35,14 +35,14 @@ import factory.records_branch
 import factory.verification
 from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
 from factory import general_manager, grades
-from factory import role_runs
+from factory import role_output, role_runs
 from factory import roles as roles_module
 from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
 from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
-from factory.records import new_record_id
+from factory.records import RecordError, new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController, StartedRun
 from factory.runs import Refused as StartRefused
@@ -767,6 +767,8 @@ def doctor(session: Session, args) -> Result:
         check(f"{role} key present (not read)", present, path if present else f"{path or 'no path configured'}: no such file")
     for name, ok, detail in key_variable_checks():
         check(name, ok, detail)
+    for name, ok, detail in _role_credential_checks(session):
+        check(name, ok, detail)
     no_key_held, detail = key_agent.check(key_agent.ask())
     check("no key in an ssh-agent", True, detail if no_key_held else WARNING + detail)
     try:
@@ -800,6 +802,23 @@ def doctor(session: Session, args) -> Result:
         return Result("environment", data, action(f"repair: {failed[0]['name']} ({failed[0]['detail']})"),
                       {"code": "doctor_failed", "text": text})
     return Result("done", data, session.next_from_inbox())
+
+
+def _role_credential_checks(session: Session) -> list[tuple[str, bool, str]]:
+    """Whether the credential of every configured role gives this process a key, as (name of the check, ok, detail); the value
+    is read and never shown (SR-053; the acceptance of 15 Dec 2026, in which a window opened before the variable did not see it)."""
+    checks = []
+    for role_key, table in session.config.roles.items():
+        credential = table.get("credential")
+        if not credential:
+            continue
+        role = roles_module.BY_KEY[role_key].name if role_key in roles_module.BY_KEY else role_key
+        if role_runs.names_the_owner(credential, _forbidden_credentials(session)):
+            problem = "names the owner's own key or login; a role never uses it"
+        else:
+            problem = role_runs.credential_problem(credential)
+        checks.append((f"credential of the {role} ({credential}, value not shown)", problem is None, problem or "gives this process a key"))
+    return checks
 
 
 def _public_key(path: str | None) -> str | None:
@@ -1652,12 +1671,27 @@ def plan_status(session: Session, args) -> Result:
         out.show(f"paused by the blocker {paused_by[-1]} (budget_exceeded); it needs a decision", "yellow")
     if control is not None:
         out.show(f"paused by {control}; resume it to go on", "yellow")
+    data["failed_role_runs"] = _failed_role_runs(records, plan_id)
+    for failed in data["failed_role_runs"]:
+        where = f"the answer of the model is kept at {failed['kept']}" if failed["kept"] else "the answer of the model is not kept on this machine"
+        out.show(f"role run {failed['role_run']} of the {roles_module.BY_KEY[failed['role']].name} on {failed['run']} failed: "
+                 f"{failed['reason']}; {where}", "yellow")
     out.table(("task", "status", "phase", "attempts", "blocker"),
               [[t["id"], t["status"], views.PHASE_TEXT[t["phase"]] if t["phase"] else "", str(t["attempts"]), t["open_blocker"] or ""]
                for t in data["tasks"]])
     go_on = (_decide_command(session, paused_by[-1]) if paused_by else command(data["commands"]["resume"]) if control
              else None if data["approval"] else command(session.command(f"approve plan {plan_id}")))
     return Result("done", data, go_on or session.next_from_inbox())
+
+
+def _failed_role_runs(records: list, plan_id: str) -> list[dict[str, Any]]:
+    """The failed role runs of the plan whose head the same role has not reviewed since: what still waits on a review, each with
+    its reason and where the answers of the model are kept, when they are on this machine (`factory.role_output`)."""
+    reviewed = {(r.data["role"], r.data["head"]) for r in records if r.kind == "review"}
+    failed = [r for r in records if r.kind == "role-run" and r.data["plan"] == plan_id and r.data["outcome"] == "failed"
+              and (r.data["role"], r.data["head"]) not in reviewed]
+    return [{"role_run": r.id, "role": r.data["role"], "run": r.data["run"], "reason": r.data["reason"],
+             "kept": str(role_output.kept_path(r.id)) if role_output.kept_path(r.id).is_file() else None} for r in failed]
 
 
 def plan_list(session: Session, args) -> Result:
@@ -1752,8 +1786,9 @@ def plan_run(session: Session, args) -> Result:
     plan_id = _plan_id(args.plan)
     head = session.head
     plan = plan_module.read_plan(session.project, head, plan_id)
+    _role_credentials_present(session, plan, _adapter_name(session, head))
     verification = Verification(session.project, session.records, session.github, key, session.clock)
-    out, steps, started, approved, merged, refused = session.out, [], [], [], [], {}
+    out, steps, started, approved, merged, refused, review_waits = session.out, [], [], [], [], {}, []
 
     def note(text: str) -> None:
         steps.append(text)
@@ -1779,6 +1814,8 @@ def plan_run(session: Session, args) -> Result:
         # the new base (a restart, FR-184). Grade 1 inside a session that covers the plan (FR-183, proposed).
         for run in seen.reviews:
             state = _reviewed(session, run, plan, _adapter_name(session, head), key, note, refused)
+            if state == REVIEW_WAITS and run not in review_waits:
+                review_waits.append(run)
             if state == REQUESTED:
                 moved = True                                 # the next look starts the correction attempt
             if state == GRADE_NOW and _grade_one(session, run, plan, head, note, refused):
@@ -1837,7 +1874,30 @@ def plan_run(session: Session, args) -> Result:
         return Result("done", data, go_on)
     out.show(f"nothing of the plan {plan_id} moves by itself now; {len(started)} run{'s' if len(started) != 1 else ''} started, "
              f"{len(approved)} approved with grade 1, {len(merged)} merged", "green")
+    if review_waits:                                    # a review failed or was refused: the next look retries it (FR-187)
+        for run in review_waits:
+            out.show(f"{run}: {session.command(f'plan run {plan_id}')} again retries the review; "
+                     f"{session.command(f'approve change {run}')} decides without it", "yellow")
+        return Result("done", data, command(session.command(f"plan run {plan_id}")))
     return Result("done", data, session.next_from_inbox())
+
+
+def _role_credentials_present(session: Session, plan: dict[str, Any], adapter_name: str) -> None:
+    """Refuses the plan run before any run starts when a reviewing role of the team has a credential that gives this process no
+    key: every review would fail (the acceptance of 15 Dec 2026). A role without a table, or with the owner's name, is refused
+    by its own role run with what to set; the test adapter needs no key. The value is read and never shown."""
+    for role in roles_module.reviewing(plan.get("team", [])):
+        try:
+            access = _role_access(session, role, adapter_name, "")
+        except role_runs.RoleRefused:
+            continue
+        if access.provider == TEST_ADAPTER or role_runs.names_the_owner(access.credential, _forbidden_credentials(session)):
+            continue
+        problem = role_runs.credential_problem(access.credential)
+        if problem:
+            raise Environment("role_credential_missing", f"the {role.name} cannot run: {problem}",
+                              action(f"set the variable, or write the file, that {access.credential} names, in a window opened "
+                                     f"after that, then run {session.command('plan run ' + plan['id'])} again"))
 
 
 def _grade_one(session: Session, run: str, plan: dict[str, Any], head: str, note, refused: dict[str, str]) -> bool:
@@ -1889,7 +1949,7 @@ def _reviewed(session: Session, run: str, plan: dict[str, Any], adapter_name: st
             _waits(refused, run, performed, note)
             return REVIEW_WAITS
         note(f"{run}: the {role.name} reviewed the head {view.head[:7]}: role run {performed.role_run}, review {performed.review}, "
-             f"verdict {performed.verdict}")
+             f"verdict {performed.verdict}; {use_module.cost_text(performed.usage, performed.model)}")
         if performed.verdict == role_runs.CHANGES_REQUESTED:
             requesting.append(role.name)
     if requesting:
@@ -1905,10 +1965,10 @@ def _perform_role(session: Session, role, view: views.RunView, adapter_name: str
         runner = role_runs.RoleRunner(session.project, session.records, key, session.clock, _role_adapter(access, session.clock),
                                       _forbidden_credentials(session))
         performed = runner.perform(role.key, view.run, access)
-    except (role_runs.RoleRefused, factory.adapters.UnknownAdapter) as exc:
+    except (role_runs.RoleRefused, factory.adapters.UnknownAdapter, RecordError) as exc:
         return f"no review by the {role.name}: {exc}"
     if performed.outcome == "failed":
-        return f"no review by the {role.name}: its role run {performed.role_run} failed: {performed.reason}"
+        return f"no review by the {role.name}: its role run {performed.role_run} failed: {performed.reason}; {performed.kept}"
     return performed
 
 

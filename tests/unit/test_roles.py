@@ -282,3 +282,81 @@ def test_an_input_with_the_form_of_a_secret_never_reaches_a_role(tmp_path, monke
     with pytest.raises(RoleRefused, match="the input tests TASK-0001 has the form of a secret"):
         runner.perform("reviewer", made.run_id(), ACCESS)
     assert adapter.requests == [] and made.records("role-run") == []
+
+
+# ------------------------------------------------------------------ FR-186, FR-187: an answer that is no review is sent back once
+
+@pytest.mark.req("FR-187", "FR-186")
+def test_an_answer_that_is_no_review_goes_back_to_the_same_model_once_and_both_calls_count_toward_the_budget(tmp_path, monkeypatch, capsys):
+    made, runner, adapter = reviewed(tmp_path, monkeypatch, capsys)
+    before = plan_module.used_budget(made.records(), PLAN)
+    adapter.next = [("approved", ()), ("ok", ())]                        # the first answer is outside the forms, the corrected one is a review
+    done = runner.perform("reviewer", made.run_id(), ACCESS)
+    assert done.outcome == "completed" and done.verdict == "ok" and done.review and done.model == "test-reviewer"
+    first, second = adapter.requests
+    assert first.correction is None and second.inputs == first.inputs and second.instruction == first.instruction
+    assert second.correction == "the verdict 'approved' is not one of ok, changes_requested" and second.previous == first_text(adapter, "approved")
+    (role_run,) = made.records("role-run")
+    usage = role_run.data["usage"]
+    assert usage["tokens"] == {"input": 200, "output": 40} and usage["estimated_cost_usd"] == 0.02 and usage["turns"] == 2
+    after = plan_module.used_budget(made.records(), PLAN)
+    assert after["minutes"] == before["minutes"] + 1.0 and after["cost_usd"] == round((before["cost_usd"] or 0) + 0.02, 2)
+    assert not (tmp_path / "home" / ".factory" / "role-outputs").exists()   # nothing is kept of a role run that completed
+
+
+def first_text(adapter, verdict):
+    import json
+    return json.dumps({"verdict": verdict, "findings": []})
+
+
+@pytest.mark.req("FR-186", "FR-187")
+def test_a_second_answer_that_is_no_review_fails_the_role_run_and_both_answers_are_kept_in_the_state_of_the_human(tmp_path, monkeypatch, capsys):
+    made, runner, adapter = reviewed(tmp_path, monkeypatch, capsys)
+    adapter.next = [("approved", ()), ("Approved!", ())]
+    done = runner.perform("reviewer", made.run_id(), ACCESS)
+    assert done.outcome == "failed" and done.review is None and done.reason == "the verdict 'Approved!' is not one of ok, changes_requested"
+    assert len(adapter.requests) == 2 and made.records("review") == []
+    (role_run,) = made.records("role-run")
+    assert role_run.data["outcome"] == "failed" and role_run.data["reason"] == done.reason and role_run.data["usage"]["turns"] == 2
+    kept = tmp_path / "home" / ".factory" / "role-outputs" / f"{done.role_run}.txt"
+    assert done.kept == f"the answer of the model is kept at {kept}" and kept.is_file()
+    text = kept.read_text(encoding="utf-8")
+    assert "# answer 1: the verdict 'approved' is not one of ok, changes_requested\n" + first_text(adapter, "approved") in text
+    assert "# answer 2: the verdict 'Approved!' is not one of ok, changes_requested\n" + first_text(adapter, "Approved!") in text
+    assert "approved" not in str(made.records()) or all(r.kind != "review" for r in made.records())      # the kept text is no record
+
+
+@pytest.mark.req("FR-186", "FR-187")
+def test_the_verdict_and_the_paths_of_an_answer_are_read_in_the_spelling_a_model_gives_them_and_the_meaning_stays_strict(tmp_path, monkeypatch, capsys):
+    made, runner, adapter = reviewed(tmp_path, monkeypatch, capsys)
+    run = made.run_id()
+    changed = f"src/trusscalc/changed_by_{run}.txt"
+    windows = str(made.project.repo / "src" / "trusscalc" / f"changed_by_{run}.txt")             # absolute, in the spelling of Windows
+    adapter.verdict = "Changes requested"
+    adapter.findings = (Finding("Blocking", changed.replace("/", "\\") + ":12", "The sign is wrong."),
+                        Finding("note", windows + "#L3-L4", "Add a test."), Finding("Should", "./" + changed, "Name it."))
+    done = runner.perform("reviewer", run, ACCESS)
+    assert done.outcome == "completed" and done.verdict == "changes_requested", done
+    (review,) = made.records("review")
+    assert review.data["verdict"] == "changes_requested" and [(f["severity"], f["path"]) for f in review.data["findings"]] == \
+        [("blocking", changed), ("note", changed), ("should", changed)]
+    elsewhere = "C:" + chr(92) + "elsewhere" + chr(92) + "x.py:1"                                      # the spelling of Windows
+    adapter.verdict, adapter.findings = "OK", (Finding("note", elsewhere, "Outside."),)              # still a path the diff does not touch
+    failed = runner.perform("reviewer", run, ACCESS)
+    assert failed.outcome == "failed" and "C:/elsewhere/x.py, which the diff does not touch" in failed.reason and len(made.records("review")) == 1
+    assert len(adapter.requests) == 3                                                               # one call, then one call and its retry
+
+
+@pytest.mark.req("SR-053")
+def test_a_credential_that_gives_this_process_no_key_is_named_before_any_request_and_its_value_is_never_shown(tmp_path, monkeypatch):
+    from factory.role_runs import credential_problem, read_credential
+    monkeypatch.delenv("FACTORY_REVIEWER_KEY", raising=False)
+    problem = credential_problem("FACTORY_REVIEWER_KEY")
+    assert problem == ("the credential FACTORY_REVIEWER_KEY gives this process no key: the variable FACTORY_REVIEWER_KEY is not set and no "
+                       "file FACTORY_REVIEWER_KEY can be read; a window opened before the variable was set does not see it")
+    monkeypatch.setenv("FACTORY_REVIEWER_KEY", TOKEN_LIKE)
+    assert credential_problem("FACTORY_REVIEWER_KEY") is None and read_credential("FACTORY_REVIEWER_KEY") == TOKEN_LIKE
+    key_file = tmp_path / "reviewer.key"
+    assert credential_problem(str(key_file)) and "can be read" in credential_problem(str(key_file))
+    key_file.write_text(TOKEN_LIKE + "\n", encoding="utf-8")
+    assert credential_problem(str(key_file)) is None and TOKEN_LIKE not in (credential_problem("FACTORY_OTHER_KEY") or "")

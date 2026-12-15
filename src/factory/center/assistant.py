@@ -26,10 +26,11 @@ from typing import Any, Callable
 
 from factory import local_cache
 from factory.center import resources
+from factory.use import USD_PER_MILLION
 
 KEY_VARIABLE = "FACTORY_ASSISTANT_API_KEY"      # never ANTHROPIC_API_KEY: the coding agent would then bill the API (ADR-0012, proposed)
 MODEL_VARIABLE = "FACTORY_ASSISTANT_MODEL"
-# The address, the default model and its list price are data beside this module: the core names no model and no agent (IR-001).
+# The address and the default model are data beside this module, the list prices beside `factory.use`: the core names no model and no agent (IR-001).
 PROVIDER = json.loads((Path(__file__).with_name("assistant-provider.json")).read_text(encoding="utf-8"))
 DEFAULT_MODEL, API_URL, API_VERSION = PROVIDER["default_model"], PROVIDER["url"], PROVIDER["version"]
 MAX_TOKENS = 1024                               # of one answer of the model
@@ -40,7 +41,6 @@ MAX_HISTORY = 10                                # entries of the conversation th
 MAX_VIEW = 300
 MAX_TOOL_RESULT = 60_000                        # characters of one tool result
 USE_LOG = "assistant-use.jsonl"                 # in the state folder of the project: one line per question, no text, no key
-USD_PER_MILLION = {model: (price["input"], price["output"]) for model, price in PROVIDER["usd_per_million_tokens"].items()}
 SETUP_HINT = f"set the variable {KEY_VARIABLE} to an API key that has a spending limit, then start factory serve again"
 ALLOW_HINT = ("to let its data go to the model provider, add the line assistant_projects = [{projects}] to the file "
               ".factory/config.toml in your home folder, then start factory serve again")
