@@ -394,3 +394,38 @@ def test_owner_branch_is_judged_by_the_gate_script_of_the_default_branch_and_run
     assert by_name["Upload result.json"]["if"] == "always() && (steps.result.outcome == 'success' || steps.owner.outcome == 'success')"
     assert by_name["Fail unless the result is passed"]["env"] == {
         "RESULT": "${{ steps.result.outputs.result || steps.owner.outputs.result }}"}
+
+
+# --------------------------------------------------------- the exit code of pytest reaches the result (16 Dec 2026)
+
+def script_of_tests_step():
+    (step,) = [step for step in steps("verify-trusted") if step.get("id") == "tests"]
+    return step["run"]
+
+
+@pytest.mark.req("FR-080")
+@pytest.mark.parametrize("code", [0, 1, 2, 5])
+def test_pytest_exit_holds_the_exit_code_of_pytest_itself_not_of_xargs(tmp_path, code):
+    """Live, 16 Dec 2026: a run with one failing test gave 123 through xargs, which make_result.py read as not executable."""
+    work, stub = tmp_path / "work", tmp_path / "bin"
+    work.mkdir(), stub.mkdir(), (tmp_path / "candidate").mkdir()
+    (work / "acceptance-tests").write_bytes(b"tests/acceptance/test_a.py\0tests/acceptance/test b.py\0")
+    python = stub / "python"                                              # a stand-in: pip and the copy do nothing, pytest exits as told
+    python.write_text('#!/bin/bash\ncase "$*" in *"-m pytest"*) printf "%s\n" "$@" > "$STUB_LOG"; exit "$STUB_EXIT";; esac\nexit 0\n', encoding="utf-8")
+    python.chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}{os.pathsep}{os.environ['PATH']}", "WORK": str(work), "STUB_EXIT": str(code), "STUB_LOG": str(tmp_path / "args")}
+    done = subprocess.run(["bash", "-c", script_of_tests_step()], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr                              # `set +e`: the step itself does not fail on the tests
+    assert (work / "pytest-exit").read_text(encoding="utf-8").strip() == str(code)
+    arguments = (tmp_path / "args").read_text(encoding="utf-8").splitlines()
+    assert arguments[-2:] == ["tests/acceptance/test_a.py", "tests/acceptance/test b.py"]      # one argument per test, spaces kept
+    assert "--junitxml=" + str(work / "junit.xml") in arguments
+
+
+@pytest.mark.req("FR-080")
+def test_no_shipped_workflow_or_tool_pipes_pytest_through_xargs():
+    shipped = [path for path in SHIPPED.rglob("*") if path.is_file() and path.suffix in (".yml", ".py", ".sh")]
+    assert len(shipped) >= 5
+    for path in shipped + sorted((SHIPPED.parents[2] / "tools").glob("*.py")):
+        code = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")]
+        assert not any("xargs" in line for line in code), path

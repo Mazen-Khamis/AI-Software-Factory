@@ -360,3 +360,27 @@ def test_a_credential_that_gives_this_process_no_key_is_named_before_any_request
     assert credential_problem(str(key_file)) and "can be read" in credential_problem(str(key_file))
     key_file.write_text(TOKEN_LIKE + "\n", encoding="utf-8")
     assert credential_problem(str(key_file)) is None and TOKEN_LIKE not in (credential_problem("FACTORY_OTHER_KEY") or "")
+
+
+@pytest.mark.req("FR-186", "FR-187")
+def test_a_review_that_does_not_conform_to_its_format_goes_back_to_the_model_once_before_anything_is_written(tmp_path, monkeypatch, capsys):
+    """Live, 16 Dec 2026: a finding with the path `none` failed the form of the record after the retry, so it got none."""
+    from factory import role_runs
+    made, runner, adapter = reviewed(tmp_path, monkeypatch, capsys)
+    real = role_runs.form_problem
+    marked = Finding("note", "none", "MARK: a general remark.")
+
+    def form_problem(data, schema_dir=None):                             # a form the live schema refused: stands in for the oneOf defect
+        if any(f["text"].startswith("MARK") for f in data.get("findings", [])):
+            return "findings/0/path: does not match any of the allowed forms"
+        return real(data, schema_dir)
+
+    monkeypatch.setattr(role_runs, "form_problem", form_problem)
+    adapter.next = [("ok", (marked,)), ("ok", (Finding("note", "none", "A general remark."),))]
+    done = runner.perform("reviewer", made.run_id(), ACCESS)
+    assert done.outcome == "completed" and done.verdict == "ok", done
+    first, second = adapter.requests
+    assert second.correction == "the review does not conform to its format: findings/0/path: does not match any of the allowed forms"
+    (review,) = made.records("review")
+    assert review.data["findings"] == [{"severity": "note", "path": "none", "text": "A general remark."}]
+    assert [r.data["outcome"] for r in made.records("role-run")] == ["completed"] and made.records("role-run")[0].data["usage"]["turns"] == 2
