@@ -105,8 +105,8 @@ The four points that were open for the human; the owner took the recommendation 
 
 1. **The schedule**: once a day in the morning, from the owner's task scheduler, with the line `factory gm run --schedule` prints.
 2. **No proposals about the factory repository itself** (open pull requests of the agent, the age of a draft): the General Manager reads registered projects, and the factory is not one.
-3. **A dismissed proposal stays dismissed** when the next run finds the same fact, for the same item and the same record; a new record is a new proposal. Decided, not yet built: a follow-up package builds it.
-4. **The General Manager may read the cost of the role runs of every plan** (`used.cost_usd`) and propose a budget change, as a proposal of the kind `budget` with the command `approve plan` of the raised plan; it still signs nothing. Decided, not yet built: a follow-up package builds it.
+3. **A dismissed proposal stays dismissed** when the next run finds the same fact, for the same item and the same record; a new record is a new proposal. Built by #115.
+4. **The General Manager may read the cost of the role runs of every plan** (`used.cost_usd`) and propose a budget change, as a proposal of the kind `budget` with the command `approve plan` of the raised plan; it still signs nothing. Built by #115.
 
 ## Accepted by
 
