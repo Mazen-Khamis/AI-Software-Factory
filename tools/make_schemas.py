@@ -235,7 +235,8 @@ schema("role-run", {"role": {"enum": REVIEWING_ROLES}, "plan": rid("PLN"), "task
                     {"if": {"properties": {"outcome": {"const": "completed"}}}, "then": {"not": {"required": ["reason"]}}}])
 # A review (RC-016, ADR-0020, point 4, proposed): the findings and the verdict of a reviewing role on the head of a change.
 # The verdict is `changes_requested` exactly when a finding is blocking; a review approves nothing (FR-187).
-finding = obj({"severity": {"enum": ["blocking", "should", "note"]}, "path": {"oneOf": [s(PATH), {"const": "none"}]}, "text": txt})
+# anyOf, not oneOf: `none` matches the path pattern as well, and oneOf refused every finding without a path (16 Dec 2026)
+finding = obj({"severity": {"enum": ["blocking", "should", "note"]}, "path": {"anyOf": [s(PATH), {"const": "none"}]}, "text": txt})
 has_blocking = {"contains": {"properties": {"severity": {"const": "blocking"}}, "required": ["severity"]}}
 schema("review", {"role": {"enum": REVIEWING_ROLES}, "role_run": rid("RR"), "task": s(r"^TASK-\d{4}$"), "run": rid("RUN"), "head": s(C),
         "evidence": rid("EV"), "findings": {"type": "array", "items": finding}, "verdict": {"enum": ["ok", "changes_requested"]}},

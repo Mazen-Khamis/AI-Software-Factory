@@ -229,21 +229,34 @@ class RoleRunner:
         inputs = self._inputs(role, order, run, evidence)
         request = Request(role.key, access.model, _instruction(role), inputs)
         started = self.clock.now()
-        answer, problems, texts = self._ask(request)
-        ended = self.clock.now()
-        return self._record(role, run, evidence, plan, access, request, answer, problems, texts, started, ended, found)
+        ids = {r.id for r in found}
+        role_run_id = new_record_id("RR", ids, started)
+        review_id = new_record_id("REV", ids | {role_run_id}, started)
 
-    def _ask(self, request: Request) -> tuple[Answer, list[str], list[str]]:
-        """One answer, and after one that is no review, one corrected answer from the same model: the error goes back once.
-        Returns the last answer in the forms of the record, the problem of every answer, and every answer as text."""
+        def review_of(answer: Answer, when: datetime | None = None) -> dict[str, Any]:
+            """The review record the answer would be: checked in its form before anything is written, written when it conforms."""
+            return {"schema": "factory/review/1", "id": review_id, "created": _time(when or self.clock.now()), "by": "factory",
+                    "role": role.key, "role_run": role_run_id, "task": evidence.data["task"], "run": run["id"],
+                    "head": run["implementation_commit"], "evidence": evidence.id,
+                    "findings": [{"severity": f.severity, "path": f.path, "text": f.text} for f in answer.findings],
+                    "verdict": answer.verdict}
+
+        answer, problems, texts = self._ask(request, review_of)
+        ended = self.clock.now()
+        return self._record(role_run_id, review_of(answer, ended), role, run, evidence, plan, access, request, answer, problems, texts, started, ended)
+
+    def _ask(self, request: Request, review_of) -> tuple[Answer, list[str], list[str]]:
+        """One answer, and after one that is no review, one corrected answer from the same model: the error goes back once,
+        the form of the record included. Returns the last answer in the forms of the record, the problem of every answer, and
+        every answer as text."""
         changed = changed_paths(request)
         answer = role_output.conform(self.adapter.answer(request), self.repo)
-        problem = _review_problem(answer, changed)
+        problem = _review_problem(answer, changed, review_of)
         if problem is None:
             return answer, [], [answer.text]
         again = role_output.conform(self.adapter.answer(replace(request, previous=answer.text, correction=problem)), self.repo)
         again = replace(again, usage=role_output.summed_usage(answer.usage, again.usage))
-        second = _review_problem(again, changed)
+        second = _review_problem(again, changed, review_of)
         return again, [problem, *([second] if second else [])], [answer.text, again.text]
 
     def _change(self, found: list[Record], run_id: str) -> tuple[dict, dict, Record, dict]:
@@ -284,23 +297,11 @@ class RoleRunner:
                 raise RoleRefused(f"the input {one.kind} {one.ref} has the form of a secret; no role sees it")
         return tuple(inputs)
 
-    def _record(self, role, run, evidence, plan, access, request, answer, problems, texts, started, ended, found) -> Performed:
+    def _record(self, role_run_id, review, role, run, evidence, plan, access, request, answer, problems, texts, started, ended) -> Performed:
         """The role run record, then the review the catalog lets the role write; an answer that is no review, also after the
         retry, leaves a failed role run whose answers are kept in the state of the human."""
-        ids = {r.id for r in found}
-        role_run_id = new_record_id("RR", ids, started)
-        review_id = new_record_id("REV", ids | {role_run_id}, ended)
-        review = {"schema": "factory/review/1", "id": review_id, "created": _time(ended), "by": "factory",
-                  "role": role.key, "role_run": role_run_id, "task": evidence.data["task"], "run": run["id"],
-                  "head": run["implementation_commit"], "evidence": evidence.id,
-                  "findings": [{"severity": f.severity, "path": f.path, "text": f.text} for f in answer.findings],
-                  "verdict": answer.verdict}
         problem = problems[-1] if len(problems) == len(texts) else None   # every answer failed: the role run fails
-        if problem is None and (form := form_problem(review)):             # the form is checked before anything is written
-            problem = f"the review does not conform to its format: {form}"
-            problems.append(problem)
-        if problem:
-            review_id = None
+        review_id = None if problem else review["id"]
         record = {"schema": "factory/role-run/1", "id": role_run_id, "created": _time(ended), "by": "factory",
                   "role": role.key, "plan": plan["id"], "task": evidence.data["task"], "run": run["id"],
                   "head": run["implementation_commit"], "adapter": self.adapter.describe(), "provider": access.provider,
@@ -349,9 +350,10 @@ def changed_paths(request: Request) -> set[str]:
     return {line[6:] for line in diff.splitlines() if line.startswith("+++ b/")}
 
 
-def _review_problem(answer: Answer, changed: set[str]) -> str | None:
-    """Why the answer is no review: no verdict, a verdict or a severity outside the forms, a path outside the diff, or a verdict
-    that does not follow from the findings. Such an answer is recorded as a failed role run and never as a review."""
+def _review_problem(answer: Answer, changed: set[str], review_of=None) -> str | None:
+    """Why the answer is no review: no verdict, a verdict or a severity outside the forms, a path outside the diff, a verdict
+    that does not follow from the findings, or a review record (`review_of(answer)`) that does not conform to its format. Such
+    an answer is sent back once and then recorded as a failed role run, never as a review."""
     if answer.verdict is None:
         return "the answer holds no verdict: it must be one object with the fields verdict and findings"
     if answer.verdict not in VERDICTS:
@@ -366,7 +368,8 @@ def _review_problem(answer: Answer, changed: set[str]) -> str | None:
     blocking = any(f.severity == "blocking" for f in answer.findings)
     if blocking != (answer.verdict == CHANGES_REQUESTED):
         return "the verdict is changes_requested exactly when a finding is blocking"
-    return None
+    form = form_problem(review_of(answer)) if review_of else None
+    return f"the review does not conform to its format: {form}" if form else None
 
 
 def _time(when: datetime) -> str:

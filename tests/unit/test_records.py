@@ -1,5 +1,6 @@
 """Tests of the record formats (docs/03-architecture/spec/record-formats.md)."""
 
+import json
 import re
 import subprocess
 from datetime import datetime, timezone
@@ -195,3 +196,48 @@ def test_schemas_are_generated_from_the_script(tmp_path):
     generated = {p.name: p.read_bytes() for p in tmp_path.glob("*.json")}
     committed = {p.name: p.read_bytes() for p in (repo / "schemas").glob("*.json")}
     assert generated == committed
+
+
+# --------------------------------------------------- oneOf branches that overlap refuse what both allow (16 Dec 2026)
+
+def one_ofs(node, where=""):
+    """Every `oneOf` of a schema with its place."""
+    if isinstance(node, dict):
+        if "oneOf" in node:
+            yield where, node["oneOf"]
+        for key, value in node.items():
+            yield from one_ofs(value, f"{where}/{key}")
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from one_ofs(value, f"{where}/{index}")
+
+
+def literals(branch):
+    """The values a branch names outright: a constant, an enumeration, null."""
+    if "const" in branch:
+        return [branch["const"]]
+    if "enum" in branch:
+        return list(branch["enum"])
+    return [None] if branch.get("type") == "null" else []
+
+
+@pytest.mark.req("FR-007")
+def test_no_one_of_branch_names_a_value_its_sibling_also_allows():
+    """Live, 16 Dec 2026: the review path `none` matched the path pattern as well, so oneOf refused every finding without a path."""
+    import jsonschema
+    schemas = sorted((Path(__file__).resolve().parents[2] / "schemas").glob("*.json"))
+    checked = 0
+    for file in schemas:
+        for where, branches in one_ofs(json.loads(file.read_text(encoding="utf-8"))):
+            for own in branches:
+                for value in literals(own):
+                    holders = [b for b in branches if jsonschema.Draft202012Validator(b).is_valid(value)]
+                    assert len(holders) == 1, f"{file.name}{where}: {value!r} is allowed by {len(holders)} branches; use anyOf"
+                    checked += 1
+    assert checked > 40
+
+
+@pytest.mark.req("FR-007", "FR-187")
+def test_a_review_whose_finding_has_no_path_conforms():
+    review = load_record(FIXTURES / "valid" / "review-path-none.yaml")
+    assert review["findings"][0]["path"] == "none"
