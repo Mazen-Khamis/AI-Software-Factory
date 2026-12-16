@@ -8,27 +8,32 @@ How the parts of the factory fit. This page is a summary for orientation; where 
  THE HUMAN'S MACHINE                                   GITHUB (the project repository)
  ───────────────────                                   ───────────────────────────────
 
-  human key ──┐ (approvals, rejections, decisions)       default branch `main`
-              │                                            requirement, task, acceptance tests,
-  ┌───────────▼───────────────────────────┐                frame, list of signers, shipped workflows
+  human key ──┐ (approvals of tasks, plans and changes,   default branch `main`
+              │  rejections, decisions)                    requirement, task, acceptance tests, plans,
+  ┌───────────▼───────────────────────────┐                frame, list of signers, policy, shipped workflows
   │ CLI  `factory …`      src/factory/cli │
-  │   writing commands:  init, approve,   │   git, gh     task branch  `factory/TASK-…/RUN-…`
-  │   run, merge, decide, session …       ├──────────────► one signed commit with the agent's change
-  │   (need a key, or the gh login)       │
-  │   reading commands:  inbox, status,   │                workflows on GitHub Actions (shipped files)
-  │   chain, overview, workflow, use      │
-  └───────────┬───────────────────────────┘                  factory-agent    runs the coding agent,
-              │ calls                                                         read rights only
-  ┌───────────▼───────────────────────────┐                  verify-trusted   runs the acceptance tests
-  │ CORE                     src/factory/ │                                   from `main`, attests the result
-  │   records, records_branch, status,    │                  approval-gate    checks approval and evidence
-  │   runs, verification, merge,          │                                   again before a merge
-  │   merge_rule, package_check, adapters │
+  │   writing commands:  init, intent,    │   git, gh     task branch  `factory/TASK-…/RUN-…`
+  │   approve, run, plan run, merge,      ├──────────────► one signed commit with the agent's change
+  │   decide, session … (a key, or gh)    │                draft branch `draft/TASK-…`: the drafting agent's
+  │   reading commands:  inbox, status,   │                requirement, task and tests, in force only once approved
+  │   chain, overview, portfolio, plan    │
+  │   status, roles, gm, use              │                workflows on GitHub Actions (shipped files)
+  └───────────┬───────────────────────────┘                  factory-draft    runs the drafting agent
+              │ calls                                        factory-agent    runs the coding agent,
+  ┌───────────▼───────────────────────────┐                                   read rights only
+  │ CORE                     src/factory/ │                  verify-trusted   runs the acceptance tests
+  │   records, records_branch, status,    │                                   from `main`, attests the result
+  │   runs, verification, merge,          │                  approval-gate    checks approval, evidence, grade
+  │   merge_rule, package_check, adapters,│                                   and reviews again before a merge
+  │   plan, grades, roles, role_runs,     │
+  │   general_manager                     │
   └───────────┬───────────────────────────┘
               │ signs and reads                           records branch  `factory-records`
   recording key (work orders, run records,   ◄──────────►   one signed record per commit:
-              evidence, blockers)               git push     approval, work order, run, evidence,
-                                                             blocker, decision, rejection
+              evidence, blockers, role runs,    git push     approval, work order, run, evidence,
+              reviews, plan controls)                        blocker, decision, rejection,
+  session key (approvals of grade 1 inside                   role run, review, plan-control
+              a session opened with --plan)
   ════════════ read-only boundary ═════════════════════
   ┌───────────────────────────────────────┐
   │ COMMAND CENTER SERVER                 │   asks only the reading commands of the CLI (`--json`),
@@ -38,8 +43,9 @@ How the parts of the factory fit. This page is a summary for orientation; where 
   └───────────┬───────────────────────────┘   reject to the CLI while a session is open (RC-005).
               │ GET /v0/…  (JSON of the contract)
   ┌───────────▼───────────────────────────┐
-  │ FRONTEND  src/factory/center/static/  │   plain HTML, CSS, JavaScript modules in the browser.
-  │   shows; computes no status; an       │   Shows an action as the command to type.
+  │ FRONTEND  src/factory/center/static/  │   plain HTML, CSS, JavaScript modules in the browser;
+  │   and, at /next, center/next/ (React) │   the second frontend, React and TypeScript (ADR-0017).
+  │   shows; computes no status; an       │   Both show an action as the command to type.
   │   action is a command as text         │
   └───────────────────────────────────────┘
 ```
@@ -52,11 +58,14 @@ How the parts of the factory fit. This page is a summary for orientation; where 
 | Records branch | branch `factory-records` of the project repository | Holds every record as one signed commit; the core checks every signature and that the branch was not set back | Holds code of the project |
 | CLI | `src/factory/cli/` | The only way to operate the factory. Every command ends with an exit code and a line `Next:`; `--json` gives one JSON object | Stores a key: a key is only ever a path the human names |
 | Adapters | `src/factory/adapters/` | Reach a coding agent: `claude-code` starts it in a job on GitHub, `scripted` replays a prepared change for tests | Give the agent a key or a writing token |
-| Shipped files | `src/factory/project_files/` | The workflows and scripts the factory puts into a project; the factory refuses to work while they differ from what it ships | – |
+| Plans and grades | `src/factory/plan.py`, `grades.py` | Read a plan, derive its attempts and the budget used, start the next correction attempt, and sign a change of grade 1 with the session key when every criterion holds | Sign anything of grade 2, a plan, a decision or an owner change; start or merge anything of a paused plan |
+| Roles | `src/factory/roles.py`, `role_runs.py`, `role_output.py` | The catalog with its selection rules, the team of a plan, and a role run: the inputs the catalog names, the model's answer read strictly, the records written by the core with the recording key | Give a role a key, the Implementer's trace or work order; let roles talk to each other; let a verdict approve, start or merge |
+| General Manager | `src/factory/general_manager.py` | Reads the portfolio of every registered project, builds candidates with a prepared command each, lets its own model rank and explain them, writes proposals into its own folder in the state of the human | Holds a key, calls GitHub, writes into a project, acts on a proposal |
+| Shipped files | `src/factory/project_files/` | The workflows and scripts the factory puts into a project, among them the gate, the verification and the job of the drafting agent; the factory refuses to work while they differ from what it ships | – |
 | Verification on GitHub | workflow `verify-trusted` | Runs the acceptance tests taken from `main`, not from the agent's branch; GitHub attests the result | Trusts anything the agent's branch says about the tests |
-| Gate on GitHub | workflow `approval-gate` | Checks approval and evidence a second time, independently of the tool, as a required check of the merge | – |
+| Gate on GitHub | workflow `approval-gate` | Checks approval and evidence a second time, independently of the tool, as a required check of the merge; for a change of grade 1, also the plan approval, the grant, the allowed paths and the reviews of the team | Counts a session approval of states, of a plan, of a decision or of an owner change |
 | Command center server | `src/factory/center/` | Serves the frontend and the answers of the reading commands as resources of the contract, on the loopback address; takes a question for the assistant, and a confirmed click that it hands to `factory approve change --session` or `factory reject --session` while a session is open | Holds a key, computes an approval or a rejection, merges, calls GitHub |
-| Frontend | `src/factory/center/static/` | Draws what the server answers; shows an action as the command to type, and as a button only while a session is open | Computes a status; sends anything but `GET`, except the question of the tab `Ask` and the one confirmed click |
+| Frontend | `src/factory/center/static/`, and `src/factory/center/next/` served at `/next` | Draws what the server answers, plans with their teams, reviews and proposals included; shows an action as the command to type, and as a button only while a session is open | Computes a status; sends anything but `GET`, except the question of the tab `Ask` and the one confirmed click |
 
 ## The flow of one task
 
@@ -67,13 +76,25 @@ How the parts of the factory fit. This page is a summary for orientation; where 
 5. `factory merge` merges only if approval and passed evidence exist for exactly this state. The gate on GitHub checks the same again.
 6. Anything that stops the chain is a blocker record, which the human decides with `factory decide`.
 
-Before the first task, `factory init` sets a repository up: the files of the factory, their signed commit, the records branch and the settings of GitHub, each after a confirmation ([RC-010](02-requirements/changes.md)).
+Before the first task, `factory init` sets a repository up: the files of the factory, their signed commit, the records branch and the settings of GitHub, each after a confirmation ([RC-010](02-requirements/changes.md)). Instead of writing the three files by hand, the human can type an intent: `factory intent` starts the drafting agent in a job on GitHub, which asks its questions and writes the requirement, the task and the acceptance tests on a branch `draft/TASK-…`; `factory approve task --from` merges and approves them in one step ([ADR-0016](03-architecture/adr/ADR-0016-intent-to-draft.md)).
+
+## The flow of a plan
+
+Since stage B several tasks can go as one plan ([ADR-0019](03-architecture/adr/ADR-0019-plans-and-graded-approvals.md), [ADR-0020](03-architecture/adr/ADR-0020-project-agent-teams.md)).
+
+1. The drafting agent writes a plan: its tasks in order, the correction attempts it allows (at most three), its budget of cost and time, and its team, chosen by fixed rules from the plan alone with the reason of each role. `factory approve plan` shows the summary and signs the plan and every task with one signature of the human key.
+2. `factory session open --plan PLN-…` opens a session whose policy allows changes of a plan. `factory plan run` works the plan off: tasks whose allowed paths do not overlap run side by side, each as a run of step 2 above.
+3. After a passed verification the Reviewer and the Security Engineer, each a role run on a model other than the Implementer's, read the task, its tests, the diff and the evidence and write a review record. A verdict `changes_requested` makes the change grade 2 and starts a correction attempt on the same branch with the findings in its work order; so does a failed verification with the failed tests.
+4. A change of grade 1, within the task's paths and the plan's budget, with no new dependency, no acceptance test, no workflow file and nothing under `.factory/` touched, and `ok` from every reviewing role, is approved by the core with the session key and merged; the record names the plan, the grade and every criterion checked. Everything else is grade 2 and waits for the human, as in stage A. The gate checks the same criteria again.
+5. A plan over its budget, or out of attempts, pauses with a blocker. The human decides, raises the budget by changing the plan (which lapses its approval, so one new signature), or pauses and resumes the plan by hand.
+6. Above all projects, `factory gm run` lets the General Manager read the portfolio and write proposals: what waits longest, which blocker is open, which plan is over its budget, each with the command the human would run, prepared by the core. The human runs it or dismisses the proposal; the factory never acts on one.
 
 `factory chain REQ-…` shows the whole chain afterwards; the command center shows the same records as stages of a workflow.
 
 ## The boundaries
 
 - **Trust.** The human key signs approvals, rejections and decisions and never leaves the human; the recording key signs what the factory observes. The agent has neither, and cannot change the tests, the verification or the gate. Details: [system-architecture.md](03-architecture/system-architecture.md), section 3, and [rights-and-credentials.md](04-engineering-process/rights-and-credentials.md).
+- **Roles hold nothing of the human.** A role is given only the inputs its catalog entry names and may write only the records it names; the core writes them with the recording key. A role run refuses an access that names a key of the human or the `gh` login, and the Reviewer and the Security Engineer never see the Implementer's trace, run record or work order. The General Manager writes only into its own folder in the state of the human, and its proposals carry commands the core prepared, never commands a model wrote.
 - **Read-only, with two named exceptions.** Everything below the double line in the picture reads. The server answers on `127.0.0.1` only and reaches no function that signs, merges or calls GitHub. Two `POST` routes exist and are not to be extended: `/v0/ask` sends a question to the assistant (RC-009), and `/v0/changes/{run}/approve` or `/reject` hands a confirmed click to the command line while a session is open (RC-005); the server holds no key for either. The frontend shows a command as text and the human types it in a terminal. A public export (`factory export --public`) holds no command at all.
 - **Contract.** The frontend depends on the contract `factory/command-center/0` only: [contract.md](03-architecture/spec/command-center/contract.md), the schemas, the fixtures and [openapi.json](03-architecture/spec/command-center/openapi.json). The mock mode answers with the fixtures, so the frontend can be built and checked without a project.
 
@@ -89,6 +110,13 @@ Before the first task, `factory init` sets a repository up: the files of the fac
 | Why verification is independent, and how evidence is attested | [ADR-0003](03-architecture/adr/ADR-0003-independent-verification.md), [ADR-0004](03-architecture/adr/ADR-0004-evidence-by-attestation.md) |
 | Approvals and the merge | [ADR-0005](03-architecture/adr/ADR-0005-approvals-and-merge.md) |
 | Sessions: a policy, a grant and a session key | [ADR-0013](03-architecture/adr/ADR-0013-session-key.md) |
+| Several projects: the registry and the portfolio | [portfolio.md](03-architecture/spec/portfolio.md) |
+| From an intent to a draft, and why the drafting agent sees no run | [ADR-0016](03-architecture/adr/ADR-0016-intent-to-draft.md) |
+| Plans, correction attempts and graded approvals | [ADR-0019](03-architecture/adr/ADR-0019-plans-and-graded-approvals.md) |
+| The catalog of roles, the team of a plan, reviews | [ADR-0020](03-architecture/adr/ADR-0020-project-agent-teams.md) |
+| The General Manager and its proposals | [ADR-0021](03-architecture/adr/ADR-0021-general-manager.md) |
+| How the coding agent pushes its own branches | [ADR-0015](03-architecture/adr/ADR-0015-agent-push.md), [agent-push-setup.md](04-engineering-process/agent-push-setup.md) |
+| The second frontend of the command center, React and TypeScript | [ADR-0017](03-architecture/adr/ADR-0017-frontend-technology.md) |
 | Which checkout may sign, and `factory init` | [ADR-0014](03-architecture/adr/ADR-0014-installed-package-trust.md), [factory-init.md](03-architecture/spec/factory-init.md) |
 | The assistant and its key | [ADR-0012](03-architecture/adr/ADR-0012-assistant-access.md) |
-| The technology of the command center (proposed, not accepted) | [ADR-0010](03-architecture/adr/ADR-0010-command-center-technology.md) |
+| The first technology of the command center (proposed, never accepted; its point 5 superseded by ADR-0017) | [ADR-0010](03-architecture/adr/ADR-0010-command-center-technology.md) |
