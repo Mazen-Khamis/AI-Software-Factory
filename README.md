@@ -2,7 +2,7 @@
 
 The AI Software Factory is a command-line tool that puts a coding agent inside an engineering process the agent cannot change. A human writes and approves a requirement, a task and its acceptance tests before any agent runs. The agent then implements on a branch of its own, and the tests run in a CI workflow out of its reach. A change is merged only if the human approved exactly this state and passed evidence exists for exactly this state. Every step leaves a signed record in the project repository, and a local, read-only command center shows these records in a browser.
 
-> **Status: prototype.** Stage A, the walking skeleton, was released as v0.1.0 (30 Nov 2026); stage A.1, which adds the command center, sessions and `factory init`, is released as v0.2.0 (8 Dec 2026). This is not a finished engineering organisation, and it is not yet easier to use than a coding agent alone. See [what stage A can and cannot do](#what-stage-a-can-and-cannot-do).
+> **Status: prototype.** Stage A, the walking skeleton, was released as v0.1.0 (30 Nov 2026); stage A.1, the command center, sessions and `factory init`, as v0.2.0 (8 Dec 2026); stage B, which adds several projects, plans with graded approvals, a team of agent roles and a General Manager, is released as v0.3.0 (16 Dec 2026). This is not a finished engineering organisation, and it is not yet easier to use than a coding agent alone. See [what stage A can and cannot do](#what-stage-a-can-and-cannot-do).
 
 ## Why
 
@@ -17,6 +17,9 @@ The factory answers with signed evidence, not with a promise. Approvals are sign
 
 - **The whole chain for one project type** (an engineering tool in Python): requirement, approved tests, agent run, independent verification, approval, merge, each with its signed record. Details are in the [table below](#what-stage-a-can-and-cannot-do).
 - **A command line**, `factory`; its [commands](#commands) are listed below.
+- **Several projects in one factory**: a registry of local clones, a portfolio with one inbox across projects, and a General Manager that reads the portfolio and proposes what to do first, with the command you would run; it decides and signs nothing.
+- **From an intent to a task**: you type a few sentences, a drafting agent asks its questions and writes the requirement, the task and the acceptance tests; you approve them with one signature.
+- **Plans of several tasks**, approved once, worked off by the factory within a budget: correction attempts after a failed verification, a Reviewer and a Security Engineer on every change before a merge, and routine changes of grade 1 merged by the core inside a session, everything else waits for you.
 - **A command center in the browser**, local and read-only: what waits for the human, the stages of every task, the records, the agents and the costs. It approves nothing and writes nothing; an action appears as the command to type. An optional [assistant](#the-assistant-optional) answers questions about what it shows.
 - **A mock mode** that shows the command center with example data, without a project, a key, GitHub or a network. The quickstart uses it.
 
@@ -119,21 +122,24 @@ Figures are those of [stage-a-findings.md](docs/07-optimization/stage-a-findings
 | **Can: show the chain** | `factory chain` shows requirement, tests, approvals, run, evidence and merge with their states (VR-014). |
 | **Can: check a project's setup** | `factory doctor` checks the environment and the rules of the project repository in twelve lines, among them whether the two API key variables are set and whether an ssh-agent holds keys; it found every gap during the trials. |
 | **Cost of operating it** | High. The human needed over an hour to set up one project by hand and hours in all for setup, signatures and replacing shipped files, against minutes of agent work. Every approval, rejection and decision asks for the passphrase of the human key. The human time was not measured. |
-| **Not yet: a team of agent roles** | One implementing agent and the verification. Analyst, architect, planner, test designer and reviewer do not exist; the human writes requirement, task and tests. |
+| **Since stage A: a team of agent roles** | A plan has a team, chosen by fixed rules from the plan alone and signed with it (stage B, ADR-0020). Built: Analyst, Planner and Test Designer (the drafting agent), the Implementer, the Reviewer and the Security Engineer, the Verifier (CI) and the General Manager; `factory roles` lists the catalog. Not yet built: Architect, UX/UI Designer, DevOps/Release, Performance Engineer, Accessibility Reviewer and Technical Writer. |
 | **Not yet: a sandbox in which the agent runs tests** | The agent has no shell. It cannot run a test; a mistake shows only in the verification. |
-| **Not yet: correction of its own errors by the agent** | A failed verification is a blocker for the human. A retry is a new run after a human decision; nothing of the failure is fed back automatically. |
+| **Since stage A: correction attempts** | For a task of a plan, a failed verification or a review `changes_requested` starts the next attempt by itself, on the same branch, with the failed tests or the findings in its work order, at most as often as the plan allows (at most three); the last failure is a blocker for the human (ADR-0019). Shown live in VR-021. Outside a plan, a retry is still a new run after a human decision. |
 | **Since stage A: a command center** | `factory serve` shows the records in a browser (stage A.1): what waits, the stages of every task, the records, the agents and the costs. Every action is a command on the command line, with one exception: while a session is open, a change is approved or rejected with a confirmed click (RC-005). |
 | **Since stage A: sessions** | `factory session open` asks the passphrase of the human key once and makes a session key under a signed policy of the project, for at most four hours and ten approvals; the approvals of the session are signed with that key and checked by the gate (ADR-0013). Shown live once, on the reference project (VR-015). |
 | **Since stage A: project setup by one command** | `factory init` turns a GitHub repository with a local clone into a factory project: the files, a signed commit, the records branch and every setting of `github-and-ci.md` 7 and 8, each after a confirmation, never lowered (RC-010). Shown on a fresh repository and on the reference project (VR-016). |
-| **Not yet: keys and secrets by the tool** | `factory init` sets files and repository settings; the two keys, the token of the agent and the secrets of the repository are still made by hand, and `factory doctor` checks them. |
-| **Not yet: autonomous orchestration of several tasks** | One task and one run at a time, each started by the human. |
+| **Not yet: keys and secrets by the tool** | `factory init` sets files and repository settings; the two keys, the token of the agent, the accesses of the roles and the secrets of the repository are still made by hand, and `factory doctor` checks them. |
+| **Not yet: the command center in use for plans** | The plans, teams, reviews and proposals are read resources of the contract and shown by both frontends, but the command center was not inspected in the live demonstration of stage B (VR-021). Actions from the browser beyond the confirmed click of a session are a proposal (ADR-0018). |
+| **Since stage A: plans** | `factory approve plan` approves several tasks with one signature; `factory plan run` works them off, side by side where their allowed paths do not overlap, within the plan's budget; a change of grade 1 is approved and merged by the core inside a session opened with `--plan`, every other change and every decision is the human's (ADR-0019). Shown live on the reference project: three tasks merged, a budget pause, a correction attempt (VR-021). |
+| **Since stage A: several projects, and a General Manager** | `factory projects` keeps the registry, `factory portfolio` shows every project with one inbox (VR-018); `factory gm run` lets a model of its own rank what waits across projects and writes proposals, each with the command you would run, prepared by the core; `gm proposals` and `gm dismiss` (ADR-0021). |
+| **Since stage A: from an intent to a task** | `factory intent` sends a few sentences to a drafting agent in a job on GitHub; it asks at most seven questions and writes the draft; `factory approve task --from` merges and approves it with one signature (ADR-0016). Shown live on the reference project (VR-020). |
 | **Other known limits** | One project type (an engineering tool in Python with a command line). Only GitHub. Only Claude Code as a real agent. Windows was the machine of the trials; the full test suite is slow there. Whether unattended use of a subscription token fits the provider's terms is an open check (VR-014). One finding is open and not reproduced: a right passphrase was refused twice (VR-012). |
 
 Stage A showed that the safety controls that were tested hold. It did not show that using the factory is easier, faster or more valuable than working directly with a capable coding agent; that is the question of the later stages.
 
 ## Using it with a real project
 
-Since v0.2.0, `factory init` does the setup of the repository: run from the clone, it plans every step, writes the missing files, commits them signed, pushes, creates the records branch and sets the settings of GitHub through your `gh` login, each after a confirmation (`--dry-run` only shows the plan). The keys, the token of the agent and the secrets of the repository are still made by hand. There is no installer and no hosted version. The two guides below were written for the trials of stage A and name the repositories that were used then; read them as a record of what was done by hand, and replace the repository names with your own.
+Since v0.2.0, `factory init` does the setup of the repository: run from the clone, it plans every step, writes the missing files, commits them signed, pushes, creates the records branch and sets the settings of GitHub through your `gh` login, each after a confirmation (`--dry-run` only shows the plan). The keys, the token of the agent and the secrets of the repository are still made by hand. Since v0.3.0, several projects are registered with `factory projects add`, and the roles of a plan's team need an access each: a table `[roles.<role>]` in `.factory/config.toml` in your home folder names the model, the provider and the name of the environment variable that holds the key, never the key itself; the Reviewer must run on another model than the Implementer, and `[roles.general-manager]` carries a cost limit per run. There is no installer and no hosted version. The two guides below were written for the trials of stage A and name the repositories that were used then; read them as a record of what was done by hand, and replace the repository names with your own.
 
 **What you need**
 
@@ -180,20 +186,27 @@ Every command ends with an exit code of a fixed set and a line `Next:` that name
 | Command | What it does |
 | --- | --- |
 | `factory doctor` | checks the environment and the project |
+| `factory init [--dry-run]` | sets up a clone as a project: the plan, then the missing files, their signed commit, the records branch and the settings of GitHub (human key, `gh` login) |
+| `factory intent TASK-… "…"` | drafts a task from your intent with the drafting agent on a branch `draft/TASK-…` (recording key) |
 | `factory inbox` | shows everything that waits for the human |
 | `factory status [--all]` | shows the table of runs |
 | `factory chain REQ-…` | shows the chain of a requirement as a tree |
-| `factory approve task TASK-…` | approves the states of a task (human key) |
+| `factory approve task TASK-… [--from draft/TASK-…]` | approves the states of a task; with `--from`, merges its draft first (human key) |
+| `factory approve plan PLN-…` | approves a plan of several tasks with one signature, its team shown in the summary (human key) |
+| `factory plan list\|status\|run\|pause\|resume` | shows the plans with their attempts, grades and budget; works a plan off within its budget (recording key); pauses or resumes it |
 | `factory run TASK-… [--no-wait]` | starts a task and follows its run |
 | `factory resume RUN-…` | follows a run again |
 | `factory verify RUN-…` | follows the verification of a run |
-| `factory approve change RUN-…` | approves the change of a run (human key) |
-| `factory reject RUN-… --reason "…"` | rejects the change of a run (human key) |
+| `factory approve change RUN-… [--session]` | approves the change of a run (human key, or the session key) |
+| `factory reject RUN-… --reason "…" [--session]` | rejects the change of a run (human key, or the session key) |
+| `factory session open [--plan PLN-…]\|status\|close` | opens a session whose own key approves changes for at most four hours; with `--plan`, the core approves changes of grade 1 of that plan itself |
 | `factory decide BLK-… retry --note "…"` | decides a blocker (human key) |
 | `factory merge RUN-…` | merges an approved change |
 | `factory merge owner owner/…` | merges an owner change, a change by the human outside a task |
 | `factory shipped --before … --factory …` | checks a project after its shipped files were replaced |
 | `factory use` | shows the use per access and model, as the agent reported it |
+| `factory roles` | prints the catalog of roles with their rules and the model the configuration names; reads no project |
+| `factory gm run\|proposals\|dismiss` | one run of the General Manager over every registered project; the open proposals, ranked; the dismissal of one |
 | `factory overview` | shows the state of the project with a traffic light and its reason |
 | `factory workflow [TASK-…]` | shows the stages of each task, with their state and the next command |
 | `factory graph` | shows the graph of the code, read from a file the tool Graphify wrote |
@@ -210,7 +223,7 @@ The specification is [command-line.md](docs/03-architecture/spec/command-line.md
 | --- | --- | --- |
 | A | released as v0.1.0 | Walking skeleton: one requirement through the whole chain, by command line, with one agent and a test adapter. |
 | A.1 | released as v0.2.0; its change requests RC-003 and RC-005 to RC-010 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/02-requirements/change-requests/RC-003-stage-a1-draft.md) is the plan it started from; the report is [v0.2.0-report.md](docs/releases/v0.2.0-report.md) | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
-| B | not started | Roles and approvals: analyst, architect, planner, test designer and reviewer; several tasks; change impact. |
+| B | released as v0.3.0; its change requests RC-011 to RC-017 are rows of [changes.md](docs/02-requirements/changes.md); the report is [v0.3.0-report.md](docs/releases/v0.3.0-report.md) | Several projects in one factory; from an intent to a task; plans of several tasks approved once, with correction attempts, a budget and graded approvals; a team of agent roles with a Reviewer and a Security Engineer; a General Manager that proposes. Six roles of the catalog are not yet built. |
 | C | not started | Command center, hosted, with sign-in for invited users. |
 | D | not started | Comparison of "agent alone" against "agent with factory" on prepared changes. |
 
