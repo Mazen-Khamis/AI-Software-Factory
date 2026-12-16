@@ -1,6 +1,6 @@
 # Report: wp/b-live-fixes
 
-Work package of 16 Dec 2026, from `main` at `f595116`. Branch `wp/b-live-fixes`, draft pull request PRLINK. Three defects the live acceptance on trusscalc of 16 Dec 2026 found and reproduced; no requirement or decision record changes.
+Work package of 16 Dec 2026, from `main` at `f595116`. Branch `wp/b-live-fixes`, draft pull request https://github.com/Mazen-Khamis/AI-Software-Factory/pull/117. Three defects the live acceptance on trusscalc of 16 Dec 2026 found and reproduced; no requirement or decision record changes.
 
 ## 1. Read first
 
@@ -44,4 +44,4 @@ Work package of 16 Dec 2026, from `main` at `f595116`. Branch `wp/b-live-fixes`,
 
 ## 6. Diff size
 
-`git diff --stat origin/main` at the commit of the package: DIFFSTAT. About 110 of the lines are tests and fixtures, 70 the report and log.
+`git diff --stat origin/main` at the commit of the package: 10 files changed, 207 insertions(+), 28 deletions(-). About 110 of the lines are tests and fixtures, 70 the report and log.
