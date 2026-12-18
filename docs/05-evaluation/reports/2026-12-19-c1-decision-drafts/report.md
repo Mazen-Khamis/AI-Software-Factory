@@ -34,10 +34,10 @@ Branch `wp/c1-decision-drafts` from `main` at `a26e7af`. Documents only, no code
 ## 5. Checks
 
 ```
-tests/unit/test_references.py tests/unit/test_ai_use_log.py: 13 passed in 1.54s
+tests/unit/test_references.py tests/unit/test_ai_use_log.py: 13 passed
 tools/check_protected_files.py origin/main HEAD: protected-files: no finding. (exit 0)
 ```
 
 ## 6. Diff size
 
-5 files, all documents. About 230 lines added, 1 changed.
+6 files changed, all documents: 235 lines added, 1 removed (the ADR range of the map).
