@@ -482,7 +482,7 @@ def test_cl07_every_subcommand_with_the_human_key_prints_what_it_signs_before_th
 @pytest.mark.req("SR-006")
 def test_cl07_only_the_four_subcommands_of_the_table_take_the_human_key_and_no_option_signs_without_showing():
     parser = app.build_parser()
-    text = (ROOT / "src" / "factory" / "cli" / "commands.py").read_text(encoding="utf-8")
+    text = "".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "src" / "factory" / "cli" / "commands").glob("*.py")))
     with_human = re.findall(r'def (\w+)\(session: Session, args\) -> Result:\n    """[^\n]*\n    '
                             r'key(?:, in_session)? = _(?:with_key\(session, "human"\)|approving_key\(session, args\.session\)'
                             r'|rejecting_key\(session, args\))', text)

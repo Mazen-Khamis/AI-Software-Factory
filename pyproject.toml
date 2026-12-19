@@ -21,7 +21,7 @@ dev = ["pytest>=8", "pytest-xdist>=3.6", "setuptools>=77"]
 # Both are shipped as a folder of the package, so that an installed package serves the mock mode and checks a
 # record without a checkout. A new package under src/ is added here.
 [tool.setuptools]
-packages = ["factory", "factory.adapters", "factory.center", "factory.center.fixtures", "factory.cli", "factory.schemas"]
+packages = ["factory", "factory.adapters", "factory.center", "factory.center.fixtures", "factory.cli", "factory.cli.commands", "factory.schemas"]
 
 [tool.setuptools.package-dir]
 "" = "src"
