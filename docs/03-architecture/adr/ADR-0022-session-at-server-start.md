@@ -1,6 +1,6 @@
 # ADR-0022: A Session Opened When the Server Starts Signs the Owner's Operations of the Day
 
-Status: proposed, 19 Dec 2026. Draft of a coding agent for the owner's decision; not accepted and not in force. Adds to [ADR-0005](ADR-0005-approvals-and-merge.md), [ADR-0013](ADR-0013-session-key.md) and [ADR-0018](ADR-0018-actions-from-the-browser.md), and changes the wording of none of them: where an accepted record or a requirement would change, this record says so and the change record [RC-018](../../02-requirements/change-requests/RC-018-stage-c1-draft.md) proposes the wording. Follows the [architecture principles](../principles.md).
+Status: accepted, 20 Dec 2026, Mazen Khamis; in force with RC-018, approved 20 Dec 2026 (proposed 19 Dec 2026, draft of a coding agent). The open points were decided by the owner on 20 Dec 2026, each as recommended: (1) the approval of a draft by option 1, the session key signs the owner commit, and ADR-0009 point 2 is added to accordingly; (2) at most twelve hours, and the session ends when the server stops; (3) one grant per project, opened when the server starts. The core signs in a process of its own, as for IR-028. Adds to [ADR-0005](ADR-0005-approvals-and-merge.md), [ADR-0013](ADR-0013-session-key.md) and [ADR-0018](ADR-0018-actions-from-the-browser.md), and changes the wording of none of them: where an accepted record or a requirement would change, this record says so and the change record [RC-018](../../02-requirements/change-requests/RC-018-stage-c1-draft.md) proposes the wording. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -14,7 +14,7 @@ FR-190 and FR-192 (RC-018, proposed: the flows in the browser, signing outside i
 4. A session is opened in the terminal (`factory session open`) and lasts at most four hours and ten decisions (ADR-0013, points 1 and 2; `LONGEST_HOURS` in `session.py`).
 5. ADR-0018 lets the browser start what the recording key can do, and keeps everything of the owner's authority in the terminal (its point 4).
 
-## Decision (proposed)
+## Decision
 
 **(a) The session opens before the server starts.** `factory serve --session` opens a session in the owner's terminal exactly as `factory session open` does today: the passphrase is asked once, the grant is signed with the human key, the session key is created, the passphrase is not kept. Then the server starts. The server process holds neither the path of the human key nor the passphrase; it reaches signing only through the core, which signs with the session key.
 
