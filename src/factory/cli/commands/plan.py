@@ -1,3 +1,56 @@
+"""Plans of several tasks: `approve plan` and `factory plan list`, `status`, `run`, `pause` and `resume` (RC-015, ADR-0019)."""
+
+from __future__ import annotations
+
+import functools
+import re
+import subprocess
+from typing import Any, Callable
+
+import factory.adapters
+from factory import plan as plan_module, status as status_module, use as use_module
+from factory import grades
+from factory import role_output, role_runs
+from factory import roles as roles_module
+from factory.cli import plan_run as plan_run_module, views
+from factory.cli.errors import Environment, Refused, Usage, action, command
+from factory.merge import ChangeRefused
+from factory.records import RecordError, new_record_id
+from factory.runs import StartedRun
+from factory.runs import Refused as StartRefused
+from factory.status import read_task
+from factory.verification import Verification
+from factory.cli.commands._shared import (
+    _adapter_name,
+    _decide_command,
+    _draft_to_merge,
+    _forbidden_credentials,
+    _human,
+    _merge_draft,
+    _now,
+    _open_session,
+    _plan_data,
+    _plan_id,
+    _plans_data,
+    _pushed_or_not,
+    _sign_merged_draft,
+    _time,
+    _with_key,
+    _write,
+    approve_change,
+    merge_change,
+    push_if_ahead,
+    records_of,
+    REMOTE,
+    Result,
+    Session,
+    STILL_OPEN,
+    TEST_ADAPTER,
+)
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
 
 
 def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, show: Callable[[str], None] = print) -> dict[str, Any]:
@@ -216,7 +269,7 @@ def plan_run(session: Session, args) -> Result:
                 refused[task] = reasons
         if seen.stop or not (seen.in_flight or seen.merges or moved):
             break
-        sleep(args.poll)
+        seams.sleep(args.poll)
     session.records.push_records(REMOTE, signing_key=key)
     final = plan_run_module.look(session.project, session.read(), session.head, plan)
     tasks = [{"id": t.id, "phase": t.phase, "run": t.run, "attempts": t.attempts,
@@ -320,7 +373,7 @@ def _perform_role(session: Session, role, view: views.RunView, adapter_name: str
     """One role run on the change of the run: what it performed, or the text that says why no review came of it."""
     try:
         access = _role_access(session, role, adapter_name, view.record.data["provenance"]["provider"])
-        runner = role_runs.RoleRunner(session.project, session.records, key, session.clock, _role_adapter(access, session.clock),
+        runner = role_runs.RoleRunner(session.project, session.records, key, session.clock, seams._role_adapter(access, session.clock),
                                       _forbidden_credentials(session))
         performed = runner.perform(role.key, view.run, access)
     except (role_runs.RoleRefused, factory.adapters.UnknownAdapter, RecordError) as exc:
@@ -357,7 +410,7 @@ def plan_resume(session: Session, args) -> Result:
 
 def _plan_control(session: Session, args, action_name: str, reason: str) -> Result:
     key = _with_key(session, "recording")
-    if not stdin_is_terminal():
+    if not seams.stdin_is_terminal():
         raise Environment("no_terminal", f"plan {action_name} is the word of a person at the terminal; nothing was written",
                           action("run this command yourself, in a terminal"))
     plan_id = _plan_id(args.plan)

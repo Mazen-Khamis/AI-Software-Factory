@@ -1,3 +1,20 @@
+"""The General Manager: `factory gm run`, `proposals` and `dismiss` (RC-017, ADR-0021)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import factory.records_branch
+from factory import general_manager
+from factory import role_runs
+from factory.cli import portfolio as portfolio_module, registry, views
+from factory.cli.errors import Refused, action, command
+from factory.cli.commands._shared import _CODE, _epoch, _forbidden_credentials, resolve, Result, Session
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
 
 
 # ------------------------------------------------------------------ the General Manager (RC-017, ADR-0021, proposed)
@@ -31,7 +48,7 @@ def gm_run(session: Session, args) -> Result:
             Path(p["project"]["folder"]), factory.records_branch.RecordsBranch(p["project"]["folder"], remember_checks=True).read_records(),
             views.default_head(p["project"]["folder"])) for p in portfolio["projects"]}
         found = general_manager.candidates(portfolio, details, now)
-        outcome = general_manager.run(store, found, access, _role_adapter(access, session.clock), limit, session.clock,
+        outcome = general_manager.run(store, found, access, seams._role_adapter(access, session.clock), limit, session.clock,
                                       str(registry.registry_file()))
     except role_runs.RoleRefused as exc:
         raise Refused("general_manager_refused", f"the General Manager did not run: {exc}",

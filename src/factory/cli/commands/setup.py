@@ -1,3 +1,26 @@
+"""Setting up and checking: `factory init`, `factory doctor` and `factory shipped`."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from factory import project_init, project_setup
+from factory import role_runs
+from factory import roles as roles_module
+from factory.cli import guard, init_run, key_agent, portfolio as portfolio_module
+from factory.cli.errors import Environment, action, command
+from factory.cli.output import Output
+from factory.verification import GH_MINIMUM
+from factory.cli.commands._shared import _forbidden_credentials, _time, REMOTE, Result, Session
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
 
 
 def confirm(out: Output, question: str) -> bool:
@@ -59,7 +82,7 @@ def doctor(session: Session, args) -> Result:
 
     for tool, executable, arguments in (("git", "git", ("--version",)), ("gh", config.gh or "gh", ("--version",)),
                                         ("gitleaks", "gitleaks", ("version",))):
-        found = tool_version(shutil.which(executable) or executable, *arguments)
+        found = seams.tool_version(shutil.which(executable) or executable, *arguments)
         detail = found or "cannot be run"
         if tool == "gh" and found:
             numbers = re.search(r"(\d+)\.(\d+)\.(\d+)", found)
@@ -166,11 +189,11 @@ def init(session: Session, args) -> Result:
     made = project_init.plan(session.project, github, inputs, session.clock, session.config.repo)
     written: list[str] = []
     if not args.dry_run and made.files:
-        if not stdin_is_terminal():
+        if not seams.stdin_is_terminal():
             raise Environment("no_terminal", "init writes files only after a confirmation at a terminal; nothing was written",
                               action("run this command yourself, in a terminal, or look at the plan with --dry-run"))
         _show_plan(session, made, [], args.dry_run)
-        if not confirm(session.out, f"Write {len(made.files)} files into {session.config.project_folder()} and stage them? [y/N]"):
+        if not seams.confirm(session.out, f"Write {len(made.files)} files into {session.config.project_folder()} and stage them? [y/N]"):
             session.out.show("nothing was written")
             return Result("nothing_to_do", _init_data(session, made, args.dry_run, []), command(session.command("init")))
         try:
@@ -209,11 +232,11 @@ def _perform_steps(session: Session, made: project_init.Plan, github, inputs) ->
     """
     done: list[str] = []
     while (step := next((s for s in made.steps if s.open), None)) is not None:
-        if not stdin_is_terminal():
+        if not seams.stdin_is_terminal():
             raise Environment("no_terminal", f"the step {step.id} needs a confirmation at a terminal; nothing more was changed",
                               action("run this command yourself, in a terminal, or look at the plan with --dry-run"))
         try:
-            outcome = init_run.perform(session, made, step, github, lambda question: confirm(session.out, question), step.id in done)
+            outcome = init_run.perform(session, made, step, github, lambda question: seams.confirm(session.out, question), step.id in done)
         except init_run.NotKept as exc:
             raise Environment("init_not_confirmed_by_github", str(exc), command(session.command("init"))) from None
         except init_run.Stopped as exc:

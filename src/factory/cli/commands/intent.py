@@ -1,3 +1,32 @@
+"""From an intent to a draft: `factory intent` and `factory approve task --from` (RC-013, ADR-0016)."""
+
+from __future__ import annotations
+
+import functools
+import json
+from datetime import timedelta
+from pathlib import Path
+
+import factory.adapters
+from factory import draft as draft_module, status as status_module
+from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
+from factory.status import current_states
+from factory.cli.commands._shared import (
+    _adapter_name,
+    _draft_to_merge,
+    _merge_draft,
+    _sign_merged_draft,
+    _task,
+    _with_key,
+    approve_states,
+    REMOTE,
+    Result,
+    Session,
+)
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
 
 
 # ------------------------------------------------------ the drafting of a task (RC-013, ADR-0016)
@@ -86,7 +115,7 @@ def _answer(session: Session, found, task: str, file: str, key, principal):
 
 def _run_draft_job(session: Session, found, phase: str, key, principal, poll: float):
     """One phase of the drafting job on the platform: dispatched, waited for, its patch applied to the draft branch."""
-    platform, run_id = draft_platform(session), f"{found.task} {found.head}"
+    platform, run_id = seams.draft_platform(session), f"{found.task} {found.head}"
     limit = draft_module.LIMITS["time_minutes"]
     deadline = session.clock.now() + timedelta(minutes=limit + 15)
     try:
@@ -101,7 +130,7 @@ def _run_draft_job(session: Session, found, phase: str, key, principal, poll: fl
                 if session.clock.now() > deadline:
                     raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
                                           command(session.command(f"intent {found.task}")))
-                sleep(poll)
+                seams.sleep(poll)
         package = platform.artifact(runs[0]["id"], "draft-package")
         report = platform.artifact(runs[0]["id"], "draft-report") or {}
     except factory.adapters.PlatformError as exc:

@@ -1,3 +1,32 @@
+"""The reading subcommands: `inbox`, `status`, `chain`, `overview`, `portfolio`, `workflow`, `graph`, `use`, `roles`, `export` and `serve`."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from factory import code_graph, local_cache, use as use_module
+from factory import roles as roles_module
+from factory.cli import portfolio as portfolio_module, registry, views, workflow as workflow_module
+from factory.cli.config import ASSISTANT_PROJECTS, read_file
+from factory.cli.errors import Environment, Refused, Usage, action
+from factory.cli.commands._shared import (
+    _CODE,
+    _epoch,
+    _first_step,
+    _plans_data,
+    _task,
+    names_a_project,
+    records_of,
+    Result,
+    Session,
+)
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
+
+
 STATUS_ROWS = 10                                     # how many runs `status` shows unless --all is given
 
 
@@ -35,7 +64,7 @@ def status(session: Session, args) -> Result:
     records, pulls, checks = collect(session.project, session.github)
     rows = views.status_rows(records, pulls, checks, full=True)
     tasks = {r.data["run"]: r.data["task"] for r in records if r.kind == "workorder"}
-    shown = rows if args.all else rows[-STATUS_ROWS:]
+    shown = rows if args.all else rows[-seams.STATUS_ROWS:]
     brief = views.status_rows(records, pulls, checks)[-len(shown):] if shown else []
     session.out.table(views.COLUMNS, [[views.short(row["run"]), *(row[c] for c in views.COLUMNS[1:])] for row in brief],
                       empty="no run on the records branch")

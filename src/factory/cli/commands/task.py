@@ -1,3 +1,53 @@
+"""The work on one task: `approve task`, `run`, `approve change`, `reject`, `decide`, `merge`, `merge owner`, `resume` and `verify`."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from factory import plan as plan_module, session as session_module
+from factory.cli import guard, views
+from factory.cli.errors import Refused, Usage, action, command
+from factory.merge import REASON_LENGTH, ChangeRefused, Merge
+from factory.records import new_record_id
+from factory.runs import RunController, StartedRun
+from factory.runs import Refused as StartRefused
+from factory.status import Permitted, Waiting, start_permission
+from factory.verification import Verification, awaiting_verification
+from factory.cli.commands._shared import (
+    _adapter_name,
+    _decide_command,
+    _human,
+    _now,
+    _open_session,
+    _person_present,
+    _pushed_or_not,
+    _task,
+    _time,
+    _with_key,
+    _write,
+    approve_change,
+    approve_states,
+    merge_change,
+    merge_owner_change,
+    push_if_ahead,
+    records_of,
+    REMOTE,
+    resolve,
+    Result,
+    Session,
+    STILL_OPEN,
+    unpushed,
+)
+from factory.cli.commands.intent import _approve_draft
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
+
+
 DECISIONS = ("retry", "abandon")                     # the decisions the record formats allow
 RUNNING = ("nothing: the run is running", "termination requested")
 
@@ -75,7 +125,7 @@ def follow_agent(controller: RunController, run: str, wait: float = 30, on_step:
         on_step(step)
         if not step.action.startswith(STILL_OPEN) or not keep_waiting:
             return step
-        (pause or sleep)(wait)
+        (pause or seams.sleep)(wait)
 
 
 def follow_verification(verification: Verification, run: str, wait: float = 30, on_step: Callable[[Any], None] = print,
@@ -91,7 +141,7 @@ def follow_verification(verification: Verification, run: str, wait: float = 30, 
         on_step(step)
         if not step.action.startswith("waiting") or not keep_waiting:
             return step
-        (pause or sleep)(wait)
+        (pause or seams.sleep)(wait)
 
 
 def _run_of(session: Session, text: str) -> str:

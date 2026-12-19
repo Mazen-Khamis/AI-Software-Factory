@@ -1,25 +1,9 @@
-"""What each subcommand of `factory` does (command-line.md, section 4).
-
-Two layers. The functions of the first half take a project folder, a key
-path and what else they need, call the core, and return what the core
-returned; the scripts of `tools/owner` call the same functions. The
-functions of the second half, one per subcommand, add what the command line
-adds: the answer to a repeated command (principle 2), what is shown before a
-signature, and the next step (section 5).
-
-No function checks less than the core. The core is asked every time; what a
-command adds, it adds before the core is asked, and it never writes a record
-the core would not write.
-"""
+"""What more than one group of subcommands uses: the session of a command, its result, the keys, the records and GitHub."""
 
 from __future__ import annotations
 
 import calendar
-import functools
-import json
-import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -33,21 +17,31 @@ import yaml
 import factory.adapters
 import factory.records_branch
 import factory.verification
-from factory import code_graph, draft as draft_module, local_cache, plan as plan_module, project_init, project_setup, session as session_module, status as status_module, use as use_module
-from factory import general_manager, grades
-from factory import role_output, role_runs
+from factory import (
+    draft as draft_module,
+    local_cache,
+    plan as plan_module,
+    project_setup,
+    session as session_module,
+    status as status_module,
+    use as use_module,
+)
+from factory import role_runs
 from factory import roles as roles_module
-from factory.cli import activity, guard, init_run, key_agent, plan_run as plan_run_module, portfolio as portfolio_module, registry, views, workflow as workflow_module
-from factory.cli.config import ASSISTANT_PROJECTS, OPTION, VARIABLE, Config, project_here, read_file, repository_name
+from factory.cli import activity, guard, registry, views, workflow as workflow_module
+from factory.cli.config import OPTION, VARIABLE, Config, project_here, repository_name
 from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
-from factory.merge import REASON_LENGTH, ChangeRefused, Merge
-from factory.records import RecordError, new_record_id
+from factory.merge import Merge
+from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
-from factory.runs import RunController, StartedRun
-from factory.runs import Refused as StartRefused
-from factory.status import Permitted, Waiting, current_states, read_task, start_permission
-from factory.verification import GH_MINIMUM, Verification, awaiting_verification
+from factory.runs import RunController
+from factory.status import Permitted, current_states, read_task, start_permission
+
+# The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time
+# of the call, so that a replacement reaches every module of the package.
+from factory.cli import commands as seams
+
 
 TEST_ADAPTER = "test"
 CREDENTIAL_VARIABLE = "FACTORY_CREDENTIAL_ID"
@@ -277,7 +271,7 @@ class Session:
         self.config, self.out = config, out
         self.reading = reading                 # a reading subcommand: it writes no record and uses no key
         self.project = config.project
-        self.clock = new_clock()
+        self.clock = seams.new_clock()
         self._records = self._found = self._head = self._github = self._name = None
         self._controllers: dict[str, RunController] = {}
         self.task: str | None = None           # the task a start was asked for, until its run is known
@@ -327,7 +321,7 @@ class Session:
     @property
     def github(self):
         if self._github is None:
-            self._github = github_of(self.name, self.config.gh)
+            self._github = seams.github_of(self.name, self.config.gh)
         return self._github
 
     def controller(self, adapter_name: str, key, *, check_project: bool = False) -> RunController:
@@ -336,7 +330,7 @@ class Session:
             self._controllers[adapter_name] = controller_of(
                 self.project, self.records, None if test and not check_project else self.github,
                 "" if test else self.name, key, adapter_name, clock=self.clock, gh=self.config.gh,
-                check_project=check_project, base=self.head if check_project else None, scan=package_scanner())
+                check_project=check_project, base=self.head if check_project else None, scan=seams.package_scanner())
         return self._controllers[adapter_name]
 
     def view(self, run: str) -> views.RunView:
@@ -422,7 +416,7 @@ def _with_key(session: Session, role: str) -> str:
 
 def _person_present(role: str) -> None:
     guard.require()
-    if role != "recording" and not stdin_is_terminal():
+    if role != "recording" and not seams.stdin_is_terminal():
         raise Environment("no_terminal", f"a subcommand with the {role} key signs only with a terminal on standard input; "
                                          "nothing was signed",
                           action("run this command yourself, in a terminal"))
@@ -617,7 +611,7 @@ def _merged_owner_change(session: Session, branch: str, poll: float):
         waiting = step.reasons and all("has not run" in reason or "still running" in reason for reason in step.reasons)
         if step.merged or not waiting or session.clock.now() > deadline:
             return step
-        sleep(poll)
+        seams.sleep(poll)
 
 
 def _pushed_or_not(pushed: bool) -> str:

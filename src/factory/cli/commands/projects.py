@@ -1,3 +1,13 @@
+"""The registry of projects: `factory projects add`, `list` and `remove`."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from factory import session as session_module
+from factory.cli import registry
+from factory.cli.errors import Refused, Usage, action, command
+from factory.cli.commands._shared import Result, Session
 
 
 def projects_add(session: Session, args) -> Result:
