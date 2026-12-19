@@ -2,6 +2,20 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Version 1.2 – stage C split (RC-018) – 20 Dec 2026
+
+Approved by the owner, Mazen Khamis, with RC-018 and ADR-0022, 20 Dec 2026.
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 11, stages, row B | The content names what stage B built: Analyst, Planner, Test Designer, Reviewer and Security Engineer; the three approvals; plans with graded approvals; a General Manager. The Architect is selected for a plan but not executed. The change impact preview moves to stage D. | Stage B as released in v0.3.0. |
+| 2 | Section 11, stages, row C | Split into C.1, local: the command center is the owner's working surface (four flows in the browser, the core in the background of the local server, signing once a day at the start of the server, a public read-only view of an open project); and C.2, hosted, with sign-in for invited users. | RC-018, ADR-0022. |
+| 3 | Section 11, stages, row D | Gains the change impact preview (J9) in a first version. | Moved from row B. |
+| 4 | Section 11, table "In the MVP", row "Operating mode" | "Local first (C.1), with a public read-only view; hosted for invited users with open projects (C.2)." | RC-018. |
+| 5 | Section 17, C1, consequence | "Met in C.1 by the public read-only view; hosted operating mode in C.2." | RC-018. |
+
+The MVP's own "done when" stays unchanged.
+
 ## Correction attempts of a plan (RC-015) – 14 Dec 2026
 
 Decided by the owner at the acceptance of RC-015 and ADR-0019, 14 Dec 2026. The version of the vision stays 1.1.

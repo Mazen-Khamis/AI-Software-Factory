@@ -1,6 +1,6 @@
 # RC-018 (draft): Stage C.1, the Command Center as the Owner's Working Surface
 
-Status: **proposed, not approved.** Draft 1, 19 Dec 2026, written by a coding agent from a task of the human. Nothing of it is built. The decision record is [ADR-0022](../../03-architecture/adr/ADR-0022-session-at-server-start.md) (proposed); with this record the owner also accepts [ADR-0018](../../03-architecture/adr/ADR-0018-actions-from-the-browser.md) (proposed 12 Dec 2026), points 2 and 3. The identifiers of the rows below are the next free ones at the time of writing; the human assigns them at approval. FR-193 is not used: the task named the rows as they stand here.
+Status: **approved, 20 Dec 2026, Mazen Khamis.** Draft 1, 19 Dec 2026, written by a coding agent from a task of the human; approved with the decisions of section 8. The rows of section 3 are entered in the requirement files, the rewording of section 3.4 is made there, and section 4 is applied to the vision as version 1.2. Nothing of it is built yet. The decision record is [ADR-0022](../../03-architecture/adr/ADR-0022-session-at-server-start.md) (proposed); with this record the owner also accepts [ADR-0018](../../03-architecture/adr/ADR-0018-actions-from-the-browser.md) (proposed 12 Dec 2026), points 2 and 3. The identifiers of the rows below are the next free ones at the time of writing; the human assigns them at approval. FR-193 is not used: the task named the rows as they stand here.
 
 ## 1. The row for `changes.md`
 
@@ -108,6 +108,8 @@ The owner would copy this section into [docs/01-vision/changes.md](../../01-visi
 7. Acceptance by the human: VR-022.
 
 ## 8. Open for the human
+
+Decided by the owner on 20 Dec 2026: point 1 by option 1 of ADR-0022 (the session key signs the owner commit of a draft; ADR-0009, point 2, is added to); point 2 by one grant per project, opened when the server starts; the bound of hours is twelve, and a session ends when the server stops; point 3: the core signs in a process of its own, as IR-028 does today; point 4 stays open until C.1e.
 
 1. The open point of ADR-0022 on `approve task --from draft/…`.
 2. A session today is one grant on the records branch of one project; a server for several projects needs one grant per project or a grant that names several. Which one.

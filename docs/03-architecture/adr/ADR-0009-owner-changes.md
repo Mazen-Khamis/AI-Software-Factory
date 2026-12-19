@@ -1,6 +1,6 @@
 # ADR-0009: The Owner Changes a Protected Default Branch through a Signed Owner Branch
 
-Status: accepted, 30 Nov 2026 (proposed 28 Nov 2026). Adds to [ADR-0005](ADR-0005-approvals-and-merge.md), decision points 4 and 7. Follows the [architecture principles](../principles.md). To be specified in [github-and-ci.md](../spec/github-and-ci.md).
+Status: accepted, 30 Nov 2026 (proposed 28 Nov 2026). Point 2 added to on 20 Dec 2026 by [ADR-0022](ADR-0022-session-at-server-start.md), decision 1, with RC-018: the owner change of a draft (`approve task --from`) may also carry the signature of a session key whose grant lies on the records branch and whose policy lists the approval of states; every other owner change keeps the owner's principal alone. Adds to [ADR-0005](ADR-0005-approvals-and-merge.md), decision points 4 and 7. Follows the [architecture principles](../principles.md). To be specified in [github-and-ci.md](../spec/github-and-ci.md).
 
 ## Requirements served
 
