@@ -7,9 +7,9 @@ from typing import Any
 
 from factory import code_graph, local_cache, use as use_module
 from factory import roles as roles_module
-from factory.cli import portfolio as portfolio_module, registry, views, workflow as workflow_module
-from factory.cli.config import ASSISTANT_PROJECTS, read_file
-from factory.cli.errors import Environment, Refused, Usage, action
+from factory.application import portfolio as portfolio_module, registry, views, workflow as workflow_module
+from factory.application.config import ASSISTANT_PROJECTS, read_file
+from factory.application.errors import Environment, Refused, Usage, action
 from factory.cli.commands._shared import (
     _CODE,
     _epoch,

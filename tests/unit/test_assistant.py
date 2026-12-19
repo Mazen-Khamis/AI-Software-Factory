@@ -19,8 +19,8 @@ from jsonschema import Draft202012Validator
 from factory.center import assistant, resources
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import ASK, ASK_HEADER, ASKS_PER_MINUTE, HOST, MAX_BODY, make_server
-from factory.cli import config
-from factory.cli.errors import Environment
+from factory.application import config
+from factory.application.errors import Environment
 from helpers.cli_project import CliProject
 
 KEY = "factory-test-key-7f3a91-not-a-real-key"

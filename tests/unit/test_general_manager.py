@@ -309,7 +309,7 @@ def test_a_changes_requested_review_and_a_paused_plan_and_a_failed_doctor_become
     made.role_adapter.verdict = "changes_requested"
     assert made.factory("plan", "run", PLAN).code == 0                            # the change waits as grade 2 with the review
     assert made.factory("plan", "pause", PLAN, "--reason", "Read first.").code == 0
-    from factory.cli import portfolio as portfolio_module
+    from factory.application import portfolio as portfolio_module
     portfolio_module.store_result(made.project.repo, "doctor", "failed", "2026-12-14T07:00:00Z", failed=["gh"])
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "a" / "home"))
     configured(tmp_path)

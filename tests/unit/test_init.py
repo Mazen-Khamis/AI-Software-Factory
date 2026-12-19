@@ -14,7 +14,8 @@ import yaml
 
 import factory.verification
 from factory import project_init
-from factory.cli import app, commands, guard
+from factory.cli import app, commands
+from factory.application import guard
 from factory.project_init import (
     BLOCKED, CLONE, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
     Baseline, Clone, Inputs, Plan, Step, owner_key, steps_of, unavailable, wanted_files,

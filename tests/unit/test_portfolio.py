@@ -8,7 +8,8 @@ import shutil
 
 import pytest
 
-from factory.cli import commands, views
+from factory.cli import commands
+from factory.application import views
 from helpers.cli_project import CliProject, other_project
 from helpers.task_project import TASK
 

@@ -12,7 +12,8 @@ import pytest
 
 from factory import local_cache, status
 from factory.center.adapters import LiveAdapter
-from factory.cli import commands, views
+from factory.cli import commands
+from factory.application import views
 from factory.records_branch import RecordsBranch, RecordsInvalid
 from helpers.cli_project import CliProject
 from helpers.records_project import PATHS, Project, fixture, public

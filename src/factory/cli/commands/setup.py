@@ -12,8 +12,8 @@ from typing import Any
 from factory import project_init, project_setup
 from factory import role_runs
 from factory import roles as roles_module
-from factory.cli import guard, init_run, key_agent, portfolio as portfolio_module
-from factory.cli.errors import Environment, action, command
+from factory.application import guard, init_run, key_agent, portfolio as portfolio_module
+from factory.application.errors import Environment, action, command
 from factory.cli.output import Output
 from factory.verification import GH_MINIMUM
 from factory.cli.commands._shared import _forbidden_credentials, _time, REMOTE, Result, Session

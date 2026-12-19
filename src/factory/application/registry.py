@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from factory import local_cache
-from factory.cli import guard, views
-from factory.cli.config import config_file, repository_name
-from factory.cli.errors import CommandError, Environment, Refused, action
+from factory.application import guard, views
+from factory.application.config import config_file, repository_name
+from factory.application.errors import CommandError, Environment, Refused, action
 from factory.status import ArtifactError, read_frame
 
 KEY = "folder"                                  # the one key of a [[project]] table

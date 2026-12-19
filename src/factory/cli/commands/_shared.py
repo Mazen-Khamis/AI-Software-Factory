@@ -28,9 +28,9 @@ from factory import (
 )
 from factory import role_runs
 from factory import roles as roles_module
-from factory.cli import activity, guard, registry, views, workflow as workflow_module
-from factory.cli.config import OPTION, VARIABLE, Config, project_here, repository_name
-from factory.cli.errors import Environment, PlatformProblem, Refused, Usage, action, command
+from factory.application import activity, guard, registry, views, workflow as workflow_module
+from factory.application.config import OPTION, VARIABLE, Config, project_here, repository_name
+from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output
 from factory.merge import Merge
 from factory.records import new_record_id

@@ -8,8 +8,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from factory import plan as plan_module, session as session_module
-from factory.cli import guard, views
-from factory.cli.errors import Refused, Usage, action, command
+from factory.application import guard, views
+from factory.application.errors import Refused, Usage, action, command
 from factory.merge import REASON_LENGTH, ChangeRefused, Merge
 from factory.records import new_record_id
 from factory.runs import RunController, StartedRun

@@ -26,7 +26,8 @@ import jsonschema
 import factory.adapters
 import factory.verification
 from factory.adapters import FakeClock
-from factory.cli import app as cli_main, commands, guard, key_agent, output
+from factory.cli import app as cli_main, commands, output
+from factory.application import guard, key_agent
 from factory.merge import RECHECK_LABEL, shipped_files
 from helpers.fake_github import REPOSITORY, FakeGitHub
 from helpers.packages import add_remote, scanner

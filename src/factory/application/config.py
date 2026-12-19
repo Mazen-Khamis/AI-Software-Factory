@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory.cli.errors import Environment, Usage, action
+from factory.application.errors import Environment, Usage, action
 
 # name in the configuration -> environment variable
 VARIABLES = {"project": "FACTORY_PROJECT", "human_key": "FACTORY_HUMAN_KEY",

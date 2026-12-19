@@ -19,7 +19,8 @@ import yaml
 
 from factory import grades, merge_rule
 from factory import session as session_module
-from factory.cli import commands, views
+from factory.cli import commands
+from factory.application import views
 from factory.merge import ChangeRefused
 from factory.records import RecordError
 from factory.records_branch import WriteRefused

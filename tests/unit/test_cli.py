@@ -19,8 +19,9 @@ import yaml
 
 import factory.records_branch
 import factory.verification
-from factory.cli import app, commands, config, guard, key_agent, output, views
-from factory.cli.errors import Usage
+from factory.cli import app, commands, output
+from factory.application import config, guard, key_agent, views
+from factory.application.errors import Usage
 from helpers.cli_project import REPO, ROOT, SCHEMAS, CliProject, check_json
 from helpers.records_project import fixture
 from helpers.task_project import OTHER_TASK, TASK
@@ -415,7 +416,7 @@ def test_cl06_the_guard_is_the_one_of_tools_owner_and_reading_subcommands_do_not
     assert "takes the package factory from" in REAL_GUARD(checkout)             # clean and on main, but another folder
     git(checkout, "checkout", "-q", "--detach", "HEAD")
     assert "detached HEAD" in REAL_GUARD(checkout)
-    text = (ROOT / "src" / "factory" / "cli" / "guard.py").read_text(encoding="utf-8")
+    text = (ROOT / "src" / "factory" / "application" / "guard.py").read_text(encoding="utf-8")
     assert "symbolic-ref" not in text and "status" not in text.replace("git status)", "")     # no second copy of the check
 
     monkeypatch.setattr(guard, "problem", lambda folder=None: "it is on the branch 'wp/12-command-line', not on main")

@@ -11,8 +11,10 @@ import json
 import sys
 
 from factory.adapters import adapter_names
-from factory.cli import commands, config
-from factory.cli.errors import EXIT_CODES, CommandError, Environment, PlatformProblem, Refused, Usage, action, command
+from factory.cli import commands
+from factory.application import config
+from factory.cli.errors import EXIT_CODES
+from factory.application.errors import CommandError, Environment, PlatformProblem, Refused, Usage, action, command
 from factory.cli.output import Output, scrubbed
 
 SCHEMA = "factory/cli/1"

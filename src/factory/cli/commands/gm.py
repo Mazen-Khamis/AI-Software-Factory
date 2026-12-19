@@ -8,8 +8,8 @@ from typing import Any
 import factory.records_branch
 from factory import general_manager
 from factory import role_runs
-from factory.cli import portfolio as portfolio_module, registry, views
-from factory.cli.errors import Refused, action, command
+from factory.application import portfolio as portfolio_module, registry, views
+from factory.application.errors import Refused, action, command
 from factory.cli.commands._shared import _CODE, _epoch, _forbidden_credentials, resolve, Result, Session
 
 # The names the tests replace (`monkeypatch.setattr(commands, …)`) are looked up on the package at the time

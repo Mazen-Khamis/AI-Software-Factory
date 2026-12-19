@@ -14,7 +14,7 @@ the core would not write.
 
 import factory.adapters  # noqa: F401  `commands.factory.adapters`, which a test replaces
 
-from factory.cli import registry  # noqa: F401  `commands.registry`, which app.py reads
+from factory.application import registry  # noqa: F401  `commands.registry`, which app.py reads
 from factory.cli.commands._shared import (  # noqa: F401
     _role_adapter,
     _with_key,

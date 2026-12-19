@@ -4,7 +4,7 @@ Status: **proposal, not normative, not reviewed.** Its decision record is [ADR-0
 
 ## 1. Today
 
-Every subcommand that uses a key calls the guard first (`src/factory/cli/guard.py`; in `commands.py` the function `_with_key`, and the merge, which takes no key). The guard loads `tools/owner/common.py` from the checkout the package lies in and asks two questions:
+Every subcommand that uses a key calls the guard first (`src/factory/application/guard.py`; in `commands.py` the function `_with_key`, and the merge, which takes no key). The guard loads `tools/owner/common.py` from the checkout the package lies in and asks two questions:
 
 1. Is that folder the top of a Git repository, on the branch `main`, with no uncommitted change and no file Git does not know?
 2. Does this Python environment take the package `factory` from that folder?

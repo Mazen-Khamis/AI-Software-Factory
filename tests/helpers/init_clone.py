@@ -10,7 +10,8 @@ import re
 import subprocess
 
 import factory.verification
-from factory.cli import app, commands, guard
+from factory.cli import app, commands
+from factory.application import guard
 from helpers.cli_project import REPO, Answer
 from helpers.fake_github import FakeGitHub
 from helpers.records_project import keygen, public

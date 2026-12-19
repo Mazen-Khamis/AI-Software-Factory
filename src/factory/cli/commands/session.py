@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from factory import plan as plan_module, session as session_module
-from factory.cli.errors import Refused, action, command
+from factory.application.errors import Refused, action, command
 from factory.records import new_record_id
 from factory.cli.commands._shared import (
     _epoch,

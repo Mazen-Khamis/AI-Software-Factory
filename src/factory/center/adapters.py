@@ -21,8 +21,9 @@ from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module
 from factory.center import resources
-from factory.cli import app, registry, views
-from factory.cli.errors import CommandError
+from factory.cli import app
+from factory.application import registry, views
+from factory.application.errors import CommandError
 from factory.cli.output import Output
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).

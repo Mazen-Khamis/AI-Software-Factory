@@ -12,8 +12,8 @@ from factory import plan as plan_module, status as status_module, use as use_mod
 from factory import grades
 from factory import role_output, role_runs
 from factory import roles as roles_module
-from factory.cli import plan_run as plan_run_module, views
-from factory.cli.errors import Environment, Refused, Usage, action, command
+from factory.application import plan_run as plan_run_module, views
+from factory.application.errors import Environment, Refused, Usage, action, command
 from factory.merge import ChangeRefused
 from factory.records import RecordError, new_record_id
 from factory.runs import StartedRun

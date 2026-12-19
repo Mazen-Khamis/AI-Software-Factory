@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import use as use_module
-from factory.cli import activity, views
+from factory.application import activity, views
 from factory.status import ArtifactError, ProjectRefused, read_requirement
 
 # `not yet supported` is for a stage the core cannot derive; today it derives all seven.
