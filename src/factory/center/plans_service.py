@@ -1,0 +1,170 @@
+"""The plans the local server runs in the background (FR-191, SR-055; RC-018, ADR-0018, ADR-0022).
+
+The server owns one service. It starts `factory plan run` of a plan, and `factory plan resume`, as a process of the core
+of its own: fixed words of the command line, no shell. At most one plan runs per project. The plan goes on while
+no page is open, because nothing of it waits for a page; its answer is kept in the state folder of the project.
+
+When the server stops, the service asks the core to pause every running plan (`factory plan pause`), with the standard
+input of the server: the core writes the pause only at the word of a person at the terminal (ADR-0019, point 3), so a
+server stopped with Ctrl+C in the owner's terminal leaves a recorded pause, and `factory plan resume` with `plan run`
+go on from it. Then the service waits a bounded time for each plan to see the pause and end, and ends it only then.
+
+The process of the core gets the environment of the server without the path of the human key and without the key of
+the assistant (SR-055). What `plan run` needs stays: the path of the recording key, with which it signs work orders,
+runs, evidence, blockers, role runs and reviews; the variables the configuration names as credentials of the roles;
+and the way to `gh`. The server itself holds no key and reads no key file.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from factory import local_cache, plan as plan_module
+from factory.application.recording import records_of
+from factory.center import resources
+
+RUNNING, PAUSED, FINISHED, FAILED, NOT_STARTED = "running", "paused", "finished", "failed", "not_started"
+POLL = 10.0                         # seconds between two looks of a running plan: it sees a pause within this time
+STOP_WAIT = 60.0                    # seconds the stop waits for the pause, and then for each plan to end by itself
+NOT_PASSED = ("FACTORY_HUMAN_KEY", "FACTORY_ASSISTANT_API_KEY")     # SR-055: the human key, and a key plan run never uses
+PAUSE_REASON = "factory serve was stopped; the plan pauses so that it can be resumed (FR-191)"
+# A process of its own: Ctrl+C in the terminal of the server reaches the server only, which pauses the plan first.
+OWN_GROUP = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True})
+
+
+class PlanRefused(Exception):
+    """A plan the service does not start: another plan of the project runs."""
+
+
+def child_environment(environment: dict[str, str]) -> dict[str, str]:
+    """The environment of a process of the core: the server's, without what SR-055 keeps from it."""
+    return {name: value for name, value in environment.items() if name not in NOT_PASSED}
+
+
+def core_words(project: Path, *words: str) -> list[str]:
+    """The command line of the core for one operation of a project, as a list: no shell reads it."""
+    return [sys.executable, "-m", "factory.cli", *words, "--project", str(project), "--json", "--plain"]
+
+
+def spawn(words: list[str], answer: Path | None, terminal: bool) -> subprocess.Popen:
+    """Starts a process of the core. Its answer goes to the file `answer`; with `terminal` it reads the server's standard input."""
+    output = answer.open("wb") if answer else subprocess.DEVNULL
+    try:
+        return subprocess.Popen(words, stdin=None if terminal else subprocess.DEVNULL, stdout=output,
+                                env=child_environment(dict(os.environ)), **OWN_GROUP)
+    finally:
+        if answer:
+            output.close()                          # the process holds its own handle
+
+
+@dataclass
+class Running:
+    """One plan the service started, and what it knew when it started it."""
+
+    project: Path
+    plan: str
+    process: Any
+    answer: Path
+    started: str
+    records_before: frozenset[str] = field(default_factory=frozenset)
+    ended: str | None = None
+
+
+class PlanService:
+    """Starts, follows and, at the stop of the server, pauses the plans of the local server."""
+
+    def __init__(self, start_process: Callable[[list[str], Path | None, bool], Any] = spawn,
+                 read_records: Callable[[Path], list] = lambda project: records_of(project, remember_checks=True).read_records()) -> None:
+        self._start, self._records = start_process, read_records
+        self._plans: dict[str, Running] = {}
+        self._lock = threading.Lock()
+
+    def start(self, project: Path, plan: str) -> dict[str, Any]:
+        """Starts `plan run` of the plan. Raises PlanRefused while another plan of the project runs."""
+        with self._lock:
+            busy = [p.plan for p in self._plans.values() if p.project == project and p.process.poll() is None]
+            if busy:
+                raise PlanRefused(f"the plan {busy[0]} of this project runs; one plan runs at a time per project")
+            answer = local_cache.state_folder(project) / "plans" / f"{plan}.json"
+            answer.parent.mkdir(parents=True, exist_ok=True)
+            before = frozenset(record.id for record in self._records(project))
+            process = self._start(core_words(project, "plan", "run", plan, "--poll", str(POLL)), answer, False)
+            self._plans[plan] = Running(project, plan, process, answer, resources.now(), before)
+        return self.live(plan)
+
+    def resume(self, project: Path, plan: str) -> dict[str, Any]:
+        """`plan resume`, which the core writes at the word of a person at the terminal only, then `plan run`."""
+        resumed = self._ask_core(project, "plan", "resume", plan)
+        if resumed.get("outcome") not in resources.ANSWERED:
+            return resumed
+        return self.start(project, plan)
+
+    def live(self, plan: str) -> dict[str, Any]:
+        """The state of the plan, as the data of the resource `plan-live`."""
+        running = self._plans.get(plan)
+        if running is None:
+            return {"plan": plan, "folder": None, "state": NOT_STARTED, "started": None, "ended": None, "stopped_by": None,
+                    "last_record": None, "error": None}
+        if running.process.poll() is not None and running.ended is None:
+            running.ended = resources.now()
+        answer = _answer_of(running.answer) if running.ended else None
+        if running.ended and answer is None:
+            answer = {"outcome": "environment", "data": {}, "error": {"code": "core_not_answered", "text": "the plan ended without an answer"}}
+        records = self._records(running.project)
+        return {"plan": plan, "folder": str(running.project), "state": self._state(running, answer, records),
+                "started": running.started, "ended": running.ended,
+                "stopped_by": answer["data"].get("stopped_by") if answer else None,
+                "last_record": _last_new(records, running.records_before), "error": answer["error"] if answer else None}
+
+    def stop(self, wait: float = STOP_WAIT, sleep: Callable[[float], None] = time.sleep) -> list[dict[str, Any]]:
+        """At the stop of the server: the core pauses each running plan; each is given `wait` seconds to end, then ended."""
+        running = [p for p in self._plans.values() if p.process.poll() is None]
+        paused = [self._ask_core(p.project, "plan", "pause", p.plan, "--reason", PAUSE_REASON, terminal=True) for p in running]
+        deadline = time.monotonic() + wait
+        while any(p.process.poll() is None for p in running) and time.monotonic() < deadline:
+            sleep(0.2)
+        for plan in running:
+            if plan.process.poll() is None:
+                plan.process.terminate()
+        return paused
+
+    def _ask_core(self, project: Path, *words: str, terminal: bool = False) -> dict[str, Any]:
+        answer = local_cache.state_folder(project) / "plans" / f"{words[1]}-{words[2]}.json"
+        answer.parent.mkdir(parents=True, exist_ok=True)
+        process = self._start(core_words(project, *words), answer, terminal)
+        try:
+            process.wait(timeout=STOP_WAIT)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+        return _answer_of(answer) or {"outcome": "environment", "data": {}, "next": None,
+                                      "error": {"code": "core_not_answered", "text": f"factory {' '.join(words[:2])} gave no answer"}}
+
+    @staticmethod
+    def _state(running: Running, answer: dict[str, Any] | None, records: list) -> str:
+        if running.ended is None:
+            return RUNNING
+        if answer["outcome"] not in resources.ANSWERED:
+            return FAILED
+        return PAUSED if plan_module.paused_by(records, running.plan) else FINISHED
+
+
+def _answer_of(path: Path) -> dict[str, Any] | None:
+    """The JSON answer the core wrote, or None while there is none."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _last_new(records: list, before: frozenset[str]) -> dict[str, str] | None:
+    """The newest record of the branch that was not there when the plan was started."""
+    new = [record for record in records if record.id not in before]
+    return {"id": new[-1].id, "kind": new[-1].kind} if new else None

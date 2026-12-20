@@ -493,7 +493,7 @@ def test_serve_without_a_named_project_serves_the_registry_and_with_one_that_pro
 
     made = CliProject(tmp_path, monkeypatch, capsys)
     served_with = []
-    monkeypatch.setattr(server, "serve", lambda adapter, port, announce, access: served_with.append(adapter) or "http://127.0.0.1:1/")
+    monkeypatch.setattr(server, "serve", lambda adapter, port, announce, access, plans: served_with.append(adapter) or "http://127.0.0.1:1/")
     inside = made.factory("serve")                                               # inside the project: that project
     assert inside.code == 0 and inside.project_line.startswith(f"project: {made.project.repo.resolve()} (")
     monkeypatch.chdir(tmp_path)
