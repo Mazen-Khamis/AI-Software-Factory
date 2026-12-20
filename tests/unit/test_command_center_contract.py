@@ -160,3 +160,16 @@ def test_the_operations_name_schemas_that_exist_and_the_fixtures_hold_nothing_wi
             assert f"schemas/{name}.schema.json" in text, name
     for path in FIXTURES:
         assert SECRETS.search(path.read_text(encoding="utf-8")) is None, path.name
+
+
+@pytest.mark.req("FR-171", "SR-056")
+def test_the_session_carries_a_policy_of_before_adr_0022_and_one_of_adr_0022_within_the_bounds_of_rc_020():
+    schema = SCHEMAS["session"]
+    old, wide = (json.loads((CONTRACT / "fixtures" / f"session.{case}.json").read_text(encoding="utf-8"))["data"]
+                 for case in ("normal", "widened"))
+    assert "projects" not in old["policy"] and errors(schema, old) == []          # a policy without the new fields means what it meant
+    assert set(wide["policy"]["approves"]) == {"change", "plan-change", "states", "plan", "decision", "plan-control"}
+    assert errors(schema, wide) == []
+    for field, beyond in (("max_hours", 13), ("max_approvals", 51), ("projects", ["trusscalc"]), ("budget_per_plan_usd", -1),
+                          ("approves", ["merge"])):
+        assert errors(schema, {**wide, "policy": {**wide["policy"], field: beyond}}) != [], field

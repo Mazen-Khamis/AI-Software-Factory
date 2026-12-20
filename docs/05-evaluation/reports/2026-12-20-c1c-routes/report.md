@@ -1,6 +1,6 @@
 # C.1c-3: the routes of IR-035 in `factory serve`
 
-Branch `wp/c1c-routes`, from `main` 0687842. Package 3 of C.1c (merge order 1, 2, 3). Sources: IR-035, IR-028, FR-173, FR-174, FR-191, FR-192, SR-055, SR-056 (RC-018, RC-019, approved 20 Dec 2026); ADR-0018 points 2-3, ADR-0022, ADR-0019 point 3.
+Branch `wp/c1c-routes`, rebased on `main` 268af3f (with RC-020). Package 3 of C.1c (merge order 1, 2, 3). Sources: IR-035, IR-028, FR-173, FR-174, FR-191, FR-192, SR-055, SR-056 (RC-018, RC-019, approved 20 Dec 2026); ADR-0018 points 2-3, ADR-0022, ADR-0019 point 3; RC-020 (FR-171 reworded) for the session resource.
 
 ## 1. Read first
 
@@ -53,6 +53,7 @@ Run: `factory serve --mock`, then for example `POST /v0/projects/trusscalc/plans
 8. **The server limits typed text:** `text` to 4,000 characters (ADR-0018), `reason` and `note` to 500 (as FR-173 does for a rejection). The core still applies its own rules.
 9. **Pause goes through the core, not the service.** `PlanService` cannot pause a single plan, and `plans_service.py` is shared. So the route runs `plan pause PLN --reason … --session` as a process of its own, and the running plan sees the pause within its poll interval (10 s). Resume runs `plan resume … --session` itself, because the service's `resume` sends no `--session`, and then calls `PlanService.start`.
 10. **The temporary file of an intent is removed once the core has answered.** If Windows still holds the file (`PermissionError`), it is left for the system to clear from its temporary folder (tested).
+11. **The session resource follows RC-020** (`schemas/session.schema.json`). `approves` allows `change`, `plan-change`, `states`, `plan`, `decision` and `plan-control`. `max_hours` is 1 to 12 and `max_approvals` 1 to 50; both stay required, because the core reports the values it resolved (4 and 10 when the policy sets none). `projects` (owner/name, or `all`) and `budget_per_plan_usd` (a number of at least 0) are new and optional, so that a policy of before ADR-0022 still conforms. `plans` is kept. Each new field has its `x-status` and `x-source`. A new fixture `session.widened.json` holds an ADR-0022 policy, and a new contract test checks it, the old policy and each bound. contract.md, section 4, `session`, names the new fields.
 
 ## 4. Uncertain or not done
 
@@ -63,6 +64,9 @@ Run: `factory serve --mock`, then for example `POST /v0/projects/trusscalc/plans
 5. A route waits up to 30 minutes for its core, so a long intent or verification keeps the request open. A background job, as the service of plans has, would suit them better; it is not built.
 6. With a registry, `mergeChange`, `resumeRun` and `verifyRun` find the project only for a run that is waiting or among the latest runs (the same rule as the decision).
 7. No frontend: the page has no buttons for the new routes yet (not part of this package).
+8. **The long requests must move to background jobs in C.1d,** as the plans did: `submitIntent`, `answerQuestions` and `rejectDraft` (which follow the drafting job), and `resumeRun` and `verifyRun` (which follow the checks on GitHub). Today they keep the HTTP request open for up to 30 minutes (`ACTION_TIMEOUT`).
+9. **Six routes answer 503 `core_not_answered` until package 1 is merged,** because main's CLI refuses `--session` on their words: `approveStates` (`approve task TASK --session`), `approveDraft` (`approve task TASK --from draft/TASK --session`), `approvePlan` (`approve plan PLN --session`), `decideBlocker` (`decide BLK retry|abandon --note=… --session`), `pausePlan` (`plan pause PLN --reason=… --session`) and `resumePlan` (`plan resume PLN --session`). Nothing is written in that state.
+10. The live server does not show the new policy fields yet: `resources.session` copies only the fields in `POLICY_FIELDS` (`src/factory/center/resources.py`, not a file of this package). Showing `projects` and `budget_per_plan_usd` needs that list widened once the core's `session status --json` delivers them (package 1). The schema already allows them.
 
 ## 5. Checks
 
