@@ -20,7 +20,7 @@ from typing import Any
 
 from factory import code_graph
 from factory.center import resources
-from factory.application import views, workflow
+from factory.application import overview as overview_view, workflow
 from factory.application.scrub import scrubbed
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -54,7 +54,7 @@ def bundle(static: Path = STATIC) -> str:
 def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Every answer the screens ask for, by the path they ask at; `plans` as `factory plan list` delivers them.
     Raises ExportRefused for a project that is not open."""
-    overview = views.overview(project, records)
+    overview = overview_view.overview(project, records)
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
@@ -73,7 +73,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"/v0/projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
             f"/v0/projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans}))}
     for requirement in overview["requirements"]:
-        chain = views.chain(project, records, requirement["id"])
+        chain = overview_view.chain(project, records, requirement["id"])
         made[f"/v0/projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))
     return made
 

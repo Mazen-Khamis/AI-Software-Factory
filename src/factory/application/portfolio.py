@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import local_cache, records_branch, session as session_module
-from factory.application import registry, views
+from factory.application import overview as overview_view, registry, views
 from factory.application.activity import EVENTS_AT_MOST
 from factory.application.errors import CommandError
 from factory.status import ArtifactError
@@ -50,7 +50,7 @@ def _view(folder: Path, records: list, code: str) -> dict[str, Any]:
     key = local_cache.digest(views.snapshot(folder), code)
     kept = local_cache.load(folder, "portfolio").get(key)
     if kept is None:
-        kept = views.overview(folder, records, command_of(folder))
+        kept = overview_view.overview(folder, records, command_of(folder))
         local_cache.store(folder, "portfolio", {key: kept})
     return kept
 

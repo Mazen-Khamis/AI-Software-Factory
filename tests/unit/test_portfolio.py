@@ -9,7 +9,7 @@ import shutil
 import pytest
 
 from factory.cli import commands
-from factory.application import seams, views
+from factory.application import overview as overview_view, seams
 from helpers.cli_project import CliProject, other_project
 from helpers.task_project import TASK
 
@@ -163,8 +163,8 @@ def test_the_overview_of_a_project_is_derived_once_until_its_records_or_its_bran
     other = other_project(tmp_path)
     registered(made, ".", other.repo)
     derived = []
-    overview = views.overview
-    monkeypatch.setattr(views, "overview", lambda repo, records, command: derived.append(repo) or overview(repo, records, command))
+    overview = overview_view.overview
+    monkeypatch.setattr(overview_view, "overview", lambda repo, records, command: derived.append(repo) or overview(repo, records, command))
     assert made.factory("portfolio").code == 0 and len(derived) == 2
     assert made.factory("portfolio").code == 0 and len(derived) == 2
     made.to_evidence(TASK)                                            # new records of trusscalc only

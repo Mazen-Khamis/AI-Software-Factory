@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from factory import use as use_module
-from factory.application import read as reading, views
+from factory.application import read as reading, status_table, views
 from factory.cli.commands._shared import Result, Session
 
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
@@ -27,7 +27,7 @@ def status(session: Session, args) -> Result:
     """The table of runs: what the records and GitHub say about each."""
     result = reading.status(session, args.all)
     brief, total = result.shown["brief"], result.data["total"]
-    session.out.table(views.COLUMNS, [[views.short(row["run"]), *(row[c] for c in views.COLUMNS[1:])] for row in brief],
+    session.out.table(status_table.COLUMNS, [[views.short(row["run"]), *(row[c] for c in status_table.COLUMNS[1:])] for row in brief],
                       empty="no run on the records branch")
     if len(result.data["runs"]) < total:
         session.out.show(f"the latest {len(result.data['runs'])} of {total} runs; --all shows every run")

@@ -89,17 +89,17 @@ def _count(text):
 # ------------------------------------------------------------------- status
 
 def status_rows(records, pulls, checks, full=False):
-    """One row per work order, oldest first, from recorded data alone: `factory.application.views.status_rows`."""
-    from factory.application import views
+    """One row per work order, oldest first, from recorded data alone: `factory.application.status_table.status_rows`."""
+    from factory.application import status_table
 
-    return views.status_rows(records, pulls, checks, full)
+    return status_table.status_rows(records, pulls, checks, full)
 
 
 def table(rows):
-    """The rows as text, one line per run under one line of headings: `factory.application.views.table`."""
-    from factory.application import views
+    """The rows as text, one line per run under one line of headings: `factory.application.status_table.table`."""
+    from factory.application import status_table
 
-    return views.table(rows, COLUMNS)
+    return status_table.table(rows, COLUMNS)
 
 
 def collect(repo_dir, name):

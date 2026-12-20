@@ -7,7 +7,7 @@ from typing import Any
 
 from factory import code_graph, local_cache, use as use_module
 from factory import roles as roles_module
-from factory.application import portfolio as portfolio_module, registry, seams, views, workflow as workflow_module
+from factory.application import overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, views, workflow as workflow_module
 from factory.application.context import _CODE, _epoch, _first_step, _task, Context, Result
 from factory.application.errors import Refused, Usage, action
 from factory.application.recording import records_of
@@ -31,7 +31,7 @@ def use_rows(repo_dir):
 
 def inbox(context: Context) -> Result:
     """Everything that waits for the owner, each with its reason and the command that resolves it (FR-146)."""
-    items = views.inbox(context.project, context.read(), context.command)
+    items = overview_view.inbox(context.project, context.read(), context.command)
     return Result("done", {"items": items, "count": len(items)}, _first_step(items))
 
 
@@ -40,10 +40,10 @@ def status(context: Context, every_run: bool = False) -> Result:
     `shown["brief"]` holds the rows as the table shows them."""
     context.records                                        # a folder that is no project of the factory stops here
     records, pulls, checks = collect(context.project, context.github)
-    rows = views.status_rows(records, pulls, checks, full=True)
+    rows = status_table.status_rows(records, pulls, checks, full=True)
     tasks = {r.data["run"]: r.data["task"] for r in records if r.kind == "workorder"}
     shown = rows if every_run else rows[-seams.STATUS_ROWS:]
-    brief = views.status_rows(records, pulls, checks)[-len(shown):] if shown else []
+    brief = status_table.status_rows(records, pulls, checks)[-len(shown):] if shown else []
     return Result("done", {"runs": [{"task": tasks[row["run"]], **row} for row in shown], "total": len(rows)},
                   context.next_from_inbox(), shown={"brief": brief})
 
@@ -76,7 +76,7 @@ def workflow(context: Context, task: str | None = None) -> Result:
 
 def overview(context: Context) -> Result:
     """The state of the project in one answer, from local records and the local clone only (FR-147, proposed)."""
-    data = _kept(context, "overview", views.overview)
+    data = _kept(context, "overview", overview_view.overview)
     return Result("done", data, _first_step(data["waiting"]))
 
 
@@ -104,7 +104,7 @@ def chain(context: Context, requirement: str) -> Result:
     """The chain of a requirement: its tasks, their approvals, runs, evidence, decisions and merges (FR-120)."""
     if not re.fullmatch(r"REQ-\d{4}", requirement):
         raise Usage("identifier_malformed", f"{requirement!r} is not the identifier of a requirement (REQ-0001)")
-    return Result("done", views.chain(context.project, context.read(), requirement), context.next_from_inbox())
+    return Result("done", overview_view.chain(context.project, context.read(), requirement), context.next_from_inbox())
 
 
 def use(context: Context) -> Result:

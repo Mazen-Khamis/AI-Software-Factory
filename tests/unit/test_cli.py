@@ -20,7 +20,7 @@ import yaml
 import factory.records_branch
 import factory.verification
 from factory.cli import app, commands, output
-from factory.application import answer, config, guard, key_agent, seams, views
+from factory.application import answer, config, guard, key_agent, overview as overview_view, seams, views
 from factory.application.errors import Usage
 from helpers.cli_project import REPO, ROOT, SCHEMAS, CliProject, check_json
 from helpers.records_project import fixture
@@ -559,7 +559,7 @@ def waiting(kind, record=None, usable=True):
 ])
 def test_overview_light_is_the_first_rule_of_section_4_2_that_holds_with_its_reason_and_records(
         items, unreadable, status, rule, records):
-    light = views.light(items, unreadable)
+    light = overview_view.light(items, unreadable)
     assert (light["status"], light["rule"], light["records"]) == (status, rule, records)
     assert light["text"] and ("(and 1 more)" in light["text"]) == (len(records) == 2)
 
@@ -1097,7 +1097,7 @@ def test_scripts_of_tools_owner_are_thin_wrappers_over_the_functions_of_the_comm
         assert "write_record" not in text and "RunController(" not in text and "Merge(" not in text, name
     assert "commands.controller_of(" in (OWNER / "run_task.py").read_text(encoding="utf-8")
     owner = (OWNER / "owner.py").read_text(encoding="utf-8")
-    assert "commands.shipped_checks(" in owner and "commands.use_rows(" in owner and "views.status_rows(" in owner
+    assert "commands.shipped_checks(" in owner and "commands.use_rows(" in owner and "status_table.status_rows(" in owner
     for name, was in (("agent_trial.py", "run_task.CREDENTIAL_VARIABLE"), ("forge_evidence.py", "records.write_record(")):
         text = (OWNER / name).read_text(encoding="utf-8")                   # the two test tools stay as they are
         assert was in text and "factory.cli" not in text, name
