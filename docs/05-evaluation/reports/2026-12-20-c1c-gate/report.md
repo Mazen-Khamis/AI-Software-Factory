@@ -1,13 +1,13 @@
 # C.1c-2: the gate and the merge rule accept the session kinds of ADR-0022
 
-Branch `wp/c1c-gate`, 20 Dec 2026. Package 2 of C.1c (RC-018, RC-019; ADR-0022 decisions 1 to 3; ADR-0009 point 2 as added to; SR-047, SR-056, FR-173).
+Branch `wp/c1c-gate`, 20 Dec 2026. Package 2 of C.1c (RC-018, RC-019, RC-020; ADR-0022 decisions 1 to 3; ADR-0009 point 2 as added to; SR-047, SR-056, FR-173).
 
 ## 1. Read first
 
 1. **Shipped file changes**: `.factory/gate/approval_gate.py`. It reaches a project only through shipping under ADR-0008 (section 6). No workflow was changed.
-2. **The draft path does not work end to end yet** (open point 1). `verify-trusted.yml` does not check out `factory-records` for an owner branch. Because of that, an owner commit of a draft signed with a session key fails there, by design. Making it work needs a change to a shipped workflow, and that change is the owner's. `approval-gate.yml` already checks out the records branch. The core's `Merge.merge_owner_change` must also pass the records branch (open point 2).
+2. **The owner's step: the bundle `C:\factory-handover\c1c-verify-trusted-records.bundle`**, with its README next to it. Until it is applied, `verify-trusted.yml` does not check out `factory-records` for an owner branch, so an owner commit of a draft signed with a session key fails there, by design. The bundle adds that checkout. Apply it after this branch is merged; it changes a shipped workflow, so AGENTS.md rule 5 keeps it off this branch. The core's `Merge.merge_owner_change` must also pass the records branch (open point 2).
 3. **Five existing tests were changed** because they checked the old SR-047 rule ("a session approval of states, a plan approval or a decision makes the records invalid"). The reworded SR-047 now allows these. The changed tests are `test_never_3` and `test_never_4[decision]` in `test_merge_rule_sessions.py`, and `test_never_1`, `test_never_2` and `test_never_14` in `test_merge_rule_grades.py`. Their core-side halves are unchanged. All other existing gate tests are unchanged and pass.
-4. **How a policy is read** (a decision, section 3). A policy uses the widened form of ADR-0022 exactly when it names `projects`. A policy without `projects` means exactly what it meant before.
+4. **Bounds and policy form.** RC-020 (approved 20 Dec 2026, FR-171 reworded) applies to every policy: at most 12 hours and at most 50 approvals. A policy without `max_hours` means 4 hours; one without `max_approvals` means 10. A policy above a bound is no policy, so nothing of a session counts under it. The kinds of ADR-0022 still need `projects` (section 3).
 5. **A session approval of states, a plan or a decision stands once given**, like a rejection. Only an approval of a change must still be checked before `valid_until`, with no end record.
 
 ## 2. What was built, and how to run it
@@ -22,7 +22,8 @@ Branch `wp/c1c-gate`, 20 Dec 2026. Package 2 of C.1c (RC-018, RC-019; ADR-0022 d
   - `_time_problems`: committed before `valid_until`, no end record before it. For an approval of a change, the time of the check is also before `valid_until` and no end record exists at all.
   - The count includes approvals, rejections, decisions and plan controls that name the session. The end record is not counted.
 - **`_is_well_formed`**:
-  - A policy with `projects` may list `states`, `plan`, `decision` and `plan-control`, may set `max_hours` up to 12, may leave `tasks` out (meaning all), has no cap of ten on `max_approvals`, and may set `budget_per_plan_usd`.
+  - Every policy: `max_hours` from 1 to 12 (4 if absent) and `max_approvals` from 1 to 50 (10 if absent), per RC-020 (`_is_bounded`; `LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 12, 50`, `DEFAULT_SESSION_HOURS, DEFAULT_SESSION_APPROVALS = 4, 10`). A grant counts only within the policy's own values.
+  - A policy with `projects` may also list `states`, `plan`, `decision` and `plan-control`, may leave `tasks` out (meaning all), and may set `budget_per_plan_usd`.
   - `plan`, `plan-change` and `plan-control` need `plans`.
 - **`check_merge`**:
   - Asks `gh.repository()` for the project, but only when a record signed in a session exists.
@@ -46,8 +47,8 @@ Run the gate tests: `PYTHONPATH=src python -m pytest -q tests/unit/test_merge_ru
 
 ## 3. Decisions
 
-1. **The widened form is `projects` present.** New kinds, more than 4 hours, more than 10 approvals, `budget_per_plan_usd` and leaving out `tasks` are allowed only in that form. Otherwise the old form and old bounds apply unchanged. `SESSION_KINDS` stays `("change", "plan-change")`; the new ones are in `SERVER_SESSION_KINDS`. Package 1 can look for that name in the shipped gate, as it looks for `@role-session` today.
-2. **`max_approvals` in the widened form is any integer of 1 or more.** ADR-0022 sets no cap, and SR-047 says "the count the policy sets".
+1. **The widened form is `projects` present.** The new kinds, `budget_per_plan_usd` and leaving out `tasks` are allowed only in that form. The bounds of RC-020 apply to every policy, with or without `projects`. `SESSION_KINDS` stays `("change", "plan-change")`; the new ones are in `SERVER_SESSION_KINDS`. Package 1 can look for that name in the shipped gate, as it looks for `@role-session` today.
+2. **Bounds: RC-020 as written.** This replaces the first version's "any number of approvals" and its 4-hour/10-approval caps for a policy without `projects`. An old-form policy may now set up to 12 hours and 50 approvals, as FR-171 says. One more existing test therefore changed: the case "too long" in `test_a_policy_without_a_valid_signature_of_a_human_approver_is_no_policy` (`test_merge_rule_sessions.py`) used `max_hours: 8` as above the bound and now uses `13`.
 3. **The project is the repository `owner/name`.** `check_merge` and `check_owner_merge` take it from `gh.repository()`; `--owner-verify` takes it from `GITHUB_REPOSITORY`. It is checked for every session record under a widened policy, approvals and rejections of a change included.
 4. **Tasks are checked for a change and for an approval of states** (every task the approval covers). They are not checked for a plan or a decision. Plans are checked for a plan approval.
 5. **Budget, failing closed.** Under a policy without `budget_per_plan_usd`, or for a plan with `cost_usd: null`, a session cannot approve the plan. The plan file must be the one the approval covers.
@@ -58,7 +59,8 @@ Run the gate tests: `PYTHONPATH=src python -m pytest -q tests/unit/test_merge_ru
 
 ## 4. Uncertain or not done
 
-1. **`verify-trusted.yml` (shipped workflow)** needs a step that checks out `factory-records` into `records/` (`fetch-depth: 0`, `persist-credentials: false`) for an owner branch. Until then, the owner commit of a draft signed in a session gets `result: failed` there, with the reason "the records branch cannot be read". This change is the owner's: a workflow file, outside this package.
+1. **`verify-trusted.yml` (shipped workflow): the owner's step, the bundle.** `C:\factory-handover\c1c-verify-trusted-records.bundle` holds one commit on `origin/main` 268af3f. It adds a checkout of `factory-records` into `records/` for an owner branch only (`fetch-depth: 0`, `persist-credentials: false`) and `--records records` for the gate script. To keep the suite green it also updates the `verify-trusted` row of `rights-and-credentials.md` and its test in `tests/security/test_rights.py`; that goes beyond "only the workflow". Checked on the commit: `actionlint` exit 0; `test_rights.py`, `test_approval_gate_files.py` and `test_references.py` 26 passed. `C:\factory-handover\c1c-verify-trusted-records-README.md` gives the commands to apply it. Apply it after this branch is merged. Until then, the owner commit of a draft signed in a session gets `result: failed` in `verify-trusted`.
+6. **Changed existing tests, for the owner to accept.** These test the old rule: `test_never_3` and `test_never_4[decision]` and the "too long" case (RC-020) in `test_merge_rule_sessions.py`; `test_never_1`, `test_never_2` and `test_never_14` in `test_merge_rule_grades.py`.
 2. **Core changes for package 1 or a later package.** `src/factory/merge.py` (`merge_owner_change`) must call `check_owner_change` with `records_dir`, `records_ref` and `project`. `records_branch.py` (`_session_problem`, `ROLES_OF_KIND`) and the record schemas must accept a session approval of states, a session decision, and `session`/`policy` on plan controls. As it stands, the core's reader refuses these records even though the gate accepts them.
 3. **Text package 1 owns.** `record-formats.md` still says "An approval of states never has them: the format refuses one that does" in the session-approval paragraph. That section belongs to package 1.
 4. **Not in the brief.** Whether `tasks` stays required in the widened policy. The gate accepts both, and absent means all.

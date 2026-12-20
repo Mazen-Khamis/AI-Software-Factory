@@ -214,8 +214,9 @@ def test_a_policy_without_a_valid_signature_of_a_human_approver_is_no_policy(rul
         "unsigned": {".factory/policy.yaml.sig": None},
         "signed by a guest": {".factory/policy.yaml.sig": signed_policy(project.guest, POLICY, tmp_path / "guest")},
         "other bytes": {".factory/policy.yaml": POLICY + b"# changed\n"},
-        "too long": {".factory/policy.yaml": POLICY.replace(b"max_hours: 4", b"max_hours: 8"),
-                     ".factory/policy.yaml.sig": signed_policy(project.human, POLICY.replace(b"max_hours: 4", b"max_hours: 8"), tmp_path / "long")},
+        # above the bound of twelve hours (FR-171 as reworded by RC-020; eight hours before it)
+        "too long": {".factory/policy.yaml": POLICY.replace(b"max_hours: 4", b"max_hours: 13"),
+                     ".factory/policy.yaml.sig": signed_policy(project.human, POLICY.replace(b"max_hours: 4", b"max_hours: 13"), tmp_path / "long")},
     }
     signers = change.signers_file()
     for name, files in cases.items():

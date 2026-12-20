@@ -53,8 +53,9 @@ a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
 
 Sessions at the start of the server (ADR-0022, decisions b and d; RC-018): a
 policy that names `projects` may also let a session sign the approval of a
-task's states, the approval of a plan and the decision on a blocker, for up to
-twelve hours. Each counts only if the policy lists its kind, the project and,
+task's states, the approval of a plan and the decision on a blocker. Every
+policy allows at most twelve hours and fifty approvals, four hours and ten
+approvals where it sets no bound (RC-020). Each counts only if the policy lists its kind, the project and,
 for a plan, the plan and a budget per plan the plan stays within; like a
 rejection it must be given before `valid_until` and before any end record, and
 it then stands. A plan control the core writes in a session names it and counts
@@ -112,11 +113,12 @@ ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMA
 POLICY_PATH = ".factory/policy.yaml"
 POLICY_SIGNATURE_PATH = ".factory/policy.yaml.sig"
 POLICY_NAMESPACE = "factory-policy"
-LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 4, 10
+# The bounds of a policy, and what it means without `max_hours` or `max_approvals` (FR-171 as reworded by RC-020).
+LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 12, 50
+DEFAULT_SESSION_HOURS, DEFAULT_SESSION_APPROVALS = 4, 10
 SESSION_KINDS = ("change", "plan-change")                       # what a policy may let a session approve (RC-015, proposed)
-# A policy that names `projects` is one of ADR-0022: it may list these kinds as well, and allow up to twelve hours.
+# A policy that names `projects` is one of ADR-0022: it may list these kinds as well.
 SERVER_SESSION_KINDS = ("states", "plan", "decision", "plan-control")
-LONGEST_SERVER_SESSION_HOURS = 12
 _PROJECT = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 # What the owner commit of a draft adds (draft.approval_problems); a change signed in a session adds nothing else.
 DRAFT_FOLDERS = ("requirements/", "tasks/", "tests/acceptance/", "plans/", ".factory/intents/")
@@ -844,12 +846,11 @@ def _grant_problems(kind: str, grant: Entry, policy: dict, project: str | None, 
     widened = "projects" in session
     if widened and session["projects"] != "all" and project not in session["projects"]:
         problems.append(f"the policy does not allow a session in the project {project or '(not known to this check)'}")
-    longest = LONGEST_SERVER_SESSION_HOURS if widened else LONGEST_SESSION_HOURS
-    most = session["max_approvals"] if widened else min(session["max_approvals"], MOST_SESSION_APPROVALS)
+    longest = session.get("max_hours", DEFAULT_SESSION_HOURS)
+    most = session.get("max_approvals", DEFAULT_SESSION_APPROVALS)
     hours = (_time_of(grant.data["valid_until"]) - _time_of(grant.data["created"])) / 3600
-    if hours > min(session["max_hours"], longest) or grant.data["max_approvals"] > most:
-        problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {longest} hours"
-                        + ("" if widened else f" and {MOST_SESSION_APPROVALS} approvals"))
+    if hours > longest or grant.data["max_approvals"] > most:
+        problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {longest} hours and {most} approvals")
     return problems
 
 
@@ -940,7 +941,10 @@ def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tu
 
 
 def _is_well_formed(session: dict) -> bool:
-    """Whether the part `session` of a policy has its form: with `projects` the one of ADR-0022, without it the one before."""
+    """Whether the part `session` of a policy has its form: with `projects` the one of ADR-0022, without it the one before.
+
+    Either way at most twelve hours and fifty approvals; a field left out means four hours or ten approvals (RC-020).
+    """
     widened = "projects" in session
     approves, tasks, plans, budget = (session.get(name) for name in ("approves", "tasks", "plans", "budget_per_plan_usd"))
     kinds = SESSION_KINDS + (SERVER_SESSION_KINDS if widened else ())
@@ -954,10 +958,13 @@ def _is_well_formed(session: dict) -> bool:
                 and (plans is not None or not {"plan-change", "plan", "plan-control"} & set(approves))
                 and (not widened or listed(session["projects"], _PROJECT))
                 and (budget is None or (widened and type(budget) in (int, float) and budget >= 0))
-                and type(session.get("max_hours")) is int
-                and 1 <= session["max_hours"] <= (LONGEST_SERVER_SESSION_HOURS if widened else LONGEST_SESSION_HOURS)
-                and type(session.get("max_approvals")) is int and 1 <= session["max_approvals"]
-                and (widened or session["max_approvals"] <= MOST_SESSION_APPROVALS))
+                and _is_bounded(session, "max_hours", LONGEST_SESSION_HOURS)
+                and _is_bounded(session, "max_approvals", MOST_SESSION_APPROVALS))
+
+
+def _is_bounded(session: dict, field: str, most: int) -> bool:
+    """Whether the field is left out, or a whole number from 1 to `most` (FR-171, RC-020)."""
+    return field not in session or (type(session[field]) is int and 1 <= session[field] <= most)
 
 
 def _approval_problems(approval: Entry, by_id: dict[str, Entry], records_dir, head: str, default_head: str,

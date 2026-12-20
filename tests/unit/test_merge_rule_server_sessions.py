@@ -153,22 +153,64 @@ def grant_for(made, parent, number, **how):
 @pytest.mark.req("SR-056", "FR-171")
 @pytest.mark.parametrize("changes, form", [
     ({}, True),
-    ({"projects": "all", "tasks": None, "max_approvals": 50}, True),        # tasks may be left out; no bound of ten approvals
-    ({"max_hours": 13}, False),
+    ({"projects": "all", "tasks": None}, True),                             # tasks may be left out
     ({"projects": ["trusscalc"]}, False),                                   # owner/name
     ({"projects": []}, False),
     ({"budget_per_plan_usd": "five"}, False),
     ({"approves": ["change", "states", "merge"]}, False),                   # a kind it does not know
     ({"plans": None}, False),                                               # `plan` and `plan-control` need the plans
     ({"projects": None}, False),                                            # without `projects`: the form before, with its kinds
-    ({"projects": None, "approves": ["change"], "budget_per_plan_usd": None, "max_hours": 5}, False),
     ({"projects": None, "approves": ["change"], "budget_per_plan_usd": None, "max_hours": 4, "max_approvals": 10}, True),
-    ({"projects": None, "approves": ["change"], "budget_per_plan_usd": None, "max_hours": 4, "max_approvals": 11}, False),
     ({"projects": None, "approves": ["change"], "budget_per_plan_usd": 5, "max_hours": 4, "max_approvals": 10}, False),
 ])
-def test_a_policy_with_projects_may_list_the_new_kinds_and_twelve_hours_and_one_without_means_what_it_meant(changes, form):
+def test_a_policy_with_projects_may_list_the_new_kinds_and_one_without_means_what_it_meant(changes, form):
     session = yaml.safe_load(policy_of(**changes))["session"]
     assert merge_rule._is_well_formed(session) is form and gate._is_well_formed(session) is form
+
+
+OLD_FORM = {"projects": None, "approves": ["change"], "budget_per_plan_usd": None}
+
+
+@pytest.mark.req("FR-171", "SR-047")   # the bounds of RC-020
+@pytest.mark.parametrize("changes, form", [
+    ({"max_hours": 12}, True), ({"max_hours": 13}, False), ({"max_approvals": 50}, True), ({"max_approvals": 51}, False),
+    ({**OLD_FORM, "max_hours": 12}, True), ({**OLD_FORM, "max_hours": 13}, False),
+    ({**OLD_FORM, "max_approvals": 50}, True), ({**OLD_FORM, "max_approvals": 51}, False),
+    ({"max_hours": 0}, False), ({"max_approvals": True}, False), ({"max_hours": None, "max_approvals": None}, True),
+])
+def test_a_policy_allows_at_most_twelve_hours_and_fifty_approvals_and_one_above_is_no_policy(changes, form):
+    session = yaml.safe_load(policy_of(**changes))["session"]
+    assert merge_rule._is_well_formed(session) is form and gate._is_well_formed(session) is form
+
+
+@pytest.mark.req("FR-171", "SR-047")   # the bounds of RC-020
+def test_a_policy_above_the_bounds_counts_no_record_of_a_session(made):
+    main, policy, _ = plan_main(made, max_approvals=51)
+    granted, ses = grant_for(made, made.verified_records, 50, policy=policy)
+    records, record_id = signed(made, granted, "decision", 50, ses, policy=policy)
+    assert judge(made, records, record_id, main=main) == [".factory/policy.yaml does not have the form factory/policy/1 asks for"]
+
+
+@pytest.mark.req("FR-171", "SR-047")   # the bounds of RC-020
+@pytest.mark.parametrize("hours, approvals, word", [(12, 50, None), (13, 50, "bounds of 12 hours and 50 approvals"),
+                                                    (12, 51, "bounds of 12 hours and 50 approvals")])
+def test_a_grant_counts_up_to_twelve_hours_and_fifty_approvals_of_the_policy(made, hours, approvals, word):
+    main, policy, _ = plan_main(made, max_hours=12, max_approvals=50)
+    granted, ses = grant_for(made, made.verified_records, 51, policy=policy, hours=hours, max_approvals=approvals)
+    records, record_id = signed(made, granted, "decision", 51, ses, policy=policy)
+    problems = judge(made, records, record_id, main=main)
+    assert (problems == []) if word is None else any(word in problem for problem in problems), problems
+
+
+@pytest.mark.req("FR-171", "SR-047")   # the bounds of RC-020
+@pytest.mark.parametrize("hours, approvals, word", [(4, 10, None), (5, 10, "bounds of 4 hours and 10 approvals"),
+                                                    (4, 11, "bounds of 4 hours and 10 approvals")])
+def test_a_policy_without_max_hours_means_four_hours_and_without_max_approvals_ten(made, hours, approvals, word):
+    main, policy, _ = plan_main(made, max_hours=None, max_approvals=None)
+    granted, ses = grant_for(made, made.verified_records, 52, policy=policy, hours=hours, max_approvals=approvals)
+    records, record_id = signed(made, granted, "decision", 52, ses, policy=policy)
+    problems = judge(made, records, record_id, main=main)
+    assert (problems == []) if word is None else any(word in problem for problem in problems), problems
 
 
 # ------------------------------------------------------------------- each kind inside all conditions counts
@@ -215,7 +257,7 @@ CASES = {  # case: (kind, the changes of the policy, the problem named)
     "no budget per plan": ("plan", {"budget_per_plan_usd": None}, "sets no budget per plan"),
     "plan changed since": ("plan", {}, f"does not cover the plan {PLAN} as it is"),
     "other policy": ("decision", {}, "the policy of the default branch is"),
-    "grant too long": ("states", {}, "exceeds the policy or the bounds of 12 hours"),
+    "grant too long": ("states", {}, "exceeds the policy or the bounds of 12 hours and 20 approvals"),
     "grant too many": ("decision", {}, "exceeds the policy or the bounds"),
     "committed after valid_until": ("plan", {}, "after the session"),
     "ended before": ("decision", {}, "ended with"),
