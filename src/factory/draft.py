@@ -27,7 +27,7 @@ import yaml
 
 from factory import plan as plan_module
 from factory import roles
-from factory.application import views
+from factory.application import overview as overview_view
 from factory.records import new_record_id
 from factory.records_branch import Record
 from factory.status import ArtifactError, read_requirement, read_task
@@ -144,7 +144,7 @@ def intent_file(task: str, text: str, base: str, requirement: str, model: str, n
 
 def next_requirement(repo: Path | str, commit: str) -> str:
     """The first identifier of a requirement the project does not have at the commit."""
-    taken = set(views.requirements_of(repo, commit))
+    taken = set(overview_view.requirements_of(repo, commit))
     return next(f"REQ-{number:04d}" for number in range(1, 10000) if f"REQ-{number:04d}" not in taken)
 
 
@@ -350,7 +350,7 @@ def approval_problems(repo: Path | str, draft: Draft, default_head: str) -> list
     except ArtifactError as exc:
         return [f"{exc.path}: {exc.reason}"]
     others = set()
-    for other in views.tasks_of(repo, default_head):
+    for other in overview_view.tasks_of(repo, default_head):
         try:
             found = read_task(repo, default_head, other)
             others |= set(found["acceptance_tests"]) | set(found["test_support"])

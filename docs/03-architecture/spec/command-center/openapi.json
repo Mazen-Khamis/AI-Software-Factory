@@ -1003,6 +1003,59 @@
         ]
       }
     },
+    "/v0/plans/{plan}/live": {
+      "get": {
+        "operationId": "getPlanLive",
+        "summary": "the state of a plan the local server runs in the background (running, paused, finished, failed) with the newest record written since its start; read-only",
+        "x-status": "Implemented",
+        "x-source": "FR-191, C.1b-2: the service of plans of `factory serve`; starting a plan from the page comes with IR-035 (C.1c)",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/plan-live.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          }
+        ]
+      }
+    },
     "/v0/ask": {
       "post": {
         "operationId": "askAssistant",

@@ -27,6 +27,7 @@
         "commands",
         "session",
         "plans",
+        "plan-live",
         "proposals",
         "public",
         "digest",

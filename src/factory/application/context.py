@@ -13,7 +13,7 @@ from typing import Any
 
 import factory.records_branch
 from factory import local_cache, status as status_module, use as use_module
-from factory.application import activity, views, workflow as workflow_module
+from factory.application import activity, overview as overview_view, status_table, views, workflow as workflow_module
 from factory.application.config import OPTION, VARIABLE, Config, project_here, repository_name
 from factory.application.errors import Usage, command
 from factory.runs import RunController
@@ -21,7 +21,8 @@ from factory.runs import RunController
 from factory.application import seams
 
 # The code an answer of `overview` was derived with: a changed checkout of the factory derives again.
-_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (views, activity, workflow_module, use_module, status_module, factory.records_branch)))
+_CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (
+    views, overview_view, status_table, activity, workflow_module, use_module, status_module, factory.records_branch)))
 
 _FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}"),
          "PRP": re.compile(r"PRP-\d{8}T\d{6}Z-[0-9a-f]{6}")}
@@ -162,7 +163,7 @@ class Context:
 
     def next_from_inbox(self) -> dict[str, str] | None:
         """What waits for the owner and is nearest to its end, as the next step; None if nothing waits."""
-        return _first_step(views.inbox(self.project, self.read(), self.command))
+        return _first_step(overview_view.inbox(self.project, self.read(), self.command))
 
 
 def names_a_project(config: Config) -> bool:

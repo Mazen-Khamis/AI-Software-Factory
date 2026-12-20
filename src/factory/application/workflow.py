@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import use as use_module
-from factory.application import activity, views
+from factory.application import activity, overview as overview_view, views
 from factory.status import ArtifactError, ProjectRefused, read_requirement
 
 # `not yet supported` is for a stage the core cannot derive; today it derives all seven.
@@ -27,7 +27,7 @@ KEY_OF = {"approve_states": "human", "approve_change": "human", "blocker": "huma
 
 def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[str, Any]], blockers: list[dict[str, Any]],
               command: Callable[[str], str]) -> list[dict[str, Any]]:
-    """The seven stages of one task of `views.chain`, in their order.
+    """The seven stages of one task of `overview_view.chain`, in their order.
 
     `waiting` are the items of the inbox for the task: a stage that waits for
     the human takes its reason and its command from there. `blockers` are the
@@ -149,15 +149,15 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
     """Every task of the project, grouped by requirement, with its stages, its blockers and its runs; and the agents the records name."""
     head = views.default_head(repo)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
-    waiting = views.inbox(repo, records, command, known)
+    waiting = overview_view.inbox(repo, records, command, known)
     abandoned = views.abandoned_tasks(records)
     run_views = views.run_views(records)
     events = activity.events(records, run_views)
     details = {view.run: run_detail(view) for view in run_views}
     requirements, unreadable = [], []
-    for requirement_id in views.requirements_of(repo, head):
+    for requirement_id in overview_view.requirements_of(repo, head):
         try:
-            chained = views.chain(repo, records, requirement_id, known)
+            chained = overview_view.chain(repo, records, requirement_id, known)
             statement = read_requirement(repo, head, requirement_id)["statement"]
         except (ArtifactError, ProjectRefused) as exc:
             unreadable.append(views.brief(f"{requirement_id} cannot be read: {exc}"))

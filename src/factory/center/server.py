@@ -23,6 +23,10 @@ process of its own, which checks policy, grant, time, count and, for an
 approval, the evidence, and signs with the session key or refuses (RC-005,
 O-8 as the human corrected it on 6 Dec 2026).
 
+The server owns the service of plans (FR-191, `plans_service`): a plan it starts runs in a process of the core while
+no page is open, `GET /v0/plans/<plan>/live` reads its state, and when the server stops the service asks the core to
+pause every running plan before it ends.
+
 The stream (IR-026, proposed) carries no state. At a fixed interval the server
 asks its adapter what the picture is derived from, and when that moved it
 sends one event `stream.reset`, after which a client fetches again what it
@@ -37,6 +41,7 @@ import itertools
 import json
 import re
 import secrets
+import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -48,7 +53,7 @@ from factory import local_cache
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, resources
+from factory.center import adapters, assistant, plans_service, resources
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
 STATIC = Path(__file__).resolve().parent / "static"
@@ -82,6 +87,8 @@ ROUTES = (
 )
 # The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project and are
 # left as they were: the tests of the read-only boundary cover them by their count.
+# The state of a plan the server runs in the background (FR-191; C.1b-2): read only, from the service of this server.
+PLAN_LIVE = re.compile(r"/v0/plans/(?P<plan>PLN-\d{8}T\d{6}Z-[0-9a-f]{6})/live")
 REGISTRY_ROUTES = (
     (re.compile(r"/v0/projects"), "projects"),
     (re.compile(r"/v0/portfolio"), "portfolio"),
@@ -117,8 +124,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_events()
         if url.path == "/v0/assistant":
             return self._send_json(200, assistant.status(self.server.access, self.server.adapter.source))
+        case = parse_qs(url.query).get("case", [None])[0]
+        if PLAN_LIVE.fullmatch(url.path):
+            return self._send_plan_live(PLAN_LIVE.fullmatch(url.path)["plan"], case)
         if url.path.startswith("/v0/"):
-            return self._send_resource(url.path, parse_qs(url.query).get("case", [None])[0])
+            return self._send_resource(url.path, case)
         path = self.server.static.get(url.path)
         if path is None:
             return self._send(404, TEXT, b"not found\n")
@@ -222,6 +232,21 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(404, resources.failure("overview", "usage", "route_unknown", f"command center v0 has no resource at {path}",
                                                {"action": "open the overview"}, self.server.adapter.source))
 
+    def _send_plan_live(self, plan: str, case: str | None) -> None:
+        """The resource `plan-live`: what the service of this server knows of the plan; the mock answers its fixtures."""
+        plans, adapter = self.server.plans, self.server.adapter
+        if plans is not None:
+            data = plans.live(plan)
+            done = {"outcome": "nothing_to_do" if data["state"] == plans_service.NOT_STARTED else "done",
+                    "next": {"command": f"factory plan status {plan}"}, "error": None}
+            answer = resources.envelope("plan-live", done, data)
+        elif adapter.source == "mock":
+            answer = adapter.get("plan-live", case=case)
+        else:
+            answer = resources.failure("plan-live", "environment", "plans_not_served", "this server runs no plans",
+                                       {"action": "start factory serve again"}, adapter.source)
+        self._send_json(HTTP_STATUS[answer["outcome"]], answer)
+
     def _send_events(self) -> None:
         """Server-Sent Events until the client closes or the server stops."""
         server = self.server
@@ -268,31 +293,52 @@ def _reset_event(number: int) -> str:
 
 
 def make_server(adapter, port: int, events_interval: float = EVENTS_INTERVAL,
-                access: assistant.Access = assistant.Access(None)) -> ThreadingHTTPServer:
-    """The server, bound to 127.0.0.1 and not yet serving. Without an access the assistant is not configured."""
+                access: assistant.Access = assistant.Access(None), plans: plans_service.PlanService | None = None) -> ThreadingHTTPServer:
+    """The server, bound to 127.0.0.1 and not yet serving. Without an access the assistant is not configured; without a
+    service of plans it runs none (the mock)."""
     server = ThreadingHTTPServer((HOST, port), Handler)
     server.daemon_threads = True                    # an open stream never keeps the process alive
-    server.adapter, server.static = adapter, static_files()
+    server.adapter, server.static, server.plans = adapter, static_files(), plans
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
     server.access, server.asks, server.decisions, server.rate_lock = access, collections.deque(), collections.deque(), threading.Lock()
     server.token = secrets.token_urlsafe(32)        # one per start; the page gets it, nobody else
     return server
 
 
-def serve(adapter, port: int, announce: Callable[[str], None], access: assistant.Access = assistant.Access(None)) -> str:
-    """Serve until interrupted with Ctrl+C. Returns the address that was served."""
-    server = make_server(adapter, port, access=access)
+def serve(adapter, port: int, announce: Callable[[str], None], access: assistant.Access = assistant.Access(None),
+          plans: plans_service.PlanService | None = None) -> str:
+    """Serve until interrupted with Ctrl+C or a request to end (SIGTERM; Ctrl+Break on Windows). Returns the address that was
+    served. At the end the running plans are paused first (FR-191)."""
+    server = make_server(adapter, port, access=access, plans=plans)
     address = f"http://{HOST}:{server.server_address[1]}/"
     announce(f"command center: {address}  (reads; approves on a confirmed click only while a session is open; Ctrl+C ends it)")
     announce(f"assistant: model {access.model}" if access.key else f"assistant: not configured ({assistant.KEY_VARIABLE} is not set)")
+    earlier = _stop_on_request_to_end()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        for number, handler in earlier.items():
+            signal.signal(number, handler)
         server.stopping.set()
         server.server_close()
+        if plans is not None:
+            for paused in plans.stop():
+                announce(f"plan: {(paused.get('error') or {}).get('text') or 'paused; factory plan resume and plan run go on from here'}")
     return address
+
+
+def _stop_on_request_to_end() -> dict[int, object]:
+    """A request to end the process stops the server as Ctrl+C does, so that the plans are paused (FR-191). Returns the
+    handlers it replaced, to be put back when the server ends."""
+    if threading.current_thread() is not threading.main_thread():
+        return {}                                                  # a server of a test, in a thread of its own
+
+    def stop(number, frame):
+        raise KeyboardInterrupt
+    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGBREAK") if hasattr(signal, name)]   # SIGBREAK: Ctrl+Break, Windows
+    return {number: signal.signal(number, stop) for number in numbers}
 
 
 def start(port: int, announce: Callable[[str], None], *, mock: bool, project: Path | None) -> str:
@@ -308,4 +354,5 @@ def start(port: int, announce: Callable[[str], None], *, mock: bool, project: Pa
     else:                                                          # the use of the assistant is kept beside the registry
         adapter, use_log = adapters.RegistryAdapter(), local_cache.state_folder(registry.registry_file().parent) / assistant.USE_LOG
     listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
-    return serve(adapter, port, announce, assistant.access_from_environment(use_log, listed))
+    plans = None if mock else plans_service.PlanService()
+    return serve(adapter, port, announce, assistant.access_from_environment(use_log, listed), plans)

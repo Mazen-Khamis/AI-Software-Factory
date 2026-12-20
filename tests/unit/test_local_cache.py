@@ -13,7 +13,7 @@ import pytest
 from factory import local_cache, status
 from factory.center.adapters import LiveAdapter
 from factory.cli import commands
-from factory.application import views
+from factory.application import overview as overview_view, views
 from factory.records_branch import RecordsBranch, RecordsInvalid
 from helpers.cli_project import CliProject
 from helpers.records_project import PATHS, Project, fixture, public
@@ -108,10 +108,10 @@ def test_only_reading_subcommands_keep_checks_and_the_cache_lies_outside_the_rep
 def test_overview_is_derived_once_and_again_when_a_record_is_added(tmp_path, monkeypatch, capsys):
     made = CliProject(tmp_path, monkeypatch, capsys)
     first = made.factory("overview", "--json").json["data"]
-    derive = views.overview
-    monkeypatch.setattr(views, "overview", lambda *arguments: pytest.fail("the overview was derived a second time"))
+    derive = overview_view.overview
+    monkeypatch.setattr(overview_view, "overview", lambda *arguments: pytest.fail("the overview was derived a second time"))
     assert made.factory("overview", "--json").json["data"] == first
-    monkeypatch.setattr(views, "overview", derive)
+    monkeypatch.setattr(overview_view, "overview", derive)
     made.factory("approve", "task", "TASK-0001")
     later = made.factory("overview", "--json").json["data"]
     assert later != first and later["requirements"][0]["tasks"][0]["status"] == "approved"
