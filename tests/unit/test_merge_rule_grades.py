@@ -20,7 +20,7 @@ import yaml
 from factory import grades, merge_rule
 from factory import session as session_module
 from factory.cli import commands
-from factory.application import views
+from factory.application import seams, views
 from factory.merge import ChangeRefused
 from factory.records import RecordError
 from factory.records_branch import WriteRefused
@@ -164,7 +164,7 @@ def test_a_review_forged_with_the_session_key_makes_the_records_invalid_and_the_
 @pytest.mark.req("SR-052", "FR-183")
 def test_never_1_the_approval_of_states_is_the_human_s_with_the_terminal_and_a_session_key_cannot_sign_it(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     before = len(made.records("approval"))
     answer = made.factory("approve", "task", OTHER_TASK, "--json")
     assert answer.code != 0 and answer.json["error"]["code"] == "no_terminal" and len(made.records("approval")) == before
@@ -178,7 +178,7 @@ def test_never_1_the_approval_of_states_is_the_human_s_with_the_terminal_and_a_s
 @pytest.mark.req("SR-052", "FR-183")
 def test_never_2_a_decision_of_a_blocker_is_the_human_s_and_a_session_key_cannot_sign_it(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     answer = made.factory("decide", "BLK-20261213T120000Z-0a0b0c", "retry", "--note", "go on")
     assert answer.code != 0 and made.records("decision") == []
     decision = yaml.safe_load(fixture("decision.yaml"))
@@ -194,7 +194,7 @@ def test_never_2_a_decision_of_a_blocker_is_the_human_s_and_a_session_key_cannot
 def test_never_3_the_resumption_of_a_paused_plan_is_the_human_s_and_a_session_key_cannot_sign_it(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
     assert made.factory("plan", "pause", PLAN, "--reason", "Stop.").code == 0
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     assert made.factory("plan", "resume", PLAN).code != 0 and len(made.records("plan-control")) == 1
     paused = made.factory("plan", "run", PLAN, "--json").json["data"]
     assert paused["started"] == [] and paused["approved"] == [] and paused["merged"] == [] and "is paused by" in paused["stopped_by"]
@@ -311,7 +311,7 @@ def test_never_13_continuing_a_plan_after_the_human_paused_or_ended_it(tmp_path,
 @pytest.mark.req("SR-052", "FR-181")
 def test_never_14_a_plan_is_read_and_approved_by_the_human_and_a_session_key_cannot_approve_one(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     before = len(made.records("approval"))
     answer = made.factory("approve", "plan", PLAN, "--json")
     assert answer.code != 0 and answer.json["error"]["code"] == "no_terminal" and len(made.records("approval")) == before

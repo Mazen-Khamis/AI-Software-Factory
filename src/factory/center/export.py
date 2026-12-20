@@ -21,7 +21,7 @@ from typing import Any
 from factory import code_graph
 from factory.center import resources
 from factory.application import views, workflow
-from factory.cli.output import scrubbed
+from factory.application.scrub import scrubbed
 
 STATIC = Path(__file__).resolve().parent / "static"
 # every module of the frontend, each after the ones it imports

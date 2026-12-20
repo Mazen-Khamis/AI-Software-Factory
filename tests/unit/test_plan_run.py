@@ -217,7 +217,7 @@ def test_a_plan_control_is_written_with_the_recording_key_only_and_pause_and_res
     with pytest.raises((WriteRefused, RecordsInvalid)) as refused:
         made.project.records.write_record(source, "plan-controls/PLC-20261213T120000Z-3c4d5e.yaml", made.project.human)
     assert "role" in str(refused.value) and made.records("plan-control") == []
-    monkeypatch.setattr("factory.cli.commands.stdin_is_terminal", lambda: False)
+    monkeypatch.setattr("factory.application.seams.stdin_is_terminal", lambda: False)
     answer = made.factory("plan", "pause", PLAN, "--reason", "no one here", "--json")
     assert answer.code == 3 and answer.json["error"]["code"] == "no_terminal" and made.records("plan-control") == []
 

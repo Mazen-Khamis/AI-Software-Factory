@@ -37,7 +37,7 @@ import pytest
 
 from factory import gh_call, merge_rule, verification
 from factory.adapters import claude_code
-from factory.cli import app
+from factory.application import answer
 from factory.merge import SHIPPED
 
 COPY = SHIPPED / ".factory" / "gate" / "approval_gate.py"
@@ -500,12 +500,12 @@ def test_command_line_still_tells_a_missing_gh_from_an_answer_of_github(monkeypa
     monkeypatch.setattr(verification.subprocess, "run", RecordedGh(error=FileNotFoundError("gh")))
     with pytest.raises(verification.GitHubError) as missing:
         verification.GhCli(REPO).pull_requests()
-    assert app._translate(missing.value).code == "tool_missing"
+    assert answer.translate(missing.value).code == "tool_missing"
 
     monkeypatch.setattr(verification.subprocess, "run", RecordedGh(status=1, stderr=b"gh: Bad Gateway (HTTP 502)"))
     with pytest.raises(verification.GitHubError) as unreadable:
         verification.GhCli(REPO).pull_requests()
-    problem = app._translate(unreadable.value)
+    problem = answer.translate(unreadable.value)
     assert problem.code == "github_error" and f"gh api GET {R}/pulls failed with exit status 1" in str(problem)
 
 

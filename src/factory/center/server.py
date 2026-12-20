@@ -44,7 +44,11 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlsplit
 
-from factory.center import assistant, resources
+from factory import local_cache
+from factory.application import registry
+from factory.application.config import ASSISTANT_PROJECTS, read_file
+from factory.application.errors import Environment, action
+from factory.center import adapters, assistant, resources
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
 STATIC = Path(__file__).resolve().parent / "static"
@@ -289,3 +293,19 @@ def serve(adapter, port: int, announce: Callable[[str], None], access: assistant
         server.stopping.set()
         server.server_close()
     return address
+
+
+def start(port: int, announce: Callable[[str], None], *, mock: bool, project: Path | None) -> str:
+    """`factory serve`: the command center for the fixtures (`mock`), for one project, or for the registered projects when
+    `project` is None, until Ctrl+C. Returns the address that was served. Raises OSError for a port that cannot be used."""
+    if mock and not adapters.FIXTURES.is_dir():
+        raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
+                          action("install the factory again, or run it from a checkout of its repository"))
+    if mock:
+        adapter, use_log = adapters.MockAdapter(), None            # the mock has no project and keeps no use
+    elif project is not None:
+        adapter, use_log = adapters.LiveAdapter(project), local_cache.state_folder(project) / assistant.USE_LOG
+    else:                                                          # the use of the assistant is kept beside the registry
+        adapter, use_log = adapters.RegistryAdapter(), local_cache.state_folder(registry.registry_file().parent) / assistant.USE_LOG
+    listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
+    return serve(adapter, port, announce, assistant.access_from_environment(use_log, listed))

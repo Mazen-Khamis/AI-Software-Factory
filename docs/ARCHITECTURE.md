@@ -36,7 +36,8 @@ How the parts of the factory fit. This page is a summary for orientation; where 
               a session opened with --plan)
   ════════════ read-only boundary ═════════════════════
   ┌───────────────────────────────────────┐
-  │ COMMAND CENTER SERVER                 │   asks only the reading commands of the CLI (`--json`),
+  │ COMMAND CENTER SERVER                 │   calls the reading operations the CLI calls too
+  │                                       │   (src/factory/application, FR-195),
   │   `factory serve`  src/factory/center │   or, with `--mock`, reads the fixtures of the contract.
   │   127.0.0.1 only; GET, and two POST   │   No key, no GitHub. Two POST routes: a question to the
   │   routes that hold no key             │   assistant; a confirmed click that hands approve or
@@ -64,6 +65,7 @@ How the parts of the factory fit. This page is a summary for orientation; where 
 | Shipped files | `src/factory/project_files/` | The workflows and scripts the factory puts into a project, among them the gate, the verification and the job of the drafting agent; the factory refuses to work while they differ from what it ships | – |
 | Verification on GitHub | workflow `verify-trusted` | Runs the acceptance tests taken from `main`, not from the agent's branch; GitHub attests the result | Trusts anything the agent's branch says about the tests |
 | Gate on GitHub | workflow `approval-gate` | Checks approval and evidence a second time, independently of the tool, as a required check of the merge; for a change of grade 1, also the plan approval, the grant, the allowed paths and the reviews of the team | Counts a session approval of states, of a plan, of a decision or of an owner change |
+| Application | `src/factory/application/` | One function per operation, shared by the CLI and the command center server (FR-195): typed arguments in, a result or a domain error out; prints nothing, parses no arguments | Imports the CLI or the server |
 | Command center server | `src/factory/center/` | Serves the frontend and the answers of the reading commands as resources of the contract, on the loopback address; takes a question for the assistant, and a confirmed click that it hands to `factory approve change --session` or `factory reject --session` while a session is open | Holds a key, computes an approval or a rejection, merges, calls GitHub |
 | Frontend | `src/factory/center/static/`, and `src/factory/center/next/` served at `/next` | Draws what the server answers, plans with their teams, reviews and proposals included; shows an action as the command to type, and as a button only while a session is open | Computes a status; sends anything but `GET`, except the question of the tab `Ask` and the one confirmed click |
 

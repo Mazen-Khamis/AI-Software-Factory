@@ -326,7 +326,7 @@ One row per field of every schema. `[]` marks the items of a list.
 | `verification.task` | Implemented | `data.runs[].task` |
 | `verification.implementation_commit` | Implemented | `implementation_commit` of the run in `factory chain --json` |
 | `verification.checks` | Implemented | `factory status --json`; read from GitHub, so absent when the platform does not answer |
-| `verification.checks[].name` | Implemented | the two required checks (`factory.cli.views.CHECKS`) |
+| `verification.checks[].name` | Implemented | the two required checks (`factory.application.views.CHECKS`) |
 | `verification.checks[].state` | Implemented | the columns `verify-trusted` and `approval-gate` of `factory status --json` |
 | `verification.evidence` | Implemented | evidence records; `factory chain --json` returns the first four fields |
 | `verification.evidence[].id` | Implemented | `evidence[].id` in `factory chain --json` |

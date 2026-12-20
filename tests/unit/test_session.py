@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from factory.application import seams
 from factory import session as session_module
 from factory.cli import commands
 from factory.merge import shipped_files
@@ -427,7 +428,7 @@ def test_write_record_refuses_the_session_key_for_a_decision_and_the_human_key_f
 @pytest.mark.req("FR-173", "FR-174")
 def test_approve_change_with_session_signs_with_the_session_key_without_a_terminal_and_never_asks_for_the_human_key(made):
     (run,) = opened(made)
-    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)     # the server has no terminal
+    made.monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)     # the server has no terminal
     made.monkeypatch.delenv("FACTORY_HUMAN_KEY")                               # and no key
     approved = made.factory("approve", "change", run, "--session", "--json")
     assert approved.code == 0 and approved.json["outcome"] == "done", approved
@@ -450,7 +451,7 @@ def test_approve_change_with_session_is_refused_without_a_session_and_signs_noth
 def test_reject_with_session_signs_with_the_session_key_counts_toward_the_limit_and_closes_the_pull_request(made):
     run, other = opened(made, TASK, OTHER_TASK, max_approvals=3)
     (grant,) = made.records("grant")
-    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)     # the server has no terminal
+    made.monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)     # the server has no terminal
     made.monkeypatch.delenv("FACTORY_HUMAN_KEY")                               # and no key
     rejected = made.factory("reject", run, "--session", "--reason=  -Not this way.  ", "--json")
     assert rejected.code == 0 and rejected.json["outcome"] == "done", rejected
@@ -466,7 +467,7 @@ def test_reject_with_session_signs_with_the_session_key_counts_toward_the_limit_
     assert made.factory("session", "status", "--json").json["data"]["approvals_left"] == 1
     again = made.factory("reject", run, "--session", "--reason", "Again.", "--json")           # exists already: no second record
     assert again.code == 0 and again.json["outcome"] == "nothing_to_do" and len(made.records("rejection")) == 1
-    made.monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
+    made.monkeypatch.setattr(seams, "stdin_is_terminal", lambda: True)
     assert made.factory("session", "close").code == 0 and made.records("session-end")[0].data["approvals"] == 2
 
 

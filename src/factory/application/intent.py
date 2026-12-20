@@ -1,0 +1,268 @@
+"""From an intent to a draft: the intent, the answers, the rejection of a draft, and the approval of a draft as an owner
+change followed by the approval of its states (RC-013, ADR-0016, FR-179, FR-180)."""
+
+from __future__ import annotations
+
+import functools
+import json
+from datetime import timedelta
+from pathlib import Path
+from typing import Any, Callable
+
+import factory.adapters
+import factory.records_branch
+from factory import draft as draft_module, status as status_module
+from factory.application.context import _task, Context, Result
+from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
+from factory.application.keys import _with_key
+from factory.application.recording import _human, _merged_owner_change, adapter_name as _adapter_name, approve_states, REMOTE
+from factory.status import current_states
+
+from factory.application import seams
+
+
+def intent(context: Context, task: str, text: str | None = None, *, file: str | None = None, answers: str | None = None,
+           reject: bool = False, reason: str | None = None, model: str | None = None, poll: float = 30) -> Result:
+    """Records the intent of the human for a task that does not exist yet and has the drafting agent draft it (FR-179)."""
+    key = _with_key(context, "recording")
+    task = _task(task)
+    text = _intent_text(text, file)
+    try:
+        found = draft_module.read_draft(context.project, task)
+        principal = context.records.principal_of(key)
+        now = context.clock.now()
+        if text is not None:
+            if found is not None:
+                raise Refused("draft_exists", f"the branch {found.branch} exists; answer its questions, reject its draft or approve it",
+                              command(context.command(f"intent {task}")))
+            model = model or factory.adapters.drafting_model(_adapter_name(context, context.head))
+            found = draft_module.start(context.project, REMOTE, task, text, context.head, key, principal, now, model)
+            context.report.show(f"intent for {task} written on {found.branch} at {found.head[:7]}; it adds {found.requirement}", "green")
+        elif answers is not None:
+            found = _answer(context, found, task, answers, key, principal)
+        elif reject:
+            if found is None or not found.has_draft:
+                raise Refused("no_draft", f"there is no draft of {task} to reject", command(context.command(f"intent {task}")))
+            if not reason or not reason.strip():
+                raise Usage("reason_missing", "--reject needs --reason")
+            found = draft_module.reject(context.project, REMOTE, found, reason, now, key, principal)
+            context.report.show(f"draft {found.rejections} of {task} rejected; the reason is on {found.branch}", "yellow")
+        elif found is None:
+            raise Usage("intent_missing", f"there is no draft of {task}; type the intent, or name a file with --file",
+                        command(context.command(f'intent {task} "…"')))
+        phase = found.phase_due
+        if phase == "draft" and found.rejections >= draft_module.MAX_DRAFTS:
+            return _intent_result(context, found, None)
+        if phase is not None:
+            if context.head != found.base:
+                raise Refused("base_moved", f"the default branch moved from {found.base[:7]} to {context.head[:7]} since the intent; "
+                                            f"delete {found.branch} and write the intent again",
+                              command(context.git_command(f"push origin --delete {found.branch}")))
+            found = _run_draft_job(context, found, phase, key, principal, poll)
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", str(exc), command(context.command(f"intent {task}"))) from None
+    return _intent_result(context, found, phase)
+
+
+def _intent_text(text: str | None, file: str | None) -> str | None:
+    if text is not None and file is not None:
+        raise Usage("intent_twice", "type the intent or name a file with --file, not both")
+    if file is None:
+        return text
+    try:
+        text = Path(file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Environment("file_unreadable", f"{file} cannot be read: {exc}") from None
+    if not text.strip():
+        raise Usage("intent_empty", f"{file} is empty")
+    return text
+
+
+def _answer(context: Context, found, task: str, file: str, key, principal):
+    if found is None:
+        raise Refused("no_draft", f"there is no draft of {task} to answer for", command(context.command(f'intent {task} "…"')))
+    if found.phase_due == "questions":
+        raise Refused("no_questions", "the drafting agent has not asked its questions yet", command(context.command(f"intent {task}")))
+    if found.has_draft:
+        raise Refused("draft_present", f"a draft of {task} waits for your decision; approve it, or reject it with --reject --reason",
+                      command(context.command(f"approve task {task} --from {found.branch}")))
+    try:
+        answers = Path(file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Environment("file_unreadable", f"{file} cannot be read: {exc}") from None
+    if not answers.strip():
+        raise Usage("answers_empty", f"{file} is empty")
+    files = {f"{draft_module.folder_of(task)}/answers.md": answers.encode("utf-8")}
+    found = draft_module.add_files(context.project, REMOTE, found, files, f"Answers for {task}", key, principal)
+    context.report.show(f"answers for {task} written on {found.branch} at {found.head[:7]}", "green")
+    return found
+
+
+def _run_draft_job(context: Context, found, phase: str, key, principal, poll: float):
+    """One phase of the drafting job on the platform: dispatched, waited for, its patch applied to the draft branch."""
+    platform, run_id = seams.draft_platform(context), f"{found.task} {found.head}"
+    limit = draft_module.LIMITS["time_minutes"]
+    deadline = context.clock.now() + timedelta(minutes=limit + 15)
+    try:
+        platform.dispatch(found.job_inputs(phase))
+        with context.report.waiting(run_id, limit) as line:
+            line.to("drafting", f"phase {phase}")
+            while True:
+                runs = sorted(platform.runs(run_id), key=lambda run: (run.get("created_at", ""), run.get("id", 0)), reverse=True)
+                attempt = platform.attempt(runs[0]["id"]) if runs else None
+                if attempt is not None and attempt.get("status") == "completed":
+                    break
+                if context.clock.now() > deadline:
+                    raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
+                                          command(context.command(f"intent {found.task}")))
+                seams.sleep(poll)
+        package = platform.artifact(runs[0]["id"], "draft-package")
+        report = platform.artifact(runs[0]["id"], "draft-report") or {}
+    except factory.adapters.PlatformError as exc:
+        raise PlatformProblem("platform", f"the drafting job could not be followed: {exc}", command(context.command(f"intent {found.task}"))) from None
+    if package is None:
+        raise Refused("draft_job_failed", f"the drafting job of {found.task} ended with '{attempt.get('conclusion')}' and no package: "
+                      + _draft_job_reason(report), command(context.command(f"intent {found.task}")))
+    found = draft_module.apply_patch(context.project, REMOTE, found, phase, package["change.patch"], key, principal, context.read())
+    context.report.show(f"{'questions' if phase == 'questions' else 'draft'} of the drafting agent written on {found.branch} at {found.head[:7]}", "green")
+    return found
+
+
+def _draft_job_reason(report: dict[str, bytes]) -> str:
+    try:
+        made = json.loads(report["draft-report.json"])
+        return str(made["package"].get("reason") or f"the check step ended with {made['steps']['check']}")
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return "the job left no readable report"
+
+
+def _intent_result(context: Context, found, phase: str | None) -> Result:
+    """What the owner sees of the draft, and the step that follows."""
+    folder, report, task = draft_module.folder_of(found.task), context.report, found.task
+    files = draft_module.draft_files(context.project, found)
+    data = {"task": task, "branch": found.branch, "head": found.head, "base": found.base, "requirement": found.requirement,
+            "plan": found.plan, "is_plan": found.has_plan, "phase_run": phase, "rejections": found.rejections,
+            "intent_files": [p.removeprefix(folder + "/") for p in found.files], "draft_files": files, "redraft_changes": []}
+    if found.rejections >= draft_module.MAX_DRAFTS and not found.has_draft:
+        text = f"{draft_module.MAX_DRAFTS} drafts of {task} were rejected; no further draft is made. The branch {found.branch} holds them"
+        report.show(text, "red")
+        return Result("refused", {**data, "waits_for": "you"}, action(f"write the task yourself, or delete {found.branch} and start with a new intent"),
+                      {"code": "drafts_exhausted", "text": text})
+    if found.has_draft:
+        what = f"the plan {found.plan} drafted for {task}" if found.has_plan else f"the draft of {task}"
+        report.show(f"{what} on {found.branch} at {found.head[:7]} changes:")
+        for path in files:
+            report.show(f"  {path}")
+        data["redraft_changes"] = _show_redraft(context, found)
+        approve = f"approve plan {found.plan}" if found.has_plan else f"approve task {task}"
+        return Result("done", {**data, "waits_for": "approval"}, command(context.command(f"{approve} --from {found.branch}")))
+    if f"{folder}/answers.md" not in found.files:
+        report.show(f"the drafting agent asks ({folder}/questions.md):")
+        report.show(draft_module.file_text(context.project, found, "questions.md").rstrip())
+        return Result("done", {**data, "waits_for": "answers"},
+                      action(f"write your answers to a file, then run: {context.command(f'intent {task} --answers FILE')}"))
+    return Result("done", {**data, "waits_for": "draft"}, command(context.command(f"intent {task}")))
+
+
+def _show_redraft(context: Context, found) -> list[str]:
+    """After a rejection: every difference of the draft against the rejected one, and the notes of the agent, for the human
+    to hold against the reason. The core cannot tell a change the reason asked for from one it did not; the human can."""
+    changes = draft_module.redraft_changes(context.project, found)
+    if not changes:
+        return []
+    folder, report = draft_module.folder_of(found.task), context.report
+    report.show(f"compared with the rejected draft {found.rejections}, this draft:")
+    for line in changes:
+        report.show(f"  {line}")
+    if f"{folder}/notes.md" in found.files:
+        report.show(f"the notes of the drafting agent ({folder}/notes.md):")
+        report.show(draft_module.file_text(context.project, found, "notes.md").rstrip())
+    return changes
+
+
+def _approve_draft(context: Context, key, task: str, from_draft: str, note: str | None, poll: float) -> Result:
+    """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180)."""
+    found, data = _draft_to_merge(context, task, from_draft, {"task": task})
+    if found.has_plan:
+        raise Refused("draft_is_a_plan", f"the draft of {task} is the plan {found.plan}; it is approved as a plan, with one signature "
+                      "for every task", command(context.command(f"approve plan {found.plan} --from {found.branch}")), data)
+    try:
+        states = current_states(context.project, found.head, task)
+    except status_module.ArtifactError as exc:
+        raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
+    approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
+    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task} --from {found.branch}")
+    sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note)
+    return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False})
+
+
+def _draft_to_merge(context: Context, task: str, branch: str, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """The draft the branch holds, if it may be approved as it stands; the data of the answer names it."""
+    if branch != draft_module.branch_of(task):
+        raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
+    found = draft_module.read_draft(context.project, task)
+    if found is None:
+        raise Refused("no_draft", f"there is no branch {branch} in this clone", command(context.command(f"intent {task}")))
+    problems = draft_module.approval_problems(context.project, found, context.head)
+    data["draft"] = {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None, "merge": None,
+                     "files": draft_module.draft_files(context.project, found)}
+    if problems:
+        raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems),
+                      action(f"reject the draft with a reason ({context.command(f'intent {task} --reject --reason …')}), or write the task yourself"), data)
+    return found, data
+
+
+def _merge_draft(context: Context, key, found, data: dict[str, Any], approves: list[str], poll: float, again: str) -> str:
+    """The draft as one change of the owner on top of the default branch, merged; the commit of the merge (FR-180)."""
+    head, report = context.head, context.report
+    principal = _human(context.records, key)
+    report.note(f"signs: the draft of {found.task} from {found.branch} at {found.head} as one change of the owner on top of {head}, as {principal}")
+    for path in data["draft"]["files"]:
+        report.note(f"changes: {path}")
+    for line in approves:
+        report.note(f"approves, after the merge: {line}")
+    owner_branch = f"owner/draft-{found.task}"
+    try:
+        draft_module.owner_commit(context.project, REMOTE, found, owner_branch, key, principal)
+        pull = context.github.create_pull_request(owner_branch, "main", f"Draft of {found.task}", f"From {found.branch} at {found.head}.")
+        data["draft"].update(owner_branch=owner_branch, pull_request=int(pull["number"]))
+        step = _merged_owner_change(context, owner_branch, poll)
+        if not step.merged:
+            raise Refused("merge_refused", f"nothing signed; {step.action}: " + "; ".join(step.reasons),
+                          command(context.command(f"merge owner {owner_branch}")), data)
+        merged = context.github.branch("main")["sha"]
+        draft_module.bring_default(context.project, REMOTE, merged)
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", str(exc), command(context.command(again)), data) from None
+    data["draft"]["merge"] = merged
+    return merged
+
+
+def _sign_merged_draft(context: Context, found, merged: str, data: dict[str, Any], sign: Callable[[], dict[str, Any]],
+                       finish: str, go_on: str, more: dict[str, Any]) -> Result:
+    """The second signature of `approve … --from`, after the merge: the approval of the states (FR-180); `more` is what
+    the answer holds besides the approval.
+
+    The owner commit and the approval are two signatures with the human key, and the passphrase is asked for each
+    (ADR-0005, point 2; ADR-0013, point 3: the key is never held unlocked). From here on the draft is on `main`, whatever
+    happens: if the approval is not signed, the message says so and names the plain approval (`finish`), which signs it.
+    """
+    report = context.report
+    merged_text = f"merged: main is at {merged[:7]} with the draft of {found.task}"
+    try:
+        draft_module.delete(context.project, REMOTE, found)
+        deleted = f"; {found.branch} is deleted"
+    except draft_module.DraftError as exc:
+        report.show(f"{found.branch} could not be deleted: {exc}; delete it yourself", "yellow")
+        deleted = ""
+    try:
+        done = sign()
+    except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid) as exc:
+        raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}",
+                      command(context.command(finish)), data) from None
+    except factory.records_branch.PushFailed as exc:
+        raise PlatformProblem("push_failed", f"{merged_text}; the approval of its states is written, but the records branch could not "
+                              f"be pushed: {exc}", command(context.command(finish)), data) from None
+    data.update({name: done[name] for name in ("approval", "written", "covers")}, **more)
+    report.show(f"{merged_text}; approval {done['approval']} written in commit {done['commit']}; the records branch is pushed{deleted}", "green")
+    return Result("done", data, command(context.command(go_on)))

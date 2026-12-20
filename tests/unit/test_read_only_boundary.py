@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
+from factory.application import seams
 from factory import merge, merge_rule, project_publish, project_setup, runs, task_branch, verification
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import HOST, ROUTES, STATIC, make_server
-from factory.cli import commands
 from factory.records_branch import RecordsBranch
 from helpers.cli_project import CliProject
 
@@ -32,7 +32,7 @@ WRITING = [
     (task_branch, ("write_task_branch",)),
     (project_setup, ("create_records_branch", "write_project_files", "write_rule_missing")),
     (project_publish, ("commit_signed", "push", "fetch", "open_pull_request", "configure_signing")),
-    (commands, ("github_of",)),
+    (seams, ("github_of",)),
 ]
 # Every call of GitHub goes through one of these two classes, taken here before a test helper replaces their names.
 GITHUB = (verification.GhCli, merge_rule.GhCommand)
@@ -151,7 +151,7 @@ def test_the_guard_of_the_test_above_stops_a_write_a_call_of_github_and_a_signat
     forbid_writing(monkeypatch)
     for call in (lambda: subprocess.run(["git", "-C", ".", "-c", "user.name=x", "commit", "-m", "x"]),
                  lambda: subprocess.run(["gh", "api", "user"]), lambda: subprocess.Popen(["ssh-keygen", "-Y", "sign"]),
-                 lambda: RecordsBranch.write_record(None, "record", "path", "key"), lambda: commands.github_of("owner/name"),
+                 lambda: RecordsBranch.write_record(None, "record", "path", "key"), lambda: seams.github_of("owner/name"),
                  lambda: verification.GhCli.merge_pull_request(None, 1, "head")):
         with pytest.raises(AssertionError, match="a route of the command center"):
             call()

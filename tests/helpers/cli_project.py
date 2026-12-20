@@ -27,7 +27,7 @@ import factory.adapters
 import factory.verification
 from factory.adapters import FakeClock
 from factory.cli import app as cli_main, commands, output
-from factory.application import guard, key_agent
+from factory.application import guard, key_agent, seams
 from factory.merge import RECHECK_LABEL, shipped_files
 from helpers.fake_github import REPOSITORY, FakeGitHub
 from helpers.packages import add_remote, scanner
@@ -194,12 +194,12 @@ class CliProject:
             monkeypatch.setattr(factory.adapters, "get_adapter", get_adapter)
 
         self.role_adapter = factory.adapters.get_role_adapter("test", clock=self.clock)     # the Reviewer of `plan run` (RC-016)
-        monkeypatch.setattr(commands, "_role_adapter", lambda access, clock: self.role_adapter)
+        monkeypatch.setattr(seams, "_role_adapter", lambda access, clock: self.role_adapter)
         monkeypatch.setattr(factory.verification, "GhCli", lambda name, *more: self.github)
-        monkeypatch.setattr(commands, "new_clock", lambda: self.clock)
-        monkeypatch.setattr(commands, "sleep", self.pause)
-        monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
-        monkeypatch.setattr(commands, "package_scanner", scanner)
+        monkeypatch.setattr(seams, "new_clock", lambda: self.clock)
+        monkeypatch.setattr(seams, "sleep", self.pause)
+        monkeypatch.setattr(seams, "stdin_is_terminal", lambda: True)
+        monkeypatch.setattr(seams, "package_scanner", scanner)
         monkeypatch.setattr(guard, "problem", lambda folder=None: None)
         monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
         monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))           # no configuration file of this machine

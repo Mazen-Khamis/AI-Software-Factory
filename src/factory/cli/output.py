@@ -20,7 +20,7 @@ import os
 import sys
 import time
 from contextlib import contextmanager
-from typing import Any, Iterable
+from typing import Iterable
 
 from factory.application.scrub import REPLACED, scrub, scrubbed  # noqa: F401  what is printed is scrubbed as well
 from factory.secret_forms import SECRETS  # noqa: F401  `output.SECRETS`, which tests read

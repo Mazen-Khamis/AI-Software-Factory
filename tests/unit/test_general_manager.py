@@ -7,6 +7,7 @@ ranks the candidates oldest first and needs no model.
 """
 
 import json
+import sys
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +16,7 @@ import pytest
 import yaml
 from jsonschema import Draft202012Validator
 
+from factory.application import seams
 from factory import general_manager
 from factory.cli import commands
 from factory.role_runs import Access, Ranking, RoleRefused
@@ -147,6 +149,12 @@ def test_an_empty_portfolio_asks_no_model_and_an_unreadable_project_is_a_proposa
 
 # ------------------------------------------------- SR-054: what is never automated
 
+def key_functions(no_key, no_start) -> dict:
+    """The functions through which an operation reaches a key, each replaced by one that fails the test."""
+    return {"_with_key": no_key, "_person_present": lambda role: no_key(None, role), "_approving_key": no_start,
+            "_rejecting_key": no_start, "_session_only": no_start}
+
+
 @pytest.mark.req("SR-054")
 def test_the_general_manager_holds_no_key_starts_nothing_calls_no_github_and_writes_nothing_outside_its_folder(two, monkeypatch):
     first, second, run, folder = two
@@ -161,9 +169,13 @@ def test_the_general_manager_holds_no_key_starts_nothing_calls_no_github_and_wri
     def no_start(*arguments, **options):
         raise AssertionError("the General Manager started or asked something")
 
-    monkeypatch.setattr(commands, "_with_key", no_key)
-    monkeypatch.setattr(commands, "_approving_key", no_start)
-    monkeypatch.setattr(commands, "github_of", no_start)
+    # every module that holds a key function, wherever it took it from, gm.py among them (the guard of #121 was weaker)
+    for name, module in list(sys.modules.items()):
+        if name.startswith("factory.") and module is not None:
+            for function, replacement in key_functions(no_key, no_start).items():
+                if hasattr(module, function):
+                    monkeypatch.setattr(module, function, replacement)
+    monkeypatch.setattr(seams, "github_of", no_start)
     monkeypatch.setattr("factory.verification.GhCli", no_start)
     monkeypatch.setattr(commands.factory.adapters, "get_adapter", no_start)
     ran = second.factory("gm", "run", "--json")

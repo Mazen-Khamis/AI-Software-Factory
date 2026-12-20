@@ -11,13 +11,11 @@ import json
 import sys
 
 from factory.adapters import adapter_names
+from factory.application import answer as answering, config
+from factory.application.errors import action, command, Usage
 from factory.cli import commands
-from factory.application import config
 from factory.cli.errors import EXIT_CODES
-from factory.application.errors import CommandError, Environment, PlatformProblem, Refused, Usage, action, command
-from factory.cli.output import Output, scrubbed
-
-SCHEMA = "factory/cli/1"
+from factory.cli.output import Output
 
 DESCRIPTION = """The command line of the AI Software Factory.
 
@@ -56,15 +54,8 @@ in your home folder. Exit codes: 0 done, 1 refused or blocked, 2 wrong use,
 """
 
 
-# What lifts a stop for which the subcommand itself named nothing.
-NEXT_AFTER = {
-    "refused": lambda label: action("lift what the refusal names, then run the same command again"),
-    "usage": lambda label: command(f"factory {label} --help" if label else "factory --help"),
-    "environment": lambda label: command("factory doctor"),
-    "platform": lambda label: action("try the same command again; it repeats nothing that was done"),
-}
+# The subcommands that sign with the human key: a refused signature names that key, the others the recording key.
 HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open")
-NOT_SIGNED = "the commit could not be signed"          # how the records branch starts its refusal of a signature
 
 
 class Parser(argparse.ArgumentParser):
@@ -314,57 +305,6 @@ def build_parser() -> Parser:
     return parser
 
 
-def _translate(exc: Exception) -> CommandError:
-    """An error of the core as an error of the command line, with the exit code of its kind."""
-    from factory.adapters import UnknownAdapter
-    from factory.merge import ChangeRefused
-    from factory.merge_rule import GitHubError
-    from factory.records import RecordError
-    from factory.records_branch import PushFailed, RecordsInvalid, WriteRefused
-    from factory.status import ArtifactError, ProjectRefused
-
-    text = str(exc)
-    if isinstance(exc, CommandError):
-        return exc
-    if isinstance(exc, (GitHubError, ConnectionError)):
-        if "could not be run: FileNotFoundError" in text or "could not be run: PermissionError" in text:
-            return Environment("tool_missing", f"the command line of GitHub cannot be run: {text}",
-                               action("install gh 2.102.0 or later, or name it with --gh or FACTORY_GH"))
-        return PlatformProblem("github_error", f"GitHub did not answer as expected: {text}",
-                               action("try the same command again; it repeats nothing that was done"))
-    if isinstance(exc, PushFailed):
-        return PlatformProblem("push_failed", f"the records branch could not be pushed: {text}",
-                               action("try the same command again; what is written locally is pushed then"))
-    if isinstance(exc, RecordsInvalid):
-        return Refused("records_invalid", f"the records branch is not valid: {text}",
-                       action("nothing is written until the records branch is valid again: look at the commit the refusal "
-                              "names, and bring the local branch back to the one of the remote"))
-    if isinstance(exc, WriteRefused):
-        if text.startswith(NOT_SIGNED):
-            return Refused("signature_failed", f"the record was not signed, and nothing was written: {text}")
-        return Refused("write_refused", f"the record was not written: {text}",
-                       action("correct what the refusal names (the key, its role, or the record), then run the same command again"))
-    if isinstance(exc, RecordError):
-        return Refused("record_invalid", f"a record does not conform to its format: {text}",
-                       action("correct the file the refusal names, then run the same command again"))
-    if isinstance(exc, ArtifactError):
-        return Refused("artifact_invalid", f"an artifact of the project is missing or does not conform: {text}",
-                       action("correct the file the refusal names on the default branch of the project (an owner change), "
-                              "then run the same command again"))
-    if isinstance(exc, ProjectRefused):
-        return Refused("project_refused", text, action("the factory does not work on this project as its frame is; "
-                                                       "the frame is changed by an owner change"))
-    if isinstance(exc, ChangeRefused):
-        return Refused("change_refused", text, command("factory status"))
-    if isinstance(exc, UnknownAdapter):
-        return Refused("adapter_unknown", text, action("name an adapter the factory knows in .factory/frame.yaml (an owner change)"))
-    if isinstance(exc, FileNotFoundError):
-        return Environment("tool_missing", f"a tool the factory needs cannot be run: {exc.filename or text}",
-                           command("factory doctor"))
-    return Environment("unexpected_error", f"the command ended with an error it does not know: {type(exc).__name__}: {text}",
-                       command("factory doctor"))
-
-
 def _after_a_failed_signature(session, label: str) -> dict[str, str]:
     """What lifts a refused signature: the same command again, and how the key is checked by itself."""
     key = session.config.human_key if label in HUMAN_KEY_COMMANDS else session.config.recording_key
@@ -395,20 +335,18 @@ def answer(arguments: list[str], out: Output) -> tuple[int, dict]:
             out.show(commands.registry_line() if spans_registry else session.config.project_line())
             result = args.function(session, args)
         except KeyboardInterrupt:
-            result = commands.interrupted(session) if session is not None else commands.Result(
+            result = answering.interrupted(session) if session is not None else commands.Result(
                 "interrupted", {}, command("factory inbox"), {"code": "interrupted", "text": "interrupted. No record is half written."})
         except SystemExit:                                 # --help: argparse has written the text
             raise
         except Exception as exc:
-            error = _translate(exc)
-            result = commands.Result(error.outcome, error.data or {}, error.next, {"code": error.code, "text": error.text})
-            if error.code == "signature_failed" and session is not None:
+            result = answering.failed(exc)
+            if result.error["code"] == "signature_failed" and session is not None:
                 result.next = _after_a_failed_signature(session, label)
     except KeyboardInterrupt:                              # a second Ctrl+C while the first is answered
         result = commands.Result("interrupted", {}, command("factory inbox"), {"code": "interrupted", "text": "interrupted."})
 
-    if result.next is None and result.outcome in NEXT_AFTER:
-        result.next = NEXT_AFTER[result.outcome](label)
+    result = answering.completed(result, label)
     if result.error and result.outcome not in ("done", "nothing_to_do"):
         # Wrong use, the environment and the platform are reported on standard error. A refusal of the
         # factory and what exists after an interruption are the answer of the command.
@@ -421,13 +359,11 @@ def answer(arguments: list[str], out: Output) -> tuple[int, dict]:
         if not (result.outcome == "refused" and result.data.get("steps")):     # a run that reached its blocker has said so
             out.error(text, own_channel=apart)
     out.next(result.next)
-    data = result.data
     if spans_registry:                                     # in the JSON object the project is a field of the data
-        data = {"project": {"registry": str(commands.registry.registry_file())}, **data}
-    elif session is not None:
-        data = {"project": {"folder": session.config.project_folder(), "source": session.config.project_source}, **data}
-    return EXIT_CODES[result.outcome], scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": data,
-                                                 "next": result.next, "error": result.error})
+        project = {"registry": str(commands.registry.registry_file())}
+    else:
+        project = answering.project_of(session) if session is not None else None
+    return EXIT_CODES[result.outcome], answering.as_json(label, result, project)
 
 
 if __name__ == "__main__":
