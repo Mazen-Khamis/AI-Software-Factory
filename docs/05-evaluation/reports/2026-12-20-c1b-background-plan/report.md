@@ -138,14 +138,28 @@ All checks ran in container `fu1` (Python 3.12).
 | Check | Result |
 | --- | --- |
 | Suite on main (268feed) | 1956 passed, 15 skipped |
-| Suite on this branch, as the CI runs it | SUITE_RESULT |
+| Suite on this branch, as the CI runs it | 1972 passed, 15 skipped: the 1956 of main, the 12 new tests and 4 new fixtures checked by the contract tests |
 | New tests | 8 in `test_plans_service.py`, 4 in `test_records_cache_reads.py` |
 | `--help` of every subcommand against main | `diff` empty (1050 lines) |
 | CLI schemas, regenerated, against `schemas/cli/` and main | `diff -r` empty |
 | `factory serve --mock` | `/` 200, `/next/` 200, `/v0/portfolio` 200, `/v0/plans/PLN-…/live` 200 |
 | `factory serve --mock` and SIGTERM | ends with exit 0 and its closing line |
-| actionlint, gate script, package check, protected files | CHECKS_RESULT |
+| actionlint (both workflow folders) | exit 0 |
+| `tools/make_gate_script.py --check` | ok, exit 0 |
+| `tools/check_packages.py` | ok, exit 0 |
+| `tools/check_protected_files.py origin/main HEAD` | no finding, exit 0 |
+| Files with CRLF | 0 |
 
 ## 6. Diff size
 
-DIFF_SIZE
+Against main: 31 files, about 1,390 lines added and 330 deleted, including the report and the log entry. The parts:
+
+| Part | Added | Deleted |
+| --- | --- | --- |
+| Code, `src` and `tools` | about 560 | about 315 |
+| Tests | about 370 | about 10 |
+| Contract (schema, fixtures, OpenAPI) and docs | about 460 | 2 |
+
+The new code is about 230 lines: the service (170) and about 50 lines in the server. Most of the code diff is the split of `views.py`, about 290 lines moved into two new modules.
+
+This is over 400 lines because the package has three parts, each in its own commit. Part C is the first commit and can be read by itself.
