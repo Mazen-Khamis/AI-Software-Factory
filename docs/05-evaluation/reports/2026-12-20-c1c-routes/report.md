@@ -24,7 +24,7 @@ Branch `wp/c1c-routes`, from `main` 0687842. Package 3 of C.1c (merge order 1, 2
 | approveStates | `/v0/projects/{p}/tasks/{TASK}/approve` | none | `approve task TASK --session` | yes |
 | approveDraft | `/v0/projects/{p}/drafts/{TASK}/approve` | none | `approve task TASK --from draft/TASK --session` | yes |
 | approvePlan | `/v0/projects/{p}/plans/{PLN}/approve` | none | `approve plan PLN --session` | yes |
-| decideBlocker | `/v0/projects/{p}/blockers/{BLK}/{retry or abandon}` | `{"note"}` ≤ 500 | `decide BLK retry|abandon --note=… --session` | yes |
+| decideBlocker | `/v0/projects/{p}/blockers/{BLK}/{retry or abandon}` | `{"note"}` ≤ 500 | `decide BLK retry --note=… --session` (or `abandon`) | yes |
 | startPlan | `/v0/projects/{p}/plans/{PLN}/start` | none | `PlanService.start` (`plan run PLN --poll 10`, in the background) | no |
 | pausePlan | `/v0/projects/{p}/plans/{PLN}/pause` | `{"reason"}` ≤ 500 | `plan pause PLN --reason=… --session` | yes |
 | resumePlan | `/v0/projects/{p}/plans/{PLN}/resume` | none | `plan resume PLN --session`, then `PlanService.start` | yes |
