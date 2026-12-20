@@ -72,15 +72,17 @@ Run: `factory serve --mock`, then for example `POST /v0/projects/trusscalc/plans
 
 All checks ran in the container `fu1` on a copy of the worktree (`PYTHONPATH=src`), except the protected-files check, which ran on the host.
 
-- Whole suite (`python -m pytest -q -n auto`): **2114 passed, 15 skipped** in 1204 s. New: 97 items in `test_action_routes.py` and 45 items of `test_every_fixture_conforms_to_its_schema` for the new fixtures.
+- Whole suite (`python -m pytest -q -n auto`), after the rebase on 268af3f: **2115 passed, 1 failed, 15 skipped** in 497 s. The failure is `tests/conformance/test_contract.py::test_ct14_run_without_a_report_has_an_explicit_outcome_and_unreported_agent_fields[claude-code]`: "another start of the run … holds the lock of the working directory". It is not in a file of this package. When the file runs alone with `-n 4`, other `claude-code` cases fail with the same message; with `-n 0` all 58 of its tests pass. Two other agents were running suites in the same container at the time; whether they share that lock was not checked further. Before the rebase the whole suite gave 2114 passed, 15 skipped.
+- New tests: 97 items in `test_action_routes.py`, 46 fixture items of `test_every_fixture_conforms_to_its_schema` (45 `action.*` and `session.widened`), and `test_the_session_carries_a_policy_of_before_adr_0022_and_one_of_adr_0022_within_the_bounds_of_rc_020`.
+- After the session change: `test_command_center_contract.py`, `test_command_center_server.py`, `test_decision_route.py` and `test_references.py` together gave 188 passed.
 - New and changed tests, run on their own (`test_action_routes.py`, `test_decision_route.py`, `test_command_center_contract.py`, `test_read_only_boundary.py`, `test_references.py`): 252 passed.
 - Help texts against main (`helps.py`, diff with `help-main.txt`): no difference.
 - CLI JSON schemas (`tools/make_cli_schemas.py /tmp/x3`): no difference to `schemas/cli` or to main's.
-- `factory serve --mock --port 8733`: `/` 200, `/next/` 200, `/v0/portfolio` 200. `POST …/plans/PLN-…/approve` with the token: 200 (fixture); without it: 403.
+- `factory serve --mock --port 8733`: `/` 200, `/next/` 200, `/v0/portfolio` 200, `/v0/session?case=widened` 200. `POST …/plans/PLN-…/approve` with the token: 200 (fixture); without it: 403.
 - `actionlint` on both sets of workflows: exit 0. `tools/make_gate_script.py --check`: ok, exit 0. `tools/check_packages.py`: ok, exit 0.
 - Host: `python tools/check_protected_files.py origin/main HEAD`: "protected-files: no finding.", exit 0.
 - Main's CLI on the route words: the six `--session` words exit 2 with "unrecognized arguments: --session". `session close`, `intent --file`, `run --no-wait`, `merge` and `verify` are accepted (exit 3 on an empty folder).
 
 ## 6. Diff size
 
-About 3,060 lines added and 82 removed, in 57 files. About 1,160 of the added lines are `openapi.json` and about 900 are the 45 fixtures; both are contract data the package asks for. Code: `routes.py` 244 new lines, `server.py` 30 fewer, `adapters.py` 37 more. Tests: about 410 lines.
+3,188 lines added and 89 removed, in 59 files (`git diff --shortstat origin/main...HEAD`). About 1,160 of the added lines are `openapi.json` and about 920 are the 46 new fixtures; both are contract data the package asks for. Code: `routes.py` 244 new lines, `server.py` 30 fewer, `adapters.py` 37 more. Tests: about 430 lines.
