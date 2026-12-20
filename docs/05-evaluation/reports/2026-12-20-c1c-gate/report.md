@@ -59,7 +59,7 @@ Run the gate tests: `PYTHONPATH=src python -m pytest -q tests/unit/test_merge_ru
 
 ## 4. Uncertain or not done
 
-1. **`verify-trusted.yml` (shipped workflow): the owner's step, the bundle.** `C:\factory-handover\c1c-verify-trusted-records.bundle` holds one commit on `origin/main` 268af3f. It adds a checkout of `factory-records` into `records/` for an owner branch only (`fetch-depth: 0`, `persist-credentials: false`) and `--records records` for the gate script. To keep the suite green it also updates the `verify-trusted` row of `rights-and-credentials.md` and its test in `tests/security/test_rights.py`; that goes beyond "only the workflow". Checked on the commit: `actionlint` exit 0; `test_rights.py`, `test_approval_gate_files.py` and `test_references.py` 26 passed. `C:\factory-handover\c1c-verify-trusted-records-README.md` gives the commands to apply it. Apply it after this branch is merged. Until then, the owner commit of a draft signed in a session gets `result: failed` in `verify-trusted`.
+1. **`verify-trusted.yml` (shipped workflow): the owner's step, the bundle.** `C:\factory-handover\c1c-verify-trusted-records.bundle` holds one commit on `origin/main` 268af3f. It adds a checkout of `factory-records` into `records/` for an owner branch only (`fetch-depth: 0`, `persist-credentials: false`) and `--records records` for the gate script. To keep the suite green it also updates the `verify-trusted` row of `rights-and-credentials.md` and the tests that pin the workflow (`tests/security/test_rights.py`, `tests/unit/test_project_files.py`); that goes beyond "only the workflow". The commit is `953c68c`: 4 files, +21 −7. Checked on it: `actionlint` exit 0; 416 passed and 1 skipped in the tests of workflows, shipped files, setup, merge, verification and owner change. `C:\factory-handover\c1c-verify-trusted-records-README.md` gives the commands to apply it. Apply it after this branch is merged. Until then, the owner commit of a draft signed in a session gets `result: failed` in `verify-trusted`.
 6. **Changed existing tests, for the owner to accept.** These test the old rule: `test_never_3` and `test_never_4[decision]` and the "too long" case (RC-020) in `test_merge_rule_sessions.py`; `test_never_1`, `test_never_2` and `test_never_14` in `test_merge_rule_grades.py`.
 2. **Core changes for package 1 or a later package.** `src/factory/merge.py` (`merge_owner_change`) must call `check_owner_change` with `records_dir`, `records_ref` and `project`. `records_branch.py` (`_session_problem`, `ROLES_OF_KIND`) and the record schemas must accept a session approval of states, a session decision, and `session`/`policy` on plan controls. As it stands, the core's reader refuses these records even though the gate accepts them.
 3. **Text package 1 owns.** `record-formats.md` still says "An approval of states never has them: the format refuses one that does" in the session-approval paragraph. That section belongs to package 1.
@@ -68,8 +68,8 @@ Run the gate tests: `PYTHONPATH=src python -m pytest -q tests/unit/test_merge_ru
 
 ## 5. Checks
 
-- Gate tests: `test_merge_rule_server_sessions.py` 51 passed. `test_merge_rule_sessions.py` with `test_merge_rule_grades.py`: 54 passed. Before the adaptation, those two files and `test_merge_rule.py`, `test_owner_change.py`, `test_grades.py` and `test_approval_gate_files.py` gave 201 passed and 5 failed: exactly the five old-rule tests.
-- Whole suite (`-n auto`, 19 min 35 s on the shared machine): **1 failed, 2022 passed, 15 skipped**. The failure is `tests/conformance/test_contract.py::test_ct12_every_provenance_field_is_filled_or_not_reported[claude-code-wrong_manifest]` (`CollectRefused: run … is NotFound`, in the fake platform of the Claude Code adapter). It is unrelated to this package: run alone, `tests/conformance/test_contract.py` fails a varying number of tests on main as well (8 and 9 of 58 failed on an export of main 0687842; 8 and 11 on this branch, in the same alternating runs), while the other two packages share the machine. Not touched.
+- Gate tests after the rebase on origin/main 268af3f (RC-020): `test_merge_rule_server_sessions.py`, `test_merge_rule_sessions.py`, `test_merge_rule.py`, `test_owner_change.py`, `test_grades.py`, `test_approval_gate_files.py` and `test_merge_rule_grades.py`: 272 passed. The new file has 66 tests: 48 from the first version, after three of its policy-form cases moved into the RC-020 tests, and 18 for RC-020. The RC-020 tests are 12/13 hours and 50/51 approvals in old and new form, invalid values, both fields left out, a policy above a bound counting nothing, a grant at 12 hours or 50 approvals counting and at 13 or 51 not, and without the fields 4 hours and 10 approvals counting and 5 or 11 not. Before the first adaptation, the five old-rule tests failed: 201 passed, 5 failed.
+- Whole suite (`-n auto`, after `sync-wt.sh 2`, on HEAD of the rebased branch): **2038 passed, 15 skipped** (11 min 48 s).
 - `python tools/make_gate_script.py --check`: `ok`
 - `python tools/check_protected_files.py origin/main HEAD`: `protected-files: no finding.` (exit 0)
 - `actionlint` (both workflow folders): exit 0. `tools/check_packages.py`: `ok`.
@@ -78,7 +78,7 @@ Run the gate tests: `PYTHONPATH=src python -m pytest -q tests/unit/test_merge_ru
 
 ## 6. Diff size
 
-Eight files, +1001 −138. Most of it is the gate copy (+258 −61, generated) and the new test file (+434). The module itself is +258 −61.
+Nine files, +1155 −142 against origin/main 268af3f (report and AI use log included). Most of it is the gate copy (+266 −62, generated) and the new test file (+476). The module itself is +266 −62. The handover bundle is outside this diff: 4 files, +21 −7.
 
 ## 7. Shipped files and the owner's ADR-0008 commands
 
