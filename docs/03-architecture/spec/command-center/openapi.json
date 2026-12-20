@@ -3,7 +3,7 @@
   "info": {
     "title": "Command center: local server (proposal, not approved)",
     "version": "0.1.0-proposal",
-    "description": "The contract factory/command-center/0 over HTTP on the loopback address. Proposal, not approved. No operation creates an approval, a rejection, a decision or evidence; `x-writes-records` is false for every operation and a test asserts it."
+    "description": "The contract factory/command-center/0 over HTTP on the loopback address. Proposal, not approved. Every GET reads; `x-writes-records` is true only for operations that are POST routes of IR-028 and IR-035, and a test asserts it."
   },
   "servers": [
     {
@@ -1271,6 +1271,1271 @@
                       "properties": {
                         "data": {
                           "$ref": "schemas/decision.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/intents/{task}": {
+      "post": {
+        "operationId": "submitIntent",
+        "summary": "submit the intent of a task that does not exist yet; the core records it on draft/TASK-… with the recording key and starts the drafting job",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
+        "x-writes-records": false,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"text\": …} and nothing else, at most 4000 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. The text goes to the core in a temporary file, never on the command line (ADR-0018). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "the text the human typed, plain text, and nothing else",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory intent --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/intent.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/intents/{task}/answers": {
+      "post": {
+        "operationId": "answerQuestions",
+        "summary": "answer the questions of the drafting agent; the core records the answers and the agent drafts",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
+        "x-writes-records": false,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"text\": …} and nothing else, at most 4000 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. The text goes to the core in a temporary file, never on the command line (ADR-0018). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "the text the human typed, plain text, and nothing else",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory intent --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/intent.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/intents/{task}/reject": {
+      "post": {
+        "operationId": "rejectDraft",
+        "summary": "reject a draft with a reason; the agent drafts again",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
+        "x-writes-records": false,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"reason\": …} and nothing else, at most 500 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "the reason the human typed, plain text, and nothing else",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory intent --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/intent.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/tasks/{task}/runs": {
+      "post": {
+        "operationId": "startRun",
+        "summary": "start a run of a task whose states are approved (`run TASK --no-wait`); the recording key signs the work order",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
+        "x-writes-records": true,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory run --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/run.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/changes/{run}/merge": {
+      "post": {
+        "operationId": "mergeChange",
+        "summary": "merge the approved change of a run, only if every condition of the factory holds; the gate on GitHub decides",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 3",
+        "x-writes-records": true,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory merge --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/merge.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/runs/{run}/resume": {
+      "post": {
+        "operationId": "resumeRun",
+        "summary": "follow a run that was not followed to its end, to its evidence or blocker",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 3",
+        "x-writes-records": true,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory resume --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/resume.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/runs/{run}/verify": {
+      "post": {
+        "operationId": "verifyRun",
+        "summary": "follow the verification of a completed run to its evidence",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 3",
+        "x-writes-records": true,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory verify --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/verify.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/tasks/{task}/approve": {
+      "post": {
+        "operationId": "approveStates",
+        "summary": "approve the states of a task in the session (`approve task TASK --session`); the core signs with the session key",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory approve task --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/approve-task.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/drafts/{task}/approve": {
+      "post": {
+        "operationId": "approveDraft",
+        "summary": "approve the draft of a task in the session (`approve task TASK --from draft/TASK --session`): the owner commit and the approval of its states, signed with the session key",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory approve task --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/approve-task.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/plans/{plan}/approve": {
+      "post": {
+        "operationId": "approvePlan",
+        "summary": "approve a plan in the session (`approve plan PLN --session`)",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory approve plan --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/approve-plan.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/blockers/{blocker}/{decision}": {
+      "post": {
+        "operationId": "decideBlocker",
+        "summary": "decide a blocker in the session (`decide BLK retry|abandon --note … --session`)",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"note\": …} and nothing else, at most 500 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "blocker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "decision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "retry",
+                "abandon"
+              ]
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "the note the human typed, plain text, and nothing else",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "note"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory decide --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/decide.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/plans/{plan}/start": {
+      "post": {
+        "operationId": "startPlan",
+        "summary": "start `plan run` of an approved plan in the background, through the service of plans of the server (FR-191); the answer is the state of the plan",
+        "x-status": "Implemented",
+        "x-source": "IR-035 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022; FR-191 for the plan in the background",
+        "x-writes-records": true,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of the resource plan-live",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "schemas/plan-live.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/plans/{plan}/pause": {
+      "post": {
+        "operationId": "pausePlan",
+        "summary": "pause a plan in the session (`plan pause PLN --reason … --session`; RC-019): the recording key signs, the session counts it",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"reason\": …} and nothing else, at most 500 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "the reason the human typed, plain text, and nothing else",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory plan pause --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/plan-pause.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/plans/{plan}/resume": {
+      "post": {
+        "operationId": "resumePlan",
+        "summary": "resume a paused plan in the session (`plan resume PLN --session`; RC-019), then run it on in the background",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory plan resume --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/plan-resume.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/session/close": {
+      "post": {
+        "operationId": "closeSession",
+        "summary": "close the session: its end record, signed with the session key, and its key deleted",
+        "x-status": "Implemented",
+        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-writes-records": true,
+        "x-owner-authority": true,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory session close --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/session-close.schema.json"
+                            }
+                          ]
                         }
                       }
                     }

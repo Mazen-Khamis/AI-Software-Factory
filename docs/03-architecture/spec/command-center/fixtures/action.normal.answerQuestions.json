@@ -1,0 +1,38 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "folder": "C:/work/trusscalc",
+      "source": "--project"
+    },
+    "task": "TASK-0003",
+    "branch": "draft/TASK-0003",
+    "head": "e8a9f90c6b1d24f7a35e0c9d8b7a6f5e4d3c2b1a",
+    "base": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "requirement": "REQ-0003",
+    "plan": null,
+    "phase_run": "draft",
+    "rejections": 0,
+    "intent_files": [
+      ".factory/drafts/TASK-0003/intent.md"
+    ],
+    "draft_files": [
+      "requirements/REQ-0003.md",
+      "tasks/TASK-0003.yaml",
+      "tests/acceptance/TASK-0003.md"
+    ],
+    "waits_for": "approval",
+    "redraft_changes": [],
+    "is_plan": false
+  },
+  "next": {
+    "command": "factory approve task TASK-0003 --from draft/TASK-0003"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-20T09:30:00Z"
+  }
+}

@@ -22,7 +22,8 @@ import pytest
 
 from factory.center import adapters, assistant
 from factory.center.adapters import LiveAdapter, MockAdapter
-from factory.center.server import DECISIONS_PER_MINUTE, HOST, REASON_BODY, STATIC, TOKEN_HEADER, make_server
+from factory.center.routes import DECISIONS_PER_MINUTE, REASON_BODY, TOKEN_HEADER
+from factory.center.server import HOST, STATIC, make_server
 from factory.cli import app
 from factory.cli.output import SECRETS, Output
 from helpers.cli_project import REPO, CliProject

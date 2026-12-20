@@ -34,6 +34,7 @@
         "ask",
         "assistant",
         "decision",
+        "action",
         ""
       ],
       "x-status": "Implemented",

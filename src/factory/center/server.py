@@ -1,6 +1,6 @@
 """The server of `factory serve`: the command center on 127.0.0.1, read-only (IR-025, proposed).
 
-GET only, with two exceptions. The resources of the contract that are built, under /v0/, a stream of events under
+GET only, with three exceptions. The resources of the contract that are built, under /v0/, a stream of events under
 /v0/events, and the static frontend. Without a named project the adapter is
 the registry of the human (IR-030, RC-012): every registered project, one
 adapter per project, and a decision finds its project by the run. PUT, PATCH and DELETE are answered by the
@@ -22,6 +22,12 @@ and decides nothing: it hands the identifier, and the reason, to the core in a
 process of its own, which checks policy, grant, time, count and, for an
 approval, the evidence, and signs with the session key or refuses (RC-005,
 O-8 as the human corrected it on 6 Dec 2026).
+
+The third (IR-035; RC-018, RC-019): the operations of ADR-0018, points 2 and 3, and of ADR-0022, each in the pattern of
+the second, in the module `routes`: an intent and its answers, the rejection of a draft, a run, a merge, the resume and
+the verification of a run; and, inside the session opened when the server started, the approval of states, of a draft
+and of a plan, the decision on a blocker, the pause and the resume of a plan, the close of the session. A plan is
+started through the service of plans below.
 
 The server owns the service of plans (FR-191, `plans_service`): a plan it starts runs in a process of the core while
 no page is open, `GET /v0/plans/<plan>/live` reads its state, and when the server stops the service asks the core to
@@ -53,7 +59,7 @@ from factory import local_cache
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, plans_service, resources
+from factory.center import adapters, assistant, plans_service, resources, routes
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
 STATIC = Path(__file__).resolve().parent / "static"
@@ -65,12 +71,7 @@ ASK = "/v0/ask"                                 # the one route that takes a bod
 ASK_HEADER = "X-Factory-Ask"                    # a page of another origin cannot send it without a preflight, which is refused
 MAX_BODY = 16 * 1024                            # bytes of a question with its conversation
 ASKS_PER_MINUTE = 10
-# A decision on a change (FR-174, proposed): the run in the path, the token of this start of the server in a header
-DECISION = re.compile(r"/v0/changes/(?P<run>RUN-\d{8}T\d{6}Z-[0-9a-f]{6})/(?P<decision>approve|reject)")
-TOKEN_HEADER = "X-Factory-Token"
 TOKEN_PLACE = b'name="factory-token" content=""'   # in index.html; the served page carries the token of this start
-DECISIONS_PER_MINUTE = 5
-REASON_BODY = 4 * 1024                          # bytes of the body of a rejection: {"reason": "<why>"} and nothing else
 EVENTS_INTERVAL = 5.0                           # seconds between two looks at the branches: the update interval of IR-026
 HTTP_STATUS = {"done": 200, "nothing_to_do": 200, "usage": 400, "refused": 409, "environment": 503, "platform": 502,
                "interrupted": 503}
@@ -138,11 +139,18 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, CONTENT_TYPES[path.suffix], body)
 
     def do_POST(self) -> None:
-        """`POST /v0/ask` and a decision on a change, both only from the page of this server; nothing else."""
-        path = urlsplit(self.path).path
-        if DECISION.fullmatch(path):
-            return self._decide(**DECISION.fullmatch(path).groupdict())
-        if path != ASK:
+        """`POST /v0/ask`, a decision on a change and the operations of IR-035, all only from the page of this server."""
+        url = urlsplit(self.path)
+        decision, action = routes.DECISION.fullmatch(url.path), routes.find(url.path)
+        if decision or action:
+            resource = "decision" if decision else "action"
+            try:
+                answer = (routes.decide(self, **decision.groupdict()) if decision
+                          else routes.act(self, *action, parse_qs(url.query).get("case", [None])[0]))
+            except routes.Refused as refused:
+                return self._send_json(refused.status, refused.answer(resource, self.server.adapter.source))
+            return self._send_json(HTTP_STATUS[answer["outcome"]], answer)
+        if url.path != ASK:
             return self._send(405, TEXT, b"this route answers GET only\n")
         status, code, text = self._ask_refused() or (0, "", "")
         if not status:
@@ -158,22 +166,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def _ask_refused(self) -> tuple[int, str, str] | None:
         """Why a question is not taken, as status, code and text; None if it is taken. A taken question counts for the rate."""
-        if not self._from_this_page() or self.headers.get(ASK_HEADER) != "1":
+        if not self.from_this_page() or self.headers.get(ASK_HEADER) != "1":
             return NOT_THIS_PAGE
         if not (self.headers.get("Content-Length") or "").isdigit():
             return 411, "ask_without_length", "a question needs the header Content-Length"
         if int(self.headers["Content-Length"]) > MAX_BODY:
             return 413, "ask_too_large", f"a question with its conversation may have at most {MAX_BODY} bytes"
-        if self._rate_reached(self.server.asks, ASKS_PER_MINUTE):
+        if self.rate_reached(self.server.asks, ASKS_PER_MINUTE):
             return 429, "ask_rate_reached", f"at most {ASKS_PER_MINUTE} questions per minute are taken; wait a moment"
         return None
 
-    def _from_this_page(self) -> bool:
+    def from_this_page(self) -> bool:
         """Whether the Host and the Origin of the request are this server: a page of another site has another Origin."""
         names = self._names_of_this_server()
         return self.headers.get("Host") in names and self.headers.get("Origin") in [f"http://{name}" for name in names]
 
-    def _rate_reached(self, taken: collections.deque, limit: int) -> bool:
+    def rate_reached(self, taken: collections.deque, limit: int) -> bool:
         """Whether `limit` requests were taken in the last minute; a request that was not refused counts."""
         now = time.monotonic()
         with self.server.rate_lock:
@@ -183,45 +191,6 @@ class Handler(BaseHTTPRequestHandler):
                 return True
             taken.append(now)
         return False
-
-    def _decide(self, run: str, decision: str) -> None:
-        """A confirmed click: the core gets the identifier of the run, and the reason of a rejection, in a process of its own."""
-        refused = self._decision_refused(decision)
-        reason = None
-        if not refused and decision == "reject":
-            try:
-                reason = self._reason()
-            except ValueError as exc:
-                refused = 400, "decision_not_understood", str(exc)
-        if refused:
-            status, code, text = refused
-            return self._send_json(status, resources.failure("decision", "usage", code, text,
-                                                             {"action": "decide in the screen Decisions of this command center"},
-                                                             self.server.adapter.source))
-        answer = self.server.adapter.decide(run, decision, reason)
-        self._send_json(HTTP_STATUS[answer["outcome"]], answer)
-
-    def _decision_refused(self, decision: str) -> tuple[int, str, str] | None:
-        """Why a decision is not handed to the core, as status, code and text; None if it is."""
-        token = self.headers.get(TOKEN_HEADER) or ""
-        if not self._from_this_page() or not secrets.compare_digest(token, self.server.token):
-            return 403, "decision_not_from_this_page", "a decision is taken only from the page of this command center, with its token"
-        length = self.headers.get("Content-Length") or "0"
-        if decision == "approve" and length != "0":
-            return 400, "decision_with_body", "an approval names the run in its path and carries no body"
-        if decision == "reject" and not (length.isdigit() and 0 < int(length) <= REASON_BODY):
-            return 400, "decision_without_reason", ('a rejection carries its reason as JSON, {"reason": "<why>"}, '
-                                                    f"in a body of at most {REASON_BODY} bytes")
-        if self._rate_reached(self.server.decisions, DECISIONS_PER_MINUTE):
-            return 429, "decision_rate_reached", f"at most {DECISIONS_PER_MINUTE} decisions per minute are taken; wait a moment"
-        return None
-
-    def _reason(self) -> str:
-        """The reason of a rejection, from a body that holds it and nothing else; the core checks its text. Raises ValueError."""
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if not isinstance(body, dict) or set(body) != {"reason"} or not isinstance(body["reason"], str):
-            raise ValueError('the body of a rejection is {"reason": "<why>"} and nothing else')
-        return body["reason"]
 
     def _send_resource(self, path: str, case: str | None) -> None:
         for pattern, resource in ROUTES + REGISTRY_ROUTES:
@@ -300,7 +269,8 @@ def make_server(adapter, port: int, events_interval: float = EVENTS_INTERVAL,
     server.daemon_threads = True                    # an open stream never keeps the process alive
     server.adapter, server.static, server.plans = adapter, static_files(), plans
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
-    server.access, server.asks, server.decisions, server.rate_lock = access, collections.deque(), collections.deque(), threading.Lock()
+    server.access, server.asks, server.rate_lock = access, collections.deque(), threading.Lock()
+    server.decisions, server.actions = collections.deque(), collections.deque()     # taken in the last minute (IR-028, IR-035)
     server.token = secrets.token_urlsafe(32)        # one per start; the page gets it, nobody else
     return server
 

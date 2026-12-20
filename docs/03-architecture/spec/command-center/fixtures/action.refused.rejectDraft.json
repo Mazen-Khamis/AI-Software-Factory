@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "refused",
+  "data": {},
+  "next": {
+    "command": "factory inbox"
+  },
+  "error": {
+    "code": "no_draft",
+    "text": "there is no draft of TASK-0003 to reject"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-20T09:30:00Z"
+  }
+}

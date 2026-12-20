@@ -1,0 +1,33 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "folder": "C:/work/trusscalc",
+      "source": "--project"
+    },
+    "task": "TASK-0003",
+    "run": "RUN-20261202T140733Z-a81c27",
+    "work_order": "WO-20261202T140700Z-0b1c2d",
+    "phase": "ready_for_review",
+    "steps": [
+      {
+        "action": "verified",
+        "written": [
+          "EV-20261202T143958Z-b3a7c4"
+        ]
+      }
+    ],
+    "evidence": "EV-20261202T143958Z-b3a7c4",
+    "blocker": null
+  },
+  "next": {
+    "command": "factory approve change RUN-20261202T140733Z-a81c27"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-20T09:30:00Z"
+  }
+}
