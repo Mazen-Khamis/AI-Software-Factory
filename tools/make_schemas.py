@@ -113,7 +113,7 @@ schema("plan", {"id": rid("PLN"), "intent": s(r"^TASK-\d{4}$"), "goal": txt,
 # of the policy it was opened under, the time until which the session is valid and how many approvals it may give.
 # With RC-015 (proposed) a grant may name the plans whose routine changes the session covers (FR-183, SR-052).
 schema("grant", {"session_key": s(PUBLIC_KEY), "policy": s(S), "valid_until": s(T),
-        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10},
+        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 50},
         "plans": {"type": "array", "items": rid("PLN"), "minItems": 1, "uniqueItems": True}},
        req=["session_key", "policy", "valid_until", "max_approvals"], by=human)
 # The end of a session, signed with its own key; `approvals` counts what the session gave.
@@ -123,8 +123,9 @@ schema("session-end", {"session": rid("SES"), "approvals": {"type": "integer", "
 # it may also allow `plan-change`, the routine changes of named plans or of all, which the core then
 # approves by itself inside a session opened for the plan (FR-183). With ADR-0022 (RC-018) it may list the kinds a
 # session opened at the start of the server signs: `states`, `plan`, `decision` and `plan-control`, each only for the
-# `projects` it lists; a plan only within `budget_per_plan_usd`; and up to twelve hours. A policy without them means
-# what it meant before.
+# `projects` it lists; a plan only within `budget_per_plan_usd`. A policy without them means what it meant before.
+# With RC-020 (FR-171): at most twelve hours and fifty approvals; a policy without max_hours means four, without
+# max_approvals ten.
 SERVER_KINDS = ["states", "plan", "decision", "plan-control"]
 def approves_any(*kinds): return {"properties": {"approves": {"contains": {"enum": list(kinds)}}}}
 session_clause = obj({"approves": {"type": "array", "items": {"enum": ["change", "plan-change", *SERVER_KINDS]}, "minItems": 1, "uniqueItems": True},
@@ -132,9 +133,9 @@ session_clause = obj({"approves": {"type": "array", "items": {"enum": ["change",
                       "plans": {"oneOf": [{"const": "all"}, {"type": "array", "items": rid("PLN"), "minItems": 1, "uniqueItems": True}]},
                       "projects": {"oneOf": [{"const": "all"}, {"type": "array", "items": s(r"^[\w.-]+/[\w.-]+$"), "minItems": 1, "uniqueItems": True}]},
                       "budget_per_plan_usd": {"type": "number", "minimum": 0},
-                      "max_hours": {"type": "integer", "minimum": 1, "maximum": 12},
-                      "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}},
-                     req=["approves", "tasks", "max_hours", "max_approvals"])
+                      "max_hours": {"type": "integer", "minimum": 1, "maximum": 12},       # without it: 4 (FR-171, RC-020)
+                      "max_approvals": {"type": "integer", "minimum": 1, "maximum": 50}},  # without it: 10 (FR-171, RC-020)
+                     req=["approves", "tasks"])
 session_clause["allOf"] = [{"if": approves_any("plan-change", "plan", "plan-control"), "then": {"required": ["plans"]}},
                            {"if": approves_any(*SERVER_KINDS), "then": {"required": ["projects"]}},
                            {"if": approves_any("plan"), "then": {"required": ["budget_per_plan_usd"]}}]

@@ -217,8 +217,8 @@ def build_parser() -> Parser:
     _session_option(made, A_CLICK_IN_A_SESSION)
 
     session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
-                              description="A session of at most twelve hours and ten signatures, under the signed policy of "
-                                          "the project (ADR-0013, RC-005). Its key lies in the state folder "
+                              description="A session of at most twelve hours and fifty signatures, as the signed policy of "
+                                          "the project sets them (four and ten if it sets none; ADR-0013, FR-171). Its key lies in the state folder "
                                           "of the factory and is deleted at the close.")
     kinds = session.add_subparsers(dest="what", metavar="open|status|close", required=True)
     made = add("open", commands.session_open, "Open a session: make its key and write its grant. Human key, once. With --plan the "

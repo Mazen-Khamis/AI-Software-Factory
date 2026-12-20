@@ -259,7 +259,7 @@ def merge_owner(context: Context, branch: str) -> Result:
     """Merges a change of the owner (ADR-0009). It takes no key."""
     guard.require()                                        # it takes no key, but it merges
     try:
-        step = merge_owner_change(context.project, context.github, branch)
+        step = merge_owner_change(context.project, context.github, branch, context.name)
     except ChangeRefused as exc:
         raise Refused("change_refused", f"nothing merged: {exc}",
                       action(f"an owner change needs an open pull request of a branch owner/<topic>: gh pr list --repo {context.name}")) from None

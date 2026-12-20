@@ -38,7 +38,8 @@ from factory.records_branch import ROLE_HUMAN, Record, role_of, session_principa
 POLICY_PATH = ".factory/policy.yaml"
 SIGNATURE_PATH = ".factory/policy.yaml.sig"
 NAMESPACE = "factory-policy"              # the signature namespace of a policy file; commits are in "git"
-LONGEST_HOURS, MOST_APPROVALS = 12, 10    # the bounds of every session, whatever the policy says (O-4; twelve hours by ADR-0022)
+LONGEST_HOURS, MOST_APPROVALS = 12, 50    # the bounds of every session, whatever the policy says (FR-171 as RC-020 rewords it)
+DEFAULT_HOURS, DEFAULT_APPROVALS = 4, 10  # what a policy that sets no max_hours or no max_approvals means (FR-171, RC-020)
 # The kinds a session signs under ADR-0022, (b), besides the change: each only if the policy lists it and the project.
 SERVER_KINDS = ("states", "plan", "decision", "plan-control")
 GATE_KNOWS_SESSIONS = "@role-session"     # the gate of a project must name the role before a session is opened
@@ -141,7 +142,8 @@ def read_policy(repo_dir: Path | str, commit: str) -> Policy:
         raise PolicyInvalid(f"{POLICY_PATH} at {commit} does not conform to factory/policy/1: {problem or 'wrong schema'}")
     signer = _policy_signer(repo_dir, commit, content, signature)
     session = data["session"]
-    return Policy(policy_hash(content), signer, session["tasks"], session["max_hours"], session["max_approvals"],
+    return Policy(policy_hash(content), signer, session["tasks"], session.get("max_hours", DEFAULT_HOURS),
+                  session.get("max_approvals", DEFAULT_APPROVALS),
                   tuple(session["approves"]), session.get("plans"), session.get("projects"), session.get("budget_per_plan_usd"))
 
 
@@ -174,7 +176,8 @@ def policy_clause(repo_dir: Path | str, commit: str, wanted_hash: str) -> dict[s
     if content is None or policy_hash(content) != wanted_hash:
         return None
     clause = yaml.safe_load(content.decode("utf-8"))["session"]
-    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause["max_hours"], "max_approvals": clause["max_approvals"],
+    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause.get("max_hours", DEFAULT_HOURS),
+            "max_approvals": clause.get("max_approvals", DEFAULT_APPROVALS),
             "approves": clause["approves"], "plans": clause.get("plans")}
 
 

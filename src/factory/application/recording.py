@@ -166,9 +166,10 @@ def merge_change(repo_dir, github, key, run: str):
     return Merge(repo_dir, records_of(repo_dir), github).merge(run, key)
 
 
-def merge_owner_change(repo_dir, github, branch: str):
-    """Merge a change of the owner (ADR-0009). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch)
+def merge_owner_change(repo_dir, github, branch: str, project: str | None = None):
+    """Merge a change of the owner (ADR-0009); with `project` (owner/name) also one signed in a session (ADR-0022, decision 1).
+    Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch, project)
 
 
 def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, *, clock=None, gh: str | None = None,
@@ -203,7 +204,7 @@ def _merged_owner_change(context, branch: str, poll: float):
     """The merge of the owner change, asked again while a required check has not ended."""
     deadline = context.clock.now() + timedelta(minutes=30)
     while True:
-        step = merge_owner_change(context.project, context.github, branch)
+        step = merge_owner_change(context.project, context.github, branch, context.name)
         waiting = step.reasons and all("has not run" in reason or "still running" in reason for reason in step.reasons)
         if step.merged or not waiting or context.clock.now() > deadline:
             return step

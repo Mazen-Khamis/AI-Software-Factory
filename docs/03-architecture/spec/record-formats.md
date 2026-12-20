@@ -286,7 +286,7 @@ reason: Decided in the command center within the session.
 session_key: ssh-ed25519 AAAA…       # the public half; the private half is a file of the human's user, deleted at the close
 policy: "sha256:…"                   # the hash of .factory/policy.yaml at the head of the default branch
 valid_until: 2026-12-05T13:00:00Z    # at most twelve hours after created (ADR-0022), and not more than the policy allows
-max_approvals: 10                    # at most ten, and not more than the policy allows
+max_approvals: 10                    # at most fifty (RC-020), and not more than the policy allows
 plans: [PLN-20261213T100000Z-1a2b3c]  # RC-015, proposed: the plans whose routine changes the core approves by itself in this session
                                      # (`factory session open --plan`); only plans the policy allows; absent for a session of changes only
 ```
@@ -307,8 +307,8 @@ project: trusscalc
 session:
   approves: [change]                 # in stage A.1 only change; with RC-015 also plan-change; with ADR-0022 more, see below
   tasks: all                         # or a list of task identifiers
-  max_hours: 4                       # at most 12 since ADR-0022 (4 before)
-  max_approvals: 10                  # at most 10
+  max_hours: 4                       # at most 12 (FR-171, RC-020); without it: 4
+  max_approvals: 10                  # at most 50 (FR-171, RC-020); without it: 10
 ```
 
 With RC-015 (proposed; FR-171 as it rewords it) `approves` may also hold `plan-change`: the core may then approve routine changes (grade 1) of the plans `plans` names, `all` or a list of plan identifiers, inside a session opened for the plan. A policy that allows `plan-change` must say which plans; one that allows `change` only never lets the core approve anything by itself.
@@ -322,7 +322,7 @@ session:
   max_approvals: 10
 ```
 
-With ADR-0022 (RC-018; added on 20 Dec 2026, not reviewed) `approves` may also hold the kinds a session opened at the start of the server signs: `states` (the approval of a task's states, also of a draft), `plan` (the approval of a plan), `decision` (the decision on a blocker) and `plan-control` (the pause and the resumption of a plan, written with the recording key). A policy that lists one of them must list `projects`, `all` or a list of repositories `owner/name`, and a session signs those kinds for a listed project only; `plan` and `plan-control` need `plans`; `plan` needs `budget_per_plan_usd`, the most in US dollars the budget of a plan may name to be approved in a session (a plan without a budget in money is not approved in a session). `max_hours` may be up to 12. A policy without these fields means what it meant before: a change of every project, nothing of these kinds. Closing its own session is always allowed. An example, which no project holds by itself:
+With ADR-0022 (RC-018; added on 20 Dec 2026, not reviewed) `approves` may also hold the kinds a session opened at the start of the server signs: `states` (the approval of a task's states, also of a draft), `plan` (the approval of a plan), `decision` (the decision on a blocker) and `plan-control` (the pause and the resumption of a plan, written with the recording key). A policy that lists one of them must list `projects`, `all` or a list of repositories `owner/name`, and a session signs those kinds for a listed project only; `plan` and `plan-control` need `plans`; `plan` needs `budget_per_plan_usd`, the most in US dollars the budget of a plan may name to be approved in a session (a plan without a budget in money is not approved in a session). `max_hours` may be up to 12 and `max_approvals` up to 50 (RC-020); a policy without `max_hours` means four hours, one without `max_approvals` ten. A policy without the other new fields means what it meant before: a change of every project, nothing of these kinds. Closing its own session is always allowed. An example, which no project holds by itself:
 
 ```yaml
 schema: factory/policy/1

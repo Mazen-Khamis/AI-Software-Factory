@@ -6,6 +6,7 @@ Every key is a throwaway key of the temporary project; nothing calls GitHub or a
 signed here is the rule of the gate, not of these tests.
 """
 
+import inspect
 import os
 import re
 import subprocess
@@ -14,12 +15,11 @@ from datetime import timedelta
 import pytest
 import yaml
 
-from factory import session as session_module
-from factory.application import config, intent, seams
+from factory import merge_rule, session as session_module
+from factory.application import config, seams
 from factory.application.config import NO_HUMAN_KEY
 from factory.center import plans_service
 from factory.center.plans_service import PlanService
-from factory.merge import MergeStep
 from helpers.cli_project import CliProject, REPO
 from helpers.task_project import OTHER_TASK, TASK
 from test_intent import BRANCH, NEW, FakeDraftPlatform, to_draft
@@ -96,6 +96,40 @@ def test_a_policy_with_the_new_fields_is_read_from_main(made):
     read = session_module.read_policy(made.project.repo, made.project.head("main"))
     assert (read.projects, read.budget_per_plan_usd, read.max_hours, read.plans) == ([REPO], 5, 12, "all")
     assert read.approves == ("change", "states", "plan", "decision", "plan-control")
+
+
+def opened_under(made, **clause):
+    """A policy on main with this clause (a value None leaves the field out); the answer of `session open`."""
+    policy = {"schema": "factory/policy/1", "project": "trusscalc",
+              "session": {name: value for name, value in {"approves": ["change"], "tasks": "all", **clause}.items() if value is not None}}
+    on_main(made, yaml.safe_dump(policy, sort_keys=False).encode())
+    return made.factory("session", "open", "--json")
+
+
+@pytest.mark.req("FR-171", "SR-047")  # the bounds of RC-020
+@pytest.mark.parametrize("field, value, opens", [("max_hours", 12, True), ("max_hours", 13, False),
+                                                 ("max_approvals", 50, True), ("max_approvals", 51, False)])
+def test_a_policy_is_bounded_to_twelve_hours_and_fifty_approvals(made, field, value, opens):
+    answer = opened_under(made, **{field: value})
+    if opens:
+        assert answer.code == 0, answer
+        grant = made.records("grant")[-1]
+        hours = value if field == "max_hours" else 4
+        assert grant.data["valid_until"] == (made.clock.now() + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        assert grant.data["max_approvals"] == (value if field == "max_approvals" else 10)
+    else:
+        assert answer.json["error"]["code"] == "policy_invalid" and field in answer.json["error"]["text"], answer
+        assert made.records("grant") == [] and not key_files(made)[0].exists()
+
+
+@pytest.mark.req("FR-171", "SR-047")  # the bounds of RC-020
+def test_a_policy_without_max_hours_and_max_approvals_means_four_hours_and_ten_approvals(made):
+    assert opened_under(made).code == 0
+    (grant,) = made.records("grant")
+    assert grant.data["valid_until"] == (made.clock.now() + timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert grant.data["max_approvals"] == 10
+    clause = made.factory("session", "status", "--json").json["data"]["policy"]
+    assert (clause["max_hours"], clause["max_approvals"]) == (4, 10)
 
 
 # ------------------------------------------------------------------- the kinds
@@ -249,25 +283,56 @@ def test_approve_plan_with_session_signs_within_the_budget_per_plan_only(tmp_pat
         assert session_approvals == []
 
 
-@pytest.mark.req("FR-173", "SR-056")
-def test_approve_task_from_a_draft_with_session_signs_the_owner_commit_with_the_session_key(made, monkeypatch):
+@pytest.fixture
+def drafted(made, monkeypatch):
+    """A draft of a new task, an open session under the policy of the server, and no owner at the terminal."""
     made.drafting = FakeDraftPlatform(made.clock, made.remote)
     monkeypatch.setattr(seams, "draft_platform", lambda session: made.drafting)
-    grant = with_policy(made)
+    made.grant = with_policy(made)
+    made.project.git("push", "--quiet", "origin", "refs/heads/main:refs/heads/main")    # the policy on main of GitHub too
     to_draft(made)
     without_the_owner(made)
-    # whether the gate merges an owner change signed in a session is the merge rule's (package C.1c-2); here it waits
-    monkeypatch.setattr(intent, "_merged_owner_change", lambda context, branch, poll: MergeStep(
-        run_id="", action="waits for approval-gate", merged=False, reasons=("approval-gate has not run",), pull_request=1))
-    answer = made.factory("approve", "task", NEW, "--from", BRANCH, "--session", "--json")
-    assert answer.json["error"]["code"] == "merge_refused", answer
+    return made
+
+
+def signed_by_the_session(made, ref):
     signers = made.tmp / "session-signers"
-    signers.write_text(f'{grant.id}@role-session namespaces="git" {grant.data["session_key"]}\n', encoding="utf-8")
+    signers.write_text(f'{made.grant.id}@role-session namespaces="git" {made.grant.data["session_key"]}\n', encoding="utf-8")
     verified = subprocess.run(["git", "-C", str(made.project.repo), "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={signers}",
-                               "verify-commit", f"owner/draft-{NEW}"], capture_output=True, text=True)
-    assert re.search(rf'Good "git" signature for {grant.id}@role-session', verified.stderr + verified.stdout), verified
-    pushed = subprocess.run(["git", "-C", str(made.remote), "rev-parse", f"refs/heads/owner/draft-{NEW}"], capture_output=True, text=True)
-    assert pushed.returncode == 0 and made.records("approval") == []
+                               "verify-commit", ref], capture_output=True, text=True)
+    return re.search(rf'Good "git" signature for {made.grant.id}@role-session', verified.stderr + verified.stdout) is not None
+
+
+@pytest.mark.req("FR-173", "SR-056")
+def test_approve_task_from_a_draft_with_session_merges_the_session_signed_owner_commit_with_the_records_branch_named(drafted, monkeypatch):
+    seen = {}
+
+    def rule_of_the_gate(repo_dir, base, head, now=None, *, records_dir=None, records_ref="HEAD", project=None):
+        """The signature of check_owner_change as package C.1c-2 gives it; it lets the change pass and keeps what it got."""
+        seen.update(records_dir=records_dir, records_ref=records_ref, project=project)
+        return []
+
+    monkeypatch.setattr(merge_rule, "check_owner_change", rule_of_the_gate)
+    answer = drafted.factory("approve", "task", NEW, "--from", BRANCH, "--session", "--json")
+    assert answer.code == 0, answer
+    assert seen == {"records_dir": drafted.project.repo, "records_ref": "refs/heads/factory-records", "project": REPO}
+    assert signed_by_the_session(drafted, f"owner/draft-{NEW}")
+    (approval,) = drafted.records("approval")                                # the states, signed in the session after the merge
+    assert signed_in(approval, drafted.grant) and {c["ref"] for c in approval.data["covers"] if c["kind"] == "task"} == {NEW}
+
+
+@pytest.mark.req("FR-173", "SR-056")
+def test_with_the_real_rule_the_session_signed_owner_commit_merges_only_if_the_rule_knows_sessions(drafted):
+    """Before C.1c-2 the rule takes no records branch and refuses the commit; with it, the draft merges."""
+    knows_sessions = "records_dir" in inspect.signature(merge_rule.check_owner_change).parameters
+    answer = drafted.factory("approve", "task", NEW, "--from", BRANCH, "--session", "--json")
+    assert signed_by_the_session(drafted, f"owner/draft-{NEW}")
+    if knows_sessions:
+        assert answer.code == 0 and len(drafted.records("approval")) == 1, answer
+    else:
+        assert answer.code == 1 and answer.json["error"]["code"] == "merge_refused" and drafted.records("approval") == [], answer
+        pushed = subprocess.run(["git", "-C", str(drafted.remote), "rev-parse", f"refs/heads/owner/draft-{NEW}"], capture_output=True, text=True)
+        assert pushed.returncode == 0
 
 
 # ------------------------------------------------------------- the human key out of the server
