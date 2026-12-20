@@ -78,6 +78,19 @@ def refused(made, records_ref, word, *, alone=True, **how):
     return decision
 
 
+def session_problems(made, records_ref, record_id):
+    """Why a record signed in the session does not count, as the module and the gate script say (ADR-0022, d)."""
+    signers, approvers = made.tmp / "signers-for-the-rule", ("owner@role-human",)
+    answers = []
+    for module in (merge_rule, gate):
+        records = module.read_records(made.project.repo, records_ref, signers, approvers, made.now)
+        record = next(r for r in records if r.id == record_id)
+        answers.append(module._session_problems(record, records, made.project.repo, made.project.main, signers, approvers,
+                                                made.now, "owner/trusscalc"))
+    assert answers[0] == answers[1], answers
+    return answers[0]
+
+
 def forged_approval(made, number, key=None, parent=None, **changes):
     """The honest grade 1 approval with fields changed, as a sibling commit signed with the session key unless another is given."""
     data = {**made.approval.data, "id": new_id("APR", number), **changes}
@@ -161,8 +174,8 @@ def test_a_review_forged_with_the_session_key_makes_the_records_invalid_and_the_
 
 # ------------------------------------- what is never automated (ADR-0019, decision 6), whatever the policy says
 
-@pytest.mark.req("SR-052", "FR-183")
-def test_never_1_the_approval_of_states_is_the_human_s_with_the_terminal_and_a_session_key_cannot_sign_it(tmp_path, monkeypatch, capsys):
+@pytest.mark.req("SR-052", "FR-183", "SR-047")
+def test_never_1_the_approval_of_states_is_the_human_s_and_a_session_s_counts_only_if_the_policy_lists_it(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     before = len(made.records("approval"))
@@ -172,11 +185,12 @@ def test_never_1_the_approval_of_states_is_the_human_s_with_the_terminal_and_a_s
     states.update(id=new_id("APR", 11), by=f"{made.approval.data['session']}@role-session", session=made.approval.data["session"],
                   policy=made.approval.data["policy"])
     forged = forged_record(made, f"approvals/states/{states['id']}.yaml", states, made.session_key)
-    refused(made, forged, "a session key approves changes only", alone=False)
+    assert decide(made, forged_approval(made, 19, parent=forged)).passed                    # the branch stays valid (ADR-0022, d)
+    assert "the policy does not allow a session to approve the states of a task" in session_problems(made, forged, states["id"])
 
 
-@pytest.mark.req("SR-052", "FR-183")
-def test_never_2_a_decision_of_a_blocker_is_the_human_s_and_a_session_key_cannot_sign_it(tmp_path, monkeypatch, capsys):
+@pytest.mark.req("SR-052", "FR-183", "SR-047")
+def test_never_2_a_decision_of_a_blocker_is_the_human_s_and_a_session_key_signs_none_that_names_no_session(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     answer = made.factory("decide", "BLK-20261213T120000Z-0a0b0c", "retry", "--note", "go on")
@@ -187,7 +201,7 @@ def test_never_2_a_decision_of_a_blocker_is_the_human_s_and_a_session_key_cannot
         made.project.records.write_record(made.project.source("decision.yaml", yaml.safe_dump(decision, sort_keys=False).encode()),
                                           f"decisions/{decision['id']}.yaml", made.session_key)
     forged = forged_record(made, f"decisions/{decision['id']}.yaml", decision, made.session_key)
-    refused(made, forged, "role human, but the commit is signed by", alone=False)
+    refused(made, forged, "names the session None, but the commit is signed with the key of", alone=False)
 
 
 @pytest.mark.req("SR-052", "FR-182")
@@ -308,8 +322,8 @@ def test_never_13_continuing_a_plan_after_the_human_paused_or_ended_it(tmp_path,
     refused(made, forged, f"ended with {end.id}")
 
 
-@pytest.mark.req("SR-052", "FR-181")
-def test_never_14_a_plan_is_read_and_approved_by_the_human_and_a_session_key_cannot_approve_one(tmp_path, monkeypatch, capsys):
+@pytest.mark.req("SR-052", "FR-181", "SR-047")
+def test_never_14_a_plan_is_read_and_approved_by_the_human_and_a_session_s_counts_only_if_the_policy_lists_it(tmp_path, monkeypatch, capsys):
     made = graded_project(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     before = len(made.records("approval"))
@@ -319,4 +333,5 @@ def test_never_14_a_plan_is_read_and_approved_by_the_human_and_a_session_key_can
     forged = forged_record(made, f"approvals/states/{new_id('APR', 18)}.yaml",
                            {**plan_approval.data, "id": new_id("APR", 18), "by": f"{made.approval.data['session']}@role-session",
                             "session": made.approval.data["session"], "policy": made.approval.data["policy"]}, made.session_key)
-    refused(made, forged, "a session key approves changes only", alone=False)
+    assert decide(made, forged_approval(made, 20, parent=forged)).passed                    # the branch stays valid (ADR-0022, d)
+    assert "the policy does not allow a session to approve a plan" in session_problems(made, forged, new_id("APR", 18))
