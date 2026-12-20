@@ -10,20 +10,20 @@ mock answers a fixture.
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module
+from factory.application import answer as answering, config, gm, plan, read, registry, session as sessions, views
+from factory.application.context import READING, Context
+from factory.application.errors import CommandError
 from factory.center import resources
-from factory.cli import app, registry, views
-from factory.cli.errors import CommandError
-from factory.cli.output import Output
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
 _WITH_THE_CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
@@ -64,13 +64,25 @@ class MockAdapter:
         return self.get("decision", case=DECISION_FIXTURES[decision])
 
 
-def run_command(project: Path | None, *words: str) -> dict[str, Any]:
-    """The JSON object of `factory <words> --json` for the project, made in this process by the code of the command line.
+# The operations the command center reads, by the words of the command that runs the same operation (FR-195): the words
+# name the operation, what follows them is its argument.
+OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): read.graph, ("workflow",): read.workflow,
+              ("portfolio",): read.portfolio, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
+              ("gm", "proposals"): gm.gm_proposals}
+REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"))           # they answer for every registered project
 
-    Without a project the command reads the registry of the human, as `factory portfolio` does.
-    """
-    out = Output(json_mode=True, stdout=io.StringIO(), stderr=io.StringIO())
-    return app.answer([*words, "--json", *(["--project", str(project)] if project is not None else [])], out)[1]
+
+def run_command(project: Path | None, *words: str) -> dict[str, Any]:
+    """The JSON object `factory <words> --json` answers for the project, made in this process by the operation that command
+    calls (FR-195). Without a project the operation reads the registry of the human, as `factory portfolio` does."""
+    named = next(key for key in OPERATIONS if tuple(words[:len(key)]) == key)
+    label = " ".join(named)
+    try:
+        context = Context(config.load(SimpleNamespace(project=str(project) if project is not None else None)), reading=label in READING)
+    except Exception as exc:                                 # the configuration cannot be read: the answer says so
+        return answering.as_json(label, answering.completed(answering.failed(exc), label), None)
+    spans = {"registry": str(registry.registry_file())} if named in REGISTRY_OPERATIONS else None
+    return answering.answer(label, context, lambda: OPERATIONS[named](context, *words[len(named):]), spans)
 
 
 def run_decision(project: Path, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:

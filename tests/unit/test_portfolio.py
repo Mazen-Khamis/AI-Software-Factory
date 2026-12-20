@@ -8,7 +8,8 @@ import shutil
 
 import pytest
 
-from factory.cli import commands, views
+from factory.cli import commands
+from factory.application import seams, views
 from helpers.cli_project import CliProject, other_project
 from helpers.task_project import TASK
 
@@ -117,7 +118,7 @@ def test_without_a_registered_project_the_portfolio_says_so_and_names_the_comman
 
 @pytest.mark.req("FR-178")
 def test_the_last_result_of_doctor_and_of_init_is_carried_with_its_time(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: GH)
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: GH)
     made = CliProject(tmp_path, monkeypatch, capsys)
     registered(made, ".")
     (entry,) = made.factory("portfolio", "--json").json["data"]["projects"]
@@ -148,7 +149,7 @@ def test_portfolio_never_calls_github_and_reads_from_the_clone_only(tmp_path, mo
     def no_github(*arguments, **options):
         raise AssertionError("the portfolio asked GitHub")
 
-    monkeypatch.setattr(commands, "github_of", no_github)
+    monkeypatch.setattr(seams, "github_of", no_github)
     monkeypatch.setattr("factory.verification.GhCli", no_github)
     calls = len(made.github.calls)
     answer = made.factory("portfolio", "--json", repo=False)

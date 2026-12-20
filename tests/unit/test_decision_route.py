@@ -10,6 +10,7 @@ GitHub is; one test runs the real process.
 from __future__ import annotations
 
 import http.client
+import io
 import json
 import re
 import subprocess
@@ -22,7 +23,8 @@ import pytest
 from factory.center import adapters, assistant
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import DECISIONS_PER_MINUTE, HOST, REASON_BODY, STATIC, TOKEN_HEADER, make_server
-from factory.cli.output import SECRETS
+from factory.cli import app
+from factory.cli.output import SECRETS, Output
 from helpers.cli_project import REPO, CliProject
 from helpers.task_project import OTHER_TASK, TASK
 from test_session import change_approvals, opened
@@ -42,7 +44,8 @@ def in_process(project, run, decision, reason=None):
     """
     in_process.calls.append((run, decision, reason))
     words = [*adapters.DECISION_WORDS[decision], run, "--session", "--repo", REPO] + ([f"--reason={reason}"] if reason is not None else [])
-    return adapters.run_command(project, *words)
+    out = Output(json_mode=True, stdout=io.StringIO(), stderr=io.StringIO())
+    return app.answer([*words, "--json", "--project", str(project)], out)[1]
 
 
 in_process.calls = []

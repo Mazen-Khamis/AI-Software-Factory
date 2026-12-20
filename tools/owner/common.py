@@ -24,9 +24,9 @@ RELEASED_BRANCH = "main"
 def name_from_remote(url: str) -> str:
     """`owner/name` from the address of a remote on GitHub. Raises ValueError for any other address.
 
-    The function of `factory.cli.config`, which the command `factory` uses as well.
+    The function of `factory.application.config`, which the command `factory` uses as well.
     """
-    from factory.cli.config import name_from_remote as read
+    from factory.application.config import name_from_remote as read
     return read(url)
 
 

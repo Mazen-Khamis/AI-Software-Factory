@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from factory import plan as plan_module
-from factory.cli import views
+from factory.application import views
 from factory.status import Permitted, start_permission
 
 

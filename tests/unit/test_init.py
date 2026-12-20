@@ -14,7 +14,8 @@ import yaml
 
 import factory.verification
 from factory import project_init
-from factory.cli import app, commands, guard
+from factory.cli import app, commands
+from factory.application import guard, seams
 from factory.project_init import (
     BLOCKED, CLONE, CONFIRM, DIFFERS, FILE, GITHUB, INCOMPLETE, KEY, MISSING, NONE, PRESENT, READY, REMOTE, SAME, UNAVAILABLE,
     Baseline, Clone, Inputs, Plan, Step, owner_key, steps_of, unavailable, wanted_files,
@@ -430,7 +431,7 @@ def test_init_writes_nothing_without_a_yes_and_nothing_without_a_terminal(fresh,
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0 and "nothing was written" in answer.out and answer.next == "factory init"
     assert fresh.tree() == ["README.md"] and fresh.staged() == []
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     answer = fresh.factory("init", "--agent", "test", "--json")
     assert answer.code == 3 and answer.json["error"]["code"] == "no_terminal"
     assert fresh.tree() == ["README.md"]
@@ -483,7 +484,7 @@ def test_a_repository_set_up_as_trusscalc_gives_no_planned_change_and_is_ready(t
 
 @pytest.mark.req("IR-029")
 def test_on_trusscalc_a_setting_that_is_lowered_is_named_by_init_and_by_doctor_alike(trusscalc, monkeypatch):
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
     trusscalc.github.protect(allow_force_pushes={"enabled": True})
     trusscalc.github.rules["factory-records"] = [{"type": "deletion", "ruleset_id": 1}]
     answer = trusscalc.factory("init", "--dry-run", "--json")

@@ -9,6 +9,7 @@ automated"). The project is the temporary one of the command line tests with the
 import pytest
 import yaml
 
+from factory.application import seams
 from factory import plan as plan_module
 from factory import roles
 from factory.adapters import get_role_adapter
@@ -48,7 +49,7 @@ def no_reviewer(access, clock):
 def reviewed(tmp_path, monkeypatch, capsys, adapter=None, **how):
     """A plan whose first task has a passed change, and the runner that reviews it with the test role adapter."""
     made = project_with_plan(tmp_path, monkeypatch, capsys, **how)
-    monkeypatch.setattr(commands, "_role_adapter", no_reviewer)               # `plan run` reviews nothing here: the test does
+    monkeypatch.setattr(seams, "_role_adapter", no_reviewer)               # `plan run` reviews nothing here: the test does
     assert made.factory("plan", "run", PLAN).code == 0
     adapter = adapter or get_role_adapter("test", clock=made.clock)
     runner = RoleRunner(made.project.repo, made.project.records, made.project.factory, made.clock, adapter,

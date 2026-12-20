@@ -89,15 +89,15 @@ def _count(text):
 # ------------------------------------------------------------------- status
 
 def status_rows(records, pulls, checks, full=False):
-    """One row per work order, oldest first, from recorded data alone: `factory.cli.views.status_rows`."""
-    from factory.cli import views
+    """One row per work order, oldest first, from recorded data alone: `factory.application.views.status_rows`."""
+    from factory.application import views
 
     return views.status_rows(records, pulls, checks, full)
 
 
 def table(rows):
-    """The rows as text, one line per run under one line of headings: `factory.cli.views.table`."""
-    from factory.cli import views
+    """The rows as text, one line per run under one line of headings: `factory.application.views.table`."""
+    from factory.application import views
 
     return views.table(rows, COLUMNS)
 

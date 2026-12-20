@@ -1,0 +1,119 @@
+"""The session key (ADR-0013, ADR-0022): open a session, its status, close it."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from factory import plan as plan_module, session as session_module
+from factory.application.context import _epoch, _plan_id, Context, Result
+from factory.application.errors import Refused, action, command
+from factory.application.keys import _open_session, _person_present, _with_key
+from factory.application.recording import _human, _pushed_or_not, _write, push_if_ahead
+from factory.records import new_record_id
+
+
+def session_open(context: Context, plans: list[str] | None = None) -> Result:
+    """Opens a session: a key of its own signs the approvals of changes until its time or its end (FR-172)."""
+    key = _with_key(context, "human")
+    records = context.read()
+    now = _epoch(context)
+    opened = _open_session(context)
+    if opened is not None and not opened.over(records, now):
+        context.report.show(f"session {opened.id} is open until {opened.grant.data['valid_until']}; nothing was written")
+        return Result("nothing_to_do", _session_data(context, opened, records, now), context.next_from_inbox())
+    if opened is not None:                                 # ended by its time or its end record; the count ends nothing
+        session_module.delete_key(context.project)
+        context.report.show(f"the session {opened.id} had ended: {'; '.join(opened.over(records, now))}; its key is deleted")
+    head = context.head
+    if not session_module.gate_knows_sessions(context.project, head):
+        raise Refused("gate_without_sessions", "the gate of the project does not know sessions: an approval of a session "
+                      "would make it refuse every merge",
+                      action("replace the shipped gate of the project first (ADR-0008, point 5; ADR-0013)"))
+    try:
+        policy = session_module.read_policy(context.project, head)
+    except session_module.PolicyInvalid as exc:
+        raise Refused("policy_invalid", str(exc), action(f"add a signed {session_module.POLICY_PATH} to the default "
+                                                         "branch through an owner change (ADR-0013, point 1)")) from None
+    plans = [_plan_id(name) for name in (plans or [])]
+    for plan_id in plans:                                  # a session for a plan: grade 1 by the core (RC-015, proposed)
+        plan_module.read_plan(context.project, head, plan_id)
+        if not policy.allows_plan(plan_id):
+            raise Refused("policy_without_plan", f"the policy of the default branch does not allow a session to approve changes "
+                          f"of the plan {plan_id} by itself; the session is not opened",
+                          action("let the policy approve plan-change for this plan (context.approves and context.plans), "
+                                 "signed by the owner, through an owner change; or open the session without --plan"))
+    principal = _human(context.records, key)
+    grant_id = new_record_id("SES", [r.id for r in records], context.clock.now())
+    key_file = session_module.make_key(context.project)
+    data = session_module.grant_record(grant_id, principal, key_file, policy, now, plans)
+    context.report.note(f"signs: grant of the session {grant_id}, as {principal}")
+    context.report.note(f"grants: approvals of changes until {data['valid_until']}, at most {data['max_approvals']}, "
+                        f"under the policy {policy.hash} signed by {policy.signer}"
+                        + (f"; routine changes of the plan{'s' if len(plans) > 1 else ''} {', '.join(plans)} are approved by the core "
+                        "by itself (grade 1)" if plans else ""))
+    try:
+        _write(context.records, data, f"sessions/{grant_id}.yaml", key)
+    except BaseException:
+        session_module.delete_key(context.project)         # no key without its grant
+        raise
+    pushed = push_if_ahead(context.records, context.project)
+    context.report.show(f"session {grant_id} open until {data['valid_until']}, {data['max_approvals']} approvals"
+                        + _pushed_or_not(pushed), "green")
+    records = context.read()
+    opened = session_module.OpenSession(next(r for r in records if r.id == grant_id), key_file)
+    return Result("done", _session_data(context, opened, records, now), context.next_from_inbox())
+
+
+def session_status(context: Context) -> Result:
+    """Says whether a session is open, until when and how many approvals are left; nothing of the key (FR-172)."""
+    records = context.read()
+    opened = _open_session(context)
+    now = _epoch(context)
+    if opened is None:
+        return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "plans": [],
+                               "policy": None})
+    data = _session_data(context, opened, records, now)
+    return Result("done", data, None if data["open"] else command(context.command("session close")))
+
+
+def session_close(context: Context) -> Result:
+    """Closes the session: writes its end record with the session key and deletes the key (FR-172)."""
+    _person_present("session")
+    records = context.read()
+    try:
+        opened = session_module.find_open(context.project, records)
+    except session_module.SessionRefused as exc:
+        session_module.delete_key(context.project)
+        context.report.show(f"{exc}: it is deleted")
+        return Result("done", {"open": False, "session": None, "record": None, "approvals": 0})
+    if opened is None:
+        context.report.show("no session is open; nothing was written")
+        return Result("nothing_to_do", {"open": False, "session": None, "record": None, "approvals": 0})
+    now = _epoch(context)
+    ended = opened.over(records, now)                      # a session that gave all its decisions still writes its end record
+    written = None
+    try:
+        if not ended:
+            end_id = new_record_id("END", [r.id for r in records], context.clock.now())
+            data = session_module.end_record(end_id, opened, records, now)
+            context.report.note(f"signs: end of the session {opened.id}, as {opened.principal} (session key, without the passphrase)")
+            _write(context.records, data, f"sessions/ends/{end_id}.yaml", opened.key)
+            written = end_id
+    finally:
+        session_module.delete_key(context.project)         # the key goes in every case: a session ends on this machine
+    pushed = push_if_ahead(context.records, context.project) if written else False
+    approvals = len(opened.decisions(records))
+    if written:
+        context.report.show(f"session {opened.id} closed with {written} after {approvals} decisions; its key is deleted"
+                            + _pushed_or_not(pushed), "green")
+    else:
+        context.report.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
+    return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals})
+
+
+def _session_data(context: Context, opened: session_module.OpenSession, records: list, now: int) -> dict[str, Any]:
+    """What is left of a context, and the clause of its policy as the default branch holds it; nothing of the key."""
+    ended = opened.over(records, now)
+    return {"open": not ended, "session": opened.id, "valid_until": opened.grant.data["valid_until"],
+            "approvals_left": max(0, opened.max_approvals - len(opened.decisions(records))), "ended": ended,
+            "plans": opened.plans, "policy": session_module.policy_clause(context.project, context.head, opened.policy_hash)}

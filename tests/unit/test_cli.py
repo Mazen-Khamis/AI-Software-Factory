@@ -19,14 +19,15 @@ import yaml
 
 import factory.records_branch
 import factory.verification
-from factory.cli import app, commands, config, guard, key_agent, output, views
-from factory.cli.errors import Usage
+from factory.cli import app, commands, output
+from factory.application import answer, config, guard, key_agent, seams, views
+from factory.application.errors import Usage
 from helpers.cli_project import REPO, ROOT, SCHEMAS, CliProject, check_json
 from helpers.records_project import fixture
 from helpers.task_project import OTHER_TASK, TASK
 
 REAL_GUARD = guard.problem
-REAL_TERMINAL = commands.stdin_is_terminal
+REAL_TERMINAL = seams.stdin_is_terminal
 COLOUR = "\x1b["
 OWNER = ROOT / "tools" / "owner"
 HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open")
@@ -268,7 +269,7 @@ def test_cl04_each_exit_code_of_section_5_is_produced(made, tmp_path, monkeypatc
     assert silent.code == 4 and "GitHub did not answer as expected" in silent.err, silent
     made.github.offline_only = False
 
-    monkeypatch.setattr(commands, "sleep", lambda seconds: (_ for _ in ()).throw(KeyboardInterrupt()))
+    monkeypatch.setattr(seams, "sleep", lambda seconds: (_ for _ in ()).throw(KeyboardInterrupt()))
     stopped = made.factory("run", TASK)                                            # interrupted by the owner
     assert stopped.code == 130 and stopped.next == f"factory resume {made.run_id()}", stopped
     assert set(app.EXIT_CODES.values()) == {0, 1, 2, 3, 4, 130}
@@ -299,7 +300,7 @@ def test_cl05_run_interrupted_while_the_run_is_open_is_followed_by_resume_and_no
     def interrupt(seconds):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(commands, "sleep", interrupt)
+    monkeypatch.setattr(seams, "sleep", interrupt)
     stopped = made.factory("run", TASK)
     run = made.run_id()
     assert stopped.code == 130, stopped
@@ -308,7 +309,7 @@ def test_cl05_run_interrupted_while_the_run_is_open_is_followed_by_resume_and_no
     assert stopped.next == f"factory resume {run}"
     assert len(made.records("workorder")) == 1 and made.records("run") == []
 
-    monkeypatch.setattr(commands, "sleep", made.pause)
+    monkeypatch.setattr(seams, "sleep", made.pause)
     resumed = made.factory("resume", run)
     assert resumed.code == 0 and resumed.next == f"factory approve change {run}", resumed
     kinds = [r.kind for r in made.records()]
@@ -320,7 +321,7 @@ def test_cl05_run_interrupted_while_the_run_is_open_is_followed_by_resume_and_no
 @pytest.mark.support
 def test_cl05_interrupted_as_json_names_the_run_and_the_command_that_continues(made, monkeypatch):
     made.factory("approve", "task", TASK)
-    monkeypatch.setattr(commands, "sleep", lambda seconds: (_ for _ in ()).throw(KeyboardInterrupt()))
+    monkeypatch.setattr(seams, "sleep", lambda seconds: (_ for _ in ()).throw(KeyboardInterrupt()))
     stopped = made.factory("run", TASK, "--json")
     run = made.run_id()
     assert stopped.code == 130
@@ -384,7 +385,7 @@ def test_cl06_subcommand_with_a_key_stops_with_exit_3_before_it_reads_a_record(n
     else:
         (checkout / "src" / "factory" / "__init__.py").write_bytes(b"CHANGED = True\n")
     monkeypatch.setattr(guard, "FACTORY", checkout)
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: True)
     monkeypatch.setenv("FACTORY_HUMAN_KEY", str(tmp_path / "human"))
     monkeypatch.setenv("FACTORY_RECORDING_KEY", str(tmp_path / "recording"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
@@ -415,7 +416,7 @@ def test_cl06_the_guard_is_the_one_of_tools_owner_and_reading_subcommands_do_not
     assert "takes the package factory from" in REAL_GUARD(checkout)             # clean and on main, but another folder
     git(checkout, "checkout", "-q", "--detach", "HEAD")
     assert "detached HEAD" in REAL_GUARD(checkout)
-    text = (ROOT / "src" / "factory" / "cli" / "guard.py").read_text(encoding="utf-8")
+    text = (ROOT / "src" / "factory" / "application" / "guard.py").read_text(encoding="utf-8")
     assert "symbolic-ref" not in text and "status" not in text.replace("git status)", "")     # no second copy of the check
 
     monkeypatch.setattr(guard, "problem", lambda folder=None: "it is on the branch 'wp/12-command-line', not on main")
@@ -482,10 +483,14 @@ def test_cl07_every_subcommand_with_the_human_key_prints_what_it_signs_before_th
 @pytest.mark.req("SR-006")
 def test_cl07_only_the_four_subcommands_of_the_table_take_the_human_key_and_no_option_signs_without_showing():
     parser = app.build_parser()
-    text = "".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "src" / "factory" / "cli" / "commands").glob("*.py")))
-    with_human = re.findall(r'def (\w+)\(session: Session, args\) -> Result:\n    """[^\n]*\n    '
-                            r'key(?:, in_session)? = _(?:with_key\(session, "human"\)|approving_key\(session, args\.session\)'
-                            r'|rejecting_key\(session, args\))', text)
+    # the commands and their operations; the modules that came to the application from beside the commands are left out, as before
+    beside = {"activity", "config", "errors", "guard", "init_run", "key_agent", "plan_run", "portfolio", "registry", "scrub", "views",
+              "workflow"}
+    text = "".join(path.read_text(encoding="utf-8") for folder in ("cli/commands", "application")
+                   for path in sorted((ROOT / "src" / "factory" / folder).glob("*.py")) if path.stem not in beside)
+    with_human = re.findall(r'def (\w+)\(context: Context[^)]*\) -> Result:\n    """[^\n]*\n    '
+                            r'key(?:, in_session)? = _(?:with_key\(context, "human"\)|approving_key\(context, session_only\)'
+                            r'|rejecting_key\(context, run, reason, session_only\))', text)
     # `approve change` signs with the session key instead while a session is open (RC-005); `_approving_key` says which.
     # `reject` checks the reason, then signs with the session key with --session (RC-005, O-8 as corrected); `_rejecting_key` does both
     # `approve plan` signs the approval of a plan of several tasks with the human key (RC-015, proposed)
@@ -512,7 +517,7 @@ READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "RE
 
 @pytest.mark.support
 def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made, monkeypatch):
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
     made.to_evidence()
     for arguments in READING:
         answer = made.factory(*arguments, "--json")
@@ -801,7 +806,7 @@ def test_cl12_with_json_standard_output_is_one_valid_object_in_every_case(failin
 @pytest.mark.parametrize("form", [[], ["--json"]], ids=["text", "json"])
 def test_cl12_subcommand_with_the_human_key_and_no_terminal_on_standard_input_signs_nothing_and_exits_3(made, monkeypatch, form):
     run = made.to_evidence()
-    monkeypatch.setattr(commands, "stdin_is_terminal", REAL_TERMINAL)          # the tests have no terminal on standard input
+    monkeypatch.setattr(seams, "stdin_is_terminal", REAL_TERMINAL)          # the tests have no terminal on standard input
     assert REAL_TERMINAL() is False
     signed = []
     monkeypatch.setattr(factory.records_branch.RecordsBranch, "write_record",
@@ -833,14 +838,14 @@ def test_cl13_resume_of_a_run_whose_verification_is_running_follows_it_to_its_ev
             raise KeyboardInterrupt
         made.pause(seconds)
 
-    monkeypatch.setattr(commands, "sleep", interrupt_while_verifying)
+    monkeypatch.setattr(seams, "sleep", interrupt_while_verifying)
     stopped = made.factory("run", TASK)
     run = made.run_id()
     assert stopped.code == 130 and f"The run {run} of {TASK} has its run record" in stopped.out, stopped
     assert stopped.next == f"factory resume {run}" and made.records("evidence") == []
     assert made.github.verifications == [7] and made.factory("inbox", "--json").json["data"]["items"][-1]["kind"] == "open_run"
 
-    monkeypatch.setattr(commands, "sleep", made.pause)
+    monkeypatch.setattr(seams, "sleep", made.pause)
     executions = made.adapter.executions(run)
     resumed = made.factory("resume", run)
     assert resumed.code == 0 and resumed.next == f"factory approve change {run}", resumed
@@ -933,7 +938,7 @@ def test_repository_is_read_from_the_remote_origin_of_the_project(made):
 @pytest.mark.support
 def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monkeypatch, tmp_path):
     versions = {"git": "git version 2.47.0", "gh": "gh version 2.90.0 (2025-01-01)", "gitleaks": None}
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: versions[Path(executable).stem])
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: versions[Path(executable).stem])
     monkeypatch.setenv("FACTORY_HUMAN_KEY", str(tmp_path / "no-such-key"))
     made.github.protection = None
     answer = made.factory("doctor")
@@ -961,7 +966,7 @@ GH_FOUND = "gh version 2.102.0 (2026-01-01)"
 @pytest.mark.req("SR-046", "IR-020")
 def test_doctor_says_whether_the_key_variables_are_set_and_never_a_value(made, monkeypatch):
     """A set ANTHROPIC_API_KEY is a warning, not a failure (decided on 5 Dec 2026): the exit code is that of a clean run."""
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: GH_FOUND)
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: GH_FOUND)
     monkeypatch.setenv("FACTORY_ASSISTANT_API_KEY", "sk-dummy-assistant-xa")      # no digits: the line Next: names TASK-0001
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-dummy-claude-code-xb")
     answer, as_json = made.factory("doctor"), made.factory("doctor", "--json")
@@ -985,7 +990,7 @@ def test_doctor_says_whether_the_key_variables_are_set_and_never_a_value(made, m
 @pytest.mark.support
 def test_doctor_counts_the_keys_an_ssh_agent_holds_and_shows_no_fingerprint(made, monkeypatch):
     """ADR-0005: the human key is never held unlocked by a key agent."""
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: GH_FOUND)
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: GH_FOUND)
     listing = ("256 SHA256:dummyfingerprint00000000000000000000000000000 dummy-comment@example.invalid (ED25519)\n"
                "3072 SHA256:dummyfingerprint11111111111111111111111111111 second-dummy (RSA)\n")
     monkeypatch.setattr(key_agent, "ask", lambda: (0, listing))
@@ -1013,7 +1018,7 @@ def test_use_counts_a_run_that_reported_no_usage_as_unknown(made):
 
 @pytest.mark.support
 def test_status_shows_the_latest_runs_by_default_and_every_run_with_all(made, monkeypatch):
-    monkeypatch.setattr(commands, "STATUS_ROWS", 1)
+    monkeypatch.setattr(seams, "STATUS_ROWS", 1)
     first = made.to_evidence()
     made.factory("reject", first, "--reason", "Once more.")
     made.factory("run", TASK)
@@ -1205,10 +1210,10 @@ def test_f2_every_kind_of_refusal_of_the_core_carries_its_own_next():
               RecordError("x.yaml", "unknown field"), ArtifactError("tasks/TASK-0001.yaml", "does not exist"),
               ProjectRefused("local only"), ChangeRefused("no open pull request"), factory.adapters.UnknownAdapter("unknown adapter 'x'")]
     for error in errors:
-        translated = app._translate(error)
+        translated = answer.translate(error)
         assert translated.outcome == "refused" and translated.next, error
-    assert app._translate(WriteRefused(NOT_SIGNED)).code == "signature_failed"
-    assert set(app.NEXT_AFTER) == {"refused", "usage", "environment", "platform"}      # no stop is left without a next step
+    assert answer.translate(WriteRefused(NOT_SIGNED)).code == "signature_failed"
+    assert set(answer.NEXT_AFTER) == {"refused", "usage", "environment", "platform"}      # no stop is left without a next step
 
 
 @pytest.mark.support
@@ -1338,7 +1343,7 @@ def test_every_output_names_the_project_in_its_first_line_and_as_json_in_its_dat
     repo = made.project.repo.resolve()
     line = f"project: {repo} (the working directory)"
     field = {"folder": str(repo), "source": "working directory"}
-    monkeypatch.setattr(commands, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
+    monkeypatch.setattr(seams, "tool_version", lambda executable, *arguments: "gh version 2.102.0 (2026-01-01)")
     calls = [["doctor"], ["inbox"], ["status"], ["chain", "REQ-0001"], ["use"],                     # reading
              ["approve", "task", TASK], ["approve", "task", TASK], ["run", OTHER_TASK],             # done, repeated, refused
              ["resume", "abcdef"], ["chain", "REQ-0009"], ["decide", "abcdef", "retry", "--note", "x"]]   # wrong use
@@ -1500,7 +1505,7 @@ def test_approve_task_again_writes_a_new_approval_of_the_same_states_and_shows_w
     assert as_json.json["data"]["approval"] == made.records("approval")[-1].id and len(made.records("approval")) == 3
     assert "signs: approval of the states" in as_json.err
     # it is a subcommand with the human key like the others: no signature without a terminal
-    monkeypatch.setattr(commands, "stdin_is_terminal", lambda: False)
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
     refused = made.factory("approve", "task", TASK, "--again")
     assert refused.code == 3 and len(made.records("approval")) == 3
     other = made.factory("approve", "change", "abcdef", "--again")                # the option belongs to `approve task` only

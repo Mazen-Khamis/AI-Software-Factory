@@ -27,7 +27,7 @@ import yaml
 
 from factory import plan as plan_module
 from factory import roles
-from factory.cli import views
+from factory.application import views
 from factory.records import new_record_id
 from factory.records_branch import Record
 from factory.status import ArtifactError, read_requirement, read_task

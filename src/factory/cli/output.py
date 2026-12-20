@@ -20,9 +20,10 @@ import os
 import sys
 import time
 from contextlib import contextmanager
-from typing import Any, Iterable
+from typing import Iterable
 
-from factory.secret_forms import SECRETS
+from factory.application.scrub import REPLACED, scrub, scrubbed  # noqa: F401  what is printed is scrubbed as well
+from factory.secret_forms import SECRETS  # noqa: F401  `output.SECRETS`, which tests read
 
 GREEN, YELLOW, RED = "green", "yellow", "red"
 COLOURS = {
@@ -35,25 +36,6 @@ COLOURS = {
           "abandon", "not executable", "blocked"),
 }
 _COLOUR_OF = {word: colour for colour, words in COLOURS.items() for word in words}
-
-REPLACED = "[removed: has the form of a secret]"      # what replaces a text of the form SECRETS names
-
-
-def scrub(text: str) -> str:
-    """The text without anything that has the form of a token or of a private key."""
-    return SECRETS.sub(REPLACED, text)
-
-
-def scrubbed(value: Any) -> Any:
-    """`scrub` for every text inside a value that becomes JSON."""
-    if isinstance(value, str):
-        return scrub(value)
-    if isinstance(value, dict):
-        return {key: scrubbed(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [scrubbed(item) for item in value]
-    return value
-
 
 def is_terminal(stream) -> bool:
     """Whether a stream is a terminal. The tests replace this to see the output of a terminal."""

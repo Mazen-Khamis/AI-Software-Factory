@@ -11,7 +11,7 @@ import shutil
 import pytest
 
 from factory import local_cache
-from factory.cli import guard, registry
+from factory.application import guard, registry
 from helpers.cli_project import CliProject, other_project
 from helpers.packages import remote_refs
 

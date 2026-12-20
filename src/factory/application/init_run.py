@@ -33,49 +33,49 @@ class Blocked(Exception):
         self.step = step
 
 
-def perform(session, made: project_init.Plan, step: project_init.Step, github, confirm, again: bool = False) -> bool | str | None:
+def perform(context, made: project_init.Plan, step: project_init.Step, github, confirm, again: bool = False) -> bool | str | None:
     """Perform one open step. True: done; False: the owner declined; None: a step init does not perform;
     a text: what init leaves to the owner, because it would have to lower a setting. `confirm(question)` asks the owner.
     `again`: the step was done in this run and is open again; it is sent once only (SR-048: read back, never repeated blindly)."""
     try:
         if step.kind == project_init.REMOTE:
-            return _github_item(session, step, github, confirm, again)
+            return _github_item(context, step, github, confirm, again)
         if again:
             raise NotKept(f"{step.id} was done, but the plan still shows: {step.observed}")
         if step.id == "commit":
-            return _commit(session, made, step)
+            return _commit(context, made, step)
         if step.id == "default-branch":
-            return _push_main(session, confirm)
+            return _push_main(context, confirm)
         if step.id == "publish":
-            return _publish(session, made, step, github, confirm)
+            return _publish(context, made, step, github, confirm)
         if step.id == "records-branch":
-            return _records_branch(session, step, confirm)
+            return _records_branch(context, step, confirm)
         if step.id == "signing-config":
-            return _signing_config(session, step, confirm)
+            return _signing_config(context, step, confirm)
     except (PublishError, GitHubError, WriteRefused, RecordsInvalid) as exc:
         raise Stopped(f"{step.id}: {exc}") from None
     return None
 
 
-def _commit(session, made: project_init.Plan, step: project_init.Step) -> bool:
-    key = session.config.key("human")
+def _commit(context, made: project_init.Plan, step: project_init.Step) -> bool:
+    key = context.config.key("human")
     branch = OWNER_BRANCH if OWNER_BRANCH in step.work else None
-    session.out.show(f"committing {len(made.to_stage)} files on {branch or 'main'}, signed with the human key {key} "
-                     "(ssh-keygen may ask its passphrase)")
-    commit = project_publish.commit_signed(session.project, key, list(made.to_stage), branch)
-    session.out.show(f"committed {commit[:7]} and verified against {project_publish.SIGNERS_PATH}")
+    context.report.show(f"committing {len(made.to_stage)} files on {branch or 'main'}, signed with the human key {key} "
+                        "(ssh-keygen may ask its passphrase)")
+    commit = project_publish.commit_signed(context.project, key, list(made.to_stage), branch)
+    context.report.show(f"committed {commit[:7]} and verified against {project_publish.SIGNERS_PATH}")
     return True
 
 
-def _push_main(session, confirm) -> bool:
+def _push_main(context, confirm) -> bool:
     if not confirm("Push main to origin? [y/N]"):
         return False
-    project_publish.push(session.project, "main")
-    session.out.show("pushed main to origin")
+    project_publish.push(context.project, "main")
+    context.report.show("pushed main to origin")
     return True
 
 
-def _github_item(session, step: project_init.Step, github, confirm, again: bool) -> bool | str:
+def _github_item(context, step: project_init.Step, github, confirm, again: bool) -> bool | str:
     """One item of the baseline: each change shown in full, confirmed, sent. Nothing is ever lowered (SR-048)."""
     changes = project_github.changes_for(step.id, github)
     if not changes:
@@ -84,8 +84,8 @@ def _github_item(session, step: project_init.Step, github, confirm, again: bool)
     if again:
         raise NotKept(f"{step.id} was set, but reading it back still shows: {step.observed}")
     for change in changes:
-        session.out.show(f"{step.id}: {change.summary}")
-        session.out.show(json.dumps(change.body, indent=2))
+        context.report.show(f"{step.id}: {change.summary}")
+        context.report.show(json.dumps(change.body, indent=2))
         if not confirm("Send this change to GitHub? [y/N]"):
             return False
         try:
@@ -93,48 +93,48 @@ def _github_item(session, step: project_init.Step, github, confirm, again: bool)
         except GitHubError as exc:
             raise Blocked(step.id, f"GitHub refused the change: {exc}. The setting stays as it is; init never sets a weaker one. "
                           "A plan, a visibility or a missing permission of your login can be the reason") from None
-        session.out.show("sent; read back by the next plan")
+        context.report.show("sent; read back by the next plan")
     return True
 
 
-def _signing_config(session, step: project_init.Step, confirm) -> bool:
+def _signing_config(context, step: project_init.Step, confirm) -> bool:
     """The signing configuration of the clone for the owner's own commits; only the path of the .pub file is written."""
-    public = f"{os.path.abspath(session.config.key('human'))}.pub"
+    public = f"{os.path.abspath(context.config.key('human'))}.pub"
     if not confirm(f"Set gpg.format ssh and user.signingkey {public} in the configuration of this clone? [y/N]"):
         return False
-    project_publish.configure_signing(session.project, public)
-    session.out.show(f"set gpg.format ssh and user.signingkey {public} for this clone")
+    project_publish.configure_signing(context.project, public)
+    context.report.show(f"set gpg.format ssh and user.signingkey {public} for this clone")
     return True
 
 
-def _records_branch(session, step: project_init.Step, confirm) -> bool:
+def _records_branch(context, step: project_init.Step, confirm) -> bool:
     """Create, push or fetch the records branch (8.1, step 4). The recording key signs the first commit; nothing else."""
     if step.work.startswith("fetch"):
-        project_publish.fetch(session.project, RECORDS_BRANCH)
-        session.out.show(f"fetched {RECORDS_BRANCH} from origin")
+        project_publish.fetch(context.project, RECORDS_BRANCH)
+        context.report.show(f"fetched {RECORDS_BRANCH} from origin")
         return True
     if step.work.startswith("create"):
-        key = session.config.key("recording")
+        key = context.config.key("recording")
         if not confirm(f"Create the branch {RECORDS_BRANCH}, its first commit signed with the recording key {key}, and push it? [y/N]"):
             return False
-        commit = project_setup.create_records_branch(session.project, key)
-        session.out.show(f"created {RECORDS_BRANCH} at {commit[:7]}")
+        commit = project_setup.create_records_branch(context.project, key)
+        context.report.show(f"created {RECORDS_BRANCH} at {commit[:7]}")
     elif not confirm(f"Push {RECORDS_BRANCH} to origin? [y/N]"):
         return False
-    project_publish.push(session.project, RECORDS_BRANCH)
-    session.out.show(f"pushed {RECORDS_BRANCH} to origin")
+    project_publish.push(context.project, RECORDS_BRANCH)
+    context.report.show(f"pushed {RECORDS_BRANCH} to origin")
     return True
 
 
-def _publish(session, made: project_init.Plan, step: project_init.Step, github, confirm) -> bool:
+def _publish(context, made: project_init.Plan, step: project_init.Step, github, confirm) -> bool:
     if step.work.startswith("push"):
         if not confirm(f"Push {OWNER_BRANCH} to origin? [y/N]"):
             return False
-        project_publish.push(session.project, OWNER_BRANCH)
-        session.out.show(f"pushed {OWNER_BRANCH} to origin")
+        project_publish.push(context.project, OWNER_BRANCH)
+        context.report.show(f"pushed {OWNER_BRANCH} to origin")
     if not confirm(f"Open a pull request for {OWNER_BRANCH} on GitHub? [y/N]"):
         return False
     pull = project_publish.open_pull_request(github, OWNER_BRANCH, list(made.to_stage))
-    project_publish.switch(session.project, "main")
-    session.out.show(f"opened pull request #{pull['number']} ({pull.get('html_url', '')}); HEAD is main again")
+    project_publish.switch(context.project, "main")
+    context.report.show(f"opened pull request #{pull['number']} ({pull.get('html_url', '')}); HEAD is main again")
     return True

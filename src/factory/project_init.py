@@ -17,7 +17,7 @@ it is blocked or waits for something the owner does, whose authority the work
 needs (none, owner-confirm, owner-github) and a diagnosis for the owner. What
 GitHub did not answer is "unavailable" and blocks: a rule that cannot be
 verified is not met (RC-010). The steps `init` performs itself are in
-`factory.cli.init_run`; the actions of Git are in `project_publish`.
+`factory.application.init_run`; the actions of Git are in `project_publish`.
 """
 
 from __future__ import annotations
@@ -199,7 +199,7 @@ def observe_clone(folder: Path | str, repository: str | None = None) -> Clone:
     if signers is None and (top / SIGNERS_PATH).is_file():
         signers = (top / SIGNERS_PATH).read_bytes()
     if repository is None and remote_url:
-        from factory.cli.config import name_from_remote          # here, not at the top: factory.cli imports this module
+        from factory.application.config import name_from_remote          # here, not at the top: factory.application imports this module
         try:
             repository = name_from_remote(remote_url)
         except ValueError:

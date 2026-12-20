@@ -19,9 +19,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from factory.cli import activity
-from factory.cli.config import repository_name
-from factory.cli.errors import Environment, Usage, action
+from factory.application import activity
+from factory.application.config import repository_name
+from factory.application.errors import Environment, Usage, action
 from factory.records_branch import DEFAULT_BRANCH, RECORDS_BRANCH
 from factory.status import (
     ArtifactError, ProjectRefused, Waiting, at_commit, current_states, derived_status, read_frame, read_requirement,

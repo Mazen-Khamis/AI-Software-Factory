@@ -16,7 +16,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-from factory.cli.errors import Environment, action
+from factory.application.errors import Environment, action
 
 FACTORY = Path(__file__).resolve().parents[3]          # the checkout of the factory this package lies in
 COMMON = ("tools", "owner", "common.py")

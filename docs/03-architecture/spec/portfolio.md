@@ -2,7 +2,7 @@
 
 Status: **proposal, not reviewed.** Draft 1, 8 Dec 2026, written by a coding agent from a task of the human. No code exists for it and none is part of this proposal. It belongs to the draft change record [RC-012](../../02-requirements/change-requests/RC-012-portfolio-draft.md), whose approval decides whether any of it is built. It follows the [contract of the command center](command-center/contract.md), the [command-line specification](command-line.md), the [record formats](record-formats.md) and the accepted decision records; where it would touch one of them, it says so.
 
-Sources: `src/factory/cli/config.py`, `src/factory/local_cache.py`, `src/factory/center/adapters.py`, `server.py`, `resources.py`, `assistant.py`, `export.py`, `src/factory/center/static/data.js`, `state.js`, `app.js`; the contract, sections 4, 5, 13; [core-mapping.md](command-center/core-mapping.md), M-1; the [vision](../../01-vision/vision.md), sections 2 and 6; the requirements FR-141, FR-160, FR-163, QR-021, QR-025, IR-025 to IR-028, SR-046.
+Sources: `src/factory/application/config.py`, `src/factory/local_cache.py`, `src/factory/center/adapters.py`, `server.py`, `resources.py`, `assistant.py`, `export.py`, `src/factory/center/static/data.js`, `state.js`, `app.js`; the contract, sections 4, 5, 13; [core-mapping.md](command-center/core-mapping.md), M-1; the [vision](../../01-vision/vision.md), sections 2 and 6; the requirements FR-141, FR-160, FR-163, QR-021, QR-025, IR-025 to IR-028, SR-046.
 
 ## 1. Why
 

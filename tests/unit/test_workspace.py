@@ -15,7 +15,8 @@ import pytest
 from factory import use
 from factory.center import resources
 from factory.center.adapters import LiveAdapter, MockAdapter
-from factory.cli import activity, commands, views, workflow
+from factory.cli import commands
+from factory.application import activity, views, workflow
 from helpers.cli_project import CliProject
 from helpers.task_project import OTHER_TASK, SUPPORT_FILE, TASK
 

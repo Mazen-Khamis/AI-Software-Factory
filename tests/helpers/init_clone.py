@@ -10,7 +10,8 @@ import re
 import subprocess
 
 import factory.verification
-from factory.cli import app, commands, guard
+from factory.cli import app, commands
+from factory.application import guard, seams
 from helpers.cli_project import REPO, Answer
 from helpers.fake_github import FakeGitHub
 from helpers.records_project import keygen, public
@@ -49,7 +50,7 @@ class Fresh:
         self.answers, self.questions = [], []
         monkeypatch.setattr(factory.verification, "GhCli", lambda name, *more: self.github)
         monkeypatch.setattr(guard, "problem", lambda folder=None: None)
-        monkeypatch.setattr(commands, "stdin_is_terminal", lambda: True)
+        monkeypatch.setattr(seams, "stdin_is_terminal", lambda: True)
         monkeypatch.setattr(commands, "confirm", self.confirm, raising=False)
         monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
         monkeypatch.setenv("FACTORY_HUMAN_KEY", str(self.human))

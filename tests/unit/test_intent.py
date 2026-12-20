@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from factory.application import seams
 from factory import draft
 from factory.adapters import drafting_model
 from factory.records_branch import RecordsBranch, WriteRefused
@@ -33,7 +34,7 @@ INTENT = "Report the axial force of every member as a list, so that a report can
 def made(tmp_path, monkeypatch, capsys):
     project = CliProject(tmp_path, monkeypatch, capsys)
     project.drafting = FakeDraftPlatform(project.clock, project.remote)
-    monkeypatch.setattr(commands, "draft_platform", lambda session: project.drafting)
+    monkeypatch.setattr(seams, "draft_platform", lambda session: project.drafting)
     return project
 
 
@@ -342,7 +343,7 @@ def test_when_the_second_signature_fails_the_message_says_the_draft_is_merged_an
 def test_approve_from_with_a_check_that_has_not_passed_leaves_the_pull_request_and_signs_nothing(made):
     to_draft(made)
     made.github.add_check = lambda *args, **kw: None                                                 # no check ever runs
-    made.monkeypatch.setattr(commands, "sleep", lambda seconds: made.clock.advance(10) or setattr(made, "pauses", made.pauses + 1))
+    made.monkeypatch.setattr(seams, "sleep", lambda seconds: made.clock.advance(10) or setattr(made, "pauses", made.pauses + 1))
     refused = made.factory("approve", "task", NEW, "--from", BRANCH, "--poll", "1")
     assert refused.code == 1 and "nothing signed" in refused.out and "has not run" in refused.out, refused
     assert refused.next == f"factory merge owner owner/draft-{NEW}"

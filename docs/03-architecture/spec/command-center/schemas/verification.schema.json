@@ -97,7 +97,7 @@
               "approval-gate"
             ],
             "x-status": "Implemented",
-            "x-source": "the two required checks (`factory.cli.views.CHECKS`)"
+            "x-source": "the two required checks (`factory.application.views.CHECKS`)"
           },
           "state": {
             "type": "string",

@@ -29,7 +29,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
     from factory.cli import commands
-    from factory.cli.errors import CommandError
+    from factory.application.errors import CommandError
 
     try:
         done = commands.decide_blocker(args.repo_dir, args.key, args.blocker, args.decision, args.reason)

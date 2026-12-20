@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import local_cache, records_branch, session as session_module
-from factory.cli import registry, views
-from factory.cli.activity import EVENTS_AT_MOST
-from factory.cli.errors import CommandError
+from factory.application import registry, views
+from factory.application.activity import EVENTS_AT_MOST
+from factory.application.errors import CommandError
 from factory.status import ArtifactError
 
 SETUP_COMMANDS = ("doctor", "init")           # the commands that store their last result for the portfolio
