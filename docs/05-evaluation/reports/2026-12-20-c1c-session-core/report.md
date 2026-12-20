@@ -42,14 +42,14 @@ Run: `PYTHONPATH=src python -m pytest -q tests/unit/test_server_session.py` (26 
 
 ## 5. Checks
 
-- Whole suite in the container (`-n auto`): RESULT_LINE.
+- Whole suite in the container (`-n auto`): **2004 passed, 15 skipped** (6 min 14 s), on the tree of commit 59349bc. A first run before two test fixes gave 2 failed, 2002 passed, 15 skipped: the import check of FR-195 (`test_application_layer.py` now allows `factory.center.plans_service` beside `server` and `export` for `serve --session`) and a fixture identifier in `test_session.py`.
 - New tests: `tests/unit/test_server_session.py`, 26 passed.
 - Help against main: the intended differences only (two lines of the overview; `--session` on approve task, approve plan, decide, plan pause, plan resume and serve; the description of `session`).
 - CLI schemas: the output of `make_cli_schemas.py` equals `schemas/cli`; against main only `session-open` and `session-status` differ (the `approves` enum).
 - Record schemas: the output of `make_schemas.py` equals `schemas/`.
-- `actionlint`: exit 0. `make_gate_script.py --check`: exit 0. `check_packages.py`: exit 0. `check_protected_files.py origin/main HEAD` on the host: PROTECTED_LINE.
+- `actionlint`: exit 0. `make_gate_script.py --check`: exit 0. `check_packages.py`: exit 0. `check_protected_files.py origin/main HEAD` on the host: `protected-files: no finding.`, exit 0.
 - `factory serve --mock --port 8791`: 200 on `/`, `/next/`, `/v0/portfolio`.
 
 ## 6. Diff size
 
-DIFF_LINE. Over 400 lines because the package covers four commands with `--session`, the start and the stop of the server, the policy with its schemas, and a test per kind inside and just outside the policy.
+41 files, 1144 lines added and 228 removed (`git diff --shortstat main...HEAD` before this report's last edit): about 410/120 in src and tools, 460/45 in tests and fixtures, 180/55 generated schemas, the rest documents. Over 400 lines because the package covers four commands with `--session`, the start and the stop of the server, the policy with its schemas, and a test per kind inside and just outside the policy.
