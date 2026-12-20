@@ -131,7 +131,7 @@ def test_checkouts_of_the_document_are_the_checkouts_of_the_workflows():
     stated, real = documented(), shipped()
     assert stated[("verify-trusted.yml", "attest")]["checks out"] == "nothing"
     assert real[("verify-trusted.yml", "verify-trusted")]["checkouts"] == [
-        "${{ github.sha }}", "${{ github.event.pull_request.head.sha }}"]
+        "${{ github.sha }}", "${{ github.event.pull_request.head.sha }}", "factory-records"]   # the last for an owner branch only
     assert "head of the pull request" in stated[("verify-trusted.yml", "verify-trusted")]["checks out"]
     assert real[("approval-gate.yml", "approval-gate")]["checkouts"] == [
         "${{ github.event.repository.default_branch }}", "factory-records", "${{ github.event.pull_request.head.sha }}"]
