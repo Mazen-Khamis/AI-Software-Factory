@@ -4,10 +4,11 @@ The server owns one service. It starts `factory plan run` of a plan, and `factor
 of its own: fixed words of the command line, no shell. At most one plan runs per project. The plan goes on while
 no page is open, because nothing of it waits for a page; its answer is kept in the state folder of the project.
 
-When the server stops, the service asks the core to pause every running plan (`factory plan pause`), with the standard
-input of the server: the core writes the pause only at the word of a person at the terminal (ADR-0019, point 3), so a
-server stopped with Ctrl+C in the owner's terminal leaves a recorded pause, and `factory plan resume` with `plan run`
-go on from it. Then the service waits a bounded time for each plan to see the pause and end, and ends it only then.
+When the server stops, the service first asks the core to end each session `factory serve --session` opened
+(`factory session close`: the end record, then the key deleted; ADR-0022, e, SR-056). Then it asks the core to pause
+every running plan (`factory plan pause`), with the standard input of the server: the core writes the pause only at the
+word of a person at the terminal (ADR-0019, point 3), so a server stopped with Ctrl+C in the owner's terminal leaves a
+recorded pause, and `factory plan resume` with `plan run` go on from it. Then the service waits a bounded time for each plan to see the pause and end, and ends it only then.
 
 The process of the core gets the environment of the server without the path of the human key and without the key of
 the assistant (SR-055). What `plan run` needs stays: the path of the recording key, with which it signs work orders,
@@ -38,6 +39,16 @@ NOT_PASSED = ("FACTORY_HUMAN_KEY", "FACTORY_ASSISTANT_API_KEY")     # SR-055: th
 PAUSE_REASON = "factory serve was stopped; the plan pauses so that it can be resumed (FR-191)"
 # A process of its own: Ctrl+C in the terminal of the server reaches the server only, which pauses the plan first.
 OWN_GROUP = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True})
+
+
+# The projects whose session `factory serve --session` opened in this process before the server started (ADR-0022, a);
+# their sessions end when the server stops. Set by the command line, which starts the server; empty for `factory serve`.
+_SESSIONS: list[Path] = []
+
+
+def end_sessions_at_stop(projects: list[Path]) -> None:
+    """Names the projects whose sessions the stop of the server ends (SR-056)."""
+    _SESSIONS[:] = projects
 
 
 class PlanRefused(Exception):
@@ -82,8 +93,9 @@ class PlanService:
     """Starts, follows and, at the stop of the server, pauses the plans of the local server."""
 
     def __init__(self, start_process: Callable[[list[str], Path | None, bool], Any] = spawn,
-                 read_records: Callable[[Path], list] = lambda project: records_of(project, remember_checks=True).read_records()) -> None:
-        self._start, self._records = start_process, read_records
+                 read_records: Callable[[Path], list] = lambda project: records_of(project, remember_checks=True).read_records(),
+                 sessions: Callable[[], list[Path]] = lambda: list(_SESSIONS)) -> None:
+        self._start, self._records, self._sessions = start_process, read_records, sessions
         self._plans: dict[str, Running] = {}
         self._lock = threading.Lock()
 
@@ -125,7 +137,10 @@ class PlanService:
                 "last_record": _last_new(records, running.records_before), "error": answer["error"] if answer else None}
 
     def stop(self, wait: float = STOP_WAIT, sleep: Callable[[float], None] = time.sleep) -> list[dict[str, Any]]:
-        """At the stop of the server: the core pauses each running plan; each is given `wait` seconds to end, then ended."""
+        """At the stop of the server: the core ends each session of the server, then pauses each running plan; each plan is
+        given `wait` seconds to end, then ended. Returns the answers of the pauses."""
+        for project in self._sessions():
+            self._ask_core(project, "session", "close", terminal=True)
         running = [p for p in self._plans.values() if p.process.poll() is None]
         paused = [self._ask_core(p.project, "plan", "pause", p.plan, "--reason", PAUSE_REASON, terminal=True) for p in running]
         deadline = time.monotonic() + wait
@@ -137,7 +152,7 @@ class PlanService:
         return paused
 
     def _ask_core(self, project: Path, *words: str, terminal: bool = False) -> dict[str, Any]:
-        answer = local_cache.state_folder(project) / "plans" / f"{words[1]}-{words[2]}.json"
+        answer = local_cache.state_folder(project) / "plans" / f"{'-'.join(words[1:3])}.json"
         answer.parent.mkdir(parents=True, exist_ok=True)
         process = self._start(core_words(project, *words), answer, terminal)
         try:

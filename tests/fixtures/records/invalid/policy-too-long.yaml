@@ -3,5 +3,5 @@ project: trusscalc
 session:
   approves: [change]
   tasks: all
-  max_hours: 8
+  max_hours: 13
   max_approvals: 10

@@ -10,11 +10,12 @@ from factory import plan as plan_module
 from factory.application import guard, views
 from factory.application.context import _now, _time, Context, Result, resolve
 from factory.application.errors import Refused, Usage, action, command
-from factory.application.keys import _approving_key, _rejecting_key, _with_key
+from factory.application.keys import _approving_key, _rejecting_key, _session_for, _with_key
 from factory.application.recording import (
-    _decide_command, _human, _pushed_or_not, _write, approve_change, merge_change, merge_owner_change, push_if_ahead,
+    _as, _decide_command, _human, _pushed_or_not, _signer, _write, approve_change, merge_change, merge_owner_change, push_if_ahead,
     records_of, REMOTE, unpushed,
 )
+from factory.application.session import end_if_spent
 from factory.application.task import _next_of_phase, _run_of
 from factory.merge import ChangeRefused, Merge
 from factory.records import new_record_id
@@ -23,8 +24,8 @@ DECISIONS = ("retry", "abandon")                     # the decisions the record 
 
 
 def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
-                   show: Callable[[str], None] = print) -> dict[str, Any]:
-    """Decide on a blocker with the human key, and push the records branch (FR-066).
+                   show: Callable[[str], None] = print, session=None) -> dict[str, Any]:
+    """Decide on a blocker with the human key, or the key of an open `session` (ADR-0022), and push the records branch (FR-066).
 
     Shows the blocker before the record is written. Writes nothing if the
     blocker has this decision already; refuses if it has another one.
@@ -46,14 +47,14 @@ def decide_blocker(repo_dir, key, blocker_id: str, decision: str, reason: str,
             raise Refused("decided_otherwise", f"the blocker {blocker_id} has a decision already: "
                                                f"{decided[0].data['decision']} ({decided[0].id}); a decision is not changed")
         return {**result, "record": decided[0].id, "written": False, "commit": None, "pushed": push_if_ahead(records, repo_dir)}
-    principal = _human(records, key)
-    show(f"signs: the decision {decision} on the blocker {blocker_id}, as {principal}")
+    principal, key, named = _signer(records, key, session)
+    show(f"signs: the decision {decision} on the blocker {blocker_id}, {_as(principal, session)}")
     show(f"blocker: {blocker['reason']['code']} - {blocker['reason']['text']}")
     show(f"affects: {blocker['affects']}")
     show(f"reason: {reason.strip()}")
     now = _now()
     record = {"schema": "factory/decision/1", "id": new_record_id("DEC", [r.id for r in found], now), "created": _time(now),
-              "by": principal, "blocker": blocker_id, "decision": decision, "reason": reason.strip()}
+              "by": principal, **named, "blocker": blocker_id, "decision": decision, "reason": reason.strip()}
     commit = _write(records, record, f"decisions/{record['id']}.yaml", key)
     records.push_records(REMOTE)
     return {**result, "record": record["id"], "written": True, "commit": commit, "pushed": True}
@@ -110,6 +111,8 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
     view = context.view(run)
     approval = step.written[0] if step.written else view.approvals[-1].id
     context.report.show(step.action, "green" if step.written else None)
+    if in_session is not None and step.written:
+        end_if_spent(context, in_session)
     data = _change_data(view, approval, bool(step.written), step.pull_request)
     go_on = command(context.command(f"merge {run}"))
     context.report.show("approval-gate runs again on the pull request; the merge needs it green")
@@ -148,14 +151,19 @@ def reject(context: Context, run: str, reason: str | None, session_only: bool = 
     except ChangeRefused as exc:
         raise Refused("change_refused", str(exc), _after_a_refused_change(context, view, str(exc))) from None
     context.report.show(step.action, "green")
+    if in_session is not None:
+        end_if_spent(context, in_session)
     return Result("done", _change_data(view, step.written[0], True, step.pull_request), context.next_from_inbox())
 
 
-def decide(context: Context, blocker: str, decision: str, reason: str) -> Result:
-    """Decides a blocker (FR-066)."""
-    key = _with_key(context, "human")
+def decide(context: Context, blocker: str, decision: str, reason: str, session_only: bool = False) -> Result:
+    """Decides a blocker (FR-066); with --session with the session key under the policy, as the command center asks (ADR-0022)."""
+    key = None if session_only else _with_key(context, "human")
     blocker = resolve(blocker, "BLK", [r.id for r in context.read() if r.kind == "blocker"])
-    done = decide_blocker(context.project, key, blocker, decision, reason, show=context.report.note)
+    in_session = _deciding_session(context, blocker, decision) if session_only else None
+    done = decide_blocker(context.project, key, blocker, decision, reason, show=context.report.note, session=in_session)
+    if done["written"] and in_session is not None:
+        end_if_spent(context, in_session)
     data = {name: done[name] for name in ("blocker", "decision", "record", "written", "task", "run")}
     go_on = command(context.command(f"run {done['task']}" if decision == "retry" else f"approve task {done['task']}"))
     if not done["written"]:
@@ -164,6 +172,17 @@ def decide(context: Context, blocker: str, decision: str, reason: str) -> Result
         return Result("nothing_to_do", data, go_on)
     context.report.show(f"decision {done['record']} written in commit {done['commit']}; the records branch is pushed", "green")
     return Result("done", data, go_on)
+
+
+def _deciding_session(context: Context, blocker_id: str, decision: str):
+    """The session a decision on this blocker is signed with (ADR-0022). Never one that would let a plan go on beyond its
+    budget: a blocker budget_exceeded is decided with the human key (SR-056)."""
+    blocker = next(r for r in context.read() if r.id == blocker_id)
+    again = command(context.command(f'decide {blocker_id} {decision} --note "<why>"'))
+    if blocker.data["reason"]["code"] == "budget_exceeded":
+        raise Refused("outside_policy", f"the blocker {blocker_id} says the budget of a plan is used up; a session never decides "
+                                        "beyond the budget per plan, and nothing was signed", again)
+    return _session_for(context, "decision", again, task=blocker.data["affects"]["task"])
 
 
 def merge(context: Context, run: str) -> Result:

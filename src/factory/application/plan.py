@@ -13,18 +13,20 @@ from factory.application import views
 from factory.application.context import _now, _plan_id, _time, Context, Result
 from factory.application.errors import Environment, Refused, Usage, action, command
 from factory.application.intent import _draft_to_merge, _merge_draft, _sign_merged_draft
-from factory.application.keys import _with_key
+from factory.application.keys import _session_for, _with_key
 from factory.application.recording import (
-    _decide_command, _human, _pushed_or_not, _write, push_if_ahead, records_of, REMOTE,
+    _as, _decide_command, _pushed_or_not, _signer, _write, push_if_ahead, records_of, REMOTE,
 )
+from factory.application.session import end_if_spent
 from factory.records import new_record_id
 from factory.status import read_task
 
 from factory.application import seams
 
 
-def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, show: Callable[[str], None] = print) -> dict[str, Any]:
-    """Approve a plan with the human key: one approval of states with the field `plan`, covering the frame, the plan and
+def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, show: Callable[[str], None] = print,
+                        session=None) -> dict[str, Any]:
+    """Approve a plan with the human key, or the key of an open `session` (ADR-0022): one approval of states with the field `plan`, covering the frame, the plan and
     every task of the plan with its requirement and tests (FR-181, proposed); the records branch is pushed.
 
     Shows the summary of the plan (its goal, every task with its purpose and allowed paths, the budget) and every state
@@ -45,15 +47,15 @@ def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, sh
     result = {"plan": plan_id, "tasks": plan_module.task_ids(plan), "covers": covers}
     if existing:
         return {**result, "approval": existing, "written": False, "commit": None, "pushed": push_if_ahead(records, repo_dir)}
-    principal = _human(records, key)
-    show(f"signs: approval of the plan {plan_id} at the commit {head} of the default branch, as {principal}")
+    principal, key, named = _signer(records, key, session)
+    show(f"signs: approval of the plan {plan_id} at the commit {head} of the default branch, {_as(principal, session)}")
     for line in plan_module.summary_lines(repo_dir, head, plan):
         show(line)
     for cover in covers:
         show(f"approves: {cover['kind']} {cover['ref']} {cover['state']}")
     now = _now()
     approval = {"schema": "factory/approval/1", "id": new_record_id("APR", [r.id for r in found], now),
-                "created": _time(now), "by": principal, "plan": plan_id, "covers": covers}
+                "created": _time(now), "by": principal, **named, "plan": plan_id, "covers": covers}
     if note:
         approval["note"] = note
     commit = _write(records, approval, f"approvals/states/{approval['id']}.yaml", key)
@@ -61,7 +63,8 @@ def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, sh
     return {**result, "approval": approval["id"], "written": True, "commit": commit, "pushed": True}
 
 
-def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, note: str | None, poll: float) -> Result:
+def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, note: str | None, poll: float,
+                        session_only: bool) -> Result:
     """One approval puts the draft of a plan in force: merged as an owner change, then the plan signed (FR-181, proposed)."""
     task = re.fullmatch(r"draft/(TASK-\d{4})", from_draft)
     if task is None:
@@ -78,19 +81,35 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, no
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve plan {plan_id} --from {found.branch}")
-    sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note)
-    return _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}", f"plan status {plan_id}",
-                              {"tasks": plan_module.task_ids(plan)})
+    in_session = _plan_session(context, plan, f"approve plan {plan_id} --from {from_draft}") if session_only else None
+    merged = _merge_draft(context, key, found, data, approves, poll, f"approve plan {plan_id} --from {found.branch}", in_session)
+    sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session)
+    return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
+                                                                   f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}))
 
 
-def approve_plan(context: Context, plan: str, note: str | None = None, from_draft: str | None = None, poll: float = 30) -> Result:
-    """Approves a plan: one signature for the frame, the plan and every task with its requirement and tests (FR-181)."""
-    key = _with_key(context, "human")
+def _plan_session(context: Context, plan: dict[str, Any], typed: str):
+    """The session an approval of this plan is signed with: the policy lists the plan, and its budget lies within the
+    budget per plan of the policy (ADR-0022, b; SR-056)."""
+    return _session_for(context, "plan", command(context.command(typed)), plan=plan["id"], cost=plan["budget"]["cost_usd"])
+
+
+def _ended_if_spent(context: Context, in_session, result: Result) -> Result:
+    if in_session is not None and result.data["written"]:
+        end_if_spent(context, in_session)
+    return result
+
+
+def approve_plan(context: Context, plan: str, note: str | None = None, from_draft: str | None = None, poll: float = 30,
+                 session_only: bool = False) -> Result:
+    """Approves a plan: one signature for the frame, the plan and every task (FR-181); with --session in a session (ADR-0022)."""
+    key = None if session_only else _with_key(context, "human")
     plan_id = _plan_id(plan)
     if from_draft:
-        return _approve_plan_draft(context, key, plan_id, from_draft, note, poll)
-    done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note)
+        return _approve_plan_draft(context, key, plan_id, from_draft, note, poll, session_only)
+    in_session = (_plan_session(context, plan_module.read_plan(context.project, context.head, plan_id), f"approve plan {plan_id}")
+                  if session_only else None)
+    done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note, session=in_session)
     data = {name: done[name] for name in ("plan", "approval", "written", "covers", "tasks")}
     go_on = command(context.command(f"plan status {plan_id}"))
     if not done["written"]:
@@ -98,7 +117,7 @@ def approve_plan(context: Context, plan: str, note: str | None = None, from_draf
                             + _pushed_or_not(done["pushed"]))
         return Result("nothing_to_do", data, go_on)
     context.report.show(f"approval {done['approval']} written in commit {done['commit']}; the records branch is pushed", "green")
-    return Result("done", data, go_on)
+    return _ended_if_spent(context, in_session, Result("done", data, go_on))
 
 
 def plan_status(context: Context, plan: str) -> Result:
@@ -129,23 +148,28 @@ def plan_list(context: Context) -> Result:
     return Result("done", {"plans": plans_data(context, context.read())}, context.next_from_inbox())
 
 
-def plan_pause(context: Context, plan: str, reason: str) -> Result:
+def plan_pause(context: Context, plan: str, reason: str, session_only: bool = False) -> Result:
     """Pauses a plan: a record with the recording key; nothing of the plan starts or merges until it is resumed (FR-182)."""
-    return _plan_control(context, plan, "pause", reason)
+    return _plan_control(context, plan, "pause", reason, session_only)
 
 
-def plan_resume(context: Context, plan: str, reason: str | None = None) -> Result:
+def plan_resume(context: Context, plan: str, reason: str | None = None, session_only: bool = False) -> Result:
     """Resumes a paused plan: a record with the recording key, at the word of a person at the terminal (FR-182)."""
-    return _plan_control(context, plan, "resume", reason or "resumed by the owner")
+    return _plan_control(context, plan, "resume", reason or "resumed by the owner", session_only)
 
 
-def _plan_control(context: Context, plan: str, action_name: str, reason: str) -> Result:
+def _plan_control(context: Context, plan: str, action_name: str, reason: str, session_only: bool) -> Result:
+    """The record of a pause or a resumption. The owner's word is a person at the terminal, or with --session a confirmed
+    click inside a session whose policy lists the plan (ADR-0019, point 3, as RC-019 adds to it); such a record names the
+    session and counts toward its count."""
     key = _with_key(context, "recording")
-    if not seams.stdin_is_terminal():
+    if not session_only and not seams.stdin_is_terminal():
         raise Environment("no_terminal", f"plan {action_name} is the word of a person at the terminal; nothing was written",
                           action("run this command yourself, in a terminal"))
     plan_id = _plan_id(plan)
     plan_module.read_plan(context.project, context.head, plan_id)                 # the plan must exist on main
+    in_session = (_session_for(context, "plan-control", command(context.command(f"plan {action_name} {plan_id}")), plan=plan_id)
+                  if session_only else None)
     records = context.read()
     paused = plan_module.paused_by(records, plan_id)
     data = {"plan": plan_id, "action": action_name, "record": None, "written": False, "pushed": False}
@@ -156,12 +180,15 @@ def _plan_control(context: Context, plan: str, action_name: str, reason: str) ->
     now = context.clock.now()
     record = {"schema": "factory/plan-control/1", "id": new_record_id("PLC", [r.id for r in records], now), "created": _time(now),
               "by": "factory", "plan": plan_id, "action": action_name, "reason": reason}
+    if in_session is not None:
+        record.update(session=in_session.id, policy=in_session.policy_hash)
     _write(context.records, record, f"plan-controls/{record['id']}.yaml", key)
     pushed = push_if_ahead(context.records, context.project)
     data.update(record=record["id"], written=True, pushed=pushed)
     what = "paused: nothing of it starts or merges until it is resumed" if action_name == "pause" else "resumed: its tasks may start and merge again"
     context.report.show(f"plan {plan_id} {what} ({record['id']})" + _pushed_or_not(pushed), "green")
-    return Result("done", data, go_on if action_name == "pause" else command(context.command(f"plan run {plan_id}")))
+    return _ended_if_spent(context, in_session,
+                           Result("done", data, go_on if action_name == "pause" else command(context.command(f"plan run {plan_id}"))))
 
 
 def plans_data(context: Context, records: list) -> list[dict[str, Any]]:

@@ -31,6 +31,14 @@
     "reason": {
       "type": "string",
       "minLength": 1
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "policy": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
     }
   },
   "required": [
@@ -42,5 +50,17 @@
     "action",
     "reason"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "dependentRequired": {
+        "session": [
+          "policy"
+        ],
+        "policy": [
+          "session"
+        ]
+      }
+    }
+  ]
 }

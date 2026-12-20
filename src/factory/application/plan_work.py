@@ -16,6 +16,7 @@ from factory.application.keys import _forbidden_credentials, _open_session, _wit
 from factory.application.recording import (
     _decide_command, adapter_name as _adapter_name, approve_change, merge_change, REMOTE, STILL_OPEN, TEST_ADAPTER,
 )
+from factory.application.session import end_if_spent
 from factory.merge import ChangeRefused
 from factory.records import RecordError
 from factory.runs import StartedRun
@@ -161,6 +162,7 @@ def _grade_one(context: Context, run: str, plan: dict[str, Any], head: str, note
     if not step.written:
         return False
     note(f"{run}: approved with grade 1 by the session {opened.id}: {step.written[0]}, every criterion checked")
+    end_if_spent(context, opened)
     return True
 
 

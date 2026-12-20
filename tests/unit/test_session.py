@@ -170,7 +170,7 @@ def test_open_is_refused_without_a_valid_signed_policy_or_a_gate_that_knows_sess
     refused = made.factory("session", "open")                                        # no policy at all
     assert refused.code == 1 and "REFUSED (policy_invalid)" in refused.out and "does not exist" in refused.out, refused
 
-    on_main(made, policy=POLICY.replace(b"max_hours: 4", b"max_hours: 8"))         # a policy outside the bounds
+    on_main(made, policy=POLICY.replace(b"max_hours: 4", b"max_hours: 13"))        # a policy outside the bounds (ADR-0022: twelve)
     refused = made.factory("session", "open")
     assert refused.code == 1 and "REFUSED (policy_invalid)" in refused.out and "max_hours" in refused.out
 
@@ -206,30 +206,36 @@ def test_approval_after_valid_until_is_refused_and_close_writes_no_end_record(ma
     assert not key_files(made)[0].exists()
 
 
-@pytest.mark.req("FR-173")
-def test_approval_beyond_the_count_of_the_grant_is_refused(made):
-    first, second = opened(made, TASK, OTHER_TASK, max_approvals=1)
-    assert made.factory("approve", "change", first).code == 0
-    refused = made.factory("approve", "change", second)
-    assert refused.code == 1 and "has given its 1 decisions" in refused.out
-    assert len(change_approvals(made)) == 1 and made.factory("session", "status", "--json").json["data"]["approvals_left"] == 0
+@pytest.mark.req("FR-173", "SR-056")
+def test_the_count_of_a_session_takes_approvals_rejections_decisions_and_plan_controls_alike(made):
+    opened(made, max_approvals=2)
+    (grant,) = made.records("grant")
+    session = session_module.find_open(made.project.repo, made.project.read())
+    now = int(made.clock.now().timestamp())
+    for first, second in (("approval", "rejection"), ("decision", "plan-control")):
+        assert session.problems([_counted(grant.id, first)], now) == []
+        beyond = session.problems([_counted(grant.id, first), _counted(grant.id, second)], now)
+        assert any("has given its 2 decisions" in problem for problem in beyond), beyond
 
 
-@pytest.mark.req("FR-172", "FR-173")
-def test_a_session_that_gave_all_its_decisions_is_still_open_and_close_writes_its_end_record(made):
+def _counted(grant_id, kind):
+    """A record of this kind that names the session, for the check of the core alone."""
+    from factory.records_branch import Record
+    return Record(kind, f"X-{kind}", f"{kind}/x.yaml", "0" * 40, f"{grant_id}@role-session", {"session": grant_id}, ())
+
+
+@pytest.mark.req("FR-172", "FR-173", "SR-056")
+def test_a_session_that_gave_all_its_signatures_ends_with_its_end_record_and_its_key_deleted(made):
     first, second = opened(made, TASK, OTHER_TASK, max_approvals=1)
     (grant,) = made.records("grant")
-    assert made.factory("approve", "change", first).code == 0
-    status = made.factory("session", "status", "--json").json["data"]
-    assert (status["open"], status["approvals_left"], status["ended"]) == (True, 0, [])          # the count ends nothing
-    again = made.factory("session", "open", "--json")
-    assert again.json["outcome"] == "nothing_to_do" and again.json["data"]["session"] == grant.id and len(made.records("grant")) == 1
-    closed = made.factory("session", "close", "--json")
-    assert closed.code == 0 and closed.json["data"]["record"] and closed.json["data"]["approvals"] == 1, closed
-    (end,) = made.records("session-end")
+    approved = made.factory("approve", "change", first)
+    assert approved.code == 0 and f"the session {grant.id} has given its 1 signatures and has ended with END-" in approved.out
+    (end,) = made.records("session-end")                                    # ADR-0022, (e): the count ends the session
     assert end.data["session"] == grant.id and end.data["approvals"] == 1 and end.signer == f"{grant.id}@role-session"
-    assert not key_files(made)[0].exists()
+    assert not key_files(made)[0].exists() and "no session is open" in made.factory("session", "status").out
     assert made.factory("approve", "change", second, "--session", "--json").json["error"]["code"] == "no_session"    # it is over
+    closed = made.factory("session", "close", "--json")
+    assert closed.json["outcome"] == "nothing_to_do" and len(made.records("session-end")) == 1
 
 
 @pytest.mark.req("FR-173")
@@ -381,18 +387,19 @@ def test_a_session_key_signs_nothing_before_its_grant(tmp_path):
 
 
 @pytest.mark.req("SR-047")
-@pytest.mark.parametrize("case", ["grant by the factory", "states", "another session", "rejection of another session",
-                                  "end by the human", "decision"])
+@pytest.mark.parametrize("case", ["grant by the factory", "states of another session", "another session",
+                                  "rejection of another session", "end by the human", "plan control"])
 def test_a_commit_a_session_key_may_not_sign_makes_the_records_invalid(granted, case):
     change = f"approvals/changes/{APPROVED_COMMIT}/APR-20261205T100000Z-5e55a1.yaml"
     if case == "grant by the factory":
         granted.commit("factory-records", {"sessions/SES-20261124T201700Z-5e5511.yaml": grant_of(granted.session, "SES-20261124T201700Z-5e5511")},
                        key=granted.factory)
         assert "role human, but the commit is signed by factory@role-factory" in invalid(granted)
-    elif case == "states":
-        states = fixture("approval-states.yaml").replace(b"by: owner@role-human", f"by: {SESSION}\nsession: {GRANT}\npolicy: \"sha256:{'0' * 64}\"".encode())
+    elif case == "states of another session":                            # ADR-0022: a session approves states in its own name only
+        other = "SES-20261205T091000Z-5e5511"
+        states = fixture("approval-states.yaml").replace(b"by: owner@role-human", f"by: {SESSION}\nsession: {other}\npolicy: \"sha256:{'0' * 64}\"".encode())
         granted.commit("factory-records", {PATHS["approval-states.yaml"]: states}, key=granted.session)
-        assert "covers" in invalid(granted)                              # the format itself refuses it (FR-007)
+        assert f"names the session {other}, but the commit is signed with the key of {GRANT}" in invalid(granted)
     elif case == "another session":
         other = "SES-20261205T091000Z-5e5511"
         granted.commit("factory-records", {f"sessions/{other}.yaml": grant_of(keygen(granted.keys, "other"), other)}, key=granted.human)
@@ -407,16 +414,17 @@ def test_a_commit_a_session_key_may_not_sign_makes_the_records_invalid(granted, 
         granted.commit("factory-records", {"sessions/ends/END-20261205T113000Z-e4d000.yaml": fixture("session-end.yaml")},
                        key=granted.human)
         assert "role session, but the commit is signed by owner@role-human" in invalid(granted)
-    else:
-        granted.commit("factory-records", {PATHS["decision.yaml"]: fixture("decision.yaml")}, key=granted.session)
-        assert f"role human, but the commit is signed by {SESSION}" in invalid(granted)
+    else:                                                                 # a pause keeps the recording key, also in a session
+        granted.commit("factory-records", {PATHS["plan-control.yaml"]: fixture("plan-control.yaml")}, key=granted.session)
+        assert f"role factory, but the commit is signed by {SESSION}" in invalid(granted)
 
 
 @pytest.mark.req("SR-047")
-def test_write_record_refuses_the_session_key_for_a_decision_and_the_human_key_for_a_record_of_a_session(granted):
+def test_write_record_refuses_the_session_key_for_a_grant_and_the_human_key_for_a_record_of_a_session(granted):
     head = granted.head()
     with pytest.raises(WriteRefused, match=f"role human, not with the key of {SESSION}"):
-        granted.records.write_record(granted.source("decision.yaml"), PATHS["decision.yaml"], granted.session)
+        other = "SES-20261124T201700Z-5e5511"
+        granted.records.write_record(granted.source("grant.yaml", grant_of(granted.session, other)), f"sessions/{other}.yaml", granted.session)
     approval = granted.source("approval-session.yaml", approval_of_session())
     with pytest.raises(WriteRefused, match="belongs to owner@role-human"):
         granted.records.write_record(approval, f"approvals/changes/{APPROVED_COMMIT}/APR-20261205T100000Z-5e55a1.yaml", granted.human)
@@ -493,9 +501,12 @@ def test_reject_with_session_is_refused_without_a_session_with_the_command_for_t
 def test_reject_with_session_is_refused_beyond_the_count_and_after_valid_until(made):
     run, other = opened(made, TASK, OTHER_TASK, max_approvals=1)
     assert made.factory("approve", "change", run, "--session", "--json").code == 0
-    beyond = made.factory("reject", other, "--session", "--reason", "No.", "--json")
-    assert beyond.code == 1 and "has given its 1 decisions" in beyond.json["error"]["text"], beyond
-    made.clock.advance(4 * 60 + 1)
+    beyond = made.factory("reject", other, "--session", "--reason", "No.", "--json")          # the count ended the session
+    assert beyond.code == 1 and beyond.json["error"]["code"] == "no_session", beyond
+    assert made.records("rejection") == []
+    on_main(made, POLICY.replace(b"max_hours: 4", b"max_hours: 5"))                          # a new session, under a new policy
+    assert made.factory("session", "open").code == 0
+    made.clock.advance(5 * 60 + 1)
     late = made.factory("reject", other, "--session", "--reason", "No.", "--json")
     assert late.code == 1 and "which has passed" in late.json["error"]["text"], late
     assert made.records("rejection") == [] and [p["state"] for p in made.github.pulls] == ["open", "open"]

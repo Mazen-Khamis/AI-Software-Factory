@@ -1,4 +1,4 @@
-"""The session key (ADR-0013, ADR-0022): open a session, its status, close it."""
+"""The session key (ADR-0013, ADR-0022): open a session, its status, close it, and its end at its count."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def session_open(context: Context, plans: list[str] | None = None) -> Result:
     key_file = session_module.make_key(context.project)
     data = session_module.grant_record(grant_id, principal, key_file, policy, now, plans)
     context.report.note(f"signs: grant of the session {grant_id}, as {principal}")
-    context.report.note(f"grants: approvals of changes until {data['valid_until']}, at most {data['max_approvals']}, "
+    context.report.note(f"grants: {', '.join(policy.approves)} until {data['valid_until']}, at most {data['max_approvals']} signatures, "
                         f"under the policy {policy.hash} signed by {policy.signer}"
                         + (f"; routine changes of the plan{'s' if len(plans) > 1 else ''} {', '.join(plans)} are approved by the core "
                         "by itself (grade 1)" if plans else ""))
@@ -89,6 +89,31 @@ def session_close(context: Context) -> Result:
     if opened is None:
         context.report.show("no session is open; nothing was written")
         return Result("nothing_to_do", {"open": False, "session": None, "record": None, "approvals": 0})
+    written, ended, pushed = _end(context, opened, records)
+    approvals = len(opened.decisions(records))
+    if written:
+        context.report.show(f"session {opened.id} closed with {written} after {approvals} decisions; its key is deleted"
+                            + _pushed_or_not(pushed), "green")
+    else:
+        context.report.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
+    return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals})
+
+
+def end_if_spent(context: Context, opened: session_module.OpenSession) -> None:
+    """Ends the session once it has given its count: its end record, and its key deleted (ADR-0022, e)."""
+    records = context.read()
+    if len(opened.decisions(records)) < opened.max_approvals:
+        return
+    written, ended, pushed = _end(context, opened, records)
+    context.report.show(f"the session {opened.id} has given its {opened.max_approvals} signatures and has ended"
+                        + (f" with {written}" if written else f": {'; '.join(ended)}") + "; its key is deleted", "yellow")
+
+
+def _end(context: Context, opened: session_module.OpenSession, records: list) -> tuple[str | None, list[str], bool]:
+    """Writes the end record of a session that is still valid, and deletes its key in every case (FR-172).
+
+    Returns the end record written or None, why the session had ended before, and whether the records branch was pushed.
+    """
     now = _epoch(context)
     ended = opened.over(records, now)                      # a session that gave all its decisions still writes its end record
     written = None
@@ -101,14 +126,7 @@ def session_close(context: Context) -> Result:
             written = end_id
     finally:
         session_module.delete_key(context.project)         # the key goes in every case: a session ends on this machine
-    pushed = push_if_ahead(context.records, context.project) if written else False
-    approvals = len(opened.decisions(records))
-    if written:
-        context.report.show(f"session {opened.id} closed with {written} after {approvals} decisions; its key is deleted"
-                            + _pushed_or_not(pushed), "green")
-    else:
-        context.report.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
-    return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals})
+    return written, ended, push_if_ahead(context.records, context.project) if written else False
 
 
 def _session_data(context: Context, opened: session_module.OpenSession, records: list, now: int) -> dict[str, Any]:

@@ -95,7 +95,7 @@ event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": 
              "stage": maybe({"enum": STAGES}), "text": text})
 
 policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number,
-                     "approves": many({"enum": ["change", "plan-change"]}),
+                     "approves": many({"enum": ["change", "plan-change", "states", "plan", "decision", "plan-control"]}),   # ADR-0022
                      "plans": {"anyOf": [{"type": "null"}, {"const": "all"}, many(rid("PLN"))]}})
 
 STEP_KINDS = ["clone", "file", "key", "github", "check"]

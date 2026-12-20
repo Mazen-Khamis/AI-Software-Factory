@@ -1,0 +1,8 @@
+schema: factory/plan-control/1
+id: PLC-20261220T120000Z-3c4d60
+created: "2026-12-20T12:00:00Z"
+by: factory
+session: SES-20261220T090000Z-5e5511
+plan: PLN-20261213T100000Z-1a2b3c
+action: resume
+reason: Resumed by a click in the command center.

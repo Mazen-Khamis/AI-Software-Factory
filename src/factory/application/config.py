@@ -12,6 +12,9 @@ The project has one source more, between the variable and the file: the
 working directory, if it is a project of the factory. A file in the home
 folder must not move a command that is typed inside one project to another
 one. Every call says which project it works on and where that came from.
+
+A process that `factory serve` runs, and the server itself, carry the marker
+FACTORY_NO_HUMAN_KEY=1: there the human key has no source at all (SR-055).
 """
 
 from __future__ import annotations
@@ -29,6 +32,8 @@ from factory.application.errors import Environment, Usage, action
 # name in the configuration -> environment variable
 VARIABLES = {"project": "FACTORY_PROJECT", "human_key": "FACTORY_HUMAN_KEY",
              "recording_key": "FACTORY_RECORDING_KEY", "gh": "FACTORY_GH"}
+# Set by `factory serve` for itself and every process it starts: no human key is resolved there (SR-055, ADR-0022).
+NO_HUMAN_KEY = "FACTORY_NO_HUMAN_KEY"
 # The projects that are not open and that the owner lets the assistant of the command center answer for (SR-046, proposed).
 ASSISTANT_PROJECTS = "assistant_projects"
 # The model access of a role of the team (ADR-0020, point 5, proposed): one table per role, names only.
@@ -140,6 +145,9 @@ class Config:
         """The path of the human or the recording key. Stops with exit 3 if none is configured or the file is missing."""
         path = self.human_key if role == "human" else self.recording_key
         option, variable = f"--{role}-key", VARIABLES[f"{role}_key"]
+        if not path and role == "human" and os.environ.get(NO_HUMAN_KEY) == "1":
+            raise Environment("key_not_configured", f"this process runs under factory serve ({NO_HUMAN_KEY}=1), where the human key "
+                              "is never used; nothing was signed", action("run this command yourself, in your terminal"))
         if not path:
             raise Environment("key_not_configured", f"no path of the {role} key: give {option}, or set {variable}",
                               action(f"set {variable} to the path of the {role} key"))
@@ -191,8 +199,9 @@ def load(options) -> Config:
             project, source = Path("."), WORKING_DIRECTORY
     if from_file is None:
         from_file = read_file()
+    human_key = None if os.environ.get(NO_HUMAN_KEY) == "1" else value("human_key")     # SR-055: none under factory serve
     return Config(project=project, project_source=source, project_option=option,
-                  human_key=value("human_key"), recording_key=value("recording_key"), gh=value("gh"), repo=repo,
+                  human_key=human_key, recording_key=value("recording_key"), gh=value("gh"), repo=repo,
                   roles=from_file.get(ROLES, {}))
 
 

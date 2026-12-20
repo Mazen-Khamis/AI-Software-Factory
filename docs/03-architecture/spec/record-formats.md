@@ -39,6 +39,7 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | default | `.factory/policy.yaml`, `.factory/policy.yaml.sig` | policy of the project for sessions, with its detached signature (RC-005, ADR-0013) | human |
 | `factory-records` | `sessions/SES-….yaml` | grant of a session (RC-005) | human |
 | `factory-records` | `approvals/changes/<commit>/APR-….yaml` | approval of a change given in a session, `by` the session (RC-005) | session key |
+| `factory-records` | `approvals/states/APR-….yaml`, `decisions/DEC-….yaml` | approval of a task's states or of a plan, decision on a blocker, given in a session opened at the start of the server (ADR-0022) | session key |
 | `factory-records` | `sessions/ends/END-….yaml` | end of a session (RC-005) | session key |
 | `factory-records` | `role-runs/RR-….yaml` | run of a role of the team on one change (RC-016, ADR-0020, proposed) | factory |
 | `factory-records` | `reviews/REV-….yaml` | review of a reviewing role: findings and verdict (RC-016, proposed) | factory |
@@ -233,7 +234,7 @@ covers:
 reason: The change solves the task in a way the owner does not want.
 ```
 
-**Approval of a change in a session** (RC-005 and [ADR-0013](../adr/ADR-0013-session-key.md), accepted 6 Dec 2026). The same path and form as the approval of a change, but `by` is the principal of the session, `<grant id>@role-session`, the commit is signed with the session key, and two fields name the session and the policy it was given under. An approval of states never has them: the format refuses one that does.
+**Approval of a change in a session** (RC-005 and [ADR-0013](../adr/ADR-0013-session-key.md), accepted 6 Dec 2026). The same path and form as the approval of a change, but `by` is the principal of the session, `<grant id>@role-session`, the commit is signed with the session key, and two fields name the session and the policy it was given under.
 
 ```yaml
 by: SES-20261205T090000Z-5e5510@role-session
@@ -266,23 +267,36 @@ covers:
   - {kind: change, ref: TASK-0001, commit: "<40 hex>", evidence: EV-…}
 ```
 
-**Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; RC-005). Written by `factory session open`, signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the approval and the rejection of a change and the end of this session only (ADR-0013, point 3).
+**Approval of states, of a plan, and a decision in a session** ([ADR-0022](../adr/ADR-0022-session-at-server-start.md), RC-018; added on 20 Dec 2026, not reviewed). Inside a session, as `factory serve --session` opens it, the core signs with the session key, at a confirmed click (`approve task … --session`, `approve plan … --session`, `decide … --session`), the approval of a task's states (also after the owner commit of a draft, signed with the session key under the principal `<grant id>@role-session`, ADR-0022 decision 1), the approval of a plan and the decision on a blocker; each only if the policy lists its kind and the project, the task or the plan, and for a plan only within `budget_per_plan_usd`. The record has the path and the form of its kind as the human key writes it, with `by` the principal of the session and the two fields `session` and `policy`. A session never decides a blocker `budget_exceeded`. Each counts toward the count of the session.
+
+```yaml
+by: SES-20261220T090000Z-5e5511@role-session
+session: SES-20261220T090000Z-5e5511
+policy: "sha256:…"
+blocker: BLK-20261124T204000Z-4a5b6c
+decision: retry
+reason: Decided in the command center within the session.
+```
+
+**Pause and resumption of a plan in a session** (RC-019, ADR-0019 point 3 as added to). `plan pause … --session` and `plan resume … --session` write the record `plan-control` with the recording key, `by: factory`, as before, without a terminal, and only if the policy lists `plan-control` and the plan; the record then names the session and its policy, and counts toward the count of the session. A pause at the stop of the server by Ctrl+C names no session.
+
+**Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; RC-005). Written by `factory session open`, and by `factory serve --session` once per project before the server starts (ADR-0022), signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the records named above that name this session and the end of this session only (ADR-0013, point 3, as ADR-0022 adds to it).
 
 ```yaml
 session_key: ssh-ed25519 AAAA…       # the public half; the private half is a file of the human's user, deleted at the close
 policy: "sha256:…"                   # the hash of .factory/policy.yaml at the head of the default branch
-valid_until: 2026-12-05T13:00:00Z    # at most four hours after created, and not more than the policy allows
+valid_until: 2026-12-05T13:00:00Z    # at most twelve hours after created (ADR-0022), and not more than the policy allows
 max_approvals: 10                    # at most ten, and not more than the policy allows
 plans: [PLN-20261213T100000Z-1a2b3c]  # RC-015, proposed: the plans whose routine changes the core approves by itself in this session
                                      # (`factory session open --plan`); only plans the policy allows; absent for a session of changes only
 ```
 
-**End of a session** (`sessions/ends/END-….yaml`, schema `factory/session-end/1`; RC-005). Written by `factory session close`, signed with the session key, before `valid_until`; after it the session has ended by its time and no end record is written.
+**End of a session** (`sessions/ends/END-….yaml`, schema `factory/session-end/1`; RC-005). Written by `factory session close`, signed with the session key, before `valid_until`; after it the session has ended by its time and no end record is written. Since ADR-0022 also written by the core when the session has given its count, and, through `factory session close`, when `factory serve --session` stops; the key is deleted in each case.
 
 ```yaml
 by: SES-20261205T090000Z-5e5510@role-session
 session: SES-20261205T090000Z-5e5510
-approvals: 2                         # how many approvals the session gave
+approvals: 2                         # how many records the session counted: approvals, rejections, decisions, plan controls
 ```
 
 **Policy of the project** (`.factory/policy.yaml` on the default branch, schema `factory/policy/1`; RC-005). Not a record: a file of the default branch like the frame, changed only through an owner change, signed as a file by the human: `ssh-keygen -Y sign -f <human key> -n factory-policy .factory/policy.yaml` writes `.factory/policy.yaml.sig` next to it. A policy whose signature does not verify in that namespace against a human approver on the list of signers of the same commit is no policy.
@@ -291,9 +305,9 @@ approvals: 2                         # how many approvals the session gave
 schema: factory/policy/1
 project: trusscalc
 session:
-  approves: [change]                 # in stage A.1 only change; with RC-015 (proposed) also plan-change, see below
+  approves: [change]                 # in stage A.1 only change; with RC-015 also plan-change; with ADR-0022 more, see below
   tasks: all                         # or a list of task identifiers
-  max_hours: 4                       # at most 4
+  max_hours: 4                       # at most 12 since ADR-0022 (4 before)
   max_approvals: 10                  # at most 10
 ```
 
@@ -305,6 +319,21 @@ session:
   tasks: all
   plans: [PLN-20261213T100000Z-1a2b3c]   # or all
   max_hours: 4
+  max_approvals: 10
+```
+
+With ADR-0022 (RC-018; added on 20 Dec 2026, not reviewed) `approves` may also hold the kinds a session opened at the start of the server signs: `states` (the approval of a task's states, also of a draft), `plan` (the approval of a plan), `decision` (the decision on a blocker) and `plan-control` (the pause and the resumption of a plan, written with the recording key). A policy that lists one of them must list `projects`, `all` or a list of repositories `owner/name`, and a session signs those kinds for a listed project only; `plan` and `plan-control` need `plans`; `plan` needs `budget_per_plan_usd`, the most in US dollars the budget of a plan may name to be approved in a session (a plan without a budget in money is not approved in a session). `max_hours` may be up to 12. A policy without these fields means what it meant before: a change of every project, nothing of these kinds. Closing its own session is always allowed. An example, which no project holds by itself:
+
+```yaml
+schema: factory/policy/1
+project: trusscalc
+session:
+  approves: [change, states, plan, decision, plan-control]
+  tasks: all
+  plans: all
+  projects: [owner/trusscalc]
+  budget_per_plan_usd: 5
+  max_hours: 12
   max_approvals: 10
 ```
 

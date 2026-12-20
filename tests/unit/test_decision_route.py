@@ -140,8 +140,9 @@ def test_a_confirmed_click_on_reject_in_a_session_writes_the_rejection_with_the_
         nothing_of_a_key_in(json.dumps(answer), made)
         assert page.session()["approvals_left"] == 1                           # a rejection counts toward the same limit
         status, answer = page.decide(other, "approve")
-        assert status == 200 and page.session()["approvals_left"] == 0
+        assert status == 200 and page.session()["open"] is False               # the count ends the session (ADR-0022, e)
     (rejection,) = made.records("rejection")
+    assert len(made.records("session-end")) == 1
     (grant,) = made.records("grant")
     assert rejection.signer == rejection.data["by"] == f"{grant.id}@role-session" and rejection.data["session"] == grant.id
     assert rejection.data["reason"] == "Not this way: the forces are summed, not per member."      # as typed, trimmed, nothing else
@@ -174,8 +175,9 @@ def test_the_core_refuses_a_rejection_beyond_the_count_and_after_valid_until(mad
     run, other = opened(made, TASK, OTHER_TASK, max_approvals=1)
     with live(made) as page:
         assert page.decide(run, "approve")[0] == 200
-        status, answer = page.decide(other, "reject", reason="No.")
-        assert status == 409 and "has given its 1 decisions" in answer["error"]["text"], answer
+        status, answer = page.decide(other, "reject", reason="No.")             # the count ended the session (ADR-0022, e)
+        assert status == 409 and answer["error"]["code"] == "no_session", answer
+        assert made.factory("session", "open").code == 0
         made.clock.advance(4 * 60 + 1)
         status, answer = page.decide(other, "reject", reason="No.")
         assert status == 409 and "which has passed" in answer["error"]["text"], answer
@@ -202,13 +204,14 @@ def test_the_core_refuses_a_task_outside_the_policy_a_session_past_its_time_and_
         assert status == 409 and answer["error"]["code"] == "change_refused" and "does not allow" in answer["error"]["text"]
         status, answer = page.decide(other, "approve")                         # the one approval the policy allows
         assert status == 200 and answer["data"]["written"] is True, answer
-        status, answer = page.decide(run, "approve")                           # beyond the count, and still outside the policy
-        assert status == 409 and "has given its 1 decisions" in answer["error"]["text"], answer
+        status, answer = page.decide(run, "approve")                           # the count ended the session (ADR-0022, e)
+        assert status == 409 and answer["error"]["code"] == "no_session", answer
+        assert made.factory("session", "open").code == 0
         made.clock.advance(4 * 60 + 1)
-        status, answer = page.decide(run, "approve")                           # and past its time
+        status, answer = page.decide(run, "approve")                           # a new session past its time
         assert status == 409 and "which has passed" in answer["error"]["text"], answer
         session = page.session()
-        assert (session["open"], session["approvals_left"], len(session["ended"])) == (False, 0, 1)    # the time; the count ends nothing
+        assert (session["open"], session["approvals_left"], len(session["ended"])) == (False, 1, 1)
     assert len(change_approvals(made)) == 1
 
 
