@@ -34,14 +34,14 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory resume RUN-…                    follow a run again                    (recording key)
   factory verify RUN-…                    follow the verification of a run      (recording key)
   factory approve change RUN-… [--session] approve the change of a run          (human key, or the session key)
-  factory session open|status|close       a session whose own key approves changes for at most four hours (proposal)
+  factory session open|status|close       a session whose own key signs under the policy, for at most twelve hours
   factory reject RUN-… --reason "…" [--session]  reject the change of a run     (human key, or the session key)
   factory decide BLK-… retry --note "…"   decide a blocker                      (human key)
   factory merge RUN-…                     merge an approved change              (recording key)
   factory merge owner owner/…             merge a change of the owner
   factory shipped --before … --factory …  the check after replacing shipped files
   factory use                             use per access and model
-  factory serve [--mock]                  the command center on 127.0.0.1, read-only (proposal)
+  factory serve [--mock] [--session]      the command center on 127.0.0.1; with --session a session per project
   factory export --public FOLDER          a static snapshot of the command center of an open project
   factory projects add|list|remove        the registry of your projects: paths of local clones (RC-012)
 
@@ -56,6 +56,21 @@ in your home folder. Exit codes: 0 done, 1 refused or blocked, 2 wrong use,
 
 # The subcommands that sign with the human key: a refused signature names that key, the others the recording key.
 HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open")
+
+
+# What --session means for an operation of the owner's authority that the command center asks for (ADR-0022, FR-192).
+IN_A_SESSION = ("sign with the key of an open session only, never with the human key; refused without a session and outside "
+                "its policy (ADR-0022). What the command center sends after a confirmed click")
+
+
+# What --session means for a pause or a resumption, which keep the recording key (ADR-0019, point 3, as RC-019 adds to it).
+A_CLICK_IN_A_SESSION = ("the owner's word as a confirmed click of the command center, inside an open session whose policy lists the "
+                        "plan: no terminal is needed, the record names the session and counts toward its count; refused without "
+                        "a session and outside its policy (RC-019)")
+
+
+def _session_option(parser, text: str = IN_A_SESSION) -> None:
+    parser.add_argument("--session", action="store_true", default=False, help=text)
 
 
 class Parser(argparse.ArgumentParser):
@@ -156,6 +171,7 @@ def build_parser() -> Parser:
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
                            "attempt of the task, for example another pass of the walking skeleton")
+    _session_option(made)
     made = add("plan", commands.approve_plan, "Approve a plan of several tasks with one signature: the frame, the plan and the "
                                              "requirement, the task and the tests of every task as they are on main (RC-015, "
                                              "proposal). Human key.", into=kinds, label="approve plan")
@@ -164,6 +180,7 @@ def build_parser() -> Parser:
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
     made.add_argument("--poll", **poll)
+    _session_option(made)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
                                                           "its latest passed evidence. Human key.", into=kinds, label="approve change")
     made.add_argument("run", metavar="RUN-…", help="the run, or the last six characters of its identifier")
@@ -192,14 +209,16 @@ def build_parser() -> Parser:
                                              "the recording key, at the word of a person at the terminal.", into=kinds, label="plan pause")
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made.add_argument("--reason", required=True, help="why the plan pauses; it is written into the record")
+    _session_option(made, A_CLICK_IN_A_SESSION)
     made = add("resume", commands.plan_resume, "Resume a paused plan: its tasks may start and merge again. A record with the "
                                                "recording key, at the word of a person at the terminal.", into=kinds, label="plan resume")
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made.add_argument("--reason", default=None, help="why the plan goes on (default: resumed by the owner)")
+    _session_option(made, A_CLICK_IN_A_SESSION)
 
     session = subs.add_parser("session", help="a session: a key of its own approves changes without the passphrase (proposal)",
-                              description="A session of at most four hours and ten approvals of changes, under the signed policy of "
-                                          "the project (ADR-0013, RC-005). Its key lies in the state folder "
+                              description="A session of at most twelve hours and fifty signatures, as the signed policy of "
+                                          "the project sets them (four and ten if it sets none; ADR-0013, FR-171). Its key lies in the state folder "
                                           "of the factory and is deleted at the close.")
     kinds = session.add_subparsers(dest="what", metavar="open|status|close", required=True)
     made = add("open", commands.session_open, "Open a session: make its key and write its grant. Human key, once. With --plan the "
@@ -237,6 +256,7 @@ def build_parser() -> Parser:
     made.add_argument("blocker", metavar="BLK-…", help="the blocker, or the last six characters of its identifier")
     made.add_argument("decision", choices=commands.DECISIONS, help="the decision")
     made.add_argument("--note", required=True, help="why you decide so; it is the reason of the decision record")
+    _session_option(made)
     made = add("merge", commands.merge, "Merge the approved change of a run, only if every condition of the factory holds "
                                         "(recording key). With `owner`: merge the pull request of an owner branch (ADR-0009).")
     made.add_argument("target", nargs="+", metavar="RUN-… | owner owner/TOPIC", help="the run, or the word owner and the owner branch")
@@ -269,6 +289,10 @@ def build_parser() -> Parser:
                                         "never writes a record and never calls GitHub.")
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
     made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
+    made.add_argument("--session", action="store_true", default=False,
+                      help="before the server starts, open a session for each registered project, or for the one --project "
+                           "names, here in your terminal: the passphrase of the human key once per project. The server never "
+                           "holds the human key; every session ends when the server stops (ADR-0022)")
 
     gm = subs.add_parser("gm", help="the General Manager: proposals across every registered project, read-only (RC-017, ADR-0021, proposal)",
                          description="The General Manager reads the portfolio of every registered project and proposes what to do "

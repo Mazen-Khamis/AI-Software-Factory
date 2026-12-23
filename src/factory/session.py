@@ -38,7 +38,10 @@ from factory.records_branch import ROLE_HUMAN, Record, role_of, session_principa
 POLICY_PATH = ".factory/policy.yaml"
 SIGNATURE_PATH = ".factory/policy.yaml.sig"
 NAMESPACE = "factory-policy"              # the signature namespace of a policy file; commits are in "git"
-LONGEST_HOURS, MOST_APPROVALS = 4, 10     # the bounds of every session, whatever the policy says (O-4)
+LONGEST_HOURS, MOST_APPROVALS = 12, 50    # the bounds of every session, whatever the policy says (FR-171 as RC-020 rewords it)
+DEFAULT_HOURS, DEFAULT_APPROVALS = 4, 10  # what a policy that sets no max_hours or no max_approvals means (FR-171, RC-020)
+# The kinds a session signs under ADR-0022, (b), besides the change: each only if the policy lists it and the project.
+SERVER_KINDS = ("states", "plan", "decision", "plan-control")
 GATE_KNOWS_SESSIONS = "@role-session"     # the gate of a project must name the role before a session is opened
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -77,15 +80,43 @@ class Policy:
     tasks: Any                # "all" or a list of task identifiers
     max_hours: int
     max_approvals: int
-    approves: tuple = ("change",)   # the kinds a session may approve: change, and with RC-015 (proposed) plan-change
+    approves: tuple = ("change",)   # the kinds a session may sign: change, plan-change (RC-015) and the SERVER_KINDS (ADR-0022)
     plans: Any = None         # "all" or a list of plans whose routine changes a session may approve; None: no plan
+    projects: Any = None      # "all" or a list of owner/name; None in a policy written before ADR-0022: every project
+    budget_per_plan_usd: float | None = None   # the most a plan approved in a session may cost (ADR-0022, b)
 
     def allows_task(self, task: str) -> bool:
         return self.tasks == "all" or task in self.tasks
 
     def allows_plan(self, plan: str) -> bool:
         """Whether a session under this policy may approve routine changes of the plan (FR-171 as RC-015 rewords it)."""
-        return "plan-change" in self.approves and (self.plans == "all" or plan in (self.plans or []))
+        return "plan-change" in self.approves and self.names_plan(plan)
+
+    def names_plan(self, plan: str) -> bool:
+        return self.plans == "all" or plan in (self.plans or [])
+
+    def allows_project(self, project: str | None) -> bool:
+        return self.projects is None or self.projects == "all" or project in self.projects
+
+    def refusals(self, kind: str, project: str | None, task: str | None = None, plan: str | None = None,
+                 cost: float | None = None) -> list[str]:
+        """Why this policy does not let a session sign a record of one of the SERVER_KINDS; empty if it does (SR-056).
+
+        `cost` is the budget in US dollars of the plan an approval of a plan covers; None if the plan names none.
+        """
+        found = []
+        if kind not in self.approves:
+            found.append(f"the policy does not list {kind} in approves")
+        if self.projects is None or not self.allows_project(project):
+            found.append(f"the policy does not list the project {project} in projects")
+        if task is not None and not self.allows_task(task):
+            found.append(f"the policy does not allow a session to decide on {task}")
+        if plan is not None and not self.names_plan(plan):
+            found.append(f"the policy does not list the plan {plan} in plans")
+        if kind == "plan" and (cost is None or self.budget_per_plan_usd is None or cost > self.budget_per_plan_usd):
+            found.append(f"the budget of the plan ({'none' if cost is None else f'{cost:.2f} USD'}) is not within the budget per plan "
+                         f"of the policy ({self.budget_per_plan_usd} USD)")
+        return found
 
 
 def policy_hash(content: bytes) -> str:
@@ -111,8 +142,9 @@ def read_policy(repo_dir: Path | str, commit: str) -> Policy:
         raise PolicyInvalid(f"{POLICY_PATH} at {commit} does not conform to factory/policy/1: {problem or 'wrong schema'}")
     signer = _policy_signer(repo_dir, commit, content, signature)
     session = data["session"]
-    return Policy(policy_hash(content), signer, session["tasks"], session["max_hours"], session["max_approvals"],
-                  tuple(session["approves"]), session.get("plans"))
+    return Policy(policy_hash(content), signer, session["tasks"], session.get("max_hours", DEFAULT_HOURS),
+                  session.get("max_approvals", DEFAULT_APPROVALS),
+                  tuple(session["approves"]), session.get("plans"), session.get("projects"), session.get("budget_per_plan_usd"))
 
 
 def _policy_signer(repo_dir: Path | str, commit: str, content: bytes, signature: bytes) -> str:
@@ -144,7 +176,8 @@ def policy_clause(repo_dir: Path | str, commit: str, wanted_hash: str) -> dict[s
     if content is None or policy_hash(content) != wanted_hash:
         return None
     clause = yaml.safe_load(content.decode("utf-8"))["session"]
-    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause["max_hours"], "max_approvals": clause["max_approvals"],
+    return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause.get("max_hours", DEFAULT_HOURS),
+            "max_approvals": clause.get("max_approvals", DEFAULT_APPROVALS),
             "approves": clause["approves"], "plans": clause.get("plans")}
 
 
@@ -196,9 +229,10 @@ def delete_key(repo_dir: Path | str, sleep=time.sleep) -> bool:
 
 @dataclass(frozen=True)
 class OpenSession:
-    """The grant of a session whose key file is on this machine."""
+    """The grant of a session whose key file is on this machine, and the project (owner/name) it is used for, if known."""
     grant: Record
     key: Path
+    project: str | None = None
 
     @property
     def id(self) -> str:
@@ -226,8 +260,9 @@ class OpenSession:
         return list(self.grant.data.get("plans", []))
 
     def decisions(self, records: list[Record]) -> list[Record]:
-        """The approvals and the rejections this session signed, in the order of the branch; both count toward its limit."""
-        return [r for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == self.id]
+        """What counts toward the limit of this session, in the order of the branch: the approvals and the rejections it
+        signed, its decisions on blockers, and the pauses and resumptions written in it (ADR-0022)."""
+        return [r for r in records if r.kind in ("approval", "rejection", "decision", "plan-control") and r.data.get("session") == self.id]
 
     def end(self, records: list[Record]) -> Record | None:
         return next((r for r in records if r.kind == "session-end" and r.data["session"] == self.id), None)
@@ -255,6 +290,10 @@ class OpenSession:
         if policy is not None and policy.hash != self.policy_hash:
             found.append(f"the policy of the default branch ({policy.hash}) is not the one the session was opened under "
                          f"({self.policy_hash})")
+        if policy is not None and not policy.allows_project(self.project):
+            found.append(f"the policy does not list the project {self.project} in projects")
+        if policy is not None and task is not None and plan is None and "change" not in policy.approves:
+            found.append("the policy does not list change in approves")
         if policy is not None and task is not None and not policy.allows_task(task):
             found.append(f"the policy does not allow a session to decide on {task}")
         if plan is not None and policy is not None and not policy.allows_plan(plan):
@@ -283,7 +322,8 @@ def find_open(repo_dir: Path | str, records: list[Record]) -> OpenSession | None
 
 
 def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int, plans: list[str] = ()) -> dict[str, Any]:
-    """The grant of a new session: valid until the policy's hours, within the bounds of ADR-0013; `plans` it may cover (RC-015)."""
+    """The grant of a new session: valid until the policy's hours, within the bounds of ADR-0013 and ADR-0022; `plans` it may
+    cover (RC-015)."""
     hours = min(policy.max_hours, LONGEST_HOURS)
     grant = {"schema": "factory/grant/1", "id": grant_id, "created": time_text(now), "by": by,
              "session_key": public_key(key), "policy": policy.hash, "valid_until": time_text(now + hours * 3600),

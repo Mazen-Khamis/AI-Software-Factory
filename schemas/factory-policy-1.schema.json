@@ -19,7 +19,11 @@
           "items": {
             "enum": [
               "change",
-              "plan-change"
+              "plan-change",
+              "states",
+              "plan",
+              "decision",
+              "plan-control"
             ]
           },
           "minItems": 1,
@@ -57,38 +61,103 @@
             }
           ]
         },
+        "projects": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.-]+/[\\w.-]+$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "budget_per_plan_usd": {
+          "type": "number",
+          "minimum": 0
+        },
         "max_hours": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 4
+          "maximum": 12
         },
         "max_approvals": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 10
+          "maximum": 50
         }
       },
       "required": [
         "approves",
-        "tasks",
-        "max_hours",
-        "max_approvals"
+        "tasks"
       ],
       "additionalProperties": false,
-      "if": {
-        "properties": {
-          "approves": {
-            "contains": {
-              "const": "plan-change"
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "approves": {
+                "contains": {
+                  "enum": [
+                    "plan-change",
+                    "plan",
+                    "plan-control"
+                  ]
+                }
+              }
             }
+          },
+          "then": {
+            "required": [
+              "plans"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "approves": {
+                "contains": {
+                  "enum": [
+                    "states",
+                    "plan",
+                    "decision",
+                    "plan-control"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "projects"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "approves": {
+                "contains": {
+                  "enum": [
+                    "plan"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "budget_per_plan_usd"
+            ]
           }
         }
-      },
-      "then": {
-        "required": [
-          "plans"
-        ]
-      }
+      ]
     }
   },
   "required": [

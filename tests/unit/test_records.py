@@ -54,10 +54,13 @@ INVALID = {
     "run-usage-of-both-forms.yaml": "usage",
     "run-usage-zero-as-text.yaml": "usage",
     "run-report-unknown-state.yaml": "report",
-    # RC-005: a session approves changes only, names its grant and policy, and a policy stays within four hours
-    "approval-session-of-states.yaml": "covers",
+    # RC-005: a session approval names its grant and policy; ADR-0022: a policy stays within twelve hours, lists the
+    # projects for the kinds of a session at the start of the server, and a session decision or pause names its policy
     "approval-session-without-grant.yaml": "session",
     "policy-too-long.yaml": "max_hours",
+    "policy-server-kind-without-projects.yaml": "projects",
+    "decision-session-without-policy.yaml": "policy",
+    "plan-control-session-without-policy.yaml": "policy",
     # RC-015 (proposed): an approval that covers a plan names it in the field `plan`
     "approval-plan-without-field.yaml": "plan",
     "plan-control-wrong-action.yaml": "action",

@@ -85,6 +85,19 @@ def _human(records, key) -> str:
     return principal
 
 
+def _signer(records, key, session) -> tuple[str, Any, dict[str, str]]:
+    """Who signs a record of the owner's authority, with which key, and the fields that name the session: the human key, or
+    the key of an open session (ADR-0022, b), whose record names the session and the hash of its policy."""
+    if session is None:
+        return _human(records, key), key, {}
+    return session.principal, session.key, {"session": session.id, "policy": session.policy_hash}
+
+
+def _as(principal: str, session) -> str:
+    """How the line "signs:" names the signer."""
+    return f"as {principal}" + (f" (session {session.id}, without the passphrase)" if session is not None else "")
+
+
 def states_to_approve(repo_dir, task: str):
     """(records branch, its records, head of the default branch, current states, approval that covers them or None).
 
@@ -115,8 +128,9 @@ def states_to_approve(repo_dir, task: str):
 
 
 def approve_states(repo_dir, key, task: str, note: str | None = None, show: Callable[[str], None] = print,
-                   again: bool = False) -> dict[str, Any]:
-    """Approve the current states of a task with the human key, and push the records branch (FR-030).
+                   again: bool = False, session=None) -> dict[str, Any]:
+    """Approve the current states of a task with the human key, or the key of an open `session` (ADR-0022), and push the
+    records branch (FR-030).
 
     Shows the four states before the record is written. Writes nothing if an
     approval of exactly these states exists after which a start is still
@@ -127,13 +141,13 @@ def approve_states(repo_dir, key, task: str, note: str | None = None, show: Call
     if existing and not again:
         return {"task": task, "approval": existing, "written": False, "commit": None, "covers": covers,
                 "pushed": push_if_ahead(records, repo_dir)}
-    principal = _human(records, key)
-    show(f"signs: approval of the states of {task} at the commit {head} of the default branch, as {principal}")
+    principal, key, named = _signer(records, key, session)
+    show(f"signs: approval of the states of {task} at the commit {head} of the default branch, {_as(principal, session)}")
     for cover in covers:
         show(f"approves: {cover['kind']} {cover['ref']} {cover['state']}")
     now = _now()
     approval = {"schema": "factory/approval/1", "id": new_record_id("APR", [r.id for r in found], now),
-                "created": _time(now), "by": principal, "covers": covers}
+                "created": _time(now), "by": principal, **named, "covers": covers}
     if note:
         approval["note"] = note
     commit = _write(records, approval, f"approvals/states/{approval['id']}.yaml", key)
@@ -152,9 +166,10 @@ def merge_change(repo_dir, github, key, run: str):
     return Merge(repo_dir, records_of(repo_dir), github).merge(run, key)
 
 
-def merge_owner_change(repo_dir, github, branch: str):
-    """Merge a change of the owner (ADR-0009). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch)
+def merge_owner_change(repo_dir, github, branch: str, project: str | None = None):
+    """Merge a change of the owner (ADR-0009); with `project` (owner/name) also one signed in a session (ADR-0022, decision 1).
+    Returns the step of the core."""
+    return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch, project)
 
 
 def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, *, clock=None, gh: str | None = None,
@@ -189,7 +204,7 @@ def _merged_owner_change(context, branch: str, poll: float):
     """The merge of the owner change, asked again while a required check has not ended."""
     deadline = context.clock.now() + timedelta(minutes=30)
     while True:
-        step = merge_owner_change(context.project, context.github, branch)
+        step = merge_owner_change(context.project, context.github, branch, context.name)
         waiting = step.reasons and all("has not run" in reason or "still running" in reason for reason in step.reasons)
         if step.merged or not waiting or context.clock.now() > deadline:
             return step

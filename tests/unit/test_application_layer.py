@@ -22,7 +22,8 @@ from helpers.cli_project import CliProject
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "src" / "factory"
 STARTS_THE_CENTER = PACKAGE / "cli" / "commands" / "center.py"
-CENTER_STARTED_WITH = {"factory.center.server", "factory.center.export"}
+# plans_service: `serve --session` names the sessions the stop of the server ends (ADR-0022, SR-056)
+CENTER_STARTED_WITH = {"factory.center.server", "factory.center.export", "factory.center.plans_service"}
 
 
 def imported(path: Path) -> set[str]:

@@ -22,11 +22,12 @@ Session keys (ADR-0013, RC-005)
     the commit after the grant on, that key is a permitted signer with the
     principal `<grant id>@role-session`, in Git's namespace only: the list of
     signers of the default branch is extended by one line per grant that lies
-    earlier on the branch. A session key signs three kinds of record and
-    nothing else: the approval and the rejection of a change, which name their
-    session, and the end of its own session. Whether such an approval or
-    rejection counts for a merge (policy, time, count, no end record) is the
-    rule for a merge, not a check of this module.
+    earlier on the branch. A session key signs four kinds of record and
+    nothing else: the approval of a change, of a task's states or of a plan,
+    the rejection of a change and the decision on a blocker, each of which
+    names its session (the last three kinds since ADR-0022), and the end of its
+    own session. Whether such a record counts (policy, time, count, no end
+    record) is the rule for a merge, not a check of this module.
 
 The human key (SR-006)
     This module has no configuration for the human key, and nothing in the
@@ -95,7 +96,7 @@ _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role
 ROLES_OF_KIND = {
     "approval": (ROLE_HUMAN, ROLE_SESSION),
     "rejection": (ROLE_HUMAN, ROLE_SESSION),
-    "decision": (ROLE_HUMAN,),
+    "decision": (ROLE_HUMAN, ROLE_SESSION),          # ADR-0022: a decision on a blocker, in a session under the policy
     "grant": (ROLE_HUMAN,),
     "session-end": (ROLE_SESSION,),
     "workorder": (ROLE_FACTORY,),
@@ -750,10 +751,8 @@ def _record_of(commit: str, added: list[str]) -> tuple[str, str]:
 
 
 def _session_problem(kind: str, principal: str, data: dict[str, Any]) -> str | None:
-    """Why a record signed with a session key is not one the key may sign, or None (ADR-0013, point 3)."""
+    """Why a record signed with a session key is not one the key may sign, or None (ADR-0013, point 3; ADR-0022, b)."""
     grant_id = principal.rsplit("@", 1)[0]
-    if kind == "approval" and data["covers"][0].get("kind") != "change":
-        return f"a session key approves changes only; {principal} cannot approve states"
     if data.get("session") != grant_id:
         return f"names the session {data.get('session')}, but the commit is signed with the key of {grant_id}"
     return None

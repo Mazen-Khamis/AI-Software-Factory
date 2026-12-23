@@ -15,7 +15,9 @@ from factory import draft as draft_module, status as status_module
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.application.keys import _with_key
-from factory.application.recording import _human, _merged_owner_change, adapter_name as _adapter_name, approve_states, REMOTE
+from factory.application.recording import (
+    _as, _human, _merged_owner_change, adapter_name as _adapter_name, approve_states, REMOTE,
+)
 from factory.status import current_states
 
 from factory.application import seams
@@ -180,8 +182,9 @@ def _show_redraft(context: Context, found) -> list[str]:
     return changes
 
 
-def _approve_draft(context: Context, key, task: str, from_draft: str, note: str | None, poll: float) -> Result:
-    """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180)."""
+def _approve_draft(context: Context, key, task: str, from_draft: str, note: str | None, poll: float, session=None) -> Result:
+    """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180); both with
+    the human key, or both with the key of an open `session` (ADR-0022, decision 1)."""
     found, data = _draft_to_merge(context, task, from_draft, {"task": task})
     if found.has_plan:
         raise Refused("draft_is_a_plan", f"the draft of {task} is the plan {found.plan}; it is approved as a plan, with one signature "
@@ -191,8 +194,8 @@ def _approve_draft(context: Context, key, task: str, from_draft: str, note: str 
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task} --from {found.branch}")
-    sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note)
+    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task} --from {found.branch}", session)
+    sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session)
     return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False})
 
 
@@ -212,11 +215,18 @@ def _draft_to_merge(context: Context, task: str, branch: str, data: dict[str, An
     return found, data
 
 
-def _merge_draft(context: Context, key, found, data: dict[str, Any], approves: list[str], poll: float, again: str) -> str:
-    """The draft as one change of the owner on top of the default branch, merged; the commit of the merge (FR-180)."""
+def _merge_draft(context: Context, key, found, data: dict[str, Any], approves: list[str], poll: float, again: str,
+                 session=None) -> str:
+    """The draft as one change of the owner on top of the default branch, merged; the commit of the merge (FR-180).
+
+    In a `session` the owner commit is signed with the session key under its principal `<grant id>@role-session`
+    (ADR-0009, point 2, as ADR-0022, decision 1, adds to it); whether the gate takes it is the rule of the gate.
+    """
     head, report = context.head, context.report
-    principal = _human(context.records, key)
-    report.note(f"signs: the draft of {found.task} from {found.branch} at {found.head} as one change of the owner on top of {head}, as {principal}")
+    principal = _human(context.records, key) if session is None else session.principal
+    key = key if session is None else session.key
+    report.note(f"signs: the draft of {found.task} from {found.branch} at {found.head} as one change of the owner on top of {head}, "
+                f"{_as(principal, session)}")
     for path in data["draft"]["files"]:
         report.note(f"changes: {path}")
     for line in approves:

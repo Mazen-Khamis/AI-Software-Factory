@@ -73,7 +73,8 @@ covers_plan = {"type": "array", "minItems": 5,
     "allOf": [contains("frame", 1, 1), contains("plan", 1, 1), contains("requirement"), contains("task"), contains("tests")]}
 names_a_plan = {"contains": {"properties": {"kind": {"const": "plan"}}, "required": ["kind"]}}
 # An approval of a change may be signed by a session key (RC-005, FR-173): then `by` is the principal of
-# the session, and the record names the grant and the hash of the policy. An approval of states never is.
+# the session, and the record names the grant and the hash of the policy. Since ADR-0022 (RC-018) so may an
+# approval of a task's states and of a plan, under the policy; the same two fields name the session.
 session = s(SESSION)
 # An approval of grade 1 (RC-015, ADR-0019, proposed; FR-183): the core signs the change of a task of a plan with the
 # session key by itself. It names the plan, the grade and every criterion of grade 1 as checked; a human never has a grade.
@@ -84,7 +85,7 @@ criteria = obj({name: txt for name in GRADE_CRITERIA})
 schema("approval", {"covers": {"oneOf": [covers_states, covers_plan, covers_change]}, "note": {"type": "string"},
         "plan": rid("PLN"), "session": rid("SES"), "policy": s(S), "grade": {"const": 1}, "criteria": criteria},
        req=["covers"], by={"oneOf": [human, session]},
-       extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"], "properties": {"covers": covers_change}}},
+       extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"]}},
                     {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}},
                     {"if": {"required": ["grade"]}, "then": {"required": ["plan", "criteria", "session"], "properties": {"covers": covers_change}}},
                     {"if": {"required": ["criteria"]}, "then": {"required": ["grade"]}},
@@ -112,23 +113,32 @@ schema("plan", {"id": rid("PLN"), "intent": s(r"^TASK-\d{4}$"), "goal": txt,
 # of the policy it was opened under, the time until which the session is valid and how many approvals it may give.
 # With RC-015 (proposed) a grant may name the plans whose routine changes the session covers (FR-183, SR-052).
 schema("grant", {"session_key": s(PUBLIC_KEY), "policy": s(S), "valid_until": s(T),
-        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10},
+        "max_approvals": {"type": "integer", "minimum": 1, "maximum": 50},
         "plans": {"type": "array", "items": rid("PLN"), "minItems": 1, "uniqueItems": True}},
        req=["session_key", "policy", "valid_until", "max_approvals"], by=human)
 # The end of a session, signed with its own key; `approvals` counts what the session gave.
 schema("session-end", {"session": rid("SES"), "approvals": {"type": "integer", "minimum": 0}}, by=session)
 # The policy of a project (RC-005, FR-171): a file of the default branch, signed as a file in the namespace
 # factory-policy. In stage A.1 a session approves changes only, for at most four hours and ten approvals. With RC-015
-# (proposed) it may also allow `plan-change`, the routine changes of named plans or of all, which the core then
-# approves by itself inside a session opened for the plan (FR-183).
-session_clause = obj({"approves": {"type": "array", "items": {"enum": ["change", "plan-change"]}, "minItems": 1, "uniqueItems": True},
+# it may also allow `plan-change`, the routine changes of named plans or of all, which the core then
+# approves by itself inside a session opened for the plan (FR-183). With ADR-0022 (RC-018) it may list the kinds a
+# session opened at the start of the server signs: `states`, `plan`, `decision` and `plan-control`, each only for the
+# `projects` it lists; a plan only within `budget_per_plan_usd`. A policy without them means what it meant before.
+# With RC-020 (FR-171): at most twelve hours and fifty approvals; a policy without max_hours means four, without
+# max_approvals ten.
+SERVER_KINDS = ["states", "plan", "decision", "plan-control"]
+def approves_any(*kinds): return {"properties": {"approves": {"contains": {"enum": list(kinds)}}}}
+session_clause = obj({"approves": {"type": "array", "items": {"enum": ["change", "plan-change", *SERVER_KINDS]}, "minItems": 1, "uniqueItems": True},
                       "tasks": {"oneOf": [{"const": "all"}, {"type": "array", "items": s(r"^TASK-\d{4}$"), "minItems": 1, "uniqueItems": True}]},
                       "plans": {"oneOf": [{"const": "all"}, {"type": "array", "items": rid("PLN"), "minItems": 1, "uniqueItems": True}]},
-                      "max_hours": {"type": "integer", "minimum": 1, "maximum": 4},
-                      "max_approvals": {"type": "integer", "minimum": 1, "maximum": 10}},
-                     req=["approves", "tasks", "max_hours", "max_approvals"])
-session_clause["if"] = {"properties": {"approves": {"contains": {"const": "plan-change"}}}}
-session_clause["then"] = {"required": ["plans"]}
+                      "projects": {"oneOf": [{"const": "all"}, {"type": "array", "items": s(r"^[\w.-]+/[\w.-]+$"), "minItems": 1, "uniqueItems": True}]},
+                      "budget_per_plan_usd": {"type": "number", "minimum": 0},
+                      "max_hours": {"type": "integer", "minimum": 1, "maximum": 12},       # without it: 4 (FR-171, RC-020)
+                      "max_approvals": {"type": "integer", "minimum": 1, "maximum": 50}},  # without it: 10 (FR-171, RC-020)
+                     req=["approves", "tasks"])
+session_clause["allOf"] = [{"if": approves_any("plan-change", "plan", "plan-control"), "then": {"required": ["plans"]}},
+                           {"if": approves_any(*SERVER_KINDS), "then": {"required": ["projects"]}},
+                           {"if": approves_any("plan"), "then": {"required": ["budget_per_plan_usd"]}}]
 schema("policy", {"project": project, "session": session_clause}, record=False)
 # Rejection of a change (FR-034): the commit it names is never merged; the reason is required. In a session it is signed
 # like an approval (RC-005, O-8 as corrected on 6 Dec 2026), with the grant, the policy and a reason of at most
@@ -214,9 +224,16 @@ schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
         "affects": obj({"task": s(r"^TASK-\d{4}$"), "run": {"oneOf": [rid("RUN"), {"const": "none"}]}}),
         "event": obj({"kind": {"enum": ["run_ended","start_refused","status_unknown","verification_failed","verification_not_executable","rule_missing","base_moved","run_limit","budget_exceeded","attempts_exhausted"]}, "ref": txt})}, by=factory)
 # Pause and resumption of a plan (RC-015, ADR-0019, proposed): written with the recording key at the owner's word;
-# they make nothing happen, they stop and release the starts and merges of the plan (FR-182).
-schema("plan-control", {"plan": rid("PLN"), "action": {"enum": ["pause", "resume"]}, "reason": txt}, by=factory)
-schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt}, by=human)
+# they make nothing happen, they stop and release the starts and merges of the plan (FR-182). Written at a click inside
+# a session (RC-019, ADR-0022), they name the session and its policy, and count toward its count.
+both_or_neither = {"dependentRequired": {"session": ["policy"], "policy": ["session"]}}
+schema("plan-control", {"plan": rid("PLN"), "action": {"enum": ["pause", "resume"]}, "reason": txt, "session": rid("SES"), "policy": s(S)},
+       req=["plan", "action", "reason"], by=factory, extra_rules=[both_or_neither])
+# A decision on a blocker: the human key, or since ADR-0022 a session key under the policy, then naming the session and its policy.
+schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt, "session": rid("SES"), "policy": s(S)},
+       req=["blocker", "decision", "reason"], by={"oneOf": [human, session]},
+       extra_rules=[{"if": {"properties": {"by": session}}, "then": {"required": ["session", "policy"]}},
+                    {"if": {"properties": {"by": human}}, "then": {"not": {"anyOf": [{"required": ["session"]}, {"required": ["policy"]}]}}}])
 # A role run (RC-016, ADR-0020, point 3, proposed): written by the core with the recording key when a role of the team worked
 # on the change of an Implementer's run. It names the inputs the role was given (kind, reference and the state of the text),
 # the records it wrote, its model and its usage; `credential` is a name, never a key. A failed role run names its reason.

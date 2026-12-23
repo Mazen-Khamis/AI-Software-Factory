@@ -489,7 +489,7 @@ def test_cl07_only_the_four_subcommands_of_the_table_take_the_human_key_and_no_o
     text = "".join(path.read_text(encoding="utf-8") for folder in ("cli/commands", "application")
                    for path in sorted((ROOT / "src" / "factory" / folder).glob("*.py")) if path.stem not in beside)
     with_human = re.findall(r'def (\w+)\(context: Context[^)]*\) -> Result:\n    """[^\n]*\n    '
-                            r'key(?:, in_session)? = _(?:with_key\(context, "human"\)|approving_key\(context, session_only\)'
+                            r'key(?:, in_session)? = (?:None if session_only else )?_(?:with_key\(context, "human"\)|approving_key\(context, session_only\)'
                             r'|rejecting_key\(context, run, reason, session_only\))', text)
     # `approve change` signs with the session key instead while a session is open (RC-005); `_approving_key` says which.
     # `reject` checks the reason, then signs with the session key with --session (RC-005, O-8 as corrected); `_rejecting_key` does both

@@ -34,7 +34,7 @@
     "max_approvals": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 10
+      "maximum": 50
     },
     "plans": {
       "type": "array",

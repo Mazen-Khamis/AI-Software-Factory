@@ -12,7 +12,7 @@ from factory.cli.commands._shared import Result, Session
 
 def approve_plan(session: Session, args) -> Result:
     """Approves a plan: one signature for the frame, the plan and every task with its requirement and tests (FR-181)."""
-    return planning.approve_plan(session, args.plan, args.note, args.from_draft, args.poll)
+    return planning.approve_plan(session, args.plan, args.note, args.from_draft, args.poll, args.session)
 
 
 def plan_status(session: Session, args) -> Result:
@@ -81,9 +81,9 @@ def plan_run(session: Session, args) -> Result:
 
 def plan_pause(session: Session, args) -> Result:
     """Pauses a plan: a record with the recording key; nothing of the plan starts or merges until it is resumed (FR-182)."""
-    return planning.plan_pause(session, args.plan, args.reason)
+    return planning.plan_pause(session, args.plan, args.reason, args.session)
 
 
 def plan_resume(session: Session, args) -> Result:
     """Resumes a paused plan: a record with the recording key, at the word of a person at the terminal (FR-182)."""
-    return planning.plan_resume(session, args.plan, args.reason)
+    return planning.plan_resume(session, args.plan, args.reason, args.session)

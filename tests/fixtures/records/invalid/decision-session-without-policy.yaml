@@ -1,0 +1,8 @@
+schema: factory/decision/1
+id: DEC-20261220T110000Z-7d8e91
+created: "2026-12-20T11:00:00Z"
+by: SES-20261220T090000Z-5e5511@role-session
+session: SES-20261220T090000Z-5e5511
+blocker: BLK-20261124T204000Z-4a5b6c
+decision: retry
+reason: Decided in the command center within the session.

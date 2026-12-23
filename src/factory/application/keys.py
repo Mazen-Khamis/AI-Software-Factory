@@ -7,10 +7,12 @@ key (ADR-0013, FR-174, ADR-0022).
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 from factory import role_runs, session as session_module
 from factory.application import guard, seams
+from factory.application.context import _epoch
 from factory.application.errors import Environment, Refused, Usage, action, command
 from factory.merge import REASON_LENGTH
 
@@ -50,7 +52,7 @@ def _approving_key(context, session_only: bool = False) -> tuple[str | None, ses
     opened = _open_session(context)
     if opened is None:
         return context.config.key("human"), None
-    return None, opened
+    return None, dataclasses.replace(opened, project=context.name)
 
 
 def _rejecting_key(context, run: str, reason: str | None, session_only: bool) -> tuple[str | None, session_module.OpenSession | None]:
@@ -81,6 +83,22 @@ def _session_only(context, without_a_session: dict[str, str]) -> session_module.
     if opened is None:
         raise Refused("no_session", "no session is open; --session signs with the key of an open session only, never with "
                                     "the human key, and nothing was signed", without_a_session)
+    return dataclasses.replace(opened, project=context.name)
+
+
+def _session_for(context, kind: str, without_a_session: dict[str, str], *, task: str | None = None, plan: str | None = None,
+                 cost: float | None = None) -> session_module.OpenSession:
+    """The open session that --session signs a record of one of the kinds of ADR-0022 with, after every check of the core:
+    the grant (time, count, end) and the policy at the head of the default branch with its scope (SR-056). Refused with
+    every reason otherwise, and nothing is signed. `cost` is the budget of the plan an approval of a plan covers."""
+    opened = _session_only(context, without_a_session)
+    try:
+        policy = session_module.read_policy(context.project, context.head)
+    except session_module.PolicyInvalid as exc:
+        raise Refused("policy_invalid", f"{exc}; nothing was signed", without_a_session) from None
+    problems = opened.problems(context.read(), _epoch(context), policy) + policy.refusals(kind, context.name, task, plan, cost)
+    if problems:
+        raise Refused("outside_policy", "; ".join(dict.fromkeys(problems)) + "; nothing was signed", without_a_session)
     return opened
 
 

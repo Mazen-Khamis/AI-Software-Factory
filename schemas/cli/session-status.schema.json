@@ -127,7 +127,11 @@
                   "items": {
                     "enum": [
                       "change",
-                      "plan-change"
+                      "plan-change",
+                      "states",
+                      "plan",
+                      "decision",
+                      "plan-control"
                     ]
                   }
                 },

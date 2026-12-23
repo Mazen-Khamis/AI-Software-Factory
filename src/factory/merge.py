@@ -27,6 +27,7 @@ everyone (FR-033).
 from __future__ import annotations
 
 import calendar
+import inspect
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -82,6 +83,16 @@ class Merge:
         self.github = github
         self.clock = clock or Clock()
         self.remote = remote          # where the records branch is pushed; None pushes nothing
+
+    def _records_of_sessions(self, project: str | None) -> dict[str, Any]:
+        """What the rule for an owner change needs to read the grants of sessions: the records branch and the project.
+
+        Empty without a project, and while the rule does not take them yet: the rule of before C.1c-2 knows no session,
+        and an owner commit signed with a session key is then refused as one signed by a key that is not the owner's.
+        """
+        if project is None or "records_dir" not in inspect.signature(merge_rule.check_owner_change).parameters:
+            return {}
+        return {"records_dir": self.repo, "records_ref": f"refs/heads/{self.records.branch}", "project": project}
 
     # ------------------------------------------------------------ the change
 
@@ -324,7 +335,7 @@ class Merge:
 
     # ---------------------------------------------------------- owner change
 
-    def merge_owner_change(self, branch: str) -> MergeStep:
+    def merge_owner_change(self, branch: str, project: str | None = None) -> MergeStep:
         """Merge the pull request of an owner branch (ADR-0009, decision point 6).
 
         The core checks points 2 and 3 of that decision a third time, with the
@@ -339,6 +350,9 @@ class Merge:
         afterwards the tree of the default branch must equal the tree of the
         head, as for a task. Needs no key and writes no record: the signatures
         of the commits are the owner's approval.
+
+        With `project` (owner/name) the rule also reads the records branch, so that the owner commit of a draft signed
+        with the key of a session counts under ADR-0009, point 2, as ADR-0022, decision 1, adds to it.
 
         Raises ChangeRefused if the branch is not an owner branch with an open
         pull request. `run_id` of the step that is returned holds the branch.
@@ -358,7 +372,7 @@ class Merge:
                              (f"the local branch {default} is at {local or '(missing)'}, GitHub has it at {base}; "
                               "bring them together first",))
         now = calendar.timegm(self.clock.now().utctimetuple())
-        reasons = merge_rule.check_owner_change(self.repo, base, pull.head, now)
+        reasons = merge_rule.check_owner_change(self.repo, base, pull.head, now, **self._records_of_sessions(project))
         if not reasons:
             reasons = list(project_setup.check_project(self.repo, self.github, base, self.clock).problems)
             reasons += self._check_problems(pull.head)

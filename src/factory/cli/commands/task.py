@@ -10,7 +10,8 @@ from factory.cli.commands._shared import Result, Session
 
 def approve_task(session: Session, args) -> Result:
     """Approves the states of a task (FR-030); with `--again` also when an approval of these states exists."""
-    return tasks.approve_task(session, args.task, args.note, again=args.again, from_draft=args.from_draft, poll=args.poll)
+    return tasks.approve_task(session, args.task, args.note, again=args.again, from_draft=args.from_draft, poll=args.poll,
+                              session_only=args.session)
 
 
 def run(session: Session, args) -> Result:
@@ -39,8 +40,8 @@ def reject(session: Session, args) -> Result:
 
 
 def decide(session: Session, args) -> Result:
-    """Decides a blocker (FR-066)."""
-    return change.decide(session, args.blocker, args.decision, args.note)
+    """Decides a blocker (FR-066); with --session with the session key under the policy (ADR-0022)."""
+    return change.decide(session, args.blocker, args.decision, args.note, args.session)
 
 
 def merge(session: Session, args) -> Result:
