@@ -214,8 +214,9 @@ def test_a_policy_without_a_valid_signature_of_a_human_approver_is_no_policy(rul
         "unsigned": {".factory/policy.yaml.sig": None},
         "signed by a guest": {".factory/policy.yaml.sig": signed_policy(project.guest, POLICY, tmp_path / "guest")},
         "other bytes": {".factory/policy.yaml": POLICY + b"# changed\n"},
-        "too long": {".factory/policy.yaml": POLICY.replace(b"max_hours: 4", b"max_hours: 8"),
-                     ".factory/policy.yaml.sig": signed_policy(project.human, POLICY.replace(b"max_hours: 4", b"max_hours: 8"), tmp_path / "long")},
+        # above the bound of twelve hours (FR-171 as reworded by RC-020; eight hours before it)
+        "too long": {".factory/policy.yaml": POLICY.replace(b"max_hours: 4", b"max_hours: 13"),
+                     ".factory/policy.yaml.sig": signed_policy(project.human, POLICY.replace(b"max_hours: 4", b"max_hours: 13"), tmp_path / "long")},
     }
     signers = change.signers_file()
     for name, files in cases.items():
@@ -249,16 +250,23 @@ def test_never_2_an_owner_change_signed_with_a_session_key_is_not_an_owner_chang
 
 
 @pytest.mark.req("SR-047", "FR-030")
-def test_never_3_an_approval_of_states_signed_with_a_session_key_makes_the_records_invalid(rule, change):
+def test_never_3_an_approval_of_states_signed_with_a_session_key_does_not_count_under_a_policy_that_does_not_list_it(rule, change):
     granted = grant(change, change.verified_records, new_id("SES", 4))
     states = yaml.safe_load(fixture("approval-states.yaml"))["covers"]
     approved = session_approval(change, granted, new_id("APR", 131), new_id("SES", 4), covers=states)
-    refused(rule, change, approved, "a session key approves changes only")
+    decision = refused(rule, change, approved, "no approval of a change exists")
+    assert not any("records commit" in reason for reason in decision.reasons)        # the branch stays valid (ADR-0022, d)
+    signers, approvers = change.signers_file(), ("owner@role-human",)
+    for module in (rule.module, rule.copy):
+        records = module.read_records(change.project.repo, approved, signers, approvers, change.now)
+        problems = module._session_problems(records[-1], records, change.project.repo, change.project.main, signers, approvers,
+                                            change.now, "owner/trusscalc")
+        assert "the policy does not allow a session to approve the states of a task" in problems, problems
 
 
 @pytest.mark.req("SR-047", "FR-066")
 @pytest.mark.parametrize("kind", ["decision", "grant"])
-def test_never_4_a_decision_or_a_grant_signed_with_a_session_key_makes_the_records_invalid(rule, change, kind):
+def test_never_4_a_grant_or_a_decision_naming_no_session_signed_with_a_session_key_makes_the_records_invalid(rule, change, kind):
     ses = new_id("SES", 5)
     granted = grant(change, change.verified_records, ses)
     if kind == "decision":
@@ -271,7 +279,9 @@ def test_never_4_a_decision_or_a_grant_signed_with_a_session_key_makes_the_recor
         path = f"sessions/{new_id('SES', 6)}.yaml"
     forged = change.project.commit("factory-records", {path: yaml.safe_dump(data, sort_keys=False).encode()},
                                    key=change.session, parents=[granted], move=False)
-    refused(rule, change, forged, "role human, but the commit is signed by")
+    # A decision may be signed in a session since ADR-0022, but only one that names the session (record-formats.md, 6).
+    refused(rule, change, forged, "role human, but the commit is signed by" if kind == "grant" else f"names the session None, but the commit "
+            f"is signed with the key of {ses}")
 
 
 # ----------------------------------------- a rejection in a session (RC-005, O-8 as corrected on 6 Dec 2026)
