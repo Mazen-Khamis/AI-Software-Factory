@@ -71,7 +71,7 @@ def test_no_secret_no_cache_and_no_unsafe_checkout_anywhere():
 @pytest.mark.req("SR-021")
 def test_every_action_is_pinned_to_a_full_commit_with_its_version_in_a_comment():
     lines = [line for line in TEXT.splitlines() if "uses:" in line]
-    assert len(lines) == 6
+    assert len(lines) == 7
     for line in lines:
         assert re.search(r"uses: actions/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), line
 
@@ -82,7 +82,9 @@ def test_two_checkouts_of_exact_commits_without_credentials():
     assert [(c["with"]["path"], c["with"]["ref"]) for c in checkouts] == [
         ("trusted", "${{ github.sha }}"),
         ("candidate", "${{ github.event.pull_request.head.sha }}"),
+        ("records", "factory-records"),              # for an owner branch only, as data (ADR-0022, decision 1)
     ]
+    assert checkouts[2]["if"] == "steps.kind.outputs.kind == 'owner'"
     assert all(c["with"]["persist-credentials"] is False for c in checkouts)
 
 
@@ -106,9 +108,9 @@ def test_steps_of_the_verification_job_are_in_the_order_of_the_specification():
              "Scan the commits of the pull request for secrets", "Copy the approved tests over the candidate and run them",
              "Write result.json", "Upload result.json", "Say that the result exists", "Fail unless the result is passed"]
     # two more steps, for an owner branch only (ADR-0009); see the tests of the owner branch below
-    owner_only = ["Install PyYAML in the pinned version", "Judge the owner change"]
+    owner_only = ["Check out the records branch", "Install PyYAML in the pinned version", "Judge the owner change"]
     assert [name for name in names if name not in owner_only] == order
-    assert names.index(owner_only[0]) < names.index("Scan the commits of the pull request for secrets") < names.index(owner_only[1])
+    assert names.index(owner_only[1]) < names.index("Scan the commits of the pull request for secrets") < names.index(owner_only[2])
     by_name = {step["name"]: step for step in job}
     # the branch name reaches the shell only through the environment
     assert JOBS["verify-trusted"]["env"]["HEAD_REF"] == "${{ github.event.pull_request.head.ref }}"
@@ -379,7 +381,7 @@ def test_owner_branch_is_judged_by_the_gate_script_of_the_default_branch_and_run
     assert first["run"].count("exit 1") == 1 and "neither a task branch of the factory nor an owner branch" in first["run"]
     judge = by_name["Judge the owner change"]
     assert judge["run"] == ("python trusted/.factory/gate/approval_gate.py --owner-verify result.json "
-                            "--trusted trusted --candidate candidate")
+                            "--trusted trusted --candidate candidate --records records")
     assert judge["if"] == "always() && steps.kind.outputs.kind == 'owner' && steps.pyyaml.outcome == 'success'"
     assert judge["env"] == {"SCAN_OUTCOME": "${{ steps.scan.outcome }}"}
     install = by_name["Install PyYAML in the pinned version"]
