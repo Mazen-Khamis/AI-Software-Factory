@@ -5,7 +5,8 @@ the page asks for with a click while a session is open (FR-174, the second
 step of RC-005). The live adapter hands it to the core in a process of its own, with
 the identifier of the run, the reason of a rejection, and nothing else; that
 process gets no path of a key, and signs with the session key or refuses. The
-mock answers a fixture.
+mock answers a fixture. The operations of IR-035 (the module `routes`) start the
+core in the same way, and find their project through `locate`.
 """
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ CASES = "mock/cases.json"                      # which fixture the mock answers 
 CASE = re.compile(r"[a-z]+")
 DECISION_WORDS = {"approve": ("approve", "change"), "reject": ("reject",)}       # the subcommand of each decision
 DECISION_FIXTURES = {"approve": "normal", "reject": "rejected"}                  # what the mock answers
-KEY_VARIABLES = ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY")                  # the process of the core gets neither
+KEY_VARIABLES = ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY", "FACTORY_ASSISTANT_API_KEY")   # the process of the core gets none
+NO_HUMAN_KEY = {"FACTORY_NO_HUMAN_KEY": "1"}    # and resolves no human key from the configuration file either (SR-055)
 CORE_TIMEOUT = 180.0                                                             # seconds: the core pushes and labels on GitHub
 
 
@@ -62,6 +64,15 @@ class MockAdapter:
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The fixture of a decision: nothing is signed, the mock has no project."""
         return self.get("decision", case=DECISION_FIXTURES[decision])
+
+    def act(self, operation: str, case: str | None = None) -> dict[str, Any]:
+        """The fixture of an operation of IR-035, `action.<case>.<operation>.json`: nothing is started, the mock has no project."""
+        case = case or "normal"
+        path = self.fixtures / f"action.{case}.{operation}.json"
+        if not CASE.fullmatch(case) or not path.is_file():
+            return resources.failure("action", "usage", "fixture_unknown", f"the contract has no fixture action.{case}.{operation}.json",
+                                     {"action": "leave out ?case=, or name normal, refused or error"}, "mock")
+        return json.loads(path.read_text(encoding="utf-8"))
 
 
 # The operations the command center reads, by the words of the command that runs the same operation (FR-195): the words
@@ -97,12 +108,21 @@ def run_decision(project: Path, run: str, decision: str, reason: str | None = No
              "--project", str(project)]
     if decision == "reject":
         words.append(f"--reason={reason}")           # one argument, whatever the reason starts with
-    environment = {name: value for name, value in os.environ.items() if name not in KEY_VARIABLES}
+    return run_core(words)
+
+
+def core_environment() -> dict[str, str]:
+    """The environment of a process of the core started for the page: the server's, without a key, without the human key."""
+    return {**{name: value for name, value in os.environ.items() if name not in KEY_VARIABLES}, **NO_HUMAN_KEY}
+
+
+def run_core(words: list[str], timeout: float = CORE_TIMEOUT) -> dict[str, Any]:
+    """The JSON answer of the core to the command line `words`, in a process of its own without a terminal."""
     try:
         done = subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
-                              env=environment, timeout=CORE_TIMEOUT)
+                              env=core_environment(), timeout=timeout)
     except subprocess.TimeoutExpired:
-        return _core_not_answered(f"the core did not answer within {CORE_TIMEOUT:.0f} seconds; look at the terminal of factory serve")
+        return _core_not_answered(f"the core did not answer within {timeout:.0f} seconds; look at the terminal of factory serve")
     try:
         return json.loads(done.stdout)
     except ValueError:
@@ -156,6 +176,13 @@ class LiveAdapter:
     def state(self) -> str:
         """What the answers are derived from: the commits of the branches, the configuration of the clone, the graph file, the key file."""
         return views.snapshot(self.project) + code_graph.file_state(self.project) + session_module.key_state(self.project) + proposals_state()
+
+    def locate(self, resource: str, project: str | None = None, run: str | None = None) -> Any:
+        """This adapter, if it serves the project named; else the refusal as the envelope of `resource`. The core knows the run."""
+        if project in (None, _id_of(self)):
+            return self
+        return resources.failure(resource, "usage", "project_unknown", f"this server shows one project; no project is named {project}",
+                                 {"action": "open the overview"}, "live")
 
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The answer of the core to a decision on the change of a run, as the envelope of the resource `decision`."""
@@ -246,16 +273,25 @@ class RegistryAdapter:
 
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The decision goes to the one project whose change of this run waits; two projects with the run refuse it (IR-030)."""
+        found = self.locate("decision", run=run)
+        return found if isinstance(found, dict) else found.decide(run, decision, reason)
+
+    def locate(self, resource: str, project: str | None = None, run: str | None = None) -> Any:
+        """The adapter of the project named, or of the one project that knows the run; else the refusal as the envelope of `resource`."""
         try:
-            found = [adapter for adapter in self.adapters() if run in _runs_of(adapter)]
+            adapters = self.adapters()
         except CommandError as exc:
-            return resources.failure("decision", exc.outcome, exc.code, exc.text, exc.next or {"action": "correct the registry"}, "live")
+            return resources.failure(resource, exc.outcome, exc.code, exc.text, exc.next or {"action": "correct the registry"}, "live")
+        if run is None:
+            return self._named(adapters, project) or resources.failure(
+                resource, "usage", "project_unknown", f"no registered project is named {project}", {"action": "open the overview"}, "live")
+        found = [adapter for adapter in adapters if run in _runs_of(adapter)]
         if len(found) == 1:
-            return found[0].decide(run, decision, reason)
+            return found[0]
         code = "run_ambiguous" if found else "run_unknown"
         text = (f"the run {run} is known to {len(found)} registered projects; nothing was signed" if found
                 else f"no registered project has a change of the run {run} that waits")
-        return resources.failure("decision", "refused", code, text, {"action": "decide in a terminal, in the folder of the project"}, "live")
+        return resources.failure(resource, "refused", code, text, {"action": "act in a terminal, in the folder of the project"}, "live")
 
     def _projects(self) -> dict[str, Any]:
         rows = [{"project": {**{key: row[key] for key in ("id", "repository", "confidentiality", "folder")}, "source": registry.SOURCE},

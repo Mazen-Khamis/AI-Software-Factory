@@ -18,7 +18,6 @@ SCHEMAS = {path.name.removesuffix(".schema.json"): json.loads(path.read_text(enc
 FIXTURES = sorted((CONTRACT / "fixtures").glob("*.json"))
 OPENAPI = json.loads((CONTRACT / "openapi.json").read_text(encoding="utf-8"))
 STATUSES = {"Implemented", "Approved", "Proposed", "Future"}
-RECORD_FOLDERS = ("approvals", "rejections", "decisions", "evidence", "workorders", "runs", "blockers")
 
 pytestmark = pytest.mark.support
 
@@ -97,22 +96,25 @@ def test_every_field_event_and_operation_is_classified_as_exactly_one_status():
     assert len({entry["operationId"] for entry in operations}) == len(operations)
 
 
-@pytest.mark.req("IR-025", "IR-027", "IR-028")
-def test_only_session_decisions_write_records_and_proposals_are_never_evidence():
-    # One operation is the deliberate exception (RC-005, second step; contract.md, hard limit 2, amendment): a
-    # confirmed click of the human while a session is open. The core writes the approval in a process of its own; the server
-    # holds no key. tests/unit/test_decision_route.py checks it; here it is the only one allowed.
-    writing = [entry["operationId"] for methods in OPENAPI["paths"].values() for entry in methods.values() if entry["x-writes-records"]]
-    assert writing == ["decideChange"]
+@pytest.mark.req("IR-025", "IR-027", "IR-028", "IR-035")
+def test_only_the_writing_routes_of_the_server_write_records_and_proposals_are_never_evidence():
+    # The deliberate exceptions (contract.md, hard limit 2, amendments): the decision on a change (RC-005, IR-028) and the
+    # operations of IR-035 (RC-018, RC-019), each a POST the server takes only from its own page with its token; the core
+    # writes in a process of its own, the server holds no key. tests/unit/test_decision_route.py and test_action_routes.py
+    # check them; here every operation that writes is one of them, and every GET reads.
+    from factory.center import routes
+    posts = {entry["operationId"]: path for path, methods in OPENAPI["paths"].items() for method, entry in methods.items()
+             if method == "post"}
+    assert set(posts) == {"askAssistant", "decideChange"} | {action.operation for action in routes.ACTIONS}
+    assert posts["decideChange"] == "/v0/changes/{run}/{decision}" and posts["askAssistant"] == "/v0/ask"
+    writing = {entry["operationId"] for methods in OPENAPI["paths"].values() for entry in methods.values() if entry["x-writes-records"]}
+    assert "decideChange" in writing and writing <= set(posts) - {"askAssistant"}
     for path, methods in OPENAPI["paths"].items():
         for method, entry in methods.items():
-            if entry["operationId"] == "decideChange":
-                assert method == "post" and path == "/v0/changes/{run}/{decision}"
-                continue
-            assert entry["x-writes-records"] is False, path
-            assert method == "get" or (method == "post" and path == "/v0/ask"), path
-            assert method == "get" or not any(f"/{folder}" in path for folder in RECORD_FOLDERS), path
-            assert "approv" not in path and "reject" not in path and "decide" not in path and "merge" not in path, path
+            assert method in ("get", "post"), path
+            if method == "get":
+                assert entry["x-writes-records"] is False, path
+                assert "approv" not in path and "reject" not in path and "decide" not in path and "merge" not in path, path
     proposal = SCHEMAS["proposals"]["properties"]["proposals"]["items"]
     assert proposal["properties"]["is_approval_evidence"]["const"] is False
     assert "is_approval_evidence" in proposal["required"]
@@ -158,3 +160,16 @@ def test_the_operations_name_schemas_that_exist_and_the_fixtures_hold_nothing_wi
             assert f"schemas/{name}.schema.json" in text, name
     for path in FIXTURES:
         assert SECRETS.search(path.read_text(encoding="utf-8")) is None, path.name
+
+
+@pytest.mark.req("FR-171", "SR-056")
+def test_the_session_carries_a_policy_of_before_adr_0022_and_one_of_adr_0022_within_the_bounds_of_rc_020():
+    schema = SCHEMAS["session"]
+    old, wide = (json.loads((CONTRACT / "fixtures" / f"session.{case}.json").read_text(encoding="utf-8"))["data"]
+                 for case in ("normal", "widened"))
+    assert "projects" not in old["policy"] and errors(schema, old) == []          # a policy without the new fields means what it meant
+    assert set(wide["policy"]["approves"]) == {"change", "plan-change", "states", "plan", "decision", "plan-control"}
+    assert errors(schema, wide) == []
+    for field, beyond in (("max_hours", 13), ("max_approvals", 51), ("projects", ["trusscalc"]), ("budget_per_plan_usd", -1),
+                          ("approves", ["merge"])):
+        assert errors(schema, {**wide, "policy": {**wide["policy"], field: beyond}}) != [], field
