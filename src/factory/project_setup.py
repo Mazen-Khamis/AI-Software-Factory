@@ -47,7 +47,8 @@ ACTIONS_APP_ID = 15368        # the app GitHub Actions, the only source the requ
 EVENT_POLICY = {".github/workflows/verify-trusted.yml": ("pull_request_target",),
                 ".github/workflows/approval-gate.yml": ("pull_request_target",),
                 ".github/workflows/factory-agent.yml": ("workflow_dispatch",),
-                ".github/workflows/factory-draft.yml": ("workflow_dispatch",)}       # the drafting job (RC-013)
+                ".github/workflows/factory-draft.yml": ("workflow_dispatch",),       # the drafting job (RC-013)
+                ".github/workflows/public-view.yml": ("push", "schedule", "workflow_dispatch")}  # the public view (FR-194, RC-018)
 RECORDS_RULES = {"deletion": "restrict deletions", "non_fast_forward": "block force pushes",
                  "required_linear_history": "require linear history"}
 SHIPPED = Path(__file__).resolve().parent / "project_files"

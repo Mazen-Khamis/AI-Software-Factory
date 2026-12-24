@@ -437,7 +437,7 @@ If you use it all the same: load the key only for the minutes you need, never wh
 
 ## 16. Bringing a new version of the shipped files into the integration repository
 
-The factory ships eight files to a project: `.github/workflows/verify-trusted.yml`, `.github/workflows/approval-gate.yml`, `.factory/verify/make_result.py` and `.factory/gate/approval_gate.py`, and since work package 11 the agent job, `.github/workflows/factory-agent.yml`, `.factory/agent/agent_job.py`, `.factory/agent/package.json` and `.factory/agent/package-lock.json`. A project needs all eight, also one whose frame names the test adapter. When a merged change of the factory changes one of them, the core refuses work on the integration repository until its `main` holds the new version, and the rule of section 12 lets no change onto `main` by hand. ADR-0008, point 5, decides how they are replaced in stage A: by you alone, on your machine, with one setting lifted for minutes (specification, section 8.6). Do the five steps in one sitting and in this order. Nothing here has been run yet; the first run is its test.
+The factory ships eleven files to a project: `.github/workflows/verify-trusted.yml`, `.github/workflows/approval-gate.yml`, `.factory/verify/make_result.py` and `.factory/gate/approval_gate.py`; since work package 11 the agent job, `.github/workflows/factory-agent.yml`, `.factory/agent/agent_job.py`, `.factory/agent/package.json` and `.factory/agent/package-lock.json`; since RC-013 the drafting job, `.github/workflows/factory-draft.yml` and `.factory/agent/draft_job.py`; and since RC-018 the public view, `.github/workflows/public-view.yml` (count brought up to date on 24 Dec 2026 by package C.1e-2, not reviewed; `shipped_files()` in `src/factory/project_setup.py` is the list itself). A project needs all eleven, also one whose frame names the test adapter. When a merged change of the factory changes one of them, the core refuses work on the integration repository until its `main` holds the new version, and the rule of section 12 lets no change onto `main` by hand. ADR-0008, point 5, decides how they are replaced in stage A: by you alone, on your machine, with one setting lifted for minutes (specification, section 8.6). Do the five steps in one sitting and in this order. Nothing here has been run yet; the first run is its test.
 
 Open a command prompt, run `factory-env.bat` (section 0.1), and have no coding agent working in a terminal while the setting is lifted.
 
@@ -473,10 +473,10 @@ git diff --stat
 
 **Step 2: lift one setting.** In the browser: the repository, then **Settings → Branches**. Under **Branch protection rules**, choose **Edit** for the rule of `main`. Untick **Do not allow bypassing the above settings**. **Save changes**. Change nothing else.
 
-**Step 3: one commit, signed with the human key, and push.** Add only the files `git status --short` listed in step 1; the line below names all eight, which adds those of them that changed or are new.
+**Step 3: one commit, signed with the human key, and push.** Add only the files `git status --short` listed in step 1; the line below names all eleven, which adds those of them that changed or are new.
 
 ```
-git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .github/workflows/factory-agent.yml .factory/verify/make_result.py .factory/gate/approval_gate.py .factory/agent/agent_job.py .factory/agent/package.json .factory/agent/package-lock.json
+git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .github/workflows/factory-agent.yml .github/workflows/factory-draft.yml .github/workflows/public-view.yml .factory/verify/make_result.py .factory/gate/approval_gate.py .factory/agent/agent_job.py .factory/agent/draft_job.py .factory/agent/package.json .factory/agent/package-lock.json
 git ls-files --eol .github/workflows .factory/verify .factory/gate .factory/agent
 git -c gpg.format=ssh -c user.signingkey=%HUM% commit -S -m "Shipped files of factory commit %F%, head before %B%"
 git push origin main

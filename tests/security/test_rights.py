@@ -54,7 +54,7 @@ def shipped():
 @pytest.mark.req("SR-007")
 def test_document_names_every_job_of_every_shipped_workflow_with_exactly_its_permissions():
     stated, real = documented(), shipped()
-    assert set(stated) == set(real) and len(real) == 5
+    assert set(stated) == set(real) and len(real) == 7
     for job, row in stated.items():
         assert row["permissions"] == real[job]["permissions"], job
         named = set() if row["secrets"] == "none" else set(re.findall(r"`([A-Z][A-Z0-9_]+)`", row["secrets"]))
@@ -122,7 +122,7 @@ def test_the_job_that_runs_code_of_the_agent_can_only_read_and_holds_no_secret()
     assert not any(word in real[gate]["run"] for word in ("pip install ./", "pytest", "cd candidate", "candidate/"))
     assert real[("verify-trusted.yml", "attest")]["checkouts"] == []
     assert [name for name, job in real.items() if (job["permissions"] or {}).get("id-token") == "write"] == [
-        ("verify-trusted.yml", "attest")]
+        ("public-view.yml", "deploy"), ("verify-trusted.yml", "attest")]                 # both check out nothing
     assert not any("write" in (job["permissions"] or {}).get("contents", "") for job in real.values())
 
 

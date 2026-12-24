@@ -57,9 +57,9 @@ def test_files_for_the_integration_repository_are_utf8_without_bom_and_lf():
     """`.gitattributes` keeps these files at LF on every checkout, so the files themselves are read."""
     files = [p for folder in (PROJECT, SHIPPED) for p in folder.rglob("*")
              if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts]
-    # shipped: the four workflows, the script of the verification, the gate script, the scripts of the agent job and
+    # shipped: the five workflows, the script of the verification, the gate script, the scripts of the agent job and
     # of the drafting job, and the two lock files of the agent job
-    assert len(files) == len(FILES) + 10
+    assert len(files) == len(FILES) + 11
     for file in files:
         raw = file.read_bytes()
         raw.decode("utf-8")
