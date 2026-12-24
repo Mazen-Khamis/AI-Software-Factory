@@ -2,8 +2,8 @@
 
 `factory plan list --json` answers every plan with the chain of attempts under
 each task, the grade of every approval and the budget used; the server
-projects it as the resource `plans`; the frontends show it and prepare pause
-and resume as commands, because the contract lets them start nothing (IR-028).
+projects it as the resource `plans`, which reads only; pausing and resuming
+go through the routes of IR-035. How the frontend shows the plans is tested in `next/`.
 """
 
 import json
@@ -19,8 +19,6 @@ from test_grades import with_policy
 from test_plan_run import PLAN, project_with_plan
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "src" / "factory" / "center" / "static"
-NEXT = ROOT / "src" / "factory" / "center" / "next" / "src"
 
 
 def graded_plan(tmp_path, monkeypatch, capsys):
@@ -89,19 +87,10 @@ def test_the_server_serves_the_plans_of_a_project_from_plan_list_read_only_and_t
 
 
 @pytest.mark.req("IR-032")
-def test_the_fixture_of_the_plans_is_what_the_projection_delivers_and_both_frontends_show_plans_and_prepare_pause_and_resume():
+def test_the_fixture_of_the_plans_is_what_the_projection_delivers_and_the_plans_route_reads_only():
     fixture = json.loads((ROOT / "docs/03-architecture/spec/command-center/fixtures/plans.normal.json").read_text(encoding="utf-8"))
     overview = {"frame": {"project": "trusscalc", "confidentiality": "open"}, "repository": "example/trusscalc", "project": {}}
     made = resources.plans(overview, {"plans": fixture["data"]["plans"]})
     assert made == fixture["data"] and errors(schema("plans"), made) == []
     assert json.loads((ROOT / "docs/03-architecture/spec/command-center/openapi.json").read_text(encoding="utf-8"))["paths"][
-        "/v0/projects/{project}/plans"]["get"]["x-writes-records"] is False
-    old = (STATIC / "screens" / "plans.js").read_text(encoding="utf-8")
-    assert "plan.commands.pause" in old and "plan.commands.resume" in old and "fetch(" not in old and "POST" not in old
-    assert "plan.team" in old and "run.reviews" in old and "review.findings" in old                  # the team and the reviews, read-only (RC-016)
-    assert '"plans"' in (STATIC / "state.js").read_text(encoding="utf-8").replace("plans: ", '"plans"')
-    new = (NEXT / "Plans.tsx").read_text(encoding="utf-8")
-    assert "plan.commands.pause" in new and "method:" not in new and "POST" not in new
-    assert "plan.team" in new and "attempt.reviews" in new and "review.findings" in new
-    studio = (NEXT / "Studio.tsx").read_text(encoding="utf-8")
-    assert "'plan pause ' + id + ' --reason '" in studio and "'plan resume ' + id" in studio
+        "/v0/projects/{project}/plans"]["get"]["x-writes-records"] is False     # how the frontend shows the plans: its own tests (next/)

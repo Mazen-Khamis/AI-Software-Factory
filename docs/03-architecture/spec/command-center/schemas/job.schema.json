@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/job.schema.json",
+  "title": "a job of the local server: one of the long operations of IR-035 the core works on, or worked on, for the page",
+  "description": "Part of the contract factory/command-center/0. Added with C.1d (24 Dec 2026). The six operations submitIntent, answerQuestions, startRun, mergeChange, resumeRun and verifyRun answer 202 Accepted with {\"job\": \"JOB-…\", \"resource\": \"/v0/jobs/JOB-…\"} as soon as the process of the core is started; this resource is what the server knows of the job. A job lives in the memory of the server and ends with it; it is no record.",
+  "type": "object",
+  "properties": {
+    "job": {
+      "type": "string",
+      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server"
+    },
+    "operation": {
+      "enum": [
+        "submitIntent",
+        "answerQuestions",
+        "startRun",
+        "mergeChange",
+        "resumeRun",
+        "verifyRun"
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server"
+    },
+    "state": {
+      "enum": [
+        "running",
+        "done",
+        "failed"
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server; `running` while the process of the core lives; `done` once it answered, a refusal of the core included; `failed` only when the process could not be started or gave no answer"
+    },
+    "started": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server"
+    },
+    "ended": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server"
+    },
+    "answer": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server; null while the job runs; then the envelope of the resource `action` as the route answered it before C.1d: the answer of the core unchanged, its data that of the command line of the operation"
+    }
+  },
+  "required": [
+    "job",
+    "operation",
+    "state",
+    "started",
+    "ended",
+    "answer"
+  ],
+  "additionalProperties": false
+}

@@ -14,7 +14,13 @@
     "approvals_left": null,
     "ended": [],
     "plans": [],
-    "policy": null
+    "policy": null,
+    "count": null,
+    "approves": [],
+    "projects": null,
+    "budget_per_plan_usd": null,
+    "max_hours": null,
+    "max_approvals": null
   },
   "next": null,
   "error": null,

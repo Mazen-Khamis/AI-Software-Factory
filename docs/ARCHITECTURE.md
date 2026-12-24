@@ -44,10 +44,11 @@ How the parts of the factory fit. This page is a summary for orientation; where 
   └───────────┬───────────────────────────┘   reject to the CLI while a session is open (RC-005).
               │ GET /v0/…  (JSON of the contract)
   ┌───────────▼───────────────────────────┐
-  │ FRONTEND  src/factory/center/static/  │   plain HTML, CSS, JavaScript modules in the browser;
-  │   and, at /next, center/next/ (React) │   the second frontend, React and TypeScript (ADR-0017).
-  │   shows; computes no status; an       │   Both show an action as the command to type.
-  │   action is a command as text         │
+  │ FRONTEND  src/factory/center/next/    │   React and TypeScript, built by Vite, the built files
+  │   served at /                         │   committed (ADR-0017). Shows what the server answers and
+  │   shows; computes no status; an       │   computes no status; an action is a command as text, and
+  │   action is a command as text, or a   │   a button only for the routes of IR-028 and IR-035.
+  │   button of a route of the contract   │
   └───────────────────────────────────────┘
 ```
 
@@ -67,7 +68,7 @@ How the parts of the factory fit. This page is a summary for orientation; where 
 | Gate on GitHub | workflow `approval-gate` | Checks approval and evidence a second time, independently of the tool, as a required check of the merge; for a change of grade 1, also the plan approval, the grant, the allowed paths and the reviews of the team | Counts a session approval of states, of a plan, of a decision or of an owner change |
 | Application | `src/factory/application/` | One function per operation, shared by the CLI and the command center server (FR-195): typed arguments in, a result or a domain error out; prints nothing, parses no arguments | Imports the CLI or the server |
 | Command center server | `src/factory/center/` | Serves the frontend and the answers of the reading commands as resources of the contract, on the loopback address; takes a question for the assistant, and a confirmed click that it hands to `factory approve change --session` or `factory reject --session` while a session is open; runs a plan in the background as `factory plan run` in a process of the core and has the core pause it when the server stops (FR-191) | Holds a key, computes an approval or a rejection, merges, calls GitHub |
-| Frontend | `src/factory/center/static/`, and `src/factory/center/next/` served at `/next` | Draws what the server answers, plans with their teams, reviews and proposals included; shows an action as the command to type, and as a button only while a session is open | Computes a status; sends anything but `GET`, except the question of the tab `Ask` and the one confirmed click |
+| Frontend | `src/factory/center/next/`, served at `/` | Draws what the server answers, plans with their teams, reviews and proposals included; shows an action as the command to type, and as a button only while a session is open | Computes a status; sends anything but `GET`, except the question of the assistant and the confirmed clicks of the routes of IR-028 and IR-035 |
 
 ## The flow of one task
 

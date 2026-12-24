@@ -12,7 +12,8 @@
     "portfolio": "normal",
     "plans": "normal",
     "proposals": "normal",
-    "plan-live": "normal"
+    "plan-live": "normal",
+    "job": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",

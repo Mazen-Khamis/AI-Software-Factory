@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pytest
 
-from factory.center import adapters, assistant
+from factory.center import adapters, assistant, resources
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.routes import DECISIONS_PER_MINUTE, REASON_BODY, TOKEN_HEADER
-from factory.center.server import HOST, STATIC, make_server
+from factory.center.server import DIST, HOST, make_server
 from factory.cli import app
 from factory.cli.output import SECRETS, Output
 from helpers.cli_project import REPO, CliProject
@@ -191,7 +191,7 @@ def test_without_a_session_the_click_is_refused_and_the_human_key_is_not_asked_f
     made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
     with live(made) as page:
         assert page.session() == {"project": page.session()["project"], "open": False, "session": None, "valid_until": None,
-                                  "approvals_left": None, "ended": [], "plans": [], "policy": None}
+                                  "approvals_left": None, "ended": [], "plans": [], "policy": None, **resources.NO_POLICY_BESIDE}
         status, answer = page.decide(run, "approve")
     assert status == 409 and answer["error"]["code"] == "no_session" and answer["next"]["command"].startswith("factory session open --project ")
     assert change_approvals(made) == []
@@ -280,7 +280,7 @@ def test_the_assistant_has_no_tool_that_decides_and_the_mock_answers_fixtures():
 def test_the_token_is_new_at_each_start_and_the_page_carries_it_only_when_served(made):
     with page_of(MockAdapter()) as first, page_of(MockAdapter()) as second:
         assert first.token != second.token and len(first.token) >= 40
-        assert 'name="factory-token" content=""' in (STATIC / "index.html").read_text(encoding="utf-8")
+        assert 'name="factory-token" content=""' in (DIST / "index.html").read_text(encoding="utf-8")
 
 
 # -------------------------------------------------- the process of the core

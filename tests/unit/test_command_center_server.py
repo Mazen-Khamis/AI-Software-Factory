@@ -7,6 +7,7 @@ against a project made by the test helpers, through the real command line.
 
 import http.client
 import json
+import re
 import socket
 import threading
 from pathlib import Path
@@ -16,7 +17,7 @@ import pytest
 
 from factory.center import resources
 from factory.center.adapters import LiveAdapter, MockAdapter, RegistryAdapter
-from factory.center.server import HOST, REGISTRY_ROUTES, ROUTES, STATIC, make_server
+from factory.center.server import DIST, HOST, REGISTRY_ROUTES, ROUTES, TOKENS, make_server
 from factory.cli import app
 from helpers.cli_project import CliProject
 
@@ -93,6 +94,7 @@ def served():
         connection.close()
         return response.status, response.getheader("Content-Type"), body
 
+    request.port = port
     yield request
     server.shutdown()
     server.server_close()
@@ -234,7 +236,7 @@ def test_server_answers_another_host_name_with_403(served):
 
 @pytest.mark.req("IR-025")
 def test_no_route_accepts_a_write_method(served):
-    for path in [*PATHS.values(), "/v0/events", "/", "/app.js", "/v0/unknown"]:
+    for path in [*PATHS.values(), "/v0/events", "/", "/tokens.css", "/next/", "/v0/unknown"]:
         for method in WRITE_METHODS:
             status, _, _ = served(method, path)
             assert status in (405, 501), (method, path, status)
@@ -317,26 +319,36 @@ def test_mock_mode_serves_the_other_cases_and_refuses_a_case_that_is_no_fixture(
         assert status == 400 and json.loads(body)["error"]["code"] == "fixture_unknown"
 
 
-@pytest.mark.req("IR-025")
-def test_server_serves_the_frontend_and_nothing_outside_its_folder(served):
-    status, content_type, body = served("GET", "/")
-    assert status == 200 and content_type.startswith("text/html") and b"Factory command center" in body
-    assert served("GET", "/screens/chain.js")[0] == 200
-    for path in ("/../adapters.py", "/server.py", "/%2e%2e/adapters.py", "/v0/projects/trusscalc/chains/REQ-1"):
+@pytest.mark.req("IR-025", "FR-164", "FR-167")
+def test_server_serves_the_built_frontend_at_the_root_with_the_token_and_nothing_outside_its_files(served):
+    page = (DIST / "index.html").read_text(encoding="utf-8")
+    assert 'name="factory-token" content=""' in page                                 # the placeholder the server fills
+    for path in ("/", "/index.html"):
+        status, content_type, body = served("GET", path)
+        assert status == 200 and content_type.startswith("text/html") and b'<div id="root">' in body
+        assert re.search(rb'name="factory-token" content="[\w-]{40,}"', body), path
+    status, content_type, body = served("GET", "/tokens.css")
+    assert status == 200 and content_type.startswith("text/css") and body == TOKENS.read_bytes()
+    assets = sorted((DIST / "assets").iterdir())
+    assert assets
+    for asset in assets:                                        # built before or after the move to /: both addresses answer
+        for prefix in ("/assets/", "/next/assets/"):
+            status, content_type, body = served("GET", prefix + asset.name)
+            assert status == 200 and body == asset.read_bytes() and content_type.startswith(("text/javascript", "text/css")), prefix
+    for path in ("/../adapters.py", "/server.py", "/%2e%2e/adapters.py", "/next/package.json", "/next/index.html",
+                 "/screens/chain.js", "/app.js", "/v0/projects/trusscalc/chains/REQ-1"):
         assert served("GET", path)[0] == 404, path
 
 
-@pytest.mark.req("FR-164")
-def test_frontend_loads_nothing_from_another_origin_and_sends_no_writing_request():
-    for path in STATIC.rglob("*.*"):
-        text = path.read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")     # a name, never fetched
-        assert "http://" not in text and "https://" not in text and "//cdn" not in text, path
-        assert "<form" not in text, path
-        if path.name not in ("ask.js", "approve.js"):      # the question of the tab Ask (IR-027), a confirmed click (FR-174); proposed
-            assert "method:" not in text and "POST" not in text, path
-    assert (STATIC / "ask.js").read_text(encoding="utf-8").count("fetch(") == 1
-    assert (STATIC / "approve.js").read_text(encoding="utf-8").count("fetch(") == 1
-    assert 'new EventSource("/v0/events")' in (STATIC / "data.js").read_text(encoding="utf-8")      # reconnects by itself
+@pytest.mark.req("IR-025", "FR-167")
+def test_the_old_address_of_the_frontend_redirects_to_the_root(served):
+    for path in ("/next", "/next/"):
+        connection = http.client.HTTPConnection(HOST, served.port, timeout=10)
+        connection.request("GET", path, headers={"Host": f"{HOST}:{served.port}"})
+        response = connection.getresponse()
+        response.read()
+        connection.close()
+        assert (response.status, response.getheader("Location")) == (302, "/"), path
 
 
 # ------------------------------------------------- the registry of projects (IR-030, RC-012)

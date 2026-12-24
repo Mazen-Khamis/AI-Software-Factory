@@ -230,7 +230,115 @@
         "pattern": "^PLN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$"
       },
       "x-status": "Proposed",
-      "x-source": "RC-015 (proposed): FR-183; `factory session status --json` (`schemas/cli/session-status.schema.json`); the plans the grant names (`session open --plan`) and the clause of the policy"
+      "x-source": "RC-015 (proposed): FR-183; `factory session status --json` (`schemas/cli/session-status.schema.json`); the plans the grant names (`session open --plan`) and the clause of the policy; the plans the grant names, an array (C.1d: the clause of the policy, `all` or a list, stays in `policy.plans`)"
+    },
+    "count": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Implemented",
+              "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `max_approvals` of the policy less `approvals_left`"
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "x-status": "Implemented",
+              "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `max_approvals` of the policy"
+            }
+          },
+          "required": [
+            "used",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand"
+    },
+    "approves": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "change",
+          "plan-change",
+          "states",
+          "plan",
+          "decision",
+          "plan-control"
+        ]
+      },
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.approves`, or empty"
+    },
+    "projects": {
+      "anyOf": [
+        {
+          "const": "all"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[\\w.-]+/[\\w.-]+$"
+          },
+          "minItems": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.projects`: `all`, the projects as owner/name, or null for a policy of before ADR-0022; null as long as `factory session status --json` does not carry the field (its schema under `schemas/cli/` lists it not; 24 Dec 2026)"
+    },
+    "budget_per_plan_usd": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.budget_per_plan_usd`; null as long as `factory session status --json` does not carry the field (its schema under `schemas/cli/` lists it not; 24 Dec 2026)"
+    },
+    "max_hours": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.max_hours`"
+    },
+    "max_approvals": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.max_approvals`"
     }
   },
   "required": [
@@ -240,7 +348,13 @@
     "approvals_left",
     "ended",
     "policy",
-    "plans"
+    "plans",
+    "count",
+    "approves",
+    "projects",
+    "budget_per_plan_usd",
+    "max_hours",
+    "max_approvals"
   ],
   "additionalProperties": false
 }

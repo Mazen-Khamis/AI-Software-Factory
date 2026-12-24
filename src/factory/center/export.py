@@ -1,14 +1,13 @@
-"""`factory export --public FOLDER`: a static, read-only snapshot of the command center (FR-166; changed with RC-007).
+"""`factory export --public FOLDER`: a static, read-only snapshot of the command center (FR-166, FR-194; changed with RC-007).
 
-The folder holds the frontend and the answers it shows, and nothing else. It
-opens from the folder without a server, so the frontend is written out as one
-plain script and the answers as one script of data; a browser loads neither
-modules nor JSON from a folder.
+The folder holds one page and the answers it shows, and nothing else. The page is the built frontend (ADR-0017), made
+to open from the folder without a server: a browser loads no module and no stylesheet from a folder, so the one script
+and every stylesheet of the build are written into the page, and the answers stand at its head as `window.FACTORY_DATA`,
+with `window.FACTORY_READ_ONLY` so that the page offers no control and asks nothing of a server.
 
-What must not get out is kept out here, not in the frontend: the answers are
-derived without the folder of the project, every command and every next step
-is taken out (RC-007), everything is scrubbed of what has the form of a
-secret, and a project that is not `open` is refused before anything is written.
+What must not get out is kept out here, not in the frontend: the answers are derived without the folder of the project,
+every command and every next step is taken out (RC-007), everything is scrubbed of what has the form of a secret, the
+token of the page is taken out, and a project that is not `open` is refused before anything is written.
 """
 
 from __future__ import annotations
@@ -19,63 +18,72 @@ from pathlib import Path
 from typing import Any
 
 from factory import code_graph
-from factory.center import resources
-from factory.application import overview as overview_view, workflow
+from factory.application import overview as overview_view, portfolio as portfolio_module, workflow
 from factory.application.scrub import scrubbed
+from factory.center import plans_service, resources
 
-STATIC = Path(__file__).resolve().parent / "static"
-# every module of the frontend, each after the ones it imports
-MODULES = ("data.js", "state.js", "shared.js", "viz/svg.js", "viz/workflow.js", "viz/graph.js", "viz/timeline.js", "inspector.js",
-           "palette.js", "bottom.js", "screens/mission.js", "screens/projects.js", "screens/project.js", "screens/chain.js",
-           "screens/plans.js", "screens/decisions.js", "screens/lists.js", "screens/workflows.js", "app.js")
+DIST = Path(__file__).resolve().parent / "next" / "dist"
+TOKENS = Path(__file__).resolve().parent / "tokens.css"
 MARKER = "factory-export.json"                 # what makes a folder one that an export may write again
-_IMPORT_NAMES = re.compile(r'^import \{([^}]*)\} from "([^"]+)";$', re.M)
-_IMPORT_ALL = re.compile(r'^import \* as (\w+) from "([^"]+)";$', re.M)
-_EXPORT = re.compile(r"^export ((?:async )?function|const) (\w+)", re.M)
+NO_SESSION = {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "plans": [], "policy": None}
+_MODULE = re.compile(r'[ \t]*<script type="module"[^>]*\bsrc="([^"]+)"></script>\n?')
+_STYLESHEET = re.compile(r'[ \t]*<link rel="stylesheet"[^>]*\bhref="([^"]+)">\n?')
+_TOKEN = re.compile(r'[ \t]*<meta name="factory-token" content="">\n?')
 
 
 class ExportRefused(Exception):
     """Nothing was written: the project may not be shown in public, or the folder is not one to write into."""
 
 
-def bundle(static: Path = STATIC) -> str:
-    """The modules of the frontend as one plain script: each module a function that returns what it exports."""
-    parts = ['"use strict";', "const modules = {};"]
-    for name in MODULES:
-        source = (static / name).read_text(encoding="utf-8")
-        exported = [found[1] for found in _EXPORT.findall(source)]
-        source = _IMPORT_NAMES.sub(lambda found: f'const {{{found[1]}}} = modules["{found[2]}"];', source)
-        source = _IMPORT_ALL.sub(lambda found: f'const {found[1]} = modules["{found[2]}"];', source)
-        source = _EXPORT.sub(lambda found: f"{found[1]} {found[2]}", source)
-        parts.append(f'modules["/{name}"] = (function () {{\n{source}\nreturn {{ {", ".join(exported)} }};\n}})();')
-    return "\n".join(parts) + "\n"
-
-
 def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Every answer the screens ask for, by the path they ask at; `plans` as `factory plan list` delivers them.
+    """Every answer the page asks for, by the path after `/v0/`; `plans` as `factory plan list` delivers them.
     Raises ExportRefused for a project that is not open."""
     overview = overview_view.overview(project, records)
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
     overview["project"] = {}                                   # the folder of the project stays on this machine
-    name, done = overview["frame"]["project"], {"outcome": "done", "next": None, "error": None}
+    name = overview["frame"]["project"]
 
-    def envelope(resource: str, data: dict[str, Any]) -> dict[str, Any]:
-        made = resources.envelope(resource, done, _without_commands(data), name, overview["commit"])
+    def envelope(resource: str, data: dict[str, Any], outcome: str = "done") -> dict[str, Any]:
+        made = resources.envelope(resource, {"outcome": outcome, "next": None, "error": None}, _without_commands(data), name,
+                                  overview["commit"])
         made["derived"]["source"] = "export"
         return scrubbed(made)
 
-    made = {"/v0/overview": envelope("overview", resources.overview(overview)),
-            "/v0/inbox": envelope("inbox", resources.inbox(overview)),
-            f"/v0/projects/{name}": envelope("project", resources.project(overview)),
-            f"/v0/projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
-            f"/v0/projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
-            f"/v0/projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans}))}
+    made = {"overview": envelope("overview", resources.overview(overview)),
+            "inbox": envelope("inbox", resources.inbox(overview)),
+            "portfolio": envelope("portfolio", _portfolio(overview)),
+            "projects": envelope("projects", resources.projects(overview)),
+            f"projects/{name}": envelope("project", resources.project(overview)),
+            f"projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
+            f"projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
+            f"projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans})),
+            f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
+            "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}
+    for plan in plans:
+        made[f"plans/{plan['plan']}/live"] = envelope("plan-live", plans_service.not_started(plan["plan"]), "nothing_to_do")
     for requirement in overview["requirements"]:
         chain = overview_view.chain(project, records, requirement["id"])
-        made[f"/v0/projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))
+        made[f"projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))
     return made
+
+
+def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
+    """The resource `portfolio` for the one exported project: its entry as `factory portfolio` would list it, without the
+    registry, the folder, a session or a stored result of `doctor` and `init`, which belong to the machine."""
+    entry = resources.overview(overview)["projects"][0]
+    name, light = entry["project"]["id"], {key: overview["light"][key] for key in ("status", "rule", "text")}
+    items = [{**item, "project": name} for item in overview["waiting"]]
+    return {"registry": None, "errors": [], "inbox": items,
+            "projects": [{"project": entry["project"], "commit": overview["commit"], "light": light, "waiting": overview["waiting"],
+                          "blockers": [item for item in overview["waiting"] if item["kind"] == "blocker"], "runs": entry["runs"],
+                          "last_activity": entry["last_activity"], "session": dict(portfolio_module.NO_SESSION),
+                          "setup": {name: None for name in portfolio_module.SETUP_COMMANDS}}],
+            "totals": {"projects": 1, "readable": 1, "waiting": len(items), "blockers": sum(item["kind"] == "blocker" for item in items),
+                       "by_status": {status: int(light["status"] == status) for status in ("blocked", "attention", "ok", "unknown")}},
+            "activity": {"events": [{**event, "project": name} for event in overview["activity"]["events"]],
+                         "total": overview["activity"]["total"]}}
 
 
 def _without_commands(value: Any) -> Any:
@@ -94,23 +102,37 @@ def _graph(project: Path | str) -> dict[str, Any]:
         return {"available": False, "origin": None, "nodes": [], "links": [], "truncated": False}
 
 
-def write(folder: Path | str, made: dict[str, dict[str, Any]], static: Path = STATIC) -> list[str]:
+def page(made: dict[str, dict[str, Any]], dist: Path = DIST) -> str:
+    """The built page as one file: the answers at the head, the script and the stylesheets inside it, no token and
+    nothing that names a server. Raises ExportRefused when the build holds more than one script."""
+    scripts = sorted((dist / "assets").glob("*.js"))
+    if len(scripts) != 1:
+        raise ExportRefused(f"the built frontend holds {len(scripts)} scripts under {dist / 'assets'}; a page that opens from a "
+                            "folder can hold one, and the export writes nothing")
+    text = (dist / "index.html").read_text(encoding="utf-8")
+    data = json.dumps(made).replace("</", "<\\/")               # never ends the script it stands in
+    text = text.replace("<head>\n", f"<head>\n  <script>window.FACTORY_READ_ONLY=true;window.FACTORY_DATA={data};</script>\n", 1)
+    text = _STYLESHEET.sub(lambda found: f"  <style>{_asset(dist, found[1]).read_text(encoding='utf-8').strip()}</style>\n", text)
+    text = _MODULE.sub("", text)
+    script = scripts[0].read_text(encoding="utf-8").replace("</script", "<\\/script")
+    text = text.replace("</body>", f"<script>{script}</script></body>", 1)   # after the root it draws into, as a module would
+    return _TOKEN.sub("", text)
+
+
+def _asset(dist: Path, reference: str) -> Path:
+    """The file a reference of the page names: the tokens, or an asset of the build under its name."""
+    name = reference.rsplit("/", 1)[-1]
+    return TOKENS if name == TOKENS.name else dist / "assets" / name
+
+
+def write(folder: Path | str, made: dict[str, dict[str, Any]], dist: Path = DIST) -> list[str]:
     """Write the snapshot. Returns the names of the files. Raises ExportRefused for a folder that holds something else."""
     folder = Path(folder)
     if folder.exists() and any(folder.iterdir()) and not (folder / MARKER).is_file():
         raise ExportRefused(f"{folder} is not empty and was not written by an export; name an empty or a new folder")
-    page = (static / "index.html").read_text(encoding="utf-8")
-    page = page.replace('href="/', 'href="').replace('<script type="module" src="/app.js"></script>',
-                                                     '<script src="data.js"></script>\n  <script src="bundle.js"></script>')
-    page = page.replace('  <script type="module" src="/ask.js"></script>\n', "")       # the assistant is not part of a snapshot
-    page = page.replace('  <script type="module" src="/approve.js"></script>\n', "")   # nor is a decision (FR-174, proposed)
-    page = page.replace('  <meta name="factory-token" content="">\n', "")              # the token belongs to one start of the server
-    files = {"index.html": page, "tokens.css": (static / "tokens.css").read_text(encoding="utf-8"),
-             "app.css": (static / "app.css").read_text(encoding="utf-8"), "bundle.js": bundle(static),
-             "data.js": f"window.FACTORY_EXPORT = {json.dumps(made)};\n",
-             MARKER: json.dumps({"schema": resources.SCHEMA, "answers": sorted(made)}, indent=2) + "\n"}
+    files = {"index.html": page(made, dist), MARKER: json.dumps({"schema": resources.SCHEMA, "answers": sorted(made)}, indent=2) + "\n"}
     for path, envelope in made.items():
-        files["data/" + path.removeprefix("/v0/").replace("/", "-") + ".json"] = json.dumps(envelope, indent=2) + "\n"
+        files["data/" + path.replace("/", "-") + ".json"] = json.dumps(envelope, indent=2) + "\n"
     for name, text in files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8", newline="\n")

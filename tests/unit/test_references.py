@@ -1,7 +1,7 @@
 """Every reference a reader or a tool follows inside the repository leads somewhere.
 
 Checked: the relative links and anchors of every Markdown file, and the static files that the packaging, the
-workflows, the browser checks and the fixture loaders name. Not checked: links to other sites, paths that are built
+workflows and the fixture loaders name. Not checked: links to other sites, paths that are built
 at run time, and paths written as plain text or code in a sentence. A link from another site to an old path of this
 repository is not redirected by anything here.
 """
@@ -103,24 +103,20 @@ def test_every_pattern_of_the_package_data_names_a_file():
 
 
 def named_paths(name):
-    """The paths of this repository that a workflow or a script names in its text."""
+    """The paths of this repository that a workflow names in its text."""
     return sorted(set(PATH_IN_A_SCRIPT.findall((ROOT / name).read_text(encoding="utf-8"))) - set(MADE_AT_RUN_TIME))
 
 
-@pytest.mark.parametrize("name", [".github/workflows/tests.yml", ".devcontainer/devcontainer.json", "tests/browser/run.sh",
-                                  "tests/browser/README.md"])
-def test_every_path_a_workflow_or_the_browser_checks_name_exists(name):
+@pytest.mark.parametrize("name", [".github/workflows/tests.yml", ".devcontainer/devcontainer.json"])
+def test_every_path_a_workflow_names_exists(name):
     missing = [path for path in named_paths(name) if not any(ROOT.glob(path.rstrip("/.")))]
     assert not missing, f"{name} names paths that do not exist: {missing}"
-    if name.endswith("run.sh"):
-        scripts = re.search(r"for script in ([\w ]+); do", (ROOT / name).read_text(encoding="utf-8")).group(1).split()
-        assert scripts and all((ROOT / "tests" / "browser" / f"{script}.py").is_file() for script in scripts)
 
 
 def test_the_fixture_loaders_and_the_schema_loader_find_their_files():
     from factory import records
     from factory.center import adapters, server
-    assert (server.STATIC / "index.html").is_file() and any(records.SCHEMA_DIR.glob("*.schema.json"))
+    assert (server.DIST / "index.html").is_file() and server.TOKENS.is_file() and any(records.SCHEMA_DIR.glob("*.schema.json"))
     cases = json.loads((adapters.FIXTURES / adapters.CASES).read_text(encoding="utf-8"))
     for resource, case in cases["default"].items():
         assert (adapters.FIXTURES / f"{resource}.{case}.json").is_file(), f"{resource}.{case}.json"

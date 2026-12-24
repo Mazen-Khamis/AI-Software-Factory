@@ -28,7 +28,19 @@
       "plans": [
         "PLN-20261213T100000Z-1a2b3c"
       ]
-    }
+    },
+    "count": {
+      "used": 1,
+      "max": 10
+    },
+    "approves": [
+      "change",
+      "plan-change"
+    ],
+    "projects": null,
+    "budget_per_plan_usd": null,
+    "max_hours": 4,
+    "max_approvals": 10
   },
   "next": null,
   "error": null,

@@ -36,6 +36,11 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     In this order: states to approve, changes with passed evidence and no
     approval, open blockers, changes approved and ready to merge, open runs.
     `command` makes the text of a command from its arguments.
+
+    A run the task has moved past waits for nothing (C.1d): a newer run of the
+    task exists, or the states of the task were approved anew since its work
+    order, so its change is superseded, merged or closed by another run. Its
+    open blocker still waits: a blocker is decided, whatever became of the run.
     """
     head = default_head(repo)
     views = run_views(records)
@@ -43,7 +48,13 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     latest = {view.task: view for view in views}                      # the latest run of each task; views are oldest first
     merged = {task for task, view in latest.items() if phases[view.run] == MERGED}
     abandoned = abandoned_tasks(records)
+    permitted: dict[str, str] = {}                                    # per task, the approval of states a start would start from
     items: list[dict[str, Any]] = []
+
+    def overdue(view) -> bool:
+        """The task has moved past this run: a newer run exists, or its states were approved anew since its work order."""
+        started_from = view.order.data["starts_from"]["approval"]
+        return latest[view.task] is not view or permitted.get(view.task, started_from) != started_from
 
     def item(kind: str, task: str, run: str | None, record: str | None, reason: str, text: str) -> None:
         items.append({"kind": kind, "task": task, "run": run, "record": record, "reason": brief(reason), "command": command(text)})
@@ -59,8 +70,10 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
             continue
         if isinstance(permission, Waiting):
             item("approve_states", task, None, None, "; ".join(permission.reasons[:2]), f"approve task {task}")
+        else:
+            permitted[task] = permission.approval_id
     for view in views:
-        if phases[view.run] == REVIEW:
+        if phases[view.run] == REVIEW and not overdue(view):
             evidence = view.passed[-1]
             item("approve_change", view.task, view.run, evidence.id,
                  f"the change {view.head} of {view.task} has the passed evidence {evidence.id} and no approval",
@@ -72,12 +85,12 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
              f"{blocker.data['reason']['code']}: {blocker.data['reason']['text']}",
              f'decide {blocker.id} retry --note "<why>"')
     for view in views:
-        if phases[view.run] == TO_MERGE:
+        if phases[view.run] == TO_MERGE and not overdue(view):
             item("merge", view.task, view.run, view.approvals[-1].id,
                  f"the change {view.head} of {view.task} is approved with {view.approvals[-1].id} and not merged",
                  f"merge {view.run}")
     for view in views:
-        if phases[view.run] in (AGENT, VERIFICATION):
+        if phases[view.run] in (AGENT, VERIFICATION) and not overdue(view):
             what = "has no run record yet" if phases[view.run] == AGENT else "is completed and its verification is not recorded"
             item("open_run", view.task, view.run, view.order.id, f"the run of {view.task} {what}", f"resume {view.run}")
     return items

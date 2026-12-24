@@ -12,6 +12,10 @@ An operation of the owner's authority (FR-192) is signed by the core with the ke
 started (ADR-0022). Without an open session the route is refused before a core is started, with the command for the
 terminal; with one, the core checks the policy, the grant, the time and the count again. A plan is started through the
 service of plans of this server (FR-191). The mock answers the fixtures of the contract.
+
+Six operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
+of the core is started, and the page asks `GET /v0/jobs/{job}` for the answer (C.1d). Every check of the request, and the
+look for its project, happens before, synchronously, and refuses as for every other route.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from factory.center import adapters, plans_service, resources
+from factory.center import adapters, jobs, plans_service, resources
 
 TOKEN_HEADER = "X-Factory-Token"
 # A decision on a change (FR-174, IR-028): the run in the path, the token of this start of the server in a header
@@ -119,8 +123,9 @@ def decide(handler, run: str, decision: str) -> dict[str, Any]:
     return handler.server.adapter.decide(run, decision, reason)
 
 
-def act(handler, action: Action, ids: dict[str, str], case: str | None) -> dict[str, Any]:
-    """An operation of IR-035 from the page of this server: the answer of the core as the envelope of `action`. Raises Refused."""
+def act(handler, action: Action, ids: dict[str, str], case: str | None) -> tuple[int, dict[str, Any]]:
+    """An operation of IR-035 from the page of this server: the HTTP status and the answer of the core as the envelope of
+    `action`, or `202` and the job the core works on. Raises Refused."""
     _from_this_page(handler, "action")
     length = handler.headers.get("Content-Length") or "0"
     if not action.fields and length != "0":
@@ -132,27 +137,56 @@ def act(handler, action: Action, ids: dict[str, str], case: str | None) -> dict[
     fields = _typed(action, handler.rfile.read(int(length))) if action.fields else {}
     server = handler.server
     if server.adapter.source == "mock":
-        return server.adapter.act(action.operation, case)
-    return perform(server.adapter, server.plans, action, {**ids, **fields})
+        answer = server.adapter.act(action.operation, case)
+        if action.operation in jobs.LONG and (answer["error"] or {}).get("code") != "fixture_unknown":
+            # the mock's job is done at once, with the fixture; a case the contract has not is refused as every mock route does
+            return start_job(server.jobs, action, ids.get("run") or f"{ids['project']}/{ids['task']}", lambda: answer)
+        return answered(answer)
+    return perform(server.adapter, server.plans, server.jobs, action, {**ids, **fields})
 
 
-def perform(adapter, plans: plans_service.PlanService | None, action: Action, given: dict[str, str]) -> dict[str, Any]:
-    """The operation for the project it names, or the project of its run: refused without a session if it needs one."""
+def perform(adapter, plans: plans_service.PlanService | None, running: jobs.Jobs | None, action: Action,
+            given: dict[str, str]) -> tuple[int, dict[str, Any]]:
+    """The operation for the project it names, or the project of its run, as status and answer: refused without a session if
+    it needs one; a job for a long operation."""
     located = adapter.locate("action", project=given.get("project"), run=given.get("run"))
     if isinstance(located, dict):
-        return located
+        return answered(located)
     if action.owner:
         refused = _without_session(located, action, given)
         if refused:
-            return refused
+            return answered(refused)
     if action.operation == "startPlan":
-        return start_plan(plans, located.project, given["plan"])
+        return answered(start_plan(plans, located.project, given["plan"]))
+    if action.operation in jobs.LONG and running is not None:
+        subject = given.get("run") or f"{located.project}/{given['task']}"
+        return start_job(running, action, subject, lambda: in_envelope(run_action(located.project, action, given)))
     answer = run_action(located.project, action, given)
     if action.operation == "resumePlan" and answer["outcome"] in resources.ANSWERED:
         started = start_plan(plans, located.project, given["plan"])     # the resumed plan runs on in the background (FR-191)
         if started["outcome"] not in resources.ANSWERED:
-            return started
+            return answered(started)
+    return answered(in_envelope(answer))
+
+
+def answered(answer: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """An answer with the HTTP status of its outcome."""
+    return resources.HTTP_STATUS[answer["outcome"]], answer
+
+
+def in_envelope(answer: dict[str, Any]) -> dict[str, Any]:
+    """The answer of the core, unchanged, as the envelope of `action`."""
     return resources.envelope("action", answer, answer["data"] if answer["outcome"] in resources.ANSWERED else None)
+
+
+def start_job(running: jobs.Jobs, action: Action, subject: str, work: Callable[[], dict[str, Any]]) -> tuple[int, dict[str, Any]]:
+    """`202` and the job that works on the operation; refused with the job that runs for the same run or task already."""
+    try:
+        job = running.start(action.operation, subject, work)
+    except jobs.Busy as busy:
+        return answered(resources.failure("action", "refused", "job_running", f"the job {busy.job} works on this already; one "
+                                          "operation at a time per run or task", {"action": f"ask /v0/jobs/{busy.job}"}, "live"))
+    return 202, jobs.accepted(job)
 
 
 def start_plan(plans: plans_service.PlanService | None, project: Path, plan: str) -> dict[str, Any]:

@@ -1,0 +1,21 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "job",
+  "outcome": "done",
+  "data": {
+    "job": "JOB-20261224T093000Z-3f9a1c",
+    "operation": "startRun",
+    "state": "running",
+    "started": "2026-12-24T09:30:00Z",
+    "ended": null,
+    "answer": null
+  },
+  "next": {
+    "action": "ask /v0/jobs/JOB-20261224T093000Z-3f9a1c again until the job has ended"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:12Z"
+  }
+}

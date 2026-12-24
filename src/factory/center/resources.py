@@ -106,14 +106,23 @@ def workflow(overview_data: dict[str, Any], workflow_data: dict[str, Any]) -> di
 
 SESSION_FIELDS = ("open", "session", "valid_until", "approvals_left", "ended", "plans")
 POLICY_FIELDS = ("hash", "tasks", "max_hours", "max_approvals", "approves", "plans")
+# The clause of the policy once more beside the session, flat, so that the page reads the bounds of a session without opening
+# the policy (C.1d): null, or empty, while no session is open or the policy is not at hand.
+POLICY_BESIDE = ("approves", "projects", "budget_per_plan_usd", "max_hours", "max_approvals")
+NO_POLICY_BESIDE = {"count": None, "approves": [], "projects": None, "budget_per_plan_usd": None, "max_hours": None, "max_approvals": None}
 
 
 def session(overview_data: dict[str, Any], status_data: dict[str, Any]) -> dict[str, Any]:
     """The resource `session` from `factory session status --json`: what is left of a session, the plans it covers and the
-    clause of its policy (RC-015, proposed); never the key."""
+    clause of its policy (RC-015, proposed), with the bounds of the policy flat beside it (C.1d); never the key."""
     policy = status_data["policy"]
+    beside = dict(NO_POLICY_BESIDE)
+    if policy:
+        beside.update({key: policy.get(key) for key in POLICY_BESIDE}, approves=list(policy["approves"]))
+        if status_data["approvals_left"] is not None:
+            beside["count"] = {"used": policy["max_approvals"] - status_data["approvals_left"], "max": policy["max_approvals"]}
     return {"project": project_of(overview_data), **{key: status_data[key] for key in SESSION_FIELDS},
-            "policy": {key: policy[key] for key in POLICY_FIELDS} if policy else None}
+            "policy": {key: policy[key] for key in POLICY_FIELDS} if policy else None, **beside}
 
 
 def plans(overview_data: dict[str, Any], list_data: dict[str, Any]) -> dict[str, Any]:
@@ -139,6 +148,11 @@ PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projec
 ACROSS = {"overview": overview_across, "inbox": inbox_across}      # the resources a registry of projects answers as one (IR-030)
 SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session, "plans": plans}   # they take a second command's answer
 COMMAND_WORDS = {"session": ("session", "status"), "plans": ("plan", "list")}      # where the words of the command are not the name of the resource
+
+
+# The transport status of an outcome (contract.md, section 8); 202 belongs to no outcome: it says the core is still at work (jobs.py)
+HTTP_STATUS = {"done": 200, "nothing_to_do": 200, "usage": 400, "refused": 409, "environment": 503, "platform": 502,
+               "interrupted": 503}
 
 
 def now() -> str:

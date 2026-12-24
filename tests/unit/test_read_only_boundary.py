@@ -7,7 +7,6 @@ approves or calls GitHub. The refusal and the scrubbing of the public export are
 
 import http.client
 import os
-import re
 import subprocess
 import threading
 from pathlib import Path
@@ -17,7 +16,7 @@ import pytest
 from factory.application import seams
 from factory import merge, merge_rule, project_publish, project_setup, runs, task_branch, verification
 from factory.center.adapters import LiveAdapter, MockAdapter
-from factory.center.server import HOST, ROUTES, STATIC, make_server
+from factory.center.server import HOST, ROUTES, make_server
 from factory.records_branch import RecordsBranch
 from helpers.cli_project import CliProject
 
@@ -117,7 +116,7 @@ def state_of(project):
 def test_the_server_answers_get_only_and_refuses_every_other_method_on_every_path():
     paths = ["/v0/overview", "/v0/inbox", "/v0/projects/trusscalc", "/v0/projects/trusscalc/chains/REQ-0001",
              "/v0/projects/trusscalc/graph", "/v0/projects/trusscalc/workflow", "/v0/projects/trusscalc/plans", "/v0/session",
-             "/v0/events", "/", "/app.js", "/v0/unknown"]
+             "/v0/events", "/", "/tokens.css", "/v0/unknown"]
     assert len([path for path in paths if any(pattern.fullmatch(path) for pattern, _ in ROUTES)]) == len(ROUTES)     # every route
     asked = [(method, path) for path in paths for method in OTHER_METHODS]
     for (method, path), status in zip(asked, requests_to(MockAdapter(), asked)):
@@ -137,7 +136,7 @@ def test_no_route_signs_writes_a_record_merges_approves_or_calls_github_for_a_re
     name = adapter.get("overview")["data"]["projects"][0]["project"]["id"]
     paths = ["/v0/overview", "/v0/inbox", f"/v0/projects/{name}", f"/v0/projects/{name}/chains/REQ-0001",
              f"/v0/projects/{name}/graph", f"/v0/projects/{name}/workflow", f"/v0/projects/{name}/plans", "/v0/session",
-             "/v0/events", "/", "/app.js"]
+             "/v0/events", "/", "/tokens.css"]
     assert len([path for path in paths if any(pattern.fullmatch(path) for pattern, _ in ROUTES)]) == len(ROUTES)     # every route
     statuses = dict(zip(paths, requests_to(LiveAdapter(made.project.repo), [("GET", path) for path in paths])))
     assert reached == [], reached
@@ -156,22 +155,3 @@ def test_the_guard_of_the_test_above_stops_a_write_a_call_of_github_and_a_signat
         with pytest.raises(AssertionError, match="a route of the command center"):
             call()
     assert subprocess.run(["git", "-C", ".", "--version"], capture_output=True).returncode == 0       # reading stays possible
-
-
-@pytest.mark.req("FR-164")
-def test_the_frontend_asks_the_server_in_one_module_only_and_only_with_get_but_for_the_question_of_the_tab_ask():
-    scripts = {path.relative_to(STATIC).as_posix(): path.read_text(encoding="utf-8") for path in STATIC.rglob("*.js")}
-    asking = sorted(name for name, text in scripts.items() if re.search(r"\b(fetch|EventSource|XMLHttpRequest)\s*\(", text))
-    assert asking == ["approve.js", "ask.js", "data.js"], f"only data.js, ask.js and approve.js may ask the server, but these do: {asking}"
-    fetches = re.findall(r"\bfetch\(([^)]*)\)", scripts["data.js"])
-    assert fetches and all("method" not in call and "body" not in call for call in fetches), fetches
-    question = scripts.pop("ask.js")                                     # IR-027, proposed: the one request with a body
-    assert re.findall(r"\bfetch\(\s*([^,)]*)", question) == ['"/v0/ask"'] and question.count('"POST"') == 1
-    click = scripts.pop("approve.js")                   # FR-174, proposed: the run in the path, the token; a rejection carries its reason only
-    assert re.findall(r"\bfetch\(\s*([^,)]*)", click) == ["`/v0/changes/${run}/${decision}`"] and click.count('"POST"') == 1
-    assert click.count("body:") == 1 and "body: JSON.stringify({ reason })" in click and "X-Factory-Token" in click
-    for name, text in scripts.items():
-        for sender in ("sendBeacon", "WebSocket", "XMLHttpRequest", ".submit(", "serviceWorker", "method:", "\"POST\"", "'POST'"):
-            assert sender not in text, f"{name} holds {sender}"
-    page = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert "<form" not in page and "<iframe" not in page and "http-equiv" not in page

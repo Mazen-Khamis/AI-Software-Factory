@@ -351,7 +351,7 @@ def test_the_route_takes_post_only_and_no_other_route_takes_post(served):
     for method in ("PUT", "PATCH", "DELETE"):
         assert served(method, body=None)[0] in (405, 501), method
     assert served("GET", body=None)[0] == 404
-    for path in ("/v0/assistant", "/v0/overview", "/v0/inbox", "/v0/events", "/", "/app.js", "/v0/ask/more", "/v0/unknown"):
+    for path in ("/v0/assistant", "/v0/overview", "/v0/inbox", "/v0/events", "/", "/tokens.css", "/v0/ask/more", "/v0/unknown"):
         for method in ("POST", "PUT", "PATCH", "DELETE"):
             assert served(method, path, body=None)[0] in (405, 501), (method, path)     # a body nobody reads can break the connection
     assert served.provider.requests == []
@@ -361,7 +361,7 @@ def test_the_route_takes_post_only_and_no_other_route_takes_post(served):
 def test_the_key_is_in_no_answer_no_printed_line_and_no_file(served, tmp_path, capsys):
     served.provider.replies[:2] = [(401, {"error": {"message": f"invalid x-api-key {KEY}"}}), uses("overview", {})]
     answers = [served(), served(), served(body=b"not json"), served(Origin="https://example.org"), served("GET", "/v0/assistant", body=None),
-               served("GET", "/v0/overview", body=None), served("GET", "/", body=None), served("GET", "/app.js", body=None)]
+               served("GET", "/v0/overview", body=None), served("GET", "/", body=None), served("GET", "/tokens.css", body=None)]
     assert [status for status, _ in answers] == [502, 200, 400, 403, 200, 200, 200, 200]
     assert served.provider.requests[0]["headers"]["x-api-key"] == KEY                 # the provider, and only the provider, got it
     printed = capsys.readouterr()

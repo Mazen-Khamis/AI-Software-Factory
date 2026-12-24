@@ -1,8 +1,8 @@
 """The proposals of the General Manager in the command center, read-only (IR-034; RC-017, ADR-0021, proposed; FR-189).
 
 `factory gm proposals --json` answers the proposals ranked with the fact, the reason, the links and the command the core
-prepared; the server projects them as the resource `proposals`, across the registry; both frontends show them and prepare
-the dismissal as the command `factory gm dismiss`, which only the human runs in a terminal (IR-028).
+prepared; the server projects them as the resource `proposals`, across the registry, and offers no route that dismisses:
+`factory gm dismiss` is a command the human runs in a terminal (IR-028). How the frontend shows them is tested in `next/`.
 """
 
 import json
@@ -17,8 +17,6 @@ from test_general_manager import two  # noqa: F401  (a fixture)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
-STATIC = ROOT / "src" / "factory" / "center" / "static"
-NEXT = ROOT / "src" / "factory" / "center" / "next" / "src"
 
 
 @pytest.mark.req("IR-034", "FR-189")
@@ -47,7 +45,7 @@ def test_the_server_serves_the_proposals_ranked_from_gm_proposals_read_only_and_
 
 
 @pytest.mark.req("IR-034", "IR-028")
-def test_the_fixture_is_what_the_projection_delivers_and_both_frontends_show_the_proposals_and_prepare_the_dismissal_as_a_command():
+def test_the_fixture_is_what_the_projection_delivers_and_the_contract_offers_no_dismissal_route():
     fixture = json.loads((CONTRACT / "fixtures" / "proposals.normal.json").read_text(encoding="utf-8"))
     rows = [{key: value for key, value in p.items() if key not in ("origin", "is_approval_evidence")} for p in fixture["data"]["proposals"]]
     made = resources.proposals({"proposals": rows, "last_run": fixture["data"]["last_run"]})
@@ -55,13 +53,7 @@ def test_the_fixture_is_what_the_projection_delivers_and_both_frontends_show_the
     openapi = json.loads((CONTRACT / "openapi.json").read_text(encoding="utf-8"))["paths"]
     assert openapi["/v0/proposals"]["get"]["x-writes-records"] is False
     assert "/v0/proposals/{proposal}/dismiss" not in openapi
-    assert "/v0/utterances" not in openapi
-    old = (STATIC / "screens" / "mission.js").read_text(encoding="utf-8")
-    assert "proposal.reason" in old and "proposal.evidence" in old and "proposal.command" in old and "factory gm dismiss ${proposal.id}" in old
-    assert "fetch(" not in old and "POST" not in old and "/v0/proposals" in (STATIC / "data.js").read_text(encoding="utf-8")
-    new = (NEXT / "Overview.tsx").read_text(encoding="utf-8")
-    assert "proposal.reason" in new and "proposal.evidence" in new and "'factory gm dismiss ' + proposal.id" in new
-    assert "method:" not in new and "POST" not in new and "'proposals'" in (NEXT / "data.ts").read_text(encoding="utf-8")
+    assert "/v0/utterances" not in openapi                   # how the frontend shows the proposals is checked by its own tests (next/)
 
 
 @pytest.mark.req("IR-034", "IR-028")
