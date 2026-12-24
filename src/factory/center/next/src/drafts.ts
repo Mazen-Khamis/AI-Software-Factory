@@ -1,13 +1,16 @@
-// The drafts of a project (F2; FR-190, RC-018): the shape this page expects of GET /v0/projects/{project}/drafts (envelope
-// resource "drafts") and of GET /v0/projects/{project}/drafts/{task} (resource "draft"). Written by hand while the contract
-// holds no schema for them: every field name of the server the page reads is named in this file, so they are aligned here.
+// The drafts of a project (F2; FR-190, RC-018): the shape of GET /v0/projects/{project}/drafts (envelope resource "drafts",
+// listDrafts) and of GET /v0/projects/{project}/drafts/{task} (resource "draft", getDraft), as package 1 of C.1e serves them.
+// Written by hand (only the fields the page reads): every field name of the server the page uses is named in this file.
 
 export type DraftState = 'questions'|'ready'|'approved'|'rejected'
 export type DraftItem = {task:string, branch:string, state:DraftState, created:string}
-export type DraftList = {drafts:DraftItem[]}
-export type Question = {text:string, answer:string|null}
-export type DraftContent = {requirements:string|null, tests:string|null, plan:string|null}
-export type Draft = DraftItem & {intent:string, questions:Question[], content:DraftContent}
+export type DraftList = {drafts:DraftItem[], unreadable:{branch:string, text:string}[]}
+export type Question = {number:number, text:string, assumption:string|null, answer:string|null}
+export type DraftFile = {path:string, text:string}
+// null while the branch holds no draft yet (states questions and rejected)
+export type DraftContent = {requirements:DraftFile[], tasks:DraftFile[], tests:DraftFile[], plan:DraftFile|null}
+export type Draft = DraftItem & {head:string, requirement:string|null, rejections:number, intent:string, questions:Question[],
+  answers:string|null, content:DraftContent|null}
 
 export const draftsPath = (project:string) => 'projects/' + encodeURIComponent(project) + '/drafts'
 export const draftPath = (project:string, task:string) => draftsPath(project) + '/' + encodeURIComponent(task)
@@ -18,12 +21,18 @@ export const STATES:Record<DraftState,{word:string, tone:string}> = {
   approved:{word:'● Approved', tone:'ok'}, rejected:{word:'■ Rejected · drafted again', tone:'blocked'}
 }
 
-export const CONTENT:[keyof DraftContent,string][] = [['requirements','Requirements'], ['tests','Tests'], ['plan','Plan']]
+export const CONTENT:[keyof DraftContent,string][] = [['requirements','Requirements'], ['tasks','Tasks'], ['tests','Tests'], ['plan','Plan']]
 
-// The text answerQuestions sends (`factory intent --answers`): each open question, numbered as the drafter asked it, and
-// its answer. Undefined while an open question has no answer yet.
+// The files of one part of the content, an empty list for "none".
+export function filesOf(content:DraftContent|null, part:keyof DraftContent):DraftFile[] {
+  const files = content?.[part] ?? []
+  return Array.isArray(files) ? files : [files]
+}
+
+// The text answerQuestions sends (`factory intent --answers`): each open question with the drafter's number and its answer.
+// Undefined while an open question has no answer yet.
 export function answersText(questions:Question[], typed:Record<number,string>) {
-  const open = questions.map((question,index) => ({question, index})).filter(({question}) => question.answer === null)
-  if (!open.length || open.some(({index}) => !typed[index]?.trim())) return undefined
-  return open.map(({question,index}) => `Question ${index + 1}: ${question.text}\nAnswer: ${typed[index].trim()}`).join('\n\n')
+  const open = questions.filter(question => question.answer === null)
+  if (!open.length || open.some(question => !typed[question.number]?.trim())) return undefined
+  return open.map(question => `Question ${question.number}: ${question.text}\nAnswer: ${typed[question.number].trim()}`).join('\n\n')
 }

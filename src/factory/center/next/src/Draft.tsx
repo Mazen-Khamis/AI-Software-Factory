@@ -4,17 +4,17 @@
 import {useState,type ReactNode} from 'react'
 import {Act} from './Act'
 import {readOnly,useResource} from './data'
-import {CONTENT,STATES,answersText,draftPath,draftsPath,type Draft} from './drafts'
+import {CONTENT,STATES,answersText,draftPath,draftsPath,filesOf,type Draft} from './drafts'
 import {link} from './route'
 import {useSession} from './Session'
-import {Facts,Resource,Value,ready,when} from './shared'
+import {Facts,Resource,Value,ready,short,when} from './shared'
 
 type Where = {project:string, query:string, revision:number}
 
 export function DraftList({project,query,revision}:Where) {
   const loaded = useResource('drafts', draftsPath(project) + query, revision)
   return <section><h2>Drafts of {project}</h2>
-    <Resource of={loaded} title={'Drafts of ' + project}>{data => data.drafts.length ? <table>
+    <Resource of={loaded} title={'Drafts of ' + project}>{data => <>{data.drafts.length ? <table>
       <thead><tr><th scope="col">Task</th><th scope="col">State</th><th scope="col">Branch</th><th scope="col">Created (UTC)</th></tr></thead>
       <tbody>{data.drafts.map(draft => <tr key={draft.task}>
         <td><a href={link({screen:'drafts', project, task:draft.task, query})}><Value of={draft.task}/></a></td>
@@ -22,7 +22,9 @@ export function DraftList({project,query,revision}:Where) {
         <td><Value of={draft.branch}/></td><td><Value of={draft.created} format={when}/></td>
       </tr>)}</tbody></table> :
       <p className="dim">No draft in {project}. A draft appears here once an intent is submitted for a task
-        {!readOnly && <>: <a href={link({screen:'intent', project})}>write an intent →</a></>}.</p>}</Resource>
+        {!readOnly && <>: <a href={link({screen:'intent', project})}>write an intent →</a></>}.</p>}
+      {data.unreadable.map(entry => <p key={entry.branch} className="attention">▲ Branch <Value of={entry.branch}/> cannot be read: {entry.text}</p>)}
+    </>}</Resource>
   </section>
 }
 
@@ -30,14 +32,18 @@ export function DraftPage({project,task,query,revision}:Where & {task:string}) {
   const loaded = useResource('draft', draftPath(project,task) + query, revision)
   return <Resource of={loaded} title={'Draft ' + task}>{draft => {
     const facts:[string,ReactNode][] = [['Project', <Value of={project}/>], ['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>],
-      ['State', <strong className={STATES[draft.state]?.tone}>{STATES[draft.state]?.word ?? draft.state}</strong>], ['Created (UTC)', <Value of={draft.created} format={when}/>]]
+      ['State', <strong className={STATES[draft.state]?.tone}>{STATES[draft.state]?.word ?? draft.state}</strong>], ['Created (UTC)', <Value of={draft.created} format={when}/>],
+      ['Head commit', <Value of={draft.head} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Rejections', <Value of={draft.rejections}/>]]
     return <>
       <section><h2>Draft {draft.task} of {project}</h2><article><Facts rows={facts}/>
         <p><a href={link({screen:'drafts', project, query})}>All drafts of {project} →</a></p></article></section>
       <section><h2>Intent</h2><article><pre>{draft.intent}</pre></article></section>
       <section><h2>Questions of the drafter</h2><Questions draft={draft} project={project} facts={facts}/></section>
-      <section><h2>Content of the draft</h2><article>{CONTENT.map(([key,name]) => <div key={key}>
-        <h3>{name}</h3>{draft.content[key] === null ? <p className="dim">none</p> : <pre>{draft.content[key]}</pre>}</div>)}</article></section>
+      <section><h2>Content of the draft</h2><article>
+        {!draft.content && <p className="dim">The branch holds no draft yet.</p>}
+        {CONTENT.map(([part,name]) => <div key={part}><h3>{name}</h3>
+          {filesOf(draft.content,part).length ? filesOf(draft.content,part).map(file => <div key={file.path}>
+            <p><Value of={file.path}/></p><pre>{file.text}</pre></div>) : <p className="dim">none</p>}</div>)}</article></section>
       <section><h2>Decision on the draft</h2><Decision draft={draft} where={{project,query,revision}} facts={facts}/></section>
     </>
   }}</Resource>
@@ -49,11 +55,14 @@ function Questions({draft,project,facts}:{draft:Draft, project:string, facts:[st
   if (!draft.questions.length) return <p className="dim">The drafter asked no question.</p>
   const text = answersText(draft.questions,typed)
   const open = draft.questions.some(question => question.answer === null)
-  return <article><ol>{draft.questions.map((question,index) => <li key={index}>
+  return <article><ol>{draft.questions.map(question => <li key={question.number} value={question.number}>
       <p>{question.text}</p>
+      {question.assumption !== null && <p className="dim">Assumption if not answered: {question.assumption}</p>}
       {question.answer !== null ? <><p className="dim">Answer</p><pre>{question.answer}</pre></> : readOnly ? <p className="dim">Not answered yet.</p> :
-        <label>Answer to question {index + 1}<textarea rows={3} value={typed[index] ?? ''} onChange={event => edit({...typed, [index]:event.target.value})}/></label>}
+        <label>Answer to question {question.number}<textarea rows={3} value={typed[question.number] ?? ''}
+          onChange={event => edit({...typed, [question.number]:event.target.value})}/></label>}
     </li>)}</ol>
+    {draft.answers !== null && <details><summary>The answers file as given</summary><pre>{draft.answers}</pre></details>}
     {open && !readOnly && <div className="controls">{text ? <Act op="answerQuestions" ids={{project, task:draft.task}} facts={facts} text={text}/> :
       <p className="dim">Answer every open question to send the answers.</p>}</div>}
   </article>

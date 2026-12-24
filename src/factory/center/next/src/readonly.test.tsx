@@ -8,7 +8,7 @@ import ready from './test-fixtures/draft.ready.json'
 const snapshot = Object.fromEntries([['overview','overview.normal'], ['portfolio','portfolio.normal'], ['inbox','inbox.normal'], ['projects','projects.normal'],
   ['projects/trusscalc','project.warning'], ['projects/trusscalc/session','session.widened'], ['projects/trusscalc/plans','plans.normal'],
   ['projects/trusscalc/workflow','workflow.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.paused']].map(([key,name]) => [key, fixture(name)]))
-Object.assign(snapshot, {'projects/trusscalc/drafts':drafts, 'projects/trusscalc/drafts/TASK-0003':questions, 'projects/trusscalc/drafts/TASK-0004':ready})
+Object.assign(snapshot, {'projects/trusscalc/drafts':drafts, 'projects/trusscalc/drafts/TASK-0004':questions, 'projects/trusscalc/drafts/TASK-0003':ready})
 
 async function open(hash:string) {
   vi.resetModules()
@@ -66,7 +66,7 @@ it('FR-194 a resource the snapshot does not hold is an empty state that says "no
 })
 
 it('FR-194 F2 the snapshot shows a draft with its questions and answers, and no field to answer', async () => {
-  const page = await open('#/projects/trusscalc/drafts/tasks/TASK-0003')
+  const page = await open('#/projects/trusscalc/drafts/tasks/TASK-0004')
   expect(page.text()).toContain('A4, portrait.')
   expect(page.text()).toContain('Not answered yet.')
   page.unmount()
