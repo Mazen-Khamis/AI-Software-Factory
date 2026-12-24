@@ -15,7 +15,7 @@ export function Value({of,format}:{of:unknown, format?:(value:never) => string})
 }
 
 // An identifier, a path or a hash may wrap after - / \ _ : and nowhere else (RUN-…, PLN-…, SES-…, C:\work\…).
-export function breakable(text:string) {
+function breakable(text:string) {
   return text.split(/(?<=[-/\\_:])/).map((part,index) => <Fragment key={index}>{index > 0 && <wbr/>}{part}</Fragment>)
 }
 
