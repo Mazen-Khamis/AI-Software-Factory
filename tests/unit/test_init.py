@@ -371,7 +371,7 @@ def test_init_writes_the_missing_files_after_one_confirmation_stages_exactly_the
     fresh.answers += [True, False]                                                    # write; the push is declined here
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0, answer
-    assert fresh.answers == [] and fresh.questions == [f"Write 13 files into {fresh.repo.resolve()} and stage them? [y/N]",
+    assert fresh.answers == [] and fresh.questions == [f"Write 14 files into {fresh.repo.resolve()} and stage them? [y/N]",
                                                       "Push main to origin? [y/N]"]
     written = sorted(OWN + SHIPPED)
     assert f"written and staged: {', '.join(written)}" in answer.out
@@ -420,7 +420,7 @@ def test_a_run_that_stops_at_a_file_another_program_holds_keeps_what_it_wrote_an
     monkeypatch.setattr(Path, "write_bytes", real)
     fresh.answers += [True, False]
     answer = fresh.factory("init", "--agent", "test")
-    assert answer.code == 0 and fresh.questions[-2].startswith("Write 8 files")
+    assert answer.code == 0 and fresh.questions[-2].startswith("Write 9 files")
     assert sorted(git(fresh.repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").split()) == sorted(OWN + SHIPPED)
     # the four of the run before are committed too
 

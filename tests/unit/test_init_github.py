@@ -51,7 +51,7 @@ SEND = "Send this change to GitHub? [y/N]"
 def to_ready(fresh):
     """A fresh repository up to the rule of main: files, commit, push, records branch, the items of 7.3 and 7.2."""
     fresh.github.fresh_repository()
-    fresh.answers += [True] * 12            # write, push, records, ruleset, permissions, forks, actions (2), scanning, 2 policies, signing
+    fresh.answers += [True] * 13            # write, push, records, ruleset, permissions, forks, actions (2), scanning, 3 policies, signing
     return fresh.factory("init", "--agent", "test")
 
 
@@ -59,13 +59,13 @@ def to_ready(fresh):
 def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_every_item_read_back(fresh):
     answer = to_ready(fresh)
     assert answer.code == 0, answer
-    assert fresh.answers == [] and fresh.questions.count(SEND) == 8
+    assert fresh.answers == [] and fresh.questions.count(SEND) == 9
     assert fresh.questions[-1] == f"Set gpg.format ssh and user.signingkey {fresh.human}.pub in the configuration of this clone? [y/N]"
     assert git(fresh.repo, "config", "--local", "--get", "gpg.format") == "ssh"
     assert git(fresh.repo, "config", "--local", "--get", "user.signingkey") == f"{fresh.human}.pub"      # the path of the .pub file only
     sent = [name for name, body in fresh.github.sent]
     assert sent == ["create_ruleset", "set_workflow_permissions", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions",
-                    "set_security", "create_event_policy", "create_event_policy"]
+                    "set_security", "create_event_policy", "create_event_policy", "create_event_policy"]
     assert fresh.github.fork_policy == {"approval_policy": "all_external_contributors"}
     assert fresh.github.actions == {"enabled": True, "allowed_actions": "selected"}
     assert fresh.github.selected == {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": []}
@@ -82,7 +82,8 @@ def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_e
     policies = [body for name, body in fresh.github.sent if name == "create_event_policy"]
     assert [p["conditions"]["workflow_path"]["include"] for p in policies] == \
         [[".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml"],
-         [".github/workflows/factory-agent.yml", ".github/workflows/factory-draft.yml"]]
+         [".github/workflows/factory-agent.yml", ".github/workflows/factory-draft.yml"],
+         [".github/workflows/public-view.yml"]]                                     # push and workflow_dispatch (FR-194)
     assert all(p["rules"][1]["parameters"]["allowed_actors"] == [{"id": 1100000002, "type": "User"}] for p in policies)
     assert "ssh-ed25519" not in answer.out.replace(str(fresh.human), "")          # no key material; the path of the key only
 
@@ -144,10 +145,10 @@ def test_github_that_cannot_enforce_an_item_blocks_it_and_the_next_run_continues
     assert fresh.github.repository()["security_and_analysis"]["secret_scanning"]["status"] == "disabled"
 
     del fresh.github.refuse["set_security"]
-    fresh.answers += [True] * 4                                                      # scanning, two policies, the signing configuration
+    fresh.answers += [True] * 5                                                      # scanning, three policies, the signing configuration
     again = fresh.factory("init", "--agent", "test")
     assert again.code == 0 and fresh.answers == []
-    assert [name for name, _ in fresh.github.sent][5:] == ["set_security", "create_event_policy", "create_event_policy"]
+    assert [name for name, _ in fresh.github.sent][5:] == ["set_security", "create_event_policy", "create_event_policy", "create_event_policy"]
 
 
 @pytest.mark.req("FR-175", "IR-029")
@@ -315,7 +316,7 @@ def test_a_signing_configuration_that_exists_stays_and_a_declined_one_is_not_set
 
     fresh.github.fresh_repository()
     fresh.github.run_counts = {"verify-trusted.yml": 1, "approval-gate.yml": 1}
-    fresh.answers += [True] * 12 + [False]                                        # everything up to the signing configuration
+    fresh.answers += [True] * 13 + [False]                                        # everything up to the signing configuration
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0 and "stopped at the step signing-config" in answer.out and fresh.answers == []
     assert git(fresh.repo, "config", "--local", "--get-regexp", "gpg|signingkey", check=False) == ""
@@ -330,7 +331,7 @@ def test_a_signing_configuration_that_exists_stays_and_a_declined_one_is_not_set
 
 # ------------------------------------------------------------- resume (item 6)
 
-CONFIRMATIONS = 13      # write, push, records, the rule, ruleset, permissions, forks, actions (2), scanning, policies (2), signing
+CONFIRMATIONS = 14      # write, push, records, the rule, ruleset, permissions, forks, actions (2), scanning, policies (3), signing
 
 
 @pytest.mark.req("FR-175", "SR-048")
@@ -349,7 +350,7 @@ def test_a_run_stopped_at_any_step_is_continued_by_the_next_run_without_repeatin
     assert done.code == 0 and fresh.answers == [] and "Result: READY" in done.out, done.out
     names = [name for name, _ in fresh.github.sent]
     assert names[:len(sent_before)] == [name for name, _ in sent_before]
-    assert len(names) == len(set(names)) + 1 == 9                                     # two event policies; nothing else twice
+    assert len(names) == len(set(names)) + 2 == 10                                    # three event policies; nothing else twice
     assert git(fresh.remote, "rev-parse", "main") == git(fresh.repo, "rev-parse", "main")
     assert git(fresh.remote, "rev-parse", f"refs/heads/{RECORDS_BRANCH}") == git(fresh.repo, "rev-parse", f"refs/heads/{RECORDS_BRANCH}")
 
@@ -431,7 +432,7 @@ def test_init_commits_exactly_the_files_of_the_factory_signed_with_the_human_key
     fresh.answers += [True, True, False]
     answer = fresh.factory("init", "--agent", "test")
     assert answer.code == 0, answer
-    assert fresh.questions[:2] == [f"Write 13 files into {fresh.repo.resolve()} and stage them? [y/N]", "Push main to origin? [y/N]"]
+    assert fresh.questions[:2] == [f"Write 14 files into {fresh.repo.resolve()} and stage them? [y/N]", "Push main to origin? [y/N]"]
     assert fresh.questions[2].startswith(f"Create the branch {RECORDS_BRANCH}")
     assert files_of(fresh.repo) == sorted(OWN + SHIPPED) and verified(fresh.repo)
     assert git(fresh.repo, "log", "-1", "--format=%s") == "Set up the factory"

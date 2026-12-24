@@ -380,7 +380,7 @@ def test_no_package_for_a_draft_that_does_not_parse_or_fit_its_form_and_the_reas
 
 @pytest.mark.req("IR-031")
 def test_init_installs_the_workflow_as_a_shipped_file_and_doctor_names_it_when_it_is_missing(tmp_path):
-    """`factory init` writes every shipped file (test_init: "Write 13 files"); the check of shipped files names a missing one."""
+    """`factory init` writes every shipped file (test_init: "Write 14 files"); the check of shipped files names a missing one."""
     from factory.project_init import OWN_FILES
     from factory.project_setup import shipped_files, shipped_problems
     assert ".github/workflows/factory-draft.yml" in shipped_files() and ".github/workflows/factory-draft.yml" not in OWN_FILES
