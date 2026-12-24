@@ -1,3 +1,5 @@
+// Data access: every answer of the server, or of the public snapshot, comes through here. Nothing here decides anything.
+import {useEffect,useState} from 'react'
 import type {Envelope} from '../generated/envelope'
 import type {Overview} from '../generated/overview'
 import type {Inbox} from '../generated/inbox'
@@ -5,45 +7,60 @@ import type {Portfolio} from '../generated/portfolio'
 import type {Workflow} from '../generated/workflow'
 import type {Session} from '../generated/session'
 import type {Plans} from '../generated/plans'
+import type {Project} from '../generated/project'
+import type {Projects} from '../generated/projects'
+import type {PlanLive} from '../generated/plan-live'
 import type {Proposals} from '../generated/proposals'
 import type {Ask} from '../generated/ask'
-import type {Decision} from '../generated/decision'
+import type {Job} from '../generated/job'
 
-type Resources = {overview: Overview, inbox: Inbox, portfolio: Portfolio, workflow: Workflow,
-  session: Session, plans: Plans, proposals: Proposals, ask: Ask, decision: Decision}
+type Resources = {overview:Overview, inbox:Inbox, portfolio:Portfolio, workflow:Workflow, session:Session, plans:Plans,
+  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask}
+type Snapshot = Record<string,Envelope>
+declare global { interface Window { FACTORY_READ_ONLY?:unknown, FACTORY_DATA?:Snapshot } }
 
-export async function request<K extends keyof Resources>(resource: K, path: string, options?: RequestInit) {
-  const response = await fetch('/v0/' + path, options)
-  const result: Envelope = await response.json()
-  const answered = result.outcome === 'done' || result.outcome === 'nothing_to_do'
-  if (!answered || !response.ok || result.error || result.resource !== resource)
-    throw Error(result.error?.text ?? 'Unexpected response. Refresh the page.')
-  return {data: result.data as unknown as Resources[K], derived: result.derived}
+// The public export (FR-166, FR-194) sets FACTORY_READ_ONLY before this script runs: read once, no token, no stream, no write.
+export const readOnly = typeof window !== 'undefined' && window.FACTORY_READ_ONLY === true
+export const NOT_IN_SNAPSHOT = 'not in this snapshot'
+export const JOB_INTERVAL = 2000                             // ms between two looks at a job of the server
+
+export function answered(envelope:Envelope) {
+  return envelope.outcome === 'done' || envelope.outcome === 'nothing_to_do'
 }
 
-export async function readFactory(query: string, signal: AbortSignal) {
-  const options = {signal, headers:{Accept:'application/json'}}
-  const [overview, inbox, portfolio, proposals] = await Promise.allSettled([
-    request('overview', 'overview' + query, options),
-    request('inbox', 'inbox' + query, options),
-    request('portfolio', 'portfolio' + query, options),
-    request('proposals', 'proposals' + query, options)
-  ])
-  if (overview.status === 'rejected' && portfolio.status === 'rejected')
-    throw overview.reason
-  return {
-    overview: overview.status === 'fulfilled' ? overview.value : undefined,
-    inbox: inbox.status === 'fulfilled' ? inbox.value.data : undefined,
-    portfolio: portfolio.status === 'fulfilled' ? portfolio.value.data : undefined,
-    proposals: proposals.status === 'fulfilled' ? proposals.value.data : undefined,
-    derived: portfolio.status === 'fulfilled' ? portfolio.value.derived :
-      overview.status === 'fulfilled' ? overview.value.derived : undefined
+// `path` is the part after /v0/, with the mock's ?case= where there is one; the snapshot is keyed without it.
+export async function fetchEnvelope(path:string, signal?:AbortSignal):Promise<Envelope> {
+  if (readOnly) {
+    const held = window.FACTORY_DATA?.[path.split('?')[0]]
+    return held ?? {schema:'factory/command-center/0', resource:'', outcome:'usage', data:{}, next:null, derived:{source:'export'},
+      error:{code:'not_in_the_snapshot', text:NOT_IN_SNAPSHOT}}
   }
+  const response = await fetch('/v0/' + path, {signal, headers:{Accept:'application/json'}})
+  return response.json()
 }
 
-export type Picture = Awaited<ReturnType<typeof readFactory>>
+export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Envelope['derived']} | {state:'missing'} |
+  {state:'error', text:string, next:Envelope['next']}
 
-export function watch(refresh: () => void, connection: (message:string) => void) {
+// One resource of the contract, read again when `revision` moves. A snapshot without it gives `missing` (FR-194).
+export function useResource<K extends keyof Resources>(resource:K, path:string, revision = 0):Loaded<Resources[K]> {
+  const [loaded,set] = useState<Loaded<Resources[K]>>({state:'loading'})
+  useEffect(() => {
+    const controller = new AbortController()
+    set({state:'loading'})
+    fetchEnvelope(path,controller.signal).then(envelope => {
+      if (controller.signal.aborted) return
+      if (answered(envelope) && envelope.resource === resource)
+        set({state:'ready', data:envelope.data as unknown as Resources[K], derived:envelope.derived})
+      else if (envelope.error?.code === 'not_in_the_snapshot') set({state:'missing'})
+      else set({state:'error', text:envelope.error?.text ?? 'the server gave no reason', next:envelope.next})
+    }).catch(problem => { if (!controller.signal.aborted) set({state:'error', text:String(problem.message ?? problem), next:null}) })
+    return () => controller.abort()
+  },[resource,path,revision])
+  return loaded
+}
+
+export function watch(refresh:() => void, connection:(message:string) => void) {
   const stream = new EventSource('/v0/events')
   let lost = false
   stream.onmessage = refresh
@@ -54,4 +71,37 @@ export function watch(refresh: () => void, connection: (message:string) => void)
     lost = false
   }
   return () => stream.close()
+}
+
+// The writes (IR-028, IR-035): the identifiers in the path, a typed field in the body, the token of this page in a header.
+export type Started = {job:string, resource:string}
+export type Followed = Pick<Job,'state'|'answer'> & Partial<Job>    // a job the server refused to show has only its state and the refusal
+
+function token() {
+  return document.querySelector<HTMLMetaElement>('meta[name=factory-token]')?.content ?? ''
+}
+
+export async function post(path:string, body?:Record<string,string>):Promise<Envelope|Started> {
+  const headers:Record<string,string> = {'X-Factory-Token':token(), Accept:'application/json'}
+  if (body) headers['Content-Type'] = 'application/json'
+  const response = await fetch('/v0/' + path, {method:'POST', headers, body:body && JSON.stringify(body)})
+  return response.json()
+}
+
+export function isStarted(answer:Envelope|Started):answer is Started {
+  return 'job' in answer && !('outcome' in answer)
+}
+
+// A job of the server (a long operation): looked at every JOB_INTERVAL until it ended. Returns what stops the looking.
+export function followJob(resource:string, onState:(job:Followed) => void) {
+  let timer:ReturnType<typeof setTimeout>|undefined, stopped = false
+  const look = async () => {
+    const envelope = await fetchEnvelope(resource.replace(/^\/v0\//,''))
+    if (stopped) return
+    const job = envelope.data as unknown as Job
+    onState(answered(envelope) ? job : {state:'failed', answer:envelope})
+    if (answered(envelope) && job.state === 'running') timer = setTimeout(look,JOB_INTERVAL)
+  }
+  look()
+  return () => { stopped = true; clearTimeout(timer) }
 }
