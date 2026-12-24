@@ -96,7 +96,10 @@ event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": 
 
 policy_clause = obj({"hash": s(STATE), "tasks": {"anyOf": [{"const": "all"}, many(task)]}, "max_hours": number, "max_approvals": number,
                      "approves": many({"enum": ["change", "plan-change", "states", "plan", "decision", "plan-control"]}),   # ADR-0022
-                     "plans": {"anyOf": [{"type": "null"}, {"const": "all"}, many(rid("PLN"))]}})
+                     "plans": {"anyOf": [{"type": "null"}, {"const": "all"}, many(rid("PLN"))]},
+                     # ADR-0022 (RC-018, RC-020): null for a policy of before it, which has neither field
+                     "projects": maybe({"anyOf": [{"const": "all"}, {**many(s(r"^[\w.-]+/[\w.-]+$")), "minItems": 1}]}),
+                     "budget_per_plan_usd": maybe({"type": "number", "minimum": 0})})
 
 STEP_KINDS = ["clone", "file", "key", "github", "check"]
 STEP_STATES = ["ok", "to do", "waiting", "owner", "BLOCKED"]

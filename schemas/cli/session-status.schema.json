@@ -151,6 +151,39 @@
                       }
                     }
                   ]
+                },
+                "projects": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "const": "all"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[\\w.-]+/[\\w.-]+$"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "budget_per_plan_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -159,7 +192,9 @@
                 "max_hours",
                 "max_approvals",
                 "approves",
-                "plans"
+                "plans",
+                "projects",
+                "budget_per_plan_usd"
               ],
               "additionalProperties": false
             },
