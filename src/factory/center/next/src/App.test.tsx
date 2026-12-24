@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {View} from './App'
 import {screens} from './route'
-import {fixtureFor,render,serve} from './harness'
+import {fixture,fixtureFor,render,serve} from './harness'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -27,8 +27,28 @@ describe.each(routes)('screen $screen', route => {
   })
 })
 
+it('FR-190 SR-056 the session card shows the projects and the budget per plan beside the other bounds', async () => {
+  serve(url => fixtureFor(url, {session:'widened'}))
+  const page = await render(<View route={{screen:'session', project:'trusscalc', query:''}} revision={0}/>)
+  expect(page.text()).toContain('Projectsexample/trusscalc')
+  expect(page.text()).toContain('Budget per plan (USD)25')
+  expect(page.text()).toContain('Hours at most12')
+  page.unmount()
+})
+
+it('SR-056 a policy of before ADR-0022 states no projects and no budget per plan: null is "not stated"', async () => {
+  serve(url => fixtureFor(url, {session:'normal'}))                 // projects and budget_per_plan_usd are null
+  const page = await render(<View route={{screen:'session', project:'trusscalc', query:''}} revision={0}/>)
+  expect(page.text()).toContain('Projectsnot stated')
+  expect(page.text()).toContain('Budget per plan (USD)not stated')
+  page.unmount()
+})
+
 it('FR-164 a value the core does not deliver is "not available", never computed', async () => {
-  serve(url => fixtureFor(url, {session:'normal'}))                 // a policy of before ADR-0022: no projects, no budget per plan
+  const session = fixture('session.normal')
+  delete session.data.projects
+  delete session.data.budget_per_plan_usd
+  serve(url => url.endsWith('/session') ? session : fixtureFor(url))
   const page = await render(<View route={{screen:'session', project:'trusscalc', query:''}} revision={0}/>)
   expect(page.text()).toContain('Projectsnot available')
   expect(page.text()).toContain('Budget per plan (USD)not available')

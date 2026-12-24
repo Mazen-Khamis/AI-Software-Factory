@@ -76,9 +76,9 @@ function Attempts({attempts}:{attempts:Attempt[]}) {
   if (!attempts.length) return <p>Not started yet.</p>
   return <table><thead><tr>{['Attempt','Run','After','Outcome','Verification','Reviews','Approval','Grade'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
     <tbody>{attempts.map(attempt => <tr key={attempt.run}>
-      <td>{attempt.attempt}</td><td><code>{attempt.run}</code></td><td><code>{attempt.after ?? '–'}</code></td>
+      <td>{attempt.attempt}</td><td><Value of={attempt.run}/></td><td><Value of={attempt.after ?? null}/></td>
       <td>{attempt.outcome}</td><td>{attempt.verification ?? '–'}</td><td>{reviewsText(attempt)}</td>
-      <td><code>{attempt.approval ?? '–'}</code></td><td>{gradeText(attempt)}</td>
+      <td><Value of={attempt.approval ?? null}/></td><td>{gradeText(attempt)}</td>
     </tr>)}</tbody></table>
 }
 
