@@ -1,0 +1,85 @@
+// One project: its status, its requirements and tasks, its latest runs with their verification, its sums and its session.
+// A task can have its states approved or a run started; a run can be merged, resumed or verified (IR-035).
+import type {ReactNode} from 'react'
+import type {Project as ProjectData} from '../generated/project'
+import {Act} from './Act'
+import {useResource} from './data'
+import {link} from './route'
+import {SessionFacts,useSession,type SessionData} from './Session'
+import {Command,Facts,Light,Resource,Value,ready,short} from './shared'
+
+type Run = ProjectData['runs'][number]
+const NOT_DELIVERED = 'not available: the core does not deliver this yet'
+
+export function Project({id,query,revision,task,run}:{id:string, query:string, revision:number, task?:string, run?:string}) {
+  const loaded = useResource('project', 'projects/' + encodeURIComponent(id) + query, revision)
+  const session = useSession(id,query,revision)
+  return <>
+    <section><h2>Project {id}</h2>
+      <Resource of={loaded} title={'Project ' + id}>{data => <article>
+        <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],
+          ['Repository', <Value of={data.project.repository}/>], ['Confidentiality', <Value of={data.project.confidentiality}/>],
+          ['Folder', <Value of={data.project.folder}/>], ['Agent', <Value of={data.frame?.agent}/>]]}/>
+        <p><a href={link({screen:'intent', project:id})}>Write an intent for a new task →</a> · <a href={link({screen:'plans', project:id})}>Plans →</a></p>
+      </article>}</Resource>
+    </section>
+    <section><h2>Session</h2>
+      <Resource of={session} title="Session">{data => <SessionFacts project={id} session={data}/>}</Resource>
+    </section>
+    <Resource of={loaded} title="Requirements and runs">{data => <>
+      <section><h2>Requirements and tasks</h2><Tasks data={data} project={id} session={ready(session)} chosen={task}/></section>
+      <section><h2>Latest runs and their verification</h2><Runs runs={data.runs} project={id} chosen={run}/></section>
+      <section><h2>Summary</h2>{data.summary ? <article><Facts rows={[
+        ['Changes verified', <Value of={data.summary.changes_verified}/>], ['Changes merged', <Value of={data.summary.changes_merged}/>],
+        ['Approvals', <Value of={data.summary.approvals}/>], ['Rejections', <Value of={data.summary.rejections}/>],
+        ['Blocker decisions', <Value of={data.summary.blocker_decisions}/>], ['Steps done by the factory', <Value of={data.summary.steps_by_factory}/>]
+      ]}/></article> : <p className="dim">{NOT_DELIVERED}</p>}</section>
+    </>}</Resource>
+  </>
+}
+
+function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, session?:SessionData, chosen?:string}) {
+  if (!data.requirements) return <p className="dim">{NOT_DELIVERED}</p>
+  if (!data.requirements.length) return <p className="dim">No requirement yet. Requirements and their tasks appear here once they are on the default branch.</p>
+  return <table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Task</th><th scope="col">Status</th>
+    <th scope="col">Runs</th><th scope="col">Latest run</th><th scope="col">Act</th></tr></thead>
+    <tbody>{data.requirements.flatMap(requirement => requirement.tasks.length ? requirement.tasks.map(task => {
+      const facts:[string,ReactNode][] =[['Task', <Value of={task.id}/>], ['Requirement', <Value of={requirement.id}/>], ['Statement', requirement.statement]]
+      return <tr key={task.id} aria-selected={task.id === chosen || undefined}>
+        <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
+        <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
+        <td className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
+          <Act op="startRun" ids={{project, task:task.id}} facts={facts}/></td>
+      </tr>
+    }) : [<tr key={requirement.id}><td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td colSpan={5}><Value of={null}/></td></tr>])}
+    </tbody></table>
+}
+
+function Runs({runs,project,chosen}:{runs:Run[], project:string, chosen?:string}) {
+  if (!runs) return <p className="dim">{NOT_DELIVERED}</p>
+  if (!runs.length) return <p className="dim">No run yet. A run appears here when a task is started.</p>
+  const columns = ['run','task','outcome','pr','state','head','evidence','approval','blocker','verify-trusted','approval-gate'] as const
+  return <table><thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}<th scope="col">Act</th></tr></thead>
+    <tbody>{runs.map(entry => <tr key={entry.run} aria-selected={entry.run === chosen || undefined}>
+      {columns.map(column => <td key={column}><Value of={entry[column]} format={column === 'head' ? short : undefined}/></td>)}
+      <td><details><summary>Act on the run</summary><div className="controls">
+        {(['mergeChange','resumeRun','verifyRun'] as const).map(op => <Act key={op} op={op} ids={{project, task:entry.task, run:entry.run}}
+          facts={[['Task', <Value of={entry.task}/>], ['Run', <Value of={entry.run}/>], ['Head commit', <Value of={entry.head}/>], ['Evidence', <Value of={entry.evidence}/>]]}/>)}
+      </div></details></td>
+    </tr>)}</tbody></table>
+}
+
+export function Projects({query,revision}:{query:string, revision:number}) {
+  const loaded = useResource('projects', 'projects' + query, revision)
+  return <section><h2>Registered projects</h2>
+    <Resource of={loaded} title="Projects">{data => data.projects.length ? <>
+      <p className="dim">Registry · <Value of={data.registry}/></p>
+      {data.projects.map((entry,index) => <article key={entry.project.folder + index}>
+        <div className="row">{entry.project.id ? <a href={link({screen:'project', project:entry.project.id})}>{entry.project.id} ↗</a> : <Value of={null}/>}
+          <strong className={entry.readable ? 'ok' : 'blocked'}>{entry.readable ? '● readable' : '■ not readable'}</strong></div>
+        <p className="dim">Repository <Value of={entry.project.repository}/> · Confidentiality <Value of={entry.project.confidentiality}/> · Folder <Value of={entry.project.folder}/></p>
+        {entry.error && <p role="alert">{entry.error}</p>}
+      </article>)}
+    </> : <p className="dim">No project is registered. A project is registered in the terminal: <Command text="factory projects add FOLDER"/></p>}</Resource>
+  </section>
+}

@@ -1,49 +1,27 @@
-import type {Picture} from './data'
-import {Decision} from './Decision'
-import type {Inbox} from '../generated/inbox'
+// The overview (F1): the lines of the portfolio with the session of each project, the proposals of the General Manager and
+// the activity. Every status is a field of the answer; a missing one is "not available".
+import type {Overview as OverviewData} from '../generated/overview'
+import type {Portfolio} from '../generated/portfolio'
 import type {Proposals as ProposalsData} from '../generated/proposals'
-import {useState} from 'react'
+import type {Loaded} from './data'
+import {link} from './route'
+import {SessionPanel} from './Session'
+import {Command,Light,Resource,Value,either,ready,usd} from './shared'
 
-const lights = {
-  green:'● OK', yellow:'▲ Attention', red:'■ Blocked', grey:'◇ Unknown',
-  ok:'● OK', attention:'▲ Attention', blocked:'■ Blocked', unknown:'◇ Unknown'
-}
-const actions = {approve_change:'Review change', approve_states:'Review task',
-  blocker:'Resolve blocker', merge:'Merge change', open_run:'Check run'}
+type Rows = {portfolio:Loaded<Portfolio>, overview:Loaded<OverviewData>}
+type Events = NonNullable<OverviewData['activity']>['events']
 
-export function Command({text}:{text:string}) {
-  const [message,set] = useState('')
-  async function copy() {
-    try { await navigator.clipboard.writeText(text); set('Copied') }
-    catch { set('Select the command and copy manually.') }
-  }
-  return <div className="command"><code>{text}</code>
-    <button onClick={copy}>Copy command</button><span role="status">{message}</span></div>
+export function rowsOf({portfolio,overview}:Rows) {
+  return ready(portfolio)?.projects ?? ready(overview)?.projects
 }
 
-export function Queue({items,preview,count}:{items?:Inbox['items'],preview:boolean,count?:number}) {
-  return <section><h2>Needs you <small>{count}</small></h2>
-    {!items && <p>Inbox not available. Refresh to retry.</p>}
-    {items?.length === 0 && <p>No decisions are waiting.</p>}
-    {items?.map((item,index) => <details key={item.project + item.task + index}>
-      <summary><b className={item.kind === 'blocker' ? 'red' : 'yellow'}>
-        {item.kind === 'blocker' ? '■' : '▲'} {actions[item.kind]}</b> · <code>{item.project}</code>
-        <span>{item.reason}</span></summary>
-      <p>{item.task} · {item.record ?? 'Record not available'}</p>
-      <a href={'#/projects/' + item.project + '/workflows'}>Inspect work →</a>
-      {!preview && item.kind === 'approve_change' && item.run && <Decision key={item.run} project={item.project} run={item.run}/>}
-      {!preview && item.command && !item.command.includes('…') && <Command text={item.command}/>}
-    </details>)}
-  </section>
-}
-
-// What the General Manager proposes (RC-017, proposed): ranked, with the fact the core found, the reason of its model, the
-// evidence and the command the core prepared. Every command is text to copy, dismissing included: the page starts nothing.
-export function Proposals({data,project}:{data?:ProposalsData,project?:string}) {
+// What the General Manager proposes (RC-017): ranked, with the fact the core found, the reason of its model, the evidence
+// and the command the core prepared. Every command is text to copy, dismissing included: the page starts nothing.
+export function Proposals({data,project}:{data?:ProposalsData, project?:string}) {
   const listed = data?.proposals?.filter(proposal => !project || proposal.project === project)
   const last = data?.last_run
   return <section><h2>General Manager <small>{listed?.length}</small></h2>
-    {!data && <p>Proposals not available. Refresh to retry.</p>}
+    {!data && <p className="dim">Proposals not available. Refresh to retry.</p>}
     {data && <p>{last ? 'Last run ' + last.run + ' at ' + last.created + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
     {listed?.length === 0 && <p>No open proposal.</p>}
     {listed?.map((proposal,index) => <details key={proposal.id ?? index}>
@@ -57,43 +35,40 @@ export function Proposals({data,project}:{data?:ProposalsData,project?:string}) 
   </section>
 }
 
-export function Lines({picture,screen}:{picture:Picture,screen:string}) {
-  const overview = picture.overview?.data
-  const rows = picture.portfolio?.projects ?? overview?.projects
-  if (!rows) return <p>Projects not available. Try refreshing.</p>
-  if (!rows.length) return <p>No projects to show. Register a project to see its work here.</p>
-  return <section><h2>{screen === 'mission' ? 'Project lines' : 'Projects'}
-    <small>{picture.portfolio?.totals.projects ?? overview?.totals?.projects}</small></h2>
-    {rows.map(row => {
-      const id = row.project.id
-      const light = row.light
-      const tone = light && 'status' in light ? light.status : light?.colour ?? 'grey'
-      const entry = overview?.projects?.find(item => item.project.id === id)
-      return <article key={id}>
-        <div className="row"><a href={'#/projects/' + id}>{id} ↗</a>
-          <strong className={tone}>{lights[tone]}</strong></div>
-        <p>{light?.text ?? 'Reason not available'}</p>
-        <div className="rail"><span>{row.runs.open} open</span><i/><span>{row.runs.merged} merged</span></div>
-        {'setup' in row && screen === 'projects' && <p>
-          Setup · {row.setup.init?.result ?? 'not available'}<br/>
-          Environment · {row.setup.doctor?.result ?? 'not available'}<br/>
-          Session · {row.session.open ? 'Open until ' + row.session.valid_until : 'Closed'}
-        </p>}
-        {screen === 'costs' && <p>Estimated cost (USD) · {entry?.estimated_cost_usd ?? 'not available'}</p>}
-        {screen === 'evidence' && <p>Checks passed · {entry?.summary?.evidence.passed ?? 'not available'} ·
-          Failed · {entry?.summary?.evidence.failed ?? 'not available'}</p>}
-        <details><summary>Inspect source</summary><pre>{JSON.stringify(row,null,2)}</pre></details>
-      </article>
-    })}
+export function Lines({portfolio,overview,screen,project,query,revision}:Rows & {screen:string, project?:string, query:string, revision:number}) {
+  const rows = rowsOf({portfolio,overview})?.filter(row => !project || row.project.id === project)
+  const totals = ready(portfolio)?.totals.projects ?? ready(overview)?.totals?.projects
+  const entries = ready(overview)?.projects
+  return <section><h2>{screen === 'mission' ? 'Project lines' : 'Projects'} <small>{totals}</small></h2>
+    <Resource of={either(portfolio,overview)} title="Projects">{() => <>
+      {rows?.length === 0 && <p className="dim">No project to show. Register a project to see its work here.</p>}
+      {rows?.map(row => {
+        const id = row.project.id
+        const entry = entries?.find(item => item.project.id === id)
+        return <article key={id}>
+          <div className="row"><a href={link({screen:'project', project:id})}>{id} ↗</a><Light of={row.light}/></div>
+          <p>{row.light?.text ?? 'Reason not available'}</p>
+          <div className="rail"><span>{row.runs.open} open</span><i/><span>{row.runs.merged} merged</span></div>
+          {'setup' in row && screen === 'projects' && <p>
+            Setup · <Value of={row.setup.init?.result}/><br/>Environment · <Value of={row.setup.doctor?.result}/></p>}
+          {screen === 'costs' && <p>Estimated cost (USD), not billed · <Value of={entry?.estimated_cost_usd} format={value => typeof value === 'number' ? usd(value) : String(value)}/></p>}
+          {screen === 'evidence' && <p>Checks passed · <Value of={entry?.summary?.evidence.passed}/> · Failed · <Value of={entry?.summary?.evidence.failed}/></p>}
+          {screen === 'mission' && <SessionPanel project={id} query={query} revision={revision}/>}
+        </article>
+      })}
+    </>}</Resource>
   </section>
 }
 
-export function Activity({picture}:{picture:Picture}) {
-  const events = picture.portfolio?.activity.events ?? picture.overview?.data.activity?.events
+export function Activity({portfolio,overview,project}:Rows & {project?:string}) {
+  const events:Events|undefined = ready(portfolio)?.activity.events ?? ready(overview)?.activity?.events
+  const listed = events?.filter(event => !project || event.project === project)
   return <section><h2>Recent activity</h2>
-    {!events && <p>Activity not available</p>}
-    {events?.length === 0 && <p>No events recorded yet.</p>}
-    {events?.slice().sort((a,b) => b.at.localeCompare(a.at)).map(event => <article key={event.project + event.record}>
-      <code>{event.project} · {event.at}</code><p>{event.text}</p></article>)}
+    <Resource of={either(portfolio,overview)} title="Activity">{() => <>
+      {!listed && <p className="dim">Activity not available: the answer holds no events.</p>}
+      {listed?.length === 0 && <p className="dim">No events recorded yet.</p>}
+      {listed?.slice().sort((a,b) => b.at.localeCompare(a.at)).map(event => <article key={event.project + event.record}>
+        <code>{event.project} · {event.at}</code><p>{event.text}</p></article>)}
+    </>}</Resource>
   </section>
 }
