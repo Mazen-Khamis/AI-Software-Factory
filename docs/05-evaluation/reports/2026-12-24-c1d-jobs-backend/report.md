@@ -36,7 +36,8 @@ Run: `factory serve --mock`, open `http://127.0.0.1:8787/`; `curl -X POST … /v
 6. **The export inlines the bundle at the end of `<body>`.** A classic script runs where it stands; the React bundle needs `#root` to exist, so it stands after it. The structure of the page is otherwise the built one: a test strips the inlined script, styles and the token meta and compares it to `next/dist/index.html`.
 7. **The session's `count` is computed in the server**, from two fields the core delivers (`max_approvals` of the policy and `approvals_left`); nothing else of the session is derived. It is `null` when either is missing.
 8. **Overdue is decided in the inbox**, not in the views, so that `phase_of` (which the workflow and the chain show per run) keeps saying what the run itself is in; only what waits for the human changed. The rule: the run is not the latest of its task, or the approval of states a start would start from is not the one its work order names. An open blocker of such a run keeps waiting: a decision closes a blocker, whatever became of the run.
-9. **The GM check for an open blocker is defensive**: the blockers are items of the inbox already, so `project["waiting"]` holds them; the explicit `or project["blockers"]` makes the rule of the contract visible and tested.
+9. **No test of this package reads the React sources any more** (`test_gm_center.py`, `test_plan_center.py` asserted "POST" absent from `Overview.tsx`/`Plans.tsx` and that `Studio.tsx` exists; `test_export.py` named the stylesheets). After C.1d the frontend writes through IR-035 by design (FR-164's exception) and package 1 reshapes its files; the frontend is tested by its own vitest suite and `test_next.py`'s byte-for-byte build check. The export test now requires exactly the stylesheets the built page links, whatever they are.
+10. **The GM check for an open blocker is defensive**: the blockers are items of the inbox already, so `project["waiting"]` holds them; the explicit `or project["blockers"]` makes the rule of the contract visible and tested.
 
 ## 4. Uncertain or not done
 
@@ -54,6 +55,7 @@ Run: `factory serve --mock`, open `http://127.0.0.1:8787/`; `curl -X POST … /v
 All in the agent's own container (`factory-agent-own:b5r`, Python 3.12, the tree copied in), nothing on the owner's machine.
 
 - `python -m pytest tests/unit -n 3 -p no:cacheprovider`, the 70 files in two halves of 35 (the one run with `-n 4` was stopped by the agent's tool for lack of memory on the machine while it ran, not for a finding; the halves are the same files once): first half `1 failed, 1263 passed, 6 skipped in 346.32s`, the one failure `test_assistant.py::test_the_key_is_in_no_answer_no_printed_line_and_no_file` asked for `/app.js` of the removed frontend and now asks for `/tokens.css`, after which `tests/unit/test_assistant.py`: `45 passed in 21.16s`; second half `887 passed, 9 skipped in 291.90s`. Together 2,195 passed, 15 skipped (the skips are those of main: the browser-less and platform-less tests), 0 failed.
+- After the coordinator's integration run with package 1 (three tests of this package read the React sources or named the stylesheets of the old build): `python -m pytest -q -n 4 tests/unit/test_export.py tests/unit/test_gm_center.py tests/unit/test_plan_center.py tests/unit/test_command_center_contract.py` in a fresh container of the same image: `150 passed in 39.10s`.
 - `actionlint .github/workflows/*.yml`: no finding.
 - `python tools/make_gate_script.py --check`: `ok`.
 - `python tools/check_packages.py`: `ok`.

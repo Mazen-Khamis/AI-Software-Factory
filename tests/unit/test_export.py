@@ -108,8 +108,10 @@ def test_export_opens_from_the_folder_without_a_server_read_only_and_without_a_t
     assert "factory-token" not in rest and 'name="factory-token" content=""' in built            # the token belongs to a start of the server
     for script in export.DIST.glob("assets/*.js"):
         assert script.read_text(encoding="utf-8").strip()[:200] in page                          # the script is written into the page
-    for sheet in (export.TOKENS, *export.DIST.glob("assets/*.css")):
-        assert f"<style>{sheet.read_text(encoding='utf-8').strip()[:120]}" in page               # every stylesheet too
+    linked = [export._asset(export.DIST, reference) for reference in export._STYLESHEET.findall(built)]
+    assert linked and page.count("<style>") == len(linked)                                     # every stylesheet the page links, no other
+    for sheet in linked:
+        assert f"<style>{sheet.read_text(encoding='utf-8').strip()[:120]}" in page
     assert page.index("window.FACTORY_DATA") < page.index("<style>") < page.index('<div id="root">') < page.rindex("<script>")
     assert re.sub(r"\s", "", rest) == re.sub(r"<script[^>]*></script>|<link[^>]*>|<meta name=\"factory-token\"[^>]*>|\s", "", built)
 
