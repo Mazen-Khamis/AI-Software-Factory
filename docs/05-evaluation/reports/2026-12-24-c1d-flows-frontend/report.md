@@ -1,6 +1,6 @@
 # C.1d-1: the four flows of C.1 in the React frontend
 
-Branch `wp/c1d-flows-frontend`, from `main` cf93313, **rebased on package 2 (`wp/c1d-jobs-backend`, 0a7ae17)**, which removes the old frontend, serves `next/dist` at `/`, adds the jobs and the widened session resource. Sources: RC-018, RC-019, RC-020; ADR-0017 (the step "after UI.1": one frontend), ADR-0018, ADR-0022; FR-164, FR-166, FR-167, FR-174, FR-190, FR-191, FR-192, FR-194, IR-035, SR-055, SR-056; the command-center contract; the skills `command-center-ui`, `readable-code`, `factory-work-package`.
+Branch `wp/c1d-flows-frontend`, from `main` cf93313, **rebased on package 2 (`wp/c1d-jobs-backend`, 72afb88)**, which removes the old frontend, serves `next/dist` at `/`, adds the jobs and the widened session resource. Sources: RC-018, RC-019, RC-020; ADR-0017 (the step "after UI.1": one frontend), ADR-0018, ADR-0022; FR-164, FR-166, FR-167, FR-174, FR-190, FR-191, FR-192, FR-194, IR-035, SR-055, SR-056; the command-center contract; the skills `command-center-ui`, `readable-code`, `factory-work-package`.
 
 ## 1. Read first
 
@@ -103,7 +103,7 @@ All on the host with Node 24.13.0 and npm 11.6.2, in the worktree `asf-c1d-1`, a
 
 ## 6. Integration with package 2
 
-Rebased on `wp/c1d-jobs-backend` 0a7ae17 without a conflict (no file is in both packages). The rebase brought the new contract: `npm run generate` now yields `generated/job.ts` and a `Session` with the top-level scope; `SessionData` and the hand-written `Job` were dropped for the generated types; a `folder` the registry does not deliver (`projects.schema.json`, now optional) is "not available". The coordinator ran the bundle as a classic inline script in read-only mode against the fixtures (`#/`, `#/decisions`, `#/projects`, `#/plans`): no error, no fetch, no `EventSource`. Not yet re-run after the rebase: the Python suite (`tests/unit/test_next.py` reproduces `dist` in CI).
+Rebased on `wp/c1d-jobs-backend` 72afb88 without a conflict (no file is in both packages). The rebase brought the new contract: `npm run generate` now yields `generated/job.ts` and a `Session` with the top-level scope; `SessionData` and the hand-written `Job` were dropped for the generated types; a `folder` the registry does not deliver (`projects.schema.json`, now optional) is "not available". The coordinator ran the bundle as a classic inline script in read-only mode against the fixtures (`#/`, `#/decisions`, `#/projects`, `#/plans`): no error, no fetch, no `EventSource`. Not yet re-run after the rebase: the Python suite (`tests/unit/test_next.py` reproduces `dist` in CI).
 
 ## 7. Diff size
 
