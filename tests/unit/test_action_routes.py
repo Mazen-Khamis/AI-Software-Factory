@@ -11,13 +11,14 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
 
-from factory.center import adapters, assistant, resources, routes
+from factory.center import adapters, assistant, jobs, resources, routes
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.plans_service import PlanRefused
 from factory.center.routes import ACTION_BODY, ACTIONS, ACTIONS_PER_MINUTE, TOKEN_HEADER
@@ -53,6 +54,7 @@ EXAMPLES = {
     "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close"]),
 }
 OPERATIONS = [action.operation for action in ACTIONS]
+LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
 OWNER = [action.operation for action in ACTIONS if action.owner]
 BY_CORE = [operation for operation in OPERATIONS if EXAMPLES[operation][2] is not None]
 WITH_BODY = [action.operation for action in ACTIONS if action.fields]
@@ -136,6 +138,29 @@ def expected_line(folder, words):
     return [*words, "--project", str(folder), "--json", "--plain"]
 
 
+def finished(page, accepted, within=10.0):
+    """The envelope of the job the `202` named, once it has ended: the page asks for it as the frontend does."""
+    assert set(accepted) == {"job", "resource"} and accepted["resource"] == f"/v0/jobs/{accepted['job']}", accepted
+    deadline = time.monotonic() + within
+    while True:
+        status, text = page.request("GET", accepted["resource"])
+        envelope = json.loads(text)
+        assert status == 200 and envelope["resource"] == "job" and envelope["data"]["job"] == accepted["job"], envelope
+        if envelope["data"]["state"] != "running":
+            return envelope
+        assert time.monotonic() < deadline, "the job did not end"
+        time.sleep(0.02)
+
+
+def outcome_of(page, operation, status, answer):
+    """The status and the envelope of `action` an operation ends with: the answer itself, or that of its job (C.1d)."""
+    if operation not in LONG:
+        return status, answer
+    assert status == 202, answer
+    job = finished(page, answer)["data"]
+    return resources.HTTP_STATUS[job["answer"]["outcome"]], job["answer"]
+
+
 # ------------------------------------------------------------------- the routes
 
 @pytest.mark.req("IR-035")
@@ -197,7 +222,12 @@ def test_beyond_the_rate_a_request_is_refused_and_reaches_no_core(operation, tmp
     core, plans = Core(monkeypatch), Plans()
     path, body, _ = EXAMPLES[operation]
     with page_of(OneProject(tmp_path), plans) as page:
-        statuses = [post(page, path, body)[0] for _ in range(ACTIONS_PER_MINUTE + 1)]
+        statuses = []
+        for _ in range(ACTIONS_PER_MINUTE + 1):
+            status, answer = post(page, path, body)
+            statuses.append(status)
+            if status == 202:
+                finished(page, answer)                          # one job at a time per run or task: wait for it, then ask again
         status, answer = post(page, path, body)
     assert 429 not in statuses[:-1] and statuses[-1] == 429 and answer["error"]["code"] == "action_rate_reached"
     assert len(core.calls) + len(plans.started) == ACTIONS_PER_MINUTE * (2 if operation == "resumePlan" else 1)
@@ -213,7 +243,7 @@ def test_the_core_gets_the_identifiers_and_the_typed_fields_only_without_a_key_a
     core = Core(monkeypatch)
     path, body, words = EXAMPLES[operation]
     with page_of(OneProject(tmp_path), Plans()) as page:
-        status, answer = post(page, path, body)
+        status, answer = outcome_of(page, operation, *post(page, path, body))
     assert status in (200, 503) and answer["resource"] == "action", answer       # resumePlan: this server runs no plans
     ((line, options, files),) = core.calls
     if FILE in words:
@@ -233,13 +263,13 @@ def test_the_answer_of_the_core_is_returned_unchanged_in_the_envelope_and_a_core
                "error": {"code": "not_approved", "text": f"the task {TASK} waits for an approval of its states"}}
     core = Core(monkeypatch, DONE)
     with page_of(OneProject(tmp_path)) as page:
-        status, answer = post(page, *EXAMPLES["startRun"][:2])
+        status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
         assert status == 200 and answer["data"] == DONE["data"] and answer["next"] is None and answer["derived"]["source"] == "live"
         core.answer = refused
-        status, answer = post(page, *EXAMPLES["startRun"][:2])
+        status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
         assert status == 409 and answer["data"] == {} and (answer["next"], answer["error"]) == (refused["next"], refused["error"])
         monkeypatch.setattr(adapters.subprocess, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
-        status, answer = post(page, *EXAMPLES["startRun"][:2])
+        status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
     assert status == 503 and answer["error"]["code"] == "core_not_answered" and "exit code 2" in answer["error"]["text"]
 
 
@@ -252,7 +282,7 @@ def test_the_text_file_is_given_up_quietly_when_windows_still_holds_it(tmp_path,
 
     monkeypatch.setattr(routes.shutil, "rmtree", held)
     with page_of(OneProject(tmp_path)) as page:
-        status, answer = post(page, *EXAMPLES["submitIntent"][:2])
+        status, answer = outcome_of(page, "submitIntent", *post(page, *EXAMPLES["submitIntent"][:2]))
     assert status == 200 and answer["outcome"] == "done" and len(core.calls) == 1
 
 
@@ -285,7 +315,7 @@ def test_an_operation_of_the_recording_key_needs_no_session(operation, tmp_path,
     core, plans = Core(monkeypatch), Plans()
     path, body, _ = EXAMPLES[operation]
     with page_of(OneProject(tmp_path, session_open=False), plans) as page:
-        status, answer = post(page, path, body)
+        status, answer = outcome_of(page, operation, *post(page, path, body))
     assert status == 200 and answer["outcome"] == "done", answer
     assert len(core.calls) + len(plans.started) == 1
 
@@ -308,7 +338,7 @@ def test_for_a_real_project_without_a_session_nothing_is_written_and_another_pro
             page.server.actions.clear()
         status, answer = post(page, f"/v0/projects/another/tasks/{TASK}/runs")
         assert status == 400 and answer["error"]["code"] == "project_unknown"
-        status, answer = post(page, f"/v0/changes/{run}/merge")                    # one project: the core knows the run
+        status, answer = outcome_of(page, "mergeChange", *post(page, f"/v0/changes/{run}/merge"))   # one project: the core knows the run
         assert status == 200 and core.calls[0][0][3:5] == ["merge", run]
     assert len(core.calls) == 1 and plans.started == [] and state_of(made.project) == before
 
@@ -357,11 +387,14 @@ def test_the_mock_answers_every_route_with_the_fixtures_of_the_contract(operatio
     core = Core(monkeypatch)
     path, body, _ = EXAMPLES[operation]
     entry = next(methods["post"] for methods in OPENAPI["paths"].values() if methods.get("post", {}).get("operationId") == operation)
-    data_schema = entry["responses"]["200"]["content"]["application/json"]["schema"]["allOf"][1]["properties"]["data"]["allOf"][1]
+    answer_schema = (entry["responses"]["202"]["x-answer"] if operation in LONG                 # a job: the schema of its answer
+                     else entry["responses"]["200"]["content"]["application/json"]["schema"])
+    data_schema = answer_schema["allOf"][1]["properties"]["data"]["allOf"][1]
+    assert ("200" in entry["responses"]) is (operation not in LONG) and ("202" in entry["responses"]) is (operation in LONG)
     with page_of(MockAdapter()) as page:
         for case, status in (("normal", 200), ("refused", 409), ("error", 503)):
             page.server.actions.clear()
-            answer_status, answer = post(page, f"{path}?case={case}", body)
+            answer_status, answer = outcome_of(page, operation, *post(page, f"{path}?case={case}", body))
             assert answer_status == status and answer["resource"] == "action" and answer["derived"]["source"] == "mock", (case, answer)
             assert answer == json.loads((CONTRACT / "fixtures" / f"action.{case}.{operation}.json").read_text(encoding="utf-8"))
             if case == "normal":
@@ -375,6 +408,6 @@ def test_the_mock_answers_every_route_with_the_fixtures_of_the_contract(operatio
 def test_the_server_signs_nothing_and_the_assistant_starts_no_operation():
     routes_text = Path(routes.__file__).read_text(encoding="utf-8")
     assert "ssh-keygen" not in routes_text and "human_key" not in routes_text and "passphrase" not in routes_text
-    assert "from factory.center import adapters, plans_service, resources" in routes_text       # no module of the core that signs
+    assert "from factory.center import adapters, jobs, plans_service, resources" in routes_text   # no module of the core that signs
     assistant_text = Path(assistant.__file__).read_text(encoding="utf-8")
     assert "routes" not in assistant_text and "--session" not in assistant_text and "/intents/" not in assistant_text

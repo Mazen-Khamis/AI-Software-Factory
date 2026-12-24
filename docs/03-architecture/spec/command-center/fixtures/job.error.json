@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "job",
+  "outcome": "usage",
+  "data": {},
+  "next": {
+    "action": "open the overview"
+  },
+  "error": {
+    "code": "job_unknown",
+    "text": "this server knows no job JOB-20261224T080000Z-000000: jobs live in the memory of the server and end with it"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:12Z"
+  }
+}

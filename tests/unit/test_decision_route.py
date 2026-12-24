@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from factory.center import adapters, assistant
+from factory.center import adapters, assistant, resources
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.routes import DECISIONS_PER_MINUTE, REASON_BODY, TOKEN_HEADER
 from factory.center.server import DIST, HOST, make_server
@@ -191,7 +191,7 @@ def test_without_a_session_the_click_is_refused_and_the_human_key_is_not_asked_f
     made.monkeypatch.delenv("FACTORY_HUMAN_KEY")
     with live(made) as page:
         assert page.session() == {"project": page.session()["project"], "open": False, "session": None, "valid_until": None,
-                                  "approvals_left": None, "ended": [], "plans": [], "policy": None}
+                                  "approvals_left": None, "ended": [], "plans": [], "policy": None, **resources.NO_POLICY_BESIDE}
         status, answer = page.decide(run, "approve")
     assert status == 409 and answer["error"]["code"] == "no_session" and answer["next"]["command"].startswith("factory session open --project ")
     assert change_approvals(made) == []

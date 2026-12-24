@@ -681,7 +681,8 @@
               }
             }
           }
-        }
+        },
+        "description": "With C.1d the bounds of the policy stand flat beside the session as well (`count`, `approves`, `projects`, `budget_per_plan_usd`, `max_hours`, `max_approvals`), null or empty while no session is open."
       }
     },
     "/v0/projects/{project}/session": {
@@ -734,7 +735,8 @@
               "pattern": "^[a-z0-9][a-z0-9-]*$"
             }
           }
-        ]
+        ],
+        "description": "With C.1d the bounds of the policy stand flat beside the session as well (`count`, `approves`, `projects`, `budget_per_plan_usd`, `max_hours`, `max_approvals`), null or empty while no session is open."
       }
     },
     "/v0/proposals": {
@@ -1300,7 +1302,7 @@
         "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
         "x-writes-records": false,
         "x-owner-authority": false,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"text\": …} and nothing else, at most 4000 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. The text goes to the core in a temporary file, never on the command line (ADR-0018). Never in a public export, never from the assistant.",
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"text\": …} and nothing else, at most 4000 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and answers `202 Accepted` with a job as soon as that process is started (C.1d): the page asks `GET /v0/jobs/{job}` until the job has ended and reads there the answer of the core, unchanged, as the envelope of the resource `action`, whose data is that of the command line. One job at a time per run or task (otherwise 409 `job_running`, naming the job). The text goes to the core in a temporary file, never on the command line (ADR-0018). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "project",
@@ -1351,32 +1353,54 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "the envelope of the resource `action`; the data is that of `factory intent --json`",
+          "202": {
+            "description": "the core works on the operation in a process of its own: the job and where to ask for it, nothing else (C.1d). The answer of the job is the envelope of the resource `action`; the data is that of `factory intent --json`",
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "schemas/envelope.schema.json"
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string",
+                      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     },
-                    {
-                      "properties": {
-                        "data": {
-                          "allOf": [
-                            {
-                              "$ref": "schemas/action.schema.json"
-                            },
-                            {
-                              "$ref": "../../../../schemas/cli/intent.schema.json"
-                            }
-                          ]
-                        }
-                      }
+                    "resource": {
+                      "type": "string",
+                      "pattern": "^/v0/jobs/JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "job",
+                    "resource"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "job": "JOB-20261224T093000Z-3f9a1c",
+                  "resource": "/v0/jobs/JOB-20261224T093000Z-3f9a1c"
                 }
               }
+            },
+            "x-answer": {
+              "allOf": [
+                {
+                  "$ref": "schemas/envelope.schema.json"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "schemas/action.schema.json"
+                        },
+                        {
+                          "$ref": "../../../../schemas/cli/intent.schema.json"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "default": {
@@ -1400,7 +1424,7 @@
         "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
         "x-writes-records": false,
         "x-owner-authority": false,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"text\": …} and nothing else, at most 4000 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. The text goes to the core in a temporary file, never on the command line (ADR-0018). Never in a public export, never from the assistant.",
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"text\": …} and nothing else, at most 4000 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and answers `202 Accepted` with a job as soon as that process is started (C.1d): the page asks `GET /v0/jobs/{job}` until the job has ended and reads there the answer of the core, unchanged, as the envelope of the resource `action`, whose data is that of the command line. One job at a time per run or task (otherwise 409 `job_running`, naming the job). The text goes to the core in a temporary file, never on the command line (ADR-0018). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "project",
@@ -1451,32 +1475,54 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "the envelope of the resource `action`; the data is that of `factory intent --json`",
+          "202": {
+            "description": "the core works on the operation in a process of its own: the job and where to ask for it, nothing else (C.1d). The answer of the job is the envelope of the resource `action`; the data is that of `factory intent --json`",
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "schemas/envelope.schema.json"
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string",
+                      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     },
-                    {
-                      "properties": {
-                        "data": {
-                          "allOf": [
-                            {
-                              "$ref": "schemas/action.schema.json"
-                            },
-                            {
-                              "$ref": "../../../../schemas/cli/intent.schema.json"
-                            }
-                          ]
-                        }
-                      }
+                    "resource": {
+                      "type": "string",
+                      "pattern": "^/v0/jobs/JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "job",
+                    "resource"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "job": "JOB-20261224T093000Z-3f9a1c",
+                  "resource": "/v0/jobs/JOB-20261224T093000Z-3f9a1c"
                 }
               }
+            },
+            "x-answer": {
+              "allOf": [
+                {
+                  "$ref": "schemas/envelope.schema.json"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "schemas/action.schema.json"
+                        },
+                        {
+                          "$ref": "../../../../schemas/cli/intent.schema.json"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "default": {
@@ -1600,7 +1646,7 @@
         "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 2",
         "x-writes-records": true,
         "x-owner-authority": false,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and answers `202 Accepted` with a job as soon as that process is started (C.1d): the page asks `GET /v0/jobs/{job}` until the job has ended and reads there the answer of the core, unchanged, as the envelope of the resource `action`, whose data is that of the command line. One job at a time per run or task (otherwise 409 `job_running`, naming the job). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "project",
@@ -1630,32 +1676,54 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "the envelope of the resource `action`; the data is that of `factory run --json`",
+          "202": {
+            "description": "the core works on the operation in a process of its own: the job and where to ask for it, nothing else (C.1d). The answer of the job is the envelope of the resource `action`; the data is that of `factory run --json`",
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "schemas/envelope.schema.json"
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string",
+                      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     },
-                    {
-                      "properties": {
-                        "data": {
-                          "allOf": [
-                            {
-                              "$ref": "schemas/action.schema.json"
-                            },
-                            {
-                              "$ref": "../../../../schemas/cli/run.schema.json"
-                            }
-                          ]
-                        }
-                      }
+                    "resource": {
+                      "type": "string",
+                      "pattern": "^/v0/jobs/JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "job",
+                    "resource"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "job": "JOB-20261224T093000Z-3f9a1c",
+                  "resource": "/v0/jobs/JOB-20261224T093000Z-3f9a1c"
                 }
               }
+            },
+            "x-answer": {
+              "allOf": [
+                {
+                  "$ref": "schemas/envelope.schema.json"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "schemas/action.schema.json"
+                        },
+                        {
+                          "$ref": "../../../../schemas/cli/run.schema.json"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "default": {
@@ -1679,7 +1747,7 @@
         "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 3",
         "x-writes-records": true,
         "x-owner-authority": false,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and answers `202 Accepted` with a job as soon as that process is started (C.1d): the page asks `GET /v0/jobs/{job}` until the job has ended and reads there the answer of the core, unchanged, as the envelope of the resource `action`, whose data is that of the command line. One job at a time per run or task (otherwise 409 `job_running`, naming the job). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "run",
@@ -1700,32 +1768,54 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "the envelope of the resource `action`; the data is that of `factory merge --json`",
+          "202": {
+            "description": "the core works on the operation in a process of its own: the job and where to ask for it, nothing else (C.1d). The answer of the job is the envelope of the resource `action`; the data is that of `factory merge --json`",
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "schemas/envelope.schema.json"
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string",
+                      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     },
-                    {
-                      "properties": {
-                        "data": {
-                          "allOf": [
-                            {
-                              "$ref": "schemas/action.schema.json"
-                            },
-                            {
-                              "$ref": "../../../../schemas/cli/merge.schema.json"
-                            }
-                          ]
-                        }
-                      }
+                    "resource": {
+                      "type": "string",
+                      "pattern": "^/v0/jobs/JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "job",
+                    "resource"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "job": "JOB-20261224T093000Z-3f9a1c",
+                  "resource": "/v0/jobs/JOB-20261224T093000Z-3f9a1c"
                 }
               }
+            },
+            "x-answer": {
+              "allOf": [
+                {
+                  "$ref": "schemas/envelope.schema.json"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "schemas/action.schema.json"
+                        },
+                        {
+                          "$ref": "../../../../schemas/cli/merge.schema.json"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "default": {
@@ -1749,7 +1839,7 @@
         "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 3",
         "x-writes-records": true,
         "x-owner-authority": false,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and answers `202 Accepted` with a job as soon as that process is started (C.1d): the page asks `GET /v0/jobs/{job}` until the job has ended and reads there the answer of the core, unchanged, as the envelope of the resource `action`, whose data is that of the command line. One job at a time per run or task (otherwise 409 `job_running`, naming the job). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "run",
@@ -1770,32 +1860,54 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "the envelope of the resource `action`; the data is that of `factory resume --json`",
+          "202": {
+            "description": "the core works on the operation in a process of its own: the job and where to ask for it, nothing else (C.1d). The answer of the job is the envelope of the resource `action`; the data is that of `factory resume --json`",
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "schemas/envelope.schema.json"
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string",
+                      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     },
-                    {
-                      "properties": {
-                        "data": {
-                          "allOf": [
-                            {
-                              "$ref": "schemas/action.schema.json"
-                            },
-                            {
-                              "$ref": "../../../../schemas/cli/resume.schema.json"
-                            }
-                          ]
-                        }
-                      }
+                    "resource": {
+                      "type": "string",
+                      "pattern": "^/v0/jobs/JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "job",
+                    "resource"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "job": "JOB-20261224T093000Z-3f9a1c",
+                  "resource": "/v0/jobs/JOB-20261224T093000Z-3f9a1c"
                 }
               }
+            },
+            "x-answer": {
+              "allOf": [
+                {
+                  "$ref": "schemas/envelope.schema.json"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "schemas/action.schema.json"
+                        },
+                        {
+                          "$ref": "../../../../schemas/cli/resume.schema.json"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "default": {
@@ -1819,7 +1931,7 @@
         "x-source": "IR-035 (RC-018, approved 20 Dec 2026): ADR-0018, point 3",
         "x-writes-records": true,
         "x-owner-authority": false,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Never in a public export, never from the assistant.",
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); no body (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and answers `202 Accepted` with a job as soon as that process is started (C.1d): the page asks `GET /v0/jobs/{job}` until the job has ended and reads there the answer of the core, unchanged, as the envelope of the resource `action`, whose data is that of the command line. One job at a time per run or task (otherwise 409 `job_running`, naming the job). Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "run",
@@ -1840,32 +1952,54 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "the envelope of the resource `action`; the data is that of `factory verify --json`",
+          "202": {
+            "description": "the core works on the operation in a process of its own: the job and where to ask for it, nothing else (C.1d). The answer of the job is the envelope of the resource `action`; the data is that of `factory verify --json`",
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "schemas/envelope.schema.json"
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "type": "string",
+                      "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     },
-                    {
-                      "properties": {
-                        "data": {
-                          "allOf": [
-                            {
-                              "$ref": "schemas/action.schema.json"
-                            },
-                            {
-                              "$ref": "../../../../schemas/cli/verify.schema.json"
-                            }
-                          ]
-                        }
-                      }
+                    "resource": {
+                      "type": "string",
+                      "pattern": "^/v0/jobs/JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
                     }
-                  ]
+                  },
+                  "required": [
+                    "job",
+                    "resource"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "job": "JOB-20261224T093000Z-3f9a1c",
+                  "resource": "/v0/jobs/JOB-20261224T093000Z-3f9a1c"
                 }
               }
+            },
+            "x-answer": {
+              "allOf": [
+                {
+                  "$ref": "schemas/envelope.schema.json"
+                },
+                {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "schemas/action.schema.json"
+                        },
+                        {
+                          "$ref": "../../../../schemas/cli/verify.schema.json"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "default": {
@@ -2540,6 +2674,70 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/jobs/{job}": {
+      "get": {
+        "operationId": "getJob",
+        "summary": "a job of this server: the state of one of the long operations of IR-035 the core works on, with the core's answer once it has ended",
+        "x-status": "Implemented",
+        "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server",
+        "x-writes-records": false,
+        "description": "What the server knows of a job it started for its page: running, done or failed, when it started and ended, and the answer of the core once the job has ended (null before). Jobs live in the memory of the server and end with it; a job the server does not know answers 404 with the envelope of the resource `job` and the error `job_unknown`. Read only; the mock answers `fixtures/job.<case>.json` for `?case=`.",
+        "parameters": [
+          {
+            "name": "job",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource `job`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/job.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "the envelope with `error.code` `job_unknown`: this server knows no such job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
                 }
               }
             }

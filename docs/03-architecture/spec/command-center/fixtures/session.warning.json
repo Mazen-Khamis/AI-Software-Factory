@@ -25,7 +25,18 @@
         "change"
       ],
       "plans": null
-    }
+    },
+    "count": {
+      "used": 3,
+      "max": 10
+    },
+    "approves": [
+      "change"
+    ],
+    "projects": null,
+    "budget_per_plan_usd": null,
+    "max_hours": 4,
+    "max_approvals": 10
   },
   "next": {
     "command": "factory session close"

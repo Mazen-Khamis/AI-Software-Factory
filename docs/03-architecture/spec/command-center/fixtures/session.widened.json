@@ -36,7 +36,25 @@
       "plans": [
         "PLN-20261213T100000Z-1a2b3c"
       ]
-    }
+    },
+    "count": {
+      "used": 3,
+      "max": 50
+    },
+    "approves": [
+      "change",
+      "plan-change",
+      "states",
+      "plan",
+      "decision",
+      "plan-control"
+    ],
+    "projects": [
+      "example/trusscalc"
+    ],
+    "budget_per_plan_usd": 25.0,
+    "max_hours": 12,
+    "max_approvals": 50
   },
   "next": null,
   "error": null,

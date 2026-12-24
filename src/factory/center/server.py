@@ -1,7 +1,8 @@
 """The server of `factory serve`: the command center on 127.0.0.1, read-only (IR-025, proposed).
 
 GET only, with three exceptions. The resources of the contract that are built, under /v0/, a stream of events under
-/v0/events, and the static frontend. Without a named project the adapter is
+/v0/events, and the built frontend (ADR-0017, `next/dist`) at `/`, with `/next` redirected to it since the old frontend
+was removed (C.1d). Without a named project the adapter is
 the registry of the human (IR-030, RC-012): every registered project, one
 adapter per project, and a decision finds its project by the run. PUT, PATCH and DELETE are answered by the
 standard library with 501, because no handler for them exists.
@@ -27,7 +28,8 @@ The third (IR-035; RC-018, RC-019): the operations of ADR-0018, points 2 and 3, 
 the second, in the module `routes`: an intent and its answers, the rejection of a draft, a run, a merge, the resume and
 the verification of a run; and, inside the session opened when the server started, the approval of states, of a draft
 and of a plan, the decision on a blocker, the pause and the resume of a plan, the close of the session. A plan is
-started through the service of plans below.
+started through the service of plans below. Six of these operations wait for the core for minutes and answer `202` with
+a job (C.1d, `jobs`); `GET /v0/jobs/<job>` reads what the server knows of it, from its memory, until the server stops.
 
 The server owns the service of plans (FR-191, `plans_service`): a plan it starts runs in a process of the core while
 no page is open, `GET /v0/plans/<plan>/live` reads its state, and when the server stops the service asks the core to
@@ -48,6 +50,7 @@ import json
 import re
 import secrets
 import signal
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -59,7 +62,7 @@ from factory import local_cache
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, plans_service, resources, routes
+from factory.center import adapters, assistant, jobs, plans_service, resources, routes
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
 DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
@@ -75,8 +78,8 @@ MAX_BODY = 16 * 1024                            # bytes of a question with its c
 ASKS_PER_MINUTE = 10
 TOKEN_PLACE = b'name="factory-token" content=""'   # in index.html; the served page carries the token of this start
 EVENTS_INTERVAL = 5.0                           # seconds between two looks at the branches: the update interval of IR-026
-HTTP_STATUS = {"done": 200, "nothing_to_do": 200, "usage": 400, "refused": 409, "environment": 503, "platform": 502,
-               "interrupted": 503}
+HTTP_STATUS = resources.HTTP_STATUS
+CLOSED_BY_CLIENT = (ConnectionAbortedError, BrokenPipeError, ConnectionResetError)   # the browser left while the server wrote
 NOT_THIS_PAGE = (403, "ask_not_from_this_page", "a question is taken only from the page of this command center")
 ROUTES = (
     (re.compile(r"/v0/overview"), "overview"),
@@ -92,6 +95,8 @@ ROUTES = (
 # left as they were: the tests of the read-only boundary cover them by their count.
 # The state of a plan the server runs in the background (FR-191; C.1b-2): read only, from the service of this server.
 PLAN_LIVE = re.compile(r"/v0/plans/(?P<plan>PLN-\d{8}T\d{6}Z-[0-9a-f]{6})/live")
+# A job of a long operation of IR-035 (C.1d): what this server knows of it, from its memory
+JOB = re.compile(rf"/v0/jobs/(?P<job>{jobs.JOB.pattern})")
 REGISTRY_ROUTES = (
     (re.compile(r"/v0/projects"), "projects"),
     (re.compile(r"/v0/portfolio"), "portfolio"),
@@ -128,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
         case = parse_qs(url.query).get("case", [None])[0]
         if PLAN_LIVE.fullmatch(url.path):
             return self._send_plan_live(PLAN_LIVE.fullmatch(url.path)["plan"], case)
+        if JOB.fullmatch(url.path):
+            return self._send_job(JOB.fullmatch(url.path)["job"], case)
         if url.path.startswith("/v0/"):
             return self._send_resource(url.path, case)
         if url.path in MOVED:
@@ -147,11 +154,14 @@ class Handler(BaseHTTPRequestHandler):
         if decision or action:
             resource = "decision" if decision else "action"
             try:
-                answer = (routes.decide(self, **decision.groupdict()) if decision
-                          else routes.act(self, *action, parse_qs(url.query).get("case", [None])[0]))
+                if decision:
+                    answer = routes.decide(self, **decision.groupdict())
+                    status = HTTP_STATUS[answer["outcome"]]
+                else:
+                    status, answer = routes.act(self, *action, parse_qs(url.query).get("case", [None])[0])
             except routes.Refused as refused:
                 return self._send_json(refused.status, refused.answer(resource, self.server.adapter.source))
-            return self._send_json(HTTP_STATUS[answer["outcome"]], answer)
+            return self._send_json(status, answer)
         if url.path != ASK:
             return self._send(405, TEXT, b"this route answers GET only\n")
         status, code, text = self._ask_refused() or (0, "", "")
@@ -218,6 +228,17 @@ class Handler(BaseHTTPRequestHandler):
                                        {"action": "start factory serve again"}, adapter.source)
         self._send_json(HTTP_STATUS[answer["outcome"]], answer)
 
+    def _send_job(self, job: str, case: str | None) -> None:
+        """The resource `job`: what this server knows of a job of its own; the mock answers a named case from its fixtures."""
+        source = self.server.adapter.source
+        if case is not None and source == "mock":
+            answer = self.server.adapter.get("job", case=case)
+            return self._send_json(404 if (answer["error"] or {}).get("code") == "job_unknown" else HTTP_STATUS[answer["outcome"]], answer)
+        known = self.server.jobs.get(job)
+        if known is None:
+            return self._send_json(404, jobs.unknown(job, source))
+        self._send_json(200, jobs.answer(known, source))
+
     def _send_events(self) -> None:
         """Server-Sent Events until the client closes or the server stops."""
         server = self.server
@@ -237,8 +258,8 @@ class Handler(BaseHTTPRequestHandler):
                 now = server.adapter.state()
                 text = ": nothing moved\n\n" if now == seen else _reset_event(next(server.event_numbers))
                 seen = now
-        except OSError:
-            return                                  # the client closed the stream
+        except OSError as exc:                     # the client closed the stream: one line, no traceback
+            self.log_message("the client closed the event stream (%s)", type(exc).__name__)
 
     def _send_json(self, status: int, answer: dict) -> None:
         self._send(status, JSON, json.dumps(answer).encode("utf-8"))
@@ -265,13 +286,28 @@ def _reset_event(number: int) -> str:
     return f"id: {number}\ndata: {json.dumps(event)}\n\n"
 
 
+class Server(ThreadingHTTPServer):
+    """The server of the command center: one thread per request, and a browser that leaves is no error."""
+
+    daemon_threads = True                           # an open stream never keeps the process alive
+
+    def handle_error(self, request, client_address) -> None:
+        """A connection the client closed while the server wrote is one line in the log; nothing else loses its traceback."""
+        exc = sys.exc_info()[1]
+        if isinstance(exc, CLOSED_BY_CLIENT):
+            sys.stderr.write(f"{client_address[0]} - - [{time.strftime('%d/%b/%Y %H:%M:%S')}] the client closed the connection "
+                             f"while the server wrote ({type(exc).__name__})\n")
+            return
+        super().handle_error(request, client_address)
+
+
 def make_server(adapter, port: int, events_interval: float = EVENTS_INTERVAL,
-                access: assistant.Access = assistant.Access(None), plans: plans_service.PlanService | None = None) -> ThreadingHTTPServer:
+                access: assistant.Access = assistant.Access(None), plans: plans_service.PlanService | None = None) -> Server:
     """The server, bound to 127.0.0.1 and not yet serving. Without an access the assistant is not configured; without a
     service of plans it runs none (the mock)."""
-    server = ThreadingHTTPServer((HOST, port), Handler)
-    server.daemon_threads = True                    # an open stream never keeps the process alive
+    server = Server((HOST, port), Handler)
     server.adapter, server.static, server.plans = adapter, static_files(), plans
+    server.jobs = jobs.Jobs()                       # the jobs of the long operations (C.1d); they end with the server
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
     server.access, server.asks, server.rate_lock = access, collections.deque(), threading.Lock()
     server.decisions, server.actions = collections.deque(), collections.deque()     # taken in the last minute (IR-028, IR-035)

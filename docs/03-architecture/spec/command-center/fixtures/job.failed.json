@@ -1,0 +1,35 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "job",
+  "outcome": "done",
+  "data": {
+    "job": "JOB-20261224T093000Z-3f9a1c",
+    "operation": "startRun",
+    "state": "failed",
+    "started": "2026-12-24T09:30:00Z",
+    "ended": "2026-12-24T09:30:09Z",
+    "answer": {
+      "schema": "factory/command-center/0",
+      "resource": "action",
+      "outcome": "environment",
+      "data": {},
+      "next": {
+        "command": "factory doctor"
+      },
+      "error": {
+        "code": "core_not_answered",
+        "text": "the core ended with exit code 1 and no answer"
+      },
+      "derived": {
+        "source": "mock",
+        "at": "2026-12-24T09:30:09Z"
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:12Z"
+  }
+}
