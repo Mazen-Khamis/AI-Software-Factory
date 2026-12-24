@@ -21,9 +21,7 @@ from helpers.cli_project import CliProject
 from helpers.task_project import OTHER_TASK, SUPPORT_FILE, TASK
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "src" / "factory" / "center" / "static"
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
-SOURCES = {path.relative_to(STATIC).as_posix(): path.read_text(encoding="utf-8") for path in STATIC.rglob("*.*")}
 PREFIX = {"approval": "APR", "blocker": "BLK", "decision": "DEC", "rejection": "REJ", "run": "RUN", "evidence": "EV", "workorder": "WO"}
 
 
@@ -335,107 +333,11 @@ def test_the_mock_serves_a_normal_an_empty_a_failing_and_an_error_case_of_the_wo
     assert error["outcome"] not in ("done", "nothing_to_do") and error["data"] == {} and error["error"]["code"]
 
 
-@pytest.mark.req("FR-168")
-def test_the_canvas_knows_exactly_the_stages_and_states_of_the_core_and_holds_no_rule_over_records():
-    canvas = SOURCES["viz/workflow.js"]
-    labels = re.search(r"export const LABELS = \{(.*?)\};", canvas, flags=re.S)[1]
-    assert re.findall(r"(\w+): \"", labels) == list(activity.STAGES)
-    glyphs = re.search(r"export const GLYPHS = \{(.*?)\};", canvas, flags=re.S)[1]
-    assert re.findall(r'"?([a-z][a-z ]*[a-z])"?: "', glyphs) == list(workflow.STATES)
-    for name in ("viz/workflow.js", "screens/workflows.js"):
-        for word in ("outcome", "phase", "result", "merge_commit", "approvals", "evidence"):         # what a state is derived from
-            assert word not in SOURCES[name], (name, word)
-    assert "stage.state" in canvas and "<canvas" not in canvas and "import(" not in canvas          # hand-written SVG, no library
-
-
-@pytest.mark.req("FR-168")
-def test_the_inspector_follows_the_selection_and_has_the_tab_ask_only_where_its_module_is_loaded():
-    inspector, state = SOURCES["inspector.js"], SOURCES["state.js"]
-    for words in ("Stage: ", "Key it needs", "Next command", "Failures", "Model as recorded", "Duration", "Trace of records", "Rests on"):
-        assert words in inspector, words
-    assert 'askTab ? button("ask", askTab.label) : []' in inspector and '"Ask"' not in inspector     # the tab comes with ask.js
-    assert 'if (tab === "ask" && askTab) return [head, askTab.render()];' in inspector
-    assert "thing.stage === selection.stage" in state                        # a selected stage marks its records wherever they are listed
-    assert 'tab("graph", "Code graph")' in SOURCES["screens/project.js"] and "role: \"button\"" in SOURCES["viz/graph.js"]
-
-
 @pytest.mark.req("FR-169")
-def test_the_bottom_panel_draws_a_chart_only_from_two_real_times_and_otherwise_says_why():
-    bottom, chart = SOURCES["bottom.js"], SOURCES["viz/timeline.js"]
-    assert "distinctTimes(events) < 2" in bottom and "No chart: a timeline needs records at two different times" in bottom
-    assert "new Set(events.map((event) => event.at)).size" in chart
-    for name, text in scripts().items():
-        assert "Math.random" not in text and "setInterval" not in text, name                 # nothing is made up and nothing ticks
-    assert re.findall(r'(\w+): "([A-Z][a-z ]+)"', re.search(r"const TABS = \{(.*?)\};", bottom)[1]) == [
-        ("timeline", "Timeline"), ("verification", "Verification history"), ("counts", "Durations and counts"), ("cost", "Cost and use")]
-    assert "sums.records" in bottom and "sums.run_seconds" in bottom and "estimated, not billed" in SOURCES["shared.js"]
-
-
-@pytest.mark.req("FR-169")
-def test_the_agents_screen_lists_the_agents_of_the_workflow_and_the_fixtures_name_only_runs_that_exist():
-    lists = SOURCES["screens/lists.js"]
-    assert "picture.workflows[project]?.agents" in lists and "No agent yet" in lists and "function agent(" in SOURCES["inspector.js"]
+def test_the_fixtures_of_the_workflow_name_only_runs_and_evidence_that_exist():
     for case in ("normal", "warning"):
         data = MockAdapter().get("workflow", project="trusscalc", case=case)["data"]
         tasks = [task for requirement in data["requirements"] for task in requirement["tasks"]]
         runs = {run["run"] for task in tasks for run in task["runs"]}
         evidence = {event["record"] for task in tasks for run in task["runs"] for event in run["trace"] if event["kind"] == "evidence"}
         assert data["agents"] and all(set(agent["runs"]) <= runs and set(agent["evidence"]) <= evidence for agent in data["agents"]), case
-
-
-# ------------------------------------------------------------ the frontend, read as text
-
-def scripts() -> dict[str, str]:
-    return {name: text for name, text in SOURCES.items() if name.endswith(".js")}
-
-
-@pytest.mark.req("FR-167")
-def test_data_access_state_and_drawing_are_separate_modules_of_the_frontend():
-    for name, text in scripts().items():
-        assert ("fetch(" in text or "EventSource" in text) == (name in ("data.js", "ask.js", "approve.js")), name    # one reads, one asks, one decides
-        assert ("localStorage" in text or "sessionStorage" in text) == (name == "state.js"), name      # one module remembers
-        if name.startswith("screens/") or name in ("shared.js", "inspector.js"):
-            assert "location.hash =" not in text and '"/app.js"' not in text, name               # a screen draws, it does not steer
-    assert '"/shared.js"' not in SOURCES["data.js"] + SOURCES["state.js"]                        # and neither of them draws
-    for name, text in SOURCES.items():
-        if name != "tokens.css":
-            assert not re.search(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\(", text), name     # every colour is a token
-
-
-@pytest.mark.req("FR-167")
-def test_the_shell_has_navigation_inspector_bottom_panel_and_palette_and_every_selection_has_an_address():
-    page, state = SOURCES["index.html"], SOURCES["state.js"]
-    for part in ('<nav id="nav"', '<aside id="inspector"', '<section id="bottom"', '<dialog id="palette"', '<select id="project"'):
-        assert part in page, part
-    titles = re.search(r"export const TITLES = \{(.*?)\};", state, flags=re.S)[1]
-    assert re.findall(r'"([A-Z][A-Za-z ]+)"', titles) == ["Mission Control", "Projects", "Workflows", "Plans", "Decisions", "Evidence",
-                                                         "Activity", "Agents", "Costs"]
-    assert re.search(r"const KEYS = \{[^}]*tasks: \"task\"[^}]*runs: \"run\"[^}]*records: \"record\"", state)
-    assert "hashchange" in SOURCES["app.js"] and 'event.key.toLowerCase() === "k"' in SOURCES["app.js"]
-
-
-@pytest.mark.req("FR-167")
-def test_the_last_visit_is_kept_in_the_browser_only_and_a_browser_without_storage_is_said_to_remember_nothing():
-    state = SOURCES["state.js"]
-    for function in ("stored", "keep"):
-        body = state[state.index(f"function {function}("):].split("\n}\n")[0]
-        assert "try {" in body and "catch" in body, function                  # storage that is switched off is no error
-    assert "remembered" in state and "this browser keeps no time of the last visit" in SOURCES["screens/mission.js"]
-    assert "estimated, not billed" in SOURCES["screens/mission.js"] and "The factory is idle" in SOURCES["screens/mission.js"]
-
-
-@pytest.mark.req("FR-167")
-def test_no_control_of_the_frontend_approves_signs_or_writes_and_a_command_is_only_ever_copied():
-    for name, text in scripts().items():
-        if name not in ("ask.js", "approve.js"):      # one can only ask (IR-027, proposed); one sends a confirmed click (FR-174, proposed)
-            assert "method:" not in text and "POST" not in text, name
-        assert "sendBeacon" not in text and "WebSocket" not in text, name
-        for call in re.findall(r"clipboard\.\w+", text):
-            assert call == "clipboard.writeText", (name, call)                 # text goes out to the clipboard, nothing comes in
-    assert "<form" not in SOURCES["index.html"] and "<form" not in SOURCES["ask.js"] and '"form"' not in SOURCES["ask.js"]
-    assert "<form" not in SOURCES["approve.js"] and '"form"' not in SOURCES["approve.js"]
-    # the click (FR-174, proposed): the request names the run, the token comes from the page; a rejection carries its reason and nothing else
-    assert SOURCES["approve.js"].count("fetch(") == 1 and SOURCES["approve.js"].count("body:") == 1
-    assert "body: JSON.stringify({ reason })" in SOURCES["approve.js"]
-    assert 'meta[name="factory-token"]' in SOURCES["approve.js"] and 'name="factory-token" content=""' in SOURCES["index.html"]
-    assert "decisionControl ? decisionControl(item, picture) : command(item.command)" in SOURCES["shared.js"]

@@ -70,7 +70,7 @@
               "folder": {
                 "type": "string",
                 "x-status": "Implemented",
-                "x-source": "RC-012 (9 Dec 2026): the registry of the human, `factory projects list --json` (FR-177, IR-030)"
+                "x-source": "RC-012 (9 Dec 2026): the registry of the human, `factory projects list --json` (FR-177, IR-030); absent in the public export (FR-194, C.1d): the folder stays on the machine"
               },
               "source": {
                 "enum": [
@@ -81,15 +81,13 @@
                   "registry"
                 ],
                 "x-status": "Implemented",
-                "x-source": "RC-012 (9 Dec 2026): the registry of the human, `factory projects list --json` (FR-177, IR-030)"
+                "x-source": "RC-012 (9 Dec 2026): the registry of the human, `factory projects list --json` (FR-177, IR-030); absent in the public export (FR-194, C.1d), with the folder"
               }
             },
             "required": [
               "id",
               "repository",
-              "confidentiality",
-              "folder",
-              "source"
+              "confidentiality"
             ],
             "additionalProperties": false,
             "x-status": "Implemented",

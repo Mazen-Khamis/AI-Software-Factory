@@ -24,7 +24,7 @@ from helpers.cli_project import REPO, CliProject
 pytestmark = pytest.mark.support
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "src" / "factory" / "center" / "static"
+FRONTEND = ROOT / "src" / "factory" / "center" / "next" / "dist"
 FIXTURES = ROOT / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
 SCHEMAS = ROOT / "schemas"
 ROUTES = ("/v0/overview", "/v0/inbox", "/v0/projects/trusscalc", "/v0/projects/trusscalc/chains/REQ-0001",
@@ -53,7 +53,8 @@ def wheel(tmp_path_factory):
 
 def test_the_built_package_holds_every_file_of_the_frontend_every_fixture_and_every_record_schema(wheel):
     names = set(zipfile.ZipFile(wheel).namelist())
-    missing = [name for name in files_under(STATIC) if f"factory/center/static/{name}" not in names]
+    missing = [name for name in files_under(FRONTEND) if f"factory/center/next/dist/{name}" not in names]
+    missing += ["tokens.css"] if "factory/center/tokens.css" not in names else []
     missing += [name for name in files_under(FIXTURES) if f"factory/center/fixtures/{name}" not in names]
     missing += [file.name for file in SCHEMAS.glob("*.schema.json") if f"factory/schemas/{file.name}" not in names]
     missing += [name for name in ("factory/center/assistant-provider.json", "factory/model-prices.json") if name not in names]
@@ -94,13 +95,11 @@ def test_the_installed_package_serves_every_screen_of_the_mock_without_a_project
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
         address = f"http://127.0.0.1:{port}"
-        assert get(address, "/", tries=60)[0] == 200
-        assert get(address, "/next")[0] == 200
-        for asset in (STATIC.parent / "next/dist/assets").iterdir():
-            assert get(address, "/next/assets/" + asset.name) == (200, asset.read_bytes())
+        assert get(address, "/", tries=60)[0] == 200 and get(address, "/tokens.css")[0] == 200
+        assert get(address, "/next")[0] == 200                                       # followed to / by urllib
+        for asset in (FRONTEND / "assets").iterdir():
+            assert get(address, "/assets/" + asset.name) == get(address, "/next/assets/" + asset.name) == (200, asset.read_bytes())
         assert get(address, "/next/package.json")[0] == 404
-        not_served = [name for name in files_under(STATIC) if get(address, "/" + name)[0] != 200]
-        assert not not_served, f"files of the frontend the installed package does not serve: {not_served}"
         for route in ROUTES:
             status, body = get(address, route)
             assert status == 200 and json.loads(body)["derived"]["source"] == "mock", route

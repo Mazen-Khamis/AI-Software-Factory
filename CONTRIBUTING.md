@@ -35,12 +35,11 @@ No step of the setup needs a key, an account or a project. Do not put a key, a t
 | The whole unit suite | `python -m pytest` | in parallel on every core (pytest-xdist, `-n auto` in `pyproject.toml`): under 4 minutes on 12 cores, 16 minutes on one; `python -m pytest -p no:xdist` runs it serially |
 | One file | `python -m pytest tests/unit/test_workspace.py` | seconds |
 | The tests of the command center | `python -m pytest tests/unit/test_workspace.py tests/unit/test_command_center_server.py tests/unit/test_command_center_contract.py tests/unit/test_export.py tests/unit/test_packaging.py tests/unit/test_read_only_boundary.py` | about a minute |
-| The browser checks | `sh tests/browser/run.sh` | about 2 minutes; needs Chromium, see [tests/browser/README.md](tests/browser/README.md) |
 | What CI checks besides | `python tools/check_packages.py` and `python tools/make_gate_script.py --check` | seconds |
 
 The unit suite calls neither GitHub nor a model and needs no network. Every test carries a marker: `@pytest.mark.req("FR-164")` names the requirement it verifies, `@pytest.mark.support` says that it verifies none by itself; a test without a marker stops the run. The integration tests under `tests/integration/` run against a repository on GitHub with the owner's access; they are deselected by default, and a contributor does not run them.
 
-The unit suite has no JavaScript runtime: it reads the frontend as text. A change of the frontend is therefore also checked with the browser checks, which click through the command center in headless Chromium.
+The unit suite has no JavaScript runtime: the frontend has its own tests (`npm test` in `src/factory/center/next/`), and `tests/unit/test_next.py` rebuilds it in the container and compares every shipped byte (ADR-0017).
 
 ## Branches, commits, pull requests
 
@@ -54,15 +53,15 @@ If the diff is over about 400 changed lines, say why or split it.
 
 ## Changing the frontend
 
-The frontend of the command center is plain HTML, CSS and JavaScript modules under `src/factory/center/static/`, with no build step. It is the part a new contributor can change without touching the core. It is still bound by the contract, by the security requirements and by review:
+The frontend of the command center is the React application under `src/factory/center/next/` (ADR-0017), built by Vite in the keyless container; its built files are committed. It is the part a new contributor can change without touching the core. It is still bound by the contract, by the security requirements and by review:
 
-- **It only reads.** The frontend sends only `GET` requests. No control approves, signs, merges or writes; an action is shown as the command to type. A change may not add a writing route, a form that sends data, or a privileged action.
+- **It only reads, but for the routes of the contract.** The frontend sends `GET` requests, the question of the assistant and the confirmed clicks of the routes of IR-028 and IR-035, which the core answers in a process of its own. No control approves, signs, merges or writes in the browser. A change may not add a writing route, a form that sends data elsewhere, or a privileged action.
 - **It shows what the core delivers.** No status is computed in the browser. A value the core does not deliver is shown as "not available"; nothing is invented.
-- **No new dependency** (a library, a framework, a font from another site, a build tool) without an accepted decision record.
+- **No new dependency** (a library, a font from another site, a build tool) beyond those ADR-0017 names and pins; a change of `package-lock.json` is a reviewed change.
 - **A new field or a new resource** changes the contract in `docs/03-architecture/spec/command-center/` and needs a requirement; that is a change request for the owner, not a frontend change.
 
 The handbook of the frontend is [src/factory/center/README.md](src/factory/center/README.md): how it is built, a worked example, the rules in full. The contract is [contract.md](docs/03-architecture/spec/command-center/contract.md), with its schemas and fixtures beside it.
 
 ## What not to touch without the owner
 
-The core (`src/factory/` outside `center/static/`), the files shipped to a project (`src/factory/project_files/`), the workflows, the schemas, the requirements and the decision records. A pull request may propose a change there; say clearly that it does, and expect questions.
+The core (`src/factory/` outside `center/next/`), the files shipped to a project (`src/factory/project_files/`), the workflows, the schemas, the requirements and the decision records. A pull request may propose a change there; say clearly that it does, and expect questions.

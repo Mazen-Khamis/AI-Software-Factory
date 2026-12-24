@@ -123,8 +123,7 @@ class PlanService:
         """The state of the plan, as the data of the resource `plan-live`."""
         running = self._plans.get(plan)
         if running is None:
-            return {"plan": plan, "folder": None, "state": NOT_STARTED, "started": None, "ended": None, "stopped_by": None,
-                    "last_record": None, "error": None}
+            return not_started(plan)
         if running.process.poll() is not None and running.ended is None:
             running.ended = resources.now()
         answer = _answer_of(running.answer) if running.ended else None
@@ -169,6 +168,12 @@ class PlanService:
         if answer["outcome"] not in resources.ANSWERED:
             return FAILED
         return PAUSED if plan_module.paused_by(records, running.plan) else FINISHED
+
+
+def not_started(plan: str) -> dict[str, Any]:
+    """The data of `plan-live` for a plan this server did not start."""
+    return {"plan": plan, "folder": None, "state": NOT_STARTED, "started": None, "ended": None, "stopped_by": None,
+            "last_record": None, "error": None}
 
 
 def _answer_of(path: Path) -> dict[str, Any] | None:

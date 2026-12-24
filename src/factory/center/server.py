@@ -62,7 +62,9 @@ from factory.application.errors import Environment, action
 from factory.center import adapters, assistant, plans_service, resources, routes
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
-STATIC = Path(__file__).resolve().parent / "static"
+DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
+TOKENS = Path(__file__).resolve().parent / "tokens.css"         # the only colours and fonts; the page links it at /tokens.css
+MOVED = ("/next", "/next/")                     # where the frontend was served before it moved to / (ADR-0017, migration)
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".js": "text/javascript; charset=utf-8"}
 JSON = "application/json; charset=utf-8"
@@ -98,15 +100,13 @@ REGISTRY_ROUTES = (
 )
 
 
-def static_files(folder: Path = STATIC) -> dict[str, Path]:
-    """Every file of the frontend by the path it is served at; nothing outside this list is ever read."""
-    files = {"/" + path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.suffix in CONTENT_TYPES}
-    files["/"] = folder / "index.html"
-    dist = folder.parent / "next" / "dist"
-    files.update({"/next/" + path.relative_to(dist).as_posix(): path
-                  for path in dist.rglob("*") if path.suffix in CONTENT_TYPES})
-    if "/next/index.html" in files:
-        files["/next"] = files["/next/"] = files["/next/index.html"]
+def static_files(dist: Path = DIST) -> dict[str, Path]:
+    """Every file of the frontend by the path it is served at; nothing outside this list is ever read. The built assets
+    answer at /assets/ and, for a page built before the move to /, at /next/assets/ too."""
+    files = {"/": dist / "index.html", "/index.html": dist / "index.html", "/tokens.css": TOKENS}
+    for path in (dist / "assets").glob("*"):
+        if path.suffix in CONTENT_TYPES:
+            files[f"/assets/{path.name}"] = files[f"/next/assets/{path.name}"] = path
     return files
 
 
@@ -130,11 +130,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_plan_live(PLAN_LIVE.fullmatch(url.path)["plan"], case)
         if url.path.startswith("/v0/"):
             return self._send_resource(url.path, case)
+        if url.path in MOVED:
+            return self._send(302, TEXT, b"the command center is at /\n", location="/")
         path = self.server.static.get(url.path)
         if path is None:
             return self._send(404, TEXT, b"not found\n")
         body = path.read_bytes()
-        if path in (self.server.static["/"], self.server.static.get("/next")):
+        if path == self.server.static["/"]:
             body = body.replace(TOKEN_PLACE, TOKEN_PLACE[:-1] + self.server.token.encode("ascii") + b'"')
         self._send(200, CONTENT_TYPES[path.suffix], body)
 
@@ -241,8 +243,10 @@ class Handler(BaseHTTPRequestHandler):
     def _send_json(self, status: int, answer: dict) -> None:
         self._send(status, JSON, json.dumps(answer).encode("utf-8"))
 
-    def _send(self, status: int, content_type: str, body: bytes) -> None:
+    def _send(self, status: int, content_type: str, body: bytes, location: str | None = None) -> None:
         self.send_response(status)
+        if location:
+            self.send_header("Location", location)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
