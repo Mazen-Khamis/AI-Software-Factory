@@ -7,7 +7,6 @@ approves or calls GitHub. The refusal and the scrubbing of the public export are
 
 import http.client
 import os
-import re
 import subprocess
 import threading
 from pathlib import Path

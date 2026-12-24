@@ -52,7 +52,9 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     items: list[dict[str, Any]] = []
 
     def overdue(view) -> bool:
-        return latest[view.task] is not view or permitted.get(view.task, view.order.data["starts_from"]["approval"]) !=             view.order.data["starts_from"]["approval"]
+        """The task has moved past this run: a newer run exists, or its states were approved anew since its work order."""
+        started_from = view.order.data["starts_from"]["approval"]
+        return latest[view.task] is not view or permitted.get(view.task, started_from) != started_from
 
     def item(kind: str, task: str, run: str | None, record: str | None, reason: str, text: str) -> None:
         items.append({"kind": kind, "task": task, "run": run, "record": record, "reason": brief(reason), "command": command(text)})
