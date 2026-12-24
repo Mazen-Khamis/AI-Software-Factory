@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module
-from factory.application import answer as answering, config, gm, plan, read, registry, session as sessions, views
+from factory.application import answer as answering, config, drafts, gm, plan, read, registry, session as sessions, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
 from factory.center import resources
@@ -52,9 +52,9 @@ class MockAdapter:
         return "fixtures"
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
-            case: str | None = None) -> dict[str, Any]:
+            case: str | None = None, task: str | None = None) -> dict[str, Any]:
         if case is None:
-            case = self.cases["by_identifier"].get(requirement or project, self.cases["default"][resource])
+            case = self.cases["by_identifier"].get(requirement or task or project, self.cases["default"][resource])
         path = self.fixtures / f"{resource}.{case}.json"
         if not CASE.fullmatch(case) or not path.is_file():
             return resources.failure(resource, "usage", "fixture_unknown", f"the contract has no fixture {resource}.{case}.json",
@@ -81,19 +81,22 @@ OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): 
               ("portfolio",): read.portfolio, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
               ("gm", "proposals"): gm.gm_proposals}
 REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"))           # they answer for every registered project
+# What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, read only
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show}
 
 
 def run_command(project: Path | None, *words: str) -> dict[str, Any]:
     """The JSON object `factory <words> --json` answers for the project, made in this process by the operation that command
     calls (FR-195). Without a project the operation reads the registry of the human, as `factory portfolio` does."""
-    named = next(key for key in OPERATIONS if tuple(words[:len(key)]) == key)
+    operations = {**OPERATIONS, **CENTER_OPERATIONS}
+    named = next(key for key in operations if tuple(words[:len(key)]) == key)
     label = " ".join(named)
     try:
         context = Context(config.load(SimpleNamespace(project=str(project) if project is not None else None)), reading=label in READING)
     except Exception as exc:                                 # the configuration cannot be read: the answer says so
         return answering.as_json(label, answering.completed(answering.failed(exc), label), None)
     spans = {"registry": str(registry.registry_file())} if named in REGISTRY_OPERATIONS else None
-    return answering.answer(label, context, lambda: OPERATIONS[named](context, *words[len(named):]), spans)
+    return answering.answer(label, context, lambda: operations[named](context, *words[len(named):]), spans)
 
 
 def run_decision(project: Path, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
@@ -161,21 +164,23 @@ class LiveAdapter:
         self._derived_from, self._answers = None, {}
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
-            case: str | None = None) -> dict[str, Any]:
+            case: str | None = None, task: str | None = None) -> dict[str, Any]:
         """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed)."""
         if resource == "proposals":
             return proposals_answer(self.run)
         now = self.state()
         if now != self._derived_from:
             self._derived_from, self._answers = now, {}
-        key = (resource, project, requirement)
+        key = (resource, project, requirement or task)
         if key not in self._answers:
-            self._answers[key] = self._derive(resource, project, requirement)
+            self._answers[key] = self._derive(resource, project, requirement or task)
         return self._answers[key]
 
     def state(self) -> str:
-        """What the answers are derived from: the commits of the branches, the configuration of the clone, the graph file, the key file."""
-        return views.snapshot(self.project) + code_graph.file_state(self.project) + session_module.key_state(self.project) + proposals_state()
+        """What the answers are derived from: the commits of the branches and of the draft branches, the configuration of the
+        clone, the graph file, the key file."""
+        return (views.snapshot(self.project) + drafts.state(self.project) + code_graph.file_state(self.project)
+                + session_module.key_state(self.project) + proposals_state())
 
     def locate(self, resource: str, project: str | None = None, run: str | None = None) -> Any:
         """This adapter, if it serves the project named; else the refusal as the envelope of `resource`. The core knows the run."""
@@ -190,7 +195,8 @@ class LiveAdapter:
         data = {key: value for key, value in answer["data"].items() if key != "project"} if answer["outcome"] in resources.ANSWERED else None
         return resources.envelope("decision", answer, data)
 
-    def _derive(self, resource: str, project: str | None, requirement: str | None) -> dict[str, Any]:
+    def _derive(self, resource: str, project: str | None, argument: str | None) -> dict[str, Any]:
+        """The envelope of `resource`; `argument` is the requirement of a chain or the task of a draft."""
         answer = self.run(self.project, "overview")
         if answer["outcome"] not in resources.ANSWERED:
             return resources.envelope(resource, answer)
@@ -206,7 +212,7 @@ class LiveAdapter:
                                      {"action": "open the overview"}, "live")
         if resource in resources.PROJECTIONS:
             return resources.envelope(resource, answer, resources.PROJECTIONS[resource](overview), name, overview["commit"])
-        words = resources.COMMAND_WORDS.get(resource, (resource,)) + ((requirement,) if requirement else ())
+        words = resources.COMMAND_WORDS.get(resource, (resource,)) + ((argument,) if argument else ())
         answer = self.run(self.project, *words)
         if answer["outcome"] not in resources.ANSWERED:
             return resources.envelope(resource, answer)
@@ -249,7 +255,7 @@ class RegistryAdapter:
         return json.dumps([str(folder) for folder in self._adapters]) + "".join(adapter.state() for adapter in adapters) + proposals_state()
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
-            case: str | None = None) -> dict[str, Any]:
+            case: str | None = None, task: str | None = None) -> dict[str, Any]:
         try:
             adapters = self.adapters()
         except CommandError as exc:
@@ -269,7 +275,7 @@ class RegistryAdapter:
         if adapter is None:
             return resources.failure(resource, "usage", "project_unknown", f"no registered project is named {project}",
                                      {"action": "open the overview"}, "live")
-        return adapter.get(resource, project=project, requirement=requirement)
+        return adapter.get(resource, project=project, requirement=requirement, task=task)
 
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The decision goes to the one project whose change of this run waits; two projects with the run refuse it (IR-030)."""

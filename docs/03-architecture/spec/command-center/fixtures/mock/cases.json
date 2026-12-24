@@ -13,10 +13,17 @@
     "plans": "normal",
     "proposals": "normal",
     "plan-live": "normal",
-    "job": "normal"
+    "job": "normal",
+    "drafts": "normal",
+    "draft": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",
-    "REQ-0002": "empty"
+    "REQ-0002": "empty",
+    "TASK-0004": "questions",
+    "TASK-0005": "answered",
+    "TASK-0006": "rejected",
+    "TASK-0007": "approved",
+    "TASK-0009": "error"
   }
 }

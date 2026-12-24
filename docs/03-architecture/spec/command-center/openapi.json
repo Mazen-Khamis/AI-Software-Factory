@@ -2754,6 +2754,131 @@
           }
         }
       }
+    },
+    "/v0/projects/{project}/drafts": {
+      "get": {
+        "operationId": "listDrafts",
+        "summary": "the drafts of a project: every draft branch with its task, its state and when its intent was written; read-only",
+        "x-status": "Implemented",
+        "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/drafts.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/projects/{project}/drafts/{task}": {
+      "get": {
+        "operationId": "getDraft",
+        "summary": "one draft: its intent, the questions of the drafting agent with the answers given, and the requirements, tasks, acceptance tests and plan of the draft as text; read-only; an unknown task answers 404 `not_found`",
+        "x-status": "Implemented",
+        "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/draft.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "the project has no draft of the task: the envelope with the error `not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          },
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            }
+          }
+        ]
+      }
     }
   }
 }

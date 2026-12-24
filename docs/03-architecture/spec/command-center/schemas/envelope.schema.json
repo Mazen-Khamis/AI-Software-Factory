@@ -36,6 +36,8 @@
         "decision",
         "action",
         "job",
+        "drafts",
+        "draft",
         ""
       ],
       "x-status": "Implemented",

@@ -80,6 +80,7 @@ TOKEN_PLACE = b'name="factory-token" content=""'   # in index.html; the served p
 EVENTS_INTERVAL = 5.0                           # seconds between two looks at the branches: the update interval of IR-026
 HTTP_STATUS = resources.HTTP_STATUS
 CLOSED_BY_CLIENT = (ConnectionAbortedError, BrokenPipeError, ConnectionResetError)   # the browser left while the server wrote
+NOT_FOUND = "not_found"                         # a draft the project does not have (C.1e): 404, not the 400 of its outcome
 NOT_THIS_PAGE = (403, "ask_not_from_this_page", "a question is taken only from the page of this command center")
 ROUTES = (
     (re.compile(r"/v0/overview"), "overview"),
@@ -90,9 +91,11 @@ ROUTES = (
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/workflow"), "workflow"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/plans"), "plans"),
     (re.compile(r"/v0/session"), "session"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts"), "drafts"),                       # read from the draft branches (C.1e)
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts/(?P<task>TASK-\d{4})"), "draft"),
 )
-# The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project and are
-# left as they were: the tests of the read-only boundary cover them by their count.
+# The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project: the tests
+# of the read-only boundary cover them by their count.
 # The state of a plan the server runs in the background (FR-191; C.1b-2): read only, from the service of this server.
 PLAN_LIVE = re.compile(r"/v0/plans/(?P<plan>PLN-\d{8}T\d{6}Z-[0-9a-f]{6})/live")
 # A job of a long operation of IR-035 (C.1d): what this server knows of it, from its memory
@@ -209,7 +212,8 @@ class Handler(BaseHTTPRequestHandler):
             match = pattern.fullmatch(path)
             if match:
                 answer = self.server.adapter.get(resource, case=case, **match.groupdict())
-                return self._send_json(HTTP_STATUS[answer["outcome"]], answer)
+                found = (answer["error"] or {}).get("code") != NOT_FOUND
+                return self._send_json(HTTP_STATUS[answer["outcome"]] if found else 404, answer)
         self._send_json(404, resources.failure("overview", "usage", "route_unknown", f"command center v0 has no resource at {path}",
                                                {"action": "open the overview"}, self.server.adapter.source))
 

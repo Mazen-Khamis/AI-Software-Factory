@@ -1,0 +1,60 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "drafts",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "drafts": [
+      {
+        "task": "TASK-0003",
+        "branch": "draft/TASK-0003",
+        "state": "ready",
+        "created": "2026-12-23T14:02:11Z"
+      },
+      {
+        "task": "TASK-0004",
+        "branch": "draft/TASK-0004",
+        "state": "questions",
+        "created": "2026-12-24T08:15:40Z"
+      },
+      {
+        "task": "TASK-0005",
+        "branch": "draft/TASK-0005",
+        "state": "questions",
+        "created": "2026-12-23T16:40:05Z"
+      },
+      {
+        "task": "TASK-0006",
+        "branch": "draft/TASK-0006",
+        "state": "rejected",
+        "created": "2026-12-22T10:11:12Z"
+      },
+      {
+        "task": "TASK-0007",
+        "branch": "draft/TASK-0007",
+        "state": "approved",
+        "created": "2026-12-21T09:00:00Z"
+      }
+    ],
+    "unreadable": []
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

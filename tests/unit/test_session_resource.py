@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 
 from factory.center import resources
 from factory.center.adapters import LiveAdapter
+from helpers.cli_project import REPO
 from test_command_center_contract import CONTRACT, SCHEMAS
 from test_server_session import made, with_policy  # noqa: F401 - the fixture of the project
 
@@ -44,7 +45,7 @@ def test_the_session_carries_the_bounds_of_its_policy_beside_it_and_null_or_empt
     assert errors({k: v for k, v in made.items() if k != "count"}) != []                 # the page may rely on every field
 
 
-@pytest.mark.req("FR-172", "IR-028", "SR-056")
+@pytest.mark.req("FR-172", "IR-028", "SR-056", "FR-171")
 def test_a_real_project_answers_the_bounds_of_the_session_it_opened_and_none_before(made):  # noqa: F811
     adapter = LiveAdapter(made.project.repo)
     closed = adapter.get("session")
@@ -53,8 +54,7 @@ def test_a_real_project_answers_the_bounds_of_the_session_it_opened_and_none_bef
     grant = with_policy(made)
     opened = LiveAdapter(made.project.repo).get("session")["data"]
     assert errors(opened) == [] and opened["open"] is True and opened["session"] == grant.id
-    # `factory session status --json` carries no `projects` and no `budget_per_plan_usd` of the policy yet (`session.policy_clause`
-    # of the core and `schemas/cli/session-status.schema.json`): the resource says null for them until it does (report of C.1d)
+    # the projects and the budget per plan come from the core, the clause of the signed policy (C.1e)
     assert {key: opened[key] for key in BESIDE} == {"count": {"used": 0, "max": 10}, "approves": ["change", "states", "plan", "decision", "plan-control"],
-                                                    "projects": None, "budget_per_plan_usd": None, "max_hours": 12, "max_approvals": 10}
+                                                    "projects": [REPO], "budget_per_plan_usd": 5, "max_hours": 12, "max_approvals": 10}
     assert opened["policy"]["plans"] == "all" and opened["plans"] == []

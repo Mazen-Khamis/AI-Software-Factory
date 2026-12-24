@@ -297,7 +297,7 @@
         }
       ],
       "x-status": "Implemented",
-      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.projects`: `all`, the projects as owner/name, or null for a policy of before ADR-0022; null as long as `factory session status --json` does not carry the field (its schema under `schemas/cli/` lists it not; 24 Dec 2026)"
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.projects`: `all`, the projects as owner/name, or null for a policy of before ADR-0022; with C.1e (24 Dec 2026) carried by `factory session status --json` (`policy` of `schemas/cli/session-status.schema.json`)"
     },
     "budget_per_plan_usd": {
       "anyOf": [
@@ -310,7 +310,7 @@
         }
       ],
       "x-status": "Implemented",
-      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.budget_per_plan_usd`; null as long as `factory session status --json` does not carry the field (its schema under `schemas/cli/` lists it not; 24 Dec 2026)"
+      "x-source": "C.1d (24 Dec 2026): the clause of the policy flat beside the session, for the page; from `factory session status --json`; null or empty while no session is open or the policy is not at hand; `policy.budget_per_plan_usd`; with C.1e (24 Dec 2026) carried by `factory session status --json` (`policy` of `schemas/cli/session-status.schema.json`)"
     },
     "max_hours": {
       "anyOf": [

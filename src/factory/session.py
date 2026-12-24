@@ -171,6 +171,7 @@ def policy_clause(repo_dir: Path | str, commit: str, wanted_hash: str) -> dict[s
 
     Nothing is verified here: the hash is the one a signed grant names, and the
     file with that hash is the one the human signed when the session was opened.
+    `projects` and `budget_per_plan_usd` are null for a policy of before ADR-0022, which has neither.
     """
     content = _show(repo_dir, commit, POLICY_PATH)
     if content is None or policy_hash(content) != wanted_hash:
@@ -178,7 +179,8 @@ def policy_clause(repo_dir: Path | str, commit: str, wanted_hash: str) -> dict[s
     clause = yaml.safe_load(content.decode("utf-8"))["session"]
     return {"hash": wanted_hash, "tasks": clause["tasks"], "max_hours": clause.get("max_hours", DEFAULT_HOURS),
             "max_approvals": clause.get("max_approvals", DEFAULT_APPROVALS),
-            "approves": clause["approves"], "plans": clause.get("plans")}
+            "approves": clause["approves"], "plans": clause.get("plans"), "projects": clause.get("projects"),
+            "budget_per_plan_usd": clause.get("budget_per_plan_usd")}
 
 
 def gate_knows_sessions(repo_dir: Path | str, commit: str) -> bool:
