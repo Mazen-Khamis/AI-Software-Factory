@@ -13,9 +13,10 @@ import type {PlanLive} from '../generated/plan-live'
 import type {Proposals} from '../generated/proposals'
 import type {Ask} from '../generated/ask'
 import type {Job} from '../generated/job'
+import type {Draft,DraftList} from './drafts'
 
 type Resources = {overview:Overview, inbox:Inbox, portfolio:Portfolio, workflow:Workflow, session:Session, plans:Plans,
-  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask}
+  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft}
 type Snapshot = Record<string,Envelope>
 declare global { interface Window { FACTORY_READ_ONLY?:unknown, FACTORY_DATA?:Snapshot } }
 
@@ -39,10 +40,11 @@ export async function fetchEnvelope(path:string, signal?:AbortSignal):Promise<En
   return response.json()
 }
 
-export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Envelope['derived']} | {state:'missing'} |
+export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Envelope['derived']} | {state:'missing'} | {state:'absent'} |
   {state:'error', text:string, next:Envelope['next']}
 
-// One resource of the contract, read again when `revision` moves. A snapshot without it gives `missing` (FR-194).
+// One resource of the contract, read again when `revision` moves. A snapshot without it gives `missing` (FR-194); a server
+// without its route (404 route_unknown, as before the drafts of C.1e) gives `absent`.
 export function useResource<K extends keyof Resources>(resource:K, path:string, revision = 0):Loaded<Resources[K]> {
   const [loaded,set] = useState<Loaded<Resources[K]>>({state:'loading'})
   useEffect(() => {
@@ -53,6 +55,7 @@ export function useResource<K extends keyof Resources>(resource:K, path:string, 
       if (answered(envelope) && envelope.resource === resource)
         set({state:'ready', data:envelope.data as unknown as Resources[K], derived:envelope.derived})
       else if (envelope.error?.code === 'not_in_the_snapshot') set({state:'missing'})
+      else if (envelope.error?.code === 'route_unknown') set({state:'absent'})
       else set({state:'error', text:envelope.error?.text ?? 'the server gave no reason', next:envelope.next})
     }).catch(problem => { if (!controller.signal.aborted) set({state:'error', text:String(problem.message ?? problem), next:null}) })
     return () => controller.abort()

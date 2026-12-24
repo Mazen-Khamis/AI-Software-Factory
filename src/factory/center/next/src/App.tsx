@@ -3,6 +3,7 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,rowsOf} from './Overview'
+import {DraftList,DraftPage} from './Draft'
 import {Inbox} from './Inbox'
 import {Intent} from './Intent'
 import {Plans} from './Plans'
@@ -33,6 +34,8 @@ export function View({route,revision}:{route:Route, revision:number}) {
       {['mission','decisions'].includes(screen) && <Inbox project={project} query={query} revision={revision}/>}
       {screen === 'mission' && !readOnly && <Proposals data={ready(proposals)} project={project}/>}
       {screen === 'decisions' && each(id => <Plans key={id} id={id} query={query} revision={revision} audit/>)}
+      {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query} revision={revision}/> :
+        each(id => <DraftList key={id} project={id} query={query} revision={revision}/>))}
       {screen === 'plans' && each(id => <Plans key={id} id={id} query={query} revision={revision}/>)}
       {['mission','costs','evidence'].includes(screen) && <Lines {...{portfolio,overview,screen,project,query,revision}}/>}
       {screen === 'projects' && <Projects query={query} revision={revision}/>}
@@ -61,7 +64,7 @@ export function App() {
   },[])
   useEffect(() => readOnly ? undefined : watch(refresh,status),[])
   const title = route.screen === 'project' ? 'Project ' + route.project : route.screen === 'intent' ? 'Intent' : route.screen === 'session' ? 'Session' :
-    screens[route.screen] ?? 'Page not available'
+    route.screen === 'drafts' && route.task ? 'Draft ' + route.task : screens[route.screen] ?? 'Page not available'
   return <Refresh value={refresh}>
     <header><b><code>▰▰</code> Factory</b><span className={readOnly ? 'dim' : 'ok'}>● {readOnly ? 'Public snapshot' : 'Live'}</span>
       {!readOnly && <button type="button" onClick={() => {document.documentElement.dataset.theme = light ? 'dark' : 'light'; theme(!light)}}>
@@ -70,7 +73,7 @@ export function App() {
     <div className="layout"><nav aria-label="Factory">
       {Object.entries(screens).map(([key,name],index) =>
         <a key={key} href={link({screen:key, project:key === 'projects' ? undefined : route.project, query:route.query})} aria-current={key === route.screen ? 'page' : undefined}>
-          <code>0{index+1}</code> {name}</a>)}
+          <code>{String(index + 1).padStart(2,'0')}</code> {name}</a>)}
       {route.project && !readOnly && <a className="primary" href={link({screen:'intent', project:route.project, query:route.query})}>＋ New intent</a>}
       {!readOnly && <Assistant/>}
     </nav>

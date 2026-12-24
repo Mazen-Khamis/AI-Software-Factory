@@ -49,8 +49,8 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
       return <tr key={task.id} aria-selected={task.id === chosen || undefined}>
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
         <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
-        <td className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
-          <Act op="startRun" ids={{project, task:task.id}} facts={facts}/></td>
+        <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
+          <Act op="startRun" ids={{project, task:task.id}} facts={facts}/></div></td>
       </tr>
     }) : [<tr key={requirement.id}><td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td colSpan={5}><Value of={null}/></td></tr>])}
     </tbody></table>

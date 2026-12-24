@@ -1,9 +1,10 @@
 * {box-sizing:border-box}
-body {margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--s);overflow-wrap:anywhere}
+body {margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--s);overflow-wrap:break-word}
 code,pre,small,.rail {font:13px/1.6 var(--m);font-variant-numeric:tabular-nums}
 a,summary,button {cursor:pointer}
 a {color:var(--fn);text-decoration:none}
 a:hover,summary:hover {text-decoration:underline}
+button {white-space:nowrap}
 button,input,textarea,select {background:var(--bar);color:var(--ink);font:inherit;border:1px solid var(--dim);padding:8px 12px;border-radius:4px}
 button:hover,summary:hover {color:var(--fn)}
 :focus-visible {outline:2px solid var(--fn);outline-offset:3px}
@@ -44,8 +45,9 @@ p {margin:8px 0}
 .blocked,.failed,.refused,.stale {color:var(--warn)}
 .dim,.not-available {color:var(--dim)}
 pre,.command {padding:12px;background:var(--bg);white-space:pre-wrap;overflow:auto}
-.command {display:inline-flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px}
-.command button {padding:2px 8px}
+.command {display:inline-flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;max-width:100%;vertical-align:middle}
+.command code {min-width:0}
+.command button {padding:2px 8px;flex:none}
 .controls {margin:12px 0}
 .no-session {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 input,textarea,select {display:block;width:100%;margin:8px 0 20px}
@@ -55,7 +57,7 @@ th,td {text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px sol
 th {color:var(--dim);font-weight:normal}
 td code,td strong {font-size:13px}
 tr[aria-selected] {outline:2px solid var(--fn);outline-offset:-2px}
-.facts {display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 0}
+.facts {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:8px 0}
 .facts div {display:contents}
 .facts dt {color:var(--dim)}
 .facts dd {margin:0}
@@ -72,7 +74,8 @@ footer {margin-top:24px;color:var(--dim)}
  nav a,nav .primary {margin:0;padding:8px}
  nav code {display:none}
  main {padding-top:8px}
- .facts {grid-template-columns:1fr}
+ .facts {grid-template-columns:minmax(0,1fr)}
+ table {display:block;overflow-x:auto}
 }
 @media(prefers-reduced-motion:no-preference){
  button,a {transition:background-color 120ms}

@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0", "resource": "draft", "outcome": "done", "next": null, "error": null,
+  "derived": {"source": "test", "at": "2026-12-24T10:00:00Z"},
+  "data": {
+    "project": {"id": "trusscalc", "repository": "example-org/trusscalc", "confidentiality": "open"},
+    "task": "TASK-0004", "branch": "draft/TASK-0004", "state": "questions", "created": "2026-12-24T09:00:00Z",
+    "head": "e8a9f90c6b1d24f7a35e0c9d8b7a6f5e4d3c2b1a", "requirement": null, "rejections": 0,
+    "intent": "Readers must be able to save a report as PDF.",
+    "questions": [
+      {"number": 1, "text": "Which page size should the PDF use?", "assumption": "A4, portrait.", "answer": "A4, portrait."},
+      {"number": 2, "text": "Must the PDF hold the drawings of the truss?", "assumption": "No drawings.", "answer": null},
+      {"number": 3, "text": "Who reads the report?", "assumption": null, "answer": null}
+    ],
+    "answers": null,
+    "content": null
+  }
+}

@@ -1,6 +1,6 @@
 // The few elements that show a value. Nothing here fetches and nothing here decides: a value is shown as the core gives it,
 // or as "not available" (FR-164).
-import {createContext,useContext,useState,type ReactNode} from 'react'
+import {Fragment,createContext,useContext,useState,type ReactNode} from 'react'
 import type {Envelope} from '../generated/envelope'
 import {NOT_IN_SNAPSHOT,readOnly,type Loaded} from './data'
 
@@ -11,7 +11,12 @@ const NOT_AVAILABLE = 'not available'
 export function Value({of,format}:{of:unknown, format?:(value:never) => string}) {
   if (of === undefined) return <span className="dim">{NOT_AVAILABLE}</span>
   if (of === null) return <span className="dim">–</span>
-  return <code>{format ? format(of as never) : String(of)}</code>
+  return <code>{breakable(format ? format(of as never) : String(of))}</code>
+}
+
+// An identifier, a path or a hash may wrap after - / \ _ : and nowhere else (RUN-…, PLN-…, SES-…, C:\work\…).
+function breakable(text:string) {
+  return text.split(/(?<=[-/\\_:])/).map((part,index) => <Fragment key={index}>{index > 0 && <wbr/>}{part}</Fragment>)
 }
 
 export const when = (time:string) => time.replace('T',' ').replace(/:\d\dZ$/,'')
@@ -69,6 +74,7 @@ export function Next({of}:{of:Envelope['next']}) {
 export function Resource<T>({of,title,children}:{of:Loaded<T>, title:string, children:(data:T) => ReactNode}) {
   if (of.state === 'loading') return <p role="status">Loading {title}…</p>
   if (of.state === 'missing') return <p className="dim">{title}: {NOT_IN_SNAPSHOT}.</p>
+  if (of.state === 'absent') return <p className="dim">{title}: {NOT_AVAILABLE} · this server has no such resource yet.</p>
   if (of.state === 'error') return <div role="alert"><p>{title} not available: {of.text}.</p><Next of={of.next}/></div>
   return <>{children(of.data)}</>
 }

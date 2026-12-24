@@ -9,14 +9,14 @@ export function useSession(project:string, query:string, revision:number) {
   return useResource('session', 'projects/' + encodeURIComponent(project) + '/session' + query, revision)
 }
 
-// The scope of the session (SR-056). A project of before ADR-0022 delivers null for the projects and the budget per plan
-// at the top; then the policy's clause is shown, and what neither holds is "not available".
+// The scope of the session (SR-056). The projects and the budget per plan are read at the top, where the server copies
+// them from the policy: null there is a policy of before ADR-0022 that does not state them, absent is "not available".
 function scope(session:Session) {
   const policy = session.policy
   const list = (value:unknown) => value == null ? undefined : value === 'all' ? 'all' : Array.isArray(value) ? value.join(', ') || 'none' : value
   return {
-    approves: list(session.approves), projects: list(session.projects ?? policy?.projects), plans: list(policy?.plans ?? session.plans),
-    budget: session.budget_per_plan_usd ?? policy?.budget_per_plan_usd, hours: session.max_hours ?? policy?.max_hours,
+    approves: list(session.approves), projects: session.projects === null ? null : list(session.projects), plans: list(policy?.plans ?? session.plans),
+    budget: session.budget_per_plan_usd, hours: session.max_hours ?? policy?.max_hours,
     approvals: session.max_approvals ?? policy?.max_approvals
   }
 }
@@ -37,10 +37,14 @@ export function SessionFacts({project,session}:{project:string, session:Session}
     <Facts rows={[
       ['Session', <Value of={session.session}/>], ['Valid until (UTC)', <Value of={session.valid_until} format={when}/>],
       ['Count used / max', session.count ? <Value of={session.count.used + ' / ' + session.count.max}/> : <>left <Value of={session.approvals_left}/></>],
-      ['Approves', <Value of={of.approves}/>], ['Projects', <Value of={of.projects}/>], ['Plans', <Value of={of.plans}/>],
-      ['Budget per plan (USD)', <Value of={of.budget}/>], ['Hours at most', <Value of={of.hours}/>], ['Approvals at most', <Value of={of.approvals}/>],
+      ['Approves', <Value of={of.approves}/>], ['Projects', <Stated of={of.projects}/>], ['Plans', <Value of={of.plans}/>],
+      ['Budget per plan (USD)', <Stated of={of.budget}/>], ['Hours at most', <Value of={of.hours}/>], ['Approvals at most', <Value of={of.approvals}/>],
       ['Policy', <Value of={session.policy?.hash}/>]
     ]}/>
     <Act op="closeSession" ids={{project}} session={session}/>
   </article>
+}
+
+function Stated({of}:{of:unknown}) {
+  return of === null ? <span className="dim">not stated</span> : <Value of={of}/>
 }
