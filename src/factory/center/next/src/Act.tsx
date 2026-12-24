@@ -8,9 +8,10 @@ import {readOnly} from './data'
 import type {Session} from '../generated/session'
 import {Command,Value,useRefresh,when} from './shared'
 
-type Props = {op:Op, ids:Ids, facts?:[string,ReactNode][], session?:Session, onAnswer?:(answer:Envelope) => void}
+// `text`: the typed field when the page composed it (the answers of F2); the dialog then shows it instead of asking for it.
+type Props = {op:Op, ids:Ids, facts?:[string,ReactNode][], session?:Session, text?:string, onAnswer?:(answer:Envelope) => void}
 
-export function Act({op,ids,facts = [],session,onAnswer}:Props) {
+export function Act({op,ids,facts = [],session,text,onAnswer}:Props) {
   const [open,show] = useState(false)
   const refresh = useRefresh()
   if (readOnly) return null
@@ -26,7 +27,7 @@ export function Act({op,ids,facts = [],session,onAnswer}:Props) {
   ] : []
   return <>
     <button type="button" onClick={() => show(true)}>{operation.label}</button>
-    {open && <Confirm op={op} ids={ids} facts={[...facts, ...signed]} onClose={answer => {
+    {open && <Confirm op={op} ids={ids} facts={[...facts, ...signed]} text={text} onClose={answer => {
       show(false)
       if (answer) { onAnswer?.(answer); refresh() }
     }}/>}

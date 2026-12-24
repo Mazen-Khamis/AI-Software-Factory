@@ -1,7 +1,7 @@
 // The address of what is shown (FR-167): "#/projects/<id>/<screen>/tasks/<TASK>/runs/<RUN>?case=…". Nothing of the core lives here.
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', decisions:'Decisions', plans:'Plans', workflows:'Workflows',
+  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', workflows:'Workflows',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 const PROJECT_SCREENS = ['intent','session']                   // screens that exist for one project only

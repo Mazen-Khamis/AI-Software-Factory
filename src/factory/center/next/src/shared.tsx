@@ -74,6 +74,7 @@ export function Next({of}:{of:Envelope['next']}) {
 export function Resource<T>({of,title,children}:{of:Loaded<T>, title:string, children:(data:T) => ReactNode}) {
   if (of.state === 'loading') return <p role="status">Loading {title}…</p>
   if (of.state === 'missing') return <p className="dim">{title}: {NOT_IN_SNAPSHOT}.</p>
+  if (of.state === 'absent') return <p className="dim">{title}: {NOT_AVAILABLE} · this server has no such resource yet.</p>
   if (of.state === 'error') return <div role="alert"><p>{title} not available: {of.text}.</p><Next of={of.next}/></div>
   return <>{children(of.data)}</>
 }

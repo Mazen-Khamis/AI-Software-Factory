@@ -36,8 +36,8 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
     </article></section>
     <section><h2>Draft of {valid ? task : 'the task'}</h2>
       {draft ? <DraftView draft={draft} project={project} session={ready(session)} onAnswer={keep}/> :
-        <p className="dim">No answer of the drafter in this page yet. Submit the intent or answer the questions: the state of the draft, its files and
-          the controls to reject or approve it appear here. The contract has no resource that reads a draft branch (listed in the report).</p>}
+        <p className="dim">No answer of the drafter in this page yet. Submit the intent: the drafter's answer appears here, and the draft with its
+          questions and content in <a href={link({screen:'drafts', project, task:valid ? task : undefined})}>Drafts</a>.</p>}
     </section>
     <section><h2>Session that signs the approvals</h2>
       <Resource of={session} title="Session">{data => <SessionFacts project={project} session={data}/>}</Resource>

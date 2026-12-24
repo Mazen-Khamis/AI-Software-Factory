@@ -9,9 +9,11 @@ import {Answer,Facts,Value,when} from './shared'
 type Phase = 'ask'|'sending'|'job'|'answered'
 const FOCUSABLE = 'button:not([disabled]),textarea,a[href]'
 
-export function Confirm({op,ids,facts,onClose}:{op:Op, ids:Ids, facts:[string,ReactNode][], onClose:(answer?:Envelope) => void}) {
+type Props = {op:Op, ids:Ids, facts:[string,ReactNode][], text?:string, onClose:(answer?:Envelope) => void}
+
+export function Confirm({op,ids,facts,text,onClose}:Props) {
   const operation = operations[op]
-  const [typed,edit] = useState('')
+  const [typed,edit] = useState(text ?? '')
   const [phase,set] = useState<Phase>('ask')
   const [answer,hold] = useState<Envelope>()
   const [job,track] = useState<Followed>()
@@ -45,7 +47,8 @@ export function Confirm({op,ids,facts,onClose}:{op:Op, ids:Ids, facts:[string,Re
   return <div className="backdrop"><div role="dialog" aria-modal="true" aria-labelledby={title} ref={box}>
     <h2 id={title}>{operation.label}?</h2>
     <Facts rows={[...facts, ['Equivalent command', <code key="command">{operation.command(ids)}</code>]]}/>
-    {field && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
+    {field && text !== undefined && <><p>{FIELD_LABEL[field]} that is sent</p><pre>{text}</pre></>}
+    {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
     {phase === 'ask' && <p className="dim">Nothing is sent until you confirm. The page sends the identifiers{field && ' and the ' + FIELD_LABEL[field].toLowerCase()} and
       nothing else; the core checks everything again and {operation.owner ? 'signs with the key of the session, or refuses' : 'acts with the recording key, or refuses'}.</p>}
