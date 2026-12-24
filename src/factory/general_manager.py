@@ -111,7 +111,7 @@ def candidates(portfolio: dict[str, Any], details: dict[str, Details], now: date
             add(pid, "setup", f"factory doctor failed at {doctor['at']}: {', '.join(doctor.get('failed', [])) or 'see the checks'}",
                 doctor["at"], [{"kind": "check", "ref": "doctor", "project": pid}], _command(folder, "doctor"))
         session = project["session"]
-        if session["open"] and not project["waiting"]:
+        if session["open"] and not (project["waiting"] or project["blockers"]):   # an open blocker waits, whatever its run
             add(pid, "session", f"the session {session['session']} is open until {session['valid_until']} and nothing of the project waits",
                 None, [{"kind": "record", "ref": session["session"], "project": pid}], _command(folder, "session close"))
     for problem in portfolio["errors"]:
