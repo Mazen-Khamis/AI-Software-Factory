@@ -6,7 +6,8 @@ import type {Envelope} from '../generated/envelope'
 import {Act} from './Act'
 import {answered} from './data'
 import {link} from './route'
-import {SessionFacts,useSession,type SessionData} from './Session'
+import type {Session} from '../generated/session'
+import {SessionFacts,useSession} from './Session'
 import {Facts,Resource,Value,ready,short} from './shared'
 
 // The data of `factory intent --json` (schemas/cli/intent.schema.json), as the action answers it.
@@ -50,7 +51,7 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
   </>
 }
 
-function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string, session?:SessionData, onAnswer:(answer:Envelope) => void}) {
+function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string, session?:Session, onAnswer:(answer:Envelope) => void}) {
   const ids = {project, task:draft.task}
   const folder = draft.intent_files[0]?.replace(/\/[^/]*$/,'') || '.factory/drafts/' + draft.task
   const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],

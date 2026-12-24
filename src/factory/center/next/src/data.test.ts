@@ -34,9 +34,7 @@ it('IR-035 FR-174 a write carries the token of the page, the identifiers in the 
 it('IR-035 a job is looked at every two seconds until it is done', async () => {
   vi.useFakeTimers()
   let looks = 0
-  const calls = serve(() => ({schema:'factory/command-center/0', resource:'job', outcome:'done', next:null, error:null, derived:{},
-    data:{job:'JOB-1', operation:'submitIntent', state:++looks < 3 ? 'running' : 'done', started:'2026-12-24T10:00:00Z', ended:null,
-      answer:looks < 3 ? null : fixture('action.normal.submitIntent')}}))
+  const calls = serve(() => fixture(++looks < 3 ? 'job.running' : 'job.normal'))
   const seen:string[] = []
   const stop = followJob('/v0/jobs/JOB-1', job => seen.push(job.state))
   await vi.advanceTimersByTimeAsync(0)
@@ -51,12 +49,16 @@ it('IR-035 a job is looked at every two seconds until it is done', async () => {
 
 it('IR-035 a job that failed, or a job the server does not know, ends the looking with what the server said', async () => {
   vi.useFakeTimers()
-  const refused = {schema:'factory/command-center/0', resource:'job', outcome:'usage', data:{}, next:null, error:{code:'job_unknown', text:'no such job'}, derived:{}}
-  serve(() => ({status:404, body:refused}))
   const seen:{state:string, answer:unknown}[] = []
+  serve(() => fixture('job.failed'))
+  followJob('/v0/jobs/JOB-1', job => seen.push({state:job.state, answer:job.answer}))
+  await vi.advanceTimersByTimeAsync(JOB_INTERVAL * 2)
+  expect(seen).toEqual([{state:'failed', answer:fixture('job.failed').data.answer}])
+  const unknown = fixture('job.error')
+  serve(() => ({status:404, body:unknown}))
   followJob('/v0/jobs/JOB-9', job => seen.push({state:job.state, answer:job.answer}))
   await vi.advanceTimersByTimeAsync(JOB_INTERVAL * 2)
-  expect(seen).toEqual([{state:'failed', answer:refused}])
+  expect(seen[1]).toEqual({state:'failed', answer:unknown})
 })
 
 it('IR-026 refreshes on events and reconnect and closes the stream', () => {

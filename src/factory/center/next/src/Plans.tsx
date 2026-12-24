@@ -7,7 +7,8 @@ import type {Plans as PlansData} from '../generated/plans'
 import type {PlanLive} from '../generated/plan-live'
 import {Act} from './Act'
 import {answered,fetchEnvelope,readOnly,useResource} from './data'
-import {useSession,type SessionData} from './Session'
+import type {Session} from '../generated/session'
+import {useSession} from './Session'
 import {Facts,Resource,Value,ready,usd,when} from './shared'
 
 type Plan = PlansData['plans'][number]
@@ -88,7 +89,7 @@ function Findings({attempts}:{attempts:Attempt[]}) {
     <code>{finding.run}</code> · {finding.role} · {finding.severity} · <code>{finding.path}</code> · {finding.text}</li>)}</ul>
 }
 
-function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query:string, session?:SessionData}) {
+function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query:string, session?:Session}) {
   const ids = {project, plan:plan.plan}
   const facts:[string,ReactNode][] = [['Plan', <Value of={plan.plan}/>], ['Goal', plan.goal], ['Budget', <Value of={plan.budget.minutes + ' minutes' + (plan.budget.cost_usd === null ? '' : ' · ' + usd(plan.budget.cost_usd) + ' USD')}/>],
     ['Budget basis', plan.budget.basis], ['Used', <Value of={budgetText(plan)}/>], ['Tasks', <Value of={plan.tasks.map(task => task.id).join(', ')}/>], ['Approval', <Value of={plan.approval}/>]]

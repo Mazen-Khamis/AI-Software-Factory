@@ -3,7 +3,7 @@
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
 import type {Envelope} from '../generated/envelope'
 import {FIELD_LABEL,LONGEST,operations,type Ids,type Op} from './actions'
-import {followJob,isStarted,post,type Job} from './data'
+import {followJob,isStarted,post,type Followed} from './data'
 import {Answer,Facts,Value,when} from './shared'
 
 type Phase = 'ask'|'sending'|'job'|'answered'
@@ -14,7 +14,7 @@ export function Confirm({op,ids,facts,onClose}:{op:Op, ids:Ids, facts:[string,Re
   const [typed,edit] = useState('')
   const [phase,set] = useState<Phase>('ask')
   const [answer,hold] = useState<Envelope>()
-  const [job,track] = useState<Job>()
+  const [job,track] = useState<Followed>()
   const box = useRef<HTMLDivElement>(null)
   const stop = useRef<() => void>(undefined)
   const title = useId()
@@ -23,7 +23,7 @@ export function Confirm({op,ids,facts,onClose}:{op:Op, ids:Ids, facts:[string,Re
     const node = box.current!
     node.querySelector<HTMLElement>('textarea,button')?.focus()
     function key(event:KeyboardEvent) {
-      if (event.key === 'Escape' && phase !== 'sending') onClose(answer ?? job?.answer ?? undefined)
+      if (event.key === 'Escape' && phase !== 'sending') onClose(answer ?? (job?.answer as Envelope|null) ?? undefined)
       if (event.key !== 'Tab') return
       const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
       const edge = event.shiftKey ? items[0] : items[items.length - 1]
@@ -40,7 +40,7 @@ export function Confirm({op,ids,facts,onClose}:{op:Op, ids:Ids, facts:[string,Re
     set('job')
     stop.current = followJob(result.resource, state => { track(state); if (state.state !== 'running') set('answered') })
   }
-  const final = answer ?? job?.answer ?? undefined
+  const final = answer ?? (job?.answer as Envelope|null) ?? undefined
   const field = operation.field
   return <div className="backdrop"><div role="dialog" aria-modal="true" aria-labelledby={title} ref={box}>
     <h2 id={title}>{operation.label}?</h2>

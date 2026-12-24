@@ -12,6 +12,7 @@ import type {Projects} from '../generated/projects'
 import type {PlanLive} from '../generated/plan-live'
 import type {Proposals} from '../generated/proposals'
 import type {Ask} from '../generated/ask'
+import type {Job} from '../generated/job'
 
 type Resources = {overview:Overview, inbox:Inbox, portfolio:Portfolio, workflow:Workflow, session:Session, plans:Plans,
   project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask}
@@ -74,7 +75,7 @@ export function watch(refresh:() => void, connection:(message:string) => void) {
 
 // The writes (IR-028, IR-035): the identifiers in the path, a typed field in the body, the token of this page in a header.
 export type Started = {job:string, resource:string}
-export type Job = {job:string, operation:string, state:'running'|'done'|'failed', started:string|null, ended:string|null, answer:Envelope|null}
+export type Followed = Pick<Job,'state'|'answer'> & Partial<Job>    // a job the server refused to show has only its state and the refusal
 
 function token() {
   return document.querySelector<HTMLMetaElement>('meta[name=factory-token]')?.content ?? ''
@@ -92,13 +93,13 @@ export function isStarted(answer:Envelope|Started):answer is Started {
 }
 
 // A job of the server (a long operation): looked at every JOB_INTERVAL until it ended. Returns what stops the looking.
-export function followJob(resource:string, onState:(job:Job) => void) {
+export function followJob(resource:string, onState:(job:Followed) => void) {
   let timer:ReturnType<typeof setTimeout>|undefined, stopped = false
   const look = async () => {
     const envelope = await fetchEnvelope(resource.replace(/^\/v0\//,''))
     if (stopped) return
     const job = envelope.data as unknown as Job
-    onState(answered(envelope) ? job : {job:'', operation:'', state:'failed', started:null, ended:null, answer:envelope})
+    onState(answered(envelope) ? job : {state:'failed', answer:envelope})
     if (answered(envelope) && job.state === 'running') timer = setTimeout(look,JOB_INTERVAL)
   }
   look()

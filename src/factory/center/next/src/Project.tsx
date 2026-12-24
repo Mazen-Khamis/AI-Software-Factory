@@ -5,7 +5,8 @@ import type {Project as ProjectData} from '../generated/project'
 import {Act} from './Act'
 import {useResource} from './data'
 import {link} from './route'
-import {SessionFacts,useSession,type SessionData} from './Session'
+import type {Session} from '../generated/session'
+import {SessionFacts,useSession} from './Session'
 import {Command,Facts,Light,Resource,Value,ready,short} from './shared'
 
 type Run = ProjectData['runs'][number]
@@ -38,7 +39,7 @@ export function Project({id,query,revision,task,run}:{id:string, query:string, r
   </>
 }
 
-function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, session?:SessionData, chosen?:string}) {
+function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, session?:Session, chosen?:string}) {
   if (!data.requirements) return <p className="dim">{NOT_DELIVERED}</p>
   if (!data.requirements.length) return <p className="dim">No requirement yet. Requirements and their tasks appear here once they are on the default branch.</p>
   return <table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Task</th><th scope="col">Status</th>
@@ -74,7 +75,7 @@ export function Projects({query,revision}:{query:string, revision:number}) {
   return <section><h2>Registered projects</h2>
     <Resource of={loaded} title="Projects">{data => data.projects.length ? <>
       <p className="dim">Registry · <Value of={data.registry}/></p>
-      {data.projects.map((entry,index) => <article key={entry.project.folder + index}>
+      {data.projects.map((entry,index) => <article key={index}>
         <div className="row">{entry.project.id ? <a href={link({screen:'project', project:entry.project.id})}>{entry.project.id} ↗</a> : <Value of={null}/>}
           <strong className={entry.readable ? 'ok' : 'blocked'}>{entry.readable ? '● readable' : '■ not readable'}</strong></div>
         <p className="dim">Repository <Value of={entry.project.repository}/> · Confidentiality <Value of={entry.project.confidentiality}/> · Folder <Value of={entry.project.folder}/></p>

@@ -6,7 +6,8 @@ import type {Inbox as InboxData} from '../generated/inbox'
 import {Act} from './Act'
 import {useResource} from './data'
 import {link} from './route'
-import {useSession,type SessionData} from './Session'
+import type {Session} from '../generated/session'
+import {useSession} from './Session'
 import {Command,Resource,Value,ready,when} from './shared'
 
 type Item = InboxData['items'][number]
@@ -30,7 +31,7 @@ function ProjectItems({project,items,query,revision}:{project:string, items:Item
   return <>{items.map((item,index) => <WaitingItem key={item.task + (item.record ?? index)} item={item} session={ready(session)}/>)}</>
 }
 
-function WaitingItem({item,session}:{item:Item, session?:SessionData}) {
+function WaitingItem({item,session}:{item:Item, session?:Session}) {
   const ids = {project:item.project, task:item.task, run:item.run ?? undefined, blocker:item.record ?? undefined}
   const facts:[string,ReactNode][] =[['Project', <Value of={item.project}/>], ['Task', <Value of={item.task}/>],
     ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', item.reason]]

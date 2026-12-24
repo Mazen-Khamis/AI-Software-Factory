@@ -5,10 +5,10 @@ import type {Envelope} from '../generated/envelope'
 import {OPEN_SESSION,operations,type Ids,type Op} from './actions'
 import {Confirm} from './Confirm'
 import {readOnly} from './data'
-import type {SessionData} from './Session'
+import type {Session} from '../generated/session'
 import {Command,Value,useRefresh,when} from './shared'
 
-type Props = {op:Op, ids:Ids, facts?:[string,ReactNode][], session?:SessionData, onAnswer?:(answer:Envelope) => void}
+type Props = {op:Op, ids:Ids, facts?:[string,ReactNode][], session?:Session, onAnswer?:(answer:Envelope) => void}
 
 export function Act({op,ids,facts = [],session,onAnswer}:Props) {
   const [open,show] = useState(false)
@@ -22,7 +22,7 @@ export function Act({op,ids,facts = [],session,onAnswer}:Props) {
   const signed:[string,ReactNode][] = operation.owner && session ? [
     ['Session', <Value of={session.session}/>], ['Valid until (UTC)', <Value of={session.valid_until} format={when}/>],
     ['Policy', <Value of={session.policy?.hash}/>],
-    ['Policy clause', operation.kind ? <Value of={'approves ' + (session.approves ?? session.policy?.approves)?.join(', ')}/> : '–']
+    ['Policy clause', operation.kind ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']
   ] : []
   return <>
     <button type="button" onClick={() => show(true)}>{operation.label}</button>
