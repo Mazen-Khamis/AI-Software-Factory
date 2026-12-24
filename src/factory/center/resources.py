@@ -132,6 +132,16 @@ def plans(overview_data: dict[str, Any], list_data: dict[str, Any]) -> dict[str,
     return {"project": project_of(overview_data), "plans": list_data["plans"]}
 
 
+def drafts(overview_data: dict[str, Any], list_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `drafts` (C.1e): every draft branch of the project with its state, as the core reads the branches."""
+    return {"project": project_of(overview_data), "drafts": list_data["drafts"], "unreadable": list_data["unreadable"]}
+
+
+def draft(overview_data: dict[str, Any], draft_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `draft` (C.1e): one draft with its intent, the questions with the answers given and its files as text."""
+    return {**draft_data, "project": project_of(overview_data)}
+
+
 PROPOSAL_FIELDS = ("id", "created", "run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state", "dismissed")
 
 
@@ -146,7 +156,8 @@ def proposals(list_data: dict[str, Any]) -> dict[str, Any]:
 
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projects": projects}
 ACROSS = {"overview": overview_across, "inbox": inbox_across}      # the resources a registry of projects answers as one (IR-030)
-SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session, "plans": plans}   # they take a second command's answer
+SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session, "plans": plans,   # they take
+                      "drafts": drafts, "draft": draft}                                                   # a second answer
 COMMAND_WORDS = {"session": ("session", "status"), "plans": ("plan", "list")}      # where the words of the command are not the name of the resource
 
 

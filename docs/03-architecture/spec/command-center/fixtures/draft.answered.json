@@ -1,0 +1,51 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "draft",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "task": "TASK-0005",
+    "branch": "draft/TASK-0005",
+    "state": "questions",
+    "created": "2026-12-23T16:40:05Z",
+    "head": "1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c",
+    "requirement": "REQ-0006",
+    "rejections": 0,
+    "intent": "Report the axial force of every member as a list, so that a report can be printed.",
+    "questions": [
+      {
+        "number": 1,
+        "text": "Which members are reported: every member, or only those under load?",
+        "assumption": "every member.",
+        "answer": "Every member, also those without load."
+      },
+      {
+        "number": 2,
+        "text": "Is the report a file or a return value?",
+        "assumption": "a return value.",
+        "answer": "A return value."
+      }
+    ],
+    "answers": "1. Every member, also those without load.\n2. A return value.",
+    "content": null
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}
