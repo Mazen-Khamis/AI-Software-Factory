@@ -114,6 +114,9 @@ def test_the_pinned_commit_is_one_of_the_history_of_this_factory():
     commit = WORKFLOW["env"]["FACTORY_COMMIT"]
     if subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--git-dir"], capture_output=True).returncode != 0:
         pytest.skip("no Git folder: the factory is not a checkout here")
+    shallow = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"], capture_output=True, text=True)
+    if shallow.stdout.strip() == "true":
+        pytest.skip("a shallow checkout (as in CI) holds not the whole history; the test needs a full clone")
     found = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, "HEAD"], capture_output=True)
     assert found.returncode == 0, f"{commit} is not in the history of HEAD"
 
