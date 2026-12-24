@@ -73,7 +73,7 @@ export function App() {
     <div className="layout"><nav aria-label="Factory">
       {Object.entries(screens).map(([key,name],index) =>
         <a key={key} href={link({screen:key, project:key === 'projects' ? undefined : route.project, query:route.query})} aria-current={key === route.screen ? 'page' : undefined}>
-          <code>0{index+1}</code> {name}</a>)}
+          <code>{String(index + 1).padStart(2,'0')}</code> {name}</a>)}
       {route.project && !readOnly && <a className="primary" href={link({screen:'intent', project:route.project, query:route.query})}>＋ New intent</a>}
       {!readOnly && <Assistant/>}
     </nav>
