@@ -103,7 +103,7 @@ def test_gc15_recorded_answer_of_github_is_read_and_one_policy_per_row_passes():
     assert set(EVENT_POLICY) == {VERIFY, GATE, AGENT, DRAFT, PUBLIC}
     assert EVENT_POLICY[VERIFY] == EVENT_POLICY[GATE] == ("pull_request_target",)
     assert EVENT_POLICY[AGENT] == EVENT_POLICY[DRAFT] == ("workflow_dispatch",)
-    assert EVENT_POLICY[PUBLIC] == ("push", "workflow_dispatch")                # the public view (FR-194)
+    assert EVENT_POLICY[PUBLIC] == ("push", "schedule", "workflow_dispatch")    # the public view (FR-194)
     two = policies_of_section_7_3()                                             # one policy may hold both rows of one event
     two[0]["conditions"]["workflow_path"]["include"] = [VERIFY, GATE]
     two[2]["conditions"]["workflow_path"]["include"] = [AGENT, DRAFT]

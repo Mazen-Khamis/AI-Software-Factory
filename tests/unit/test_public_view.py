@@ -31,8 +31,10 @@ def triggers(workflow: dict) -> dict:
 
 
 @pytest.mark.req("FR-194", "SR-021")
-def test_only_a_push_to_main_or_to_the_records_branch_and_a_start_by_hand_start_the_view():
-    assert triggers(WORKFLOW) == {"push": {"branches": ["main", "factory-records"]}, "workflow_dispatch": None}
+def test_only_a_push_to_main_the_schedule_and_a_start_by_hand_start_the_view():
+    assert triggers(WORKFLOW) == {"push": {"branches": ["main"]},
+                                  "schedule": [{"cron": "*/30 * * * *"}],  # every 30 minutes: a push to the records branch starts nothing
+                                  "workflow_dispatch": None}
     assert "pull_request" not in TEXT                                     # neither pull_request nor pull_request_target
 
 

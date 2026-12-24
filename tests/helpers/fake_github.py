@@ -30,7 +30,7 @@ def policies_of_section_7_3():
             (".github/workflows/approval-gate.yml", ["pull_request_target"]),
             (".github/workflows/factory-agent.yml", ["workflow_dispatch"]),
             (".github/workflows/factory-draft.yml", ["workflow_dispatch"]),
-            (".github/workflows/public-view.yml", ["push", "workflow_dispatch"]))
+            (".github/workflows/public-view.yml", ["push", "schedule", "workflow_dispatch"]))
     made = []
     for number, (workflow, events) in enumerate(rows, start=1):
         policy = recorded_policy()

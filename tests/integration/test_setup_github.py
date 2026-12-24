@@ -93,7 +93,7 @@ def test_gc10_the_check_reads_every_rule_of_the_project_and_names_what_is_missin
     assert protection_problems(live.github, live.default) == []
     assert not any("could not be read" in problem for problem in report.problems), "an answer of GitHub has another form than expected"
     # what this repository is known not to have yet is reported, and nothing else
-    known = ("factory-agent.yml",)
+    known = ("factory-agent.yml", "factory-draft.yml", "public-view.yml")      # the three later workflows and their policies
     unexpected = [p for p in report.problems if not any(word in p for word in known)]
     assert unexpected == [], "the project is not set up as section 7 asks, or the check reads GitHub wrongly"
 
@@ -122,7 +122,8 @@ def test_gc15_the_event_policy_of_the_project_is_the_one_of_section_7_3(live):
     for problem in problems:
         print("problem:", problem)
     assert set(EVENT_POLICY) == {".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml",
-                                 ".github/workflows/factory-agent.yml"}
+                                 ".github/workflows/factory-agent.yml", ".github/workflows/factory-draft.yml",
+                                 ".github/workflows/public-view.yml"}
     assert problems == [], "the event policy of the project is not the one of section 7.3"
     report = check_project(live.repo, live.github, live.head)
     assert not any("event policy" in problem for problem in report.problems) and report.notes == ()

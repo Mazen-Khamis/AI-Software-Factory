@@ -83,7 +83,7 @@ def test_a_fresh_repository_reaches_ready_with_one_confirmation_per_change_and_e
     assert [p["conditions"]["workflow_path"]["include"] for p in policies] == \
         [[".github/workflows/verify-trusted.yml", ".github/workflows/approval-gate.yml"],
          [".github/workflows/factory-agent.yml", ".github/workflows/factory-draft.yml"],
-         [".github/workflows/public-view.yml"]]                                     # push and workflow_dispatch (FR-194)
+         [".github/workflows/public-view.yml"]]                                     # push, schedule and workflow_dispatch (FR-194)
     assert all(p["rules"][1]["parameters"]["allowed_actors"] == [{"id": 1100000002, "type": "User"}] for p in policies)
     assert "ssh-ed25519" not in answer.out.replace(str(fresh.human), "")          # no key material; the path of the key only
 
