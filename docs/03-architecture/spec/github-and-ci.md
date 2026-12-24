@@ -183,6 +183,7 @@ Ruleset `records` on `factory-records`, no bypass: restrict deletions, block for
   | `.github/workflows/approval-gate.yml` | `pull_request_target` |
   | `.github/workflows/factory-agent.yml` | `workflow_dispatch` |
   | `.github/workflows/factory-draft.yml` | `workflow_dispatch` (the drafting job, RC-013; added on 11 Dec 2026, not reviewed) |
+  | `.github/workflows/public-view.yml` | `push`, `workflow_dispatch` (the public view, FR-194, RC-018; added on 24 Dec 2026, not reviewed; section 15) |
 
   The API reports a policy with one list of workflow paths and one list of allowed events for all of them (answer recorded on 27 Nov 2026, `tests/fixtures/github/actions-policies.json`). One policy therefore cannot hold different events per workflow: there is one policy per row, or one for the two rows with `pull_request_target` and one for `factory-agent.yml`. A single policy that names all three workflows and allows both events lets `workflow_dispatch` start `verify-trusted` and `approval-gate`, and is not this table.
 
@@ -371,6 +372,24 @@ Added by the coding agent with the build of [ADR-0009](../adr/ADR-0009-owner-cha
 **Not built:** nothing changes the frame state by itself; decision point 7 holds without code, because the state identifiers are computed from the files of the default branch.
 
 **The agent job and the records branch.** Built with the same change, outside ADR-0009: the job takes its work order only from a commit of the records branch that carries a good signature of a key of the role `factory` on the list of signers of the default branch, and reads the content from that commit, not from the checkout (adapter contract, 4.2, step 3). The records branch is fetched with its whole history for this.
+
+## 15. The public view (FR-194)
+
+Added on 24 Dec 2026 by the coding agent with package C.1e-2 of RC-018. **Not reviewed.** A choice marked "choice of the build" is the human's to confirm or change.
+
+**What it is.** The shipped workflow `.github/workflows/public-view.yml` publishes the export of the command center (`factory export --public FOLDER`, FR-166) with GitHub Pages. The page is the same build as the local command center, with the answers written into it and `window.FACTORY_READ_ONLY` set, so it offers no control and asks nothing of a server. The address is the one GitHub gives the Pages site of the repository, `https://<owner>.github.io/<repository>/`.
+
+**What starts it.** A push to `main` or to `factory-records`, and a start by hand (`workflow_dispatch`); never a pull request. The row of 7.3 restricts the actor to the owner. GitHub runs a workflow for a push from the pushed commit, and a commit of the records branch holds records only, never this file: a push to `factory-records` therefore starts nothing, and records that are added reach the page with the next push to `main` or a start by hand. The trigger stays as RC-018 asked for it (report of C.1e-2).
+
+**Two jobs.** `export` has `contents: read` and nothing else. It checks out `main` and `factory-records` with their whole history and without a credential, gives the project its local branch `factory-records`, installs the factory, runs `factory export --public "$WORK/site"` in the checkout of `main` and uploads the folder as the artifact of Pages. `deploy` has `pages: write` and `id-token: write`, checks out nothing and runs no command: it hands the artifact to Pages in the environment `github-pages`. A job of its own, so that the code that writes the page holds no right to publish (choice of the build).
+
+**No code of the project runs.** The two checkouts are data. The export reads the files of `main` and checks the records branch as every reading command does, against the list of signers of `main`; nothing of the project is installed or run.
+
+**The factory is pinned to one commit.** The workflow names the public repository of the factory and one full commit of it (`FACTORY_COMMIT`, 40 hexadecimal digits), installs exactly that commit with `pip install --no-deps --no-build-isolation "git+<repository>@<commit>"`, and refuses to run if the value is not a full commit. Git checks out the commit by its hash, so the code cannot change under the name the way a tag or a branch can. Its dependencies, and setuptools that builds it, are pinned by version and hash. The value is part of the shipped file: it changes only through a change of the factory that is reviewed and merged, and reaches a project only as every shipped file does, by the exception of ADR-0008, point 5 (section 8.6); the check of 8.3 refuses work while the project's copy differs from the one the factory ships. The commit named cannot be the one that adds the file; it is an earlier commit of the history of the factory that holds the export, and a test checks that it is in that history (choice of the build).
+
+**What is not published.** The export refuses a project that is not `open` (SR-040), with exit code 1 and nothing written; the job then fails and neither the upload nor the deployment runs. No step has a condition or `continue-on-error`. The job holds no secret, no token beyond the read-only one of the run and no key path (SR-055).
+
+**Setup by the owner, once.** Under **Settings → Pages**, **Source: GitHub Actions**. The event policy for the row of 7.3 is added by `factory init`, as for the other workflows. Steps: [public-view-setup.md](../../04-engineering-process/public-view-setup.md).
 
 ## Open
 
