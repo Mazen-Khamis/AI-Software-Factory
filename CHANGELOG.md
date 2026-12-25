@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.4.0 – 25 Dec 2026
+## v0.4.0 – 26 Dec 2026
 
 Stage C.1: the command center as the owner's working surface. Still a prototype; the report of the release is [docs/releases/v0.4.0-report.md](docs/releases/v0.4.0-report.md).
 
@@ -21,14 +21,12 @@ Stage C.1: the command center as the owner's working surface. Still a prototype;
 
 ### Known limits
 
-- **The open issues of VR-022:** #139 a plan and its runs do not carry on by themselves (W6, W16, W18, W11: a run is not collected when its job ends, a plan does not continue after the owner's approval, the local main stays behind origin after a merge on GitHub, a draft whose job wrote nothing has no browser action); #140 the server starts without the checks that matter (W14: role keys, local main equals origin, shipped files); #141 the load time and real-time updates of the command center (about 18 s for 900 records, no change from GitHub reaches the page without an action). #142, #143 and #144 repeat #139, #140 and #141 word for word.
-- **The defects B1 and B2 of VR-022** have no issue of their own; they are the first package of C.2.
-- **The other findings of VR-022** have no issue: W1 to W5, W7 to W10, W12, W13, W15 and W17, mostly what a screen shows or leaves out (a plan draft cannot be approved from the browser, no next step shown, approve and merge on different screens, a stopped plan shown as finished, terminal hints on the public view).
+- **The open issues of VR-022:** #146 B1, the grade-1 check of a plan passes the project as None; #147 B2, `serve --session` opens a grant without plans; #139 a plan and its runs do not carry on by themselves (W6, W16, W18, W11: a run is not collected when its job ends, a plan does not continue after the owner's approval, the local main stays behind origin after a merge on GitHub, a draft whose job wrote nothing has no browser action); #140 the server starts without the checks that matter (W14: role keys, local main equals origin, shipped files); #141 the load time and real-time updates of the command center (about 18 s for 900 records, no change from GitHub reaches the page without an action); #148 the status the command center shows is wrong or missing (W1, W2, W3, W13, W15, W17: a plan not started by this server shows not started, a stopped plan with tasks left shows finished, a plan that waits for the owner is not shown as waiting); #149 runs and jobs are not visible while they work (W4, W5, W7, W8: no next step shown, refused actions stay enabled); #150 missing browser actions and wording (W9, W10, W12: approve and merge on different screens, terminal hints on the public view, a plan draft cannot be approved from the browser). B1 and B2 are the first package of C.2.
 - **The owner's active time was not measured**, in VR-022 either; six roles of the catalog are still not built; non-Python projects stay a step of their own.
 
 ### What this release changed
 
-- Version `0.4.0` in `pyproject.toml`; this entry; the report of the release; the status line, the command center rows and the roadmap of the README; the release row of the map of the documentation.
+- Version `0.4.0` in `pyproject.toml`; this entry; the report of the release; the README's status line, its first paragraph and the command center in what works, the rows of the command center, the row of `factory serve` and the roadmap; in the map of the documentation the release row, the row of the frontend and the row of the public view.
 - No change to code, tests, schemas, workflows or shipped files. Records of approval and verification, change records and accepted decision records keep their wording.
 
 ## v0.3.0 – 16 Dec 2026
