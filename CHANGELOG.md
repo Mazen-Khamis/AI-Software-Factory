@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.4.0 – 25 Dec 2026
+
+Stage C.1: the command center as the owner's working surface. Still a prototype; the report of the release is [docs/releases/v0.4.0-report.md](docs/releases/v0.4.0-report.md).
+
+### What stage C.1 adds
+
+- **A session at the start of the server** (RC-018, RC-020, ADR-0022): `factory serve --session` asks the passphrase once in the owner's terminal and opens one grant per project under a signed policy that names the operations, projects, plans, budget per plan, hours and count; at most twelve hours and fifty approvals, and the session ends with an end record when the server stops. The core signs the kinds of ADR-0022 in a process of its own; the gate and the merge rule accept them within the same bounds (#128, #129). The human key never reaches the browser or the server (FR-192, SR-055, SR-056).
+- **The routes of IR-035** (ADR-0018 points 2 and 3, ADR-0022): `POST` routes of `factory serve` in the pattern of IR-028 for the operations of ADR-0018 points 2 and 3 and of ADR-0022: same origin, loopback, the page token, a rate limit, the core's answer returned unchanged, each operation inside the session and its policy (#130). Registering a project stays in the terminal.
+- **Jobs** for the long operations: the server answers at once with a job, and the page follows it (#132).
+- **One frontend at `/`**, in React and TypeScript, with the four flows F1 to F4 of RC-018: overview and inbox, from an intent to an approved plan, a plan live, decisions; the old frontend is removed, and the session card shows the bounds of the policy (#132, #133, #134, #136).
+- **The plan service** (FR-191, RC-019): a plan started from the browser runs in the background of the local server with the browser closed; Ctrl+C or Ctrl+Break in the server's terminal pauses it with a record, any other end stops it resumable (#125).
+- **Drafts in the browser** (F2): the drafts resource reads the draft branches, the questions are answered as one job, and a draft is rejected with a reason or approved with the session key, which signs the owner commit (ADR-0009 point 2 as added to by ADR-0022) (#135, #136).
+- **The public read-only view** (FR-194, C1): a shipped workflow `public-view.yml` installs the factory from one pinned commit, runs `factory export --public` and publishes it with GitHub Pages, on a push to `main` and every 30 minutes; no action, no key (#137).
+- **The application layer** (FR-195): CLI and server reach every operation through the same functions of `factory.application`; `cli/commands.py` is split into one module per group (#121, #124).
+
+### Where it was shown
+
+- VR-022, 25 Dec 2026: in `trusscalc`, from the browser of the local command center and the public view, a single task from an intent to a merge (TASK-0009) and a plan of two tasks (TASK-0010, TASK-0011) run with the browser closed. Passed with findings; FR-191 passed in part. Two defects stopped the grade-1 approvals inside the session: B1, the grade-1 check of a plan passes the project as None, and B2, `serve --session` opens a grant without plans, so the plan stopped for the owner at each change instead of approving and merging it. Fail-closed held at every stop.
+
+### Known limits
+
+- **The open issues of VR-022:** #139 a plan and its runs do not carry on by themselves (W6, W16, W18, W11: a run is not collected when its job ends, a plan does not continue after the owner's approval, the local main stays behind origin after a merge on GitHub, a draft whose job wrote nothing has no browser action); #140 the server starts without the checks that matter (W14: role keys, local main equals origin, shipped files); #141 the load time and real-time updates of the command center (about 18 s for 900 records, no change from GitHub reaches the page without an action). #142, #143 and #144 repeat #139, #140 and #141 word for word.
+- **The defects B1 and B2 of VR-022** have no issue of their own; they are the first package of C.2.
+- **The other findings of VR-022** have no issue: W1 to W5, W7 to W10, W12, W13, W15 and W17, mostly what a screen shows or leaves out (a plan draft cannot be approved from the browser, no next step shown, approve and merge on different screens, a stopped plan shown as finished, terminal hints on the public view).
+- **The owner's active time was not measured**, in VR-022 either; six roles of the catalog are still not built; non-Python projects stay a step of their own.
+
+### What this release changed
+
+- Version `0.4.0` in `pyproject.toml`; this entry; the report of the release; the status line, the command center rows and the roadmap of the README; the release row of the map of the documentation.
+- No change to code, tests, schemas, workflows or shipped files. Records of approval and verification, change records and accepted decision records keep their wording.
+
 ## v0.3.0 – 16 Dec 2026
 
 Stage B: a factory that plans, reviews and proposes. Still a prototype; the report of the release is [docs/releases/v0.3.0-report.md](docs/releases/v0.3.0-report.md).
