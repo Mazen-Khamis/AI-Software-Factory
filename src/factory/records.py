@@ -23,7 +23,7 @@ _WITH_THE_PACKAGE = Path(__file__).resolve().parent / "schemas"
 SCHEMA_DIR = _WITH_THE_PACKAGE if _WITH_THE_PACKAGE.is_dir() else Path(__file__).resolve().parents[2] / "schemas"
 
 # SES (the grant of a session) and END (its end) come with RC-005 (ADR-0013).
-RECORD_KINDS = ("APR", "REJ", "WO", "RUN", "EV", "BLK", "DEC", "SES", "END", "PLN", "PLC", "RR", "REV", "GMR", "PRP")   # PLN: a plan, an artifact with the form of a record identifier; PLC: a plan control (RC-015); RR, REV: a role run and a review (RC-016); GMR, PRP: a run and a proposal of the General Manager, files of the human's state (RC-017)
+RECORD_KINDS = ("APR", "REJ", "WO", "RUN", "EV", "BLK", "DEC", "SES", "END", "PLN", "PLC", "RR", "REV", "GMR", "PRP", "STP")   # PLN: a plan, an artifact with the form of a record identifier; PLC: a plan control (RC-015); RR, REV: a role run and a review (RC-016); GMR, PRP: a run and a proposal of the General Manager, files of the human's state (RC-017); STP: why a plan or a run stopped (ADR-0024, proposed)
 _SCHEMA_VALUE = re.compile(r"^factory/([a-z]+(?:-[a-z]+)?)/(\d+)$")
 
 

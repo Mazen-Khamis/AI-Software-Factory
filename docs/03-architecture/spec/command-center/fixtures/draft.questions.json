@@ -12,9 +12,12 @@
     "branch": "draft/TASK-0004",
     "state": "questions",
     "created": "2026-12-24T08:15:40Z",
+    "waits_for": "owner",
+    "merged": null,
     "head": "8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b",
     "requirement": "REQ-0005",
     "rejections": 0,
+    "phase_due": null,
     "intent": "Report the axial force of every member as a list, so that a report can be printed.",
     "questions": [
       {
@@ -31,7 +34,8 @@
       }
     ],
     "answers": null,
-    "content": null
+    "content": null,
+    "plan": null
   },
   "next": null,
   "error": null,

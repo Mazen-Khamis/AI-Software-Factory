@@ -112,8 +112,8 @@ The repository is not fresh: it holds the runs of packages 08 to 10. `inbox` lis
 | 3 | `gh pr diff <number> --repo Mazen-Khamis/factory-stage-a-integration` | – | No command of `factory` shows the change. The diff adds exactly one file, `src/hello/changed_by_RUN-….txt`. The number is in `factory status`, column `pr`. |
 | 4 | `factory approve change <RUN-…>` | human | `signs: approval of the change of RUN-…` and `approves: change TASK-0001 commit <head> evidence EV-…` stand above the prompt; the commit is the head of the pull request, the evidence the one of step 2. Then `approval written; approval-gate started again`, `Next: factory merge RUN-…`. |
 | 5 | `gh pr checks <number> --repo Mazen-Khamis/factory-stage-a-integration --watch` | – | No command of `factory` waits for the gate. Both `verify-trusted` and `approval-gate` end green. |
-| 6 | `factory merge <RUN-…>` | recording | `merged: main is at <commit> with the tree of the implementation commit`, exit code 0, `Next: git pull --ff-only origin main`. If it says `nothing merged`, it lists the conditions that do not hold and names under `Next:` what lifts them; a gate that still runs is the usual one. |
-| 7 | `git pull --ff-only origin main` | – | `main` is at the commit step 6 named. |
+| 6 | `factory merge <RUN-…>` | recording | `merged: main is at <commit> with the tree of the implementation commit`, exit code 0; the local `main` moves forward to it (issue #139). If it says `nothing merged`, it lists the conditions that do not hold and names under `Next:` what lifts them; a gate that still runs is the usual one. |
+| 7 | `factory pull` | – | nothing to do: `main` is at the commit step 6 named already. |
 | 8 | `factory chain REQ-0001` | – | See below. |
 | 9 | `factory inbox` | – | No row for the run of this pass. |
 

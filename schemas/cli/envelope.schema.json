@@ -33,6 +33,7 @@
         "reject",
         "decide",
         "merge",
+        "pull",
         "shipped",
         "use",
         "serve",

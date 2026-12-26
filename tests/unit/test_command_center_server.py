@@ -28,7 +28,7 @@ PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/proje
          "workflow": "/v0/projects/trusscalc/workflow", "plans": "/v0/projects/trusscalc/plans", "session": "/v0/session",
          "drafts": "/v0/projects/trusscalc/drafts", "draft": "/v0/projects/trusscalc/drafts/TASK-0003"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
-INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command")        # what the core gives per waiting item
+INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command", "plan")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
 
 

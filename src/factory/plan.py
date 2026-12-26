@@ -25,7 +25,7 @@ from typing import Any, Iterable
 from factory import roles
 from factory.records import state_of
 from factory.records_branch import Record
-from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, current_states, read_task
+from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, at_commit, current_states, read_task
 from factory.task_branch import branch_name
 
 MAX_ATTEMPTS = 3                 # correction attempts a plan may allow at most (the owner's decision 3 of 13 Dec 2026)
@@ -47,6 +47,7 @@ def read_plan(repo, commit: str, plan_id: str) -> dict[str, Any]:
     return plan
 
 
+@at_commit
 def plans_of(repo, commit: str) -> list[str]:
     """The identifiers of the plans the project has at the commit."""
     listed = subprocess.run(["git", "-C", str(repo), "ls-tree", "--name-only", commit, "plans/"],
@@ -268,7 +269,7 @@ class NoStart:
 
 
 def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, plan: dict[str, Any],
-              base_commit: str) -> FollowUp | NoStart | None:
+              base_commit: str, merged: bool | None = None) -> FollowUp | NoStart | None:
     """For a task of a plan, what a start from this approval would continue (RC-015, proposed):
 
     a correction attempt, if the latest run from the approval ended with a
@@ -277,7 +278,7 @@ def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, p
     verified change can no longer be merged (FR-032, FR-184);
     None for a first run, or a run after one that ended without a package.
     `NoStart` says why nothing starts: the attempts are used up, or the change
-    is merged already.
+    is merged already. `merged` says it if the caller knows; else Git is asked.
     """
     records = list(records)
     orders = [r for r in records if r.kind == "workorder" and r.data["task"] == task_id and r.data["starts_from"]["approval"] == approval_id]
@@ -299,7 +300,7 @@ def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, p
                                                    "continues": {"branch": branch_name(latest), "commit": head}}, text)
     if not any(e.data["result"] == "passed" for e in evidence):
         return None
-    if is_ancestor(repo, head, base_commit):
+    if is_ancestor(repo, head, base_commit) if merged is None else merged:
         return NoStart(f"the change {head[:7]} of the run {latest['run']} of {task_id} is merged in the default branch; nothing starts")
     requested = [r for r in latest_reviews(records, plan.get("team", []), head).values() if r.data["verdict"] == "changes_requested"]
     if requested:                                       # a review requests changes (FR-187, proposed)

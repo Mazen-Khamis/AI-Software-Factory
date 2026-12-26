@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module
-from factory.application import answer as answering, config, drafts, gm, plan, read, registry, session as sessions, views
+from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
 from factory.center import resources
@@ -82,7 +82,8 @@ OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): 
               ("gm", "proposals"): gm.gm_proposals}
 REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"))           # they answer for every registered project
 # What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, read only
-CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show}
+# and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("carry-on",): carry_on.carry_on}
 
 
 def run_command(project: Path | None, *words: str) -> dict[str, Any]:
@@ -189,6 +190,12 @@ class LiveAdapter:
         return resources.failure(resource, "usage", "project_unknown", f"this server shows one project; no project is named {project}",
                                  {"action": "open the overview"}, "live")
 
+    def plan(self, plan: str) -> tuple[str | None, dict[str, Any] | None]:
+        """The folder of the project and the row of the plan in the resource `plans`; None and None if it holds no such plan."""
+        answer = self.get("plans")
+        rows = answer["data"]["plans"] if answer["outcome"] in resources.ANSWERED else []
+        return next(((str(self.project), row) for row in rows if row["plan"] == plan), (None, None))
+
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The answer of the core to a decision on the change of a run, as the envelope of the resource `decision`."""
         answer = self._decide(self.project, run, decision, reason)
@@ -276,6 +283,14 @@ class RegistryAdapter:
             return resources.failure(resource, "usage", "project_unknown", f"no registered project is named {project}",
                                      {"action": "open the overview"}, "live")
         return adapter.get(resource, project=project, requirement=requirement, task=task)
+
+    def plan(self, plan: str) -> tuple[str | None, dict[str, Any] | None]:
+        """The plan in the first registered project that has it, as `LiveAdapter.plan`."""
+        try:
+            looked = (adapter.plan(plan) for adapter in self.adapters())
+            return next((found for found in looked if found[1] is not None), (None, None))
+        except CommandError:
+            return None, None
 
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The decision goes to the one project whose change of this run waits; two projects with the run refuse it (IR-030)."""

@@ -758,7 +758,8 @@
                   "session-end",
                   "plan-control",
                   "role-run",
-                  "review"
+                  "review",
+                  "stop"
                 ],
                 "x-status": "Implemented",
                 "x-source": "`factory overview --json`, field `activity.events[].kind` (FR-149, proposed with RC-007); `grant` and `session-end` with RC-005; `plan-control` with RC-015 and `role-run` and `review` with RC-016 (both proposed)"

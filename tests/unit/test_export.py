@@ -7,6 +7,7 @@ that nothing in it needs a server. No test opens a browser.
 import json
 import re
 import shutil
+import time
 from pathlib import Path
 
 import jsonschema
@@ -14,6 +15,7 @@ import pytest
 
 from factory.center import export
 from factory.cli import output
+from factory.cli.app import build_parser
 from helpers.cli_project import CliProject
 from helpers.records_project import FRAME
 
@@ -168,3 +170,145 @@ def test_export_holds_no_question_for_the_assistant_and_no_address_of_a_server(m
         text = path.read_text(encoding="utf-8")
         for word in ("/v0/ask", "/v0/assistant", "X-Factory-Ask", "POST", '"command": "factory'):
             assert word not in text, (path.name, word)
+
+
+@pytest.mark.req("FR-166", "FR-194")
+def test_issue_150_a_command_or_a_path_inside_a_text_of_the_project_is_not_exported_and_the_answers_still_conform(made, tmp_path):
+    made.to_evidence()
+    graph = json.loads(SAMPLE_GRAPH.read_text(encoding="utf-8"))
+    graph["nodes"][0]["label"] = 'stopped; factory decide BLK-20261203T082655Z-d4410f retry --note "<why>", see C:\\Users\\A Name\\run.log now'
+    (made.project.repo / "graphify-out").mkdir()
+    (made.project.repo / "graphify-out" / "graph.json").write_text(json.dumps(graph), encoding="utf-8")
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder).code == 0
+    answers = data_of(folder)
+    assert "stopped; [a command], see [a local path]" in json.dumps(answers)
+    texts = [json.dumps(answers), markup((folder / "index.html").read_text(encoding="utf-8")),
+             *(path.read_text(encoding="utf-8") for path in folder.glob("data/*.json"))]
+    for text in texts:
+        assert not export._COMMAND.search(text) and not LOCAL_PATH.search(text) and "terminal" not in text
+        assert not re.search(r'"command": "', text)
+    for path, envelope in answers.items():
+        assert errors(schema("envelope"), envelope) == [] and errors(schema(envelope["resource"]), envelope["data"]) == [], path
+
+
+def test_issue_150_every_subcommand_of_the_command_line_is_known_to_the_export():
+    subcommands = next(action.choices for action in build_parser()._actions if isinstance(action.choices, dict))
+    assert set(export.SUBCOMMANDS) == set(subcommands)
+    for hint in ("factory serve --session", "factory approve plan PLN-20261213T100000Z-1a2b3c --from draft/TASK-0004", "factory export --public FOLDER"):
+        assert export._without_commands_and_paths(f"Run {hint}.") == "Run [a command]."
+    assert export._without_commands_and_paths("see https://github.com/work/x; the AI Software Factory") == "see https://github.com/work/x; the AI Software Factory"
+
+
+CUT = "[a local path]"
+clean = export._without_commands_and_paths
+
+
+@pytest.mark.parametrize("path", [
+    r"C:\Users\A Name\run.log", "C:/Users/A Name/my files/run.log", r"d:\work\x", r"C:\\Users\\A Name\\run.log",
+    "file:///C:/Users/A%20Name/run.log", "file:///home/ann/run.log", "file://server/share/run.log", "FILE:/home/ann/x", "file:C:/Users/ann/x",
+    r"\\server\share\A Name\run.log", r"\\\\server\\share\\run.log", "//server/share/run.log", r"\\?\C:\Users\A Name\run.log",
+    "/c/Users/A Name/run.log", "/mnt/c/Users/ann/run.log", "/cygdrive/c/Users/ann/run.log",
+    "/home/ann/my files/run.log", "/Users/ann/run.log", "/root/x", "/tmp/x", "/work/x", "/var/log/x.log", "/opt/tool/bin/x", "/srv/www/x", "/etc/passwd",
+    "/private/var/folders/x", "/usr/local/bin/x", "/__w/project/project/x", "/run/user/1000/x", "/Volumes/My Disk/x", "~/.factory/config.toml",
+    "~ann/x", "-I/usr/include/x", "%2Fhome%2Fann%2Fx", "C%3A%5CUsers%5Cann", "%252Fhome%252Fann", "/anything/ann",
+    "http://127.0.0.1:8787/v0/overview", "http://localhost", "http://localhost:8787/#/projects/x", "https://LOCALHOST/x?file=/home/ann/my files/x",
+    "http://localhost:1/home/ann b/my files/x", "http://[::1]:8787/", "http://0.0.0.0:80", "http://ann@localhost:1/x", "ws://127.0.0.1:1/x", "127.0.0.1:8787",
+    "localhost:8787/x", "http://a.localhost/x", "http://192.168.1.4/x", "http://my-laptop/x", "https://example.org/a/%2Fhome%2Fann", "https://ann:x@example.org/a",
+    "https://example.org/a,/home/ann/x", "https://example.org/a=C:/Users/ann", "ssh://host/home/ann", "vscode://file/home/ann/x"])
+def test_issue_150_a_line_is_cut_from_the_first_word_that_may_name_a_place_on_a_machine(path):
+    for before in ("", "see ", "see src/a.py, then ", "https://example.org/a, "):
+        assert clean(f"{before}{path} and more prose\nnext line") == f"{before}{CUT}\nnext line"
+    for before, after in (('"', '"'), ("(", ")"), ("path=", ";"), ("log:", ""), ("**", "**"), ("*", "*"), ("- ", ""), ("-", ""), ("}", ""), ("~~", "~~"), ("<", ">")):
+        if (before, path[0]) not in (("-", "-"), ("<", "-")):
+            assert clean(f"see {before}{path}{after}").removeprefix("see ").removeprefix("- ") == CUT, (before, path)
+
+
+@pytest.mark.parametrize("text", [
+    "src/trusscalc/report/table.py and tests/acceptance/TASK-0004.md", "GET /v0/projects/trusscalc/drafts/TASK-0004", "/v0/jobs/x", ".factory/config.toml",
+    "https://github.com/owner/repo/blob/main/home/x.py", "https://example.org/c/Users/x and http://example.org", "(see https://example.org:8443/a).",
+    "http://localhost.example.org/x", "./tmp/x and ../home/x", "src/home/ann.py", "docs/usr/x.md", "draft/TASK-0004", "owner/draft-TASK-0004",
+    "and/or, 3/4, km/h, a / b, // a remark", "TASK-0004: the file: none", "10:30/11:00", "the ratio is ~5/6", "origin/main", "10% of 5%", "a\n\nb\r\nc\n"])
+def test_issue_150_a_text_without_a_sign_of_a_machine_stays_as_it_is(text):
+    assert clean(text) == text
+
+
+@pytest.mark.parametrize("text, left", [
+    ("see src\\trusscalc\\table.py now", "see "), ("a\\b", ""), ("in #/projects/trusscalc/plans", "in "), ("tests/**/c/x.py and src/a.py", ""),
+    ("only **/x.py may change", "only "), ("src/{name}/c/x.py", ""), ("a </tmp> tag", "a "), ("localhost is this machine", "")])
+def test_issue_150_what_the_coarse_rule_loses_although_it_names_no_machine(text, left):
+    assert clean(text) == left + CUT
+
+
+@pytest.mark.parametrize("held", ["/home/bob/x", r"C:\Users\bob\x", "%2Fhome%2Fbob%2Fx", "C%3A%5CUsers%5Cbob", "%252Fhome%252Fbob%252Fx", "file:///home/bob/x", "%2Fodd%20place%2Fbob",
+                                  "http://localhost:8787/bob", "x,/home/bob/x", "q=forces&next=https://example.org/a", "/projects/a%20b"])
+@pytest.mark.parametrize("start", ["http://host.example/?file=", "https://host.example/a/b?x=1&file=", "https://host.example/a#", "https://host.example/a?x#at=",
+                                   "https://host.example/a(b)?file="])
+def test_issue_150_a_web_address_always_loses_its_query_and_its_fragment(start, held):
+    left = f"see {re.split('[?#]', start)[0]}"
+    assert clean(f"see {start}{held} b/my files/x\nnext") == f"{left} {CUT}\nnext"         # a folder may go on after the space
+
+
+def test_issue_150_a_query_without_a_sign_of_a_machine_leaves_the_rest_of_the_line():
+    assert clean("see https://host.example/a?x=1&part=2#part-2 now") == "see https://host.example/a now"
+
+
+@pytest.mark.parametrize("folder", ["D:\\Odd Place\\trusscalc", "/odd place/ann/trusscalc", "/home/ann"])
+def test_issue_150_the_folders_of_the_exporting_machine_are_cut_in_every_spelling(folder):
+    here, slashes = export._folders(folder), folder.replace("\\", "/")
+    spellings = {folder, slashes, slashes.replace("/", "\\"), slashes.replace("/", "\\\\"), slashes.replace(" ", "%20"), slashes.upper()}
+    if folder[1] == ":":
+        spellings |= {"/d" + slashes[2:], "/mnt/d" + slashes[2:]}
+    for spelling in spellings:
+        for text in (f"in {spelling}", f"in {spelling}/src/a b/x.py", f"in vscode://file{spelling}/x", f"in a{spelling} b", f"in ?file={spelling}/x"):
+            assert clean(text, here) == "in " + CUT, text
+    assert clean("src/ann/trusscalc and https://example.org/a", here) == "src/ann/trusscalc and https://example.org/a"
+
+
+def test_issue_150_an_export_names_neither_the_folder_of_the_project_nor_the_home_folder_in_any_text(made, tmp_path, monkeypatch):
+    home = tmp_path / "odd home"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    graph = json.loads(SAMPLE_GRAPH.read_text(encoding="utf-8"))
+    graph["nodes"][0]["label"] = f"at x{made.project.repo}/src\nand x{home}/y"
+    graph["nodes"][1]["source_file"] = "src\\a.py"
+    (made.project.repo / "graphify-out").mkdir()
+    (made.project.repo / "graphify-out" / "graph.json").write_text(json.dumps(graph), encoding="utf-8")
+    assert made.factory("export", "--public", tmp_path / "public").code == 0
+    nodes = data_of(tmp_path / "public")["projects/trusscalc/graph"]["data"]["nodes"]
+    assert nodes[0]["label"] == f"at {CUT}\nand {CUT}" and nodes[1]["file"] == "src/a.py"
+
+
+def texts_of(value, key=""):
+    """Every text of an answer with the name of its field."""
+    if isinstance(value, dict):
+        return [found for name, part in value.items() for found in texts_of(part, name)]
+    if isinstance(value, list):
+        return [found for part in value for found in texts_of(part, key)]
+    return [(key, value)] if isinstance(value, str) else []
+
+
+def test_issue_150_the_rule_for_texts_damages_no_identifier_and_no_name_of_a_file(made, tmp_path, monkeypatch):
+    made.to_evidence()
+    (made.project.repo / "graphify-out").mkdir()
+    shutil.copy(SAMPLE_GRAPH, made.project.repo / "graphify-out" / "graph.json")
+    seen, rule = [], export._without_paths
+    monkeypatch.setattr(export, "_without_paths", lambda text, here: seen.append((text, rule(text, here))) or rule(text, here))
+    assert made.factory("export", "--public", tmp_path / "public").code == 0
+    assert len(seen) > 500 and [pair for pair in seen if pair[0] != pair[1]] == []               # the exported example is whole
+    exported = {answer["resource"] for answer in data_of(tmp_path / "public").values()} | {"plan-live"}
+    assert not any("allowed_paths" in json.dumps(schema(name)) for name in exported)              # a glob would be lost
+    for file in (CONTRACT.parent / "fixtures").glob("*.json"):
+        if file.name.split(".")[0] in exported:
+            changed = {key for key, text in texts_of(json.loads(file.read_text(encoding="utf-8"))) if rule(text, export.NOWHERE) != text}
+            assert changed <= {"folder", "registry", "command", "action", "text", "error", "fact", "ref"}, (file.name, changed)
+
+
+@pytest.mark.parametrize("piece", ["a", " ", "/", "\\", "\\\\", "a ", "a,", ", ", "C:", "C:\\", "/home/", "/home/a, ", "/home/a b", "//", "~", "file:", "https://",
+                                   "\\\\a", "factory run <", 'factory run "', "factory run '", "factory run ", "factory run A-", "http://a?", "http://a?/tmp/ ", "http://a?%25",
+                                   "http://localhost", "localhost ", "a@", "%2F", "*", "**/", "a.", "1:", "https://a.b/c ", "https://a.b/c?", "-", "\n", "a/", "a/ "])
+def test_issue_150_a_long_line_is_cleaned_in_a_time_that_grows_with_its_length_only(piece):
+    here = export._folders("/home/a b/c", "C:\\Users\\a")
+    for text in (piece * (300_000 // len(piece)), "https://" + piece * (300_000 // len(piece)), "a " + piece * (300_000 // len(piece)) + "/home/a b/c"):
+        started = time.monotonic()
+        clean(text, here)
+        assert time.monotonic() - started < 10                # a quadratic pattern needs minutes

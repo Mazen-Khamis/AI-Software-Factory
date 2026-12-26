@@ -286,3 +286,21 @@ def run_summary(repo: Path | str, view: RunView, known: dict | None = None) -> d
                      for b, d in view.blockers],
         "merge_commit": merged,
     }
+
+
+def recorded_stop(records, subject: str) -> dict[str, Any] | None:
+    """Why the plan or the task stopped last, as the last record `stop` about it says (ADR-0024, proposed); None without one,
+    or if the task went on since."""
+    for record in reversed(records):
+        if record.kind == "stop" and subject in (record.data.get("plan"), record.data.get("task")):
+            data = record.data
+            return None if went_on(records, subject, data["created"]) else {
+                "code": data["code"], "text": data["text"], "next_step": data.get("next"), "at": data["created"], "record": record.id}
+    return None
+
+
+def went_on(records, subject: str, at: str) -> bool:
+    """Whether a run of the task began, ended or was verified after this time. A plan is always followed by `plan run`, which
+    says its end again."""
+    orders = {r.id for r in records if r.kind == "workorder" and r.data["task"] == subject}
+    return any(r.data["created"] > at and (r.id in orders or r.data.get("work_order") in orders) for r in records)

@@ -1,0 +1,9 @@
+schema: factory/stop/1
+id: STP-20261226T090000Z-6a7b8c
+created: "2026-12-26T09:00:00Z"
+by: factory
+plan: PLN-20261213T100000Z-1a2b3c
+code: main_ahead
+text: the local main has 1 commit that origin does not have; it is not moved, and nothing of it is thrown away
+next: git log --oneline origin/main..main
+state: "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"

@@ -7,10 +7,10 @@ import re
 
 from factory import use as use_module
 from factory.application import read as reading, status_table, views
-from factory.cli.commands._shared import Result, Session
+from factory.cli.commands._shared import Result, Session, show_stop
 
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
-         "merge": "ready to merge", "open_run": "open run"}                             # what an inbox item says it waits for
+         "merge": "ready to merge", "open_run": "open run", "approve_plan": "plan to approve", "run_plan": "plan to run"}                             # what an inbox item says it waits for
 
 
 def inbox(session: Session, args) -> Result:
@@ -40,6 +40,8 @@ def workflow(session: Session, args) -> Result:
     session.out.table(("task", "stage", "state", "why", "next"),
                       [(task["id"], stage["id"], stage["state"], stage["text"], stage["command"] or "-")
                        for task in result.shown["tasks"] for stage in task["stages"]], empty="no task on the default branch")
+    for task in result.shown["tasks"]:
+        show_stop(session.out, task["last_stop"], f"{task['id']} ")
     for text in result.data["unreadable"]:
         session.out.show(text)
     return result

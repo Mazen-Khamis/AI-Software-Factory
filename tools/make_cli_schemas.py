@@ -20,7 +20,7 @@ STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
+            "decide", "merge", "pull", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -76,20 +76,28 @@ LIGHT_STATUS = ["blocked", "attention", "ok", "unknown"]
 INIT_RESULTS = ["READY", "SETUP INCOMPLETE", "BLOCKED"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
 inbox_item = obj({
-    "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
-    "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text)})
+    "kind": {"enum": ["approve_plan", "approve_states", "approve_change", "blocker", "merge", "open_run", "run_plan"]}, "task": task,
+    "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text),
+    "plan": maybe(plan)})                                      # of approve_plan and run_plan (issue #148)
 cost = {"type": "number", "minimum": 0}
 use_row = obj({
     "access": text, "model": text, "runs": number, "unknown_runs": number,
     "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
     "lower_bound": many(text), "estimated_cost_usd": cost, "cost_unknown_runs": number})
 RESULTS = ["passed", "failed", "not executable"]
+# why a `plan run` ended (command-line.md, section 4.4); the codes of `application.plan_run` and `application.default_branch`
+PLAN_ENDS = ["finished", "paused", "blocked", "budget_exceeded", "waits_for_approval", "waits", "review_failed", "start_refused",
+             "merge_refused", "github_unreachable", "origin_unreachable", "main_held", "main_dirty", "main_ahead", "main_diverged",
+             "main_in_another_worktree"]
+# where a plan is, from its records alone (command-line.md, section 4.6); the codes of `application.plan_state`
+PLAN_STATES = ["finished", "paused", "budget_exceeded", "blocked", "waits_for_approval", "ready_to_merge", "not_approved", "in_progress",
+               "not_started", "ready_to_continue", "waits"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
 STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
 # the grant and the end of a session (RC-005), the plan controls (RC-015) and the role runs and reviews (RC-016, proposed)
 # appear as events; the sums above are those of the command center
-EVENT_KINDS = RECORD_KINDS + ["grant", "session-end", "plan-control", "role-run", "review"]
+EVENT_KINDS = RECORD_KINDS + ["grant", "session-end", "plan-control", "role-run", "review", "stop"]
 # one record as an event: its time, and the task, the run and the stage of the work it belongs to
 event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
              "stage": maybe({"enum": STAGES}), "text": text})
@@ -117,10 +125,15 @@ team_row = obj({"role": text, "name": text, "specialisation": maybe(text), "reas
 attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "outcome": text, "phase": {"enum": PHASES},
                    "verification": maybe(text), "approval": maybe(rid("APR")), "grade": maybe({"const": 1}),
                    "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text), "reviews": many(review_row)})
+# why a plan or a task stopped last (issue #151): `record` is null while only this machine knows it
+last_stop = maybe(obj({"code": text, "text": text, "next_step": maybe(text), "at": text, "record": maybe(rid("STP"))}))
 plan_status_fields = {
-    "plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number, "team": many(team_row),
+    "plan": plan, "goal": text, "approval": maybe(rid("APR")),
+    "state": obj({"code": {"enum": PLAN_STATES}, "text": text, "command": maybe(text), "waits_for_owner": flag, "can_run": flag, "can_approve": flag}),
+    "last_activity": maybe(obj({"at": text, "record": text})), "last_stop": last_stop, "attempts_max": number, "team": many(team_row),
     "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
-                       "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "runs": many(attempt_row)})),
+                       "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "waits_for": maybe(text),
+                       "runs": many(attempt_row)})),
     "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number,
                  "role_runs": number}),
     "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC")), "paused": flag,
@@ -175,7 +188,7 @@ DATA = {
         "runs": many(s(RUN)), "evidence": many(rid("EV")), "outcomes": {"type": "object", "additionalProperties": number},
         "duration_seconds": maybe(number)})), "requirements": many(obj({
         "id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
-            "id": task, "status": TASK_STATUS,
+            "id": task, "status": TASK_STATUS, "last_stop": last_stop,
             "stages": many(obj({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),
                                 "command": maybe(text), "key": maybe({"enum": ["human", "recording"]})})),
             "blockers": many(obj({"record": rid("BLK"), "code": text, "text": text, "stage": {"enum": STAGES},
@@ -229,7 +242,7 @@ DATA = {
     "plan list": obj({"plans": many(plan_status_data)}),
     # working a plan off, and its pause and resumption (RC-015, proposed)
     "plan run": obj({"plan": plan, "started": many(s(RUN)), "approved": many(s(RUN)), "merged": many(s(RUN)), "steps": many(text),
-                     "stopped_by": maybe(text),
+                     "stopped_by": maybe(text), "end": obj({"code": {"enum": PLAN_ENDS}, "text": text}), "state": maybe(text),
                      "tasks": many(obj({"id": task, "phase": maybe({"enum": PHASES}), "run": maybe(s(RUN)), "attempts": number,
                                         "waits_for": maybe(text)}))}),
     "plan pause": obj({"plan": plan, "action": {"enum": ["pause", "resume"]}, "record": maybe(rid("PLC")), "written": flag, "pushed": flag}),
@@ -249,6 +262,7 @@ DATA = {
         obj({"run": s(RUN), "task": task, "merged": flag, "action": text, "reasons": many(text), "written": many(text),
              "pull_request": maybe(number), "merge_commit": maybe(s(COMMIT))}),
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
+    "pull": obj({"branch": text, "before": s(COMMIT), "after": s(COMMIT)}),
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
     "use": obj({"rows": many(use_row)}),
     # the catalog of roles and the rules (RC-016, ADR-0020, proposed; FR-185, IR-033): the configured model and provider

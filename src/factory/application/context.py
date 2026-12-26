@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import factory.records_branch
-from factory import local_cache, status as status_module, use as use_module
-from factory.application import activity, overview as overview_view, status_table, views, workflow as workflow_module
+from factory import local_cache, plan as plan_module, status as status_module, use as use_module
+from factory.application import activity, overview as overview_view, plan_run, plan_state, status_table, views, workflow as workflow_module
 from factory.application.config import OPTION, VARIABLE, Config, project_here, repository_name
 from factory.application.errors import Usage, command
 from factory.runs import RunController
@@ -22,7 +22,7 @@ from factory.application import seams
 
 # The code an answer of `overview` was derived with: a changed checkout of the factory derives again.
 _CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (
-    views, overview_view, status_table, activity, workflow_module, use_module, status_module, factory.records_branch)))
+    views, overview_view, plan_module, plan_run, plan_state, status_table, activity, workflow_module, use_module, status_module, factory.records_branch)))
 
 _FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}"),
          "PRP": re.compile(r"PRP-\d{8}T\d{6}Z-[0-9a-f]{6}")}
@@ -30,9 +30,9 @@ _SHORT = re.compile(r"[0-9a-f]{6}")
 _NAMES = {"RUN": "run", "BLK": "blocker", "PRP": "proposal"}
 # The operations that only read records, by the words of their command: they keep passed checks in the local cache (FR-148).
 READING = ("inbox", "status", "chain", "overview", "workflow", "use", "roles", "serve", "export", "session status", "plan status",
-           "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss")
+           "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss", "carry-on")
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
-NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
+NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "run_plan", "approve_plan", "approve_states")
 
 
 def _now() -> datetime:

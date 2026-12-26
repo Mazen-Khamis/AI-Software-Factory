@@ -11,6 +11,7 @@
         "record": "BLK-20261203T082655Z-d4410f",
         "reason": "turn_limit: the agent ended at its limit of 40 turns",
         "command": "factory decide BLK-20261203T082655Z-d4410f retry --note \"…\"",
+        "plan": null,
         "project": "beamcheck",
         "since": "2026-12-03T08:26:55Z",
         "decision_by": "human"
@@ -22,6 +23,7 @@
         "record": "EV-20261202T143958Z-b3a7c4",
         "reason": "the verification passed; the change waits for approval",
         "command": "factory approve change RUN-20261202T140733Z-a81c27",
+        "plan": null,
         "project": "trusscalc",
         "since": "2026-12-02T14:39:58Z",
         "decision_by": "human"
@@ -33,6 +35,7 @@
         "record": null,
         "reason": "the states of TASK-0003 are not approved",
         "command": "factory approve task TASK-0003",
+        "plan": null,
         "project": "trusscalc",
         "since": null,
         "decision_by": "human"

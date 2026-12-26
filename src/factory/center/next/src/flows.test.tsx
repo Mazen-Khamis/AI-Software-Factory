@@ -1,9 +1,11 @@
 // The four flows of C.1 (FR-190) against a fetch that answers the fixtures: what is sent, when, and what is shown.
+import {useState} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {View} from './App'
 import {JOB_INTERVAL} from './data'
-import {LIVE_INTERVAL} from './Plans'
-import {button,click,dialog,fixture,fixtureFor,flush,header,posts,render,serve,type,type Cases} from './harness'
+import {LIVE_INTERVAL,PLAN_STATES} from './Plans'
+import {Refresh} from './shared'
+import {button,click,dialog,fixture,fixtureFor,flush,failure,header,posts,render,serve,type,type Cases} from './harness'
 
 const TOKEN = 'tok-of-this-start'
 const sessions:Cases = {session:project => project === 'trusscalc' ? 'widened' : 'empty'}
@@ -106,14 +108,19 @@ it('FR-192 IR-035 a refusal of the core is shown in full, with its text and its 
   page.unmount()
 })
 
-it('FR-190 F2 an intent is a job, followed every two seconds to done; the drafter\'s answer then shows the draft', async () => {
+it('FR-190 F2 an intent is a job, followed every two seconds to done; the page then shows the draft of the branch (issue #148)', async () => {
   let looks = 0
   const calls = serve((url,init) => {
     if (init?.method === 'POST') return {status:202, body:{job:'JOB-20261224T100000Z-abcdef', resource:'/v0/jobs/JOB-20261224T100000Z-abcdef'}}
     if (url.includes('/jobs/')) return job(++looks < 2 ? 'running' : 'done', looks < 2 ? null : fixture('action.normal.submitIntent'))
+    if (url.includes('/drafts/')) return looks < 2 ? failure('not_found','this project has no draft of TASK-0003') : fixture('draft.questions')
     return fixtureFor(url,sessions)
   })
-  const page = await view('intent','trusscalc')
+  function Page() {
+    const [revision,update] = useState(0)
+    return <Refresh.Provider value={() => update(revision + 1)}><View route={{screen:'intent', project:'trusscalc', query:''}} revision={revision}/></Refresh.Provider>
+  }
+  const page = await render(<Page/>)
   await type(page.container.querySelector('input'),'TASK-0003')
   expect(posts(calls)).toHaveLength(0)
   await click(button(page.container,'Submit intent'))
@@ -129,10 +136,11 @@ it('FR-190 F2 an intent is a job, followed every two seconds to done; the drafte
   expect(dialog()!.textContent).toContain('done')
   expect(dialog()!.textContent).toContain('answers')
   await click(button(dialog()!,'Close'))
-  expect(page.text()).toContain('draft/TASK-0003')
-  expect(page.text()).toContain('questions.md')
-  expect(button(page.container,'Reject the draft')).not.toBeNull()
-  expect(button(page.container,'Approve the draft')!.disabled).toBe(false)
+  await flush()
+  expect(page.text()).toContain('State▲ Questions to answer')
+  expect(page.text()).toContain('Waits forowner')
+  expect(button(page.container,'Reject the draft')).toBeNull()             // there is no draft to decide yet
+  expect(button(page.container,'Approve the draft')).toBeNull()
   page.unmount()
 })
 
@@ -152,17 +160,18 @@ it('FR-190 F2 a job that failed is shown as failed with the answer of the core',
   page.unmount()
 })
 
-it('FR-190 F3 a plan shows its budget used and its live state, read again every few seconds; pause needs a session and a reason', async () => {
+it('FR-190 F3 a plan shows its budget used, its state from the records and beside it the process of this server, read again every few seconds; pause needs a session and a reason', async () => {
   const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.pausePlan') : fixtureFor(url,sessions))
   const page = await view('plans','trusscalc')
   expect(page.text()).toContain('31 of 80 minutes · 0.17 of 0.42 USD')
-  expect(page.text()).toContain('running')
+  expect(page.text()).toContain('▲ Waits for the approval of a change · waits for the owner')
+  expect(page.text()).toContain('A process of this server runs the plan now')
   const live = () => calls.filter(call => call.url.startsWith('/v0/plans/PLN-20261213T100000Z-1a2b3c/live')).length
   expect(live()).toBe(1)
   await vi.advanceTimersByTimeAsync(LIVE_INTERVAL)
   await flush()
   expect(live()).toBe(2)
-  expect(button(page.container,'Start the plan')!.disabled).toBe(false)
+  expect(button(page.container,'Start the plan')!.disabled).toBe(true)     // this server runs it already
   await click(button(page.container,'Pause the plan'))
   expect(dialog()!.textContent).toContain('80 minutes · 0.42 USD')
   await type(dialog()!.querySelector('textarea'),'budget review')
@@ -174,7 +183,7 @@ it('FR-190 F3 a plan shows its budget used and its live state, read again every 
 })
 
 it('FR-192 F3 without a session the controls of the owner\'s authority are disabled and the commands shown; starting a plan stays live', async () => {
-  serve(url => fixtureFor(url, {session:'empty'}))
+  serve(url => fixtureFor(url, {session:'empty', 'plan-live':'elsewhere'}))
   const page = await view('plans','trusscalc')
   for (const label of ['Approve the plan','Pause the plan','Resume the plan']) expect(button(page.container,label)!.disabled).toBe(true)
   expect(button(page.container,'Start the plan')!.disabled).toBe(false)
@@ -195,5 +204,86 @@ it('FR-190 F4 a blocker is decided with a note, the note and the identifiers sen
   expect(posts(calls)[0].url).toBe('/v0/projects/beamcheck/blockers/BLK-20261203T082655Z-d4410f/retry')
   expect(JSON.parse(posts(calls)[0].init?.body as string)).toEqual({note:'raise the turn limit'})
   expect(dialog()!.textContent).toContain('DEC-20261220T093200Z-9e3f4a')
+  page.unmount()
+})
+
+const card = (container:Element, code:string) => [...container.querySelectorAll('article')].find(node => node.textContent!.includes(
+  fixture('plans.states').data.plans.find((plan:{state:{code:string}}) => plan.state.code === code).plan))!
+
+it('#148 W13 W15 W17 FR-164 every state of a plan is said with shape, word, reason, next step and last activity', async () => {
+  serve(url => fixtureFor(url, {session:'widened', plans:'states', 'plan-live':'empty'}))
+  const page = await view('plans','trusscalc')
+  for (const plan of fixture('plans.states').data.plans) {
+    const shown = card(page.container,plan.state.code)
+    const word = shown.querySelector('strong')!
+    expect([word.textContent,word.className]).toEqual([PLAN_STATES[plan.state.code as keyof typeof PLAN_STATES].word, PLAN_STATES[plan.state.code as keyof typeof PLAN_STATES].tone])
+    expect(shown.textContent).toContain(plan.state.text)
+    if (plan.state.command) expect(shown.textContent).toContain('Next · ' + plan.state.command)
+    expect(shown.textContent!.includes('waits for the owner')).toBe(plan.state.waits_for_owner)
+    expect(shown.textContent).toContain(plan.last_activity ? plan.last_activity.record : 'Last activity · none yet')
+    for (const task of plan.tasks) if (task.waits_for) expect(shown.textContent).toContain('Waits for ' + task.waits_for)
+  }
+  expect(page.text().match(/● Finished/g)).toHaveLength(1)                 // a plan with tasks left never says it (W17)
+  page.unmount()
+})
+
+it('#151 FR-182 a plan says why it stopped last, when, and what comes next; one without a stop says nothing', async () => {
+  serve(url => fixtureFor(url, {plans:'states', 'plan-live':'empty'}))
+  const page = await view('plans','trusscalc')
+  const stop = fixture('plans.states').data.plans.find((plan:{last_stop?:unknown}) => plan.last_stop).last_stop
+  const shown = card(page.container,'ready_to_continue').textContent
+  for (const part of ['Stopped last', stop.code, stop.text, 'Next · ' + stop.next_step, stop.record]) expect(shown).toContain(part)
+  expect(page.text().match(/Stopped last/g)).toHaveLength(1)
+  page.unmount()
+})
+
+it('#151 FR-150 a task says why its single run stopped last, also while only this machine knows it', async () => {
+  serve(url => fixtureFor(url))
+  const page = await view('workflows','trusscalc')
+  expect(page.text()).toContain('not_approved')
+  expect(page.text()).toContain('Known on this machine only')
+  page.unmount()
+})
+
+it.each([
+  ['finished', [], 'The plan is finished.'], ['paused', ['Resume the plan'], 'The plan is paused: resume it first.'],
+  ['not_approved', ['Approve the plan'], 'The plan is not approved.'], ['not_started', ['Start the plan','Pause the plan'], 'The plan is approved in its current states.'],
+  ['ready_to_continue', ['Start the plan','Pause the plan'], 'The plan is not paused.'], ['blocked', ['Pause the plan'], 'Nothing of the plan can run now: see its state.'],
+  ['waits', ['Pause the plan'], 'Nothing of the plan can run now: see its state.']
+])('#148 FR-174 the state %s of a plan leaves the controls it has a use for: %j', async (code,live,reason) => {
+  serve(url => fixtureFor(url, {session:'widened', plans:'states', 'plan-live':'empty'}))
+  const page = await view('plans','trusscalc')
+  const shown = card(page.container,code)
+  const labels = ['Approve the plan','Start the plan','Pause the plan','Resume the plan']
+  expect(labels.filter(label => !button(shown,label)!.disabled)).toEqual(live)
+  expect(shown.textContent).toContain(reason)
+  page.unmount()
+})
+
+it('#148 W3 FR-191 a plan this server did not start shows its state all the same; a process that ended is named beside it with its error', async () => {
+  serve(url => fixtureFor(url, {...sessions, 'plan-live':'elsewhere'}))
+  const page = await view('plans','trusscalc')
+  expect(page.text()).toContain('▲ Waits for the approval of a change')
+  expect(page.text()).toContain('This server runs no process for the plan.')
+  expect(page.text()).not.toMatch(/not started by|not_started/)
+  page.unmount()
+  serve(url => fixtureFor(url, {...sessions, 'plan-live':'failed'}))
+  const failed = await view('plans','trusscalc')
+  expect(failed.text()).toContain('▲ Waits for the approval of a change')
+  expect(failed.text()).toContain('The last process of this server for the plan is over')
+  expect(failed.text()).toContain('■ github_unreachable')
+  failed.unmount()
+})
+
+it('#148 W13 W15 FR-146 the inbox names a plan to approve and a plan to run, each with its control', async () => {
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.startPlan') : fixtureFor(url, {...sessions, inbox:'plans'}))
+  const page = await view('decisions','trusscalc')
+  const [approve,run] = fixture('inbox.plans').data.items
+  for (const said of ['▲ Plan to approve', '▲ Plan to run', approve.command, run.command, run.reason]) expect(page.text()).toContain(said)
+  expect(button(page.container,'Approve the plan')!.disabled).toBe(false)
+  await click(button(page.container,'Start the plan'))
+  await click(button(dialog()!,'Start the plan'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/plans/' + run.plan + '/start'])
   page.unmount()
 })

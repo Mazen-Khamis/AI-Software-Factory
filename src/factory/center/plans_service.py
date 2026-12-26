@@ -14,6 +14,10 @@ The process of the core gets the environment of the server without the path of t
 the assistant (SR-055). What `plan run` needs stays: the path of the recording key, with which it signs work orders,
 runs, evidence, blockers, role runs and reviews; the variables the configuration names as credentials of the roles;
 and the way to `gh`. The server itself holds no key and reads no key file.
+
+What the service remembers is a process, never the state of a plan: the state comes from the records and the default
+branch (`factory.application.plan_state`; FR-164, issue #148), so it is the same after a restart of the server and for a
+plan another process runs.
 """
 
 from __future__ import annotations
@@ -28,11 +32,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import local_cache, plan as plan_module
+from factory import local_cache
 from factory.application.recording import records_of
 from factory.center import resources
 
-RUNNING, PAUSED, FINISHED, FAILED, NOT_STARTED = "running", "paused", "finished", "failed", "not_started"
 POLL = 10.0                         # seconds between two looks of a running plan: it sees a pause within this time
 STOP_WAIT = 60.0                    # seconds the stop waits for the pause, and then for each plan to end by itself
 NOT_PASSED = ("FACTORY_HUMAN_KEY", "FACTORY_ASSISTANT_API_KEY")     # SR-055: the human key, and a key plan run never uses
@@ -51,8 +54,11 @@ def end_sessions_at_stop(projects: list[Path]) -> None:
     _SESSIONS[:] = projects
 
 
+NO_ANSWER = {"outcome": "environment", "data": {}, "error": {"code": "core_not_answered", "text": "the plan ended without an answer"}}
+
+
 class PlanRefused(Exception):
-    """A plan the service does not start: another plan of the project runs."""
+    """A plan the service does not start: another plan of the project runs, or the server stops."""
 
 
 def child_environment(environment: dict[str, str]) -> dict[str, str]:
@@ -95,14 +101,16 @@ class PlanService:
     def __init__(self, start_process: Callable[[list[str], Path | None, bool], Any] = spawn,
                  read_records: Callable[[Path], list] = lambda project: records_of(project, remember_checks=True).read_records(),
                  sessions: Callable[[], list[Path]] = lambda: list(_SESSIONS)) -> None:
-        self._start, self._records, self._sessions = start_process, read_records, sessions
+        self._start, self._records, self.sessions = start_process, read_records, sessions
         self._plans: dict[str, Running] = {}
-        self._lock = threading.Lock()
+        self._lock, self._closed = threading.Lock(), False
 
     def start(self, project: Path, plan: str) -> dict[str, Any]:
         """Starts `plan run` of the plan. Raises PlanRefused while another plan of the project runs."""
         with self._lock:
             busy = [p.plan for p in self._plans.values() if p.project == project and p.process.poll() is None]
+            if self._closed:
+                raise PlanRefused("the server stops; no plan starts any more")
             if busy:
                 raise PlanRefused(f"the plan {busy[0]} of this project runs; one plan runs at a time per project")
             answer = local_cache.state_folder(project) / "plans" / f"{plan}.json"
@@ -110,7 +118,7 @@ class PlanService:
             before = frozenset(record.id for record in self._records(project))
             process = self._start(core_words(project, "plan", "run", plan, "--poll", str(POLL)), answer, False)
             self._plans[plan] = Running(project, plan, process, answer, resources.now(), before)
-        return self.live(plan)
+        return live(plan, None, self.process(plan), str(project))
 
     def resume(self, project: Path, plan: str) -> dict[str, Any]:
         """`plan resume`, which the core writes at the word of a person at the terminal only, then `plan run`."""
@@ -119,26 +127,37 @@ class PlanService:
             return resumed
         return self.start(project, plan)
 
-    def live(self, plan: str) -> dict[str, Any]:
-        """The state of the plan, as the data of the resource `plan-live`."""
+    def process(self, plan: str) -> dict[str, Any] | None:
+        """The process of `plan run` this server started last for the plan; None if it started none."""
         running = self._plans.get(plan)
         if running is None:
-            return not_started(plan)
+            return None
         if running.process.poll() is not None and running.ended is None:
             running.ended = resources.now()
         answer = _answer_of(running.answer) if running.ended else None
         if running.ended and answer is None:
-            answer = {"outcome": "environment", "data": {}, "error": {"code": "core_not_answered", "text": "the plan ended without an answer"}}
-        records = self._records(running.project)
-        return {"plan": plan, "folder": str(running.project), "state": self._state(running, answer, records),
-                "started": running.started, "ended": running.ended,
+            answer = NO_ANSWER
+        return {"running": running.ended is None, "started": running.started, "ended": running.ended,
                 "stopped_by": answer["data"].get("stopped_by") if answer else None,
-                "last_record": _last_new(records, running.records_before), "error": answer["error"] if answer else None}
+                "last_record": _last_new(self._records(running.project), running.records_before), "error": answer["error"] if answer else None}
+
+    def running(self, project: Path) -> str | None:
+        """The plan of the project that runs in a process of this server."""
+        return next((p.plan for p in list(self._plans.values()) if p.project == project and p.process.poll() is None), None)
+
+    def answer(self, plan: str) -> dict[str, Any] | None:
+        """What `plan run` answered when the plan this server started last ended; None while it runs, or if it never started it."""
+        running = self._plans.get(plan)
+        if running is None or running.process.poll() is None:
+            return None
+        return _answer_of(running.answer) or NO_ANSWER
 
     def stop(self, wait: float = STOP_WAIT, sleep: Callable[[float], None] = time.sleep) -> list[dict[str, Any]]:
         """At the stop of the server: the core ends each session of the server, then pauses each running plan; each plan is
-        given `wait` seconds to end, then ended. Returns the answers of the pauses."""
-        for project in self._sessions():
+        given `wait` seconds to end, then ended. No plan starts after it. Returns the answers of the pauses."""
+        with self._lock:
+            self._closed = True                     # nothing starts beside the stop, neither a click nor the watcher
+        for project in self.sessions():
             self._ask_core(project, "session", "close", terminal=True)
         running = [p for p in self._plans.values() if p.process.poll() is None]
         paused = [self._ask_core(p.project, "plan", "pause", p.plan, "--reason", PAUSE_REASON, terminal=True) for p in running]
@@ -161,19 +180,12 @@ class PlanService:
         return _answer_of(answer) or {"outcome": "environment", "data": {}, "next": None,
                                       "error": {"code": "core_not_answered", "text": f"factory {' '.join(words[:2])} gave no answer"}}
 
-    @staticmethod
-    def _state(running: Running, answer: dict[str, Any] | None, records: list) -> str:
-        if running.ended is None:
-            return RUNNING
-        if answer["outcome"] not in resources.ANSWERED:
-            return FAILED
-        return PAUSED if plan_module.paused_by(records, running.plan) else FINISHED
 
-
-def not_started(plan: str) -> dict[str, Any]:
-    """The data of `plan-live` for a plan this server did not start."""
-    return {"plan": plan, "folder": None, "state": NOT_STARTED, "started": None, "ended": None, "stopped_by": None,
-            "last_record": None, "error": None}
+def live(plan: str, row: dict[str, Any] | None, process: dict[str, Any] | None, folder: str | None) -> dict[str, Any]:
+    """The data of `plan-live`: the state and the last activity from the row of `plan list`, None where it was not read, and
+    beside them the process of this server."""
+    return {"plan": plan, "folder": folder, "state": row and row["state"], "last_activity": row and row["last_activity"],
+            "last_stop": row and row["last_stop"], "process": process}
 
 
 def _answer_of(path: Path) -> dict[str, Any] | None:

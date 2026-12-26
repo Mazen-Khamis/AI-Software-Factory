@@ -25,15 +25,19 @@ approval, the evidence, and signs with the session key or refuses (RC-005,
 O-8 as the human corrected it on 6 Dec 2026).
 
 The third (IR-035; RC-018, RC-019): the operations of ADR-0018, points 2 and 3, and of ADR-0022, each in the pattern of
-the second, in the module `routes`: an intent and its answers, the rejection of a draft, a run, a merge, the resume and
+the second, in the module `routes`: an intent and its answers, the continuation of a draft, the rejection of a draft, a run, a merge, the resume and
 the verification of a run; and, inside the session opened when the server started, the approval of states, of a draft
 and of a plan, the decision on a blocker, the pause and the resume of a plan, the close of the session. A plan is
-started through the service of plans below. Six of these operations wait for the core for minutes and answer `202` with
+started through the service of plans below. Eight of these operations wait for the core for minutes and answer `202` with
 a job (C.1d, `jobs`); `GET /v0/jobs/<job>` reads what the server knows of it, from its memory, until the server stops.
 
 The server owns the service of plans (FR-191, `plans_service`): a plan it starts runs in a process of the core while
 no page is open, `GET /v0/plans/<plan>/live` reads its state, and when the server stops the service asks the core to
 pause every running plan before it ends.
+
+In a session (`factory serve --session`) a watcher per project carries on what a human would type next: a plan whose
+approval came, a run or a drafting job nobody follows, the local main behind GitHub (issue #139, `carry_on`). It starts the
+core as a click does, never decides, and ends first when the server stops.
 
 The stream (IR-026, proposed) carries no state. At a fixed interval the server
 asks its adapter what the picture is derived from, and when that moved it
@@ -62,9 +66,9 @@ from factory import local_cache
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, jobs, plans_service, resources, routes
+from factory.center import adapters, assistant, carry_on, jobs, plans_service, port as port_module, resources, routes
+from factory.center.port import HOST
 
-HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
 DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
 TOKENS = Path(__file__).resolve().parent / "tokens.css"         # the only colours and fonts; the page links it at /tokens.css
 MOVED = ("/next", "/next/")                     # where the frontend was served before it moved to / (ADR-0017, migration)
@@ -218,13 +222,16 @@ class Handler(BaseHTTPRequestHandler):
                                                {"action": "open the overview"}, self.server.adapter.source))
 
     def _send_plan_live(self, plan: str, case: str | None) -> None:
-        """The resource `plan-live`: what the service of this server knows of the plan; the mock answers its fixtures."""
+        """The resource `plan-live`: the state of the plan from the records of its project, and beside it the process of this
+        server that runs or ran it (FR-164, issue #148); the mock answers its fixtures."""
         plans, adapter = self.server.plans, self.server.adapter
         if plans is not None:
-            data = plans.live(plan)
-            done = {"outcome": "nothing_to_do" if data["state"] == plans_service.NOT_STARTED else "done",
-                    "next": {"command": f"factory plan status {plan}"}, "error": None}
-            answer = resources.envelope("plan-live", done, data)
+            process, (folder, row) = plans.process(plan), adapter.plan(plan)
+            if process is None and row is None:
+                return self._send_json(404, resources.failure("plan-live", "usage", "plan_unknown", f"no project of this server has "
+                                                              f"a plan {plan} it can read", {"action": "open the plans"}, adapter.source))
+            done = {"outcome": "done", "next": {"command": f"factory plan status {plan}"}, "error": None}
+            answer = resources.envelope("plan-live", done, plans_service.live(plan, row, process, folder))
         elif adapter.source == "mock":
             answer = adapter.get("plan-live", case=case)
         else:
@@ -294,6 +301,11 @@ class Server(ThreadingHTTPServer):
     """The server of the command center: one thread per request, and a browser that leaves is no error."""
 
     daemon_threads = True                           # an open stream never keeps the process alive
+    allow_reuse_address = False                     # `claim` sets the option that is right for this system
+
+    def server_bind(self) -> None:
+        port_module.claim(self.socket)
+        super().server_bind()
 
     def handle_error(self, request, client_address) -> None:
         """A connection the client closed while the server wrote is one line in the log; nothing else loses its traceback."""
@@ -305,11 +317,24 @@ class Server(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def bind(port: int) -> Server:
+    """The server on its port, which nobody else gets from now on; it answers nothing before `start`. A port that is taken
+    stops here, with who holds it, so that nothing is asked and no session is opened for a server that cannot start (#152)."""
+    try:
+        return Server((HOST, port), Handler)
+    except OSError as exc:
+        raise port_module.problem(port, exc) from None
+
+
 def make_server(adapter, port: int, events_interval: float = EVENTS_INTERVAL,
                 access: assistant.Access = assistant.Access(None), plans: plans_service.PlanService | None = None) -> Server:
     """The server, bound to 127.0.0.1 and not yet serving. Without an access the assistant is not configured; without a
     service of plans it runs none (the mock)."""
-    server = Server((HOST, port), Handler)
+    return _equip(bind(port), adapter, events_interval, access, plans)
+
+
+def _equip(server: Server, adapter, events_interval: float, access: assistant.Access, plans: plans_service.PlanService | None) -> Server:
+    """Gives a bound server what its requests read."""
     server.adapter, server.static, server.plans = adapter, static_files(), plans
     server.jobs = jobs.Jobs()                       # the jobs of the long operations (C.1d); they end with the server
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
@@ -319,15 +344,16 @@ def make_server(adapter, port: int, events_interval: float = EVENTS_INTERVAL,
     return server
 
 
-def serve(adapter, port: int, announce: Callable[[str], None], access: assistant.Access = assistant.Access(None),
+def serve(adapter, bound: Server, announce: Callable[[str], None], access: assistant.Access = assistant.Access(None),
           plans: plans_service.PlanService | None = None) -> str:
-    """Serve until interrupted with Ctrl+C or a request to end (SIGTERM; Ctrl+Break on Windows). Returns the address that was
-    served. At the end the running plans are paused first (FR-191)."""
-    server = make_server(adapter, port, access=access, plans=plans)
+    """Serve on a bound server until interrupted with Ctrl+C or a request to end (SIGTERM; Ctrl+Break on Windows). Returns the
+    address that was served. At the end the running plans are paused first (FR-191)."""
+    server = _equip(bound, adapter, EVENTS_INTERVAL, access, plans)
     address = f"http://{HOST}:{server.server_address[1]}/"
     announce(f"command center: {address}  (reads; approves on a confirmed click only while a session is open; Ctrl+C ends it)")
     announce(f"assistant: model {access.model}" if access.key else f"assistant: not configured ({assistant.KEY_VARIABLE} is not set)")
     earlier = _stop_on_request_to_end()
+    watchers = carry_on.Watchers(plans.sessions() if plans else [], plans, server.jobs, announce)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -337,6 +363,7 @@ def serve(adapter, port: int, announce: Callable[[str], None], access: assistant
             signal.signal(number, handler)
         server.stopping.set()
         server.server_close()
+        watchers.stop()                             # first what starts work by itself, then the sessions and the plans
         if plans is not None:
             for paused in plans.stop():
                 announce(f"plan: {(paused.get('error') or {}).get('text') or 'paused; factory plan resume and plan run go on from here'}")
@@ -355,9 +382,9 @@ def _stop_on_request_to_end() -> dict[int, object]:
     return {number: signal.signal(number, stop) for number in numbers}
 
 
-def start(port: int, announce: Callable[[str], None], *, mock: bool, project: Path | None) -> str:
+def start(bound: Server, announce: Callable[[str], None], *, mock: bool, project: Path | None) -> str:
     """`factory serve`: the command center for the fixtures (`mock`), for one project, or for the registered projects when
-    `project` is None, until Ctrl+C. Returns the address that was served. Raises OSError for a port that cannot be used."""
+    `project` is None, on the server `bind` returned, until Ctrl+C. Returns the address that was served."""
     if mock and not adapters.FIXTURES.is_dir():
         raise Environment("fixtures_missing", f"the fixtures of the contract are not at {adapters.FIXTURES}",
                           action("install the factory again, or run it from a checkout of its repository"))
@@ -369,4 +396,4 @@ def start(port: int, announce: Callable[[str], None], *, mock: bool, project: Pa
         adapter, use_log = adapters.RegistryAdapter(), local_cache.state_folder(registry.registry_file().parent) / assistant.USE_LOG
     listed = tuple(read_file().get(ASSISTANT_PROJECTS, ()))
     plans = None if mock else plans_service.PlanService()
-    return serve(adapter, port, announce, assistant.access_from_environment(use_log, listed), plans)
+    return serve(adapter, bound, announce, assistant.access_from_environment(use_log, listed), plans)

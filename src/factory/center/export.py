@@ -6,8 +6,14 @@ and every stylesheet of the build are written into the page, and the answers sta
 with `window.FACTORY_READ_ONLY` so that the page offers no control and asks nothing of a server.
 
 What must not get out is kept out here, not in the frontend: the answers are derived without the folder of the project,
-every command and every next step is taken out (RC-007), everything is scrubbed of what has the form of a secret, the
-token of the page is taken out, and a project that is not `open` is refused before anything is written.
+every command and every next step is taken out (RC-007), also a command or a path of a machine inside a text of a record
+(FR-166), everything is scrubbed of what has the form of a secret, the token of the page is taken out, and a project that
+is not `open` is refused before anything is written.
+
+The rule for a text is coarse and fails closed: a line is cut from the first word that may name a place on a machine to
+its end, also where that loses prose, a glob or a relative path with backslashes; a web address loses its query. This
+filter is the second line of defence; the first is the confidentiality level `open`, which the human gives a project
+whose texts may be read by everybody.
 """
 
 from __future__ import annotations
@@ -18,8 +24,8 @@ from pathlib import Path
 from typing import Any
 
 from factory import code_graph
-from factory.application import overview as overview_view, portfolio as portfolio_module, workflow
-from factory.application.scrub import scrubbed
+from factory.application import overview as overview_view, portfolio as portfolio_module, views, workflow
+from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
 
 DIST = Path(__file__).resolve().parent / "next" / "dist"
@@ -29,6 +35,13 @@ NO_SESSION = {"open": False, "session": None, "valid_until": None, "approvals_le
 _MODULE = re.compile(r'[ \t]*<script type="module"[^>]*\bsrc="([^"]+)"></script>\n?')
 _STYLESHEET = re.compile(r'[ \t]*<link rel="stylesheet"[^>]*\bhref="([^"]+)">\n?')
 _TOKEN = re.compile(r'[ \t]*<meta name="factory-token" content="">\n?')
+# A command line inside a text: `factory`, a subcommand, and the words, options and quoted values that belong to it.
+SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", "inbox", "init", "intent", "merge",
+               "overview", "plan", "portfolio", "projects", "pull", "reject", "resume", "roles", "run", "serve", "session", "shipped",
+               "status", "use", "verify", "workflow")
+_COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
+                      r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
+                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
 
 
 class ExportRefused(Exception):
@@ -42,11 +55,14 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
+    plans = [{**plan, "last_stop": views.recorded_stop(records, plan["plan"])} for plan in plans]     # a note stays on this machine
     overview["project"] = {}                                   # the folder of the project stays on this machine
     name = overview["frame"]["project"]
 
+    here = _folders(project, Path(project).resolve(), Path.home())
+
     def envelope(resource: str, data: dict[str, Any], outcome: str = "done") -> dict[str, Any]:
-        made = resources.envelope(resource, {"outcome": outcome, "next": None, "error": None}, _without_commands(data), name,
+        made = resources.envelope(resource, {"outcome": outcome, "next": None, "error": None}, _without_commands_and_paths(data, here), name,
                                   overview["commit"])
         made["derived"]["source"] = "export"
         return scrubbed(made)
@@ -62,7 +78,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
             "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}
     for plan in plans:
-        made[f"plans/{plan['plan']}/live"] = envelope("plan-live", plans_service.not_started(plan["plan"]), "nothing_to_do")
+        made[f"plans/{plan['plan']}/live"] = envelope("plan-live", plans_service.live(plan["plan"], plan, None, None))
     for requirement in overview["requirements"]:
         chain = overview_view.chain(project, records, requirement["id"])
         made[f"projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))
@@ -86,18 +102,27 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
                          "total": overview["activity"]["total"]}}
 
 
-def _without_commands(value: Any) -> Any:
-    """The same data with every command taken out: a public snapshot tells nobody what to run."""
+NOWHERE = _folders()
+
+
+def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> Any:
+    """The same data with every command taken out, also inside a text, and every path of a machine: a public snapshot tells
+    nobody what to run; `here` finds the folders of this machine. The fields stay, null, so that the answers still conform to the contract."""
     if isinstance(value, dict):
-        return {key: None if key == "command" else {name: None for name in part} if key == "commands" else _without_commands(part)
+        return {key: None if key in ("command", "next_step") else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
-    return [_without_commands(part) for part in value] if isinstance(value, list) else value
+    if isinstance(value, str):
+        return _without_paths(_COMMAND.sub("[a command]", value), here)
+    return [_without_commands_and_paths(part, here) for part in value] if isinstance(value, list) else value
 
 
 def _graph(project: Path | str) -> dict[str, Any]:
     """The graph of the code, or none if its file is not taken: an export does not fail for it."""
     try:
-        return code_graph.read(project)
+        graph = code_graph.read(project)
+        for node in graph["nodes"]:              # on Windows the file of a node has backslashes, which a text loses
+            node["file"] = node["file"] and node["file"].replace("\\", "/")
+        return graph
     except code_graph.GraphRefused:
         return {"available": False, "origin": None, "nodes": [], "links": [], "truncated": False}
 

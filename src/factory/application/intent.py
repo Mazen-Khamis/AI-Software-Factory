@@ -12,6 +12,7 @@ from typing import Any, Callable
 import factory.adapters
 import factory.records_branch
 from factory import draft as draft_module, status as status_module
+from factory.application.alone import alone
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.application.keys import _with_key
@@ -24,11 +25,23 @@ from factory.application import seams
 
 
 def intent(context: Context, task: str, text: str | None = None, *, file: str | None = None, answers: str | None = None,
-           reject: bool = False, reason: str | None = None, model: str | None = None, poll: float = 30) -> Result:
-    """Records the intent of the human for a task that does not exist yet and has the drafting agent draft it (FR-179)."""
+           reject: bool = False, reason: str | None = None, model: str | None = None, poll: float = 30, collect: bool = False) -> Result:
+    """Records the intent of the human for a task that does not exist yet and has the drafting agent draft it (FR-179).
+
+    Without a text it continues the draft: a drafting job that was started for the draft as it is now is followed, and
+    what it returned is written; if it returned nothing that can be written, a new one is started. With `collect` no job
+    is started: what the command center does without a click (issue #139).
+    """
     key = _with_key(context, "recording")
     task = _task(task)
-    text = _intent_text(text, file)
+    if collect and (text or file or answers or reject):
+        raise Usage("collect_alone", "--collect writes what a drafting job returned; it takes no intent, no answers and no rejection")
+    with alone(context, f"the draft of {task}"):
+        return _drafted(context, key, task, _intent_text(text, file), answers, reject, reason, model, poll, collect)
+
+
+def _drafted(context: Context, key, task: str, text: str | None, answers: str | None, reject: bool, reason: str | None,
+             model: str | None, poll: float, collect: bool) -> Result:
     try:
         found = draft_module.read_draft(context.project, task)
         principal = context.records.principal_of(key)
@@ -60,7 +73,7 @@ def intent(context: Context, task: str, text: str | None = None, *, file: str | 
                 raise Refused("base_moved", f"the default branch moved from {found.base[:7]} to {context.head[:7]} since the intent; "
                                             f"delete {found.branch} and write the intent again",
                               command(context.git_command(f"push origin --delete {found.branch}")))
-            found = _run_draft_job(context, found, phase, key, principal, poll)
+            found = _run_draft_job(context, found, phase, key, principal, poll, collect)
     except draft_module.DraftError as exc:
         raise Refused("draft_refused", str(exc), command(context.command(f"intent {task}"))) from None
     return _intent_result(context, found, phase)
@@ -100,28 +113,47 @@ def _answer(context: Context, found, task: str, file: str, key, principal):
     return found
 
 
-def _run_draft_job(context: Context, found, phase: str, key, principal, poll: float):
-    """One phase of the drafting job on the platform: dispatched, waited for, its patch applied to the draft branch."""
+def _run_draft_job(context: Context, found, phase: str, key, principal, poll: float, collect: bool = False):
+    """One phase of the drafting job on the platform: waited for, its patch applied to the draft branch. A job that was
+    started for this commit of the draft is taken up; only if it returned nothing that applies, and `collect` does not
+    forbid it, a new one is dispatched."""
     platform, run_id = seams.draft_platform(context), f"{found.task} {found.head}"
-    limit = draft_module.LIMITS["time_minutes"]
-    deadline = context.clock.now() + timedelta(minutes=limit + 15)
     try:
+        earlier = {run["id"] for run in platform.runs(run_id)}
+        if earlier:
+            try:
+                return _collected(context, platform, found, phase, frozenset(), key, principal, poll)
+            except (Refused, PlatformProblem, draft_module.DraftError) as exc:
+                if collect:
+                    raise
+                context.report.note(f"the drafting job before this one is of no use: {exc}")
+        elif collect:
+            raise Refused("no_draft_job", f"no drafting job was started for the draft of {found.task} as it is now; nothing was written",
+                          command(context.command(f"intent {found.task}")))
         platform.dispatch(found.job_inputs(phase))
-        with context.report.waiting(run_id, limit) as line:
-            line.to("drafting", f"phase {phase}")
-            while True:
-                runs = sorted(platform.runs(run_id), key=lambda run: (run.get("created_at", ""), run.get("id", 0)), reverse=True)
-                attempt = platform.attempt(runs[0]["id"]) if runs else None
-                if attempt is not None and attempt.get("status") == "completed":
-                    break
-                if context.clock.now() > deadline:
-                    raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
-                                          command(context.command(f"intent {found.task}")))
-                seams.sleep(poll)
-        package = platform.artifact(runs[0]["id"], "draft-package")
-        report = platform.artifact(runs[0]["id"], "draft-report") or {}
+        return _collected(context, platform, found, phase, frozenset(earlier), key, principal, poll)
     except factory.adapters.PlatformError as exc:
         raise PlatformProblem("platform", f"the drafting job could not be followed: {exc}", command(context.command(f"intent {found.task}"))) from None
+
+
+def _collected(context: Context, platform, found, phase: str, earlier: frozenset, key, principal, poll: float):
+    """The draft with what the newest drafting job returned, once it has ended; the jobs `earlier` are not asked."""
+    run_id, limit = f"{found.task} {found.head}", draft_module.LIMITS["time_minutes"]
+    deadline = context.clock.now() + timedelta(minutes=limit + 15)
+    with context.report.waiting(run_id, limit) as line:
+        line.to("drafting", f"phase {phase}")
+        while True:
+            runs = sorted((run for run in platform.runs(run_id) if run["id"] not in earlier),
+                          key=lambda run: (run.get("created_at", ""), run.get("id", 0)), reverse=True)
+            attempt = platform.attempt(runs[0]["id"]) if runs else None
+            if attempt is not None and attempt.get("status") == "completed":
+                break
+            if context.clock.now() > deadline:
+                raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
+                                      command(context.command(f"intent {found.task}")))
+            seams.sleep(poll)
+    package = platform.artifact(runs[0]["id"], "draft-package")
+    report = platform.artifact(runs[0]["id"], "draft-report") or {}
     if package is None:
         raise Refused("draft_job_failed", f"the drafting job of {found.task} ended with '{attempt.get('conclusion')}' and no package: "
                       + _draft_job_reason(report), command(context.command(f"intent {found.task}")))
@@ -182,10 +214,20 @@ def _show_redraft(context: Context, found) -> list[str]:
     return changes
 
 
-def _approve_draft(context: Context, key, task: str, from_draft: str, note: str | None, poll: float, session=None) -> Result:
+def _from_words(from_draft: str | None, draft_head: str | None) -> str:
+    """The words `--from … --draft-head …` of the command as typed, for a command that is named again. Raises Usage."""
+    if draft_head is None:
+        return f" --from {from_draft}" if from_draft else ""
+    if not from_draft or not draft_module.COMMIT.fullmatch(draft_head):
+        raise Usage("draft_head_invalid", "--draft-head takes the full commit of the draft you read (40 hexadecimal digits), with --from")
+    return f" --from {from_draft} --draft-head {draft_head}"
+
+
+def _approve_draft(context: Context, key, task: str, from_draft: str, draft_head: str | None, note: str | None, poll: float,
+                   session=None) -> Result:
     """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180); both with
     the human key, or both with the key of an open `session` (ADR-0022, decision 1)."""
-    found, data = _draft_to_merge(context, task, from_draft, {"task": task})
+    found, data = _draft_to_merge(context, task, from_draft, draft_head, {"task": task})
     if found.has_plan:
         raise Refused("draft_is_a_plan", f"the draft of {task} is the plan {found.plan}; it is approved as a plan, with one signature "
                       "for every task", command(context.command(f"approve plan {found.plan} --from {found.branch}")), data)
@@ -194,18 +236,24 @@ def _approve_draft(context: Context, key, task: str, from_draft: str, note: str 
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task} --from {found.branch}", session)
+    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task}{_from_words(from_draft, draft_head)}", session)
     sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session)
     return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False})
 
 
-def _draft_to_merge(context: Context, task: str, branch: str, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
-    """The draft the branch holds, if it may be approved as it stands; the data of the answer names it."""
+def _draft_to_merge(context: Context, task: str, branch: str, read_head: str | None, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """The draft the branch holds, if it may be approved as it stands; the data of the answer names it.
+
+    The branch name is read once, here: everything after works with the commit found. `read_head` is the commit the human
+    read, if the caller names one; a draft that has moved since is refused (issue #150)."""
     if branch != draft_module.branch_of(task):
         raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
     found = draft_module.read_draft(context.project, task)
     if found is None:
         raise Refused("no_draft", f"there is no branch {branch} in this clone", command(context.command(f"intent {task}")))
+    if read_head is not None and found.head != read_head:
+        raise Refused("draft_moved", f"nothing merged, nothing signed: {branch} is at {found.head}, you read it at {read_head}; "
+                      "it has changed since", action("read the draft again, then approve it as it is now"), data)
     problems = draft_module.approval_problems(context.project, found, context.head)
     data["draft"] = {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None, "merge": None,
                      "files": draft_module.draft_files(context.project, found)}

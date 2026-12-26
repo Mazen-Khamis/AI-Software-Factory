@@ -1,43 +1,40 @@
 // From an intent to an approved task (F2; ADR-0018 point 2, ADR-0022): the intent, the questions of the drafter and the
 // answers, the draft, its rejection with a reason or its approval, then the approval of the states. The state of a draft
-// is what the core answered last in this page: the contract has no resource that reads a draft branch yet.
+// is read from its branch (resource `draft`), never kept from an answer of this page (FR-164, issue #148).
 import {useState,type ReactNode} from 'react'
-import type {Envelope} from '../generated/envelope'
 import {Act} from './Act'
-import {answered} from './data'
+import {readOnly,useResource} from './data'
+import {Approved} from './Draft'
+import {STATES,draftPath,stateWord,type Draft} from './drafts'
 import {link} from './route'
 import type {Session} from '../generated/session'
 import {SessionFacts,useSession} from './Session'
 import {Facts,Resource,Value,ready,short} from './shared'
 
-// The data of `factory intent --json` (schemas/cli/intent.schema.json), as the action answers it.
-type Draft = {task:string, branch:string, head:string, base:string, requirement:string|null, plan:string|null, phase_run:string,
-  rejections:number, intent_files:string[], draft_files:string[], waits_for:string, redraft_changes:string[], is_plan:boolean}
 const TASK = /^TASK-\d{4}$/
 
 export function Intent({project,query,revision,task:named}:{project:string, query:string, revision:number, task?:string}) {
   const [task,name] = useState(named ?? '')
-  const [draft,hold] = useState<Draft>()
   const session = useSession(project,query,revision)
   const valid = TASK.test(task)
   const ids = {project, task}
-  const keep = (answer:Envelope) => { if (answered(answer) && 'branch' in answer.data) hold(answer.data as Draft) }
   return <>
     <section><h2>Intent for a task of {project}</h2><article>
       <label>Task identifier, for example TASK-0004 <input value={task} onChange={event => name(event.target.value.trim())} pattern="TASK-\d{4}"
         aria-invalid={task !== '' && !valid}/></label>
       {task !== '' && !valid && <p role="alert">A task identifier is TASK- and four digits.</p>}
       {valid && <div className="controls">
-        <Act op="submitIntent" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>], ['Branch', <Value of={'draft/' + task}/>]]} onAnswer={keep}/>
-        <Act op="answerQuestions" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} onAnswer={keep}/>
+        <Act op="submitIntent" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>], ['Branch', <Value of={'draft/' + task}/>]]}/>
+        <Act op="answerQuestions" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]}/>
+        <Act op="continueDraft" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]}/>
       </div>}
       <p className="dim">An intent of at most 4,000 characters is written on the branch draft/{valid ? task : 'TASK-…'} with the recording key and
-        starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way.</p>
+        starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way. If a job ended without a
+        result, continue the draft.</p>
     </article></section>
     <section><h2>Draft of {valid ? task : 'the task'}</h2>
-      {draft ? <DraftView draft={draft} project={project} session={ready(session)} onAnswer={keep}/> :
-        <p className="dim">No answer of the drafter in this page yet. Submit the intent: the drafter's answer appears here, and the draft with its
-          questions and content in <a href={link({screen:'drafts', project, task:valid ? task : undefined})}>Drafts</a>.</p>}
+      {valid ? <DraftNow key={task} project={project} task={task} query={query} revision={revision} session={ready(session)}/> :
+        <p className="dim">{readOnly ? 'The drafts are on their own screen' : 'Name a task to see where its draft is; every draft is listed'} in <a href={link({screen:'drafts', project})}>Drafts</a>.</p>}
     </section>
     <section><h2>Session that signs the approvals</h2>
       <Resource of={session} title="Session">{data => <SessionFacts project={project} session={data}/>}</Resource>
@@ -51,21 +48,27 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
   </>
 }
 
-function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string, session?:Session, onAnswer:(answer:Envelope) => void}) {
-  const ids = {project, task:draft.task}
-  const folder = draft.intent_files[0]?.replace(/\/[^/]*$/,'') || '.factory/drafts/' + draft.task
-  const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],
-    ['Base', <Value of={draft.base} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Plan', <Value of={draft.plan}/>],
-    ['Phase', <Value of={draft.phase_run}/>], ['Waits for', <Value of={draft.waits_for}/>], ['Rejections', <Value of={draft.rejections}/>],
-    ['Files of the draft', <Value of={draft.draft_files.join(', ') || null}/>], ['Changed by the redraft', <Value of={draft.redraft_changes.join(', ') || null}/>]]
+// Where the draft is, read from its branch or the default branch: the same after a reload and for a draft of the terminal.
+function DraftNow({project,task,query,revision,session}:{project:string, task:string, query:string, revision:number, session?:Session}) {
+  const loaded = useResource('draft', draftPath(project,task) + query, revision)
+  if (loaded.state === 'error') return <p className="dim">No draft shown: {loaded.text}. Submit the intent: the draft appears here and, with its
+    questions and content, in <a href={link({screen:'drafts', project})}>Drafts</a>.</p>
+  return <Resource of={loaded} title={'Draft of ' + task}>{draft => <DraftView draft={draft} project={project} session={session}/>}</Resource>
+}
+
+function DraftView({draft,project,session}:{draft:Draft, project:string, session?:Session}) {
+  const ids = {project, task:draft.task, head:draft.head}
+  const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['State', <strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>],
+    ['Waits for', <Value of={draft.waits_for}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],
+    ['Requirement', <Value of={draft.requirement}/>], ['Plan', <Value of={draft.plan?.plan ?? null}/>], ['Rejections', <Value of={draft.rejections}/>]]
+  const page = link({screen:'drafts', project, task:draft.task})
   return <article>
     <Facts rows={facts}/>
-    {draft.waits_for === 'answers' && <p>The drafter asks its questions in <code>{folder}/questions.md</code> on <code>{draft.branch}</code>: the text of
-      the questions is not delivered by a resource of the contract (not available here). Read it in the project, then answer above.</p>}
-    {draft.waits_for === 'approval' && <p>The draft waits for your approval: read its files on <code>{draft.branch}</code>, then reject it with a reason or approve it.</p>}
-    <div className="controls">
-      <Act op="rejectDraft" ids={ids} facts={facts} onAnswer={onAnswer}/>
-      <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>
-    </div>
+    {draft.state === 'ready' ? <div className="controls">
+      <Act op="rejectDraft" ids={ids} facts={facts}/>
+      {draft.plan ? <a href={page}>This draft is a plan: read its goal, tasks and budget and approve it in Drafts →</a> :
+        <Act op="approveDraft" ids={ids} facts={facts} session={session}/>}
+    </div> : draft.state === 'approved' && <p><Approved draft={draft} project={project}/></p>}
+    <p><a href={page}>Questions, answers and content of the draft →</a></p>
   </article>
 }

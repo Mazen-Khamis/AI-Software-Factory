@@ -85,10 +85,11 @@ def serving(adapter, plans=None):
 def test_a_plan_started_by_the_service_runs_to_its_end_with_no_client_connected(tmp_path, monkeypatch, capsys):
     made = project_with_plan(tmp_path, monkeypatch, capsys)
     service = PlanService(start_process=CoreInThread)
-    assert service.start(made.project.repo, PLAN)["state"] == "running"
-    until(lambda: service.live(PLAN)["state"] != "running")              # no page, no request: nothing waits for one
-    live = service.live(PLAN)
-    assert live["state"] == "finished" and live["error"] is None and live["stopped_by"] is None
+    started = service.start(made.project.repo, PLAN)
+    assert started["process"]["running"] and started["state"] is None    # no record is read for the answer of the start
+    until(lambda: not service.process(PLAN)["running"])                  # no page, no request: nothing waits for one
+    live = service.process(PLAN)
+    assert live["ended"] and live["error"] is None and live["stopped_by"] is None
     assert {order.data["task"] for order in made.records("workorder")} >= {"TASK-0001"}
     assert live["last_record"] == {"id": made.records()[-1].id, "kind": made.records()[-1].kind}
     server = serving(LiveAdapter(made.project.repo), service)            # the first client comes after the end
@@ -97,7 +98,8 @@ def test_a_plan_started_by_the_service_runs_to_its_end_with_no_client_connected(
     finally:
         server.shutdown()
         server.server_close()
-    assert status == 200 and answer["resource"] == "plan-live" and answer["data"] == service.live(PLAN)
+    assert status == 200 and answer["resource"] == "plan-live" and answer["data"]["process"] == service.process(PLAN)
+    assert answer["data"]["state"]["code"] == "waits_for_approval"           # a change waits: the plan is not finished (issue #148)
     assert list(Draft202012Validator(SCHEMA).iter_errors(answer["data"])) == []
 
 
@@ -129,8 +131,9 @@ def test_stopping_the_server_leaves_a_recorded_pause_from_which_plan_resume_and_
     assert not running.terminated and running.poll() is not None      # the plan saw the pause and ended by itself
     pause = made.records("plan-control")[-1]
     assert pause.data["action"] == "pause" and pause.data["reason"] == plans_service.PAUSE_REASON
-    live = service.live(PLAN)
-    assert live["state"] == "paused" and pause.id in live["stopped_by"] and live["last_record"] == {"id": pause.id, "kind": "plan-control"}
+    assert LiveAdapter(made.project.repo).plan(PLAN)[1]["state"]["code"] == "paused"
+    live = service.process(PLAN)
+    assert not live["running"] and pause.id in live["stopped_by"] and live["last_record"] == {"id": pause.id, "kind": "plan-control"}
     assert made.factory("plan", "resume", PLAN).code == 0
     went_on = made.factory("plan", "run", PLAN, "--json")
     assert went_on.code == 0 and went_on.json["data"]["stopped_by"] is None
@@ -174,7 +177,7 @@ def test_one_plan_runs_at_a_time_per_project(tmp_path):
     service.start(tmp_path / "trusscalc", PLAN)
     with pytest.raises(PlanRefused):
         service.start(tmp_path / "trusscalc", "PLN-20261214T100000Z-2b3c4d")
-    assert service.start(tmp_path / "beamcheck", "PLN-20261214T100000Z-2b3c4d")["state"] == "running"
+    assert service.start(tmp_path / "beamcheck", "PLN-20261214T100000Z-2b3c4d")["process"]["running"]
 
 
 @pytest.mark.req("SR-055", "FR-191")
@@ -223,17 +226,17 @@ def test_the_real_process_of_the_core_answers_into_the_state_folder_and_a_failed
     monkeypatch.delenv("FACTORY_RECORDING_KEY", raising=False)
     service = PlanService()
     service.start(made.project.repo, "PLN-20261214T100000Z-2b3c4d")            # a plan the project does not have
-    until(lambda: service.live("PLN-20261214T100000Z-2b3c4d")["state"] != "running", 120)
-    live = service.live("PLN-20261214T100000Z-2b3c4d")
-    assert live["state"] == "failed" and live["error"]["code"] and live["ended"]
+    until(lambda: not service.process("PLN-20261214T100000Z-2b3c4d")["running"], 120)
+    live = service.process("PLN-20261214T100000Z-2b3c4d")
+    assert live["error"]["code"] and live["ended"]
 
 
 @pytest.mark.req("FR-191")
 def test_the_mock_answers_the_fixtures_and_a_server_without_the_service_says_so(tmp_path, monkeypatch, capsys):
     server = serving(MockAdapter())
     try:
-        assert get(server, f"/v0/plans/{PLAN}/live")[1]["data"]["state"] == "running"
-        assert get(server, f"/v0/plans/{PLAN}/live?case=paused")[1]["data"]["state"] == "paused"
+        assert get(server, f"/v0/plans/{PLAN}/live")[1]["data"]["process"]["running"]
+        assert get(server, f"/v0/plans/{PLAN}/live?case=paused")[1]["data"]["state"]["code"] == "paused"
     finally:
         server.shutdown()
         server.server_close()
@@ -247,9 +250,13 @@ def test_the_mock_answers_the_fixtures_and_a_server_without_the_service_says_so(
     finally:
         server.shutdown()
         server.server_close()
-    service = PlanService(read_records=lambda project: [])
-    data = service.live(PLAN)
-    assert data["state"] == "not_started" and list(Draft202012Validator(SCHEMA).iter_errors(data)) == []
+    server = serving(LiveAdapter(made.project.repo), PlanService())
+    try:
+        status, answer = get(server, "/v0/plans/PLN-20261214T100000Z-2b3c4d/live")            # neither a plan of the project nor of the service
+        assert (status, answer["error"]["code"]) == (404, "plan_unknown")
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 @pytest.mark.req("FR-191")
@@ -259,6 +266,9 @@ def test_the_end_of_serve_pauses_the_plans_and_says_what_the_core_answered(monke
     class Plans:
         def __init__(self):
             self.stopped = False
+
+        def sessions(self):
+            return []
 
         def stop(self):
             self.stopped = True
@@ -270,7 +280,7 @@ def test_the_end_of_serve_pauses_the_plans_and_says_what_the_core_answered(monke
 
     monkeypatch.setattr(server_module.ThreadingHTTPServer, "serve_forever", interrupted)
     plans, said, before = Plans(), [], signal.getsignal(signal.SIGTERM)
-    server_module.serve(MockAdapter(), 0, said.append, plans=plans)
+    server_module.serve(MockAdapter(), server_module.bind(0), said.append, plans=plans)
     assert plans.stopped
     assert said[-2:] == ["plan: paused; factory plan resume and plan run go on from here",
                          "plan: plan pause is the word of a person at the terminal"]

@@ -113,13 +113,14 @@ def doctor(context: Context) -> Result:
     return Result("done", data, context.next_from_inbox())
 
 
-def _role_credential_checks(context: Context) -> list[tuple[str, bool, str]]:
-    """Whether the credential of every configured role gives this process a key, as (name of the check, ok, detail); the value
-    is read and never shown (SR-053; the acceptance of 15 Dec 2026, in which a window opened before the variable did not see it)."""
+def _role_credential_checks(context: Context, among: tuple[str, ...] | None = None) -> list[tuple[str, bool, str]]:
+    """Whether the credential of every configured role, or of those `among` them, gives this process a key, as (name of the
+    check, ok, detail); the value is read and never shown (SR-053; the acceptance of 15 Dec 2026, in which a window opened
+    before the variable did not see it)."""
     checks = []
     for role_key, table in context.config.roles.items():
         credential = table.get("credential")
-        if not credential:
+        if not credential or (among is not None and role_key not in among):
             continue
         role = roles_module.BY_KEY[role_key].name if role_key in roles_module.BY_KEY else role_key
         if role_runs.names_the_owner(credential, _forbidden_credentials(context)):

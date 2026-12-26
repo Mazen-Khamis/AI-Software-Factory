@@ -108,6 +108,7 @@ ROLES_OF_KIND = {
     "plan-control": (ROLE_FACTORY,),                 # pause and resumption of a plan (RC-015, proposed)
     "role-run": (ROLE_FACTORY,),                     # a run of a role of the team, and its review (RC-016, proposed): the core
     "review": (ROLE_FACTORY,),                       # writes them with the recording key; a role holds no key
+    "stop": (ROLE_FACTORY,),                         # why a plan or a run stopped (ADR-0024, proposed; application.stops)
 }
 
 EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
@@ -126,6 +127,7 @@ _PATHS = (
     ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
     ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
     ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
+    ("stop", re.compile(rf"^stops/(STP-{_ID})\.yaml$")),
     ("evidence", re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")),
 )
 _KEY_TYPE = re.compile(r"^(ssh-|ecdsa-|sk-)")
