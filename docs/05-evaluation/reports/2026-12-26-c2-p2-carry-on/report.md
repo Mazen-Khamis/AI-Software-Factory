@@ -36,7 +36,7 @@ To see the rule: `docs/03-architecture/spec/command-line.md`, sections 4.4 and 4
 
 ## 5. Uncertain or not done
 
-- **Nothing ran on Windows.** The held file is simulated with a `PermissionError`, and the Windows half of the lock (`msvcrt`) was never executed. Please try once: `factory serve --session`, and in a second terminal `factory run` of the same project; it must say `at_work`.
+- **The suite and the server did not run on Windows.** The coordinator ran two parts there afterwards with a throwaway script and throwaway repositories: the lock (a second process is refused with `at_work`, also for a draft; free again after the release and after the holder was killed), and the held file (`main_held`, no file of the clone changed, moved forward once the file was free). Please try once: `factory serve --session`, and in a second terminal `factory run` of the same project; it must say `at_work`.
 - No test against the real GitHub; the scenario uses the simulated GitHub and the test adapter.
 - `factory pull` starts one process every 30 seconds while a session is open and no plan runs. The cost on Windows was not measured.
 - A server that stops ends a running `resume` or `intent --collect` at once. The records keep what was written; the next start goes on from there.
