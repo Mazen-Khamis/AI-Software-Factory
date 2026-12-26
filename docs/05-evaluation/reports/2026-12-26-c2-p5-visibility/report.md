@@ -58,7 +58,7 @@ I recommend (a): the look reads only and needs no key of the factory, and the pa
 | `actionlint` on the workflows of the factory and of the project files | no finding |
 | `python tools/make_gate_script.py --check` | ok |
 | `python tools/check_packages.py` | ok |
-| `python tools/check_protected_files.py origin/main HEAD` | @@PROT@@ |
+| `python tools/check_protected_files.py origin/main HEAD` | protected-files: no finding. |
 
 `test_visibility.py` holds next step, job and agent job, the look with simulated GitHub (a fork with the same branch and a higher number, a deleted fork, a moved head, a foreign job, a foreign address, outage, rate limit) and the events (a change on GitHub, a refused start, a killed process) without a click. `live.test.tsx` holds the dialog and the rows. An earlier full run had 3 failures: lists in `test_gh_arguments.py` and `test_local_cache.py` that must name every new call and reading command. They now do.
 
