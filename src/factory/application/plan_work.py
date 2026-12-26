@@ -9,8 +9,7 @@ from typing import Any
 import factory.adapters
 from factory import grades, plan as plan_module, role_runs, use as use_module
 from factory import roles as roles_module
-from factory.application import default_branch, plan_run as looks, views
-from factory.application.alone import alone
+from factory.application import default_branch, plan_run as looks, stops, views
 from factory.application.answer import translate
 from factory.application.context import _plan_id, Context, Result
 from factory.application.errors import Environment, PlatformProblem, action, command
@@ -37,19 +36,26 @@ def plan_run(context: Context, plan_name: str, poll: float = 30) -> Result:
     verifications, starts the correction attempts, merges what is approved, and stops at a pause, at the budget and at every
     blocker (FR-182, FR-184). A passed change waits for the human unless it is grade 1 in a session (FR-183). It ends with an
     `End` in every case. `shown["review_waits"]` holds the runs whose review the next run retries."""
-    key = _with_key(context, "recording")
     plan_id = _plan_id(plan_name)
-    with alone(context):
+    with stops.recorded(context, plan_id, f"plan run {plan_id}") as following:
+        return _plan_run(context, plan_id, poll, following)
+
+
+def _plan_run(context: Context, plan_id: str, poll: float, following: stops.Following) -> Result:
+    key = following.key = _with_key(context, "recording")
+    with following.alone():
         plan = plan_module.read_plan(context.project, context.head, plan_id)
         _role_credentials_present(context, plan, _adapter_name(context, context.head))
         context.report.note(f"plan {plan_id}: {plan_module.plain(plan['goal'])}")
         work = _Work(context, plan, key)
         end = work.off(poll)
+        following.ended(end)
         if end.code not in NOT_REACHED:
             try:
                 context.records.push_records(REMOTE, signing_key=key)
             except PushFailed as exc:
                 end = End(looks.NO_GITHUB, f"{end.text}; the records branch could not be pushed: {exc}", end.next)
+                following.ended(end)
         return work.result(end)
 
 

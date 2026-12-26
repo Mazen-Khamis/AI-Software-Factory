@@ -8,6 +8,7 @@ that ends, so nothing has to be cleaned up.
 from __future__ import annotations
 
 import sys
+import time
 from contextlib import contextmanager
 from typing import BinaryIO
 
@@ -25,17 +26,41 @@ def alone(context: Context, work: str = RUNS):
     path = local_cache.state_folder(context.project) / "at-work" / f"{work}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as file:
-        try:
-            _take(file)
-        except OSError:
+        if not _taken(file):
             what = "a run or a plan" if work == RUNS else work
             raise Refused(AT_WORK, f"another process of the factory follows {what} of this project already (a terminal, or "
                           "factory serve); nothing was done twice",
-                          action("wait until it has ended, or follow it where it runs")) from None
+                          action("wait until it has ended, or follow it where it runs"))
         try:
             yield
         finally:
             _give_back(file)
+
+
+def _taken(file: BinaryIO) -> bool:
+    """Takes the lock. One that `is_free` holds for a moment is asked for again."""
+    for wait in (0.05, 0.1, None):
+        try:
+            _take(file)
+            return True
+        except OSError:
+            if wait is not None:
+                time.sleep(wait)
+    return False
+
+
+def is_free(context: Context, work: str = RUNS) -> bool:
+    """Whether no process holds the lock now: what began and did not say its end has then ended without an answer."""
+    path = local_cache.state_folder(context.project) / "at-work" / f"{work}.lock"
+    if not path.exists():
+        return True
+    try:
+        with path.open("a+b") as file:
+            _take(file)
+            _give_back(file)
+            return True
+    except OSError:
+        return False
 
 
 if sys.platform == "win32":

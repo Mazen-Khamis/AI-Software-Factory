@@ -72,6 +72,7 @@ def plan_run(session: Session, args) -> Result:
     started, approved, merged = data["started"], data["approved"], data["merged"]
     out.show(f"nothing of the plan {data['plan']} moves by itself now; {len(started)} run{'s' if len(started) != 1 else ''} started, "
              f"{len(approved)} approved with grade 1, {len(merged)} merged", "green")
+    out.show(f"why it ended: {data['end']['text']}")
     again = session.command(f"plan run {data['plan']}")
     for run in result.shown["review_waits"]:
         out.show(f"{run}: {again} again retries the review; "

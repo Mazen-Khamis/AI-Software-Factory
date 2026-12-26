@@ -43,6 +43,7 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | `factory-records` | `sessions/ends/END-….yaml` | end of a session (RC-005) | session key |
 | `factory-records` | `role-runs/RR-….yaml` | run of a role of the team on one change (RC-016, ADR-0020, proposed) | factory |
 | `factory-records` | `reviews/REV-….yaml` | review of a reviewing role: findings and verdict (RC-016, proposed) | factory |
+| `factory-records` | `stops/STP-….yaml` | why a plan or the run of a single task stopped (issue #151, [ADR-0024](../adr/ADR-0024-recorded-reason-of-a-stop.md), proposed); written only where the gate of the project knows the kind | factory |
 | the human's state, `%USERPROFILE%\.factory\general-manager\` | `runs/GMR-….yaml` | run of the General Manager (RC-017, ADR-0021, proposed); a file, not a record of a project, unsigned | – |
 | the human's state, `%USERPROFILE%\.factory\general-manager\` | `proposals/PRP-….yaml` | proposal of the General Manager (RC-017, proposed); a file, unsigned, safe to delete | – |
 | `draft/TASK-…` | `.factory/intents/TASK-…/intent.md`, `questions.md`, `answers.md`, `rejected.md` | intent of the human and the questions of the drafting agent (RC-013, section 5.1) | factory, signed with the recording key |
@@ -57,7 +58,7 @@ Artifacts on the default branch change only through an approved pull request (AD
 | Requirement, task | `REQ-0001`, `TASK-0001`, numbered in sequence, never reused | human |
 | Records | `<KIND>-<time>-<6 hex>`, for example `RUN-20261124T201503Z-3f9a0c` | factory, from the time of creation and 3 random bytes |
 
-`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`, and, with RC-005, `SES` (the grant of a session) and `END` (its end); with RC-015, `PLN` (a plan, an artifact with the form of a record identifier) and `PLC` (a plan control); with RC-016 (proposed), `RR` (a role run) and `REV` (a review). Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
+`<KIND>` is one of `APR`, `REJ`, `WO`, `RUN`, `EV`, `BLK`, `DEC`, and, with RC-005, `SES` (the grant of a session) and `END` (its end); with RC-015, `PLN` (a plan, an artifact with the form of a record identifier) and `PLC` (a plan control); with RC-016 (proposed), `RR` (a role run) and `REV` (a review); with ADR-0024 (proposed), `STP` (a stop). Before it writes a record, the core checks that the identifier does not exist yet on the records branch; if it does, it makes a new one. It never overwrites a record. The run identifier is assigned before the start and written into the work order (IR-008, DR-024). Links between files use these identifiers only (DR-006).
 
 ## 4. State identifier
 
@@ -484,6 +485,16 @@ A blocker `attempts_exhausted` (RC-015, proposed) names the run whose verificati
 plan: PLN-20261213T100000Z-1a2b3c
 action: pause                        # pause | resume
 reason: The owner wants to read the first change before the rest runs.
+```
+
+**Stop** (`stops/STP-….yaml`; issue #151, [ADR-0024](../adr/ADR-0024-recorded-reason-of-a-stop.md), proposed; added on 26 Dec 2026, not reviewed). Why a `plan run`, or the run of a single task, stopped, written by the core with the recording key. It names a `plan` or a `task`, never both. `code` is a code of command-line.md, section 4.4, the code of a refusal, or `ended_without_answer` for a process that was killed. `state` is one word for what the next step depends on: the same reason in the same state is not written twice. The record permits, stops and resumes nothing, and no rule reads it. **A gate that does not know the kind refuses every merge of the branch**, so the core writes it only where its own rule and the gate of the project, in the clone and on `origin`, know it; before that it keeps a note in its state folder (command-line.md, section 4.6).
+
+```yaml
+plan: PLN-20261213T100000Z-1a2b3c    # or task: TASK-0001
+code: main_ahead
+text: the local main has 1 commit that origin does not have; it is not moved, and nothing of it is thrown away
+next: git log --oneline origin/main..main
+state: "sha256:…"
 ```
 
 **Role run** (`role-runs/RR-….yaml`; RC-016, [ADR-0020](../adr/ADR-0020-project-agent-teams.md), proposed; added on 15 Dec 2026, not reviewed). Written by the core with the recording key when a reviewing role of the plan's team worked on the change of an Implementer's run. It names the inputs the role was given, each by kind, reference and the state of the text, so that what the role saw is on record; the model asked and reported; the credential by its name, never the key; the records it wrote; its usage in the form of a run record; and how it ended. A role run `failed` left no review and names the reason (an answer outside the forms, or a finding on a path the diff does not touch). *Changed on 15 Dec 2026 after the live acceptance, not reviewed:* the answer of the model is read tolerantly in its form (in a code fence, after prose, as JSON or YAML, the verdict in any case, `changes requested` or `changes-requested`, a path with backslashes, with `./`, absolute inside the checkout or with a trailing `:12`, `:12-20` or `#L12-L20`, which is dropped) and strictly in its meaning (any other verdict, any path the diff does not touch and any severity outside the forms still fail); an answer that is no review goes back to the same model once with the problem, and `usage` then holds both calls (`turns: 2`, the tokens and the estimate added), which count toward the budget of the plan; `estimated_cost_usd` is the cost of the reported tokens at the list price of the reported model (`src/factory/model-prices.json`), `not reported` for a model without a price; the raw answers of a failed role run are kept, unsigned and never committed, in `%USERPROFILE%\.factory\role-outputs\RR-….txt`, which the step of `plan run` and `plan status` name.

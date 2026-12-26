@@ -25,7 +25,7 @@ from typing import Any
 
 from factory import code_graph
 from factory.application import overview as overview_view, portfolio as portfolio_module, workflow
-from factory.application.scrub import scrubbed
+from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
 
 DIST = Path(__file__).resolve().parent / "next" / "dist"
@@ -42,13 +42,6 @@ SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", 
 _COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
                       r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
                       rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
-PATH = "[a local path]"
-# A web address keeps its scheme, host and path; no IP address and no name of this machine is one.
-_WEB = re.compile(r"https?://(?:[\w-]+\.)+(?!local(?:host|domain)?(?![\w-]))[a-z][\w-]*(?::\d+)?(?:/[\w./-]*)?", re.IGNORECASE)
-# What may name a place on a machine: a backslash, a percent escape, file:, a drive, a home folder, a loopback host, or a
-# slash that begins a path, also in -I/usr/include; not /v0/, the routes of the contract, and not a slash after a name.
-_SIGN = re.compile(r"\\|%[0-9a-f]{2}|\bfile:(?=\S)|(?<![a-z])[a-z]:/|~(?:[a-z_][\w.-]*)?/|localhost|\b127\.\d|0\.0\.0\.0|\[::1\]"
-                   r"|(?:^[^\w.]*|[^\w.-]|(?<!\w)-[a-z])/(?!v0/)[^/]", re.IGNORECASE)
 
 
 class ExportRefused(Exception):
@@ -106,35 +99,6 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
                        "by_status": {status: int(light["status"] == status) for status in ("blocked", "attention", "ok", "unknown")}},
             "activity": {"events": [{**event, "project": name} for event in overview["activity"]["events"]],
                          "total": overview["activity"]["total"]}}
-
-
-def _folders(*folders: Path | str) -> re.Pattern[str]:
-    """These folders of the exporting machine with either slash, single or doubled, for a text that holds one after other
-    letters or with a space before its first sign. A folder of a single name is left to _SIGN."""
-    names = [[re.escape(part) for part in re.split(r"[\\/]+", str(folder)) if part and part[-1] != ":"] for folder in folders]
-    return re.compile("|".join(r"(?<![\\/])[\\/]+" + r"[\\/]+".join(parts) + r"(?!\w)" for parts in names if len(parts) > 1) or "(?!)", re.IGNORECASE)
-
-
-def _without_paths(text: str, here: re.Pattern[str]) -> str:
-    """The text with each line cut from the first word that may name a place on a machine to its end: a folder may hold
-    spaces, so what follows is lost with it. A web address loses its query and fragment, whatever they hold."""
-    return "".join(_cut(line, here) for line in text.splitlines(keepends=True))
-
-
-def _cut(line: str, here: re.Pattern[str]) -> str:
-    kept, end = "", line[len(line.rstrip()):]
-    folder = here.search(line)
-    words = re.findall(r"\s+|\S+", line[:folder.start() + 1] if folder else line)
-    for word in words[:-1] if folder else words:                 # the last word of the cut line is where the folder begins
-        web = _WEB.search(word)
-        before, rest = (word[:web.start()], word[web.end():]) if web else (word, "")
-        rest, *query = re.split("[?#]", rest, maxsplit=1) if web else [rest]
-        if _SIGN.search(before) or _SIGN.search(rest):
-            return kept + PATH + end
-        kept += before + (web[0] if web else "") + rest
-        if query and _SIGN.search(query[0]):                     # the folder it names may go on after a space
-            return f"{kept} {PATH}{end}"
-    return kept + PATH + end if folder else kept
 
 
 NOWHERE = _folders()

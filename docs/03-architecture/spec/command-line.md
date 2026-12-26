@@ -161,6 +161,15 @@ Added on 26 Dec 2026, not reviewed. While the session of a project is open, the 
 - What was refused is not tried again until the records or `main` changed. What can pass by itself (no answer, another process at work, a held file) is tried again after 30 seconds and growing pauses up to 10 minutes, twelve times at most.
 - When the server stops, this ends first; then the sessions end and the running plans are paused.
 
+### 4.6 Why a plan or a run stopped last (issue #151)
+
+Added on 26 Dec 2026, not reviewed; the record is proposed with [ADR-0024](../adr/ADR-0024-recorded-reason-of-a-stop.md). No end is silent:
+
+- Every end of `plan run`, also a refusal before its first look, and every refusal or error of `run`, `resume` and `verify` that wrote no blocker, is kept with its code, its text, its next step and its time.
+- Beside the codes of section 4.4 it may be the code of a refusal (such as `role_credential_missing`, `not_approved`, `at_work`), `unexpected_error`, `interrupted` (Ctrl+C), or `ended_without_answer`: the process was killed, or its window or the machine was closed. The next reading command says so, and the next process that follows work of the project writes it down.
+- It is kept as a note in the state folder of this machine, and as a signed record `stop` once the gate of the project knows that kind. `at_work` stays a note: the work goes on in the other process.
+- `factory plan status` shows it for a plan, `factory workflow` for a single task until its run goes on, and so do the pages of the command center.
+
 ## 5. Behaviour
 
 **Exit codes**, the same for every subcommand:
