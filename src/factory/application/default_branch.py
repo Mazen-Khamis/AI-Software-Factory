@@ -11,8 +11,8 @@ import os
 import subprocess
 from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
 
+from factory import draft as draft_module
 from factory.application import guard
 from factory.application.context import Context, Result
 from factory.application.errors import PlatformProblem, Refused, action, command
@@ -53,14 +53,13 @@ class Patience:
 def bring(context: Context) -> Apart | None:
     """Fetches the default branch and moves the local one forward to it; None if both are at the same commit then. A clone
     without this remote has nothing to follow."""
-    repo = context.project
-    if _git(repo, "remote", "get-url", REMOTE).returncode != 0:
+    if _git(context, "remote", "get-url", REMOTE).returncode != 0:
         return None
-    fetched = _git(repo, "fetch", "--quiet", "--no-tags", REMOTE, f"+refs/heads/{MAIN}:{THERE}")
+    fetched = _git(context, "fetch", "--quiet", "--no-tags", REMOTE, f"+refs/heads/{MAIN}:{THERE}")
     if fetched.returncode != 0:
         return Apart(UNREACHABLE, f"{MAIN} could not be fetched from {REMOTE}: {_said(fetched)}",
                      command(context.git_command(f"fetch {REMOTE} {MAIN}")))
-    ahead, behind = map(int, _git(repo, "rev-list", "--left-right", "--count", f"refs/heads/{MAIN}...{THERE}").stdout.split())
+    ahead, behind = map(int, _git(context, "rev-list", "--left-right", "--count", f"refs/heads/{MAIN}...{THERE}").stdout.split())
     if ahead:
         return Apart(DIVERGED if behind else AHEAD, f"the local {MAIN} has {ahead} commit{'s' if ahead > 1 else ''} that {REMOTE} does not have"
                      + (f", and lacks {behind}" if behind else "") + "; it is not moved, and nothing of it is thrown away",
@@ -71,16 +70,16 @@ def bring(context: Context) -> Apart | None:
 def _forward(context: Context) -> Apart | None:
     """Moves the local default branch, which is behind and holds nothing of its own. While another branch is checked out only
     the reference moves; the files of the human stay as they are."""
-    repo, by_hand = context.project, command(context.git_command(f"pull --ff-only {REMOTE} {MAIN}"))
+    by_hand = command(context.git_command(f"pull --ff-only {REMOTE} {MAIN}"))
     behind = f"the local {MAIN} is behind {REMOTE} and could not be moved forward: "
-    if _git(repo, "symbolic-ref", "--quiet", "HEAD").stdout.strip() != f"refs/heads/{MAIN}":
-        moved = _git(repo, "fetch", "--quiet", ".", f"{THERE}:refs/heads/{MAIN}")
+    if _git(context, "symbolic-ref", "--quiet", "HEAD").stdout.strip() != f"refs/heads/{MAIN}":
+        moved = _git(context, "fetch", "--quiet", ".", f"{THERE}:refs/heads/{MAIN}")
         return None if moved.returncode == 0 else Apart(ELSEWHERE, behind + _said(moved), action(
             f"in the folder where {MAIN} is checked out: git pull --ff-only {REMOTE} {MAIN}"))
-    held = _held_file(repo)
+    held = _held_file(context)
     if held:
         return Apart(HELD, f"{behind}another program holds the file {held}", action(f"close the program that holds {held}"))
-    moved = _git(repo, "merge", "--ff-only", "--quiet", THERE)
+    moved = _git(context, "merge", "--ff-only", "--quiet", THERE)
     if moved.returncode == 0:
         return None
     said = _said(moved)
@@ -89,12 +88,12 @@ def _forward(context: Context) -> Apart | None:
     return Apart(DIRTY, f"{behind}{said}", action(f"commit, stash or move away what git names, then: {by_hand['command']}"))
 
 
-def _held_file(repo: Path) -> str | None:
+def _held_file(context: Context) -> str | None:
     """A file the move would replace and another program holds (Windows). Git finds out half way through and leaves files of
     two commits behind, so it is asked before: renaming a file to its own name needs the same right and changes nothing."""
-    changed = _git(repo, "diff", "--name-only", "--no-renames", "-z", f"refs/heads/{MAIN}", THERE).stdout.split("\0")
+    changed = _git(context, "diff", "--name-only", "--no-renames", "-z", f"refs/heads/{MAIN}", THERE).stdout.split("\0")
     for name in filter(None, changed):
-        path = repo / name
+        path = context.project / name
         try:
             if path.is_file():
                 os.rename(path, path)
@@ -128,11 +127,18 @@ def after_a_merge(context: Context) -> dict[str, str] | None:
     return apart.lift
 
 
-def _git(repo: Path, *words: str) -> subprocess.CompletedProcess:
-    """A call of Git that asks nobody for a password and ends in time."""
-    environment = dict(os.environ, LC_ALL="C", GIT_TERMINAL_PROMPT="0")
+def _git(context: Context, *words: str) -> subprocess.CompletedProcess:
+    """A call of Git that asks nobody for a password and ends in time. No hook and no monitor command of the clone runs, and
+    Git and what it starts see no key and no credential of the factory; the configuration of the user is read, because it
+    names the credentials of the remote."""
+    dropped = {*draft_module._UNSET, *(str(role.get("credential")).upper() for role in context.config.roles.values())}
+    environment = {name: value for name, value in os.environ.items()
+                   if name.upper() not in dropped and not name.upper().startswith("FACTORY_")}
+    environment.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0")
+    command_line = ["git", "-C", str(context.project), "-c", f"core.hooksPath={draft_module._scratch() / 'no-hooks'}",
+                    "-c", "core.fsmonitor=false", *words]
     try:
-        return subprocess.run(["git", "-C", str(repo), *words], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+        return subprocess.run(command_line, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
                               errors="replace", env=environment, timeout=ANSWER_WITHIN)
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(words, 1, "", f"no answer within {ANSWER_WITHIN} seconds")

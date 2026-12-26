@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
-from typing import Any
+from typing import Any, Callable
 
 import factory.adapters
 from factory import grades, plan as plan_module, role_runs, use as use_module
@@ -16,7 +16,8 @@ from factory.application.context import _plan_id, Context, Result
 from factory.application.errors import Environment, PlatformProblem, action, command
 from factory.application.keys import _forbidden_credentials, _open_session, _with_key
 from factory.application.recording import (
-    _decide_command, adapter_name as _adapter_name, approve_change, merge_change, NO_ANSWER, REMOTE, STILL_OPEN, TEST_ADAPTER,
+    _decide_command, adapter_name as _adapter_name, approve_change, merge_change, NO_ANSWER, PlanPaused, REMOTE, STILL_OPEN,
+    TEST_ADAPTER,
 )
 from factory.application.plan_run import End
 from factory.application.session import end_if_spent
@@ -59,6 +60,10 @@ STOPPED = (looks.PAUSED, looks.BLOCKED, looks.BUDGET, *APART, *NOT_REACHED)     
 FRESH = timedelta(seconds=30)               # how old the last fetch of the default branch may be while only runs are followed
 
 
+class _Halt(Exception):
+    """A pause, a blocker or the budget that came while a look was under way: nothing more is approved, merged or started."""
+
+
 class _Work:
     """One `plan run`: what it did so far, and the look at the plan it repeats until nothing moves by itself."""
 
@@ -82,6 +87,8 @@ class _Work:
         while True:
             try:
                 end = self._look_once()
+            except _Halt as halt:
+                end = self._stopped(str(halt))
             except Exception as exc:
                 error = translate(exc)
                 if error.outcome != "platform":
@@ -109,6 +116,8 @@ class _Work:
         if apart is not None and apart.code == default_branch.UNREACHABLE:
             return End(apart.code, apart.text, apart.lift)          # nothing is asked of a GitHub that does not answer
         seen = self._see()
+        if seen.stop:                               # it came while the default branch was fetched
+            return self._stopped(seen.stop)
         in_flight = seen.in_flight
         head = self.context.head
         controller = self.context.controller(_adapter_name(self.context, head), self.key, check_project=True)
@@ -127,9 +136,16 @@ class _Work:
 
     def _see(self) -> looks.Look:
         head = self.context.head
-        seen = looks.look(self.context.project, self.context.read(), head, self.plan)
+        self.read = self.context.read()
+        seen = looks.look(self.context.project, self.read, head, self.plan)
         self.state = seen.state(head)
         return seen
+
+    def _go_on(self) -> None:
+        """Asked directly before each act: a review or GitHub may have taken minutes since the look. Raises _Halt if a pause,
+        a blocker or the budget holds the plan now. While the records branch has not moved, nothing is read or checked again."""
+        if self.context.read() is not self.read and (stop := self._see().stop):
+            raise _Halt(stop)
 
     def _follow_default_branch(self, seen: looks.Look) -> default_branch.Apart | None:
         """Brings the local default branch to the one of origin: before every step that starts, grades or merges, else every
@@ -164,12 +180,12 @@ class _Work:
         plan (FR-183). True if the next look has something new to see."""
         moved, adapter = False, _adapter_name(self.context, head)
         for run in seen.reviews:
-            state = _reviewed(self.context, run, self.plan, adapter, self.key, self.note, self.refused)
+            state = _reviewed(self.context, run, self.plan, adapter, self.key, self.note, self.refused, self._go_on)
             if state == REVIEW_WAITS and run not in self.review_waits:
                 self.review_waits.append(run)
             if state == REQUESTED:
                 moved = True                                 # the next look starts the correction attempt
-            if state == GRADE_NOW and _grade_one(self.context, run, self.plan, head, self.note, self.refused):
+            if state == GRADE_NOW and _grade_one(self.context, run, self.plan, head, self.note, self.refused, self._go_on):
                 self.approved.append(run)
                 seen.merges.insert(0, run)
                 return True
@@ -178,8 +194,11 @@ class _Work:
     def _merge(self, seen: looks.Look) -> bool:
         """Merges the first approved change that can be merged. True if the default branch or the records moved."""
         for run in list(seen.merges):
+            self._go_on()
             try:
-                step = merge_change(self.context.project, self.context.github, self.key, run)
+                step = merge_change(self.context.project, self.context.github, self.key, run, self.context.read())
+            except PlanPaused:                               # written in this moment: the next look names it
+                return True
             except ChangeRefused as exc:                     # it may have been merged on GitHub since the last fetch
                 before = self.context.head
                 if default_branch.bring(self.context) is None and self.context.head != before:
@@ -208,6 +227,7 @@ class _Work:
         """Starts the tasks that may start. True if one started; an End if a refusal wrote a blocker."""
         moved = False
         for task in seen.starts:
+            self._go_on()
             answer = controller.start_task(task, head)
             if isinstance(answer, StartedRun):
                 self.started.append(answer.run_id)
@@ -288,7 +308,8 @@ def _role_credentials_present(context: Context, plan: dict[str, Any], adapter_na
                                      f"after that, then run {context.command('plan run ' + plan['id'])} again"))
 
 
-def _grade_one(context: Context, run: str, plan: dict[str, Any], head: str, note, refused: dict[str, str]) -> bool:
+def _grade_one(context: Context, run: str, plan: dict[str, Any], head: str, note, refused: dict[str, str],
+               go_on: Callable[[], None]) -> bool:
     """Approves a passed change of the plan with the session key if it is grade 1 and a session covers the plan (FR-183).
 
     Without an open session the change waits for the human and nothing is
@@ -303,6 +324,7 @@ def _grade_one(context: Context, run: str, plan: dict[str, Any], head: str, note
     if graded.grade != 1:
         why = "; ".join(f"{name}: {problem}" for name, problem in graded.failed.items())
         return _waits(refused, run, f"grade 2, a human approves it: {why}", note)
+    go_on()
     try:
         step = approve_change(context.project, context.github, None, run, session=opened, default_head=head, clock=context.clock, graded=graded)
     except ChangeRefused as exc:
@@ -317,7 +339,8 @@ def _grade_one(context: Context, run: str, plan: dict[str, Any], head: str, note
 GRADE_NOW, REQUESTED, REVIEW_WAITS = "grade", "requested", "waits"  # what follows the reviews of a change in `plan run`
 
 
-def _reviewed(context: Context, run: str, plan: dict[str, Any], adapter_name: str, key: str, note, refused: dict[str, str]) -> str:
+def _reviewed(context: Context, run: str, plan: dict[str, Any], adapter_name: str, key: str, note, refused: dict[str, str],
+              go_on: Callable[[], None]) -> str:
     """Runs every reviewing role of the plan's team that has not reviewed the head of the change yet (FR-187; ADR-0020, point 4).
 
     One role run and one review each, written by the core with the recording
@@ -333,6 +356,7 @@ def _reviewed(context: Context, run: str, plan: dict[str, Any], adapter_name: st
     for role in roles_module.reviewing(team):
         if role.key in verdicts:
             continue
+        go_on()
         performed = _perform_role(context, role, view, adapter_name, key)
         if isinstance(performed, str):
             _waits(refused, run, performed, note)
@@ -342,6 +366,7 @@ def _reviewed(context: Context, run: str, plan: dict[str, Any], adapter_name: st
         if performed.verdict == role_runs.CHANGES_REQUESTED:
             requesting.append(role.name)
     if requesting:
+        go_on()
         note(f"{run}: changes requested by the {', '.join(requesting)}; a correction attempt follows within attempts.max")
         return REQUESTED
     return GRADE_NOW
