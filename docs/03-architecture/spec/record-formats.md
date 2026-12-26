@@ -288,7 +288,7 @@ policy: "sha256:…"                   # the hash of .factory/policy.yaml at the
 valid_until: 2026-12-05T13:00:00Z    # at most twelve hours after created (ADR-0022), and not more than the policy allows
 max_approvals: 10                    # at most fifty (RC-020), and not more than the policy allows
 plans: [PLN-20261213T100000Z-1a2b3c]  # RC-015, proposed: the plans whose routine changes the core approves by itself in this session
-                                     # (`factory session open --plan`); only plans the policy allows; absent for a session of changes only
+                                     # (`factory session open --plan`; `factory serve --session` names every unfinished plan the policy allows); only plans the policy allows; absent for a session of changes only
 ```
 
 **End of a session** (`sessions/ends/END-….yaml`, schema `factory/session-end/1`; RC-005). Written by `factory session close`, signed with the session key, before `valid_until`; after it the session has ended by its time and no end record is written. Since ADR-0022 also written by the core when the session has given its count, and, through `factory session close`, when `factory serve --session` stops; the key is deleted in each case.

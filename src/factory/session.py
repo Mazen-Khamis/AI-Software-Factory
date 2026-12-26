@@ -301,7 +301,9 @@ class OpenSession:
         if plan is not None and policy is not None and not policy.allows_plan(plan):
             found.append(f"the policy does not allow a session to approve changes of the plan {plan} by itself")
         if plan is not None and plan not in self.plans:
-            found.append(f"the session {self.id} was not opened for the plan {plan}")
+            found.append(f"the session {self.id} was not opened for the plan {plan}: it was opened before this plan was on the "
+                         "default branch, or without it" + ("" if policy is not None and not policy.allows_plan(plan) else
+                         "; stop the server and start it again with factory serve --session: the new session covers the plan"))
         return found
 
 
