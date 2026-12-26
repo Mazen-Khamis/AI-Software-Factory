@@ -77,7 +77,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
             "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}
     for plan in plans:
-        made[f"plans/{plan['plan']}/live"] = envelope("plan-live", plans_service.not_started(plan["plan"]), "nothing_to_do")
+        made[f"plans/{plan['plan']}/live"] = envelope("plan-live", plans_service.live(plan["plan"], plan, None, None))
     for requirement in overview["requirements"]:
         chain = overview_view.chain(project, records, requirement["id"])
         made[f"projects/{name}/chains/{requirement['id']}"] = envelope("chain", resources.chain(overview, chain))

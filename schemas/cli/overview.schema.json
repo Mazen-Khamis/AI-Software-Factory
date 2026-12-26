@@ -510,11 +510,13 @@
             "properties": {
               "kind": {
                 "enum": [
+                  "approve_plan",
                   "approve_states",
                   "approve_change",
                   "blocker",
                   "merge",
-                  "open_run"
+                  "open_run",
+                  "run_plan"
                 ]
               },
               "task": {
@@ -554,6 +556,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "plan": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -562,7 +575,8 @@
               "run",
               "record",
               "reason",
-              "command"
+              "command",
+              "plan"
             ],
             "additionalProperties": false
           }

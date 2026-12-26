@@ -66,6 +66,80 @@
                   }
                 ]
               },
+              "state": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "finished",
+                      "paused",
+                      "budget_exceeded",
+                      "blocked",
+                      "waits_for_approval",
+                      "ready_to_merge",
+                      "not_approved",
+                      "in_progress",
+                      "not_started",
+                      "ready_to_continue",
+                      "waits"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "waits_for_owner": {
+                    "type": "boolean"
+                  },
+                  "can_run": {
+                    "type": "boolean"
+                  },
+                  "can_approve": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "code",
+                  "text",
+                  "command",
+                  "waits_for_owner",
+                  "can_run",
+                  "can_approve"
+                ],
+                "additionalProperties": false
+              },
+              "last_activity": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "string"
+                      },
+                      "record": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "record"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "attempts_max": {
                 "type": "integer",
                 "minimum": 0
@@ -176,6 +250,16 @@
                         {
                           "type": "string",
                           "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "waits_for": {
+                      "anyOf": [
+                        {
+                          "type": "string"
                         },
                         {
                           "type": "null"
@@ -367,6 +451,7 @@
                     "attempts",
                     "run",
                     "open_blocker",
+                    "waits_for",
                     "runs"
                   ],
                   "additionalProperties": false
@@ -537,6 +622,8 @@
               "plan",
               "goal",
               "approval",
+              "state",
+              "last_activity",
               "attempts_max",
               "team",
               "tasks",

@@ -1,16 +1,23 @@
 {
   "schema": "factory/command-center/0",
   "resource": "plan-live",
-  "outcome": "nothing_to_do",
+  "outcome": "done",
   "data": {
     "plan": "PLN-20261213T100000Z-1a2b3c",
-    "folder": null,
-    "state": "not_started",
-    "started": null,
-    "ended": null,
-    "stopped_by": null,
-    "last_record": null,
-    "error": null
+    "folder": "C:/work/trusscalc",
+    "state": {
+      "code": "not_started",
+      "text": "the plan PLN-20261213T100000Z-1a2b3c is approved and was never started",
+      "command": "factory plan run PLN-20261213T100000Z-1a2b3c",
+      "waits_for_owner": true,
+      "can_run": true,
+      "can_approve": false
+    },
+    "last_activity": {
+      "at": "2026-12-13T10:15:00Z",
+      "record": "APR-20261213T101500Z-2b3c4d"
+    },
+    "process": null
   },
   "next": {
     "command": "factory plan status PLN-20261213T100000Z-1a2b3c"

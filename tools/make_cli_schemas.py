@@ -76,8 +76,9 @@ LIGHT_STATUS = ["blocked", "attention", "ok", "unknown"]
 INIT_RESULTS = ["READY", "SETUP INCOMPLETE", "BLOCKED"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
 inbox_item = obj({
-    "kind": {"enum": ["approve_states", "approve_change", "blocker", "merge", "open_run"]}, "task": task,
-    "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text)})
+    "kind": {"enum": ["approve_plan", "approve_states", "approve_change", "blocker", "merge", "open_run", "run_plan"]}, "task": task,
+    "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text),
+    "plan": maybe(plan)})                                      # of approve_plan and run_plan (issue #148)
 cost = {"type": "number", "minimum": 0}
 use_row = obj({
     "access": text, "model": text, "runs": number, "unknown_runs": number,
@@ -88,6 +89,9 @@ RESULTS = ["passed", "failed", "not executable"]
 PLAN_ENDS = ["finished", "paused", "blocked", "budget_exceeded", "waits_for_approval", "waits", "review_failed", "start_refused",
              "merge_refused", "github_unreachable", "origin_unreachable", "main_held", "main_dirty", "main_ahead", "main_diverged",
              "main_in_another_worktree"]
+# where a plan is, from its records alone (command-line.md, section 4.6); the codes of `application.plan_state`
+PLAN_STATES = ["finished", "paused", "budget_exceeded", "blocked", "waits_for_approval", "ready_to_merge", "not_approved", "in_progress",
+               "not_started", "ready_to_continue", "waits"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
 STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
@@ -122,9 +126,12 @@ attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "ou
                    "verification": maybe(text), "approval": maybe(rid("APR")), "grade": maybe({"const": 1}),
                    "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text), "reviews": many(review_row)})
 plan_status_fields = {
-    "plan": plan, "goal": text, "approval": maybe(rid("APR")), "attempts_max": number, "team": many(team_row),
+    "plan": plan, "goal": text, "approval": maybe(rid("APR")),
+    "state": obj({"code": {"enum": PLAN_STATES}, "text": text, "command": maybe(text), "waits_for_owner": flag, "can_run": flag, "can_approve": flag}),
+    "last_activity": maybe(obj({"at": text, "record": text})), "attempts_max": number, "team": many(team_row),
     "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
-                       "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "runs": many(attempt_row)})),
+                       "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "waits_for": maybe(text),
+                       "runs": many(attempt_row)})),
     "budget": budget, "used": obj({"minutes": {"type": "number", "minimum": 0}, "cost_usd": maybe(cost), "runs": number, "open_runs": number,
                  "role_runs": number}),
     "over_budget": maybe(text), "paused_by": many(rid("BLK")), "paused_by_control": maybe(rid("PLC")), "paused": flag,

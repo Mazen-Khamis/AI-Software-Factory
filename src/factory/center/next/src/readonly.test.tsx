@@ -7,7 +7,7 @@ import ready from './test-fixtures/draft.ready.json'
 
 const snapshot = Object.fromEntries([['overview','overview.normal'], ['portfolio','portfolio.normal'], ['inbox','inbox.normal'], ['projects','projects.normal'],
   ['projects/trusscalc','project.warning'], ['projects/trusscalc/session','session.widened'], ['projects/trusscalc/plans','plans.normal'],
-  ['projects/trusscalc/workflow','workflow.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.paused']].map(([key,name]) => [key, fixture(name)]))
+  ['projects/trusscalc/workflow','workflow.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.elsewhere']].map(([key,name]) => [key, fixture(name)]))
 Object.assign(snapshot, {'projects/trusscalc/drafts':drafts, 'projects/trusscalc/drafts/TASK-0004':questions, 'projects/trusscalc/drafts/TASK-0003':ready})
 
 async function open(hash:string) {
@@ -48,7 +48,9 @@ it('FR-194 the snapshot shows the session, the inbox and the plans of the open p
   page.unmount()
   const plans = await open('#/projects/trusscalc/plans')
   expect(plans.text()).toContain('31 of 80 minutes')
-  expect(plans.text()).toContain('paused')
+  expect(plans.text()).toContain('▲ Waits for the approval of a change · waits for the owner')
+  expect(plans.text()).toContain('Last activity · 2026-12-13 11:40')
+  expect(plans.text()).not.toContain('process')                            // what a server runs is no fact of the project
   plans.unmount()
   const project = await open('#/projects/trusscalc')
   expect(project.text()).toContain('SES-20261220T070000Z-7a8b9c')
@@ -86,6 +88,7 @@ const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries
 const STATES:Record<string,Record<string,unknown>> = {
   normal:cased({}),
   'no session':cased({session:'empty'}),
+  'every state of a plan':cased({plans:'states', inbox:'plans', 'plan-live':'failed'}),
   empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
   'stale or partial':(({portfolio:_, ...rest}) => rest)(cased({overview:'partial', session:'empty'})),
   error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', workflow:'error', session:'error', portfolio:'error'}),

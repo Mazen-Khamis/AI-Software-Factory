@@ -1,0 +1,42 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "draft",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "task": "TASK-0010",
+    "branch": "draft/TASK-0010",
+    "state": "drafting",
+    "created": "2026-12-24T09:28:00Z",
+    "waits_for": "drafter",
+    "merged": null,
+    "head": "8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b",
+    "requirement": "REQ-0008",
+    "rejections": 0,
+    "phase_due": "questions",
+    "intent": "Report the axial force of every member as a list, so that a report can be printed.",
+    "questions": [],
+    "answers": null,
+    "content": null,
+    "plan": null
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

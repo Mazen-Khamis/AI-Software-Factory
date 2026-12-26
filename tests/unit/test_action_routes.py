@@ -113,8 +113,8 @@ class Plans:
         if self.busy:
             raise PlanRefused("the plan PLN-20261201T000000Z-000000 of this project runs; one plan runs at a time per project")
         self.started.append((project, plan))
-        return {"plan": plan, "folder": str(project), "state": "running", "started": "2026-12-20T09:30:00Z", "ended": None,
-                "stopped_by": None, "last_record": None, "error": None}
+        return {"plan": plan, "folder": str(project), "state": None, "last_activity": None,
+                "process": {"running": True, "started": "2026-12-20T09:30:00Z", "ended": None, "stopped_by": None, "last_record": None, "error": None}}
 
 
 @contextmanager
@@ -368,7 +368,7 @@ def test_a_plan_is_started_through_the_service_of_plans_and_one_plan_runs_at_a_t
     path = EXAMPLES["startPlan"][0]
     with page_of(OneProject(tmp_path), plans) as page:
         status, answer = post(page, path)
-        assert status == 200 and answer["data"]["state"] == "running" and answer["next"]["command"] == f"factory plan status {PLAN}"
+        assert status == 200 and answer["data"]["process"]["running"] and answer["next"]["command"] == f"factory plan status {PLAN}"
         plans.busy = True
         status, answer = post(page, path)
         assert status == 409 and answer["error"]["code"] == "plan_busy"

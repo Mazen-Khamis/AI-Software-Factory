@@ -12,11 +12,13 @@
         "properties": {
           "kind": {
             "enum": [
+              "approve_plan",
               "approve_states",
               "approve_change",
               "blocker",
               "merge",
-              "open_run"
+              "open_run",
+              "run_plan"
             ],
             "x-status": "Implemented",
             "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
@@ -69,6 +71,19 @@
             "x-status": "Implemented",
             "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
           },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "`plan` of an item of `factory inbox --json`: the plan of `approve_plan` and `run_plan`, whose `task` is the first task concerned; null for the other kinds (issue #148)"
+          },
           "project": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]*$",
@@ -104,7 +119,8 @@
           "record",
           "reason",
           "command",
-          "project"
+          "project",
+          "plan"
         ],
         "additionalProperties": false
       },

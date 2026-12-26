@@ -13,6 +13,18 @@
         "plan": "PLN-20261213T100000Z-1a2b3c",
         "goal": "Report the force of every member and the reaction at every support",
         "approval": "APR-20261213T101500Z-2b3c4d",
+        "state": {
+          "code": "waits_for_approval",
+          "text": "TASK-0002 waits for the owner's approval of the change of the run RUN-20261213T103100Z-5e6f7a",
+          "command": "factory approve change RUN-20261213T103100Z-5e6f7a",
+          "waits_for_owner": true,
+          "can_run": true,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-13T11:40:00Z",
+          "record": "APR-20261213T114000Z-6f7a8b"
+        },
         "attempts_max": 3,
         "team": [
           {
@@ -61,6 +73,7 @@
             "attempts": 2,
             "run": "RUN-20261213T110500Z-4d5e6f",
             "open_blocker": null,
+            "waits_for": null,
             "runs": [
               {
                 "run": "RUN-20261213T103000Z-3c4d5e",
@@ -114,6 +127,7 @@
             "attempts": 1,
             "run": "RUN-20261213T103100Z-5e6f7a",
             "open_blocker": null,
+            "waits_for": "the owner's approval of the change of the run RUN-20261213T103100Z-5e6f7a",
             "runs": [
               {
                 "run": "RUN-20261213T103100Z-5e6f7a",
@@ -142,6 +156,7 @@
             "attempts": 0,
             "run": null,
             "open_blocker": null,
+            "waits_for": "the merge of TASK-0002",
             "runs": []
           }
         ],

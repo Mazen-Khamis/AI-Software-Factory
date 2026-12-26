@@ -113,7 +113,7 @@ Rules of the panel: only a committed utterance reaches a model. A navigation hap
 | red | `signature_invalid` | a record of the project has no valid signature of its role |
 | red | `environment_failed` | a check of `doctor` failed |
 | red | `limit_hit` | a run ended at its time, turn or run limit and its blocker is open |
-| yellow | `decision_waiting` | states or a change wait for approval, or a change is ready to merge |
+| yellow | `decision_waiting` | states, a plan or a change wait for approval, a change is ready to merge, or an approved plan is to be run |
 | yellow | `state_stale` | a task is `stale`: its approved states are no longer the current ones |
 | yellow | `run_in_progress` | a run is open and within its limits |
 | yellow | `anomaly` | Future: a run lies far from the median of the project (section below) |

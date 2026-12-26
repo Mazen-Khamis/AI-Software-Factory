@@ -4,7 +4,7 @@
 import {useState,type ReactNode} from 'react'
 import {Act} from './Act'
 import {readOnly,useResource} from './data'
-import {CONTENT,STATES,answersText,drafterIsDue,draftPath,draftsPath,filesOf,type Draft} from './drafts'
+import {CONTENT,STATES,answersText,draftPath,draftsPath,filesOf,stateWord,type Draft} from './drafts'
 import {link} from './route'
 import {ApprovePlanDraft,PlanDraft} from './PlanDraft'
 import {useSession} from './Session'
@@ -19,7 +19,7 @@ export function DraftList({project,query,revision}:Where) {
       <thead><tr><th scope="col">Task</th><th scope="col">State</th><th scope="col">Branch</th><th scope="col">Created (UTC)</th></tr></thead>
       <tbody>{data.drafts.map(draft => <tr key={draft.task}>
         <td><a href={link({screen:'drafts', project, task:draft.task, query})}><Value of={draft.task}/></a></td>
-        <td><strong className={STATES[draft.state]?.tone}>{STATES[draft.state]?.word ?? draft.state}</strong></td>
+        <td><strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>{draft.merged && <><br/><Approved draft={draft} project={project}/></>}</td>
         <td><Value of={draft.branch}/></td><td><Value of={draft.created} format={when}/></td>
       </tr>)}</tbody></table> :
       <p className="dim">No draft in {project}. A draft appears here once an intent is submitted for a task
@@ -33,7 +33,7 @@ export function DraftPage({project,task,query,revision}:Where & {task:string}) {
   const loaded = useResource('draft', draftPath(project,task) + query, revision)
   return <Resource of={loaded} title={'Draft ' + task}>{draft => {
     const facts:[string,ReactNode][] = [['Project', <Value of={project}/>], ['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>],
-      ['State', <strong className={STATES[draft.state]?.tone}>{STATES[draft.state]?.word ?? draft.state}</strong>], ['Created (UTC)', <Value of={draft.created} format={when}/>],
+      ['State', <strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>], ['Merge commit', <Value of={draft.merged?.commit ?? null} format={short}/>], ['Created (UTC)', <Value of={draft.created} format={when}/>],
       ['Head commit', <Value of={draft.head} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Rejections', <Value of={draft.rejections}/>]]
     return <>
       <section><h2>Draft {draft.task} of {project}</h2><article><Facts rows={facts}/>
@@ -53,7 +53,7 @@ export function DraftPage({project,task,query,revision}:Where & {task:string}) {
 // Each question with its answer, or a field for it; the answers are sent together once every open question has one.
 function Questions({draft,project,facts}:{draft:Draft, project:string, facts:[string,ReactNode][]}) {
   const [typed,edit] = useState<Record<number,string>>({})
-  if (!draft.questions.length) return <p className="dim">The drafter asked no question.</p>
+  if (!draft.questions.length) return <p className="dim">{draft.phase_due === 'questions' ? 'The drafter has not asked its questions yet.' : 'The drafter asked no question.'}</p>
   const text = answersText(draft.questions,typed)
   const open = draft.questions.some(question => question.answer === null)
   return <article><ol>{draft.questions.map(question => <li key={question.number} value={question.number}>
@@ -69,6 +69,24 @@ function Questions({draft,project,facts}:{draft:Draft, project:string, facts:[st
   </article>
 }
 
+// Where an approved draft went: its plan, or its task in the project.
+export function Approved({draft,project}:{draft:Pick<Draft,'task'|'merged'>, project:string}) {
+  return draft.merged?.plan ? <a href={link({screen:'plans', project})}>Plan {draft.merged.plan} →</a> :
+    <a href={link({screen:'project', project, task:draft.task})}>Task {draft.task} →</a>
+}
+
+// What happens next with a draft that waits for no decision.
+function nextText(draft:Draft) {
+  if (draft.state === 'approved') return 'Approved: the ' + (draft.plan ? 'plan' : 'task') + ' is on the default branch.' +
+    (readOnly ? '' : draft.plan ? ' Start it in Plans.' : ' Approve its states in the project.')
+  if (draft.state === 'questions') return 'The drafter waits for the answers to its questions; the draft follows them.'
+  if (draft.state === 'drafting') return draft.phase_due === 'questions' ? 'The drafter reads the intent; its questions appear here.' :
+    'The answers are given; the drafter writes the draft, which appears here.'
+  if (draft.state === 'rejected') return draft.waits_for === 'drafter' ? 'Rejected: the drafter drafts again; the new draft appears here.' :
+    'Rejected for the last time: no further draft follows; the task or a new intent is written by the owner.'
+  return 'No decision is open.'
+}
+
 // Reject with a reason or approve, while the draft waits for the review; otherwise what happens next.
 function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,ReactNode][]}) {
   const session = useSession(where.project,where.query,where.revision)
@@ -79,13 +97,10 @@ function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,R
     <div className="controls"><Act op="rejectDraft" ids={ids} facts={facts}/>
       {draft.plan ? <ApprovePlanDraft {...ids} plan={draft.plan} facts={facts} session={ready(session)}/> :
         <Act op="approveDraft" ids={ids} facts={facts} session={ready(session)}/>}</div></article>
-  return <article><p className="dim">{{questions:'The drafter waits for the answers to its questions; the draft follows them.',
-    approved:readOnly ? 'Approved: the task is on the default branch.' : draft.plan ? 'Approved: the plan is on the default branch. Start it in Plans.' :
-      'Approved: the task is on the default branch. Approve its states in the project.',
-    rejected:'Rejected: the drafter drafts again; the new draft appears here.'}[draft.state] ?? 'No decision is open.'}</p>
-    {drafterIsDue(draft) && !readOnly && <><p className="dim">If its job is over and nothing came of it, continue the draft: a result that waits is
+  return <article><p className="dim">{nextText(draft)}</p>
+    {draft.phase_due && !readOnly && <><p className="dim">If its job is over and nothing came of it, continue the draft: a result that waits is
       written; only if there is none, a new job starts.</p>
       <div className="controls"><Act op="continueDraft" ids={ids} facts={facts}/></div></>}
-    {draft.state === 'approved' && <p><a href={link({screen:'project', project:where.project, task:draft.task})}>Project {where.project} →</a></p>}
+    {draft.state === 'approved' && <p><Approved draft={draft} project={where.project}/></p>}
   </article>
 }

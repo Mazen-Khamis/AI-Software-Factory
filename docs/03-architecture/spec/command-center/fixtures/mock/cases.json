@@ -25,6 +25,8 @@
     "TASK-0006": "rejected",
     "TASK-0007": "approved",
     "TASK-0008": "plan",
-    "TASK-0009": "error"
+    "TASK-0009": "error",
+    "TASK-0010": "drafting",
+    "TASK-0011": "planned"
   }
 }

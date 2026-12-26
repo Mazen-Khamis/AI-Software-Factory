@@ -11,6 +11,7 @@
         "record": "WO-20261202T140725Z-5d02e1",
         "reason": "the run of TASK-0002 has no run record yet",
         "command": "factory resume RUN-20261202T140733Z-a81c27",
+        "plan": null,
         "project": "trusscalc",
         "since": "2026-12-02T14:07:25Z",
         "decision_by": "none"
