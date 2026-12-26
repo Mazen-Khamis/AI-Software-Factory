@@ -7,8 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from factory import plan as plan_module
-from factory.application import default_branch, views
-from factory.application.alone import alone
+from factory.application import default_branch, stops, views
 from factory.application.context import _task, Context, Result, resolve
 from factory.application.errors import Refused, action, command
 from factory.application.intent import _approve_draft, _from_words
@@ -252,8 +251,13 @@ def _earlier_attempt(context: Context, found: list, task: str, permission) -> vi
 
 def run(context: Context, task: str, *, no_wait: bool = False, poll: float = 30) -> Result:
     """Writes the work order, starts the agent and follows the run to its evidence or blocker (FR-060)."""
-    key = _with_key(context, "recording")
     task = _task(task)
+    with stops.recorded(context, task, f"run {task}") as following:
+        return _run(context, task, no_wait, poll, following)
+
+
+def _run(context: Context, task: str, no_wait: bool, poll: float, following: stops.Following) -> Result:
+    key = following.key = _with_key(context, "recording")
     head = context.head
     found = context.read()
     context.known_runs = {r.data["run"] for r in found if r.kind == "workorder"}
@@ -273,7 +277,7 @@ def run(context: Context, task: str, *, no_wait: bool = False, poll: float = 30)
 
     if no_wait:
         return _start(context, key, task, head, None)
-    with alone(context):                 # from the start on: the server carries on a run that nobody follows
+    with following.alone():              # from the start on: the server carries on a run that nobody follows
         return _start(context, key, task, head, poll)
 
 
@@ -307,13 +311,16 @@ def _start(context: Context, key, task: str, head: str, poll: float | None) -> R
 
 def resume(context: Context, run: str, poll: float = 30) -> Result:
     """Follows a run that was started and not followed to its end, to its evidence or blocker."""
-    key = _with_key(context, "recording")
-    with alone(context):
-        return _follow(context, key, _run_of(context, run), agent=True, wait=poll)
+    return _followed_alone(context, run, "resume", agent=True, poll=poll)
 
 
 def verify(context: Context, run: str, poll: float = 30) -> Result:
     """Follows the verification of a completed run to its evidence: `resume`, limited to the verification phase."""
-    key = _with_key(context, "recording")
-    with alone(context):
-        return _follow(context, key, _run_of(context, run), agent=False, wait=poll)
+    return _followed_alone(context, run, "verify", agent=False, poll=poll)
+
+
+def _followed_alone(context: Context, run: str, word: str, *, agent: bool, poll: float) -> Result:
+    with stops.recorded(context, lambda: context.view(_run_of(context, run)).task, f"{word} {run}") as following:
+        key = following.key = _with_key(context, "recording")
+        with following.alone():
+            return _follow(context, key, _run_of(context, run), agent=agent, wait=poll)

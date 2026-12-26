@@ -12,7 +12,7 @@ from factory.application.config import repository_name
 from factory.application.errors import Environment, Usage
 from factory.application.views import (
     AGENT, MERGED, REVIEW, TO_MERGE, VERIFICATION, _git, abandoned_tasks, brief, default_head, merge_commit, phase_of,
-    run_summary, run_views,
+    recorded_stop, run_summary, run_views,
 )
 from factory.status import (
     ArtifactError, ProjectRefused, Waiting, at_commit, current_states, derived_status, read_frame, read_requirement,
@@ -111,7 +111,9 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
             item("open_run", view.task, view.run, view.order.id, f"the run of {view.task} {what}", f"resume {view.run}")
     for plan_id, (plan, state) in plans.items():
         if state.code in (plan_state.NOT_STARTED, plan_state.GOES_ON):
-            item("run_plan", next(task for task in plan_module.task_ids(plan) if task in state.starts), None, None, state.text,
+            stop = recorded_stop(records, plan_id)
+            item("run_plan", next(task for task in plan_module.task_ids(plan) if task in state.starts), None, None,
+                 state.text + (f"; it stopped last: {stop['text']}" if stop else ""),
                  state.command, plan_id)
     return items
 

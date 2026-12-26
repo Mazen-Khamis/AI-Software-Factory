@@ -7,7 +7,7 @@ from typing import Any
 
 from factory import code_graph, local_cache, use as use_module
 from factory import roles as roles_module
-from factory.application import overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, views, workflow as workflow_module
+from factory.application import overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, stops, views, workflow as workflow_module
 from factory.application.context import _CODE, _epoch, _first_step, _task, Context, Result
 from factory.application.errors import Refused, Usage, action
 from factory.application.recording import records_of
@@ -66,6 +66,9 @@ def workflow(context: Context, task: str | None = None) -> Result:
     `shown["tasks"]` holds the tasks the command line shows: all, or the one named."""
     data = _kept(context, "workflow", workflow_module.workflow)
     tasks = [one for requirement in data["requirements"] for one in requirement["tasks"]]
+    for one in tasks:
+        if stops.noted(context, one["id"]):                # not part of what is kept: it changes with no branch
+            one["last_stop"] = stops.last(context, one["id"], context.read())
     if task:
         wanted = _task(task)
         tasks = [one for one in tasks if one["id"] == wanted]

@@ -97,7 +97,7 @@ STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet 
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
 # the grant and the end of a session (RC-005), the plan controls (RC-015) and the role runs and reviews (RC-016, proposed)
 # appear as events; the sums above are those of the command center
-EVENT_KINDS = RECORD_KINDS + ["grant", "session-end", "plan-control", "role-run", "review"]
+EVENT_KINDS = RECORD_KINDS + ["grant", "session-end", "plan-control", "role-run", "review", "stop"]
 # one record as an event: its time, and the task, the run and the stage of the work it belongs to
 event = obj({"record": text, "kind": {"enum": EVENT_KINDS}, "at": text, "task": maybe(task), "run": maybe(s(RUN)),
              "stage": maybe({"enum": STAGES}), "text": text})
@@ -125,10 +125,12 @@ team_row = obj({"role": text, "name": text, "specialisation": maybe(text), "reas
 attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "outcome": text, "phase": {"enum": PHASES},
                    "verification": maybe(text), "approval": maybe(rid("APR")), "grade": maybe({"const": 1}),
                    "approved_by": maybe({"enum": ["human", "session"]}), "approved_at": maybe(text), "reviews": many(review_row)})
+# why a plan or a task stopped last (issue #151): `record` is null while only this machine knows it
+last_stop = maybe(obj({"code": text, "text": text, "next_step": maybe(text), "at": text, "record": maybe(rid("STP"))}))
 plan_status_fields = {
     "plan": plan, "goal": text, "approval": maybe(rid("APR")),
     "state": obj({"code": {"enum": PLAN_STATES}, "text": text, "command": maybe(text), "waits_for_owner": flag, "can_run": flag, "can_approve": flag}),
-    "last_activity": maybe(obj({"at": text, "record": text})), "attempts_max": number, "team": many(team_row),
+    "last_activity": maybe(obj({"at": text, "record": text})), "last_stop": last_stop, "attempts_max": number, "team": many(team_row),
     "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
                        "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "waits_for": maybe(text),
                        "runs": many(attempt_row)})),
@@ -186,7 +188,7 @@ DATA = {
         "runs": many(s(RUN)), "evidence": many(rid("EV")), "outcomes": {"type": "object", "additionalProperties": number},
         "duration_seconds": maybe(number)})), "requirements": many(obj({
         "id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
-            "id": task, "status": TASK_STATUS,
+            "id": task, "status": TASK_STATUS, "last_stop": last_stop,
             "stages": many(obj({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),
                                 "command": maybe(text), "key": maybe({"enum": ["human", "recording"]})})),
             "blockers": many(obj({"record": rid("BLK"), "code": text, "text": text, "stage": {"enum": STAGES},

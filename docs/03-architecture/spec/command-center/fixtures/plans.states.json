@@ -678,6 +678,13 @@
           "at": "2026-12-09T10:15:00Z",
           "record": "APR-20261209T101500Z-2b3c08"
         },
+        "last_stop": {
+          "code": "main_ahead",
+          "text": "the local main has 1 commit that origin does not have; it is not moved, and nothing of it is thrown away",
+          "next_step": "git log --oneline origin/main..main",
+          "at": "2026-12-14T09:20:00Z",
+          "record": "STP-20261214T092000Z-5e6f7a"
+        },
         "attempts_max": 3,
         "team": [
           {

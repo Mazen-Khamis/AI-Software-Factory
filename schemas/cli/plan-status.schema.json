@@ -135,6 +135,56 @@
             }
           ]
         },
+        "last_stop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "next_step": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^STP-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "text",
+                "next_step",
+                "at",
+                "record"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "attempts_max": {
           "type": "integer",
           "minimum": 0
@@ -660,6 +710,7 @@
         "approval",
         "state",
         "last_activity",
+        "last_stop",
         "attempts_max",
         "team",
         "tasks",

@@ -11,7 +11,7 @@ import type {Op} from './actions'
 import {answered,fetchEnvelope,readOnly,useResource} from './data'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
-import {Command,Resource,Value,ready,usd,when} from './shared'
+import {Command,LastStop,Resource,Value,ready,usd,when} from './shared'
 
 type Plan = PlansData['plans'][number]
 type Attempt = Plan['tasks'][number]['runs'][number]
@@ -128,6 +128,7 @@ function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query
     <h3><code>{plan.plan}</code></h3>
     <p><b>{plan.goal}</b></p>
     <State plan={plan}/>
+    <LastStop of={plan.last_stop}/>
     <p>Approval · <Value of={plan.approval}/><br/>Budget used · {budgetText(plan)}<br/>Attempts allowed per task · {plan.attempts_max}</p>
     <Process read={read}/>
     <div className="controls">

@@ -26,7 +26,7 @@ def test_every_kind_has_a_valid_example():
     assert kinds == {f"factory/{k}/1" for k in
                      ("frame", "requirement", "task", "approval", "workorder", "run", "evidence", "blocker", "decision", "result", "rejection",
                       "grant", "session-end", "policy", "plan", "plan-control",     # grant, session-end, policy with RC-005; plan, plan-control with RC-015
-                      "role-run", "review")}                                          # role-run, review with RC-016 (proposed)
+                      "role-run", "review", "stop")}                                  # role-run, review with RC-016 (proposed); stop with ADR-0024 (proposed)
 
 
 # Each invalid example and a word the reason must contain.
@@ -71,6 +71,8 @@ INVALID = {
     # RC-016 (proposed): a role run names its credential, never a key; a review requests changes only with a blocking finding
     "role-run-credential-is-a-secret.yaml": "credential",
     "review-changes-requested-without-blocking.yaml": "findings",
+    # ADR-0024 (proposed): a stop is of a plan or of a task, never of both
+    "stop-of-a-plan-and-a-task.yaml": "the file",
 }
 
 

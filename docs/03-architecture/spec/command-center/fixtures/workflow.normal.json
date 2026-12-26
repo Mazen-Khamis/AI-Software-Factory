@@ -354,6 +354,13 @@
           {
             "id": "TASK-0003",
             "status": "not approved",
+            "last_stop": {
+              "code": "not_approved",
+              "text": "no start of TASK-0003: no approval covers its current states",
+              "next_step": "factory approve task TASK-0003",
+              "at": "2026-12-02T09:20:00Z",
+              "record": null
+            },
             "blockers": [],
             "runs": [],
             "stages": [

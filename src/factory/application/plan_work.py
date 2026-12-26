@@ -9,8 +9,7 @@ from typing import Any, Callable
 import factory.adapters
 from factory import grades, plan as plan_module, role_runs, use as use_module
 from factory import roles as roles_module
-from factory.application import default_branch, plan_run as looks, views
-from factory.application.alone import alone
+from factory.application import default_branch, plan_run as looks, stops, views
 from factory.application.answer import translate
 from factory.application.context import _plan_id, Context, Result
 from factory.application.errors import Environment, PlatformProblem, action, command
@@ -38,19 +37,26 @@ def plan_run(context: Context, plan_name: str, poll: float = 30) -> Result:
     verifications, starts the correction attempts, merges what is approved, and stops at a pause, at the budget and at every
     blocker (FR-182, FR-184). A passed change waits for the human unless it is grade 1 in a session (FR-183). It ends with an
     `End` in every case. `shown["review_waits"]` holds the runs whose review the next run retries."""
-    key = _with_key(context, "recording")
     plan_id = _plan_id(plan_name)
-    with alone(context):
+    with stops.recorded(context, plan_id, f"plan run {plan_id}") as following:
+        return _plan_run(context, plan_id, poll, following)
+
+
+def _plan_run(context: Context, plan_id: str, poll: float, following: stops.Following) -> Result:
+    key = following.key = _with_key(context, "recording")
+    with following.alone():
         plan = plan_module.read_plan(context.project, context.head, plan_id)
         _role_credentials_present(context, plan, _adapter_name(context, context.head))
         context.report.note(f"plan {plan_id}: {plan_module.plain(plan['goal'])}")
         work = _Work(context, plan, key)
         end = work.off(poll)
+        following.ended(end)
         if end.code not in NOT_REACHED:
             try:
                 context.records.push_records(REMOTE, signing_key=key)
             except PushFailed as exc:
                 end = End(looks.NO_GITHUB, f"{end.text}; the records branch could not be pushed: {exc}", end.next)
+                following.ended(end)
         return work.result(end)
 
 
@@ -265,15 +271,15 @@ class _Work:
         """The end when nothing of the plan moves by itself any more: finished, or what the first of its tasks waits for."""
         if seen.finished:
             return End(looks.FINISHED, looks.finished_text(self.plan["id"], seen), self.context.next_from_inbox())
-        waiting = [task for task in seen.tasks if not task.done]
+        waiting, again = [task for task in seen.tasks if not task.done], command(self.context.command(f"plan run {self.plan['id']}"))
         text = "; ".join(f"{task.id} waits: {self._waits_for(task)}" for task in waiting)
         if self.review_waits:                                # a review failed or was refused: the next run retries it (FR-187)
-            return End(looks.REVIEW_FAILED, text, command(self.context.command(f"plan run {self.plan['id']}")))
+            return End(looks.REVIEW_FAILED, text, again)
         first = next((code for code, holds in (
             (looks.MERGE_REFUSED, any(t.phase == views.TO_MERGE for t in waiting)),
             (looks.START_REFUSED, any(t.id in self.refused for t in waiting)),
             (looks.APPROVAL, any(t.phase == views.REVIEW for t in waiting))) if holds), looks.WAITS)
-        return End(first, text, self.context.next_from_inbox())
+        return End(first, text, self.context.next_from_inbox() or again)
 
     def _waits_for(self, task: looks.TaskLook) -> str | None:
         return self.refused.get(task.run) or self.refused.get(task.id) or task.waits_for

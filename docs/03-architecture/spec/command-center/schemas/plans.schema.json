@@ -178,6 +178,70 @@
             "x-status": "Implemented",
             "x-source": "the newest record of the plan: its approvals and controls, and everything of its runs, whichever process wrote it; null without one"
           },
+          "last_stop": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "x-status": "Proposed",
+                    "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed); the codes: command-line.md, sections 4.4 and 4.7"
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-status": "Proposed",
+                    "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed)"
+                  },
+                  "next_step": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Proposed",
+                    "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed); a command to copy or what to do; null in the public view"
+                  },
+                  "at": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "x-status": "Proposed",
+                    "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed)"
+                  },
+                  "record": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^STP-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Proposed",
+                    "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed); null while only this machine knows the stop"
+                  }
+                },
+                "required": [
+                  "code",
+                  "text",
+                  "next_step",
+                  "at",
+                  "record"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Proposed",
+            "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed): why the last process that followed the work stopped; null if none is known"
+          },
           "attempts_max": {
             "type": "integer",
             "minimum": 0,

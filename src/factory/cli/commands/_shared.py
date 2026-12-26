@@ -29,3 +29,9 @@ def spans_registry(label: str, config: Config, args) -> bool:
 def registry_line() -> str:
     """The first line of the output of a call that spans the registry; it names no single project (VR-018, finding)."""
     return f"projects: all registered projects ({registry.registry_file()})"
+
+
+def show_stop(out: Output, stop: dict | None, of: str = "") -> None:
+    """Why a plan or a task stopped last, with its next step (issue #151)."""
+    if stop:
+        out.show(f"{of}stopped last: {stop['at']}, {stop['code']}: {stop['text']}" + (f"; next: {stop['next_step']}" if stop["next_step"] else ""))
