@@ -349,10 +349,7 @@ class RecordsBranch:
         Raises RecordsInvalid, with the commit and the reason, and nothing else.
         """
         try:
-            head = self._commit_of(f"refs/heads/{self.branch}")
-            if head is None:
-                raise RecordsInvalid("", f"the branch {self.branch} does not exist")
-            self._check_descends_from_stored_head(head)
+            head = self._head_to_read()
             records = self._check_history(head, self._trust())
         except RecordsInvalid:
             raise
@@ -525,18 +522,31 @@ class RecordsBranch:
 
     # ------------------------------------------------------------ rollback
 
-    def _check_descends_from_stored_head(self, head: str) -> None:
+    def _head_to_read(self) -> str:
+        """The head of the branch, which must descend from the head checked last (ADR-0006, point 4).
+
+        Another process may be writing: it moves the branch and then stores its head. So the stored head is read first, and
+        two heads that do not fit are both read again after a moment. A branch that was set back stays so and is refused.
+        """
+        for wait in (*local_cache.REPLACE_WAITS, None):
+            stored = self._stored_head()
+            head = self._commit_of(f"refs/heads/{self.branch}")
+            if head is None:
+                raise RecordsInvalid("", f"the branch {self.branch} does not exist")
+            if stored in (None, head) or self._git("merge-base", "--is-ancestor", stored, head).returncode == 0:
+                return head
+            if wait is not None:
+                self._sleep(wait)
+        raise RecordsInvalid(head, f"the branch does not descend from the last checked head {stored}; it was set back or replaced")
+
+    def _stored_head(self) -> str | None:
         try:
             stored = local_cache.read_text(self.head_file, encoding="ascii", sleep=self._sleep).strip()
         except FileNotFoundError:
-            return   # lost or never written: start again from the current head (DR-042)
+            return None   # lost or never written: start again from the current head (DR-042)
         if not re.fullmatch(r"[0-9a-f]{40,64}", stored):
-            raise RecordsInvalid(head, f"the stored head in {self.head_file} is not a commit identifier")
-        if stored == head:
-            return
-        if self._git("merge-base", "--is-ancestor", stored, head).returncode != 0:
-            raise RecordsInvalid(
-                head, f"the branch does not descend from the last checked head {stored}; it was set back or replaced")
+            raise RecordsInvalid("", f"the stored head in {self.head_file} is not a commit identifier")
+        return stored
 
     def _store_head(self, head: str) -> None:
         """Keep the head as the reference point of the next read (ADR-0006, point 4). Raises HeadNotStored."""
