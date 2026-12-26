@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from factory import code_graph
+from factory import code_graph, shell
 from factory.application import overview as overview_view, portfolio as portfolio_module, views, workflow
 from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
@@ -115,7 +115,7 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
         return {key: None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
-        return _without_paths(_COMMAND.sub("[a command]", value), here)
+        return _without_paths(_COMMAND.sub("[a command]", shell.without_folder(value)), here)
     return [_without_commands_and_paths(part, here) for part in value] if isinstance(value, list) else value
 
 

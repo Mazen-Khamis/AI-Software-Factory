@@ -25,6 +25,9 @@ _BARE = re.compile(r"[\w./:=…-]+")                             # what every sh
 _NOT_TYPED = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 _POWERSHELL_READS = re.compile(r"[$`\u201c\u201d\u201e]")      # inside double quotes; the curly ones end the text
 _SINGLE_QUOTES = re.compile("(['\u2018\u2019\u201a\u201b])")   # PowerShell takes each of them as a single quote
+# `line` always puts the folder in quotes. The argument goes on while one quoted part follows another; a quote that does not end
+# (a text that was cut) takes the rest of its line along.
+_FOLDER_OPTION = re.compile(r"""(?: --project|(?<=\bgit) -C)[ =](?=["'])(?:"[^"\n]*"|'[^'\n]*'|\^%)*(?:["'][^\n]*)?""")
 _CMD_WORD = re.compile(r'(?:"[^"]*"|\^%|[^\s"])+')             # one word as `_for_cmd` writes it
 
 
@@ -63,17 +66,15 @@ def step_in_words(step: dict[str, str] | None) -> str | None:
     return in_words(step["command"]) if step.get("command") else step.get("action")
 
 
-def without_folder(text: str, folder: str | None) -> str:
-    """The text without the folder `line` wrote into its commands: a record names no place on a machine."""
-    if folder is None:
-        return text
-    command = line("git -C", folder)
-    for form in filter(None, (command, in_powershell(command))):
-        folder_in_form = form.removeprefix("git -C")
-        text = text.replace(f" --project{folder_in_form}", "").replace(f" -C{folder_in_form}", "")
-    if f" ({CMD}) or " in text:                                # the two forms are one again
-        text = re.sub(rf"(\S.*?) \({CMD}\) or \1 \({POWERSHELL}\)", rf"\1 ({BOTH})", text)
-    return text
+def without_folder(text: str) -> str:
+    """The text with the folder option taken out of its commands: what leaves the machine names no place on it. The argument is
+    found by where it ends, never by what it holds, so no way to write a folder is missed."""
+    parts = _FOLDER_OPTION.sub("", text).split(f" ({CMD}) or ")
+    made = parts[0]
+    for part in parts[1:]:                                     # the two forms of a command are one again
+        other, label, rest = part.partition(f" ({POWERSHELL})")
+        made += f" ({BOTH}){rest}" if label and made.endswith(other) else f" ({CMD}) or {part}"
+    return made
 
 
 def name() -> str:

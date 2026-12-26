@@ -13,7 +13,7 @@ import time
 import pytest
 import yaml
 
-from factory import local_cache, merge_rule
+from factory import local_cache, merge_rule, shell
 from factory.application import alone, config, default_branch, plan as planning, plan_run as looks, plan_work, stops
 from factory.application.context import Context
 from factory.center import export
@@ -286,6 +286,22 @@ def test_no_reason_holds_a_secret_and_no_record_a_place_on_this_machine(accepted
         assert TOKEN not in text
     for text in (record["text"], record["next"]):
         assert str(accepted.tmp) not in text and "--project" not in text, record
+
+
+@pytest.mark.req("SR-024")
+@pytest.mark.parametrize("name", ["hidden & hidden", "hidden%TEMP%hidden", "hidden $x it's hidden"])
+def test_the_record_of_a_stop_names_no_folder_a_shell_writes_in_another_form(accepted, monkeypatch, name):
+    """Issue #154: the record is signed and pushed; a folder with a sign of cmd or PowerShell stands in its command in another form."""
+    monkeypatch.setattr(shell, "WINDOWS", True)
+    folder = accepted.tmp / name
+    monkeypatch.chdir(accepted.tmp)
+    main_ahead(accepted)
+    accepted.project.repo.rename(folder)
+    accepted.factory("plan", "run", PLAN, "--project", folder)
+    folder.rename(accepted.project.repo)
+    record = accepted.records("stop")[-1].data
+    assert "hidden" not in record["text"] + record["next"] \
+        and record["next"] == "git log --oneline origin/main..main (cmd and PowerShell)", record
 
 
 # ---------------------------------------------------------------- no flood, no loop

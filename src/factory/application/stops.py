@@ -156,7 +156,7 @@ def gate_takes_stops(context: Context) -> bool:
 def _record(context: Context, subject: str, stop: dict[str, Any], key: str) -> str:
     """The identifier of the record of this stop: a new one, or the last one if it says the same in the same state."""
     records, here = context.read(), folders(context.project, Path(context.project).resolve(), Path.home())
-    told = {name: without_paths(shell.without_folder(stop[key], context.config.project_option), here)[:most].strip()
+    told = {name: without_paths(stop[key], here)[:most].strip()
             for name, key, most in (("text", "text", 2000), ("next", "next_step", 500)) if stop[key]}
     told = {"code": stop["code"], **told, "state": _state(context, subject, records)}
     before = next((r for r in reversed(records) if r.kind == KIND and subject in (r.data.get("plan"), r.data.get("task"))), None)

@@ -13,7 +13,9 @@ import jsonschema
 import pytest
 
 from factory import shell
-from factory.center import export, resources
+from factory.application.scrub import folders, without_paths
+from factory.center import assistant, export, resources
+from factory.center.adapters import LiveAdapter
 from helpers.cli_project import CliProject
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -170,23 +172,88 @@ def test_the_envelope_of_the_command_center_conforms_with_both_forms_and_the_pub
         jsonschema.Draft202012Validator(schema).validate(value)
     public = export._without_commands_and_paths(made["data"])
     assert "powershell" not in public["items"][0] and public["items"][0]["command"] is None
-    assert public["items"][0]["reason"] == "see [a command] or [a command]"
+    assert public["items"][0]["reason"] == "see [a command]"
 
 
 def test_the_public_view_keeps_nothing_of_a_folder_cmd_reads(windows):
     """Issue #154: the form for cmd leaves its quotes for a `%`; the whole folder is part of the command that is taken out."""
     text = f"stopped; type {shell.in_words(shell.line('factory plan run PLN-1 --project', 'secret%TEMP%place'))} again"
-    assert export._without_commands_and_paths(text) == "stopped; type [a command] or [a command] again"
+    assert export._without_commands_and_paths(text) == "stopped; type [a command] again"
 
 
 def test_the_record_of_a_stop_names_the_shell_and_no_folder(windows):
     """Issue #154: a stop keeps its next step as a text; the folder of this machine is taken out of both forms (ADR-0024)."""
     for folder in (r"C:\work\a b", r"C:\a$b\%TEMP%"):
         step = shell.step_in_words({"command": shell.line("factory plan run PLN-1 --project", folder)})
-        assert shell.without_folder(step, folder) == "factory plan run PLN-1 (cmd and PowerShell)"
+        assert shell.without_folder(step) == "factory plan run PLN-1 (cmd and PowerShell)"
         step = f"commit, then: {shell.in_words(shell.line('git -C', folder, 'pull'))}"
-        assert shell.without_folder(step, folder) == "commit, then: git pull (cmd and PowerShell)"
+        assert shell.without_folder(step) == "commit, then: git pull (cmd and PowerShell)"
     assert shell.step_in_words({"action": "wait"}) == "wait" and shell.step_in_words(None) is None
+
+
+# ------------------------------------- what leaves the machine names no folder, however a shell writes it
+
+# Every name holds the word "hidden" on each side of a sign that a shell writes in another form
+NAMES = ["hidden & hidden", "hidden%TEMP%hidden", "hidden $x it's hidden", "it's hidden`$(hidden)", "hidden % hidden's $hidden & %hidden%"]
+
+
+def sentences(folder: str) -> list[str]:
+    """What a hint, a reason or a note of a stop can hold: a command of the factory or of Git, alone and inside a sentence."""
+    run, pull = shell.line("factory plan run PLN-1 --project", folder), shell.line("git -C", folder, "pull --ff-only origin main")
+    other = shell.in_powershell(run) or run
+    return [run, other, f"stopped; {shell.in_words(run)} goes on", f"commit, then: {shell.in_words(pull)}, and again {shell.in_words(run)}",
+            f"cut in the middle: {run[:-3]}", f"cut in the middle: {other[:-3]}"]
+
+
+@pytest.mark.req("SR-046", "FR-170")
+@pytest.mark.parametrize("on_windows", [True, False])
+@pytest.mark.parametrize("name", NAMES)
+def test_the_assistant_is_given_the_commands_without_the_folder_of_the_project(tmp_path, monkeypatch, capsys, name, on_windows):
+    """Issue #154: nothing the model provider gets names the folder, in a command, in a sentence or in the reason of a failure."""
+    monkeypatch.setattr(shell, "WINDOWS", on_windows)
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    made.to_evidence()
+    folder = tmp_path / name
+    monkeypatch.chdir(tmp_path)
+    made.project.repo.rename(folder)
+
+    class Telling(LiveAdapter):
+        told, fails = "", False
+
+        def get(self, resource, **named):
+            if self.fails and resource == "workflow":
+                return {"outcome": "refused", "error": {"text": self.told}, "data": {}}
+            answer = json.loads(json.dumps(super().get(resource, **named)))
+            if resource == "inbox":
+                answer["data"]["items"][0]["reason"] = self.told
+            return answer
+
+    adapter = Telling(folder)
+    raw = json.dumps(adapter.get("inbox"))
+    assert "hidden" in raw and "--project" in raw                                   # there is something to keep back
+    for tool, given in (("overview", {}), ("workflow", {}), ("inbox", {}), ("chain", {"requirement": "REQ-0001"}), ("use", {})):
+        text, failed = assistant.read(adapter, tool, given)
+        assert not failed and "hidden" not in text and "--project " not in text, (tool, text)
+    assert '"factory approve change RUN-' in assistant.read(adapter, "inbox", {})[0]          # the command itself stays
+    for place in (str(folder), name, f"sub/{name}"):                                          # also a folder that is no whole path
+        for adapter.told in sentences(place):
+            adapter.fails = False
+            assert "hidden" not in assistant.read(adapter, "inbox", {})[0], adapter.told
+            adapter.fails = True
+            text, failed = assistant.read(adapter, "workflow", {})
+            assert failed and "hidden" not in text, adapter.told
+
+
+@pytest.mark.req("FR-166")
+@pytest.mark.parametrize("on_windows", [True, False])
+@pytest.mark.parametrize("name", NAMES)
+def test_the_public_view_and_the_record_of_a_stop_name_no_folder_either(monkeypatch, name, on_windows):
+    """Issue #154, as for the assistant: the texts of the export, and those of a record that is signed and pushed."""
+    monkeypatch.setattr(shell, "WINDOWS", on_windows)
+    for place in (name, f"sub/{name}", f"C:\\work\\{name}" if on_windows else f"/work/{name}"):
+        for text in sentences(place):
+            assert "hidden" not in export._without_commands_and_paths(text), text
+            assert "hidden" not in without_paths(text, folders()), text
 
 
 def _dicts(value) -> list[dict]:

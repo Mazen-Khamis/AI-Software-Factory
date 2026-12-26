@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import local_cache
+from factory.application.scrub import folders, without_paths
 from factory.center import resources
 from factory.use import USD_PER_MILLION
 
@@ -219,16 +220,20 @@ READERS: dict[str, Callable[[Any, dict[str, Any]], dict[str, Any]]] = {
 }
 
 
-def _without_folders(adapter, data: dict[str, Any]) -> str:
-    """The data as JSON text without the folder of the project on this machine, also where a command names it:
-    a local path is nothing a provider needs."""
-    text = json.dumps(data)
+def _for_the_provider(adapter, value: Any) -> Any:
+    """The value without a place on this machine: a local path is nothing a provider needs. A command loses the option with the
+    folder of the project, any other text is cut at a path, as in the public view (`scrub.without_paths`)."""
     overview = adapter.get("overview")
-    for entry in overview["data"].get("projects", []) if overview["outcome"] in resources.ANSWERED else []:
-        folder = entry["project"].get("folder")
-        if folder:
-            text = text.replace(json.dumps(folder)[1:-1], "[folder of the project]")
-    return text
+    shown = overview["data"].get("projects", []) if overview["outcome"] in resources.ANSWERED else []
+    here = folders(*(entry["project"]["folder"] for entry in shown if entry["project"].get("folder")), Path.home())
+
+    def told(part: Any) -> Any:
+        if isinstance(part, dict):                          # without its folder, `powershell` says no more than `command`
+            return {key: told(inner) for key, inner in part.items() if key not in ("folder", "powershell")}
+        if isinstance(part, list):
+            return [told(inner) for inner in part]
+        return without_paths(part, here) if isinstance(part, str) else part
+    return told(value)
 
 
 def read(adapter, name: str, given: Any) -> tuple[str, bool]:
@@ -237,9 +242,9 @@ def read(adapter, name: str, given: Any) -> tuple[str, bool]:
     if reader is None or not isinstance(given, dict):
         return json.dumps({"error": f"no tool is named {name}; the tools are fixed"}), True
     try:
-        text = _without_folders(adapter, reader(adapter, given))
+        text = json.dumps(_for_the_provider(adapter, reader(adapter, given)))
     except Unanswered as exc:
-        return json.dumps({"not_available": str(exc)}), True
+        return json.dumps({"not_available": _for_the_provider(adapter, str(exc))}), True
     if len(text) > MAX_TOOL_RESULT:
         text = text[:MAX_TOOL_RESULT] + "\n[cut here: the answer is longer than the assistant may read; ask for a narrower part]"
     return text, False
