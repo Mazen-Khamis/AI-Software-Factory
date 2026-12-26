@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import plan as plan_module
-from factory.application import activity, plan_state
+from factory.application import activity, next_steps, plan_state
 from factory.application.config import repository_name
 from factory.application.errors import Environment, Usage
 from factory.application.views import (
@@ -47,6 +47,11 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     order, so its change is superseded, merged or closed by another run. Its
     open blocker still waits: a blocker is decided, whatever became of the run.
     """
+    return waits(repo, records, command, known)[0]
+
+
+def waits(repo: Path | str, records, command: Callable[[str], str], known: dict | None = None) -> tuple[list[dict[str, Any]], next_steps.Steps]:
+    """The items of `inbox`, and with them the next step of every run and task, from the same look at the plans."""
     head, known = default_head(repo), {} if known is None else known
     views = run_views(records)
     phases = {view.run: phase_of(view, merge_commit(repo, view, known=known) is not None) for view in views}
@@ -115,10 +120,18 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
             item("run_plan", next(task for task in plan_module.task_ids(plan) if task in state.starts), None, None,
                  state.text + (f"; it stopped last: {stop['text']}" if stop else ""),
                  state.command, plan_id)
-    return items
+    return items, next_steps.Steps(items, plans, abandoned, command)
 
 
 # -------------------------------------------------------------------- chain
+
+def repository_or_none(repo: Path | str) -> str | None:
+    """The name of the project on GitHub, None if its clone names none."""
+    try:
+        return repository_name(repo)
+    except Environment:
+        return None
+
 
 def chain(repo: Path | str, records, requirement: str, known: dict | None = None) -> dict[str, Any]:
     """The chain of a requirement, each link with the state or commit it refers to (FR-120).
@@ -228,7 +241,11 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
     head = default_head(repo)
     frame = read_frame(repo, head)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
-    items = inbox(repo, records, command, known)
+    items, steps = waits(repo, records, command, known)
+    views = run_views(records)
+    runs = [run_summary(repo, view, known) for view in views]
+    merged = {run["task"] for run in {run["task"]: run for run in runs}.values() if run["phase"] == MERGED}
+    next_of: dict[str, dict[str, Any]] = {}                # the next step of each task that can be read
     requirements, unreadable = [], unreadable_plans(repo, head)
     for requirement_id in requirements_of(repo, head):
         try:
@@ -237,22 +254,21 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
         except (ArtifactError, ProjectRefused) as exc:
             unreadable.append(brief(f"{requirement_id} cannot be read: {exc}"))
             continue
+        next_of.update({task["id"]: steps.of_task(task, merged) for task in chained["tasks"]})
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement,
                              "tasks": [{"id": task["id"], "status": task["status"], "runs": len(task["runs"]),
-                                        "latest_run": task["runs"][-1]["run"] if task["runs"] else None}
+                                        "latest_run": task["runs"][-1]["run"] if task["runs"] else None,
+                                        "plan": steps.plan_of.get(task["id"]), "next": next_of[task["id"]],
+                                        "last_stop": recorded_stop(records, task["id"])}
                                        for task in chained["tasks"]]})
-    try:
-        repository = repository_name(repo)
-    except Environment:
-        repository = None
-    views = run_views(records)
-    runs = [run_summary(repo, view, known) for view in views]
+    repository = repository_or_none(repo)
+    details = activity.run_details(list(zip(views, runs)), steps, next_of, repository)
     events = activity.events(records, views)
     newest = max(records, key=lambda record: record.data["created"], default=None)
     return {"frame": {key: frame[key] for key in ("project", "confidentiality", "agent")}, "repository": repository,
             "commit": head, "light": light(items, unreadable), "exceptions": exceptions(items, unreadable),
             "requirements": requirements, "unreadable": unreadable,
-            "runs": runs[-LATEST_RUNS:],
+            "runs": [{**run, **details[run["run"]]} for run in runs[-LATEST_RUNS:]],
             "run_counts": {"total": len(runs), "open": sum(run["phase"] in (AGENT, VERIFICATION) for run in runs),
                            "merged": sum(run["phase"] == MERGED for run in runs)},
             "last_activity": {"at": newest.data["created"], "record": newest.id} if newest else None,

@@ -3,14 +3,13 @@
 // disabled with its reason. Approve and merge stay two operations, each with its own dialog.
 import type {ReactNode} from 'react'
 import type {Inbox} from '../generated/inbox'
-import type {Project} from '../generated/project'
 import type {Session} from '../generated/session'
 import {Act} from './Act'
 import {readOnly,type Loaded} from './data'
+import type {RunRow,ServerJob} from './Run'
 import {Value} from './shared'
 
 type Waiting = Inbox['items'][number]
-export type RunRow = Project['runs'][number]
 type Reasons = {decide?:string, merge?:string}               // why a control does not apply now; absent: it applies
 
 const waitsFor = (inbox:Loaded<Inbox>, run:string, kinds:Waiting['kind'][]) =>
@@ -27,9 +26,9 @@ function reasonsOf(inbox:Loaded<Inbox>, run:string, row?:RunRow):Reasons {
   return both('nothing of this change waits: it is merged or superseded, or its verification has not passed')
 }
 
-type Props = {project:string, task:string, run:string, inbox:Loaded<Inbox>, row?:RunRow, session?:Session}
+type Props = {project:string, task:string, run:string, inbox:Loaded<Inbox>, row?:RunRow, job?:ServerJob, session?:Session}
 
-export function ChangeActions({project,task,run,inbox,row,session}:Props) {
+export function ChangeActions({project,task,run,inbox,row,job,session}:Props) {
   if (readOnly) return null
   const ids = {project,task,run}
   const reasons = reasonsOf(inbox,run,row)
@@ -42,6 +41,6 @@ export function ChangeActions({project,task,run,inbox,row,session}:Props) {
   return <>
     <Act op="approveChange" ids={ids} facts={facts} session={session} blocked={reasons.decide}/>
     <Act op="rejectChange" ids={ids} facts={facts} session={session} blocked={reasons.decide}/>
-    <Act op="mergeChange" ids={ids} facts={[...facts, ...unsigned]} blocked={reasons.merge}/>
+    <Act op="mergeChange" ids={ids} facts={[...facts, ...unsigned]} blocked={reasons.merge} job={job}/>
   </>
 }

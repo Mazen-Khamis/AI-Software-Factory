@@ -5,12 +5,13 @@ import type {ReactNode} from 'react'
 import type {Inbox} from '../generated/inbox'
 import type {Project as ProjectData} from '../generated/project'
 import {Act} from './Act'
-import {ChangeActions,type RunRow} from './Change'
+import {ChangeActions} from './Change'
 import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
+import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered,State,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {SessionFacts,useSession} from './Session'
-import {Command,Facts,Light,Resource,Value,ready,short} from './shared'
+import {Command,Facts,LastStop,Light,Resource,Value,ready,short} from './shared'
 
 const NOT_DELIVERED = 'not available: the core does not deliver this yet'
 
@@ -32,7 +33,7 @@ export function Project({id,query,revision,task,run}:{id:string, query:string, r
     </section>
     <Resource of={loaded} title="Requirements and runs">{data => <>
       <section><h2>Requirements and tasks</h2><Tasks data={data} project={id} session={ready(session)} chosen={task}/></section>
-      <section><h2>Latest runs and their verification</h2><Runs runs={data.runs} project={id} chosen={run} inbox={inbox} session={ready(session)}/></section>
+      <section><h2>Latest runs and their verification</h2><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></section>
       <section><h2>Summary</h2>{data.summary ? <article><Facts rows={[
         ['Changes verified', <Value of={data.summary.changes_verified}/>], ['Changes merged', <Value of={data.summary.changes_merged}/>],
         ['Approvals', <Value of={data.summary.approvals}/>], ['Rejections', <Value of={data.summary.rejections}/>],
@@ -51,32 +52,47 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
   if (!data.requirements) return <p className="dim">{NOT_DELIVERED}</p>
   if (!data.requirements.length) return <p className="dim">No requirement yet. Requirements and their tasks appear here once they are on the default branch.</p>
   return <table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Task</th><th scope="col">Status</th>
-    <th scope="col">Runs</th><th scope="col">Latest run</th>{!readOnly && <th scope="col">Act</th>}</tr></thead>
+    <th scope="col">Runs</th><th scope="col">Latest run</th>{!readOnly && <><th scope="col">Next</th><th scope="col">Act</th></>}</tr></thead>
     <tbody>{data.requirements.flatMap(requirement => requirement.tasks.length ? requirement.tasks.map(task => {
       const facts:[string,ReactNode][] =[['Task', <Value of={task.id}/>], ['Requirement', <Value of={requirement.id}/>], ['Statement', requirement.statement]]
       return <tr key={task.id} aria-selected={task.id === chosen || undefined}>
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
         <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
-        {!readOnly && <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
-          <Act op="startRun" ids={{project, task:task.id}} facts={facts}/></div></td>}
+        {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job}/><LastStop of={task.last_stop}/></td>
+        <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
+          <Act op="startRun" ids={{project, task:task.id}} facts={facts} job={task.job}/></div></td></>}
       </tr>
-    }) : [<tr key={requirement.id}><td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td colSpan={readOnly ? 4 : 5}><Value of={null}/></td></tr>])}
+    }) : [<tr key={requirement.id}><td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td colSpan={readOnly ? 4 : 6}><Value of={null}/></td></tr>])}
     </tbody></table>
 }
 
-function Runs({runs,project,chosen,inbox,session}:{runs:RunRow[], project:string, chosen?:string, inbox:Loaded<Inbox>, session?:Session}) {
-  if (!runs) return <p className="dim">{NOT_DELIVERED}</p>
-  if (!runs.length) return <p className="dim">No run yet. A run appears here when a task is started.</p>
-  const columns = ['run','task','outcome','pr','state','head','evidence','approval','blocker','verify-trusted','approval-gate'] as const
-  return <table><thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}{!readOnly && <th scope="col">Act</th>}</tr></thead>
-    <tbody>{runs.map(entry => <tr key={entry.run} aria-selected={entry.run === chosen || undefined}>
-      {columns.map(column => <td key={column}><Value of={entry[column]} format={column === 'head' ? short : undefined}/></td>)}
-      {!readOnly && <td><details><summary>Act on the run</summary><div className="controls">
-        <ChangeActions project={project} task={entry.task} run={entry.run} row={entry} inbox={inbox} session={session}/>
-        {(['resumeRun','verifyRun'] as const).map(op => <Act key={op} op={op} ids={{project, task:entry.task, run:entry.run}}
-          facts={[['Task', <Value of={entry.task}/>], ['Run', <Value of={entry.run}/>], ['Head commit', <Value of={entry.head}/>], ['Evidence', <Value of={entry.evidence}/>]]}/>)}
-      </div></details></td>}
+type RunsProps = {data:ProjectData, project:string, chosen?:string, inbox:Loaded<Inbox>, session?:Session}
+
+function Runs({data,project,chosen,inbox,session}:RunsProps) {
+  if (!data.runs) return <p className="dim">{NOT_DELIVERED}</p>
+  if (!data.runs.length) return <p className="dim">No run yet. A run appears here when a task is started.</p>
+  const tasks = data.requirements?.flatMap(requirement => requirement.tasks) ?? []
+  const columns = ['Run','State',...(readOnly ? [] : ['Next','Agent job']),'Change','Evidence, approval, blocker',...(readOnly ? [] : ['Act'])]
+  return <table><thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+    <tbody>{data.runs.map(run => <tr key={run.run} aria-selected={run.run === chosen || undefined}>
+      <td><Value of={run.run}/><br/>Task <Value of={run.task}/><Ordered of={run}/></td>
+      <td><State run={run}/></td>
+      {!readOnly && <><td><NextStep of={run.next}/><JobNow of={run.job}/><LastStop of={tasks.find(task => task.latest_run === run.run)?.last_stop}/></td>
+        <td><AgentJob of={run.agent_job}/></td></>}
+      <td>Commit · <Known of={run.head} why={run.not_yet?.head} format={short}/><OnGitHub of={run.github}/></td>
+      <td>Evidence · <Known of={run.evidence} why={run.not_yet?.evidence}/><br/>Approval · <Known of={run.approval} why={run.not_yet?.approval}/>
+        <br/>Rejection · <Known of={run.rejection}/><br/>Blocker · <Known of={run.blocker}/></td>
+      {!readOnly && <td><RunActions run={run} project={project} inbox={inbox} session={session}/></td>}
     </tr>)}</tbody></table>
+}
+
+function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inbox:Loaded<Inbox>, session?:Session}) {
+  const facts:[string,ReactNode][] = [['Task', <Value of={run.task}/>], ['Run', <Value of={run.run}/>], ['Head commit', <Value of={run.head}/>],
+    ['Evidence', <Value of={run.evidence}/>]]
+  return <details><summary>Act on the run</summary><div className="controls">
+    <ChangeActions project={project} task={run.task} run={run.run} row={run} inbox={inbox} job={run.job} session={session}/>
+    {(['resumeRun','verifyRun'] as const).map(op => <Act key={op} op={op} ids={{project, task:run.task, run:run.run}} facts={facts} job={run.job}/>)}
+  </div></details>
 }
 
 export function Projects({query,revision}:{query:string, revision:number}) {

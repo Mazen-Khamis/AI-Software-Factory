@@ -149,6 +149,10 @@ The rule, decided by the human on 28 Nov 2026:
 
 The direction of the error is safe either way: a run is lost and nothing unverified gets in. What the rule adds is that the records never name an outcome that nobody saw. Who may re-run a workflow of the project is a question of rights on GitHub, not of this contract; the human can, and the event policy does not stop them.
 
+### 4.3a `jobs`, for the eyes only
+
+Added on 26 Dec 2026 with issue #149, not reviewed. `jobs(ordered, repository)` says for runs that are not over whether their job is `queued`, `running`, `finished`, `failed` or `unknown`, since when, and its address, from one list of the newest platform runs of the workflow. An adapter that cannot say it answers nothing. The name of a platform run is free text, so a run counts only if it also is a `workflow_dispatch` in the repository of the project, on its default branch, and at most five minutes (two clocks) older than the work order. The answer is shown and never recorded: outcome and evidence come from `status` and `collect` alone.
+
 ### 4.4 `start`
 
 1. Take a local lock for `run_id` in the core's working directory. Only then check `status(run_id)`. Steps 2 to 4 happen under the lock.

@@ -20,7 +20,7 @@ STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "pull", "shipped", "use", "serve", "export", "session open", "session status", "session close",
+            "decide", "merge", "pull", "look", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -75,6 +75,17 @@ run_of_chain = obj({
     "rejections": many(obj({"id": rid("REJ"), "commit": s(COMMIT)})),
     "blockers": many(obj({"id": rid("BLK"), "code": text, "decision": maybe({"enum": ["retry", "abandon"]})})),
     "merge_commit": maybe(s(COMMIT))})
+
+# the next step of a run or a task (command-line.md, section 4.8); the codes of `application.next_steps` (issue #149)
+NEXT_CODES = ["blocker", "merge", "approve_change", "approve_states", "approve_plan", "run_plan", "agent_works", "checks_run",
+              "nothing_left", "superseded", "abandoned", "plan_holds", "waits_for_task", "start_run"]
+next_step = with_command({"code": {"enum": NEXT_CODES}, "text": text, "command": maybe(text), "who": maybe({"enum": ["owner", "agent", "github", "factory"]})})
+JOB_STATES = ["queued", "running", "finished", "failed", "unknown"]
+agent_job = obj({"state": {"enum": JOB_STATES}, "since": maybe(text), "url": maybe(text), "text": maybe(text)})
+# what is known of a run from its start on, and why the rest is still empty
+run_details = {"plan": maybe(plan), "attempt": {"type": "integer", "minimum": 1}, "ordered": text,
+               "limits": obj({"time_minutes": number, "turns": number}), "branch": text, "agent_job": agent_job,
+               "not_yet": obj({"head": text, "evidence": text, "approval": text}, required=[]), "next": next_step}
 
 LIGHT_RULES = ["blocker_open", "states_unreadable", "decision_waiting", "run_in_progress", "nothing_waits"]
 LIGHT_STATUS = ["blocked", "attention", "ok", "unknown"]
@@ -173,9 +184,10 @@ DATA = {
         "exceptions": many(with_command({"rule": {"enum": LIGHT_RULES[:-1]}, "status": {"enum": ["blocked", "attention", "unknown"]},
                                 "text": text, "record": maybe(text), "command": maybe(text)})),
         "requirements": many(obj({"id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
-            "id": task, "status": TASK_STATUS, "runs": number, "latest_run": maybe(s(RUN))}))})),
+            "id": task, "status": TASK_STATUS, "runs": number, "latest_run": maybe(s(RUN)), "plan": maybe(plan), "next": next_step,
+            "last_stop": last_stop}))})),
         "repository": maybe(text), "last_activity": maybe(obj({"at": text, "record": text})),
-        "unreadable": many(text), "runs": many(run_of_chain),
+        "unreadable": many(text), "runs": many(obj({**run_of_chain["properties"], **run_details})),
         "run_counts": obj({"total": number, "open": number, "merged": number}), "waiting": many(inbox_item),
         "needs_github": many(text),
         # proposed with RC-007 (FR-149): the sums, the latest merged change, and the records as events
@@ -193,14 +205,13 @@ DATA = {
         "runs": many(s(RUN)), "evidence": many(rid("EV")), "outcomes": {"type": "object", "additionalProperties": number},
         "duration_seconds": maybe(number)})), "requirements": many(obj({
         "id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
-            "id": task, "status": TASK_STATUS, "last_stop": last_stop,
+            "id": task, "status": TASK_STATUS, "plan": maybe(plan), "next": next_step, "last_stop": last_stop,
             "stages": many(with_command({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),
                                 "command": maybe(text), "key": maybe({"enum": ["human", "recording"]})})),
             "blockers": many(obj({"record": rid("BLK"), "code": text, "text": text, "stage": {"enum": STAGES},
                                   "run": maybe(s(RUN)), "decision": maybe({"enum": ["retry", "abandon"]})})),
-            "runs": many(obj({
+            "runs": many(obj({**run_details,
                 "run": s(RUN), "work_order": rid("WO"), "adapter": text, "model_requested": text, "model_reported": maybe(text),
-                "limits": obj({"time_minutes": number, "turns": number}),
                 "agent": maybe(obj({"name": text, "version": text})), "started": maybe(text), "ended": maybe(text),
                 "duration_seconds": maybe(number), "reason": maybe(obj({"code": text, "text": text})),
                 "tokens": maybe({"type": "object", "additionalProperties": number}), "estimated_cost_usd": maybe(cost),
@@ -268,6 +279,12 @@ DATA = {
              "pull_request": maybe(number), "merge_commit": maybe(s(COMMIT))}),
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
     "pull": obj({"branch": text, "before": s(COMMIT), "after": s(COMMIT)}),
+    # what GitHub says now about the runs that are not over (issue #149): information, never a record
+    "look": obj({"at": text, "runs": many(obj({
+        "run": s(RUN), "task": task, "agent_job": maybe(agent_job),
+        "pull_request": maybe(obj({"number": number, "state": {"enum": ["open", "closed", "merged"]}, "head": s(COMMIT), "url": maybe(text)})),
+        "checks": maybe(many(obj({"name": {"enum": ["verify-trusted", "approval-gate"]}, "state": text, "url": maybe(text)}))),
+        "text": maybe(text)}))}),
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
     "use": obj({"rows": many(use_row)}),
     # the catalog of roles and the rules (RC-016, ADR-0020, proposed; FR-185, IR-033): the configured model and provider

@@ -63,6 +63,8 @@ PROVIDER = "anthropic"
 
 WORKFLOW = "factory-agent.yml"
 CLAIM_STEP = "Claim the run"
+CLOCKS_APART = timedelta(minutes=5)        # how far the clock of this machine and the one of GitHub may be apart
+WAITING = ("queued", "requested", "waiting", "pending")            # what GitHub says of a run that has not begun
 ORDER_STEP = "Read the work order"
 AGENT_STEP = "Run the agent"
 REPORT_ARTIFACT, PACKAGE_ARTIFACT = "agent-report", "change-package"
@@ -107,6 +109,10 @@ class Platform(ABC):
     @abstractmethod
     def runs(self, run_id: str) -> list[dict[str, Any]]:
         """The platform runs of `factory-agent.yml` named `agent <run_id>`, each with its `id`, `created_at` and `run_attempt`."""
+
+    @abstractmethod
+    def latest(self) -> list[dict[str, Any]]:
+        """The newest hundred platform runs of the workflow, in one request, as `runs` gives each."""
 
     @abstractmethod
     def attempt(self, platform_run: int) -> dict[str, Any]:
@@ -172,6 +178,13 @@ class GhPlatform(Platform):
         except (KeyError, TypeError, AttributeError):
             raise PlatformError("the list of runs has another form than expected") from None
 
+    def latest(self) -> list[dict[str, Any]]:
+        found = self._get(f"actions/workflows/{self.workflow}/runs", "-f", "event=workflow_dispatch", "-F", "per_page=100")
+        try:
+            return list(found["workflow_runs"])
+        except (KeyError, TypeError):
+            raise PlatformError("the list of runs has another form than expected") from None
+
     def attempt(self, platform_run: int) -> dict[str, Any]:
         return self._get(f"actions/runs/{int(platform_run)}/attempts/1")
 
@@ -222,6 +235,26 @@ class GhPlatform(Platform):
 
 def _moment(text: Any) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _started_by_the_core(listed: dict[str, Any], ordered: str, repository: str, branch: str) -> bool:
+    """Whether a platform run can be the one the core dispatched: its name is free text to whoever writes a workflow, so it
+    also has to be a dispatch in this repository, on the default branch, after the work order."""
+    where = [((listed.get(name) or {}).get("full_name") or "").lower() for name in ("repository", "head_repository")]
+    return (where == [repository.lower()] * 2 and listed["event"] == "workflow_dispatch" and listed["head_branch"] == branch
+            and _moment(listed["created_at"]) >= _moment(ordered) - CLOCKS_APART)
+
+
+def _job_of(listed: dict[str, Any]) -> dict[str, Any]:
+    """A platform run as GitHub lists it, in the words of `AgentAdapter.jobs`."""
+    status, conclusion = listed["status"], listed.get("conclusion")
+    if status == "completed":
+        state = "finished" if conclusion == "success" else "failed" if conclusion else "unknown"
+    else:
+        state = "running" if status == "in_progress" else "queued" if status in WAITING else "unknown"
+    since = listed["updated_at"] if status == "completed" else listed.get("run_started_at") if state == "running" else listed["created_at"]
+    said = conclusion if state == "failed" else None if state != "unknown" else f"GitHub says {status}, {conclusion}"
+    return {"state": state, "since": since, "url": listed.get("html_url"), "text": said}
 
 
 def _step(job: dict[str, Any], name: str) -> dict[str, Any] | None:
@@ -385,6 +418,7 @@ class ClaudeCodeAdapter(AgentAdapter):
         if billing not in ("subscription", "api"):
             raise ValueError("billing is 'subscription' or 'api'")
         self.platform = platform
+        self.default_branch = default_branch
         self.clock = clock or Clock()
         self.working_directory = Path(working_directory) if working_directory is not None else None
         self.work_orders = work_orders
@@ -441,6 +475,24 @@ class ClaudeCodeAdapter(AgentAdapter):
 
     def status(self, run_id: str) -> Status:
         return self._look(self._checked(run_id)).status
+
+    def jobs(self, ordered: dict[str, str], repository: str) -> dict[str, dict[str, Any]]:
+        """See `AgentAdapter.jobs`. Two jobs of one run exist when a dispatch was repeated: the one that runs is named, else
+        the one that waits, else one that succeeded (a second one is refused in its first step and ends as failed)."""
+        wanted = {f"agent {self._checked(run_id)}": run_id for run_id in ordered}
+        order = ("running", "queued", "finished", "failed", "unknown")
+        found: dict[str, dict[str, Any]] = {}
+        try:
+            for listed in self.platform.latest() if wanted else ():
+                run_id = wanted.get(listed.get("display_title"))
+                if run_id is None or not _started_by_the_core(listed, ordered[run_id], repository, self.default_branch):
+                    continue
+                job = _job_of(listed)
+                if run_id not in found or order.index(job["state"]) < order.index(found[run_id]["state"]):
+                    found[run_id] = job
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise PlatformError(f"the list of runs has another form than expected ({type(exc).__name__})") from None
+        return found
 
     def terminate(self, run_id: str) -> TerminationRequested:
         view = self._look(self._checked(run_id))

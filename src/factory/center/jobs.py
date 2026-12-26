@@ -16,6 +16,7 @@ import re
 import secrets
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from factory.center import resources
@@ -91,6 +92,11 @@ class Jobs:
         with self._lock:
             job.answer, job.ended = answer, resources.now()
             job.state = FAILED if code in NOT_RUN else DONE
+
+
+def subject_of(folder: Path, *, run: str | None = None, task: str | None = None) -> str:
+    """What a job acts on, for a click, for the watcher and for the rows of the page: the run, or the task in its project."""
+    return run or f"{folder}/{task}"
 
 
 def new_id() -> str:

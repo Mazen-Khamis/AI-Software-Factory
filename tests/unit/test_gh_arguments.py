@@ -73,6 +73,7 @@ ANSWERS = {
     "/actions/variables/FACTORY_AGENT": {"value": "claude-code"},
     "/approval-gate.yml/runs": {"total_count": 1, "workflow_runs": []},
     "/branches/owner%2Ftopic": {"commit": {"sha": COMMIT, "commit": {"tree": {"sha": "5" * 40}}}},
+    "/factory-agent.yml/runs": {"total_count": 0, "workflow_runs": []},
     "/attempts/1/jobs": {"jobs": []},
     "/annotations": [],
 }
@@ -108,7 +109,7 @@ class RecordedGh:
         if path.endswith("/zip"):
             return archive()
         for end, answer in ANSWERS.items():
-            if path.endswith(end):
+            if path.endswith(end) and "--slurp" not in args:
                 return json.dumps(answer).encode()
         return b"[]" if "--slurp" in args else b"{}"
 
@@ -245,6 +246,9 @@ GH_CLI_CALLS = [
          True, f"gh api GET {R}/pulls"),
     Call("pull_requests", lambda gh: gh.pull_requests(),
          [[*PAGES, f"{R}/pulls", "-f", "state=all", "-F", "per_page=100"]], True, f"gh api GET {R}/pulls"),
+    Call("latest_pull_requests", lambda gh: gh.latest_pull_requests(),
+         [["api", *ACCEPT, f"{R}/pulls", "--method", "GET", "-f", "state=all", "-f", "sort=updated", "-f", "direction=desc",
+           "-F", "per_page=100"]], True, f"gh api GET {R}/pulls"),
     Call("pull_request_files", lambda gh: gh.pull_request_files(11),
          [[*PAGES, f"{R}/pulls/11/files", "-F", "per_page=100"]], True, f"gh api GET {R}/pulls/11/files"),
     Call("create_pull_request", lambda gh: gh.create_pull_request("task/TASK-0001", "main", "the title", BODY),
@@ -339,6 +343,9 @@ GH_PLATFORM_CALLS = [
     Call("runs", lambda gh: gh.runs("RUN-0001"),
          [[*GET, f"{R}/actions/workflows/{AGENT_WORKFLOW}/runs", "--paginate", "--slurp",
            "-f", "event=workflow_dispatch", "-F", "per_page=100"]], True, f"gh api GET {R}/actions/workflows/{AGENT_WORKFLOW}/runs"),
+    Call("latest", lambda gh: gh.latest(),
+         [[*GET, f"{R}/actions/workflows/{AGENT_WORKFLOW}/runs", "-f", "event=workflow_dispatch", "-F", "per_page=100"]],
+         True, f"gh api GET {R}/actions/workflows/{AGENT_WORKFLOW}/runs"),
     Call("attempt", lambda gh: gh.attempt(RUN),
          [[*GET, f"{R}/actions/runs/{RUN}/attempts/1"]], True, f"gh api GET {R}/actions/runs/{RUN}/attempts/1"),
     Call("jobs", lambda gh: gh.jobs(RUN),

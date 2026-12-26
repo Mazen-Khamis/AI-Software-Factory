@@ -164,7 +164,7 @@ def perform(adapter, plans: plans_service.PlanService | None, running: jobs.Jobs
     if action.operation == "startPlan":
         return answered(start_plan(plans, located.project, given["plan"]))
     if action.operation in jobs.LONG and running is not None:
-        subject = given.get("run") or f"{located.project}/{given['task']}"
+        subject = jobs.subject_of(located.project, run=given.get("run"), task=given.get("task"))
         return start_job(running, action, subject, lambda: in_envelope(run_action(located.project, action, given)))
     answer = run_action(located.project, action, given)
     if action.operation == "resumePlan" and answer["outcome"] in resources.ANSWERED:

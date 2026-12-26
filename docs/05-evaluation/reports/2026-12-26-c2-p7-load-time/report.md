@@ -1,6 +1,6 @@
 # C.2-P7: the load time with many records (issue #141, the load time part)
 
-Branch `wp/c2-p7-load-time`, from `main` at 5fb62b1. The part of #141 about polling GitHub and the event stream belongs to P5, so this package alone does not close the issue. Requirements: FR-148, SR-024, QR-025, ADR-0008.
+Branch `wp/c2-p7-load-time`, from `main` at 5fb62b1. Afterwards `wp/c2-p9-stop-reasons` (with P1 to P4, P6 and P10) was merged in, to settle a conflict of one line in `overview.py`; section 10 has the checks of that state. Sections 2 to 9 describe the package alone. The part of #141 about polling GitHub and the event stream belongs to P5, so this package alone does not close the issue. Requirements: FR-148, SR-024, QR-025, ADR-0008.
 
 ## 1. Read first
 
@@ -133,3 +133,9 @@ The new tests read each case twice, with the answers gathered and with nothing g
 ## 9. Diff size
 
 1,043 lines added and 75 deleted without this report: about 335 added in `src`, 490 in tests and 215 in the tool. It is over 400 lines because the comparison with the serial check needs many cases and the benchmark is a tool of its own.
+
+## 10. After the merge of P9
+
+- Whole unit suite: `2747 passed, 15 skipped`. `make_gate_script.py --check` and `check_packages.py`: ok.
+- Processes for 900 records, overview and one project: cold 70 `git` and 1802 `ssh-keygen`, after one new record 20 and 2. The saving is kept.
+- Times on a machine fully loaded by other test suites (load 11 to 15 on 12 processors), 3 rounds, median: overview cold 6.8 s, after one new record 0.28 s; one project cold 7.1 s, after one new record 0.24 s. They are not comparable with section 3, which was measured on an idle machine. Whether the merged packages cost time of their own is open until this is measured again on an idle machine.

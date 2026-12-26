@@ -88,6 +88,10 @@ class GitHub(ABC):
         """Every pull request of the repository, open, closed or merged, as the API reports it. It only reads."""
 
     @abstractmethod
+    def latest_pull_requests(self) -> list[dict[str, Any]]:
+        """The hundred pull requests that changed last, open, closed and merged, in one request."""
+
+    @abstractmethod
     def create_pull_request(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]:
         """Open a pull request. Returns it, with `number`, `html_url` and `head.sha`."""
 
@@ -298,6 +302,9 @@ class GhCli(GitHub):
         pages = json.loads(self._run("api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
                                      f"repos/{self.repo}/pulls", "-f", "state=all", "-F", "per_page=100"))
         return [pull for page in pages for pull in page]
+
+    def latest_pull_requests(self) -> list[dict[str, Any]]:
+        return self._api("/pulls", "--method", "GET", "-f", "state=all", "-f", "sort=updated", "-f", "direction=desc", "-F", "per_page=100")
 
     def create_pull_request(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]:
         return self._api("/pulls", "--method", "POST", "-f", f"head={branch}", "-f", f"base={base}",

@@ -24,6 +24,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory init [--dry-run]                set up a clone as a project: the plan, then the missing files (RC-010)
   factory inbox                           everything that waits for you
   factory status [--all]                  the table of runs
+  factory look                            what GitHub says about the open runs: agent job, pull request, checks
   factory chain REQ-…                     the chain of a requirement, as a tree
   factory overview                        the state of the project, with a traffic light
   factory portfolio                       every registered project in one answer, with one inbox (RC-012)
@@ -283,6 +284,8 @@ def build_parser() -> Parser:
                       help="the local clone of the factory repository (default: the one this command is installed from)")
     add("overview", commands.overview, "The state of the project in one answer: requirements and tasks, the latest runs, "
                                        "what waits, and a traffic light with its reason. Reads the local clone only.")
+    add("look", commands.look, "What GitHub says now about the runs that are not over: the job of the agent, the pull request and "
+                               "its checks. Reads only and writes nothing down; for the eyes, never the basis of a decision.")
     add("portfolio", commands.portfolio, "Every registered project in one answer: traffic light, what waits, blockers, session, "
                                           "the last result of doctor and init, and one inbox across projects. Local clones only, "
                                           "never GitHub (RC-012). Reads only.")

@@ -94,7 +94,7 @@ export function Resource<T>({of,title,children}:{of:Loaded<T>, title:string, chi
   if (of.state === 'absent') return <p className="dim">{title}: {NOT_AVAILABLE} · this server has no such resource yet.</p>
   if (of.state === 'error' && readOnly) return <p className="dim">{title}: {NOT_AVAILABLE} in this snapshot.</p>
   if (of.state === 'error') return <div role="alert"><p>{title} not available: {of.text}.</p><Next of={of.next}/></div>
-  return <>{children(of.data)}</>
+  return <>{of.late && !readOnly && <p role="alert">▲ {title} could not be read again: {of.late}. Shown is what was read before.</p>}{children(of.data)}</>
 }
 
 export function ready<T>(of:Loaded<T>) {

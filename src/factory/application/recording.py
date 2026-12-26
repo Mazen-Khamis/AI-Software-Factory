@@ -189,6 +189,16 @@ def merge_owner_change(repo_dir, github, branch: str, project: str | None = None
     return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch, project)
 
 
+def adapter_of(repo_dir, name: str, adapter_name: str, *, clock=None, gh: str | None = None):
+    """The adapter of the agent the frame or the work order names. The test adapter needs nothing of GitHub."""
+    options: dict[str, Any] = {"clock": clock} if clock is not None else {}
+    if adapter_name == TEST_ADAPTER:
+        return factory.adapters.get_adapter(TEST_ADAPTER, default_scenario="success", run_minutes=0, **options)
+    if gh:
+        options["executable"] = gh
+    return factory.adapters.get_adapter(adapter_name, repo=name, working_directory=repo_dir, **options)
+
+
 def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, *, clock=None, gh: str | None = None,
                   check_project: bool = False, base: str | None = None, scan=None) -> RunController:
     """The controller of the runs of a project, with the adapter the frame or the work order names.
@@ -200,14 +210,9 @@ def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, 
     order there. With `check_project` the checks of github-and-ci.md, section
     8.3, are asked before a start.
     """
-    options: dict[str, Any] = {"clock": clock} if clock is not None else {}
+    adapter = adapter_of(repo_dir, name, adapter_name, clock=clock, gh=gh)
     more: dict[str, Any] = {}
-    if adapter_name == TEST_ADAPTER:
-        adapter = factory.adapters.get_adapter(TEST_ADAPTER, default_scenario="success", run_minutes=0, **options)
-    else:
-        if gh:
-            options["executable"] = gh
-        adapter = factory.adapters.get_adapter(adapter_name, repo=name, working_directory=repo_dir, **options)
+    if adapter_name != TEST_ADAPTER:
         more = {"credential": lambda: github.variable(CREDENTIAL_VARIABLE),
                 "publish_records": lambda: records.push_records(REMOTE, signing_key=key)}
     if check_project:

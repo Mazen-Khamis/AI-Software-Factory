@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from typing import BinaryIO
 
 from factory import local_cache
@@ -51,7 +52,12 @@ def _taken(file: BinaryIO) -> bool:
 
 def is_free(context: Context, work: str = RUNS) -> bool:
     """Whether no process holds the lock now: what began and did not say its end has then ended without an answer."""
-    path = local_cache.state_folder(context.project) / "at-work" / f"{work}.lock"
+    return is_free_in(context.project, work)
+
+
+def is_free_in(project: Path | str, work: str = RUNS) -> bool:
+    """`is_free` for whoever has the folder of the project only."""
+    path = local_cache.state_folder(project) / "at-work" / f"{work}.lock"
     if not path.exists():
         return True
     try:

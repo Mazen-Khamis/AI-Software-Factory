@@ -39,8 +39,12 @@ In a session (`factory serve --session`) a watcher per project carries on what a
 approval came, a run or a drafting job nobody follows, the local main behind GitHub (issue #139, `carry_on`). It starts the
 core as a click does, never decides, and ends first when the server stops.
 
+In a session the core also looks at GitHub while a page is open: the jobs of the agents, the pull requests and their
+checks (issue #149, `github_watch`), in a process of its own, never the server itself.
+
 The stream (IR-026, proposed) carries no state. At a fixed interval the server
-asks its adapter what the picture is derived from, and when that moved it
+asks its adapter what the picture is derived from, and looks at its jobs, its plans and the
+last look at GitHub; when that moved it
 sends one event `stream.reset`, after which a client fetches again what it
 shows. Between events it sends a comment line, so that a closed client is
 noticed.
@@ -66,7 +70,7 @@ from factory import local_cache, shell
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, carry_on, jobs, plans_service, port as port_module, resources, routes
+from factory.center import adapters, assistant, carry_on, github_watch, jobs, live_rows, plans_service, port as port_module, resources, routes
 from factory.center.port import HOST
 
 DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
@@ -216,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         for pattern, resource in ROUTES + REGISTRY_ROUTES:
             match = pattern.fullmatch(path)
             if match:
-                answer = self.server.adapter.get(resource, case=case, **match.groupdict())
+                answer = self.server.live.added(self.server.adapter, self.server.adapter.get(resource, case=case, **match.groupdict()))
                 found = (answer["error"] or {}).get("code") != NOT_FOUND
                 return self._send_json(HTTP_STATUS[answer["outcome"]] if found else 404, answer)
         self._send_json(404, resources.failure("overview", "usage", "route_unknown", f"command center v0 has no resource at {path}",
@@ -252,7 +256,16 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, jobs.answer(known, source))
 
     def _send_events(self) -> None:
-        """Server-Sent Events until the client closes or the server stops."""
+        """Server-Sent Events until the client closes or the server stops. While one is open, a page listens."""
+        with self.server.rate_lock:
+            self.server.listeners += 1
+        try:
+            self._stream_events()
+        finally:
+            with self.server.rate_lock:
+                self.server.listeners -= 1
+
+    def _stream_events(self) -> None:
         server = self.server
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -260,14 +273,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         text = f"retry: {int(server.events_interval * 1000)}\n: connected\n\n"
-        seen = server.adapter.state()
+        seen = server.picture()
         try:
             while True:
                 self.wfile.write(text.encode("utf-8"))
                 self.wfile.flush()
                 if server.stopping.wait(server.events_interval):
                     return
-                now = server.adapter.state()
+                now = server.picture()
                 text = ": nothing moved\n\n" if now == seen else _reset_event(next(server.event_numbers))
                 seen = now
         except OSError as exc:                     # the client closed the stream: one line, no traceback
@@ -308,6 +321,16 @@ class Server(ThreadingHTTPServer):
         port_module.claim(self.socket)
         super().server_bind()
 
+    def picture(self) -> str:
+        """What the page shows is derived from this: the branches, and what this server knows beside them."""
+        return self.adapter.state() + self.live.state()
+
+    def look_at_github(self, projects: list[Path]) -> github_watch.GitHubWatches:
+        """From now on the core looks at GitHub for the open pages (`github_watch`), for the projects with a session."""
+        watches = github_watch.GitHubWatches(projects, lambda: self.listeners)
+        self.live = live_rows.LiveRows(self.jobs, self.plans, watches)
+        return watches
+
     def handle_error(self, request, client_address) -> None:
         """A connection the client closed while the server wrote is one line in the log; nothing else loses its traceback."""
         exc = sys.exc_info()[1]
@@ -338,6 +361,7 @@ def _equip(server: Server, adapter, events_interval: float, access: assistant.Ac
     """Gives a bound server what its requests read."""
     server.adapter, server.static, server.plans = adapter, static_files(), plans
     server.jobs = jobs.Jobs()                       # the jobs of the long operations (C.1d); they end with the server
+    server.live, server.listeners = live_rows.LiveRows(server.jobs, plans, None), 0        # beside the records: jobs, plans, GitHub
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
     server.access, server.asks, server.rate_lock = access, collections.deque(), threading.Lock()
     server.decisions, server.actions = collections.deque(), collections.deque()     # taken in the last minute (IR-028, IR-035)
@@ -354,7 +378,8 @@ def serve(adapter, bound: Server, announce: Callable[[str], None], access: assis
     announce(f"command center: {address}  (reads; approves on a confirmed click only while a session is open; Ctrl+C ends it)")
     announce(f"assistant: model {access.model}" if access.key else f"assistant: not configured ({assistant.KEY_VARIABLE} is not set)")
     earlier = _stop_on_request_to_end()
-    watchers = carry_on.Watchers(plans.sessions() if plans else [], plans, server.jobs, announce)
+    sessions = plans.sessions() if plans else []
+    watchers, github = carry_on.Watchers(sessions, plans, server.jobs, announce), server.look_at_github(sessions)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -364,6 +389,7 @@ def serve(adapter, bound: Server, announce: Callable[[str], None], access: assis
             signal.signal(number, handler)
         server.stopping.set()
         server.server_close()
+        github.stop()
         watchers.stop()                             # first what starts work by itself, then the sessions and the plans
         if plans is not None:
             for paused in plans.stop():
