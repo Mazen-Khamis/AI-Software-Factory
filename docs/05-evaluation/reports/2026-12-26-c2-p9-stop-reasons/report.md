@@ -4,7 +4,7 @@ Branch `wp/c2-p9-stop-reasons`, on P2 (with P1, P3, P10, P6) and P4. For #151; s
 
 ## 1. Read first
 
-1. **This depends on your decision about ADR-0024 (proposed) and on shipping the gate to each project afterwards.** Until then the reason of every stop is kept as a note on the machine that ran it and is shown everywhere below, but it is not a record. After both, the records appear without another change of the core's code than two lines named in the ADR.
+1. **This depends on your decision about ADR-0024 (proposed) and on shipping the gate to each project afterwards.** Until then the reason of every stop is kept as a note on the machine that ran it and is shown everywhere below, but it is not a record. After both, the records appear with a change of only two lines of code, named in the ADR.
 2. **Why a decision is needed:** a gate that meets a kind of record it does not know refuses every merge of the project. No accepted kind can say "this plan stopped, because". So the core writes the new record only where its own rule and the gate of the project, in the clone and on `origin`, know the kind.
 3. **The shipped gate is not changed on this branch.** If it were, every project would refuse to start anything from the merge on until it is shipped.
 4. **What you see now:** `factory plan status`, `factory workflow`, and the pages of plans and workflows show "Stopped last" with time, code, reason and next step. A process that was killed is named too.
@@ -58,4 +58,11 @@ All in the container.
 
 | Check | Result |
 |---|---|
-@@CHECKS@@
+| `python -m pytest -q -n 6` | 2684 passed, 15 skipped in 653.16 s. Of these, `test_stops.py` holds the ways a `plan run` can end (15, each with the gate of v0.4.0 and with the new one), the killed process, single runs, the watcher, secrets and paths, and the gate |
+| page: `npm run build`, `npm test` | built; 285 passed; a second build leaves `dist` unchanged |
+| `actionlint` on the workflows of the factory and of the project files | no finding |
+| `python tools/make_gate_script.py --check` | ok; the gate and `merge_rule.py` are those of v0.4.0 |
+| `python tools/check_packages.py` | ok |
+| `python tools/check_protected_files.py origin/main HEAD` | protected-files: no finding. |
+
+The suite ran before this table was filled in; nothing but this report changed after it. Size against P4 (47b0332), without the built page: source about 390 lines added and 80 removed, tests about 610 added; the rest is the ADR, the specification, the contract and generated schemas.
