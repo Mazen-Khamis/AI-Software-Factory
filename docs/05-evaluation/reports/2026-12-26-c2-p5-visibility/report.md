@@ -67,3 +67,9 @@ Size against P9 (2030149), without the built page: about 5,500 lines added. Most
 ## 7. After the merge of P7
 
 `wp/c2-p7-load-time` was merged in without a conflict. Checked on that state: whole unit suite `2804 passed, 15 skipped`; page tests `305 passed`; a new build leaves `dist` unchanged; `make_gate_script.py --check` and `check_packages.py` ok.
+
+## 8. A false alarm "set back or replaced", found by CI
+
+The first CI run of this pull request failed in `test_a_plan_started_by_the_service_runs_to_its_end_with_no_client_connected`: the records were called invalid while another process wrote one. A reader took the head of the branch first and the head checked last afterwards; a record written between the two looked like a branch that was set back. The order is the same on `main`; the page only reads more often now, so an owner could have seen the message while a plan runs.
+
+`records_branch.py` now reads the stored head first, and looks again up to four times within 0.23 s before it refuses. A branch that was really set back is refused as before. Two new tests in `test_records_branch.py` fail on the old code and pass on the new; with their neighbours `202 passed`.
