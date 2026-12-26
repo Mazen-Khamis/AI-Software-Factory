@@ -2,6 +2,17 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Version 1.3 – C.2 is the user experience, hosting moves to C.3 (RC-021) – 26 Dec 2026
+
+Approved by the owner, Mazen Khamis, with RC-021, 26 Dec 2026.
+
+| No. | Where | Change | Reason |
+| --- | --- | --- | --- |
+| 1 | Section 11, stages, row C.2 | C.2 becomes "Command center, usable": the local command center works for the owner without help (a plan carries on by itself inside the session, status and next step from the records, approve and merge in one place, a reason for every stop, the load time measured, the shipped files delivered by one command). Done when the owner takes a plan of two tasks from an intent to two merges in the browser without typing a command after the start of the server (VR-023). | VR-022 showed that C.1 works but is not yet usable without the terminal (defects B1, B2; findings W1 to W18). Usability comes before hosting. |
+| 2 | Section 11, stages, new row C.3 | "Command center, hosted": the former content of C.2, unchanged. | RC-021. |
+| 3 | Section 11, table "In the MVP", row "Operating mode" | "Local first (C.1, C.2), with a public read-only view; hosted for invited users with open projects (C.3)." | RC-021. |
+| 4 | Section 17, C1, consequence | "hosted operating mode in C.3". | RC-021. |
+
 ## Version 1.2 – stage C split (RC-018) – 20 Dec 2026
 
 Approved by the owner, Mazen Khamis, with RC-018 and ADR-0022, 20 Dec 2026.

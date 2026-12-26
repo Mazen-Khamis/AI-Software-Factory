@@ -225,10 +225,11 @@ The specification is [command-line.md](docs/03-architecture/spec/command-line.md
 | A.1 | released as v0.2.0; its change requests RC-003 and RC-005 to RC-010 are rows of [changes.md](docs/02-requirements/changes.md), and [draft 3 of RC-003](docs/02-requirements/change-requests/RC-003-stage-a1-draft.md) is the plan it started from; the report is [v0.2.0-report.md](docs/releases/v0.2.0-report.md) | Operating the factory with little effort: project setup by one command, guided execution, tests that reach the platform, a release of the shipped files. No new agent roles. |
 | B | released as v0.3.0; its change requests RC-011 to RC-017 are rows of [changes.md](docs/02-requirements/changes.md); the report is [v0.3.0-report.md](docs/releases/v0.3.0-report.md) | Several projects in one factory; from an intent to a task; plans of several tasks approved once, with correction attempts, a budget and graded approvals; a team of agent roles with a Reviewer and a Security Engineer; a General Manager that proposes. Six roles of the catalog are not yet built. |
 | C.1 | released as v0.4.0; its change requests RC-018 to RC-020 are rows of [changes.md](docs/02-requirements/changes.md); the report is [v0.4.0-report.md](docs/releases/v0.4.0-report.md) | The local command center as the owner's working surface: a session at the start of the server, the flows F1 to F4 in one frontend, the plan in the background of the server, a public read-only view. |
-| C.2 | not started | The command center, hosted, with sign-in for invited users (vision, section 11). It starts with the user experience of the local command center: the defects B1 and B2 and the open findings of VR-022. |
+| C.2 | in work; RC-021 | The local command center, usable for the owner without help: a plan carries on by itself inside the session, status and next step from the records, approve and merge in one place, a reason for every stop, a faster load, `factory ship`. Live acceptance: VR-023. |
+| C.3 | not started | The command center, hosted, with sign-in for invited users (vision, section 11). |
 | D | not started | Comparison of "agent alone" against "agent with factory" on prepared changes. |
 
-The stages B to D, with C split into C.1 and C.2, are those of the [vision](docs/01-vision/vision.md), section 11. Their order and content may change with a change request.
+The stages B to D, with C split into C.1, C.2 and C.3 (RC-018, RC-021), are those of the [vision](docs/01-vision/vision.md), section 11. Their order and content may change with a change request.
 
 ## Repository layout
 
