@@ -25,7 +25,7 @@ from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, action, command
 from factory.application.setup import shipped_checks, shipped_lines
-from factory.project_publish import REMOTE, PublishError, PushEnded, forward, push_commit
+from factory.project_publish import REMOTE, PublishError, PushEnded, forward, push_commit, redirecting_settings
 from factory.project_setup import _git
 from factory.records_branch import WriteRefused
 
@@ -154,6 +154,7 @@ def _observe(context: Context) -> Shipment:
     if problems:
         raise Refused("factory_not_merged", f"the files come from a merged commit of the factory only: {'; '.join(problems)}. "
                       "Nothing was changed", command(f'git -C "{guard.FACTORY}" pull --ff-only {REMOTE} {MAIN}'))
+    _require_own_configuration(context)
     problem = guard._common().checkout_problem(context.project)
     if problem:
         raise Refused("project_not_clean", f"the clone of the project {context.config.project_folder()}: {problem}. Nothing was changed",
@@ -173,6 +174,20 @@ def _observe(context: Context) -> Shipment:
         raise Environment("file_held", f"another program holds {', '.join(held)}, or the file is read-only; Git could not replace it "
                           "in the clone. Nothing was changed", action("close the program that holds the file, then run the same command again"))
     return Shipment(before, factory, files, new, _scope_warning(context, files))
+
+
+def _require_own_configuration(context: Context) -> None:
+    """The push runs with the credentials of the owner, so the clone may not name a program for it or lead it elsewhere.
+    Asked before anything else is asked of origin, which would follow the same settings."""
+    try:
+        found = redirecting_settings(context.project)
+    except PublishError as exc:
+        raise Refused("clone_configuration", f"{exc}. Nothing was changed") from None
+    if found:
+        raise Refused("clone_configuration", f"the configuration of the clone sets {', '.join(found)}: a push with your credentials would "
+                      "follow it. Nothing was changed",
+                      action(f"open it with {context.git_command('config --local --edit')} and remove these settings; one that you need "
+                             "belongs into your own configuration, git config --global --edit"))
 
 
 def _commit_of(repo: Path | str) -> str:

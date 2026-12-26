@@ -6,14 +6,16 @@ administrators: a hook of the bare repository asks for the setting the fake hold
 
 import signal
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from factory import draft, project_publish, verification
+from factory import bounded_run, draft, project_publish, verification, windows_job
 from factory.application import guard, seams, ship
 from factory.application.config import NO_HUMAN_KEY
 from factory.center import routes
@@ -258,8 +260,19 @@ def other_file_in_the_commit(made):
     made.monkeypatch.setattr(draft, "_tree_with", lambda repo, parent, files: tree_with(repo, parent, {**files, "src/extra.py": b"x\n"}))
 
 
+def owners_git(made, key, value):
+    """A setting in the configuration of the owner, not in the one of the clone."""
+    own = made.cli.tmp / "owner.gitconfig"
+    made.monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(own))
+    subprocess.run(["git", "config", "--file", str(own), key, value], check=True)
+
+
+def push_goes_to(made, address):
+    owners_git(made, f"url.{address}.pushInsteadOf", made.project.git("config", "--get", "remote.origin.url"))
+
+
 def no_way_to_push(made):
-    made.project.git("remote", "set-url", "--push", "origin", str(made.cli.tmp / "gone.git"))
+    push_goes_to(made, (made.cli.tmp / "gone.git").as_posix())
 
 
 def held_file(made):
@@ -540,7 +553,7 @@ def test_credentials_that_must_be_asked_for_are_found_before_the_lift(made, monk
     monkeypatch.setenv(variable, str(script(made.cli.tmp / "askpass", f'echo x >> "{asked.as_posix()}"')))
     with HTTPServer(("127.0.0.1", 0), Asks) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        made.project.git("remote", "set-url", "--push", "origin", f"http://127.0.0.1:{server.server_port}/x.git")
+        push_goes_to(made, f"http://127.0.0.1:{server.server_port}/x.git")
         answer = made.ship("--json", answers=())
         server.shutdown()
     assert answer.code == 1 and answer.json["error"]["code"] == "push_not_possible" and made.untouched(), answer
@@ -556,8 +569,8 @@ def test_ssh_may_not_ask_and_keeps_the_command_of_the_owner(made, monkeypatch, b
         monkeypatch.setenv("GIT_SSH_COMMAND", f"{ssh.as_posix()} -i mine")
     else:
         monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
-        made.project.git("config", "core.sshCommand", f"{ssh.as_posix()} -i mine")
-    made.project.git("remote", "set-url", "--push", "origin", "ssh://git@host.invalid/x.git")
+        owners_git(made, "core.sshCommand", f"{ssh.as_posix()} -i mine")
+    push_goes_to(made, "ssh://git@host.invalid/x.git")
     answer = made.ship("--json", answers=())
     assert answer.json["error"]["code"] == "push_not_possible" and "Permission denied" in answer.json["error"]["text"], answer
     assert made.untouched()
@@ -575,3 +588,134 @@ def test_a_call_to_gh_that_hangs_ends_with_its_children(made, monkeypatch):
         with pytest.raises(GitHubError):
             call()
         assert nothing_runs(trace)
+
+
+# ------------------------------------------------------- the configuration of the clone
+
+@pytest.mark.req("SR-023", "SR-006")
+@pytest.mark.parametrize("key", [
+    "core.sshCommand", "core.gitProxy", "core.askPass", "credential.helper", "credential.https://example.invalid.helper",
+    "remote.origin.receivepack", "remote.origin.uploadpack", "remote.origin.vcs", "remote.origin.proxy", "remote.origin.pushurl",
+    "url.https://example.invalid/.insteadOf", "url.https://example.invalid/.pushInsteadOf", "http.proxy",
+    "http.https://example.invalid.proxy", "http.sslVerify", "gpg.program", "gpg.ssh.program", "include.path",
+    "includeIf.onbranch:other.path"])
+def test_a_clone_that_names_a_program_or_another_way_for_the_push_is_refused(made, key):
+    """The push has the credentials of the owner; nothing of the clone may take them."""
+    made.project.git("config", key, "hidden-value")
+    answer = made.ship("--json", answers=())
+    assert answer.code == 1 and answer.json["error"]["code"] == "clone_configuration" and made.untouched(), answer
+    assert key.lower() in answer.json["error"]["text"].lower() and "--global" in str(answer.json["next"])
+    assert "hidden-value" not in answer.out + answer.err and made.pushes == []
+
+
+@pytest.mark.req("SR-023", "SR-006")
+def test_settings_from_an_included_file_and_of_the_worktree_count_and_a_password_in_a_key_is_not_shown(made):
+    included = made.cli.tmp / "included"
+    included.write_text('[url "https://name:hidden-value@example.invalid/"]\n\tinsteadOf = x\n', encoding="utf-8")
+    made.project.git("config", "include.path", included.as_posix())
+    made.project.git("config", "extensions.worktreeConfig", "true")
+    made.project.git("config", "--worktree", "core.askPass", "x")
+    assert project_publish.redirecting_settings(made.project.repo) == [
+        "core.askpass", "include.path", "url.https://…@example.invalid/.insteadof"]
+
+
+@pytest.mark.req("SR-023", "SR-048")
+def test_what_init_and_git_write_into_a_clone_and_what_the_owner_configures_for_himself_is_allowed(made):
+    project_publish.configure_signing(made.project.repo, "key.pub")
+    made.project.git("config", "remote.origin.pushurl", made.project.git("config", "remote.origin.url"))
+    made.project.git("config", "branch.main.remote", "origin")
+    owners_git(made, "credential.https://github.com.helper", "!gh auth git-credential")        # as gh auth setup-git writes it
+    owners_git(made, "http.proxy", "http://proxy.invalid")
+    assert project_publish.redirecting_settings(made.project.repo) == []
+
+
+@pytest.mark.req("SR-023")
+def test_a_filter_of_the_clone_neither_runs_nor_hides_a_change(made):
+    ran = made.cli.tmp / "ran"
+    made.project.git("config", "filter.a=b.clean", f'echo x >> "{ran.as_posix()}"; git show HEAD:README.md')
+    (made.project.repo / ".git" / "info").mkdir(exist_ok=True)
+    (made.project.repo / ".git" / "info" / "attributes").write_text("README.md filter=a=b\n", encoding="utf-8")
+    readme = made.project.repo / "README.md"
+    readme.write_bytes(readme.read_bytes().swapcase())                       # the same length: only then Git asks the filter
+    answer = made.ship("--json", answers=())
+    assert answer.code == 1 and answer.json["error"]["code"] == "project_not_clean" and "README.md" in answer.json["error"]["text"] and not ran.exists()
+
+
+@pytest.mark.req("SR-023")
+def test_the_push_brings_no_tag_along(made):
+    made.project.git("config", "push.followTags", "true")
+    made.project.git("tag", "-a", "-m", "mine", "mine", "main")
+    assert made.ship().code == 0 and made.shipped()
+    assert subprocess.run(["git", "-C", str(made.cli.remote), "tag"], capture_output=True, check=True).stdout == b""
+
+
+# ----------------------------------------------------------- the job of Windows
+
+class Windows:
+    """The calls to Windows a job makes, in their order; `failing` answers as Windows does for a failure."""
+
+    def __init__(self, monkeypatch, failing=None):
+        self.calls, self.failing, start = [], failing, subprocess.Popen
+        monkeypatch.setattr(bounded_run, "sys", SimpleNamespace(platform="win32"))
+        monkeypatch.setattr(windows_job.ctypes, "WinDLL", lambda *args, **options: self, raising=False)
+        monkeypatch.setattr(windows_job.ctypes, "get_last_error", lambda: 5, raising=False)
+        monkeypatch.setattr(windows_job.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+
+        def popen(command, creationflags, **options):
+            self.calls.append("start suspended" if creationflags & windows_job.SUSPENDED else "start")
+            self.process = start(command, **options)
+            self.process._handle = 7
+            return self.process
+        monkeypatch.setattr(windows_job.subprocess, "Popen", popen)
+
+    def __getattr__(self, name):
+        def call(*args):
+            self.calls.append(name)
+            return {"NtResumeProcess": 0}.get(name, 1) if name != self.failing else {"NtResumeProcess": -1}.get(name, 0)
+        return call
+
+
+MADE = ["CreateJobObjectW", "SetInformationJobObject"]
+STARTED = [*MADE, "start suspended", "AssignProcessToJobObject", "NtResumeProcess"]
+
+
+@pytest.mark.req("SR-023")
+def test_on_windows_a_program_runs_only_inside_its_job_and_the_job_is_closed_at_every_end(monkeypatch):
+    windows = Windows(monkeypatch)
+    done = bounded_run.run(["git", "--version"], 30)
+    assert done.returncode == 0 and done.stdout.startswith(b"git version") and windows.calls == [*STARTED, "CloseHandle"]
+    windows.calls.clear()
+    with pytest.raises(bounded_run.Ended):
+        bounded_run.run(["sleep", "60"], 0.2)
+    assert windows.calls == [*STARTED, "CloseHandle"] and windows.process.poll() is not None
+
+
+@pytest.mark.req("SR-023")
+@pytest.mark.parametrize("failing, calls", [
+    ("CreateJobObjectW", MADE[:1]), ("SetInformationJobObject", [*MADE, "CloseHandle"]),
+    ("AssignProcessToJobObject", [*STARTED[:-1], "CloseHandle"]), ("NtResumeProcess", [*STARTED, "CloseHandle"])])
+def test_without_a_job_no_program_runs_and_the_push_says_why(monkeypatch, tmp_path, failing, calls):
+    windows = Windows(monkeypatch, failing)
+    with pytest.raises(windows_job.JobUnavailable, match="Windows job"):
+        bounded_run.run(["sleep", "60"], 30)
+    assert windows.calls == calls and ("start suspended" not in calls or windows.process.poll() is not None)
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_a_push_that_cannot_be_put_into_a_job_is_refused_before_the_lift(made, monkeypatch):
+    def unavailable(*args, **options):
+        raise windows_job.JobUnavailable("the program could not be put into a Windows job")
+    monkeypatch.setattr(bounded_run, "run", unavailable)
+    answer = made.ship("--json", answers=())
+    assert answer.json["error"]["code"] == "push_not_possible" and "Windows job" in answer.json["error"]["text"] and made.untouched()
+
+
+@pytest.mark.req("SR-023")
+@pytest.mark.skipif(sys.platform != "win32", reason="a real job of Windows")
+def test_a_real_job_ends_the_children_too(tmp_path):
+    trace = tmp_path / "trace"
+    child = f"import time\nwhile True:\n    open({str(trace)!r}, 'a').write('x'); time.sleep(0.1)"
+    with pytest.raises(bounded_run.Ended):
+        bounded_run.run([sys.executable, "-c", f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"], 3)
+    time.sleep(0.5)
+    assert nothing_runs(trace)

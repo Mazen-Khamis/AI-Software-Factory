@@ -513,6 +513,25 @@ def test_folder_that_is_no_repository_or_only_lies_inside_one_is_refused(checkou
 
 
 @pytest.mark.req("SR-006")
+def test_a_filter_of_the_clone_is_left_out_and_one_of_the_owner_such_as_git_lfs_stays(checkout, tmp_path, monkeypatch):
+    own = tmp_path / "owner.gitconfig"
+    own.write_text('[user]\n\tname = t\n\temail = t@example.invalid\n[filter "up"]\n\tclean = tr a-z A-Z\n\trequired\n', encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(own))
+    (checkout / ".gitattributes").write_bytes(b"*.up filter=up\n")
+    (checkout / "x.up").write_bytes(b"low\n")
+    git(checkout, "add", ".")
+    git(checkout, "commit", "-q", "-m", "a filtered file")
+    git(checkout, "config", "filter.up.clean", "false")                  # the clone would answer otherwise
+    (checkout / "x.up").write_bytes(b"low\n")
+    assert common.checkout_problem(checkout) is None
+    git(checkout, "config", "filter.a=b.clean", "echo LOW")
+    (checkout / ".git" / "info").mkdir(exist_ok=True)
+    (checkout / ".git" / "info" / "attributes").write_bytes(b"*.up filter=a=b\n")
+    (checkout / "x.up").write_bytes(b"new\n")                             # the same length: only then Git asks the filter
+    assert "x.up" in common.checkout_problem(checkout)
+
+
+@pytest.mark.req("SR-006")
 def test_python_environment_that_takes_the_factory_from_another_folder_is_refused(checkout, monkeypatch):
     """The environment of the owner installs the factory from his clone. One that points at another clone runs other code."""
     import factory

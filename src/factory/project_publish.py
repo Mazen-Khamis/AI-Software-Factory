@@ -33,6 +33,10 @@ COMMIT_MESSAGE = "Set up the factory"
 REMOTE = "origin"
 PUSH_LIMIT = 120                               # seconds a push of `factory ship` may take, whatever the transport
 SSH_UNASKED = "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
+OF_THE_CLONE = ("local", "worktree")           # the scopes of a setting that a clone brings along
+REDIRECTS = re.compile(r"core\.(sshcommand|gitproxy|askpass)|credential\..+|remote\..+\.(receivepack|uploadpack|vcs|proxy)"
+                       r"|url\..*\.(insteadof|pushinsteadof)|http\.(.*\.)?([a-z]*proxy[a-z]*|sslverify)|gpg\.(.*\.)?[a-z]*program"
+                       r"|include(if\..*)?\.path", re.DOTALL)
 
 
 class PublishError(Exception):
@@ -104,12 +108,14 @@ def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = 
     """
     git_call = _draft().git_call
     try:
-        done = bounded_run.run(*_unasked(*git_call(repo, "push", "--no-verify", "--quiet",
-                                                   *(["--dry-run"] if rehearse else []), REMOTE, f"{commit}:refs/heads/{branch}",
-                                                   user_config=True), repo), stop=stop)
+        done = bounded_run.run(*_unasked(*git_call(repo, "push", "--no-verify", "--quiet", "--no-follow-tags",
+                                                   "--recurse-submodules=no", *(["--dry-run"] if rehearse else []),
+                                                   REMOTE, f"{commit}:refs/heads/{branch}", user_config=True), repo), stop=stop)
     except bounded_run.Ended:
         raise PushEnded(f"the push of {commit[:7]} to {branch} was ended: "
                         + ("it was interrupted" if stop() else f"it was not done after {PUSH_LIMIT} seconds")) from None
+    except OSError as exc:
+        raise PublishError(f"the push of {commit[:7]} to {branch} could not be started: {exc}") from None
     if done.returncode != 0:
         raise PublishError(f"the push of {commit[:7]} to {branch} was refused: {_text(done)}")
 
@@ -117,15 +123,36 @@ def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = 
 def _unasked(command: list[str], environment: dict[str, str], repo: Path | str) -> tuple[list[str], int, dict[str, str]]:
     """The call with its limit, where neither Git, a credential helper nor ssh can ask anybody (GIT_TERMINAL_PROMPT=0 is set)."""
     environment = dict(environment, GIT_ASKPASS="", GCM_INTERACTIVE="never")      # empty: Git looks for no other program that asks
-    ssh = (environment.get("GIT_SSH_COMMAND") or _git(repo, "config", "--get", "core.sshCommand").stdout.decode().strip()
+    own = [value for scope, key, value in _configuration(repo) if key == "core.sshcommand" and scope not in OF_THE_CLONE]
+    ssh = (environment.get("GIT_SSH_COMMAND") or "".join(own[-1:])
            or shlex.quote(environment.get("GIT_SSH") or "ssh"))
     try:
         program = re.split(r"[\\/]", shlex.split(ssh)[0])[-1].lower()
     except (ValueError, IndexError):
         program = ""
     if program in ("ssh", "ssh.exe"):          # another program, such as plink, takes other options: the limit bounds it
-        environment["GIT_SSH_COMMAND"] = f"{ssh} {SSH_UNASKED}"
+        ssh = f"{ssh} {SSH_UNASKED}"
+    environment["GIT_SSH_COMMAND"] = ssh       # always set, so that Git does not read the one of the clone
     return command, PUSH_LIMIT, environment
+
+
+def _configuration(repo: Path | str) -> list[tuple[str, str, str]]:
+    """Every setting Git would use, as scope, key and value, in its order, with the included files. Values can be secret."""
+    done = _draft()._git(repo, "config", "--show-scope", "--includes", "--null", "--list", user_config=True)
+    if done.returncode != 0:
+        raise PublishError(f"the configuration of Git could not be read: {_text(done)}")
+    fields = done.stdout.decode("utf-8", errors="replace").split("\0")
+    return [(scope, *entry.partition("\n")[::2]) for scope, entry in zip(fields[::2], fields[1::2])]
+
+
+def redirecting_settings(repo: Path | str) -> list[str]:
+    """The keys of the clone's own configuration that name a program for a push or lead it elsewhere. Never a value; a name
+    and password inside a key are left out. The configuration of the user and of the machine is the owner's and may hold them."""
+    local = [(key, value) for scope, key, value in _configuration(repo) if scope in OF_THE_CLONE]
+    urls = {key: [value for other, value in local if other == key] for key, _ in local if key.startswith("remote.")}
+    found = {key for key, _ in local if REDIRECTS.fullmatch(key)}
+    found |= {key for key, pushed in urls.items() if key.endswith(".pushurl") and pushed != urls.get(key.removesuffix("pushurl") + "url")}
+    return sorted(re.sub(r"//[^/]*@", "//…@", key) for key in found)
 
 
 def _draft():

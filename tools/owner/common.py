@@ -13,6 +13,7 @@ owner ran the uncommitted code of a work branch).
 """
 
 import argparse
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -53,8 +54,9 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
     """
     folder = Path(folder) if folder is not None else FACTORY
 
-    def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    def git(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, env=env,
+                              encoding="utf-8", errors="replace")
 
     try:
         top = git("rev-parse", "--show-toplevel")
@@ -65,8 +67,12 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
             return "it is on no branch (detached HEAD)"
         if branch.stdout.strip() != RELEASED_BRANCH:
             return f"it is on the branch {branch.stdout.strip()!r}, not on {RELEASED_BRANCH}"
-        # no index is written and no fsmonitor command is asked: no program of the clone runs or answers for it
-        status = git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all")
+        listed = git("config", "--show-scope", "--null", "--list")
+        if listed.returncode != 0:
+            return "its Git configuration could not be read"
+        # no index is written, and no fsmonitor command and no filter of the clone is asked: none runs or answers for it
+        status = git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all",
+                     env=_without_filters_of_the_clone(listed.stdout))
         if status.returncode != 0:
             return "git status failed"
         changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]
@@ -76,6 +82,25 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
         more = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
         return f"it has changes that are not committed: {', '.join(changed[:3])}{more}"
     return None
+
+
+def _without_filters_of_the_clone(listed: str) -> dict[str, str]:
+    """The environment in which each `filter.*` setting of the clone has the value of the owner's own configuration, as for
+    Git LFS, or an empty one. In variables and not with `-c`, which would cut a name that holds "="."""
+    fields = listed.split("\0")
+    own, of_the_clone = {}, set()
+    for scope, entry in zip(fields[::2], fields[1::2]):
+        key, given, value = entry.partition("\n")
+        if key.startswith("filter.") and scope in ("local", "worktree"):
+            of_the_clone.add(key)
+        elif key.startswith("filter."):
+            own[key] = value if given else "true"                          # a key without a value is a true one
+    environment = dict(os.environ)
+    first = int(environment.get("GIT_CONFIG_COUNT") or 0)
+    for number, key in enumerate(sorted(of_the_clone), first):
+        environment.update({f"GIT_CONFIG_KEY_{number}": key, f"GIT_CONFIG_VALUE_{number}": own.get(key, "")})
+    environment["GIT_CONFIG_COUNT"] = str(first + len(of_the_clone))
+    return environment
 
 
 def package_problem(folder: Path | str | None = None) -> str | None:
