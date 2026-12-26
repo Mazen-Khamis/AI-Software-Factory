@@ -56,7 +56,7 @@ Recommendation: **A if you choose `plans: all`** in question 1; otherwise B, bec
 
 ## 6. Checks (own container)
 
-- Full unit suite on the final code, `python -m pytest -q -n 6`: **1 failed, 2269 passed, 15 skipped**. The failure is `test_a_registered_project_is_seen_within_the_update_interval_without_a_restart` (`test_command_center_server.py`). It reads the next four looks of the event stream (0.2 s) after `projects add`, so it fails when that command is slow. Five other suites shared the machine (load about 20). Run alone it passed 5 of 5 times on this branch and 3 of 3 on `5fb62b1`. The full suite was not repeated after that.
+- Full unit suite on the final code, `python -m pytest -q -n 6`: **1 failed, 2269 passed, 15 skipped**. The failure is `test_a_registered_project_is_seen_within_the_update_interval_without_a_restart` (`test_command_center_server.py`). It reads the next four looks of the event stream (0.2 s) after `projects add`, so it fails when that command is slow. Five other suites shared the machine (load about 20). Run alone it passed 5 of 5 times on this branch and 3 of 3 on `5fb62b1`. The coordinator then repeated the full suite on the same commit (50029dd): **2270 passed, 15 skipped** in 1116 s.
 - An earlier full run had 7 failures. They were a fault of this package (`session status` needed a GitHub remote) and a source guard in `test_cli.py`; both are fixed in the code, no existing test was changed.
 - `actionlint`: exit 0. `tools/make_gate_script.py --check`: ok. `tools/check_packages.py`: ok.
 - `tools/check_protected_files.py origin/main HEAD`: no finding, exit 0, run on the commit before this line was added.
