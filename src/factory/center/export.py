@@ -36,7 +36,7 @@ _MODULE = re.compile(r'[ \t]*<script type="module"[^>]*\bsrc="([^"]+)"></script>
 _STYLESHEET = re.compile(r'[ \t]*<link rel="stylesheet"[^>]*\bhref="([^"]+)">\n?')
 _TOKEN = re.compile(r'[ \t]*<meta name="factory-token" content="">\n?')
 # A command line inside a text: `factory`, a subcommand, and the words, options and quoted values that belong to it.
-SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", "inbox", "init", "intent", "merge",
+SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", "inbox", "init", "intent", "look", "merge",
                "overview", "plan", "portfolio", "projects", "pull", "reject", "resume", "roles", "run", "serve", "session", "shipped",
                "status", "use", "verify", "workflow")
 _COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
@@ -103,13 +103,14 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
 
 
 NOWHERE = _folders()
+NOT_PUBLIC = ("command", "next", "next_step", "job", "agent_job")            # what to run, what is next and who works on it (FR-166, issue #149)
 
 
 def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> Any:
     """The same data with every command taken out, also inside a text, and every path of a machine: a public snapshot tells
     nobody what to run; `here` finds the folders of this machine. The fields stay, null, so that the answers still conform to the contract."""
     if isinstance(value, dict):
-        return {key: None if key in ("command", "next_step") else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
+        return {key: None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
         return _without_paths(_COMMAND.sub("[a command]", value), here)

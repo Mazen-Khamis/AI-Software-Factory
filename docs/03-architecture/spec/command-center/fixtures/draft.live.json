@@ -1,0 +1,88 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "draft",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "task": "TASK-0003",
+    "branch": "draft/TASK-0003",
+    "state": "ready",
+    "created": "2026-12-23T14:02:11Z",
+    "waits_for": "owner",
+    "merged": null,
+    "head": "3f1e5d2c4b6a79881726354a5b6c7d8e9f0a1b2c",
+    "requirement": "REQ-0004",
+    "rejections": 0,
+    "phase_due": null,
+    "intent": "Report the axial force of every member as a list, so that a report can be printed.",
+    "questions": [
+      {
+        "number": 1,
+        "text": "Which members are reported: every member, or only those under load?",
+        "assumption": "every member.",
+        "answer": null
+      },
+      {
+        "number": 2,
+        "text": "Is the report a file or a return value?",
+        "assumption": "a return value.",
+        "answer": null
+      }
+    ],
+    "answers": "Every member, also those without load; a return value.\n",
+    "content": {
+      "requirements": [
+        {
+          "path": "requirements/REQ-0004.yaml",
+          "text": "schema: factory/requirement/1\nid: REQ-0004\nstatement: The calculator reports the axial force of every member as a list.\nacceptance_criteria:\n  - 'Assumption: the report is a list of (member, force) pairs.'\n"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "tasks/TASK-0003.yaml",
+          "text": "schema: factory/task/1\nid: TASK-0003\nrequirement: REQ-0004\nacceptance_tests: [tests/acceptance/test_report.py]\ntest_support: []\nallowed_paths: [src/trusscalc/]\ninstruction: Implement the report so that the acceptance tests pass.\nlimits: {time_minutes: 20, turns: 30, runs: 3}\nmodel: claude-sonnet-4-5\n"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/acceptance/test_report.py",
+          "text": "import pytest\n\n\n@pytest.mark.req(\"REQ-0004\")\ndef test_every_member_has_its_axial_force_in_the_report():\n    assert False, \"not implemented yet\"\n"
+        }
+      ],
+      "plan": null
+    },
+    "plan": null,
+    "job": {
+      "job": "JOB-20261203T092804Z-0a1b24",
+      "operation": "continueDraft",
+      "started": "2026-12-03T09:28:04Z",
+      "plan": null,
+      "blocks": [
+        "submitIntent",
+        "answerQuestions",
+        "continueDraft",
+        "startRun",
+        "approvePlanDraft"
+      ]
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

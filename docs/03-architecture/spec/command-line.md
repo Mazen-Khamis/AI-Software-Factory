@@ -59,6 +59,7 @@ The project is the current folder unless `--project` names another; section 3 gi
 | `factory merge RUN-…` | recording | merges an approved change (today `merge.py`). After the merge it brings the local `main` forward as `factory pull` does (issue #139, added on 26 Dec 2026, not reviewed) | FR-032 |
 | `factory merge owner owner/…` | – | merges an owner change (ADR-0009; today `merge_owner.py`) | – |
 | `factory pull` | – | brings the local `main` forward to the one of `origin`: `git fetch`, then a fast-forward and nothing else (section 4.4). Exit code 0 also if nothing was to be moved, 1 with the reason if something stands in the way, 4 if `origin` does not answer (issue #139, added on 26 Dec 2026, not reviewed) | – |
+| `factory look` | – | what GitHub says now about the runs that are not over (issue #149; added on 26 Dec 2026, not reviewed): the job of the agent (`queued`, `running`, `finished`, `failed` or `unknown`, since when, its address), the pull request with its state and head, and the state of the two required checks. Reads with GET requests only: one list of jobs, one list of pull requests and the checks of at most ten open ones, whatever the number of runs; without an open run nothing is asked. It writes nothing down and no rule reads it: it is for the eyes, and `resume`, `verify` and `merge` check for themselves. Exit code 4 with `github_rate_limited` or `github_unreachable` if GitHub does not answer. `factory serve --session` asks it for the open page (section 4.5) | FR-150 |
 | `factory shipped --before … --factory …` | – | the check after replacing shipped files (ADR-0008) | – |
 | `factory use` | – | use per access and model: reported tokens, estimated cost, runs with usage `not reported` counted as unknown | CR-009 |
 | `factory roles` | – | the catalog of roles of a project agent team (RC-016, ADR-0020, proposed; added on 15 Dec 2026, not reviewed): every role with its purpose, what it reads and writes and never sees, when the fixed rules select it for a plan, whether the factory runs it yet, and the model and provider the configuration names for it (never a credential's name or value). Reads nothing of a project | FR-185, IR-033 (proposed) |
@@ -149,6 +150,8 @@ The local `main` moves forward only: never a merge, a reset or a stash. While an
 
 Added on 26 Dec 2026, not reviewed. While the session of a project is open, the server starts the commands a human would type next, each in a process of the core, which checks everything again. It approves, decides and resumes nothing.
 
+While a page is open it also starts `factory look` every 25 seconds, to show what GitHub says about the open runs; nothing is started or decided from its answer (issue #149; section 7 of the contract of the command center).
+
 | What | Command | When |
 |---|---|---|
 | the local `main` | `factory pull` | every 30 seconds at most, while no plan runs |
@@ -188,6 +191,25 @@ Added on 26 Dec 2026, not reviewed; the record is proposed with [ADR-0024](../ad
 - Beside the codes of section 4.4 it may be the code of a refusal (such as `role_credential_missing`, `not_approved`, `at_work`), `unexpected_error`, `interrupted` (Ctrl+C), or `ended_without_answer`: the process was killed, or its window or the machine was closed. The next reading command says so, and the next process that follows work of the project writes it down.
 - It is kept as a note in the state folder of this machine, and as a signed record `stop` once the gate of the project knows that kind. `at_work` stays a note: the work goes on in the other process.
 - `factory plan status` shows it for a plan, `factory workflow` for a single task until its run goes on, and so do the pages of the command center.
+
+### 4.8 The next step of a run and of a task (issue #149)
+
+Added on 26 Dec 2026, not reviewed. `factory overview --json` and `factory workflow --json` give every run and every task `next`: a stable code, the reason in words, the command if there is one, and `who` acts next (`owner`, `agent`, `github`, `factory`, or null when nobody has to). What waits for the owner is the item of the inbox with the same code; the state of the plan is that of section 4.6.
+
+| Code | Of | Means | Who |
+| --- | --- | --- | --- |
+| `blocker`, `merge`, `approve_change`, `approve_states`, `approve_plan` | run, task | the item of the inbox | owner |
+| `run_plan` | task | the task may start, and its plan starts it | owner if the plan was never started, else factory |
+| `start_run` | task | its states are approved, it belongs to no plan and no run is open | owner |
+| `agent_works` | run, task | the coding agent works, or its result was not collected yet | agent |
+| `checks_run` | run, task | the change is verified on GitHub | github |
+| `waits_for_task` | task | starts after the merge of the tasks it names | factory |
+| `plan_holds` | task | its plan is paused, blocked or has used its budget | owner |
+| `abandoned` | task | a decision abandoned it; a new approval of its states takes it up again | owner |
+| `superseded` | run | a later run, or a new start of the task, took its place | – |
+| `nothing_left` | run, task | merged, or nothing of it waits | – |
+
+Beside it every run says what is known from its work order on: its plan, attempt, limits and branch, the time of the order, how the job of the agent ended (`agent_job`; `unknown` while no record says it) and, in `not_yet`, why its commit, evidence or approval is still missing.
 
 ## 5. Behaviour
 

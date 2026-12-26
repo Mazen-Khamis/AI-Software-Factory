@@ -25,7 +25,7 @@ from typing import Any, Callable
 
 from factory import local_cache, merge_rule, plan as plan_module
 from factory.application import plan_run as looks, views
-from factory.application.alone import alone, AT_WORK, is_free
+from factory.application.alone import alone, AT_WORK, is_free, is_free_in
 from factory.application.answer import completed, failed
 from factory.application.context import _time, Context
 from factory.application.default_branch import MAIN, THERE
@@ -133,6 +133,15 @@ def last(context: Context, subject: str, records: list) -> dict[str, Any] | None
 def noted(context: Context, subject: str) -> bool:
     """Whether this machine knows more about the plan or the task than the records do."""
     return bool(local_cache.load(context.project, _name(subject))) or local_cache.load(context.project, BEGUN).get("subject") == subject
+
+
+def state(project: Path | str) -> str:
+    """What `last` reads beside the records, as one word: a note changes no branch, and a process that is killed changes no
+    file, only the lock it held (issue #149)."""
+    folder = local_cache.state_folder(project)
+    notes = [(path.name, local_cache.load(project, path.stem)) for path in sorted(folder.glob(f"{_name('*')}.json"))]
+    begun = local_cache.load(project, BEGUN)
+    return local_cache.digest(json.dumps([notes, begun, bool(begun) and is_free_in(project)]))
 
 
 def gate_takes_stops(context: Context) -> bool:

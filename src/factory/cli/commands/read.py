@@ -1,4 +1,4 @@
-"""The reading subcommands: `inbox`, `status`, `chain`, `overview`, `portfolio`, `workflow`, `graph`, `use` and `roles`.
+"""The reading subcommands: `inbox`, `status`, `look`, `chain`, `overview`, `portfolio`, `workflow`, `graph`, `use` and `roles`.
 Each calls its operation of `factory.application.read` and prints the result."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from factory import use as use_module
-from factory.application import read as reading, status_table, views
+from factory.application import platform_look, read as reading, status_table, views
 from factory.cli.commands._shared import Result, Session, show_stop
 
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
@@ -31,6 +31,17 @@ def status(session: Session, args) -> Result:
                       empty="no run on the records branch")
     if len(result.data["runs"]) < total:
         session.out.show(f"the latest {len(result.data['runs'])} of {total} runs; --all shows every run")
+    return result
+
+
+def look(session: Session, args) -> Result:
+    """What GitHub says now about the runs that are not over (issue #149, W5)."""
+    result = platform_look.look(session)
+    dash = {"state": "-", "number": "-"}
+    session.out.table(("run", "task", "agent job", "pr", "state", *views.CHECKS),
+                      [(views.short(row["run"]), row["task"], (row["agent_job"] or dash)["state"], str((row["pull_request"] or dash)["number"]),
+                        (row["pull_request"] or dash)["state"], *(check["state"] for check in row["checks"] or [dash] * len(views.CHECKS)))
+                       for row in result.data["runs"]], empty="no run is open; GitHub was not asked")
     return result
 
 

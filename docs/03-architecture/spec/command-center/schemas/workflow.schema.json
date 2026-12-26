@@ -796,6 +796,442 @@
                         },
                         "x-status": "Implemented",
                         "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs[].trace` (FR-150, proposed with RC-007)"
+                      },
+                      "plan": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                      },
+                      "ordered": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan; `created` of the work order"
+                      },
+                      "branch": {
+                        "type": "string",
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                      },
+                      "agent_job": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "enum": [
+                                  "queued",
+                                  "running",
+                                  "finished",
+                                  "failed",
+                                  "unknown"
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan; replaced by the last answer of `factory look` where there is one"
+                              },
+                              "since": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan; replaced by the last answer of `factory look` where there is one"
+                              },
+                              "url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^https://github\\.com/"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan; replaced by the last answer of `factory look` where there is one"
+                              },
+                              "text": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan; replaced by the last answer of `factory look` where there is one"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "since",
+                              "url",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                      },
+                      "not_yet": {
+                        "type": "object",
+                        "properties": {
+                          "head": {
+                            "type": "string",
+                            "x-status": "Implemented",
+                            "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                          },
+                          "evidence": {
+                            "type": "string",
+                            "x-status": "Implemented",
+                            "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                          },
+                          "approval": {
+                            "type": "string",
+                            "x-status": "Implemented",
+                            "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan; why a field is still empty"
+                      },
+                      "next": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "enum": [
+                                  "blocker",
+                                  "merge",
+                                  "approve_change",
+                                  "approve_states",
+                                  "approve_plan",
+                                  "run_plan",
+                                  "agent_works",
+                                  "checks_run",
+                                  "nothing_left",
+                                  "superseded",
+                                  "abandoned",
+                                  "plan_holds",
+                                  "waits_for_task",
+                                  "start_run"
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                              },
+                              "text": {
+                                "type": "string",
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                              },
+                              "command": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                              },
+                              "who": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "owner",
+                                      "agent",
+                                      "github",
+                                      "factory"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "text",
+                              "command",
+                              "who"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                      },
+                      "job": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "job": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                              },
+                              "operation": {
+                                "type": "string",
+                                "x-status": "Implemented",
+                                "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                              },
+                              "started": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                              },
+                              "plan": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "x-status": "Implemented",
+                                "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                              },
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "x-status": "Implemented",
+                                "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                              }
+                            },
+                            "required": [
+                              "job",
+                              "operation",
+                              "started",
+                              "plan",
+                              "blocks"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "x-status": "Implemented",
+                        "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                      },
+                      "github": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "x-status": "Implemented",
+                            "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "x-status": "Implemented",
+                            "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                          },
+                          "age_seconds": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "x-status": "Implemented",
+                            "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                          },
+                          "text": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "x-status": "Implemented",
+                            "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                          },
+                          "pull_request": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "x-status": "Implemented",
+                                    "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                  },
+                                  "state": {
+                                    "enum": [
+                                      "open",
+                                      "closed",
+                                      "merged"
+                                    ],
+                                    "x-status": "Implemented",
+                                    "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                  },
+                                  "head": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{40}$",
+                                    "x-status": "Implemented",
+                                    "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                  },
+                                  "url": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^https://github\\.com/"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "x-status": "Implemented",
+                                    "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                  }
+                                },
+                                "required": [
+                                  "number",
+                                  "state",
+                                  "head",
+                                  "url"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "x-status": "Implemented",
+                            "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                          },
+                          "checks": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "enum": [
+                                        "verify-trusted",
+                                        "approval-gate"
+                                      ],
+                                      "x-status": "Implemented",
+                                      "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                    },
+                                    "state": {
+                                      "type": "string",
+                                      "x-status": "Implemented",
+                                      "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                    },
+                                    "url": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "pattern": "^https://github\\.com/"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "x-status": "Implemented",
+                                      "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "state",
+                                    "url"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "x-status": "Implemented",
+                            "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "stale",
+                          "age_seconds",
+                          "text",
+                          "pull_request",
+                          "checks"
+                        ],
+                        "additionalProperties": false,
+                        "x-status": "Implemented",
+                        "x-source": "issue #149 (W5), #141: the last answer of `factory look`, which the server asks for in a process of the core while a page is open in a session; information, never a record or the basis of a decision"
                       }
                     },
                     "required": [
@@ -822,6 +1258,168 @@
                   },
                   "x-status": "Implemented",
                   "x-source": "`factory workflow --json`, field `requirements[].tasks[].runs` (FR-150, proposed with RC-007)"
+                },
+                "plan": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "blocker",
+                            "merge",
+                            "approve_change",
+                            "approve_states",
+                            "approve_plan",
+                            "run_plan",
+                            "agent_works",
+                            "checks_run",
+                            "nothing_left",
+                            "superseded",
+                            "abandoned",
+                            "plan_holds",
+                            "waits_for_task",
+                            "start_run"
+                          ],
+                          "x-status": "Implemented",
+                          "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                        },
+                        "text": {
+                          "type": "string",
+                          "x-status": "Implemented",
+                          "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                        },
+                        "command": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-status": "Implemented",
+                          "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                        },
+                        "who": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "owner",
+                                "agent",
+                                "github",
+                                "factory"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-status": "Implemented",
+                          "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text",
+                        "command",
+                        "who"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                },
+                "job": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "job": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-status": "Implemented",
+                          "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                        },
+                        "operation": {
+                          "type": "string",
+                          "x-status": "Implemented",
+                          "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                        },
+                        "started": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-status": "Implemented",
+                          "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                        },
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-status": "Implemented",
+                          "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                        },
+                        "blocks": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "x-status": "Implemented",
+                          "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+                        }
+                      },
+                      "required": [
+                        "job",
+                        "operation",
+                        "started",
+                        "plan",
+                        "blocks"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
                 }
               },
               "required": [

@@ -211,13 +211,135 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "next": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "blocker",
+                            "merge",
+                            "approve_change",
+                            "approve_states",
+                            "approve_plan",
+                            "run_plan",
+                            "agent_works",
+                            "checks_run",
+                            "nothing_left",
+                            "superseded",
+                            "abandoned",
+                            "plan_holds",
+                            "waits_for_task",
+                            "start_run"
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "command": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "who": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "owner",
+                                "agent",
+                                "github",
+                                "factory"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text",
+                        "command",
+                        "who"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "last_stop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "next_step": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            },
+                            "record": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^STP-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "text",
+                            "next_step",
+                            "at",
+                            "record"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "id",
                     "status",
                     "runs",
-                    "latest_run"
+                    "latest_run",
+                    "plan",
+                    "next",
+                    "last_stop"
                   ],
                   "additionalProperties": false
                 }
@@ -460,6 +582,170 @@
                     "type": "null"
                   }
                 ]
+              },
+              "plan": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "ordered": {
+                "type": "string"
+              },
+              "limits": {
+                "type": "object",
+                "properties": {
+                  "time_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "turns": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "time_minutes",
+                  "turns"
+                ],
+                "additionalProperties": false
+              },
+              "branch": {
+                "type": "string"
+              },
+              "agent_job": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "queued",
+                      "running",
+                      "finished",
+                      "failed",
+                      "unknown"
+                    ]
+                  },
+                  "since": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "since",
+                  "url",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "not_yet": {
+                "type": "object",
+                "properties": {
+                  "head": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "approval": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "next": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "blocker",
+                      "merge",
+                      "approve_change",
+                      "approve_states",
+                      "approve_plan",
+                      "run_plan",
+                      "agent_works",
+                      "checks_run",
+                      "nothing_left",
+                      "superseded",
+                      "abandoned",
+                      "plan_holds",
+                      "waits_for_task",
+                      "start_run"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "who": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "owner",
+                          "agent",
+                          "github",
+                          "factory"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "text",
+                  "command",
+                  "who"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -475,7 +761,15 @@
               "approvals",
               "rejections",
               "blockers",
-              "merge_commit"
+              "merge_commit",
+              "plan",
+              "attempt",
+              "ordered",
+              "limits",
+              "branch",
+              "agent_job",
+              "not_yet",
+              "next"
             ],
             "additionalProperties": false
           }

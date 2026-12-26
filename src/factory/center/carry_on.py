@@ -40,7 +40,8 @@ WORDS = {carry_on.RUN: ("resumeRun", ("resume",), ()), carry_on.DRAFT: ("continu
 class Core:
     """Asks the core in processes of its own, and ends them when the server stops."""
 
-    def __init__(self) -> None:
+    def __init__(self, timeout: float = routes.ACTION_TIMEOUT) -> None:
+        self._timeout = timeout                 # seconds one answer may take
         self._processes: set[subprocess.Popen] = set()
         self._lock, self._ended = threading.Lock(), False
 
@@ -53,12 +54,12 @@ class Core:
                                        stderr=subprocess.DEVNULL, env=adapters.core_environment(), **plans_service.OWN_GROUP)
             self._processes.add(process)
         try:
-            said, _ = process.communicate(timeout=routes.ACTION_TIMEOUT)
+            said, _ = process.communicate(timeout=self._timeout)
             return json.loads(said)
         except subprocess.TimeoutExpired:
             process.terminate()
             process.communicate()
-            return _no_answer(f"no answer within {routes.ACTION_TIMEOUT:.0f} seconds")
+            return _no_answer(f"no answer within {self._timeout:.0f} seconds")
         except ValueError:
             return _no_answer(f"exit code {process.returncode} and no answer")
         finally:
@@ -164,7 +165,7 @@ class Watcher:
     def _start_job(self, kind: str, subject: str) -> Callable[[], dict | None]:
         operation, before, after = WORDS[kind]
         work = lambda: routes.in_envelope(self._ask(self.project, *before, subject, *after))       # noqa: E731
-        job = self.jobs.start(operation, subject if kind == carry_on.RUN else f"{self.project}/{subject}", work)
+        job = self.jobs.start(operation, jobs.subject_of(self.project, run=subject if kind == carry_on.RUN else None, task=subject), work)
         return lambda: job.answer
 
     def _take_answers(self) -> bool:

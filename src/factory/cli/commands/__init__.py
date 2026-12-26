@@ -49,6 +49,7 @@ from factory.cli.commands.read import (  # noqa: F401
     chain,
     graph,
     inbox,
+    look,
     overview,
     portfolio,
     roles_catalog,

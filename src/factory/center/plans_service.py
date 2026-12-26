@@ -145,6 +145,10 @@ class PlanService:
         """The plan of the project that runs in a process of this server."""
         return next((p.plan for p in list(self._plans.values()) if p.project == project and p.process.poll() is None), None)
 
+    def all_running(self) -> list[str]:
+        """Every plan that runs in a process of this server."""
+        return [p.plan for p in list(self._plans.values()) if p.process.poll() is None]
+
     def answer(self, plan: str) -> dict[str, Any] | None:
         """What `plan run` answered when the plan this server started last ended; None while it runs, or if it never started it."""
         running = self._plans.get(plan)

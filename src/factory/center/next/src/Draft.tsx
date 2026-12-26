@@ -6,6 +6,7 @@ import {Act} from './Act'
 import {readOnly,useResource} from './data'
 import {CONTENT,STATES,answersText,draftPath,draftsPath,filesOf,stateWord,type Draft} from './drafts'
 import {link} from './route'
+import {JobNow} from './Run'
 import {ApprovePlanDraft,PlanDraft} from './PlanDraft'
 import {useSession} from './Session'
 import {Facts,Resource,Value,ready,short,when} from './shared'
@@ -45,7 +46,7 @@ export function DraftPage({project,task,query,revision}:Where & {task:string}) {
         {CONTENT.map(([part,name]) => <div key={part}><h3>{name}</h3>
           {filesOf(draft.content,part).length ? filesOf(draft.content,part).map(file => <div key={file.path}>
             <p><Value of={file.path}/></p><pre>{file.text}</pre></div>) : <p className="dim">none</p>}</div>)}</article></section>
-      <section><h2>Decision on the draft</h2><Decision draft={draft} where={{project,query,revision}} facts={facts}/></section>
+      <section><h2>Decision on the draft</h2><JobNow of={draft.job}/><Decision draft={draft} where={{project,query,revision}} facts={facts}/></section>
     </>
   }}</Resource>
 }
@@ -64,7 +65,7 @@ function Questions({draft,project,facts}:{draft:Draft, project:string, facts:[st
           onChange={event => edit({...typed, [question.number]:event.target.value})}/></label>}
     </li>)}</ol>
     {draft.answers !== null && <details><summary>The answers file as given</summary><pre>{draft.answers}</pre></details>}
-    {open && !readOnly && <div className="controls">{text ? <Act op="answerQuestions" ids={{project, task:draft.task}} facts={facts} text={text}/> :
+    {open && !readOnly && <div className="controls">{text ? <Act op="answerQuestions" ids={{project, task:draft.task}} facts={facts} text={text} job={draft.job}/> :
       <p className="dim">Answer every open question to send the answers.</p>}</div>}
   </article>
 }
@@ -95,12 +96,12 @@ function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,R
     <p>{readOnly ? 'The draft waits for the decision of the owner.' : 'Read the content above, then reject the draft with a reason or approve it.'}</p>
     {draft.plan && <PlanDraft plan={draft.plan}/>}
     <div className="controls"><Act op="rejectDraft" ids={ids} facts={facts}/>
-      {draft.plan ? <ApprovePlanDraft {...ids} plan={draft.plan} facts={facts} session={ready(session)}/> :
+      {draft.plan ? <ApprovePlanDraft {...ids} job={draft.job} plan={draft.plan} facts={facts} session={ready(session)}/> :
         <Act op="approveDraft" ids={ids} facts={facts} session={ready(session)}/>}</div></article>
   return <article><p className="dim">{nextText(draft)}</p>
     {draft.phase_due && !readOnly && <><p className="dim">If its job is over and nothing came of it, continue the draft: a result that waits is
       written; only if there is none, a new job starts.</p>
-      <div className="controls"><Act op="continueDraft" ids={ids} facts={facts}/></div></>}
+      <div className="controls"><Act op="continueDraft" ids={ids} facts={facts} job={draft.job}/></div></>}
     {draft.state === 'approved' && <p><Approved draft={draft} project={where.project}/></p>}
   </article>
 }
