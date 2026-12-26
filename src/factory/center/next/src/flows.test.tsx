@@ -218,7 +218,11 @@ it('#148 W13 W15 W17 FR-164 every state of a plan is said with shape, word, reas
     const word = shown.querySelector('strong')!
     expect([word.textContent,word.className]).toEqual([PLAN_STATES[plan.state.code as keyof typeof PLAN_STATES].word, PLAN_STATES[plan.state.code as keyof typeof PLAN_STATES].tone])
     expect(shown.textContent).toContain(plan.state.text)
-    if (plan.state.command) expect(shown.textContent).toContain('Next · ' + plan.state.command)
+    if (plan.state.command) {
+      const {command,powershell} = plan.state                            // one form, or one for each shell (#154)
+      expect(shown.textContent).toContain('Next · ' + (powershell ? 'cmd' : 'cmd and PowerShell') + command)
+      if (powershell) expect(shown.textContent).toContain('PowerShell' + powershell)
+    }
     expect(shown.textContent!.includes('waits for the owner')).toBe(plan.state.waits_for_owner)
     expect(shown.textContent).toContain(plan.last_activity ? plan.last_activity.record : 'Last activity · none yet')
     for (const task of plan.tasks) if (task.waits_for) expect(shown.textContent).toContain('Waits for ' + task.waits_for)

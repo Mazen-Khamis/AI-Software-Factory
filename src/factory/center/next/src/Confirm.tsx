@@ -6,7 +6,7 @@ import type {Envelope} from '../generated/envelope'
 import {FIELD_LABEL,LONGEST,operations} from './actions'
 import {followJob,isStarted,post,type Followed} from './data'
 import type {Shown} from './Dialogs'
-import {Answer,Facts,Value,when} from './shared'
+import {Answer,Facts,Value,shell,when} from './shared'
 
 type Phase = 'ask'|'sending'|'job'|'answered'
 type Seen = [string,string][]                                // the facts as the dialog showed them: name and text
@@ -41,7 +41,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
   const waits = !!now.blocked || changed.length > 0 || (!!field && text === undefined && !typed.trim())
   return <div className="backdrop"><div role="dialog" aria-modal="true" aria-labelledby={title} ref={box}>
     <h2 id={title}>{operation.label}?</h2>
-    <Facts rows={[...facts, ['Equivalent command', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
+    <Facts rows={[...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
     {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
     {phase === 'ask' && <p className="dim">Nothing is sent until you confirm. The page sends the identifiers{field && ' and the ' + FIELD_LABEL[field].toLowerCase()} and

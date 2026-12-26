@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import local_cache, merge_rule, plan as plan_module
+from factory import local_cache, merge_rule, plan as plan_module, shell
 from factory.application import plan_run as looks, views
 from factory.application.alone import alone, AT_WORK, is_free, is_free_in
 from factory.application.answer import completed, failed
@@ -156,8 +156,7 @@ def gate_takes_stops(context: Context) -> bool:
 def _record(context: Context, subject: str, stop: dict[str, Any], key: str) -> str:
     """The identifier of the record of this stop: a new one, or the last one if it says the same in the same state."""
     records, here = context.read(), folders(context.project, Path(context.project).resolve(), Path.home())
-    option = context.config.project_option
-    told = {name: without_paths(stop[key].replace(f' --project "{option}"', "").replace(f' -C "{option}"', ""), here)[:most].strip()
+    told = {name: without_paths(stop[key], here)[:most].strip()
             for name, key, most in (("text", "text", 2000), ("next", "next_step", 500)) if stop[key]}
     told = {"code": stop["code"], **told, "state": _state(context, subject, records)}
     before = next((r for r in reversed(records) if r.kind == KIND and subject in (r.data.get("plan"), r.data.get("task"))), None)
@@ -195,8 +194,7 @@ def _died(context: Context, begun: dict[str, Any]) -> dict[str, Any]:
 
 
 def _stop(context: Context, code: str, text: str, next_step: dict[str, str] | None) -> dict[str, Any]:
-    step = next_step or {}
-    return scrubbed({"code": code, "text": text, "next_step": step.get("command") or step.get("action"), "at": _now(context), "record": None})
+    return scrubbed({"code": code, "text": text, "next_step": shell.step_in_words(next_step), "at": _now(context), "record": None})
 
 
 def _name(subject: str) -> str:

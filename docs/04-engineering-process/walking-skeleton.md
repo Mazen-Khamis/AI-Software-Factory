@@ -10,6 +10,8 @@ The steps the human follows, from a fresh clone of the factory, to meet the thre
 
 Every step is a command of `factory` ([command-line.md](../03-architecture/spec/command-line.md)) where one exists. Where none exists, the step says so and names what is used instead: Git and `gh`, for what the factory does not do. No step uses a script.
 
+**Shells.** The line above each block of commands names the shell it is for. `cmd and PowerShell` means that the same text is right in both; where they differ, both forms are given, and you use one of them. PowerShell is Windows PowerShell 5.1, which Windows brings along. A command inside a sentence is the same in both, unless the sentence names one. Replace everything in angle brackets, with the brackets.
+
 ## 0. Readings chosen for stage A, and what the code on `main` does not do
 
 **The readings**, decided by the human on 29 Nov 2026:
@@ -33,9 +35,11 @@ Every step is a command of `factory` ([command-line.md](../03-architecture/spec/
 
 Nothing is taken from the existing clone of the factory or from its Python environment. Taken from before are only: your two keys, the login of `gh`, and the tools `git`, `gh` and `gitleaks`.
 
-In a new command prompt. The folder `C:\work\skeleton` stands for any new, empty folder.
+In a new window of cmd or PowerShell. The folder `C:\work\skeleton` stands for any new, empty folder.
 
-```
+cmd:
+
+```bat
 mkdir C:\work\skeleton
 cd /d C:\work\skeleton
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
@@ -46,16 +50,43 @@ python -m pip install -e ".[dev]"
 cd ..
 ```
 
-Check: pip ends with `Successfully installed`, and the list after it holds `ai-software-factory` and `rich-15.0.0`; `where factory` prints `C:\work\skeleton\venv\Scripts\factory.exe` first; `git -C factory status` says `On branch main` and `nothing to commit`. A subcommand with a key runs only from a clean checkout of `main` whose package this environment uses.
+PowerShell:
+
+```powershell
+mkdir C:\work\skeleton
+cd C:\work\skeleton
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
+python -m venv venv
+venv\Scripts\Activate.ps1
+cd factory
+python -m pip install -e ".[dev]"
+cd ..
+```
+
+If Windows does not let `Activate.ps1` run, type `Set-ExecutionPolicy -Scope Process RemoteSigned` in the PowerShell window first.
+
+Check: pip ends with `Successfully installed`, and the list after it holds `ai-software-factory` and `rich-15.0.0`; `where.exe factory` prints `C:\work\skeleton\venv\Scripts\factory.exe` first; `git -C factory status` says `On branch main` and `nothing to commit`. A subcommand with a key runs only from a clean checkout of `main` whose package this environment uses.
 
 `factory-env.bat` is not called (G1). What it would set is set by hand, in this window:
 
-```
+cmd:
+
+```bat
 set "PATH=C:\Program Files\GitHub CLI;%PATH%"
 set "FACTORY_HUMAN_KEY=%USERPROFILE%\.ssh\factory_human"
 set "FACTORY_RECORDING_KEY=%USERPROFILE%\.ssh\factory_recorder"
 gh auth status
-where gitleaks
+where.exe gitleaks
+```
+
+PowerShell:
+
+```powershell
+$env:PATH = "C:\Program Files\GitHub CLI;$env:PATH"
+$env:FACTORY_HUMAN_KEY = "$env:USERPROFILE\.ssh\factory_human"
+$env:FACTORY_RECORDING_KEY = "$env:USERPROFILE\.ssh\factory_recorder"
+gh auth status
+where.exe gitleaks
 ```
 
 Both variables are paths, never content. `gitleaks` must be found: until now it lay in the folder `Scripts` of the old environment, which this window does not use; put its folder on the `PATH`, or the run ends with a rejected package.
@@ -64,7 +95,9 @@ Your file `%USERPROFILE%\.factory\config.toml` stays where it is. It does not de
 
 The clones of the two projects are fresh as well:
 
-```
+cmd and PowerShell:
+
+```shell
 git clone https://github.com/Mazen-Khamis/factory-stage-a-integration.git integration
 git -C integration fetch origin factory-records:factory-records
 git clone https://github.com/Mazen-Khamis/trusscalc.git trusscalc
@@ -75,14 +108,25 @@ The second line of each pair is needed once: a clone has the records branch only
 
 Then the check of the environment and of each project:
 
-```
+cmd:
+
+```bat
 cd /d C:\work\skeleton\integration
 factory doctor
 cd /d C:\work\skeleton\trusscalc
 factory doctor
 ```
 
-Expected, each time: nine lines, each with `ok`, and exit code 0 (`echo %ERRORLEVEL%`). The lines are: `git`, `gh` (2.102.0 or later), `gitleaks`, `factory checkout clean on main` (it names `C:\work\skeleton\factory`), `human key present (not read)`, `recording key present (not read)`, `project`, `shipped files`, `rules of the project (github-and-ci.md, 8.3)`.
+PowerShell:
+
+```powershell
+cd C:\work\skeleton\integration
+factory doctor
+cd C:\work\skeleton\trusscalc
+factory doctor
+```
+
+Expected, each time: nine lines, each with `ok`, and exit code 0 (`echo %ERRORLEVEL%` in cmd, `echo $LASTEXITCODE` in PowerShell). The lines are: `git`, `gh` (2.102.0 or later), `gitleaks`, `factory checkout clean on main` (it names `C:\work\skeleton\factory`), `human key present (not read)`, `recording key present (not read)`, `project`, `shipped files`, `rules of the project (github-and-ci.md, 8.3)`.
 
 If a line says `MISSING`, repair it before anything else; `doctor` writes nothing. For the integration repository see G3; for `trusscalc` see step 0 of section 3.
 
@@ -94,7 +138,9 @@ Three passes, one of them from a second fresh clone of the factory (section 0).
 
 ### 2.1 Before the first pass
 
-```
+cmd and PowerShell:
+
+```shell
 git pull --ff-only origin main
 git fetch origin factory-records:factory-records
 factory inbox
@@ -161,7 +207,9 @@ The two executions of criterion 2 are 3.3 and 3.4. Before the first run, in the 
 
 Before the owner change, `main` of the project must hold the files the factory ships in the version of the factory you run from. The owner change is checked by the two workflows and the gate script on `main` of the project, and the core refuses a merge, also `factory merge owner`, while a shipped file differs.
 
-```
+cmd and PowerShell:
+
+```shell
 factory doctor
 ```
 
@@ -177,7 +225,9 @@ If `tasks/TASK-0002.yaml` is on `main` of the project already, as it is on `trus
 
 `TASK-0002` is `TASK-0001` with one difference that is meant: a turn limit of 1, so that the agent cannot finish. Its file `tasks/TASK-0002.yaml` is a copy of `tasks/TASK-0001.yaml` with `id: TASK-0002` and `turns: 1` in `limits`; requirement, acceptance tests, allowed paths, model and the other limits stay.
 
-```
+cmd and PowerShell:
+
+```shell
 git switch main
 git pull --ff-only origin main
 git switch -c owner/task-0002
@@ -186,18 +236,33 @@ copy tasks\TASK-0001.yaml tasks\TASK-0002.yaml
 
 Change the two values in the new file with an editor that writes UTF-8 without a byte order mark and with LF line endings; then check and commit, signed with the human key:
 
-```
+cmd:
+
+```bat
 git add tasks/TASK-0002.yaml
 git ls-files --eol tasks/TASK-0002.yaml
-git -c gpg.format=ssh -c user.signingkey=%FACTORY_HUMAN_KEY% commit -S -m "Add TASK-0002: TASK-0001 with a turn limit of 1"
+git -c gpg.format=ssh -c "user.signingkey=%FACTORY_HUMAN_KEY%" commit -S -m "Add TASK-0002: TASK-0001 with a turn limit of 1"
 git push -u origin owner/task-0002
-gh pr create --repo Mazen-Khamis/trusscalc --base main --head owner/task-0002 --title "Add TASK-0002: TASK-0001 with a turn limit of 1" --body ""
+gh pr create --repo Mazen-Khamis/trusscalc --base main --head owner/task-0002 --title "Add TASK-0002: TASK-0001 with a turn limit of 1" --body=""
+gh pr checks <number> --repo Mazen-Khamis/trusscalc --watch
+```
+
+PowerShell:
+
+```powershell
+git add tasks/TASK-0002.yaml
+git ls-files --eol tasks/TASK-0002.yaml
+git -c gpg.format=ssh -c "user.signingkey=$env:FACTORY_HUMAN_KEY" commit -S -m "Add TASK-0002: TASK-0001 with a turn limit of 1"
+git push -u origin owner/task-0002
+gh pr create --repo Mazen-Khamis/trusscalc --base main --head owner/task-0002 --title "Add TASK-0002: TASK-0001 with a turn limit of 1" --body=""
 gh pr checks <number> --repo Mazen-Khamis/trusscalc --watch
 ```
 
 Check: `git ls-files --eol` starts with `i/lf`. The change holds one file under `tasks/` and nothing else. Both checks start by themselves and end green; `verify-trusted` runs no test for an owner branch, it checks the signature and what the change touches, and `approval-gate` waits for it and checks the same again.
 
-```
+cmd and PowerShell:
+
+```shell
 factory merge owner owner/task-0002
 git pull --ff-only origin main
 ```
@@ -241,9 +306,18 @@ Whether you decide the blocker afterwards is yours. `factory decide <BLK-…> ab
 
 In `C:\work\skeleton\trusscalc`, after 3.4:
 
-```
+cmd:
+
+```bat
 factory chain REQ-0001
 factory chain REQ-0001 --json > chain-REQ-0001.json
+```
+
+PowerShell (5.1 writes `>` in UTF-16):
+
+```powershell
+factory chain REQ-0001
+factory chain REQ-0001 --json | Out-File -Encoding ascii chain-REQ-0001.json
 ```
 
 It reads the local clone only: pull `main` and fetch the records branch first (`git pull --ff-only origin main`, `git fetch origin factory-records:factory-records`).
@@ -272,8 +346,20 @@ The JSON form holds the same with every identifier and state in full; `chain-REQ
 
 QR-001 asks that build and verification of a state with evidence can be repeated from a fresh clone with one command and with the same verdict. No command of `factory` on `main` does that, and stage A leaves it open (section 0). What can be done by hand, for the state the chain shows as merged:
 
-```
+cmd:
+
+```bat
 cd /d C:\work\skeleton
+git clone https://github.com/Mazen-Khamis/trusscalc.git trusscalc-check
+cd trusscalc-check
+python -m pip install .
+python -m pytest tests/acceptance
+```
+
+PowerShell:
+
+```powershell
+cd C:\work\skeleton
 git clone https://github.com/Mazen-Khamis/trusscalc.git trusscalc-check
 cd trusscalc-check
 python -m pip install .

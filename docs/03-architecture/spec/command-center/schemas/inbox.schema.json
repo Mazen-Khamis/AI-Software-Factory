@@ -71,6 +71,11 @@
             "x-status": "Implemented",
             "x-source": "`data.items[]` of `factory inbox --json` (`schemas/cli/inbox.schema.json`); FR-146"
           },
+          "powershell": {
+            "type": "string",
+            "x-status": "Proposed",
+            "x-source": "`factory.shell` (issue #154): the command for PowerShell, on Windows, only where it differs from `command`, which is then for cmd"
+          },
           "plan": {
             "anyOf": [
               {

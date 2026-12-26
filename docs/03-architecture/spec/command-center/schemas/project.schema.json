@@ -290,6 +290,11 @@
                           "x-status": "Implemented",
                           "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
                         },
+                        "powershell": {
+                          "type": "string",
+                          "x-status": "Proposed",
+                          "x-source": "`factory.shell` (issue #154): the command for PowerShell, on Windows, only where it differs from `command`, which is then for cmd"
+                        },
                         "who": {
                           "anyOf": [
                             {
@@ -753,6 +758,11 @@
                     ],
                     "x-status": "Implemented",
                     "x-source": "issue #149: the core (`factory overview --json`, `factory workflow --json`), from the records and the state of the plan"
+                  },
+                  "powershell": {
+                    "type": "string",
+                    "x-status": "Proposed",
+                    "x-source": "`factory.shell` (issue #154): the command for PowerShell, on Windows, only where it differs from `command`, which is then for cmd"
                   },
                   "who": {
                     "anyOf": [

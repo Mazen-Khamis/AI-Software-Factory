@@ -77,7 +77,9 @@ The core can run in a codespace for every command that does not approve or decid
 1. On GitHub, in the settings of your account: **Codespaces → Secrets → New secret**. Name it `FACTORY_RECORDING_KEY_CONTENT`, paste the private part of the recording key as its value, and limit it to the repository of the factory under **Repository access**.
 2. In the codespace, write the secret into a file that only you can read, and use the path of that file as the recording key:
 
-   ```
+   bash:
+
+   ```bash
    install -m 600 /dev/null ~/.ssh/factory_recorder
    printf '%s\n' "$FACTORY_RECORDING_KEY_CONTENT" > ~/.ssh/factory_recorder
    ssh-keygen -y -f ~/.ssh/factory_recorder > ~/.ssh/factory_recorder.pub

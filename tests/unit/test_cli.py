@@ -19,6 +19,7 @@ import yaml
 
 import factory.records_branch
 import factory.verification
+from factory import shell
 from factory.cli import app, commands, output
 from factory.application import answer, config, guard, key_agent, overview as overview_view, seams, views
 from factory.application.errors import Usage
@@ -416,7 +417,7 @@ def test_cl06_the_guard_is_the_one_of_tools_owner_and_reading_subcommands_do_not
     git(checkout, "checkout", "-q", "--detach", "HEAD")
     assert "detached HEAD" in REAL_GUARD(checkout)
     text = (ROOT / "src" / "factory" / "application" / "guard.py").read_text(encoding="utf-8")
-    assert "symbolic-ref" not in text and "status" not in text.replace("git status)", "")     # no second copy of the check
+    assert "symbolic-ref" not in text and "status" not in text.replace("'git status')", "")     # no second copy of the check
 
     monkeypatch.setattr(guard, "problem", lambda folder=None: "it is on the branch 'wp/12-command-line', not on main")
     for arguments in (["inbox"], ["status"], ["chain", "REQ-0001"], ["use"]):       # they take no key
@@ -1192,7 +1193,7 @@ def test_f2_no_refusal_ends_with_the_inbox_each_names_what_lifts_it(made):
     made.factory("reject", open_run, "--reason", "Not wanted.")
     # a rejected change is final: the next step is a new attempt of the task, said in words
     after = collect(made.factory("approve", "change", open_run))
-    assert after == f"a rejection is not taken back; a new attempt of the task starts with: factory run {TASK}"
+    assert after == f"a rejection is not taken back; a new attempt of the task starts with: factory run {TASK} ({shell.name()})"
     for answer in refused:
         assert answer.next and "Nothing waits" not in answer.out
         assert answer.next not in (f"factory approve task {TASK}", f"factory approve task {OTHER_TASK}")

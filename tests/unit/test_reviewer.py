@@ -10,7 +10,7 @@ import json
 import pytest
 import yaml
 
-from factory import merge_rule, roles
+from factory import merge_rule, roles, shell
 from factory import plan as plan_module
 from factory.adapters.http_role import ENDPOINTS, HttpRoleAdapter
 from factory.role_runs import Access, RoleRefused
@@ -294,7 +294,7 @@ def test_a_review_record_the_core_cannot_write_fails_that_role_run_only_and_the_
     assert ran.code == 0, ran
     run = made.run_id()
     assert f"{run} waits for the human: no review by the Reviewer: " in ran.out and "findings/3/path" in ran.out
-    assert f"{run}: factory plan run {PLAN} again retries the review; factory approve change {run} decides without it" in ran.out
+    assert f"{run}: factory plan run {PLAN} ({shell.name()}) again retries the review; factory approve change {run} ({shell.name()}) decides without it" in ran.out
     assert ran.next == f"factory plan run {PLAN}" and "correct the file" not in ran.out
 
 
@@ -320,7 +320,7 @@ def test_plan_run_and_doctor_refuse_a_role_credential_that_gives_this_process_no
     assert ran.json["error"]["text"] == ("the Reviewer cannot run: the credential FACTORY_REVIEWER_KEY gives this process no key: the variable "
                                          "FACTORY_REVIEWER_KEY is not set and no file FACTORY_REVIEWER_KEY can be read; a window opened before "
                                          "the variable was set does not see it")
-    assert ran.json["next"]["action"].endswith(f"then run factory plan run {PLAN} again") and made.records("workorder") == []   # nothing started
+    assert ran.json["next"]["action"].endswith(f"then run factory plan run {PLAN} ({shell.name()}) again") and made.records("workorder") == []   # nothing started
     doctor = made.factory("doctor", "--json").json
     (check,) = [c for c in doctor["data"]["checks"] if c["name"].startswith("credential of the Reviewer")]
     assert check["name"] == "credential of the Reviewer (FACTORY_REVIEWER_KEY, value not shown)" and not check["ok"] and "window opened before" in check["detail"]

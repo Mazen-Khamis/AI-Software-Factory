@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from factory import session as session_module
+from factory import session as session_module, shell
 from factory.application import registry
 from factory.application.context import Context, Result
 from factory.application.errors import Refused, Usage, action, command
@@ -31,7 +31,7 @@ def projects_add(context: Context, folder: str) -> Result:
 def projects_list(context: Context) -> Result:
     """Every registered project with what its clone says now (FR-177)."""
     rows = registry.entries(registry.read())
-    step = command("factory portfolio") if rows else action("register a project: factory projects add FOLDER")
+    step = command("factory portfolio") if rows else action(f"register a project: {shell.in_words('factory projects add FOLDER')}")
     return Result("done", {"projects": rows, "count": len(rows)}, step)
 
 
@@ -51,6 +51,6 @@ def projects_remove(context: Context, project: str) -> Result:
                         "on GitHub are as they were", "green")
     if key_kept:
         context.report.show(f"a session key of this project lies in {session_module.key_file(folder).parent}: close the session with "
-                            f'factory session close --project "{row["folder"]}"', "yellow")
+                            + shell.in_words(shell.line("factory session close --project", row["folder"])), "yellow")
     return Result("done", {"id": row["id"], "folder": row["folder"], "session_key_kept": key_kept, "count": len(kept)},
                   command("factory projects list"))

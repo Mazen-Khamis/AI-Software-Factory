@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import factory.records_branch
-from factory import local_cache, plan as plan_module, status as status_module, use as use_module
+from factory import local_cache, shell, plan as plan_module, status as status_module, use as use_module
 from factory.application import activity, next_steps, overview as overview_view, plan_run, plan_state, status_table, views, workflow as workflow_module
 from factory.application.config import OPTION, VARIABLE, Config, project_here, repository_name
 from factory.application.errors import Usage, command
@@ -99,11 +99,15 @@ class Context:
         self.known_runs: set[str] = set()
 
     def command(self, text: str) -> str:
-        """The text of a command of `factory` for this project, as the owner types it."""
-        return f"factory {text}" + (f' --project "{self.config.project_option}"' if self.config.project_option else "")
+        """The text of a command of `factory` for this project, as the owner types it (on Windows in cmd; `factory.shell`)."""
+        if self.config.project_option:
+            return shell.line(f"factory {text} --project", self.config.project_option)
+        return shell.line(f"factory {text}")
 
     def git_command(self, text: str) -> str:
-        return (f'git -C "{self.config.project_option}" {text}' if self.config.project_option else f"git {text}")
+        if self.config.project_option:
+            return shell.line("git -C", self.config.project_option, text)
+        return shell.line(f"git {text}")
 
     @property
     def head(self) -> str:

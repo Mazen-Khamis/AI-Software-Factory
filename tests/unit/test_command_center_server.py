@@ -15,6 +15,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+from factory import shell
 from factory.center import resources
 from factory.center.adapters import LiveAdapter, MockAdapter, RegistryAdapter
 from factory.center.server import DIST, HOST, REGISTRY_ROUTES, ROUTES, TOKENS, make_server
@@ -334,6 +335,7 @@ def test_server_serves_the_built_frontend_at_the_root_with_the_token_and_nothing
         status, content_type, body = served("GET", path)
         assert status == 200 and content_type.startswith("text/html") and b'<div id="root">' in body
         assert re.search(rb'name="factory-token" content="[\w-]{40,}"', body), path
+        assert f'<meta name="factory-shell" content="{shell.name()}">'.encode() in body, path       # the page names it (issue #154)
     status, content_type, body = served("GET", "/tokens.css")
     assert status == 200 and content_type.startswith("text/css") and body == TOKENS.read_bytes()
     assets = sorted((DIST / "assets").iterdir())

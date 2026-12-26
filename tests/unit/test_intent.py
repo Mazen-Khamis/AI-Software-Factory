@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 from factory.application import seams
-from factory import draft
+from factory import draft, shell
 from factory.adapters import drafting_model
 from factory.records_branch import RecordsBranch, WriteRefused
 from factory.cli import commands
@@ -77,7 +77,7 @@ def test_intent_writes_the_intent_and_the_questions_on_the_draft_branch_in_signe
     assert answer.code == 0, answer
     assert f"intent for {NEW} written on {BRANCH}" in answer.out and "it adds REQ-0002" in answer.out
     assert "1. Which members are reported?" in answer.out and "Assumption if not answered" in answer.out
-    assert answer.next == f"write your answers to a file, then run: factory intent {NEW} --answers FILE"
+    assert answer.next == f"write your answers to a file, then run: factory intent {NEW} --answers FILE ({shell.name()})"
     intent = on_branch(made, f"{FOLDER}/intent.md").decode("utf-8")
     assert intent.startswith(f"# Intent for {NEW}\n\ncreated: ") and f"\nbase: {base}\nrequirement: REQ-0002\nmodel: {MODEL}\n" in intent
     assert intent.endswith(f"## Intent\n\n{INTENT}\n")                                 # the text as typed

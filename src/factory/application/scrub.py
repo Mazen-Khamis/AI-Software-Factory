@@ -3,7 +3,8 @@
 No operation is given the content of a key, a token or the text of a model; this is a second line behind that, for
 text that comes from GitHub or from a record. The command line and the command center both send their answers through it.
 
-`without_paths` cuts the places of a machine out of a text that leaves it: the public snapshot and the record of a stop.
+`without_paths` cuts the places of a machine out of a text that leaves it: the public snapshot, the record of a stop and
+what the assistant sends to its model provider.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from factory import shell
 from factory.secret_forms import SECRETS
 
 REPLACED = "[removed: has the form of a secret]"      # what replaces a text of the form SECRETS names
@@ -48,9 +50,10 @@ def folders(*folders: Path | str) -> re.Pattern[str]:
 
 
 def without_paths(text: str, here: re.Pattern[str]) -> str:
-    """The text with each line cut from the first word that may name a place on a machine to its end: a folder may hold
-    spaces, so what follows is lost with it. A web address loses its query and fragment, whatever they hold."""
-    return "".join(_cut(line, here) for line in text.splitlines(keepends=True))
+    """The text without the folder option of its commands (`shell.without_folder`), then with each line cut from the first word
+    that may name a place on a machine to its end: a folder may hold spaces, so what follows is lost with it. A web address
+    loses its query and fragment, whatever they hold."""
+    return "".join(_cut(line, here) for line in shell.without_folder(text).splitlines(keepends=True))
 
 
 def _cut(line: str, here: re.Pattern[str]) -> str:

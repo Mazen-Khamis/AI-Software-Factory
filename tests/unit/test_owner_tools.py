@@ -644,9 +644,9 @@ def test_guide_calls_the_scripts_from_tools_owner_and_holds_no_copy_of_their_cod
     text = GUIDE.read_text(encoding="utf-8")
     assert "```python" not in text
     for name in SCRIPTS + ("owner.py",):
-        assert f"python %S%\\{name}" in text or name == "verify_step.py", name
+        assert (f'python "%S%\\{name}"' in text and f'python "$env:S\\{name}"' in text) or name == "verify_step.py", name
         compile((OWNER / name).read_text(encoding="utf-8"), name, "exec")
-    assert "factory-env.bat" in text and "ssh-add -t 3600 %HUM%" in text
+    assert "factory-env.bat" in text and 'ssh-add -t 3600 "%HUM%"' in text and 'ssh-add -t 3600 "$env:HUM"' in text
     agent = text.split("## 15. The human key in a key agent")[1].split("## Open")[0]
     assert "every process that runs as your user can sign with it" in agent and "ADR-0005" in agent
     assert os.sep not in "".join(SCRIPTS)

@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from factory import local_cache
+from factory import local_cache, shell
 from factory.application import guard, views
 from factory.application.config import config_file, repository_name
 from factory.application.errors import CommandError, Environment, Refused, action
@@ -83,7 +83,7 @@ def describe(folder: Path) -> dict[str, Any]:
         frame = read_frame(folder, head)
     except ArtifactError as exc:
         raise Refused("not_a_project", f"{folder} is not a project the factory can read: {exc}",
-                      action("set the project up (factory init), or name another folder")) from None
+                      action(f"set the project up, in its folder: {shell.in_words('factory init')}, or name another folder")) from None
     except Environment as exc:
         raise Refused("not_a_project", f"{folder} is not a project the factory can read: {exc.text}", exc.next) from None
     try:

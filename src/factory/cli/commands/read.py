@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from factory import use as use_module
+from factory import shell, use as use_module
 from factory.application import platform_look, read as reading, status_table, views
 from factory.cli.commands._shared import Result, Session, show_stop
 
@@ -17,7 +17,8 @@ def inbox(session: Session, args) -> Result:
     """Everything that waits for the owner, each with its reason and the command that resolves it (FR-146)."""
     result = reading.inbox(session)
     session.out.table(("waits", "task", "run", "reason", "command"),
-                      [(WAITS[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
+                      [(WAITS[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"],
+                        shell.in_terminal(i["command"] or "-"))
                        for i in result.data["items"]],
                       empty=None)                          # an empty inbox is said once, by the line Next:
     return result
@@ -49,7 +50,7 @@ def workflow(session: Session, args) -> Result:
     """The stages of the work on each task, each with its state, its records and the next command (FR-150, proposed)."""
     result = reading.workflow(session, args.task)
     session.out.table(("task", "stage", "state", "why", "next"),
-                      [(task["id"], stage["id"], stage["state"], stage["text"], stage["command"] or "-")
+                      [(task["id"], stage["id"], stage["state"], stage["text"], shell.in_terminal(stage["command"] or "-"))
                        for task in result.shown["tasks"] for stage in task["stages"]], empty="no task on the default branch")
     for task in result.shown["tasks"]:
         show_stop(session.out, task["last_stop"], f"{task['id']} ")
@@ -112,7 +113,8 @@ def portfolio(session: Session, args) -> Result:
     for problem in data["errors"]:
         out.show(f"{problem['folder']}: cannot be read ({problem['code']}): {problem['text']}", "red")
     out.table(("project", "waits", "task", "run", "reason", "command"),
-              [(i["project"], WAITS[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"], i["command"] or "-")
+              [(i["project"], WAITS[i["kind"]], i["task"], views.short(i["run"]) if i["run"] else "-", i["reason"],
+                shell.in_terminal(i["command"] or "-"))
                for i in data["inbox"]], empty=None)
     return result
 

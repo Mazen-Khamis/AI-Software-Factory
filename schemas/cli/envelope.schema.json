@@ -75,6 +75,9 @@
               "properties": {
                 "command": {
                   "type": "string"
+                },
+                "powershell": {
+                  "type": "string"
                 }
               },
               "required": [

@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from factory import shell
 from factory.application import session as sessions, start_checks
 from factory.application.errors import Environment
 from factory.center import port as port_module, server
@@ -135,10 +136,12 @@ def test_a_holder_whose_pid_cannot_be_found_is_said_so(made, monkeypatch):
 def test_on_windows_the_last_resort_is_taskkill_for_every_process_on_the_port(monkeypatch):
     """Issue #152: two old servers can share one port there. Windows says 10013, a PermissionError, when one side is exclusive."""
     monkeypatch.setattr(port_module, "WINDOWS", True)
+    monkeypatch.setattr(shell, "WINDOWS", True)
     monkeypatch.setattr(port_module, "holders", lambda port: [11, 12])
     with running(server.make_server(MockAdapter(), port=0)) as port:
         said = port_module.problem(port, PermissionError(errno.EACCES, "access forbidden"))
-    assert "PID 11 and the PID 12" in said.text and "taskkill /PID 11 /F and taskkill /PID 12 /F" in said.text
+    assert "PID 11 and the PID 12" in said.text \
+        and "taskkill /PID 11 /F (cmd and PowerShell) and taskkill /PID 12 /F (cmd and PowerShell)" in said.text
 
 
 @pytest.mark.req("IR-025")

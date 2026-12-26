@@ -10,6 +10,7 @@ import argparse
 import json
 import sys
 
+from factory import shell
 from factory.adapters import adapter_names
 from factory.application import answer as answering, config
 from factory.application.errors import action, command, Usage
@@ -350,8 +351,9 @@ def build_parser() -> Parser:
 def _after_a_failed_signature(session, label: str) -> dict[str, str]:
     """What lifts a refused signature: the same command again, and how the key is checked by itself."""
     key = session.config.human_key if label in HUMAN_KEY_COMMANDS else session.config.recording_key
-    return action(f'run the same command again and type the passphrase of the key {key}; nothing was written. '
-                  f'To check the key and its passphrase by themselves, in this window: ssh-keygen -y -f "{key}"')
+    check = shell.in_words(shell.line("ssh-keygen -y -f", str(key)))
+    return action(f"run the same command again and type the passphrase of the key {key}; nothing was written. "
+                  f"To check the key and its passphrase by themselves, in this window: {check}")
 
 
 def main(argv: list[str] | None = None) -> int:

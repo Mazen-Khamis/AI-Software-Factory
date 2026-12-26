@@ -230,6 +230,8 @@ Beside it every run says what is known from its work order on: its plan, attempt
 
 **Next step.** Every command ends with one line "Next:": the command the human most likely types next, or, where no command helps, the action in words (for example "set FACTORY_CREDENTIAL_ID of the project" or "renew the token of the project, model-provider.md section 3"), or "Nothing waits for you." Where the factory refuses, "Next:" names what lifts the refusal.
 
+**The shell of a command** (issue #154; added on 26 Dec 2026, not reviewed). Every command the factory shows for typing is written in one place, `src/factory/shell.py`. On Windows it is right in cmd and in Windows PowerShell 5.1: where one text is right in both, it is shown once; where a value needs different quotes (a `$`, a backtick, a curly quote or a `%` in the folder of the project), both forms are shown, each with its shell, as `… (cmd) or … (PowerShell)`. Elsewhere it is written for a POSIX shell, `bash`. A command inside a sentence always names its shell; the line "Next:" and the tables name it only where there are two forms. A value from a record, from GitHub or from a model is data: it is quoted again, word by word, and what no name can hold (control signs, on Windows also a double quote) becomes `?`, so it never adds a second command.
+
 **Before a signature.** Each subcommand with the human key prints what it signs (states with their hashes, or the change with its head commit and evidence), then asks for the passphrase through `ssh-keygen` as today. There is no option that signs without showing, and a subcommand with the human key refuses with exit 3 when standard input is not a terminal, also with `--json`.
 
 **The project.** Every output names the project in its first line, with where it came from: `project: <folder> (<--project | FACTORY_PROJECT | the working directory | the configuration file …>)`. With `--json` it is the field `project` of `data`, with `folder` and `source` (added on 29 Nov 2026, not reviewed). A call that spans the registry (`projects add|list|remove`, `portfolio`, and `serve` without a project named by `--project`, `FACTORY_PROJECT` or the working directory) names no single project: its first line is `projects: all registered projects (<registry file>)`, and with `--json` the field `project` holds `registry` only (finding of VR-018; added on 11 Dec 2026, not reviewed).
@@ -242,7 +244,7 @@ Beside it every run says what is known from its work order on: its plan, attempt
 {"schema": "factory/cli/1", "command": "inbox", "outcome": "done", "data": {}, "next": null, "error": null}
 ```
 
-`outcome` is one of `done`, `nothing_to_do`, `refused`, `usage`, `environment`, `platform`, `interrupted`, matching the exit codes; `error`, when set, is `{"code": "...", "text": "..."}` with a stable code; `next` is `{"command": "..."}` or `{"action": "..."}`. Identifiers are always in full.
+`outcome` is one of `done`, `nothing_to_do`, `refused`, `usage`, `environment`, `platform`, `interrupted`, matching the exit codes; `error`, when set, is `{"code": "...", "text": "..."}` with a stable code; `next` is `{"command": "..."}` or `{"action": "..."}`. On Windows, `command` is the form for cmd; where the form for PowerShell differs, `powershell` stands beside it, here and wherever `data` holds a `command` (issue #154; not in `commands` of a plan, which no reader shows). Identifiers are always in full.
 
 ## 6. Tests
 

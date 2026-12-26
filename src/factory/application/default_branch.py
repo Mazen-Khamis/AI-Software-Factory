@@ -12,7 +12,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import timedelta
 
-from factory import draft as draft_module
+from factory import draft as draft_module, shell
 from factory.application import guard
 from factory.application.context import Context, Result
 from factory.application.errors import PlatformProblem, Refused, action, command
@@ -75,7 +75,7 @@ def _forward(context: Context) -> Apart | None:
     if _git(context, "symbolic-ref", "--quiet", "HEAD").stdout.strip() != f"refs/heads/{MAIN}":
         moved = _git(context, "fetch", "--quiet", ".", f"{THERE}:refs/heads/{MAIN}")
         return None if moved.returncode == 0 else Apart(ELSEWHERE, behind + _said(moved), action(
-            f"in the folder where {MAIN} is checked out: git pull --ff-only {REMOTE} {MAIN}"))
+            f"in the folder where {MAIN} is checked out: {shell.in_words(f'git pull --ff-only {REMOTE} {MAIN}')}"))
     held = _held_file(context)
     if held:
         return Apart(HELD, f"{behind}another program holds the file {held}", action(f"close the program that holds {held}"))
@@ -85,7 +85,7 @@ def _forward(context: Context) -> Apart | None:
     said = _said(moved)
     if any(sign in said for sign in ("Permission denied", "unable to unlink", "index.lock")):
         return Apart(HELD, behind + said, by_hand)
-    return Apart(DIRTY, f"{behind}{said}", action(f"commit, stash or move away what git names, then: {by_hand['command']}"))
+    return Apart(DIRTY, f"{behind}{said}", action(f"commit, stash or move away what git names, then: {shell.in_words(by_hand['command'])}"))
 
 
 def _held_file(context: Context) -> str | None:

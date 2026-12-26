@@ -19,7 +19,9 @@ For someone who changes the server of the command center or its frontend and has
 
 ## Run it
 
-```
+cmd, PowerShell and bash:
+
+```shell
 factory serve --mock
 ```
 

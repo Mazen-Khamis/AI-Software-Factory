@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from factory import shell
+
 SCHEMA = "factory/command-center/0"
 EVENTS_AT_MOST = 300                            # what one answer across projects carries, as `factory overview` of one project
 ANSWERED = ("done", "nothing_to_do")           # the two outcomes that carry data
@@ -179,11 +181,11 @@ def envelope(resource: str, answer: dict[str, Any], data: dict[str, Any] | None 
     derived = {"source": "live", "at": now()}
     if project:
         derived["commits"] = [{"project": project, "default": commit}]
-    return {"schema": SCHEMA, "resource": resource, "outcome": answer["outcome"], "data": data or {},
-            "next": answer["next"], "error": answer["error"], "derived": derived}
+    return {"schema": SCHEMA, "resource": resource, "outcome": answer["outcome"], "data": shell.with_powershell(data or {}),
+            "next": shell.with_powershell(answer["next"]), "error": answer["error"], "derived": derived}
 
 
 def failure(resource: str, outcome: str, code: str, text: str, next_step: dict[str, str], source: str) -> dict[str, Any]:
     """An envelope for what the server itself could not answer."""
-    return {"schema": SCHEMA, "resource": resource, "outcome": outcome, "data": {}, "next": next_step,
+    return {"schema": SCHEMA, "resource": resource, "outcome": outcome, "data": {}, "next": shell.with_powershell(next_step),
             "error": {"code": code, "text": text}, "derived": {"source": source, "at": now()}}

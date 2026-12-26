@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from factory import shell
 from factory.application import views
 from factory.application.context import Context, Result
 from factory.application.errors import CommandError, Environment, PlatformProblem, Refused, action, command
@@ -115,8 +116,8 @@ def completed(result: Result, label: str) -> Result:
 def as_json(label: str, result: Result, project: dict[str, Any] | None) -> dict[str, Any]:
     """The JSON object of section 5; `project` says where the project came from, and is a field of the data."""
     data = result.data if project is None else {"project": project, **result.data}
-    return scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": data,
-                     "next": result.next, "error": result.error})
+    return scrubbed({"schema": SCHEMA, "command": label, "outcome": result.outcome, "data": shell.with_powershell(data),
+                     "next": shell.with_powershell(result.next), "error": result.error})
 
 
 def project_of(context: Context) -> dict[str, str]:

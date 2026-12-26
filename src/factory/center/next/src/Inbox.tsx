@@ -59,7 +59,7 @@ function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData
       {item.kind === 'blocker' && item.record && <><Act op="decideBlockerRetry" ids={ids} facts={facts} session={session}/>
         <Act op="decideBlockerAbandon" ids={ids} facts={facts} session={session}/></>}
       {item.kind === 'open_run' && item.run && <><Act op="resumeRun" ids={ids} facts={facts} job={item.job}/><Act op="verifyRun" ids={ids} facts={facts} job={item.job}/></>}
-      {item.command && <Command text={item.command}/>}
+      {item.command && <Command text={item.command} powershell={item.powershell}/>}
     </div>
   </article>
 }
