@@ -65,7 +65,8 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
             return "it is on no branch (detached HEAD)"
         if branch.stdout.strip() != RELEASED_BRANCH:
             return f"it is on the branch {branch.stdout.strip()!r}, not on {RELEASED_BRANCH}"
-        status = git("status", "--porcelain", "--untracked-files=all")
+        # no index is written and no fsmonitor command is asked: no program of the clone runs or answers for it
+        status = git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all")
         if status.returncode != 0:
             return "git status failed"
         changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]

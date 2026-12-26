@@ -15,7 +15,7 @@ Branch `wp/c2-p11-ship`, base `main` at 5fb62b1 (v0.4.0). Fixes #153. Sources: A
 
 1. It refuses before anything changes: under `factory serve` (`FACTORY_NO_HUMAN_KEY=1`), without a terminal, from a factory checkout that is not clean on `main` or not the `main` of its `origin`; a clone of the project that is not clean or whose `main` is not the one of `origin` and of the repository on GitHub; an incomplete protection rule; a file another program holds; a key that is not a human key of the project.
 2. It shows the head before, the factory commit, each file (changed or new), the five steps, and a warning if a workflow is among the files and the `gh` login lacks the scope `workflow`.
-3. It makes the commit with Git plumbing from the bytes the factory committed, so no branch and no file of the clone moves and line endings cannot change. The checks of `factory shipped` judge the commit as if it were pushed, and the push is rehearsed (`git push --dry-run`).
+3. It makes the commit with Git plumbing from the bytes the factory committed, so no branch and no file of the clone moves and line endings cannot change. The checks of `factory shipped` judge the commit as if it were pushed, and the push is rehearsed (`git push --dry-run`) under the conditions of the real one.
 4. After one confirmation: lift, push, set again, read back. Setting again is tried five times, and also after a failed push, Ctrl+C, Ctrl+Break or an unclear answer to the lift. If it fails, the last lines are the page and the exact command, exit code 4.
 5. The check of `factory shipped`, the local `main` moved forward, and the consequence said: the states need a new approval.
 
@@ -36,6 +36,11 @@ Reused: `replacement_checks`, `protection_rule_problems`, `default_branch_proble
 - A setting found lifted is set again after a confirmation, and the run goes on; without a yes, and with `--dry-run`, it is refused.
 - The commit carries the principal of the human key as its author, as the owner commit of a draft does. GitHub may show it as unverified; the factory checks the signature itself.
 
+- **Nothing in the window can wait without end** (second commit, after a review finding). The push is ended after 120 seconds whatever the transport, or at Ctrl+C, and each `gh` call of the lift, the restore and the read-back after 30, always with every child process (`bounded_run.py`: `taskkill /T` on Windows, the process group elsewhere). Output goes to files, so no child that holds a pipe delays the restore.
+- **The push may ask nothing**: no terminal, no askpass program, `GCM_INTERACTIVE=never`, and `BatchMode`, `ConnectTimeout` and `ServerAlive…` added to your own `core.sshCommand` or `GIT_SSH_COMMAND`. A program other than `ssh`, such as plink, gets no options; the limit still holds. **If your SSH key has a passphrase, it must be in the agent**: otherwise the rehearsal refuses, before the lift, and says what to do.
+- **No hook and no fsmonitor command of the clone runs**, in the rehearsal, the push and the move of the local `main`, by the call `draft.py` already used. A rehearsal with hooks would test something else than the push. Not covered: a credential helper or `ssh` command that you configured does run, because the push needs it.
+- A push that was ended may have arrived: `main` on GitHub is looked at three times. If the commit is there, the run goes on; if not, it says that the commit may still arrive and that the next run finds it.
+
 ## 5. Questions for the owner
 
 1. **Is a lift sent by a command you start and confirm your own act in the sense of ADR-0008, point 5?** Options: (a) yes, accept ADR-0023; (b) no, only your hand in the browser lifts: the command would then wait while you lift and restore, and a further package changes it before the merge. Recommendation: (a), because the window shrinks to one push and the step that is forgotten is no longer yours to remember.
@@ -44,7 +49,7 @@ Reused: `replacement_checks`, `protection_rule_problems`, `default_branch_proble
 ## 6. Uncertain or not done
 
 - **A process killed while the setting is lifted cannot restore it** (power cut, task manager). The next run finds it; the check before every start and merge refuses work until then.
-- Windows behaviour is simulated on Linux: the held file by a `PermissionError`, the line endings by `core.autocrlf=true`, Ctrl+C by a real `SIGINT`. Ctrl+Break and closing the window (`SIGBREAK`) are handled in the code and not tested.
+- Windows behaviour is simulated on Linux: the held file by a `PermissionError`, the line endings by `core.autocrlf=true`, Ctrl+C by a real `SIGINT`. Ctrl+Break and closing the window (`SIGBREAK`) are handled in the code and not tested. **Ending a hanging push with `taskkill` has not been run on Windows**, only its counterpart on Linux.
 - A ruleset on `main` beside the protection rule would refuse the push also while the setting is lifted; the run then restores and says so. Projects have none (7.1).
 - `docs/README.md` and `system-architecture.md` list the decision records and do not name ADR-0023 yet, because another package adds ADR-0024 there. `integration-setup.md`, section 16, still gives the steps by hand; they stay valid. `GLOSSARY.md` and `ARCHITECTURE.md` belong to P8.
 - **To add when merged after P6:** `ship` in `SUBCOMMANDS` of `src/factory/center/export.py`. The tuple is on P6's branch, not in this base, and P6's `test_export.py` fails while a subcommand is missing there. The coordinator adds it when the branches are combined.
@@ -55,12 +60,18 @@ Reused: `replacement_checks`, `protection_rule_problems`, `default_branch_proble
 In the package's own container, on the state of the commit except for the text of this report:
 
 - Whole suite, `python -m pytest -q -n 6`: `2308 passed, 15 skipped in 1080.78s` (baseline on `main`: 2262 passed, 15 skipped). A run before it had one failure, `test_cl07_only_the_four_subcommands…`: a message of `ship.py` said "its passphrase" where the test allows only "the passphrase". The message was corrected, and a test added that everything signed is shown first. The list of signing commands in that test finds functions of one form only and does not see `ship` (nor `init`).
-- `tests/unit/test_ship.py`: 38 tests. The simulated remote refuses a push to `main` unless the setting is lifted. Five faults put into `ship.py` on purpose each made tests fail: no lift, no restore after a failed push, a push after Ctrl+C, a restore not read back, interruptions not held back.
+- `tests/unit/test_ship.py`: 38 tests in the first commit. The simulated remote refuses a push to `main` unless the setting is lifted. Five faults put into `ship.py` on purpose each made tests fail: no lift, no restore after a failed push, a push after Ctrl+C, a restore not read back, interruptions not held back.
 - `actionlint` on both workflow folders: exit 0. `make_gate_script.py --check`: ok. `check_packages.py`: ok. `ai_use_log.py`: exit 0.
 - `check_protected_files.py origin/main HEAD`: one finding on the first commit, an empty section "Accepted by" in ADR-0023; the section was removed, and the check was run again on the corrected commit: no finding.
 
+Second commit (the limits of the push), on its state except for the text of this report:
+
+- Whole suite: `2317 passed, 15 skipped in 640.52s`. The run before it had three failures, all from this change: a message with the word "passphrase" in another form than the test allows; the name `SSH_ASKPASS` in the source, which `test_rights.py` forbids (an empty `GIT_ASKPASS` does the same, and the name is gone); and a stand-in for `gh` in `test_init_github.py` that did not see the calls with a limit.
+- `test_ship.py`: 9 more, 47 in all. A push held by a hook of the remote is ended with its children and the protection set again; one that had arrived is found on `main`; Ctrl+C ends a hanging push; programs planted in the clone do not run; credentials that must be asked for, and `ssh`, fail in the rehearsal, before the lift; a hanging `gh` ends with its children. Eight faults put in on purpose each made a test fail.
+- `make_gate_script.py --check`, `check_packages.py`, `ai_use_log.py`, `actionlint`: exit 0. `check_protected_files.py origin/main HEAD`: no finding.
+
 ## 8. Files outside the package, and size
 
-Smallest hunks in `src/factory/verification.py` (two calls of the interface `GitHub`: the one setting, the scopes of the login), `src/factory/project_publish.py` (push of one commit, moving `main` forward), `cli/commands/__init__.py`, `docs/04-engineering-process/walking-skeleton.md` (one sentence that said no command does this), `tests/helpers/fake_github.py`, `tests/unit/test_gh_arguments.py`, `tests/unit/test_cli.py`.
+Smallest hunks in `src/factory/verification.py` (two calls of the interface `GitHub`: the one setting, the scopes of the login; a limit of 30 seconds for the calls of the window, which are also used elsewhere), `src/factory/draft.py` (`git_call`, taken out of `_git` for reuse), `tools/owner/common.py` (its `git status` asks no fsmonitor command and writes no index; the guard uses it on the clone of the project), `src/factory/project_publish.py` (push of one commit, moving `main` forward), `cli/commands/__init__.py`, `docs/04-engineering-process/walking-skeleton.md` (one sentence that said no command does this), `tests/helpers/fake_github.py`, `tests/unit/test_gh_arguments.py`, `tests/unit/test_init_github.py`, `tests/unit/test_cli.py`.
 
 About 460 lines of code (`ship.py` 404), 460 of tests, 200 of generated schema, 60 of the decision record, and the documents. Over 400, because each kind of failure in the window has its own state, message and test.

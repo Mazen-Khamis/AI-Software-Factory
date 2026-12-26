@@ -406,14 +406,21 @@ def _scratch() -> Path:
     return folder
 
 
-def _git(repo: Path | str, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
-         user_config: bool = False, interactive: bool = False) -> subprocess.CompletedProcess:
+def git_call(repo: Path | str, *args: str, env: dict[str, str] | None = None,
+             user_config: bool = False) -> tuple[list[str], dict[str, str]]:
+    """The command and the environment of a Git call that runs no hook and no fsmonitor command of the clone."""
     environment = {name: value for name, value in os.environ.items() if name not in _UNSET}
     environment.update(LC_ALL="C", TZ="UTC", GIT_TERMINAL_PROMPT="0", **(env or {}))
     if not user_config:                            # the user's configuration is read for the credentials of a remote only
         environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(_scratch() / "gitconfig"))
     command = ["git", "-C", str(repo), "-c", f"core.hooksPath={_scratch() / 'no-hooks'}", "-c", "core.fsmonitor=false",
                "-c", "core.quotePath=false", *args]
+    return command, environment
+
+
+def _git(repo: Path | str, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
+         user_config: bool = False, interactive: bool = False) -> subprocess.CompletedProcess:
+    command, environment = git_call(repo, *args, env=env, user_config=user_config)
     if interactive:                                # the terminal stays with ssh-keygen, for the passphrase
         return subprocess.run(command, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return subprocess.run(command, env=environment, input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,

@@ -25,7 +25,7 @@ from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, action, command
 from factory.application.setup import shipped_checks, shipped_lines
-from factory.project_publish import REMOTE, PublishError, forward, push_commit
+from factory.project_publish import REMOTE, PublishError, PushEnded, forward, push_commit
 from factory.project_setup import _git
 from factory.records_branch import WriteRefused
 
@@ -268,7 +268,10 @@ def _signed_commit(context: Context, shipment: Shipment) -> str:
     try:
         push_commit(context.project, commit, MAIN, rehearse=True)
     except PublishError as exc:
-        raise Refused("push_not_possible", f"the rehearsal of the push failed: {exc}. {untouched}") from None
+        raise Refused("push_not_possible", f"the rehearsal of the push failed: {exc}. {untouched}",
+                      action("make a push from this clone work without a question, then run factory ship again: over HTTPS sign in "
+                             "with gh auth login, then gh auth setup-git; over SSH load the key into your agent, so that "
+                             "the passphrase is not asked. While the protection is lifted, nothing may ask")) from None
     context.report.note(f"committed {commit}, signed by {principal}; it would pass the check, and its push was rehearsed")
     return commit
 
@@ -281,8 +284,8 @@ def _judge(context: Context, shipment: Shipment, commit: str, github) -> list[tu
 
 @contextmanager
 def _interruptions_noted() -> Iterator[list[int]]:
-    """Ctrl+C, Ctrl+Break and a request to end are noted and raise nothing until the block ends. A program started in the
-    block gets them itself and may fail of them, which is a failure like any other."""
+    """Ctrl+C, Ctrl+Break and a request to end are noted and raise nothing until the block ends. The programs started in the
+    block run apart from the terminal and do not get them; the push is ended by what is noted here."""
     noted: list[int] = []
     numbers = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP") if hasattr(signal, name)]
     handlers = {number: signal.signal(number, lambda received, frame: noted.append(received)) for number in numbers}
@@ -296,23 +299,25 @@ def _interruptions_noted() -> Iterator[list[int]]:
 def _publish(context: Context, shipment: Shipment, commit: str) -> Result | None:
     """Lift, push, set again. None if the commit is on main and the protection was read back as set; the result of an
     interruption, if there was one; every other end raises."""
-    problem = None
+    problem, unknown = None, False             # unknown: the push may have arrived, or arrive yet
     context.report.note(f"lifting, pushing, setting again: keep this window open until it says that {MAIN} is protected again")
     with _interruptions_noted() as interrupted:
         try:
             context.github.set_enforce_admins(MAIN, False)
             if not interrupted:
-                push_commit(context.project, commit, MAIN)
+                push_commit(context.project, commit, MAIN, stop=lambda: bool(interrupted))
+                unknown = True
         except BaseException as exc:           # whatever it was, also an unclear answer to the lift: the setting comes first
-            problem = str(exc) or type(exc).__name__
+            problem, unknown = str(exc) or type(exc).__name__, isinstance(exc, PushEnded)
         set_again = _set_again(context)
-        pushed = _is_on_main(context, commit, expected=problem is None and not interrupted)
+        pushed = _is_on_main(context, commit, expected=unknown)
     if pushed:
         left = f"the commit {commit} is on {MAIN}"
     elif pushed is None:
         left = f"whether the commit {commit} reached {MAIN} could not be read from GitHub"
     else:
-        left = f"{MAIN} is still at {shipment.before}: the commit was not pushed"
+        left = (f"{MAIN} is still at {shipment.before}: " + ("GitHub does not show the commit; should it arrive yet, the next run finds it"
+                                                             if unknown else "the commit was not pushed"))
     data = _data(context, shipment, commit, pushed=bool(pushed), protected=set_again)
     if not set_again:
         raise _still_lifted(context, left + (f" ({problem})" if problem else ""), data)

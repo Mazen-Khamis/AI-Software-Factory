@@ -19,18 +19,28 @@ the temporary lift of ADR-0008 stays outside `init`.
 from __future__ import annotations
 
 import os
+import re
+import shlex
 import subprocess
 from pathlib import Path
+from typing import Callable
 
+from factory import bounded_run
 from factory.records_branch import SIGNERS_PATH
 
 OWNER_BRANCH = "owner/factory-init"
 COMMIT_MESSAGE = "Set up the factory"
 REMOTE = "origin"
+PUSH_LIMIT = 120                               # seconds a push of `factory ship` may take, whatever the transport
+SSH_UNASKED = "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
 
 
 class PublishError(Exception):
     """A step of publishing failed; the message says which and why, and what stays."""
+
+
+class PushEnded(PublishError):
+    """The push was ended before it was done: whether the commit arrived is not known here."""
 
 
 def _git(repo: Path | str, *args: str, interactive: bool = False) -> subprocess.CompletedProcess:
@@ -85,18 +95,47 @@ def push(repo: Path | str, branch: str) -> None:
         raise PublishError(f"the push of {branch} was refused: {_text(done)}")
 
 
-def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = False) -> None:
-    """Push the commit as the head of the branch, never by force. With `rehearse`, origin and the credentials are asked and
-    nothing is pushed. A transfer that stands still for a minute ends, so that a push cannot wait without end."""
-    done = _git(repo, "-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=60", "push", "--quiet",
-                *(["--dry-run"] if rehearse else []), REMOTE, f"{commit}:refs/heads/{branch}", interactive=True)
+def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = False,
+                stop: Callable[[], bool] = lambda: False) -> None:
+    """Push the commit as the head of the branch, never by force. With `rehearse`, origin is asked and nothing is pushed.
+
+    Both run under the same conditions, so that what stops the push is found by the rehearsal: no hook, no question to
+    anybody, at most PUSH_LIMIT seconds. Raises PushEnded at the limit, or when `stop()` holds.
+    """
+    git_call = _draft().git_call
+    try:
+        done = bounded_run.run(*_unasked(*git_call(repo, "push", "--no-verify", "--quiet",
+                                                   *(["--dry-run"] if rehearse else []), REMOTE, f"{commit}:refs/heads/{branch}",
+                                                   user_config=True), repo), stop=stop)
+    except bounded_run.Ended:
+        raise PushEnded(f"the push of {commit[:7]} to {branch} was ended: "
+                        + ("it was interrupted" if stop() else f"it was not done after {PUSH_LIMIT} seconds")) from None
     if done.returncode != 0:
         raise PublishError(f"the push of {commit[:7]} to {branch} was refused: {_text(done)}")
 
 
+def _unasked(command: list[str], environment: dict[str, str], repo: Path | str) -> tuple[list[str], int, dict[str, str]]:
+    """The call with its limit, where neither Git, a credential helper nor ssh can ask anybody (GIT_TERMINAL_PROMPT=0 is set)."""
+    environment = dict(environment, GIT_ASKPASS="", GCM_INTERACTIVE="never")      # empty: Git looks for no other program that asks
+    ssh = (environment.get("GIT_SSH_COMMAND") or _git(repo, "config", "--get", "core.sshCommand").stdout.decode().strip()
+           or shlex.quote(environment.get("GIT_SSH") or "ssh"))
+    try:
+        program = re.split(r"[\\/]", shlex.split(ssh)[0])[-1].lower()
+    except (ValueError, IndexError):
+        program = ""
+    if program in ("ssh", "ssh.exe"):          # another program, such as plink, takes other options: the limit bounds it
+        environment["GIT_SSH_COMMAND"] = f"{ssh} {SSH_UNASKED}"
+    return command, PUSH_LIMIT, environment
+
+
+def _draft():
+    from factory import draft                  # late: it reads modules of the application, which read this one
+    return draft
+
+
 def forward(repo: Path | str, commit: str) -> None:
-    """Move the branch that is checked out, and its files, forward to the commit."""
-    done = _git(repo, "merge", "--ff-only", "--quiet", commit)
+    """Move the branch that is checked out, and its files, forward to the commit. No hook of the clone runs."""
+    done = _draft()._git(repo, "merge", "--ff-only", "--quiet", commit, user_config=True)
     if done.returncode != 0:
         raise PublishError(f"the local branch could not be moved to {commit[:7]}: {_text(done)}")
 

@@ -49,7 +49,7 @@ from typing import Any
 
 import yaml
 
-from factory import gh_call
+from factory import bounded_run, gh_call
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, attempts_of, certificate_problem, run_name, signer_identity
 from factory import plan as plan_module
@@ -262,6 +262,9 @@ class GitHub(ABC):
         """`POST …/actions/policies`."""
 
 
+PROTECTION_LIMIT = 30          # seconds for a call that is made while the protection of a branch may be lifted
+
+
 class GhCli(GitHub):
     """`GitHub` through `gh` with the login the owner gave `gh`: REST, and `gh pr merge` for the merge."""
 
@@ -271,18 +274,19 @@ class GhCli(GitHub):
         self.repo = repo
         self.executable = executable
 
-    def _run(self, *args: str, cwd: Path | None = None, binary: bool = False) -> Any:
+    def _run(self, *args: str, cwd: Path | None = None, binary: bool = False, limit: int | None = None) -> Any:
+        """`limit`: a call that must end within these seconds, also where a child of `gh` holds its output."""
         try:
-            result = subprocess.run([self.executable, *args], cwd=cwd, stdin=subprocess.DEVNULL,
-                                    capture_output=True, timeout=300)
+            result = bounded_run.run([self.executable, *args], limit) if limit else subprocess.run(
+                [self.executable, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitHubError(gh_call.not_run(args, exc)) from None
         if result.returncode != 0:
             raise GitHubError(gh_call.failed(args, result.returncode, result.stderr))
         return result.stdout if binary else result.stdout.decode("utf-8", errors="replace")
 
-    def _api(self, path: str, *args: str) -> Any:
-        return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", *args))
+    def _api(self, path: str, *args: str, limit: int | None = None) -> Any:
+        return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", *args, limit=limit))
 
     def _send(self, method: str, path: str, body: dict[str, Any]) -> Any:
         """A writing call with a JSON body on standard input. The body holds settings, never a secret."""
@@ -401,7 +405,7 @@ class GhCli(GitHub):
         self._api(f"/pulls/{int(pull_request)}", "--method", "PATCH", "-f", "state=closed")
 
     def branch(self, branch: str) -> dict[str, str]:
-        found = self._api(f"/branches/{urllib.parse.quote(branch, safe='')}")
+        found = self._api(f"/branches/{urllib.parse.quote(branch, safe='')}", limit=PROTECTION_LIMIT)
         return {"sha": found["commit"]["sha"], "tree": found["commit"]["commit"]["tree"]["sha"]}
 
     def check_runs(self, commit: str) -> list[dict[str, Any]]:
@@ -412,7 +416,7 @@ class GhCli(GitHub):
 
     def branch_protection(self, branch: str) -> dict[str, Any] | None:
         try:
-            return self._api(f"/branches/{urllib.parse.quote(branch, safe='')}/protection")
+            return self._api(f"/branches/{urllib.parse.quote(branch, safe='')}/protection", limit=PROTECTION_LIMIT)
         except GitHubError as exc:
             if "HTTP 404" in str(exc):
                 return None
@@ -485,7 +489,7 @@ class GhCli(GitHub):
 
     def set_enforce_admins(self, branch: str, enabled: bool) -> None:
         self._run("api", "--method", "POST" if enabled else "DELETE", "-H", "Accept: application/vnd.github+json",
-                  f"repos/{self.repo}/branches/{urllib.parse.quote(branch, safe='')}/protection/enforce_admins")
+                  f"repos/{self.repo}/branches/{urllib.parse.quote(branch, safe='')}/protection/enforce_admins", limit=PROTECTION_LIMIT)
 
     def token_scopes(self) -> frozenset[str] | None:
         head = self._run("api", "--method", "GET", "--include", "user").replace("\r\n", "\n").partition("\n\n")[0]

@@ -48,5 +48,5 @@ This part is built with this record and does not depend on its acceptance.
 ## Remaining risks
 
 - **A process that is killed while the setting is lifted cannot set it again**: a power cut, the end of the process in the task manager. The next run finds it and offers to set it again; the check before every start and merge refuses work until then.
-- While the setting is lifted, the owner's account could push anything, as ADR-0008 says. The window is now the time of one push.
+- While the setting is lifted, the owner's account could push anything, as ADR-0008 says. The window is now the time of one push, which is ended after 120 seconds.
 - The core holds code that lowers a protection. It can only do so with the owner's `gh` login, which it had before.

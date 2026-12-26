@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from factory import gh_call, merge_rule, verification
+from factory import bounded_run, gh_call, merge_rule, verification
 from factory.adapters import claude_code
 from factory.application import answer
 from factory.merge import SHIPPED
@@ -49,6 +49,12 @@ PAGES = ["api", "--paginate", "--slurp", "--method", "GET", *ACCEPT]
 AGENT_WORKFLOW = claude_code.WORKFLOW
 BODY = "the body of a comment, which no message may repeat"
 SETTING = {"enforce_admins": True}                          # a body of a setting goes on standard input, never on the command line
+
+
+@pytest.fixture(autouse=True)
+def bounded_calls_are_recorded_too(monkeypatch):
+    """The calls with a hard limit go through `bounded_run.run`; here they reach the same stand-in as every other call."""
+    monkeypatch.setattr(bounded_run, "run", lambda command, seconds, **more: subprocess.run(command))
 
 
 def load_copy():

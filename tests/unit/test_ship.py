@@ -6,11 +6,14 @@ administrators: a hook of the bare repository asks for the setting the fake hold
 
 import signal
 import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
 
-from factory import draft, project_publish
+from factory import draft, project_publish, verification
 from factory.application import guard, seams, ship
 from factory.application.config import NO_HUMAN_KEY
 from factory.center import routes
@@ -78,11 +81,11 @@ class Shipping:
 
     def on_push(self, act):
         """`act` gets the real push of the window as a function and decides what becomes of it."""
-        def push_commit(repo, commit, branch, *, rehearse=False):
+        def push_commit(repo, commit, branch, *, rehearse=False, stop=lambda: False):
             self.pushes.append(("rehearsed" if rehearse else "pushed", self.github.protection["enforce_admins"]["enabled"]))
             if rehearse:
                 return project_publish.push_commit(repo, commit, branch, rehearse=True)
-            return act(lambda: project_publish.push_commit(repo, commit, branch))
+            return act(lambda: project_publish.push_commit(repo, commit, branch, stop=stop))
         self.monkeypatch.setattr(ship, "push_commit", push_commit)
 
     def ship(self, *arguments, answers=(True,)):
@@ -331,7 +334,7 @@ def test_a_push_that_fails_leaves_main_protected_and_as_it_was_and_the_next_run_
 @pytest.mark.req("FR-033", "SR-023")
 def test_ctrl_c_during_a_push_that_arrives_and_a_window_closed_before_the_check_are_checked_by_the_next_run(made):
     """Pushed but not checked: the run says so; after the pull it names, the next one makes the check."""
-    made.on_push(lambda push: (signal.raise_signal(signal.SIGINT), push()))
+    made.on_push(lambda push: (push(), signal.raise_signal(signal.SIGINT)))
     answer = made.ship()
     assert answer.code == 130 and "is on main, and the protection is set again" in answer.out and made.shipped()
     behind = made.ship(answers=())
@@ -450,3 +453,125 @@ def test_a_file_held_after_the_push_leaves_a_finished_exception_and_names_the_pu
     answer = made.ship("--json")
     assert answer.code == 3 and answer.json["error"]["code"] == "local_main_behind" and made.shipped()
     assert answer.json["next"] == {"command": "git pull --ff-only origin main"} and answer.json["data"]["pushed"]
+
+
+# ----------------------------------- a push that hangs, asks or runs a program of the clone
+
+def script(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(f"#!/bin/sh\n{text}\n".encode())
+    path.chmod(0o755)
+    return path
+
+
+def hang(made, hook):
+    """This hook of the bare repository never ends and leaves a trace all the time; a rehearsal does not reach it."""
+    trace = made.cli.tmp / "trace"
+    script(made.cli.remote / "hooks" / hook, f'while :; do echo x >> "{trace.as_posix()}"; sleep 0.1; done')
+    return trace
+
+
+def nothing_runs(trace):
+    size = trace.stat().st_size                                             # the hook did run
+    time.sleep(1)
+    return size > 0 and trace.stat().st_size == size
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_a_push_that_hangs_is_ended_with_its_children_and_the_protection_is_set_again(made, monkeypatch):
+    """Issue #153: the restore must not wait for a transport that stands still."""
+    monkeypatch.setattr(project_publish, "PUSH_LIMIT", 2)
+    trace = hang(made, "pre-receive")
+    answer = made.ship("--json")
+    assert answer.code == 1 and answer.json["error"]["code"] == "not_shipped", answer
+    assert "it was not done after 2 seconds" in answer.json["error"]["text"]
+    assert "should it arrive yet, the next run finds it" in answer.json["error"]["text"]
+    assert made.protected and made.github.sent == [LIFT, RESET] and made.cli.remote_main() == made.before
+    assert nothing_runs(trace)
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_a_commit_that_arrived_before_its_push_was_ended_is_found_on_main(made, monkeypatch):
+    monkeypatch.setattr(project_publish, "PUSH_LIMIT", 2)
+    trace = hang(made, "post-receive")                                      # main has moved when this hook runs
+    assert made.ship().code == 0 and made.shipped() and nothing_runs(trace)
+
+
+@pytest.mark.req("SR-023", "FR-033")
+def test_an_interruption_ends_a_push_that_hangs_long_before_its_limit(made):
+    trace = hang(made, "pre-receive")
+
+    def interrupted(push):
+        threading.Timer(1, signal.raise_signal, [signal.SIGINT]).start()
+        push()
+    made.on_push(interrupted)
+    began = time.monotonic()
+    answer = made.ship()
+    assert answer.code == 130 and time.monotonic() - began < project_publish.PUSH_LIMIT, answer
+    assert made.protected and made.cli.remote_main() == made.before and nothing_runs(trace)
+
+
+@pytest.mark.req("SR-023")
+def test_no_program_planted_in_the_clone_runs(made):
+    """A hook could hold the push, or push itself, while the protection is lifted."""
+    ran, folder = made.cli.tmp / "ran", made.project.repo / ".git"
+    for hook in ("pre-push", "post-merge", "post-checkout", "post-index-change"):
+        script(folder / "hooks" / hook, f'echo {hook} >> "{ran.as_posix()}"')
+    monitor = script(folder / "monitor", f'echo fsmonitor >> "{ran.as_posix()}"')
+    made.project.git("config", "core.fsmonitor", monitor.as_posix())
+    answer = made.ship()
+    assert answer.code == 0 and not ran.exists(), ran.read_text() if ran.exists() else answer
+    made.project.git("status")                                              # the plant works: Git alone does ask it
+    assert "fsmonitor" in ran.read_text()
+
+
+@pytest.mark.req("SR-023", "FR-033")
+@pytest.mark.parametrize("variable", ["GIT_ASKPASS", "SSH_ASKPASS"])
+def test_credentials_that_must_be_asked_for_are_found_before_the_lift(made, monkeypatch, variable):
+    class Asks(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="test"')
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+    asked = made.cli.tmp / "asked"
+    monkeypatch.setenv(variable, str(script(made.cli.tmp / "askpass", f'echo x >> "{asked.as_posix()}"')))
+    with HTTPServer(("127.0.0.1", 0), Asks) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        made.project.git("remote", "set-url", "--push", "origin", f"http://127.0.0.1:{server.server_port}/x.git")
+        answer = made.ship("--json", answers=())
+        server.shutdown()
+    assert answer.code == 1 and answer.json["error"]["code"] == "push_not_possible" and made.untouched(), answer
+    assert "without a question" in str(answer.json["next"]) and made.questions == [] and not asked.exists()
+
+
+@pytest.mark.req("SR-023", "FR-033")
+@pytest.mark.parametrize("by_environment", [False, True])
+def test_ssh_may_not_ask_and_keeps_the_command_of_the_owner(made, monkeypatch, by_environment):
+    seen = made.cli.tmp / "seen"
+    ssh = script(made.cli.tmp / "ssh", f'echo "$@" >> "{seen.as_posix()}"; echo "Permission denied (publickey)." >&2; exit 255')
+    if by_environment:
+        monkeypatch.setenv("GIT_SSH_COMMAND", f"{ssh.as_posix()} -i mine")
+    else:
+        monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+        made.project.git("config", "core.sshCommand", f"{ssh.as_posix()} -i mine")
+    made.project.git("remote", "set-url", "--push", "origin", "ssh://git@host.invalid/x.git")
+    answer = made.ship("--json", answers=())
+    assert answer.json["error"]["code"] == "push_not_possible" and "Permission denied" in answer.json["error"]["text"], answer
+    assert made.untouched()
+    for option in ("-i mine", "BatchMode=yes", "ConnectTimeout=", "ServerAliveInterval="):
+        assert option in seen.read_text(), option
+
+
+@pytest.mark.req("SR-023")
+def test_a_call_to_gh_that_hangs_ends_with_its_children(made, monkeypatch):
+    monkeypatch.setattr(verification, "PROTECTION_LIMIT", 1)
+    trace = made.cli.tmp / "trace"
+    gh = script(made.cli.tmp / "gh", f'(while :; do echo x >> "{trace.as_posix()}"; sleep 0.1; done) &\nwait')
+    github = GhCli("owner/trusscalc", executable=str(gh))
+    for call in (lambda: github.set_enforce_admins("main", True), lambda: github.branch_protection("main"), lambda: github.branch("main")):
+        with pytest.raises(GitHubError):
+            call()
+        assert nothing_runs(trace)

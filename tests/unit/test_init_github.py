@@ -288,6 +288,7 @@ def test_the_whole_plan_and_the_local_steps_on_an_empty_repository_as_github_ans
     github = GitHubOfAnEmptyRepository(subprocess.run, fresh.human.with_suffix(".pub").read_text(encoding="utf-8"))
     monkeypatch.setattr(factory.verification, "GhCli", GhCli)
     monkeypatch.setattr(factory.verification.subprocess, "run", github)
+    monkeypatch.setattr(factory.verification.bounded_run, "run", lambda command, seconds: github(command))
 
     plan = fresh.factory("init", "--dry-run", "--agent", "test", "--json")
     assert plan.code == 0, plan
