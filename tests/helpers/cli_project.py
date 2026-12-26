@@ -239,6 +239,8 @@ class CliProject:
     def factory(self, *arguments, repo=True):
         """Call `factory` with these arguments, in the folder of the project. Returns an `Answer`."""
         arguments = [str(a) for a in arguments] + (["--repo", REPO] if repo else [])
+        if arguments[0] == "serve" and "--port" not in arguments:
+            arguments += ["--port", "0"]                  # any free port: tests run side by side, and `serve` binds its port first
         self.capsys.readouterr()
         code = cli_main.main(arguments)
         captured = self.capsys.readouterr()
