@@ -429,6 +429,16 @@ def test_the_public_view_carries_a_recorded_stop_without_its_next_step_and_never
     assert last(accepted)["record"] is None and shown()["code"] == default_branch.AHEAD
 
 
+@pytest.mark.req("FR-146", "FR-182")
+def test_a_refused_first_start_is_shown_beside_the_state_never_started_also_with_the_gate_of_before(made):
+    """Issue #151, the defect of VR-022: the first start left no run and no answer."""
+    role_key_missing(made)
+    plan_run(made)
+    data = made.factory("plan", "status", PLAN, "--json").json["data"]
+    assert data["state"]["code"] == "not_started" and data["last_stop"]["code"] == "role_credential_missing"
+    assert data["last_stop"]["next_step"] and "role_credential_missing: " in made.factory("plan", "status", PLAN).out
+
+
 @pytest.mark.req("FR-146", "FR-149")
 def test_a_recorded_stop_is_an_event_and_the_reason_a_plan_waits_to_be_run(accepted):
     """Issue #151."""
