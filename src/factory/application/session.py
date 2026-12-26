@@ -5,21 +5,26 @@ from __future__ import annotations
 from typing import Any
 
 from factory import plan as plan_module, session as session_module
+from factory.application import views
 from factory.application.context import _epoch, _plan_id, Context, Result
 from factory.application.errors import Refused, action, command
-from factory.application.keys import _open_session, _person_present, _with_key
+from factory.application.keys import _held_session, _person_present, _with_key
 from factory.application.recording import _human, _pushed_or_not, _write, push_if_ahead
 from factory.records import new_record_id
+from factory.status import ArtifactError
 
 
-def session_open(context: Context, plans: list[str] | None = None) -> Result:
+def session_open(context: Context, plans: list[str] | None = None, every_plan: bool = False) -> Result:
     """Opens a session: a key of its own signs the approvals of changes until its time or its end (FR-172)."""
     key = _with_key(context, "human")
     records = context.read()
     now = _epoch(context)
-    opened = _open_session(context)
+    opened = _held_session(context)
     if opened is not None and not opened.over(records, now):
         context.report.show(f"session {opened.id} is open until {opened.grant.data['valid_until']}; nothing was written")
+        if every_plan:                                     # one grant per project (SR-056): no second one for other plans
+            context.report.show(f"the session {opened.id} was open before and covers {', '.join(opened.plans) or 'no plan'}; to open one "
+                                f"that covers every plan the policy allows, run {context.command('session close')} first", "yellow")
         return Result("nothing_to_do", _session_data(context, opened, records, now), context.next_from_inbox())
     if opened is not None:                                 # ended by its time or its end record; the count ends nothing
         session_module.delete_key(context.project)
@@ -34,7 +39,8 @@ def session_open(context: Context, plans: list[str] | None = None) -> Result:
     except session_module.PolicyInvalid as exc:
         raise Refused("policy_invalid", str(exc), action(f"add a signed {session_module.POLICY_PATH} to the default "
                                                          "branch through an owner change (ADR-0013, point 1)")) from None
-    plans = [_plan_id(name) for name in (plans or [])]
+    # the grant names the plans typed, or at the start of the server every one the policy lets a session cover
+    plans = _plans_to_cover(context, policy, head) if every_plan else [_plan_id(name) for name in (plans or [])]
     for plan_id in plans:                                  # a session for a plan: grade 1 by the core (RC-015, proposed)
         plan_module.read_plan(context.project, head, plan_id)
         if not policy.allows_plan(plan_id):
@@ -59,15 +65,42 @@ def session_open(context: Context, plans: list[str] | None = None) -> Result:
     pushed = push_if_ahead(context.records, context.project)
     context.report.show(f"session {grant_id} open until {data['valid_until']}, {data['max_approvals']} approvals"
                         + _pushed_or_not(pushed), "green")
-    records = context.read()
-    opened = session_module.OpenSession(next(r for r in records if r.id == grant_id), key_file)
-    return Result("done", _session_data(context, opened, records, now), context.next_from_inbox())
+    return Result("done", _session_data(context, _held_session(context), context.read(), now), context.next_from_inbox())
+
+
+def _plans_to_cover(context: Context, policy: session_module.Policy, head: str) -> list[str]:
+    """The plans on the default branch the policy lets a session cover and that have unfinished work, each shown to the owner
+    before the grant is signed (FR-171, SR-056).
+
+    A plan without an approval of its current states is named too: nothing of it starts, and neither the core nor the
+    gate counts a grade 1, before that approval (SR-052). A plan that cannot be read is left out and shown.
+    """
+    if "plan-change" not in policy.approves:
+        return []
+    records, found = context.read(), []
+    phases = {view.task: context.phase(view) for view in views.run_views(records)}
+    for plan_id in filter(policy.allows_plan, plan_module.plans_of(context.project, head)):
+        try:
+            plan = plan_module.read_plan(context.project, head, plan_id)
+            covers = plan_module.plan_covers(context.project, head, plan)
+        except ArtifactError as exc:
+            context.report.note(f"does not cover the plan {plan_id}: {exc}")
+            continue
+        if all(phases.get(task) in (views.MERGED, views.CLOSED) for task in plan_module.task_ids(plan)):
+            continue
+        found.append(plan_id)
+        context.report.note(f"covers the plan {plan_id}: {plan_module.plain(plan['goal'])}")
+        if not any(approval.data["covers"] == covers for approval in plan_module.plan_approvals(records, plan_id)):
+            context.report.note(f"  {plan_id} is not approved in its current states: what your approval does not cover does not start")
+    if not found:
+        context.report.note("covers no plan: the policy allows none on the default branch with unfinished work")
+    return found
 
 
 def session_status(context: Context) -> Result:
     """Says whether a session is open, until when and how many approvals are left; nothing of the key (FR-172)."""
     records = context.read()
-    opened = _open_session(context)
+    opened = _held_session(context)
     now = _epoch(context)
     if opened is None:
         return Result("done", {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "plans": [],
