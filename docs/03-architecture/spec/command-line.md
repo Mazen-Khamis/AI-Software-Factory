@@ -150,6 +150,8 @@ The local `main` moves forward only: never a merge, a reset or a stash. While an
 
 Added on 26 Dec 2026, not reviewed. While the session of a project is open, the server starts the commands a human would type next, each in a process of the core, which checks everything again. It approves, decides and resumes nothing.
 
+While a page is open it also starts `factory look` every 25 seconds, to show what GitHub says about the open runs; nothing is started or decided from its answer (issue #149; section 7 of the contract of the command center).
+
 | What | Command | When |
 |---|---|---|
 | the local `main` | `factory pull` | every 30 seconds at most, while no plan runs |

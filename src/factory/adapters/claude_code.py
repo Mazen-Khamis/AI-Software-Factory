@@ -63,7 +63,6 @@ PROVIDER = "anthropic"
 
 WORKFLOW = "factory-agent.yml"
 CLAIM_STEP = "Claim the run"
-DEFAULT_BRANCH = "main"                    # where the core dispatches the job
 CLOCKS_APART = timedelta(minutes=5)        # how far the clock of this machine and the one of GitHub may be apart
 WAITING = ("queued", "requested", "waiting", "pending")            # what GitHub says of a run that has not begun
 ORDER_STEP = "Read the work order"
@@ -238,11 +237,11 @@ def _moment(text: Any) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
-def _started_by_the_core(listed: dict[str, Any], ordered: str, repository: str) -> bool:
+def _started_by_the_core(listed: dict[str, Any], ordered: str, repository: str, branch: str) -> bool:
     """Whether a platform run can be the one the core dispatched: its name is free text to whoever writes a workflow, so it
     also has to be a dispatch in this repository, on the default branch, after the work order."""
     where = [((listed.get(name) or {}).get("full_name") or "").lower() for name in ("repository", "head_repository")]
-    return (where == [repository.lower()] * 2 and listed["event"] == "workflow_dispatch" and listed["head_branch"] == DEFAULT_BRANCH
+    return (where == [repository.lower()] * 2 and listed["event"] == "workflow_dispatch" and listed["head_branch"] == branch
             and _moment(listed["created_at"]) >= _moment(ordered) - CLOCKS_APART)
 
 
@@ -419,6 +418,7 @@ class ClaudeCodeAdapter(AgentAdapter):
         if billing not in ("subscription", "api"):
             raise ValueError("billing is 'subscription' or 'api'")
         self.platform = platform
+        self.default_branch = default_branch
         self.clock = clock or Clock()
         self.working_directory = Path(working_directory) if working_directory is not None else None
         self.work_orders = work_orders
@@ -485,7 +485,7 @@ class ClaudeCodeAdapter(AgentAdapter):
         try:
             for listed in self.platform.latest() if wanted else ():
                 run_id = wanted.get(listed.get("display_title"))
-                if run_id is None or not _started_by_the_core(listed, ordered[run_id], repository):
+                if run_id is None or not _started_by_the_core(listed, ordered[run_id], repository, self.default_branch):
                     continue
                 job = _job_of(listed)
                 if run_id not in found or order.index(job["state"]) < order.index(found[run_id]["state"]):
