@@ -197,3 +197,12 @@ def test_issue_148_a_fixture_shows_every_state_of_a_plan_the_core_can_answer():
     rows = SCHEMAS["plans"]["properties"]["plans"]["items"]["properties"]
     assert shown == set(rows["state"]["properties"]["code"]["enum"])
     assert shown >= set(plan_state.OWNER) | {plan_state.IN_PROGRESS, plan_state.GOES_ON, plan_run.FINISHED}
+
+
+@pytest.mark.req("FR-164", "FR-147")
+def test_issue_148_a_plan_that_cannot_be_read_is_named_by_the_overview_and_hides_no_other_item(tmp_path, monkeypatch, capsys):
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+    made.project.commit("main", {"plans/PLN-20261214T100000Z-2b3c4d.yaml": b"schema: factory/plan/1\n"})
+    assert waiting(made)[0] == [("run_plan", PLAN, NEVER_STARTED)]
+    overview = made.factory("overview", "--json").json["data"]
+    assert overview["light"]["rule"] == "states_unreadable" and "PLN-20261214T100000Z-2b3c4d cannot be read" in overview["light"]["text"]
