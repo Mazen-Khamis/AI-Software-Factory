@@ -290,9 +290,10 @@ def build_parser() -> Parser:
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
     made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
     made.add_argument("--session", action="store_true", default=False,
-                      help="before the server starts, open a session for each registered project, or for the one --project "
-                           "names, here in your terminal: the passphrase of the human key once per project. The server never "
-                           "holds the human key; every session ends when the server stops (ADR-0022)")
+                      help="before the server starts, check each registered project, or the one --project names (the keys of the "
+                           "reviewing roles, main equal to the one of origin, the shipped files), and only if every check holds "
+                           "open a session for each, here in your terminal: the passphrase of the human key once per "
+                           "project. The server never holds the human key; every session ends when the server stops (ADR-0022)")
 
     gm = subs.add_parser("gm", help="the General Manager: proposals across every registered project, read-only (RC-017, ADR-0021, proposal)",
                          description="The General Manager reads the portfolio of every registered project and proposes what to do "

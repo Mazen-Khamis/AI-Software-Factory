@@ -11,10 +11,10 @@ import os
 from pathlib import Path
 
 from factory import session as session_module
-from factory.application import plan as planning, registry, session as sessions
+from factory.application import plan as planning, registry, session as sessions, start_checks
 from factory.application.config import NO_HUMAN_KEY, OPTION, VARIABLES
 from factory.application.context import names_a_project
-from factory.application.errors import Environment, Refused, Usage, action
+from factory.application.errors import Refused, Usage, action
 from factory.cli.commands._shared import Result, Session
 
 
@@ -35,8 +35,9 @@ def serve(session: Session, args) -> Result:
 
     With a project named by --project, FACTORY_PROJECT or the working directory
     it shows that project; without one it shows the registered projects (IR-030).
-    With --session it first opens a session per project here, in the owner's
-    terminal (ADR-0022, a); the stop of the server ends them (SR-056).
+    With --session it first checks every project (`start_checks`), then opens a
+    session per project here, in the owner's terminal (ADR-0022, a); the stop
+    of the server ends them (SR-056).
     """
     from factory.center import plans_service, server
     named = names_a_project(session.config)
@@ -44,18 +45,25 @@ def serve(session: Session, args) -> Result:
         raise Usage("session_with_mock", "the mock serves the fixtures and signs nothing: --session and --mock do not go together")
     if not (args.mock or named):
         session.out.note("name a project with --project to show that one")
-    folders = _open_sessions(session, [session.project] if named else registry.read()) if args.session else []
-    plans_service.end_sessions_at_stop(folders)
-    try:
-        with _without_human_key():
-            address = server.start(args.port, session.out.note, mock=args.mock, project=session.project if named else None)
-    except OSError as exc:
-        raise Environment("port_not_usable", f"the port {args.port} on 127.0.0.1 cannot be used: {exc}",
-                          action("name another port with --port")) from None
-    finally:
-        plans_service.end_sessions_at_stop([])
-        _close_sessions(session, [folder for folder in folders if session_module.key_file(folder).is_file()])
+    # The order matters: the port, then the checks, then the passphrase (#140, #152). Nothing is left behind by a refusal.
+    with server.bind(args.port) as bound:
+        folders = _checked_sessions(session, [session.project] if named else registry.read()) if args.session else []
+        if not (args.session or args.mock):
+            start_checks.note_role_keys(session)
+        plans_service.end_sessions_at_stop(folders)
+        try:
+            with _without_human_key():
+                address = server.start(bound, session.out.note, mock=args.mock, project=session.project if named else None)
+        finally:
+            plans_service.end_sessions_at_stop([])
+            _close_sessions(session, [folder for folder in folders if session_module.key_file(folder).is_file()])
     return Result("done", {"address": address, "mock": args.mock, "registry": not (args.mock or named)})
+
+
+def _checked_sessions(session: Session, folders: list[Path]) -> list[Path]:
+    """The sessions of the projects, opened only when every project passed the checks of the start (#140)."""
+    start_checks.require([_context_of(session, folder) for folder in folders])
+    return _open_sessions(session, folders)
 
 
 def _open_sessions(session: Session, folders: list[Path]) -> list[Path]:

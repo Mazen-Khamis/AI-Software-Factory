@@ -51,9 +51,10 @@ def gate_of_yesterday() -> bytes:
 
 
 def on_main(made, policy=POLICY, key=None, signature=None):
-    """The policy and its signature on the default branch; the shipped gate there knows sessions."""
+    """The policy and its signature on the default branch, here and on origin; the shipped gate there knows sessions."""
     made.project.commit("main", {".factory/policy.yaml": policy,
                                  ".factory/policy.yaml.sig": signature or signed_policy(key or made.project.human, policy, made.tmp / "sig")})
+    made.project.git("push", "--quiet", "origin", "main")
 
 
 def key_files(made) -> tuple[Path, Path]:

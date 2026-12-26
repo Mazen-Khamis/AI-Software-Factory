@@ -23,7 +23,7 @@ For someone who changes the server of the command center or its frontend and has
 factory serve --mock
 ```
 
-Then open `http://127.0.0.1:8787/`. Mock mode answers with the fixtures of the contract and needs no project, no key and no network. `/next` and `/next/`, where the new frontend was served while the old one was at `/`, redirect to `/`. Against a real project the command is `factory serve --project FOLDER`; without a project it serves every registered project (IR-030). With `--session` it opens a session per project in the terminal first (ADR-0022).
+Then open `http://127.0.0.1:8787/`. Mock mode answers with the fixtures of the contract and needs no project, no key and no network. `/next` and `/next/`, where the new frontend was served while the old one was at `/`, redirect to `/`. Against a real project the command is `factory serve --project FOLDER`; without a project it serves every registered project (IR-030). With `--session` it checks every project (`application/start_checks.py`: role keys, `main` equal to origin, shipped files) and then opens a session per project in the terminal (ADR-0022). The port is bound before both (`port.py`): if it is taken, the command says which process holds it and how to stop it.
 
 To change the frontend: `npm ci --ignore-scripts` and `npm run build` in `next/`, in the container; see [next/report.md](next/report.md). Nothing is built on the owner's machine.
 

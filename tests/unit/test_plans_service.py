@@ -270,7 +270,7 @@ def test_the_end_of_serve_pauses_the_plans_and_says_what_the_core_answered(monke
 
     monkeypatch.setattr(server_module.ThreadingHTTPServer, "serve_forever", interrupted)
     plans, said, before = Plans(), [], signal.getsignal(signal.SIGTERM)
-    server_module.serve(MockAdapter(), 0, said.append, plans=plans)
+    server_module.serve(MockAdapter(), server_module.bind(0), said.append, plans=plans)
     assert plans.stopped
     assert said[-2:] == ["plan: paused; factory plan resume and plan run go on from here",
                          "plan: plan pause is the word of a person at the terminal"]
