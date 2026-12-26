@@ -29,7 +29,7 @@ To try it: `factory serve --mock`, then `#/projects/trusscalc/drafts/tasks/TASK-
 - Outside the owned files, kept small: `application/plan.py` (the check of point 1), `application/drafts.py` (the field `plan`), `application/intent.py`, `application/task.py`, `draft.py` and `cli/` (the option `--draft-head`), `jobs.py` (the seventh long operation), `server.py` (one word of a comment), and Draft, Plans, Project, Session, Overview, Intent, App, shared and drafts of the page.
 - The export prefers to remove too much: "the factory run ended" in a text of the project also becomes "the [a command] ended".
 - The rule for paths accepts losses: the prose after a path on the same line, relative paths with backslashes, globs such as `**/x.py` and routes such as `#/projects/…` in a text, and the word "localhost". Paths with slashes inside the repository and `/v0/…` stay. No identifier, file name or other structured field of the fixtures or of the exported example changes; `allowed_paths` is in no exported answer. A test holds both.
-- A query of a web address is dropped up to the next space only. If it held a path with a space, a later word without a sign of its own can stay, as "files/x" in `?file=/home/a/my files/x`.
+- A query of a web address is always dropped; if it shows a sign of a machine, the line is cut there as well (added by the coordinator after the last full run of the suite; `test_export.py` was run again, the rest runs in the CI).
 - A test compares the subcommands the export knows with those of the command line. A new subcommand (P11, `factory ship`) must be added to `SUBCOMMANDS` in `export.py`, or that test fails.
 
 ## 4. Questions for the owner

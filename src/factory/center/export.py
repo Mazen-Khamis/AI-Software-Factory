@@ -128,10 +128,12 @@ def _cut(line: str, here: re.Pattern[str]) -> str:
     for word in words[:-1] if folder else words:                 # the last word of the cut line is where the folder begins
         web = _WEB.search(word)
         before, rest = (word[:web.start()], word[web.end():]) if web else (word, "")
-        rest = re.split("[?#]", rest, maxsplit=1)[0] if web else rest
+        rest, *query = re.split("[?#]", rest, maxsplit=1) if web else [rest]
         if _SIGN.search(before) or _SIGN.search(rest):
             return kept + PATH + end
         kept += before + (web[0] if web else "") + rest
+        if query and _SIGN.search(query[0]):                     # the folder it names may go on after a space
+            return f"{kept} {PATH}{end}"
     return kept + PATH + end if folder else kept
 
 

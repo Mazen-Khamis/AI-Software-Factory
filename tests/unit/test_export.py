@@ -241,11 +241,16 @@ def test_issue_150_what_the_coarse_rule_loses_although_it_names_no_machine(text,
 
 
 @pytest.mark.parametrize("held", ["/home/bob/x", r"C:\Users\bob\x", "%2Fhome%2Fbob%2Fx", "C%3A%5CUsers%5Cbob", "%252Fhome%252Fbob%252Fx", "file:///home/bob/x", "%2Fodd%20place%2Fbob",
-                                  "http://localhost:8787/bob", "x,/home/bob/x", "q=forces&next=https://example.org/a", "part-2", "/projects/a%20b"])
+                                  "http://localhost:8787/bob", "x,/home/bob/x", "q=forces&next=https://example.org/a", "/projects/a%20b"])
 @pytest.mark.parametrize("start", ["http://host.example/?file=", "https://host.example/a/b?x=1&file=", "https://host.example/a#", "https://host.example/a?x#at=",
                                    "https://host.example/a(b)?file="])
 def test_issue_150_a_web_address_always_loses_its_query_and_its_fragment(start, held):
-    assert clean(f"see {start}{held} now\nnext") == f"see {re.split('[?#]', start)[0]} now\nnext"
+    left = f"see {re.split('[?#]', start)[0]}"
+    assert clean(f"see {start}{held} b/my files/x\nnext") == f"{left} {CUT}\nnext"         # a folder may go on after the space
+
+
+def test_issue_150_a_query_without_a_sign_of_a_machine_leaves_the_rest_of_the_line():
+    assert clean("see https://host.example/a?x=1&part=2#part-2 now") == "see https://host.example/a now"
 
 
 @pytest.mark.parametrize("folder", ["D:\\Odd Place\\trusscalc", "/odd place/ann/trusscalc", "/home/ann"])
