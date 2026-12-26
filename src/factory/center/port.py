@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from factory import shell
 from factory.application.errors import Environment, action
 
 HOST = "127.0.0.1"                              # never another address: the server is for one person on one machine
@@ -52,16 +53,16 @@ def problem(port: int, exc: OSError) -> Environment:
 
 
 def _stop_a_factory_server(port: int, pids: list[int]) -> str:
-    kill = " and ".join(f"taskkill /PID {pid} /F" if WINDOWS else f"kill {pid}" for pid in pids)
+    kill = " and ".join(shell.in_words(f"taskkill /PID {pid} /F" if WINDOWS else f"kill {pid}") for pid in pids)
     last_resort = (f"Only if that window is gone: {kill}. " if kill else "Only if that window is gone, end its process. ")
     return (f"It is a factory server; it answers at http://{HOST}:{port}/. To stop it, press Ctrl+C in the window it runs in: it then "
             "ends its sessions and pauses its running plans.\n"
-            f"{last_resort}That can leave a plan without a recorded pause (factory plan run goes on from there) and a session open "
-            "until its time runs out (factory session close, in each project, ends it).")
+            f"{last_resort}That can leave a plan without a recorded pause ({shell.in_words('factory plan run PLAN')} goes on from there) and a session open "
+            f"until its time runs out ({shell.in_words('factory session close')}, in each project, ends it).")
 
 
 def _look_at_another_program(pids: list[int]) -> str:
-    look = " and ".join(f'tasklist /FI "PID eq {pid}"' if WINDOWS else f"ps -p {pid}" for pid in pids)
+    look = " and ".join(shell.in_words(f'tasklist /FI "PID eq {pid}"' if WINDOWS else f"ps -p {pid}") for pid in pids)
     return ("It did not answer as a factory server; a factory server that still waits for a passphrase does not answer either."
             + (f" To see which program it is: {look}" if look else ""))
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from factory import shell
 from factory.application import change, default_branch, task as tasks
 from factory.application.errors import Usage
 from factory.cli.commands._shared import Result, Session
@@ -53,8 +54,9 @@ def merge(session: Session, args) -> Result:
     """Merges an approved change (FR-032), or with `owner` a change of the owner (ADR-0009)."""
     if args.target[0] == "owner":
         if len(args.target) != 2:
-            raise Usage("argument_missing", "merge owner needs the owner branch: factory merge owner owner/<topic>")
+            raise Usage("argument_missing", f"merge owner needs the owner branch: {shell.in_words('factory merge owner owner/TOPIC')}")
         return change.merge_owner(session, args.target[1])
     if len(args.target) != 1:
-        raise Usage("argument_unexpected", "merge takes one run (factory merge RUN-…), or: factory merge owner owner/<topic>")
+        raise Usage("argument_unexpected", f"merge takes one run: {shell.in_words('factory merge RUN-…')}"
+                    f", or an owner branch: {shell.in_words('factory merge owner owner/TOPIC')}")
     return change.merge(session, args.target[0])

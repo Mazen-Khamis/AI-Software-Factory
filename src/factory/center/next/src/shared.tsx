@@ -36,16 +36,24 @@ export function Light({of}:{of?:{colour?:string, status?:string, text?:string, r
   return <strong className={tone} title={of?.rule ? of.rule + ': ' + of.text : of?.text}>{LIGHTS[tone] ?? tone}</strong>
 }
 
-// A command is text to copy, never a control that runs it. The public snapshot shows none (FR-166).
-export function Command({text}:{text:string}) {
+// The shell a command with one form is typed in: the server names it in the page it serves (issue #154).
+export const shell = () => document.querySelector<HTMLMetaElement>('meta[name=factory-shell]')?.content || 'cmd and PowerShell'
+
+// A command is text to copy, never a control that runs it, and it names its shell: one form, or one each for cmd and
+// PowerShell where the core gives two (issue #154). The public snapshot shows none (FR-166).
+export function Command({text,powershell}:{text:string, powershell?:string}) {
+  if (readOnly) return null
+  return powershell ? <><Typed text={text} shell="cmd"/> <Typed text={powershell} shell="PowerShell"/></> : <Typed text={text} shell={shell()}/>
+}
+
+function Typed({text,shell}:{text:string, shell:string}) {
   const [message,set] = useState('')
   async function copy() {
     try { await navigator.clipboard.writeText(text); set('Copied') }
     catch { set('Select the command and copy it.') }
   }
-  if (readOnly) return null
-  return <span className="command"><code>{text}</code>
-    <button type="button" onClick={copy} aria-label={'Copy the command ' + text}>Copy</button><span role="status">{message}</span></span>
+  return <span className="command"><small>{shell}</small><code>{text}</code>
+    <button type="button" onClick={copy} aria-label={'Copy the command for ' + shell + ': ' + text}>Copy</button><span role="status">{message}</span></span>
 }
 
 // Why the last process that followed a plan or a task stopped (issue #151), whoever started it; nothing where none is known.
@@ -75,7 +83,7 @@ export function Answer({envelope}:{envelope:Envelope}) {
 
 export function Next({of}:{of:Envelope['next']}) {
   if (!of || readOnly) return null
-  return <p>Next · {'command' in of ? <Command text={of.command}/> : of.action}</p>
+  return <p>Next · {'command' in of ? <Command text={of.command} powershell={of.powershell}/> : of.action}</p>
 }
 
 // The loading, missing and error state of a resource (a visitor of the snapshot reads no reason of the core,

@@ -40,8 +40,9 @@ SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", 
                "overview", "plan", "portfolio", "projects", "pull", "reject", "resume", "roles", "run", "serve", "session", "shipped",
                "status", "use", "verify", "workflow")
 _COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
-                      r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
-                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
+                      r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"(?:\^%"[^"\n]{0,500}")*|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
+                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*"""
+                      r"""(?: \((?:cmd and PowerShell|cmd|PowerShell|bash)\))?""")
 
 
 class ExportRefused(Exception):
@@ -109,6 +110,7 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
     """The same data with every command taken out, also inside a text, and every path of a machine: a public snapshot tells
     nobody what to run; `here` finds the folders of this machine. The fields stay, null, so that the answers still conform to the contract."""
     if isinstance(value, dict):
+        value = {key: part for key, part in value.items() if key != "powershell"}          # the other form of `command` (issue #154)
         return {key: None if key in ("command", "next_step") else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):

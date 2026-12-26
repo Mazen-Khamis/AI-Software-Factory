@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from factory import shell
+
 FOLDER = "graphify-out"
 FILE = "graph.json"
 COMMIT_FILE = "commit"                         # written by the human next to the graph: the commit it was made from
@@ -26,8 +28,10 @@ SCHEMA_VERSION = 1                             # `graph.schema_version` of the f
 FROM_THE_PARSER = "ast"                        # `_origin` of everything `--code-only` writes
 PROVENANCE = ("EXTRACTED", "INFERRED", "AMBIGUOUS")
 MOST_NODES, MOST_LINKS = 2000, 6000            # what one answer carries at most
-HOW_TO_MAKE = ("graphify extract . --code-only && git rev-parse HEAD > graphify-out/commit   "
-               "(in the project folder, in a container without a provider key; the factory never runs it)")
+# Git writes the file itself: `>` of PowerShell 5.1 would write it in UTF-16.
+HOW_TO_MAKE = (f"{shell.in_words('graphify extract . --code-only')}, then "
+               f"{shell.in_words('git log -1 --format=%H --output=graphify-out/commit')}; "
+               "in the project folder, in a container without a provider key; the factory never runs it")
 
 
 class GraphRefused(Exception):

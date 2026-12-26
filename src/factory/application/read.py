@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from factory import code_graph, local_cache, use as use_module
+from factory import code_graph, local_cache, shell, use as use_module
 from factory import roles as roles_module
 from factory.application import overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, stops, views, workflow as workflow_module
 from factory.application.context import _CODE, _epoch, _first_step, _task, Context, Result
@@ -99,7 +99,7 @@ def portfolio(context: Context) -> Result:
     folders = registry.read()
     data = portfolio_module.read(folders, _epoch(context), _CODE)
     if not folders:
-        return Result("done", data, action("register a project: factory projects add FOLDER"))
+        return Result("done", data, action(f"register a project: {shell.in_words('factory projects add FOLDER')}"))
     return Result("done", data, _first_step(data["inbox"]))
 
 

@@ -62,7 +62,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlsplit
 
-from factory import local_cache
+from factory import local_cache, shell
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
@@ -151,7 +151,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, TEXT, b"not found\n")
         body = path.read_bytes()
         if path == self.server.static["/"]:
-            body = body.replace(TOKEN_PLACE, TOKEN_PLACE[:-1] + self.server.token.encode("ascii") + b'"')
+            shell_name = f'><meta name="factory-shell" content="{shell.name()}"'         # where its commands are typed (issue #154)
+            body = body.replace(TOKEN_PLACE, TOKEN_PLACE[:-1] + f'{self.server.token}"{shell_name}'.encode("ascii"))
         self._send(200, CONTENT_TYPES[path.suffix], body)
 
     def do_POST(self) -> None:

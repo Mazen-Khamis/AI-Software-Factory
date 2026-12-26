@@ -6,7 +6,7 @@ Status: draft of a coding agent, 12 Dec 2026, for the owner's decision. Not revi
 
 One path, from the whole to the proof, each level a screen or a panel, each item with an address (FR-167):
 
-```
+```text
 Factory (portfolio)  →  Project  →  Intent and Draft  →  Task  →  Run  →  Evidence and Decision
 ```
 

@@ -179,6 +179,9 @@
                   }
                 ]
               },
+              "powershell": {
+                "type": "string"
+              },
               "state": {
                 "enum": [
                   "open",

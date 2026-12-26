@@ -73,9 +73,9 @@ export function useLive(plan:string, query:string) {
 
 // Where the plan is, from the records: whichever process ran it, and whatever this server remembers.
 function State({plan}:{plan:Plan}) {
-  const {code,text,command,waits_for_owner} = plan.state
+  const {code,text,command,powershell,waits_for_owner} = plan.state
   return <><p><strong className={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</strong>{waits_for_owner && ' · waits for the owner'}<br/>{text}</p>
-    {command && !readOnly && <p>Next · <Command text={command}/></p>}
+    {command && !readOnly && <p>Next · <Command text={command} powershell={powershell}/></p>}
     <p className="dim">Last activity · {plan.last_activity ? <><Value of={plan.last_activity.at} format={when}/> · <Value of={plan.last_activity.record}/></> : 'none yet'}</p></>
 }
 

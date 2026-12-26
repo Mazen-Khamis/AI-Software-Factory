@@ -26,7 +26,7 @@ from typing import Any
 import yaml
 
 from factory import plan as plan_module
-from factory import roles
+from factory import roles, shell
 from factory.application import overview as overview_view
 from factory.records import new_record_id
 from factory.records_branch import Record
@@ -159,7 +159,7 @@ def start(repo: Path | str, remote: str, task: str, text: str, base: str, key: P
     if _git(repo, "cat-file", "-e", f"{base}:tasks/{task}.yaml").returncode == 0:
         raise DraftError(f"the task {task} exists on the default branch; a draft is for a task that does not exist yet")
     if _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0 or _remote_head(repo, remote, branch):
-        raise DraftError(f"the branch {branch} exists; continue with it (factory intent {task}) or delete it first")
+        raise DraftError(f"the branch {branch} exists; continue with it, {shell.in_words(shell.line(f'factory intent {task}'))}, or delete it first")
     requirement = next_requirement(repo, base)
     file = intent_file(task, text, base, requirement, model, now, new_record_id("PLN", plan_module.plans_of(repo, base), now))
     tree = _tree_with(repo, base, {f"{folder_of(task)}/intent.md": file})

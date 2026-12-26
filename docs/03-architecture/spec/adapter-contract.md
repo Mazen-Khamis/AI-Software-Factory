@@ -93,7 +93,9 @@ The event policy of the repository must allow `workflow_dispatch` for `factory-a
 3. **Read the work order.** Fetch the records branch read-only and load the entry of `workorders/` whose `run` is `run_id`; check the form of every field the job uses, as the schema of the work order gives it (FR-007). The job has no schema library, so it checks these fields itself; the core has checked the whole work order against its schema before it wrote it. Check that `turns` and `agent_minutes` equal the limits of the work order, that `model_requested` matches the pattern of the model provider specification, section 4, and that `credential` equals the repository variable `FACTORY_CREDENTIAL_ID`; if one of these does not hold, or the variable is missing, end as `start_failed`. The step that runs the agent checks the model name and the turns once more before it puts them on the command line. Check out the commit the work order starts from, with `persist-credentials: false`: `continues.commit` for a correction attempt of a task of a plan (RC-015, proposed; the head of the task branch of the failed attempt), else `base_commit`.
 4. **Run the agent.** Write the instruction of the work order to a file and pass it on standard input, never through shell interpolation:
 
-   ```
+   bash:
+
+   ```bash
    claude -p --restricted --permission-prompts none \
      --output-format json --model <model_requested> --max-turns <turns> \
      --tools "Read,Edit,Write,Glob,Grep" --allowedTools "Read,Edit,Write,Glob,Grep" \

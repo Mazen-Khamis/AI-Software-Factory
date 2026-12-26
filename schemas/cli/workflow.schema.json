@@ -288,6 +288,9 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "powershell": {
+                            "type": "string"
                           }
                         },
                         "required": [

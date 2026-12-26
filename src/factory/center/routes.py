@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from factory import shell
 from factory.center import adapters, jobs, plans_service, resources
 
 TOKEN_HEADER = "X-Factory-Token"
@@ -238,7 +239,7 @@ def _without_session(located, action: Action, given: dict[str, str]) -> dict[str
         return None
     typed = {**given, **{field: f'"<{field}>"' for field in action.fields}}
     words = [word for word in action.words(typed) if word != "--session"]
-    command = f'factory {" ".join(words)} --project "{located.project}"'
+    command = shell.line(f"factory {' '.join(words)} --project", str(located.project))
     return resources.failure("action", "refused", "no_session",
                              "no session is open for this project: this operation needs the owner's authority, signed with the "
                              "key of a session opened when factory serve --session started, or with the human key in the "

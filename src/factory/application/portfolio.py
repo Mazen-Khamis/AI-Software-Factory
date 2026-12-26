@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import local_cache, records_branch, session as session_module
+from factory import local_cache, records_branch, shell, session as session_module
 from factory.application import overview as overview_view, registry, views
 from factory.application.activity import EVENTS_AT_MOST
 from factory.application.errors import CommandError
@@ -24,7 +24,7 @@ NO_SESSION = {"open": False, "session": None, "valid_until": None, "approvals_le
 
 def command_of(folder: Path) -> Callable[[str], str]:
     """The text of a command of `factory` for a project named by its folder, as the human types it."""
-    return lambda text: f'factory {text} --project "{folder}"'
+    return lambda text: shell.line(f"factory {text} --project", str(folder))
 
 
 def store_result(repo_dir: Path | str, name: str, result: str, at: str, **more: Any) -> None:

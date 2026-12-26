@@ -27,9 +27,9 @@ The factory answers with signed evidence, not with a promise. Approvals are sign
 
 You need Git and Python 3.12 or later. Nothing else: no account, no key, no project.
 
-Linux and macOS:
+bash (Linux and macOS):
 
-```
+```bash
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python3 -m venv ../venv
@@ -37,9 +37,9 @@ python3 -m venv ../venv
 ../venv/bin/factory serve --mock
 ```
 
-Windows (command prompt or PowerShell):
+cmd and PowerShell (Windows):
 
-```
+```shell
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python -m venv ..\venv
@@ -156,7 +156,9 @@ Since v0.2.0, `factory init` does the setup of the repository: run from the clon
 
 **Install**
 
-```
+bash (Linux and macOS):
+
+```bash
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python -m venv ../venv
@@ -164,11 +166,23 @@ python -m venv ../venv
 ../venv/bin/factory --help
 ```
 
-On Windows the two programs are `..\venv\Scripts\python.exe` and `..\venv\Scripts\factory.exe`. Or open the repository in its devcontainer, which installs the same packages and the pinned tools.
+cmd and PowerShell (Windows):
+
+```shell
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
+cd factory
+python -m venv ..\venv
+..\venv\Scripts\python -m pip install -e ".[dev]"
+..\venv\Scripts\factory --help
+```
+
+Or open the repository in its devcontainer, which installs the same packages and the pinned tools.
 
 **Run the tests of the factory itself**
 
-```
+cmd, PowerShell and bash:
+
+```shell
 python -m pytest
 ```
 

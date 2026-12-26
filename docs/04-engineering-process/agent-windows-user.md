@@ -6,6 +6,8 @@ Status: **guide, not tried.** Draft 1, 5 Dec 2026, written by a coding agent fro
 
 Names used: `<owner>` is the Windows user of the human, `factory-agent` the new user, `<work folder>` the folder outside the home folder in which the clones of the human lie. "Elevated" means a PowerShell opened with **Run as administrator**. Groups are named by their identifier, because their names differ with the language of Windows: `S-1-5-32-544` is the group of administrators, `S-1-5-32-545` the group of users, `S-1-5-11` every signed-in user.
 
+**Shells.** The line above each block of commands names its shell. A block for PowerShell alone uses commands cmd does not have, as do the commands inside a sentence that begin with `Get-`, `New-`, `Add-`, `Remove-` or `Test-`: in cmd, type `powershell` first. Every other command inside a sentence is the same in both.
+
 ## 1. What was found on the machine (5 Dec 2026, read only)
 
 | Fact | Found | What follows |
@@ -26,8 +28,21 @@ Do this first: it is useful even if the rest waits.
 
 1. Elevated, save what is there, then give `<owner>` the folder by name, cut the inheritance and remove the two general entries:
 
+   cmd:
+
+   ```bat
+   icacls "<work folder>" /save "%USERPROFILE%\work-folder-acl.txt"
    ```
+
+   PowerShell:
+
+   ```powershell
    icacls "<work folder>" /save "$env:USERPROFILE\work-folder-acl.txt"
+   ```
+
+   cmd and PowerShell:
+
+   ```shell
    icacls "<work folder>" /grant "<owner>:(OI)(CI)F"
    icacls "<work folder>" /inheritance:d
    icacls "<work folder>" /remove:g "*S-1-5-11" "*S-1-5-32-545"
@@ -36,7 +51,9 @@ Do this first: it is useful even if the rest waits.
 2. Check: `icacls "<work folder>"` lists `<owner>`, the system and the administrators, and nobody else. In an ordinary shell of `<owner>`, `git -C "<the human's clone>" status` still works.
 3. Look for other places: the path of the human key and of the recording key (`icacls "<path of the key>"` must list no group of users), and the variables of the machine, by name only:
 
-   ```
+   PowerShell:
+
+   ```powershell
    [Environment]::GetEnvironmentVariables('Machine').Keys | Where-Object { $_ -match 'FACTORY|KEY|TOKEN|SECRET' }
    ```
 
@@ -50,13 +67,17 @@ Click path: **Settings > Accounts > Other users > Add account > "I don't have th
 
 Or elevated (the password is asked for and not shown):
 
-```
+cmd and PowerShell:
+
+```shell
 net user factory-agent * /add
 ```
 
 Check, elevated:
 
-```
+PowerShell:
+
+```powershell
 Get-LocalUser factory-agent
 Get-LocalGroupMember -SID S-1-5-32-544
 ```
@@ -70,7 +91,9 @@ Undo: section 11.
 1. Sign in as `factory-agent` through **Start > the account picture > factory-agent** (or lock with Win+L and choose the user). Windows creates its home folder. Do not work through `runas` from a window of `<owner>`: the programs then share one desktop, and `runas /env` hands over the variables of `<owner>`.
 2. Check in a PowerShell of `factory-agent`:
 
-   ```
+   PowerShell:
+
+   ```powershell
    whoami
    whoami /groups | Select-String "S-1-5-32-544"
    Get-ChildItem "C:\Users\<owner>"
@@ -86,9 +109,23 @@ Undo: section 11.
 
 In a shell of `factory-agent`:
 
+cmd:
+
+```bat
+git clone <address of the repository> "%USERPROFILE%\AI-Software-Factory-agent"
+cd /d "%USERPROFILE%\AI-Software-Factory-agent"
 ```
+
+PowerShell:
+
+```powershell
 git clone <address of the repository> "$env:USERPROFILE\AI-Software-Factory-agent"
 cd "$env:USERPROFILE\AI-Software-Factory-agent"
+```
+
+cmd and PowerShell:
+
+```shell
 git config core.autocrlf false
 git config user.name "factory-agent"
 git config user.email "factory-agent@invalid"
@@ -123,7 +160,9 @@ Undo: `/logout` in the session of `factory-agent`.
 
 Elevated:
 
-```
+PowerShell:
+
+```powershell
 Add-LocalGroupMember -Group docker-users -Member factory-agent
 ```
 
@@ -131,7 +170,9 @@ Then sign `factory-agent` out and in. Before the agent's session starts Docker D
 
 Check in a shell of `factory-agent`:
 
-```
+cmd and PowerShell:
+
+```shell
 docker version
 docker run --rm hello-world
 docker run --rm -v "C:\Users\<owner>:/x" alpine ls /x
@@ -152,7 +193,9 @@ Undo: `Remove-LocalGroupMember -Group docker-users -Member factory-agent`.
 
 Nothing is to be set. Check, in any shell:
 
-```
+PowerShell:
+
+```powershell
 Get-Service ssh-agent | Select-Object Status, StartType
 ```
 

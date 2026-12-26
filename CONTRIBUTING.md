@@ -13,7 +13,9 @@ How a person changes this repository: setup, tests, branches, pull requests. For
 
 You need Git and Python 3.12 or later.
 
-```
+bash (Linux and macOS):
+
+```bash
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
 cd factory
 python3 -m venv ../venv
@@ -22,7 +24,18 @@ python -m pip install -e ".[dev]"
 factory serve --mock
 ```
 
-On Windows the first two of these lines are `python -m venv ..\venv` and `..\venv\Scripts\activate`. The line with `activate` makes `python` and `factory` those of the virtual environment, in this terminal only; every command on this page assumes it, so run it again in each new terminal. With `-e` the installed package is your checkout: a changed file is used at once. The virtual environment lies beside the checkout, not in it, so that Git does not see it. After a pull that changes `pyproject.toml`, run the `pip install` line again; `python tools/check_packages.py` says whether that is needed.
+cmd and PowerShell (Windows):
+
+```shell
+git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git factory
+cd factory
+python -m venv ..\venv
+..\venv\Scripts\activate
+python -m pip install -e ".[dev]"
+factory serve --mock
+```
+
+If Windows does not let `activate` run in PowerShell, type `Set-ExecutionPolicy -Scope Process RemoteSigned` in that window first. The line with `activate` makes `python` and `factory` those of the virtual environment, in this terminal only; every command on this page assumes it, so run it again in each new terminal. With `-e` the installed package is your checkout: a changed file is used at once. The virtual environment lies beside the checkout, not in it, so that Git does not see it. After a pull that changes `pyproject.toml`, run the `pip install` line again; `python tools/check_packages.py` says whether that is needed.
 
 **Dev container.** The supported environment is the dev container in `.devcontainer/`: Python 3.12 and the pinned tools (GitHub CLI, Gitleaks, actionlint). Open the folder in an editor that knows dev containers; the container installs the package by itself. CI builds the same container. The whole test suite is only promised to pass there; on Windows it is slow and a few tests are skipped.
 

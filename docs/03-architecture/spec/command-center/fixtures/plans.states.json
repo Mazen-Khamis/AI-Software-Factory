@@ -780,7 +780,8 @@
         "state": {
           "code": "waits",
           "text": "TASK-0023 waits for the merge of TASK-0022 (abandoned by the decision DEC-20261215T150000Z-4d5e6f)",
-          "command": "factory approve task TASK-0022",
+          "command": "factory approve task TASK-0022 --project \"C:\\work\\cost$\"",
+          "powershell": "factory approve task TASK-0022 --project 'C:\\work\\cost$'",
           "waits_for_owner": true,
           "can_run": false,
           "can_approve": false

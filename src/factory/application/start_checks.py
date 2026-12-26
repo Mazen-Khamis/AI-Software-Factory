@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from factory import project_setup, role_runs, roles as roles_module
+from factory import project_setup, role_runs, roles as roles_module, shell
 from factory.application import seams
 from factory.application.config import config_file
 from factory.application.context import Context
@@ -55,7 +55,7 @@ def problems_of(context: Context) -> list[Problem]:
         _note_missing_reviewer(context, head)
     except CommandError as exc:
         step = exc.next or {}
-        return [Problem(exc.text, step.get("command") or step.get("action") or "see factory doctor"), *problems]
+        return [Problem(exc.text, shell.step_in_words(step) or shell.in_words("factory doctor")), *problems]
     apart = project_setup.default_branch_problems(context.project, REMOTE, MAIN)
     if apart:
         problems.append(Problem("; ".join(apart), _bring_together(context)))
@@ -108,13 +108,13 @@ def _bring_together(context: Context) -> str:
     def git(*words: str):
         return project_setup._git(context.project, *words)
     if git("fetch", "--quiet", REMOTE, f"+refs/heads/{MAIN}:refs/remotes/{REMOTE}/{MAIN}").returncode != 0:
-        return (f"see that this machine reaches {REMOTE} and may read it: {context.git_command(f'fetch {REMOTE} {MAIN}')} shows why "
+        return (f"see that this machine reaches {REMOTE} and may read it: {shell.in_words(context.git_command(f'fetch {REMOTE} {MAIN}'))} shows why "
                 "it does not")
     ahead, behind = map(int, git("rev-list", "--left-right", "--count", f"{MAIN}...{REMOTE}/{MAIN}").stdout.split())
     if ahead:
         return (f"main has {ahead} commit(s) that {REMOTE} does not have" + (f", and lacks {behind}" if behind else "") + "; "
-                f"{context.git_command(f'log --oneline {REMOTE}/{MAIN}..{MAIN}')} lists them. Bring them to {REMOTE} through a pull "
+                f"{shell.in_words(context.git_command(f'log --oneline {REMOTE}/{MAIN}..{MAIN}'))} lists them. Bring them to {REMOTE} through a pull "
                 f"request, or keep them on a branch of their own, until main is the one of {REMOTE}")
     if git("symbolic-ref", "--quiet", "--short", "HEAD").stdout.decode().strip() == MAIN:
-        return context.git_command(f"pull --ff-only {REMOTE} {MAIN}")
-    return context.git_command(f"fetch {REMOTE} {MAIN}:{MAIN}")
+        return shell.in_words(context.git_command(f"pull --ff-only {REMOTE} {MAIN}"))
+    return shell.in_words(context.git_command(f"fetch {REMOTE} {MAIN}:{MAIN}"))

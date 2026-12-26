@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 import factory.adapters
 import factory.records_branch
-from factory import draft as draft_module, status as status_module
+from factory import draft as draft_module, shell, status as status_module
 from factory.application.alone import alone
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
@@ -194,7 +194,7 @@ def _intent_result(context: Context, found, phase: str | None) -> Result:
         report.show(f"the drafting agent asks ({folder}/questions.md):")
         report.show(draft_module.file_text(context.project, found, "questions.md").rstrip())
         return Result("done", {**data, "waits_for": "answers"},
-                      action(f"write your answers to a file, then run: {context.command(f'intent {task} --answers FILE')}"))
+                      action(f"write your answers to a file, then run: {shell.in_words(context.command(f'intent {task} --answers FILE'))}"))
     return Result("done", {**data, "waits_for": "draft"}, command(context.command(f"intent {task}")))
 
 
@@ -259,7 +259,7 @@ def _draft_to_merge(context: Context, task: str, branch: str, read_head: str | N
                      "files": draft_module.draft_files(context.project, found)}
     if problems:
         raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems),
-                      action(f"reject the draft with a reason ({context.command(f'intent {task} --reject --reason …')}), or write the task yourself"), data)
+                      action(f"reject the draft with a reason with {shell.in_words(context.command(f'intent {task} --reject --reason "<why>"'))}, or write the task yourself"), data)
     return found, data
 
 

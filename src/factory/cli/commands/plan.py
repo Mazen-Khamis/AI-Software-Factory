@@ -3,7 +3,7 @@ Each calls its operation of `factory.application.plan` or `plan_work` and prints
 
 from __future__ import annotations
 
-from factory import roles as roles_module
+from factory import roles as roles_module, shell
 from factory.application import plan as planning, plan_work, views
 from factory.cli.commands._shared import Result, Session, show_stop
 
@@ -68,10 +68,10 @@ def plan_run(session: Session, args) -> Result:
     out.show(f"nothing of the plan {data['plan']} moves by itself now; {len(started)} run{'s' if len(started) != 1 else ''} started, "
              f"{len(approved)} approved with grade 1, {len(merged)} merged", "green")
     out.show(f"why it ended: {data['end']['text']}")
-    again = session.command(f"plan run {data['plan']}")
+    again = shell.in_words(session.command(f"plan run {data['plan']}"))
     for run in result.shown["review_waits"]:
         out.show(f"{run}: {again} again retries the review; "
-                 f"{session.command(f'approve change {run}')} decides without it", "yellow")
+                 f"{shell.in_words(session.command(f'approve change {run}'))} decides without it", "yellow")
     return result
 
 

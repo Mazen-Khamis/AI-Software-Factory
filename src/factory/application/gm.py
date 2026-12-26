@@ -6,7 +6,7 @@ from pathlib import Path
 
 import factory.records_branch
 from factory import general_manager
-from factory import role_runs
+from factory import role_runs, shell
 from factory.application import portfolio as portfolio_module, registry, views
 from factory.application.context import _CODE, _epoch, Context, Result, resolve
 from factory.application.errors import Refused, action, command
@@ -46,7 +46,7 @@ def gm_run(context: Context) -> Result:
                                       str(registry.registry_file()))
     except role_runs.RoleRefused as exc:
         raise Refused("general_manager_refused", f"the General Manager did not run: {exc}",
-                      action(f"set the table [roles.{general_manager.ROLE}] of the configuration file, then run factory gm run again")) from None
+                      action(f"set the table [roles.{general_manager.ROLE}] of the configuration file, then run {shell.in_words('factory gm run')} again")) from None
     record = outcome.run
     return Result("done", {"run": record["id"], "outcome": record["outcome"], "candidates": record["candidates"],
                            "left_out": len(record["left_out"]), "reason": record.get("reason"), "proposals": outcome.proposals},

@@ -74,7 +74,9 @@ ADR-0015, decision point 2, and RC-011 name a personal access token (classic) wi
 
 Sign in to Windows as `factory-agent`. In PowerShell of that user:
 
-```
+cmd and PowerShell:
+
+```shell
 gh auth login --hostname github.com --git-protocol https --web
 ```
 
@@ -82,7 +84,9 @@ gh auth login --hostname github.com --git-protocol https --web
 
 Check the scopes: `gh auth status` lists them. If `workflow` is among them, remove it:
 
-```
+cmd and PowerShell:
+
+```shell
 gh auth refresh --hostname github.com --remove-scopes workflow
 ```
 
@@ -94,29 +98,41 @@ If the credential is suspected to have left the user, revoke it (section 8) and 
 
 Still as `factory-agent`:
 
-1. ```
+1. cmd and PowerShell:
+
+   ```shell
    gh auth setup-git --hostname github.com
    ```
+
    "This command configures `git` to use GitHub CLI as a credential helper." ([gh auth setup-git](https://cli.github.com/manual/gh_auth_setup-git)). Git of this user now asks `gh` for the credential on every push over HTTPS.
 2. Where the token lives. The manual says that "an authentication token will be stored securely in the system credential store" and that, if none is found, "gh will fallback to writing the token to a plain text file" ([gh auth login](https://cli.github.com/manual/gh_auth_login)). Check both:
 
-   ```
+   cmd and PowerShell:
+
+   ```shell
    cmdkey /list
    ```
+
    shows one entry `gh:github.com` (the credential store of Windows);
-   ```
+
+   PowerShell:
+
+   ```powershell
    Select-String -Path "$env:APPDATA\GitHub CLI\hosts.yml" -Pattern 'oauth_token'
    ```
+
    finds nothing (no plain-text fallback). If it finds a line, `gh auth logout`, make sure the Credential Manager service is running, and sign in again; a token in a file is not what ADR-0015 allows.
 3. A stray entry of the Git Credential Manager. If `cmdkey /list` also shows `git:https://github.com`, Git uses that entry before it asks `gh`, with whatever account it holds. On 13 Dec 2026 one such entry existed from a push that had asked for a sign-in (AT-10) and was deleted:
 
-   ```
+   cmd and PowerShell:
+
+   ```shell
    cmdkey /delete:git:https://github.com
    ```
 
    Then `cmdkey /list` shows the entry of `gh` only.
 4. Check the sign-in: `gh auth status` names the machine account, `github.com`, the protocol `https` and the scopes `gist`, `read:org` and `repo`, and nothing else. Do not run `gh auth token`, which prints the token.
-5. The agent's clone (agent-windows-user.md, step 5) keeps its remote over HTTPS; nothing in it changes. `git -C "$env:USERPROFILE\AI-Software-Factory" -c credential.helper= fetch origin main` still works without the credential, as before.
+5. The agent's clone (agent-windows-user.md, step 5) keeps its remote over HTTPS; nothing in it changes. `git -C "$env:USERPROFILE\AI-Software-Factory" -c credential.helper= fetch origin main` (PowerShell; in cmd `%USERPROFILE%` for `$env:USERPROFILE`) still works without the credential, as before.
 
 The `.factory\config.toml` of your own user is still out of the agent's reach (VR-017); the credential changes nothing there.
 
@@ -124,7 +140,9 @@ The `.factory\config.toml` of your own user is still out of the agent's reach (V
 
 Still as `factory-agent`, in the agent's clone, on a scratch branch:
 
-```
+cmd and PowerShell:
+
+```shell
 git switch -c wp/at-push origin/main
 git commit --allow-empty -m "Acceptance tests of ADR-0015"
 git push -u origin wp/at-push

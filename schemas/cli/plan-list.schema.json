@@ -105,6 +105,9 @@
                   },
                   "can_approve": {
                     "type": "boolean"
+                  },
+                  "powershell": {
+                    "type": "string"
                   }
                 },
                 "required": [

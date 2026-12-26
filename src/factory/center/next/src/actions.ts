@@ -16,7 +16,7 @@ const table = {
   submitIntent: {label:'Submit intent', field:'text', path:ids => `${project(ids)}/intents/${ids.task}`,
     command:ids => `factory intent ${ids.task} "<text>"`},
   answerQuestions: {label:'Answer the questions', field:'text', path:ids => `${project(ids)}/intents/${ids.task}/answers`,
-    command:ids => `factory intent ${ids.task} --answers <file with the text>`},
+    command:ids => `factory intent ${ids.task} --answers "<file with the text>"`},
   continueDraft: {label:'Continue the draft', path:ids => `${project(ids)}/intents/${ids.task}/continue`, command:ids => `factory intent ${ids.task}`},
   rejectDraft: {label:'Reject the draft', field:'reason', path:ids => `${project(ids)}/intents/${ids.task}/reject`,
     command:ids => `factory intent ${ids.task} --reject --reason "<reason>"`},
@@ -49,6 +49,9 @@ const table = {
 } satisfies Record<string,Operation>
 
 export type Op = keyof typeof table
-export const operations:Record<Op,Operation> = table
+// An identifier is data: one that holds a sign a shell reads never gets into a command to copy (issue #154).
+const plain = (ids:Ids):Ids => Object.fromEntries(Object.entries(ids).map(([name,value]) => [name, /^[\w./-]*$/.test(value ?? '') ? value : '?']))
+export const operations = Object.fromEntries(Object.entries(table as Record<Op,Operation>).map(([op,operation]) =>
+  [op, {...operation, command:(ids:Ids) => operation.command(plain(ids))}])) as Record<Op,Operation>
 export const OPEN_SESSION = 'factory serve --session'       // what opens a session: only in the owner's terminal (ADR-0022)
 export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note'}
