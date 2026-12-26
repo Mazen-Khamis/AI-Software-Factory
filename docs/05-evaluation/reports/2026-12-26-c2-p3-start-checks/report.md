@@ -76,3 +76,7 @@ After the full suite only two line breaks, four assertion lines in `test_start_c
 ## 9. Diff size
 
 About 840 added and 36 removed lines: about 300 of code, 455 of tests, the rest documents. Two packages share the branch because both change the start of `factory serve`, and their order is part of what they fix.
+
+## Added by the coordinator: merged with P1
+
+The branch contains `wp/c2-p1-session-plans` since 26 Dec 2026, because both change the help of `serve --session` and its row in command-line.md; merge P1 first. The two texts were combined, and one stand-in of `test_start_checks.py` now passes on keyword arguments. On the combination, the tests of sessions, plans in a session, the start checks, the port, the service of plans, the command line and the references ran: 201 passed, 1 failed (that stand-in); after its correction `test_start_checks.py` passed. The whole suite runs in the CI of the pull request.

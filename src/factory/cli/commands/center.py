@@ -76,7 +76,7 @@ def _open_sessions(session: Session, folders: list[Path]) -> list[Path]:
     opened = []
     try:
         for folder in folders:
-            sessions.session_open(_context_of(session, folder))
+            sessions.session_open(_context_of(session, folder), every_plan=True)
             opened.append(folder)
     except BaseException:
         _close_sessions(session, opened)

@@ -163,7 +163,7 @@ def test_the_checks_come_before_the_first_session_and_the_port_before_the_checks
     """Issues #140 and #152: the order of the start."""
     order = []
     for module, name in ((server, "bind"), (project_setup, "default_branch_problems"), (project_setup, "shipped_problems"), (sessions, "session_open")):
-        made.monkeypatch.setattr(module, name, lambda *words, _real=getattr(module, name), _name=name: order.append(_name) or _real(*words))
+        made.monkeypatch.setattr(module, name, lambda *words, _real=getattr(module, name), _name=name, **options: order.append(_name) or _real(*words, **options))
     assert made.factory("serve", "--session").code == 0
     assert order == ["bind", "default_branch_problems", "shipped_problems", "session_open"]
 

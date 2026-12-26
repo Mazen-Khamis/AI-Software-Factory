@@ -293,7 +293,8 @@ def build_parser() -> Parser:
                       help="before the server starts, check each registered project, or the one --project names (the keys of the "
                            "reviewing roles, main equal to the one of origin, the shipped files), and only if every check holds "
                            "open a session for each, here in your terminal: the passphrase of the human key once per "
-                           "project. The server never holds the human key; every session ends when the server stops (ADR-0022)")
+                           "project. The grant names every plan on the default branch the policy allows and that has unfinished work. "
+                           "The server never holds the human key; every session ends when the server stops (ADR-0022)")
 
     gm = subs.add_parser("gm", help="the General Manager: proposals across every registered project, read-only (RC-017, ADR-0021, proposal)",
                          description="The General Manager reads the portfolio of every registered project and proposes what to do "
