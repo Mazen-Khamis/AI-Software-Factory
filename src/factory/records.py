@@ -5,6 +5,7 @@ Specification: docs/03-architecture/spec/record-formats.md.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -35,6 +36,7 @@ class RecordError(Exception):
         super().__init__(f"{self.path}: {reason}")
 
 
+@functools.lru_cache(maxsize=None)              # one per format; a read of a records branch asks for each many times
 def _validator(kind: str, version: str, schema_dir: Path) -> Draft202012Validator:
     file = schema_dir / f"factory-{kind}-{version}.schema.json"
     if not file.is_file():
@@ -55,12 +57,15 @@ def load_record(path: Path | str, schema_dir: Path | None = None) -> dict[str, A
 
     Raises RecordError with the path and a reason if anything is wrong.
     """
-    path = Path(path)
-    schema_dir = schema_dir or SCHEMA_DIR
     try:
-        raw = path.read_bytes()
+        raw = Path(path).read_bytes()
     except OSError as exc:
         raise RecordError(path, f"cannot be read: {exc.strerror}") from None
+    return parse_record(raw, path, schema_dir)
+
+
+def parse_record(raw: bytes, path: Path | str, schema_dir: Path | None = None) -> dict[str, Any]:
+    """The content of a project file from its bytes, checked as `load_record` checks a file; `path` names it in an error."""
     if raw.startswith(b"\xef\xbb\xbf"):
         raise RecordError(path, "starts with a byte order mark; files must be UTF-8 without one")
     if b"\r" in raw:
