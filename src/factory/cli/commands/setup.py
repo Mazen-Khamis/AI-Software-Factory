@@ -1,11 +1,12 @@
-"""Setting up and checking: `factory init`, `factory doctor` and `factory shipped`. Each calls `factory.application.setup`."""
+"""Setting up and checking: `factory init`, `factory doctor`, `factory shipped` and `factory ship`. Each calls
+`factory.application.setup`; `ship` calls `factory.application.ship`."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from factory import project_init
-from factory.application import setup as setting_up
+from factory.application import setup as setting_up, ship as shipping
 from factory.application.setup import WARNING
 from factory.cli.output import Output
 from factory.cli.commands._shared import Result, Session
@@ -58,3 +59,8 @@ def shipped(session: Session, args) -> Result:
     for line in result.shown["lines"]:
         session.out.show(line)
     return result
+
+
+def ship(session: Session, args) -> Result:
+    """Replace the shipped files of a project by the recorded exception of ADR-0008, in the owner's own window."""
+    return shipping.ship(session, dry_run=args.dry_run, confirm=lambda question: seams.confirm(session.out, question))

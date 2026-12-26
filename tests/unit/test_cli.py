@@ -1056,7 +1056,7 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
     assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "approve plan",
                      "plan list", "plan status", "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change",
-                     "reject", "decide", "merge", "merge owner", "pull", "look", "shipped", "use", "roles", "serve", "export",
+                     "reject", "decide", "merge", "merge owner", "ship", "pull", "look", "shipped", "use", "roles", "serve", "export",
                      "session open", "session status", "session close", "projects add", "projects list", "projects remove",
                      "gm run", "gm proposals", "gm dismiss"]
     for name in named:

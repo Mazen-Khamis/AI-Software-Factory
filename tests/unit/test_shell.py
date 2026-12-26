@@ -364,6 +364,8 @@ def hints_without_a_shell(source: str) -> list[tuple[int, str]]:
                       if A_COMMAND.search(f" {text}")]
         if isinstance(node, ast.JoinedStr):                    # a folder that is put between quotes by hand
             found += [(node.lineno, part.value) for part in node.values if isinstance(part, ast.Constant) and BY_HAND.search(part.value)]
+            found += [(node.lineno, ast.unparse(part)) for part in node.values if isinstance(part, ast.FormattedValue)      # it names no shell
+                      and isinstance(part.value, ast.Call) and getattr(part.value.func, "attr", None) in ("command", "git_command")]
     return sorted(set(found))
 
 
@@ -379,4 +381,5 @@ def test_no_hint_of_the_core_is_written_past_the_one_place():
 def test_the_check_finds_a_hint_without_a_shell():
     """Issue #154: the check itself."""
     assert hints_without_a_shell('action("then run factory init again")') and hints_without_a_shell('x = f\'factory run --project "{folder}"\'')
+    assert hints_without_a_shell('x = f"undo it with {context.git_command(\'log\')}"')
     assert hints_without_a_shell('action(f"{a}: git pull")') and not hints_without_a_shell('action(f"then: {shell.in_words(\'git pull\')}")')

@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from factory import gh_call, merge_rule, verification
+from factory import bounded_run, gh_call, merge_rule, verification
 from factory.adapters import claude_code
 from factory.application import answer
 from factory.merge import SHIPPED
@@ -49,6 +49,12 @@ PAGES = ["api", "--paginate", "--slurp", "--method", "GET", *ACCEPT]
 AGENT_WORKFLOW = claude_code.WORKFLOW
 BODY = "the body of a comment, which no message may repeat"
 SETTING = {"enforce_admins": True}                          # a body of a setting goes on standard input, never on the command line
+
+
+@pytest.fixture(autouse=True)
+def bounded_calls_are_recorded_too(monkeypatch):
+    """The calls with a hard limit go through `bounded_run.run`; here they reach the same stand-in as every other call."""
+    monkeypatch.setattr(bounded_run, "run", lambda command, seconds, **more: subprocess.run(command))
 
 
 def load_copy():
@@ -287,6 +293,11 @@ GH_CLI_CALLS = [
     Call("set_branch_protection", lambda gh: gh.set_branch_protection("main", SETTING),
          [["api", "--method", "PUT", *ACCEPT, f"{R}/branches/main/protection", "--input", "-"]], False,
          f"gh api PUT {R}/branches/main/protection"),
+    Call("set_enforce_admins", lambda gh: (gh.set_enforce_admins("main", False), gh.set_enforce_admins("main", True)),
+         [["api", "--method", "DELETE", *ACCEPT, f"{R}/branches/main/protection/enforce_admins"],
+          ["api", "--method", "POST", *ACCEPT, f"{R}/branches/main/protection/enforce_admins"]], False,
+         f"gh api DELETE {R}/branches/main/protection/enforce_admins"),
+    Call("token_scopes", lambda gh: gh.token_scopes(), [["api", "--method", "GET", "--include", "user"]], True, "gh api GET user"),
     Call("create_ruleset", lambda gh: gh.create_ruleset(SETTING),
          [["api", "--method", "POST", *ACCEPT, f"{R}/rulesets", "--input", "-"]], False, f"gh api POST {R}/rulesets"),
     Call("update_ruleset", lambda gh: gh.update_ruleset(1, SETTING),
@@ -442,7 +453,7 @@ def test_every_listed_call_of_gh_api_sends_the_method_its_kind_needs(name, call)
             assert method_of(args) in ("POST", "PATCH", "PUT", "DELETE"), f"gh {' '.join(args)} writes and names no method"
     if not call.reads:
         assert call.name in ("create_pull_request", "add_label", "remove_label", "comment", "close_pull_request",
-                             "merge_pull_request", "dispatch", "cancel", "set_branch_protection", "create_ruleset", "update_ruleset",
+                             "merge_pull_request", "dispatch", "cancel", "set_branch_protection", "set_enforce_admins", "create_ruleset", "update_ruleset",
                              "set_workflow_permissions", "set_security", "create_event_policy", "set_fork_pr_approval",
                              "set_actions_permissions", "set_selected_actions")
 

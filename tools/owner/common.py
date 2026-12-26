@@ -53,8 +53,10 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
     """
     folder = Path(folder) if folder is not None else FACTORY
 
-    def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    def git(*args: str, encoding: str | None = "utf-8") -> subprocess.CompletedProcess:
+        # no index is written and no fsmonitor command is asked
+        return subprocess.run(["git", "-C", str(folder), "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
+                              stdin=subprocess.DEVNULL, capture_output=True, encoding=encoding, errors=encoding and "replace")
 
     try:
         top = git("rev-parse", "--show-toplevel")
@@ -65,7 +67,15 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
             return "it is on no branch (detached HEAD)"
         if branch.stdout.strip() != RELEASED_BRANCH:
             return f"it is on the branch {branch.stdout.strip()!r}, not on {RELEASED_BRANCH}"
-        status = git("status", "--porcelain", "--untracked-files=all")
+        listed, index = git("config", "--show-scope", "--null", "--list", encoding=None), git("ls-files", "--stage")
+        if listed.returncode != 0 or index.returncode != 0:
+            return "its Git configuration or its index could not be read"
+        problem = _filter_problem(listed.stdout)
+        if problem:
+            return problem
+        if re.search(r"^160000 ", index.stdout, re.MULTILINE):
+            return "it holds a submodule, whose own configuration would answer for its files"
+        status = git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all")
         if status.returncode != 0:
             return "git status failed"
         changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]
@@ -74,6 +84,26 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
     if changed:
         more = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
         return f"it has changes that are not committed: {', '.join(changed[:3])}{more}"
+    return None
+
+
+def _filter_problem(listed: bytes) -> str | None:
+    """A filter the clone brings along runs a program and can hide a change from `git status`. One that the owner's own
+    configuration sets alike, as `git lfs install --local` does, is theirs."""
+    fields = listed.split(b"\0")
+    settings = [(scope in (b"local", b"worktree"), entry) for scope, entry in zip(fields[::2], fields[1::2])]
+    own = {entry.split(b"\n")[0]: entry for of_the_clone, entry in settings if not of_the_clone}
+    for of_the_clone, entry in settings:
+        key = entry.split(b"\n")[0]
+        if not of_the_clone:
+            continue
+        try:
+            name = key.decode("utf-8")
+        except UnicodeDecodeError:
+            return "its own Git configuration has a key that is not UTF-8; look at it with git config --local --edit"
+        if name.startswith("filter.") and own.get(key) != entry:
+            return (f"its own Git configuration sets {name!r}, a program that could hide a change; remove it with "
+                    "git config --local --edit, or set it in your own configuration")
     return None
 
 

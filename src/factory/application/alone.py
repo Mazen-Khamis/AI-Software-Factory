@@ -19,6 +19,8 @@ from factory.application.errors import Refused, action
 
 AT_WORK = "at_work"                      # the code of the refusal: it passes when the other process has ended
 RUNS = "runs"                            # the runs and the plans of a project: one run executes at a time (CR-024)
+SHIP = "ship"                            # `factory ship`, which also holds RUNS while it replaces the files
+DOES = {RUNS: "follows a run or a plan of this project, or replaces its shipped files,", SHIP: "replaces the shipped files of this project"}
 
 
 @contextmanager
@@ -28,8 +30,8 @@ def alone(context: Context, work: str = RUNS):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as file:
         if not _taken(file):
-            what = "a run or a plan" if work == RUNS else work
-            raise Refused(AT_WORK, f"another process of the factory follows {what} of this project already (a terminal, or "
+            does = DOES.get(work, f"follows {work} of this project")
+            raise Refused(AT_WORK, f"another process of the factory {does} already (a terminal, or "
                           "factory serve); nothing was done twice",
                           action("wait until it has ended, or follow it where it runs"))
         try:

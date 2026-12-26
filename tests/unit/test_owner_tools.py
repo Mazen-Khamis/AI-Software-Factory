@@ -513,6 +513,38 @@ def test_folder_that_is_no_repository_or_only_lies_inside_one_is_refused(checkou
 
 
 @pytest.mark.req("SR-006")
+def test_a_filter_of_the_clone_is_refused_unless_the_owner_sets_it_alike_as_for_git_lfs(checkout, tmp_path, monkeypatch):
+    own, ran = tmp_path / "owner.gitconfig", tmp_path / "ran"
+    own.write_text('[user]\n\tname = t\n\temail = t@example.invalid\n[filter "up"]\n\tclean = tr a-z A-Z\n\trequired\n', encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(own))
+    (checkout / ".gitattributes").write_bytes(b"*.up filter=up\n")
+    (checkout / "x.up").write_bytes(b"low\n")
+    git(checkout, "add", ".")
+    git(checkout, "commit", "-q", "-m", "a filtered file")
+    git(checkout, "config", "filter.up.clean", "tr a-z A-Z")
+    (checkout / "x.up").write_bytes(b"low\n")
+    assert common.checkout_problem(checkout) is None
+    for key in ("filter.up.clean", "filter.a=b.process"):
+        git(checkout, "config", key, f'touch "{ran.as_posix()}"')
+        (checkout / "x.up").write_bytes(b"new\n")                        # the same length: only then Git asks the filter
+        assert repr(key) in common.checkout_problem(checkout) and "git config --local --edit" in common.checkout_problem(checkout)
+        git(checkout, "config", "--unset-all", key)
+    assert not ran.exists()
+
+
+@pytest.mark.req("SR-006")
+def test_a_key_that_is_not_utf_8_and_a_submodule_are_refused_by_their_own_reason(checkout):
+    config = checkout / ".git" / "config"
+    before = config.read_bytes()
+    config.write_bytes(before + b'[filter "\xff"]\n\tclean = x\n')
+    assert "not UTF-8" in common.checkout_problem(checkout)
+    config.write_bytes(before)
+    git(checkout, "update-index", "--add", "--cacheinfo", f"160000,{git(checkout, 'rev-parse', 'HEAD')},part")
+    git(checkout, "commit", "-q", "-m", "a submodule")
+    assert "it holds a submodule" in common.checkout_problem(checkout)
+
+
+@pytest.mark.req("SR-006")
 def test_python_environment_that_takes_the_factory_from_another_folder_is_refused(checkout, monkeypatch):
     """The environment of the owner installs the factory from his clone. One that points at another clone runs other code."""
     import factory
