@@ -139,3 +139,18 @@ The new tests read each case twice, with the answers gathered and with nothing g
 - Whole unit suite: `2747 passed, 15 skipped`. `make_gate_script.py --check` and `check_packages.py`: ok.
 - Processes for 900 records, overview and one project: cold 70 `git` and 1802 `ssh-keygen`, after one new record 20 and 2. The saving is kept.
 - Times on a machine fully loaded by other test suites (load 11 to 15 on 12 processors), 3 rounds, median: overview cold 6.8 s, after one new record 0.28 s; one project cold 7.1 s, after one new record 0.24 s. They are not comparable with section 3, which was measured on an idle machine. Whether the merged packages cost time of their own is open until this is measured again on an idle machine.
+
+## 11. Measured again on an idle machine, with all packages
+
+Load below 1.2 on 12 processors, 900 records, 3 rounds in turn, median in seconds. "All" is the state with P1 to P10 and P12.
+
+| Resource | Case | main | P7 alone | all | git, main → all |
+| --- | --- | --- | --- | --- | --- |
+| overview | cold | 17.58 | 3.33 | 3.35 | 3307 → 70 |
+| overview | after one new record | 2.33 | 0.13 | 0.13 | 591 → 20 |
+| overview | warm, new process | 0.008 | 0.008 | 0.010 | 3 → 3 |
+| one project | cold | 17.55 | 3.34 | 3.34 | 3307 → 70 |
+| one project | after one new record | 2.35 | 0.13 | 0.13 | 591 → 20 |
+| one project | warm, new process | 0.008 | 0.007 | 0.009 | 3 → 3 |
+
+This answers the open point of section 10: the other packages cost no load time; the longer times there came from the busy machine.
