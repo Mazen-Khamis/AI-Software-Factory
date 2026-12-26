@@ -26,6 +26,7 @@ from test_carry_on import in_a_session, Server
 from test_default_branch import merged_on_github, NOTES
 from test_merge_rule import ForCopy
 from test_merge_rule_grades import decide, forged_record, graded_project, new_id, OTHER_PLAN
+from test_plan_halts import HOLDS, once
 from test_plan_run import PLAN, project_with_plan
 
 TOKEN = "ghp_" + "a1B2c3D4" * 4
@@ -177,6 +178,14 @@ def test_a_project_with_the_gate_of_before_keeps_the_reason_as_a_note_and_gets_n
     prepare(made)
     assert shown_code(plan_run(made)) == code
     assert made.records("stop") == [] and last(made)["code"] == code and last(made)["record"] is None
+
+
+@pytest.mark.req("FR-182")
+@pytest.mark.parametrize("hold, code", [HOLDS[0], HOLDS[2]], ids=["pause", "budget"])
+def test_a_hold_that_comes_during_a_look_is_recorded_like_every_other(accepted, hold, code):
+    """Issue #151, with the halts of issue #139."""
+    once(accepted, default_branch, "bring", hold, after=True)
+    assert shown_code(plan_run(accepted)) == code == last(accepted)["code"] == accepted.records("stop")[-1].data["code"]
 
 
 @pytest.mark.req("FR-182")
