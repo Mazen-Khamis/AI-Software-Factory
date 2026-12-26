@@ -510,7 +510,7 @@ def _leaves(parser):
 
 # ------------------------------------------------------------------- CL-08
 
-READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["use"], ["roles"], ["session", "status"],
+READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["look"], ["use"], ["roles"], ["session", "status"],
            ["projects", "add", "."], ["projects", "list"], ["portfolio"], ["projects", "remove", "trusscalc"])
 
 
@@ -568,7 +568,8 @@ def test_overview_shows_requirements_tasks_runs_and_what_waits_without_github_wi
     before = made.factory("overview", "--json").json["data"]
     assert before["light"]["rule"] == "decision_waiting" and before["runs"] == [] and before["run_counts"]["total"] == 0
     assert before["frame"]["project"] and before["requirements"][0]["tasks"][0] == {
-        "id": TASK, "status": "not approved", "runs": 0, "latest_run": None}
+        "id": TASK, "status": "not approved", "runs": 0, "latest_run": None, "plan": None,
+        "next": {"code": "approve_states", "text": before["waiting"][0]["reason"], "command": before["waiting"][0]["command"], "who": "owner"}}
     run = made.to_evidence()
     evidence = made.records("evidence")[0].id
     records_head = made.project.git("rev-parse", "refs/heads/factory-records")
@@ -584,7 +585,8 @@ def test_overview_shows_requirements_tasks_runs_and_what_waits_without_github_wi
     assert answer.code == 0 and data["light"] == {
         "status": "attention", "rule": "decision_waiting", "records": [evidence], "text": data["waiting"][0]["reason"] + " (and 1 more)"}
     task = next(t for r in data["requirements"] for t in r["tasks"] if t["id"] == TASK)
-    assert task == {"id": TASK, "status": "verified", "runs": 1, "latest_run": run}
+    assert task["next"]["code"] == "approve_change"
+    assert {**task, "next": None} == {"id": TASK, "status": "verified", "runs": 1, "latest_run": run, "plan": None, "next": None}
     (shown,) = data["runs"]
     assert shown["run"] == run and shown["evidence"][0]["id"] == evidence and shown["evidence"][0]["result"] == "passed"
     assert shown["phase"] == "ready_for_review" and data["run_counts"] == {"total": 1, "open": 0, "merged": 0}

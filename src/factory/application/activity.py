@@ -12,6 +12,8 @@ from datetime import datetime
 from typing import Any
 
 from factory import use as use_module
+from factory.application import next_steps, views
+from factory.task_branch import branch_name
 from factory.verification import VERIFICATION_BLOCKERS
 
 # The stages of the work on a task, in their order (command-line.md, section 4.3).
@@ -28,6 +30,44 @@ def seconds_between(started: str, ended: str) -> int | None:
         return int((datetime.strptime(ended, _TIME) - datetime.strptime(started, _TIME)).total_seconds())
     except ValueError:
         return None
+
+
+def agent_job(view: views.RunView) -> dict[str, Any]:
+    """The job of the coding agent on GitHub, as far as the records know it (issue #149, W5): how it ended and its address,
+    from the run record. While the run is open no record says whether the job is queued or runs."""
+    if view.record is None:
+        return {"state": "unknown", "since": None, "url": None, "text": "no record says where the job is while the run is open"}
+    record = view.record.data
+    named = record["provenance"].get("platform_run")
+    return {"state": "finished" if record["outcome"] == "completed" else "failed", "since": record["ended"],
+            "url": named.get("url") if isinstance(named, dict) else None, "text": record["reason"]["text"]}
+
+
+def not_yet(phase: str) -> dict[str, str]:
+    """Why a run in this phase has no change, no evidence or no approval yet, for the fields that are still empty."""
+    head = "the agent has not handed over a change yet" if phase == views.AGENT else "the run ended without a change"
+    if phase == views.AGENT:
+        return {"head": head, "evidence": "follows the change of the agent", "approval": "follows a passed verification"}
+    if phase == views.VERIFICATION:
+        return {"evidence": "the verification has not ended yet", "approval": "follows a passed verification"}
+    if phase == views.REVIEW:
+        return {"approval": "waits for the owner"}
+    return {"head": head, "evidence": "no verification is recorded", "approval": "nobody approved the change"}
+
+
+def run_details(runs: list[tuple[views.RunView, dict[str, Any]]], steps: next_steps.Steps,
+                next_of: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """By run, what is known of it from its start on (W4): its plan, attempt, limits and branch, its job and its next step.
+    `runs` are the views with their summaries; `next_of` holds the next step of every task that can be read."""
+    latest = {view.task: view.run for view, _ in runs}
+    made = {}
+    for view, run in runs:
+        order = view.order.data
+        of_task = next_of.get(view.task) or next_steps.step(next_steps.NOTHING_LEFT, "the task cannot be read from the default branch")
+        made[view.run] = {"plan": steps.plan_of.get(view.task), "attempt": order.get("attempt", 1), "ordered": order["created"],
+                          "limits": order["limits"], "branch": branch_name(order), "agent_job": agent_job(view),
+                          "not_yet": not_yet(run["phase"]), "next": steps.of_run(run, latest[view.task], of_task)}
+    return made
 
 
 def stage_of_blocker(code: str) -> str:

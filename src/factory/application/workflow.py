@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import use as use_module
-from factory.application import activity, overview as overview_view, plan_state, views
+from factory.application import activity, overview as overview_view, views
 from factory.status import ArtifactError, ProjectRefused, read_requirement
 
 # `not yet supported` is for a stage the core cannot derive; today it derives all seven.
@@ -150,12 +150,14 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
     """Every task of the project, grouped by requirement, with its stages, its blockers and its runs; and the agents the records name."""
     head = views.default_head(repo)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
-    waiting = overview_view.inbox(repo, records, command, known)
-    plan_of = plan_state.plan_of_tasks(repo, head)
+    waiting, steps = overview_view.waits(repo, records, command, known)
+    plan_of = steps.plan_of
     abandoned = views.abandoned_tasks(records)
     run_views = views.run_views(records)
     events = activity.events(records, run_views)
-    details = {view.run: run_detail(view) for view in run_views}
+    summaries = [views.run_summary(repo, view, known) for view in run_views]
+    merged = {run["task"] for run in {run["task"]: run for run in summaries}.values() if run["phase"] == views.MERGED}
+    of_records = {view.run: run_detail(view) for view in run_views}
     requirements, unreadable = [], []
     for requirement_id in overview_view.requirements_of(repo, head):
         try:
@@ -165,15 +167,18 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
             unreadable.append(views.brief(f"{requirement_id} cannot be read: {exc}"))
             continue
         tasks = []
+        next_of = {task["id"]: steps.of_task(task, merged) for task in chained["tasks"]}
+        own = [(view, run) for view, run in zip(run_views, summaries) if view.task in next_of]
+        details = activity.run_details(own, steps, next_of)
         for task in chained["tasks"]:
             blockers = _blockers(records, task["id"])
             stages = stages_of({**task, "abandoned": abandoned.get(task["id"])}, chained["requirement"]["state"],
                                [entry for entry in waiting if entry["task"] == task["id"]
                                 or (entry["kind"] == "approve_plan" and entry["plan"] == plan_of.get(task["id"]))], blockers, command)
-            runs = [{**details[run["run"]], "outcome": run["outcome"], "phase": run["phase"],
+            runs = [{**of_records[run["run"]], **details[run["run"]], "outcome": run["outcome"], "phase": run["phase"],
                      "implementation_commit": run["implementation_commit"], "merge_commit": run["merge_commit"],
                      "trace": [event for event in events if event["run"] == run["run"]]} for run in task["runs"]]
-            tasks.append({"id": task["id"], "status": task["status"], "stages": stages, "blockers": blockers, "runs": runs})
+            tasks.append({"id": task["id"], "status": task["status"], "plan": plan_of.get(task["id"]), "next": next_of[task["id"]], "stages": stages, "blockers": blockers, "runs": runs})
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement, "tasks": tasks})
     return {"commit": head, "stages": list(activity.STAGES), "requirements": requirements, "unreadable": unreadable,
             "agents": activity.agents(records)}

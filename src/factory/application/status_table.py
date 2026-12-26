@@ -11,12 +11,17 @@ COLUMNS = ("run", "outcome", "pr", "state", "head", "evidence", "approval", "rej
 ACTIONS_APP = "github-actions"
 
 
+def newest_check(checks: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    """The latest check run of that name by GitHub Actions."""
+    mine = [c for c in checks if c.get("name") == name and (c.get("app") or {}).get("slug") == ACTIONS_APP]
+    return max(mine, key=lambda c: (c.get("started_at") or "", c.get("id") or 0), default=None)
+
+
 def latest_check(checks: list[dict[str, Any]], name: str) -> str:
     """Conclusion of the latest check run of that name by GitHub Actions, or its status while it runs."""
-    mine = [c for c in checks if c.get("name") == name and (c.get("app") or {}).get("slug") == ACTIONS_APP]
-    if not mine:
+    latest = newest_check(checks, name)
+    if latest is None:
         return "-"
-    latest = max(mine, key=lambda c: (c.get("started_at") or "", c.get("id") or 0))
     return latest.get("conclusion") or latest.get("status") or "-"
 
 

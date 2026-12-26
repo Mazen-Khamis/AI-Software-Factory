@@ -119,17 +119,6 @@ def states(repo: Path | str, records: list, head: str, every_view: list[views.Ru
     return found
 
 
-def plan_of_tasks(repo: Path | str, head: str) -> dict[str, str]:
-    """The plan of each task that has one, from the plans of the default branch that can be read."""
-    found = {}
-    for plan_id in plan_module.plans_of(repo, head):
-        try:
-            found.update(dict.fromkeys(plan_module.task_ids(plan_module.read_plan(repo, head, plan_id)), plan_id))
-        except ArtifactError:
-            continue                              # `overview` names it
-    return found
-
-
 def last_activity(records: list, plan_id: str, events: list[dict[str, Any]]) -> dict[str, str] | None:
     """The newest record of the plan: its approvals and controls, and everything of its runs. None without one."""
     approvals = {record.id for record in plan_module.plan_approvals(records, plan_id)}

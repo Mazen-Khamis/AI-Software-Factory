@@ -145,6 +145,10 @@ class FakeGitHub(GitHub):
         self._called("pull_requests")
         return copy.deepcopy(self.pulls)
 
+    def latest_pull_requests(self):
+        self._called("latest_pull_requests")
+        return copy.deepcopy(self.pulls[-100:])
+
     def pull_request_files(self, pull_request):
         """The paths the pull request changes: as a test set them in `files`, else the diff of the remote (SR-052, proposed)."""
         self._called("pull_request_files")

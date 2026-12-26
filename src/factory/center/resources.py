@@ -15,6 +15,7 @@ from typing import Any
 SCHEMA = "factory/command-center/0"
 EVENTS_AT_MOST = 300                            # what one answer across projects carries, as `factory overview` of one project
 ANSWERED = ("done", "nothing_to_do")           # the two outcomes that carry data
+KNOWN_FROM_THE_START = ("phase", "plan", "attempt", "ordered", "limits", "branch", "agent_job", "not_yet", "next")
 COLOUR_OF = {"blocked": "red", "attention": "yellow", "ok": "green", "unknown": "grey"}   # the contract names colours
 
 
@@ -32,13 +33,15 @@ def light_of(overview_data: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_row(run: dict[str, Any]) -> dict[str, str]:
-    """One run in the words of the table of runs, without the columns that only GitHub knows."""
+    """One run in the words of the table of runs, with what is known of it from its start on (issue #149); what only GitHub
+    knows is not here."""
     return {"task": run["task"], "run": run["run"], "outcome": run["outcome"],
             "head": run["implementation_commit"] or "-",
             "evidence": ", ".join(f"{e['id']} {e['result']}" for e in run["evidence"]) or "-",
             "approval": ", ".join(a["id"] + (f" (grade {a['grade']})" if a.get("grade") else "") for a in run["approvals"]) or "-",
             "rejection": ", ".join(r["id"] for r in run["rejections"]) or "-",
-            "blocker": ", ".join(f"{b['id']} {b['code']} ({b['decision'] or 'open'})" for b in run["blockers"]) or "-"}
+            "blocker": ", ".join(f"{b['id']} {b['code']} ({b['decision'] or 'open'})" for b in run["blockers"]) or "-",
+            **{key: run[key] for key in KNOWN_FROM_THE_START}}
 
 
 def overview(overview_data: dict[str, Any]) -> dict[str, Any]:

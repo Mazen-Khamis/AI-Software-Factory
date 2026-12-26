@@ -58,6 +58,12 @@ def is_part_of(part, whole) -> bool:
     return part == whole
 
 
+def known_from_the_start() -> dict:
+    """What the core knows of every run since issue #149, as the fixture `project.live` has it."""
+    row = fixture("project.live")["data"]["runs"][5]
+    return {key: row[key] for key in resources.KNOWN_FROM_THE_START}
+
+
 def overview_data() -> dict:
     """What `factory overview --json` would have answered for the project of the fixtures `project.warning` and `overview.partial`."""
     project, entry = fixture("project.warning")["data"], fixture("overview.partial")["data"]["projects"][0]
@@ -68,7 +74,7 @@ def overview_data() -> dict:
             "repository": project["project"]["repository"], "commit": "f" * 40,
             "light": {"status": STATUS_OF[light["colour"]], "rule": light["rule"], "text": light["text"], "records": light["records"]},
             "requirements": project["requirements"], "unreadable": [],
-            "runs": [run for task in fixture("chain.normal")["data"]["tasks"] for run in task["runs"]],
+            "runs": [{**run, **known_from_the_start()} for task in fixture("chain.normal")["data"]["tasks"] for run in task["runs"]],
             "run_counts": entry["runs"], "last_activity": entry["last_activity"],
             "waiting": [{key: item[key] for key in INBOX_ITEM} for item in fixture("inbox.warning")["data"]["items"]],
             "exceptions": [{"rule": light["rule"], "status": STATUS_OF[light["colour"]], "text": light["text"],
@@ -143,7 +149,7 @@ def test_projection_judges_nothing_the_light_and_the_counts_are_those_of_the_cor
     run = data["runs"][0]
     assert row == {"task": run["task"], "run": run["run"], "outcome": "completed", "head": run["implementation_commit"],
                    "evidence": f"{run['evidence'][0]['id']} passed", "approval": run["approvals"][0]["id"],
-                   "rejection": "-", "blocker": "-"}
+                   "rejection": "-", "blocker": "-", **known_from_the_start()}
     assert not {"pr", "state", "verify-trusted", "approval-gate"} & set(row)      # only GitHub knows them
 
 

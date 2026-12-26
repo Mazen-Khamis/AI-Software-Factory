@@ -190,6 +190,12 @@ class AgentAdapter(ABC):
     def collect(self, run_id: str) -> Collected:
         """Fetch report and package. Raises CollectRefused unless the status is `Ended`."""
 
+    def jobs(self, run_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Where the jobs of these runs are, for the eyes of a person only, in as few requests as possible: per run `state`
+        (queued, running, finished, failed or unknown), `since`, `url` and `text`. A run it knows no job of is left out; an
+        adapter without jobs on a platform knows none. No outcome is read from it: that is what `status` is for."""
+        return {}
+
     @abstractmethod
     def describe(self) -> Description:
         """Name and version of the adapter, contract version, agent name."""

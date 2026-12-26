@@ -227,6 +227,11 @@ class FakePlatform(Platform):
             self._asked(f"runs {run_id}", run_id)
             return [self._run_answer(sim, latest=True) for sim in self._runs if sim.run_id == run_id]
 
+    def latest(self) -> list[dict[str, Any]]:
+        with self._lock:
+            self._asked("latest", "")
+            return [self._run_answer(sim, latest=True) for sim in reversed(self._runs[-100:])]
+
     def attempt(self, platform_run: int) -> dict[str, Any]:
         with self._lock:
             sim = self._sim(platform_run)
