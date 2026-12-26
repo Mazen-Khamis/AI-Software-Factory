@@ -20,7 +20,7 @@ STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
+            "decide", "merge", "pull", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -84,6 +84,10 @@ use_row = obj({
     "tokens": obj({kind: number for kind in ("input", "output", "cache_creation", "cache_read")}),
     "lower_bound": many(text), "estimated_cost_usd": cost, "cost_unknown_runs": number})
 RESULTS = ["passed", "failed", "not executable"]
+# why a `plan run` ended (command-line.md, section 4.4); the codes of `application.plan_run` and `application.default_branch`
+PLAN_ENDS = ["finished", "paused", "blocked", "budget_exceeded", "waits_for_approval", "waits", "review_failed", "start_refused",
+             "merge_refused", "github_unreachable", "origin_unreachable", "main_held", "main_dirty", "main_ahead", "main_diverged",
+             "main_in_another_worktree"]
 STAGES = ["requirement", "task_and_tests", "approval_of_states", "agent_run", "verification", "change_approval", "merge"]
 STAGE_STATES = ["completed", "active", "waiting", "blocked", "failed", "not yet supported"]
 RECORD_KINDS = ["approval", "rejection", "decision", "evidence", "workorder", "run", "blocker"]
@@ -229,7 +233,7 @@ DATA = {
     "plan list": obj({"plans": many(plan_status_data)}),
     # working a plan off, and its pause and resumption (RC-015, proposed)
     "plan run": obj({"plan": plan, "started": many(s(RUN)), "approved": many(s(RUN)), "merged": many(s(RUN)), "steps": many(text),
-                     "stopped_by": maybe(text),
+                     "stopped_by": maybe(text), "end": obj({"code": {"enum": PLAN_ENDS}, "text": text}), "state": maybe(text),
                      "tasks": many(obj({"id": task, "phase": maybe({"enum": PHASES}), "run": maybe(s(RUN)), "attempts": number,
                                         "waits_for": maybe(text)}))}),
     "plan pause": obj({"plan": plan, "action": {"enum": ["pause", "resume"]}, "record": maybe(rid("PLC")), "written": flag, "pushed": flag}),
@@ -249,6 +253,7 @@ DATA = {
         obj({"run": s(RUN), "task": task, "merged": flag, "action": text, "reasons": many(text), "written": many(text),
              "pull_request": maybe(number), "merge_commit": maybe(s(COMMIT))}),
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
+    "pull": obj({"branch": text, "before": s(COMMIT), "after": s(COMMIT)}),
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
     "use": obj({"rows": many(use_row)}),
     # the catalog of roles and the rules (RC-016, ADR-0020, proposed; FR-185, IR-033): the configured model and provider

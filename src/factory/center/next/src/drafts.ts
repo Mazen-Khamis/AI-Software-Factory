@@ -35,6 +35,10 @@ export function filesOf(content:DraftContent|null, part:keyof DraftContent):Draf
   return Array.isArray(files) ? files : [files]
 }
 
+// Whether the drafter is due (draft.py, `phase_due`): its questions, or its draft after the answers or a rejection, are not on the branch.
+export const drafterIsDue = (draft:Draft) =>
+  draft.state !== 'approved' && !draft.content && (draft.answers !== null || !draft.questions.length)
+
 // The text answerQuestions sends (`factory intent --answers`): each open question with the drafter's number and its answer.
 // Undefined while an open question has no answer yet.
 export function answersText(questions:Question[], typed:Record<number,string>) {

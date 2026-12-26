@@ -12,6 +12,7 @@ from typing import Any, Callable
 import factory.adapters
 import factory.records_branch
 from factory import draft as draft_module, status as status_module
+from factory.application.alone import alone
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.application.keys import _with_key
@@ -24,11 +25,23 @@ from factory.application import seams
 
 
 def intent(context: Context, task: str, text: str | None = None, *, file: str | None = None, answers: str | None = None,
-           reject: bool = False, reason: str | None = None, model: str | None = None, poll: float = 30) -> Result:
-    """Records the intent of the human for a task that does not exist yet and has the drafting agent draft it (FR-179)."""
+           reject: bool = False, reason: str | None = None, model: str | None = None, poll: float = 30, collect: bool = False) -> Result:
+    """Records the intent of the human for a task that does not exist yet and has the drafting agent draft it (FR-179).
+
+    Without a text it continues the draft: a drafting job that was started for the draft as it is now is followed, and
+    what it returned is written; if it returned nothing that can be written, a new one is started. With `collect` no job
+    is started: what the command center does without a click (issue #139).
+    """
     key = _with_key(context, "recording")
     task = _task(task)
-    text = _intent_text(text, file)
+    if collect and (text or file or answers or reject):
+        raise Usage("collect_alone", "--collect writes what a drafting job returned; it takes no intent, no answers and no rejection")
+    with alone(context, f"the draft of {task}"):
+        return _drafted(context, key, task, _intent_text(text, file), answers, reject, reason, model, poll, collect)
+
+
+def _drafted(context: Context, key, task: str, text: str | None, answers: str | None, reject: bool, reason: str | None,
+             model: str | None, poll: float, collect: bool) -> Result:
     try:
         found = draft_module.read_draft(context.project, task)
         principal = context.records.principal_of(key)
@@ -60,7 +73,7 @@ def intent(context: Context, task: str, text: str | None = None, *, file: str | 
                 raise Refused("base_moved", f"the default branch moved from {found.base[:7]} to {context.head[:7]} since the intent; "
                                             f"delete {found.branch} and write the intent again",
                               command(context.git_command(f"push origin --delete {found.branch}")))
-            found = _run_draft_job(context, found, phase, key, principal, poll)
+            found = _run_draft_job(context, found, phase, key, principal, poll, collect)
     except draft_module.DraftError as exc:
         raise Refused("draft_refused", str(exc), command(context.command(f"intent {task}"))) from None
     return _intent_result(context, found, phase)
@@ -100,28 +113,47 @@ def _answer(context: Context, found, task: str, file: str, key, principal):
     return found
 
 
-def _run_draft_job(context: Context, found, phase: str, key, principal, poll: float):
-    """One phase of the drafting job on the platform: dispatched, waited for, its patch applied to the draft branch."""
+def _run_draft_job(context: Context, found, phase: str, key, principal, poll: float, collect: bool = False):
+    """One phase of the drafting job on the platform: waited for, its patch applied to the draft branch. A job that was
+    started for this commit of the draft is taken up; only if it returned nothing that applies, and `collect` does not
+    forbid it, a new one is dispatched."""
     platform, run_id = seams.draft_platform(context), f"{found.task} {found.head}"
-    limit = draft_module.LIMITS["time_minutes"]
-    deadline = context.clock.now() + timedelta(minutes=limit + 15)
     try:
+        earlier = {run["id"] for run in platform.runs(run_id)}
+        if earlier:
+            try:
+                return _collected(context, platform, found, phase, frozenset(), key, principal, poll)
+            except (Refused, PlatformProblem, draft_module.DraftError) as exc:
+                if collect:
+                    raise
+                context.report.note(f"the drafting job before this one is of no use: {exc}")
+        elif collect:
+            raise Refused("no_draft_job", f"no drafting job was started for the draft of {found.task} as it is now; nothing was written",
+                          command(context.command(f"intent {found.task}")))
         platform.dispatch(found.job_inputs(phase))
-        with context.report.waiting(run_id, limit) as line:
-            line.to("drafting", f"phase {phase}")
-            while True:
-                runs = sorted(platform.runs(run_id), key=lambda run: (run.get("created_at", ""), run.get("id", 0)), reverse=True)
-                attempt = platform.attempt(runs[0]["id"]) if runs else None
-                if attempt is not None and attempt.get("status") == "completed":
-                    break
-                if context.clock.now() > deadline:
-                    raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
-                                          command(context.command(f"intent {found.task}")))
-                seams.sleep(poll)
-        package = platform.artifact(runs[0]["id"], "draft-package")
-        report = platform.artifact(runs[0]["id"], "draft-report") or {}
+        return _collected(context, platform, found, phase, frozenset(earlier), key, principal, poll)
     except factory.adapters.PlatformError as exc:
         raise PlatformProblem("platform", f"the drafting job could not be followed: {exc}", command(context.command(f"intent {found.task}"))) from None
+
+
+def _collected(context: Context, platform, found, phase: str, earlier: frozenset, key, principal, poll: float):
+    """The draft with what the newest drafting job returned, once it has ended; the jobs `earlier` are not asked."""
+    run_id, limit = f"{found.task} {found.head}", draft_module.LIMITS["time_minutes"]
+    deadline = context.clock.now() + timedelta(minutes=limit + 15)
+    with context.report.waiting(run_id, limit) as line:
+        line.to("drafting", f"phase {phase}")
+        while True:
+            runs = sorted((run for run in platform.runs(run_id) if run["id"] not in earlier),
+                          key=lambda run: (run.get("created_at", ""), run.get("id", 0)), reverse=True)
+            attempt = platform.attempt(runs[0]["id"]) if runs else None
+            if attempt is not None and attempt.get("status") == "completed":
+                break
+            if context.clock.now() > deadline:
+                raise PlatformProblem("draft_job_lost", f"the drafting job of {found.task} did not end within {limit + 15} minutes",
+                                      command(context.command(f"intent {found.task}")))
+            seams.sleep(poll)
+    package = platform.artifact(runs[0]["id"], "draft-package")
+    report = platform.artifact(runs[0]["id"], "draft-report") or {}
     if package is None:
         raise Refused("draft_job_failed", f"the drafting job of {found.task} ended with '{attempt.get('conclusion')}' and no package: "
                       + _draft_job_reason(report), command(context.command(f"intent {found.task}")))

@@ -62,8 +62,7 @@ def test_cl01_walking_skeleton_through_factory_only_and_the_chain_shows_requirem
     assert made.factory("approve", "change", run).next == f"factory merge {run}"
     merged = made.factory("merge", run)
     assert merged.code == 0 and merged.out.startswith("merged: main is at "), merged
-    assert merged.next == "git pull --ff-only origin main"
-    made.pull_main()
+    assert made.project.head("main") == made.remote_main()             # the local main followed the merge (issue #139)
 
     kinds = [r.kind for r in made.records()]
     assert kinds == ["approval", "workorder", "run", "evidence", "approval"]       # one of each, written through `factory`
@@ -1054,7 +1053,7 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
     assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "approve plan",
                      "plan list", "plan status", "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change",
-                     "reject", "decide", "merge", "merge owner", "shipped", "use", "roles", "serve", "export",
+                     "reject", "decide", "merge", "merge owner", "pull", "shipped", "use", "roles", "serve", "export",
                      "session open", "session status", "session close", "projects add", "projects list", "projects remove",
                      "gm run", "gm proposals", "gm dismiss"]
     for name in named:

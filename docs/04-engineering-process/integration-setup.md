@@ -305,7 +305,7 @@ factory reject <RUN-…> --reason "<reason>"
 factory merge <RUN-…>
 ```
 
-`factory merge` ends with exit code 0 only after a merge whose tree is the verified one, and then prints `Next: git pull --ff-only origin main`. A refusal ends with exit code 1, names the conditions that do not hold, and says under `Next:` what lifts it.
+`factory merge` ends with exit code 0 only after a merge whose tree is the verified one, and then brings the local `main` forward to it (issue #139). A refusal ends with exit code 1, names the conditions that do not hold, and says under `Next:` what lifts it.
 
 ## 12. The protection rule of `main`, in the browser
 

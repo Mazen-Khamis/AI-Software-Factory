@@ -4,7 +4,7 @@
 import {useState,type ReactNode} from 'react'
 import {Act} from './Act'
 import {readOnly,useResource} from './data'
-import {CONTENT,STATES,answersText,draftPath,draftsPath,filesOf,type Draft} from './drafts'
+import {CONTENT,STATES,answersText,drafterIsDue,draftPath,draftsPath,filesOf,type Draft} from './drafts'
 import {link} from './route'
 import {ApprovePlanDraft,PlanDraft} from './PlanDraft'
 import {useSession} from './Session'
@@ -83,6 +83,9 @@ function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,R
     approved:readOnly ? 'Approved: the task is on the default branch.' : draft.plan ? 'Approved: the plan is on the default branch. Start it in Plans.' :
       'Approved: the task is on the default branch. Approve its states in the project.',
     rejected:'Rejected: the drafter drafts again; the new draft appears here.'}[draft.state] ?? 'No decision is open.'}</p>
+    {drafterIsDue(draft) && !readOnly && <><p className="dim">If its job is over and nothing came of it, continue the draft: a result that waits is
+      written; only if there is none, a new job starts.</p>
+      <div className="controls"><Act op="continueDraft" ids={ids} facts={facts}/></div></>}
     {draft.state === 'approved' && <p><a href={link({screen:'project', project:where.project, task:draft.task})}>Project {where.project} →</a></p>}
   </article>
 }

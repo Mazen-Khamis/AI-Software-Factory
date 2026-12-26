@@ -32,6 +32,7 @@ REMOTE = "origin"
 # what `RunController.advance` says while a run has not ended
 STILL_OPEN = ("nothing: the run is pending", "nothing: the run is running", "start requested again",
               "termination requested", "not started")
+NO_ANSWER = "no answer yet"             # what it says while a status nobody can tell is only asked again
 
 
 def records_of(repo_dir, remember_checks: bool = False):

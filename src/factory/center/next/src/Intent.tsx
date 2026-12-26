@@ -30,9 +30,11 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
       {valid && <div className="controls">
         <Act op="submitIntent" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>], ['Branch', <Value of={'draft/' + task}/>]]} onAnswer={keep}/>
         <Act op="answerQuestions" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} onAnswer={keep}/>
+        <Act op="continueDraft" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} onAnswer={keep}/>
       </div>}
       <p className="dim">An intent of at most 4,000 characters is written on the branch draft/{valid ? task : 'TASK-…'} with the recording key and
-        starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way.</p>
+        starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way. If a job ended without a
+        result, continue the draft.</p>
     </article></section>
     <section><h2>Draft of {valid ? task : 'the task'}</h2>
       {draft ? <DraftView draft={draft} project={project} session={ready(session)} onAnswer={keep}/> :

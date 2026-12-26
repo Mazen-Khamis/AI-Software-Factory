@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module
-from factory.application import answer as answering, config, drafts, gm, plan, read, registry, session as sessions, views
+from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
 from factory.center import resources
@@ -82,7 +82,8 @@ OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): 
               ("gm", "proposals"): gm.gm_proposals}
 REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"))           # they answer for every registered project
 # What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, read only
-CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show}
+# and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("carry-on",): carry_on.carry_on}
 
 
 def run_command(project: Path | None, *words: str) -> dict[str, Any]:

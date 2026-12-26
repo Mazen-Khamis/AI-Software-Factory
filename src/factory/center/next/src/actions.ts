@@ -17,6 +17,7 @@ const table = {
     command:ids => `factory intent ${ids.task} "<text>"`},
   answerQuestions: {label:'Answer the questions', field:'text', path:ids => `${project(ids)}/intents/${ids.task}/answers`,
     command:ids => `factory intent ${ids.task} --answers <file with the text>`},
+  continueDraft: {label:'Continue the draft', path:ids => `${project(ids)}/intents/${ids.task}/continue`, command:ids => `factory intent ${ids.task}`},
   rejectDraft: {label:'Reject the draft', field:'reason', path:ids => `${project(ids)}/intents/${ids.task}/reject`,
     command:ids => `factory intent ${ids.task} --reject --reason "<reason>"`},
   approveDraft: {label:'Approve the draft', owner:true, kind:'states', path:ids => `${project(ids)}/drafts/${ids.task}/heads/${ids.head}/approve`,

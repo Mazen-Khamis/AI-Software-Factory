@@ -431,7 +431,7 @@ class RunController:
 
     # ------------------------------------------------------------ advance
 
-    def advance(self, run_id: str) -> Step:
+    def advance(self, run_id: str, patient: Callable[[], bool] = lambda: False) -> Step:
         """Look at one run once and do what its status asks for. Returns what was done.
 
         Called again and again by whoever drives the factory. For a run that
@@ -440,6 +440,9 @@ class RunController:
         run record follows. A rejected package, and a default branch that moved
         since the work order, end the run `failed`, `package_rejected`, with a
         blocker; nothing is pushed then.
+
+        A status nobody can tell is written as a blocker `status_unknown`. While `patient` says yes, it is only reported:
+        a short outage needs no decision of the human (issue #139).
         """
         records = self.records.read_records()
         orders = [r for r in records if r.kind == "workorder" and r.data["run"] == run_id]
@@ -471,6 +474,8 @@ class RunController:
             if any(b.data["affects"]["run"] == run_id and b.data["reason"]["code"] == "status_unknown"
                    for b in self._open_blockers(records)):
                 return Step(run_id, "nothing: the status is unknown and a blocker says so")
+            if patient():
+                return Step(run_id, f"no answer yet: {status.reason}")
             blocker = self._unknown_status(records, order, status.reason)
             return Step(run_id, "blocker written: the status is unknown", (blocker,))
 

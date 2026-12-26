@@ -11,16 +11,18 @@ overlap, which the controller enforces (FR-184). A failed verification is
 followed by a correction attempt, a passed change whose base the default branch
 has left by a restart (FR-182, FR-184): the controller finds both from the
 records (plan.follow_up).
-The plan stops at a pause, at its budget and at every blocker.
+The plan stops at a pause, at its budget and at every blocker. Every end of `plan run` is an `End`: a code, the text and
+the next step. None is silent (issue #139).
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory import plan as plan_module
+from factory import local_cache, plan as plan_module
 from factory.application import views
 from factory.status import Permitted, start_permission
 
@@ -45,10 +47,35 @@ class Look:
     merges: list[str] = field(default_factory=list)           # approved changes on the current base: merge them
     starts: list[str] = field(default_factory=list)           # tasks that may start now, in the order of the plan
     stop: str | None = None                                   # why the plan stops: a pause, its budget, a blocker
+    others: list[str] = field(default_factory=list)           # open runs of other work: only one run executes at a time
 
     @property
     def in_flight(self) -> bool:
         return bool(self.agent_runs or self.verifications)
+
+    @property
+    def asks_for_something(self) -> bool:
+        """Whether `plan run` has something to do or to try; what it cannot do ends it with the reason."""
+        return self.stop is None and bool(self.in_flight or self.reviews or self.merges or self.starts)
+
+    def state(self, head: str) -> str:
+        """What the next steps of the plan depend on, as one word: while it stays the same, another `plan run` would end as
+        the last one did. Role runs are not part of it: a failed review writes one at every try."""
+        return local_cache.digest(json.dumps([head, self.stop, self.others, self.agent_runs, self.verifications, self.reviews,
+                                              self.merges, self.starts, [[t.id, t.phase, t.run, t.waits_for] for t in self.tasks]]))
+
+
+@dataclass(frozen=True)
+class End:
+    """Why one `plan run` ended: a stable code (command-line.md, section 4.4), the text for the human, and the next step."""
+    code: str
+    text: str
+    next: dict[str, str] | None = None
+
+
+FINISHED, PAUSED, BLOCKED, BUDGET = "finished", "paused", "blocked", "budget_exceeded"
+APPROVAL, WAITS, REVIEW_FAILED = "waits_for_approval", "waits", "review_failed"
+START_REFUSED, MERGE_REFUSED, NO_GITHUB = "start_refused", "merge_refused", "github_unreachable"
 
 
 def look(repo: Path | str, records: list, head: str, plan: dict[str, Any]) -> Look:
@@ -61,7 +88,10 @@ def look(repo: Path | str, records: list, head: str, plan: dict[str, Any]) -> Lo
     for blocker in plan_module.open_blockers(records):
         if blocker.data["event"] == {"kind": "budget_exceeded", "ref": plan_id} and found.stop is None:
             found.stop = f"the plan {plan_id} is paused by the blocker {blocker.id} (budget_exceeded); it needs a decision"
-    latest = {view.task: view for view in views.run_views(records)}
+    every_view = views.run_views(records)
+    latest = {view.task: view for view in every_view}
+    tasks = set(plan_module.task_ids(plan))
+    found.others = [view.run for view in every_view if view.task not in tasks and views.phase_of(view) in (views.AGENT, views.VERIFICATION)]
     known: dict = {}
     merged: set[str] = set()
     for entry in plan["tasks"]:

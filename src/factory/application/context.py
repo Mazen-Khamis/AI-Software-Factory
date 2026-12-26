@@ -30,7 +30,7 @@ _SHORT = re.compile(r"[0-9a-f]{6}")
 _NAMES = {"RUN": "run", "BLK": "blocker", "PRP": "proposal"}
 # The operations that only read records, by the words of their command: they keep passed checks in the local cache (FR-148).
 READING = ("inbox", "status", "chain", "overview", "workflow", "use", "roles", "serve", "export", "session status", "plan status",
-           "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss")
+           "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss", "carry-on")
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "approve_states")
 

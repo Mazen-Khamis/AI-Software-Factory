@@ -3,7 +3,7 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {View} from './App'
 import {JOB_INTERVAL} from './data'
-import {answersText} from './drafts'
+import {answersText,drafterIsDue,type Draft} from './drafts'
 import {button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
 import list from './test-fixtures/drafts.normal.json'
 import questions from './test-fixtures/draft.questions.json'
@@ -112,6 +112,21 @@ it('FR-190 F2 a draft ready for review shows its content and is rejected with a 
   expect(posts(calls)[0].url).toBe('/v0/projects/trusscalc/intents/TASK-0003/reject')
   expect(JSON.parse(posts(calls)[0].init?.body as string)).toEqual({reason:'the separator must be configurable'})
   page.unmount()
+})
+
+it('FR-190 F2 a draft whose job wrote nothing is continued from the browser, without a body; a draft that waits for the human is not (issue #139)', async () => {
+  const nothing = {...questions, data:{...questions.data, questions:[], answers:null, content:null}}
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.refused.continueDraft') : url.endsWith('/drafts/TASK-0004') ? nothing : answer(url))
+  const page = await view('trusscalc','TASK-0004')
+  await click(button(page.container,'Continue the draft'))
+  expect(dialog()!.textContent).toContain('factory intent TASK-0004')
+  await click(button(dialog()!,'Continue the draft'))
+  await flush()
+  expect(posts(calls).map(call => [call.url,call.init?.body])).toEqual([['/v0/projects/trusscalc/intents/TASK-0004/continue',undefined]])
+  expect(dialog()!.textContent).toContain('ended with \'failure\' and no package')
+  page.unmount()
+  for (const [draft,due] of [[questions.data,false], [ready.data,false], [{...questions.data, answers:'1. A4'},true],
+    [{...questions.data, state:'approved', questions:[]},false]] as const) expect(drafterIsDue(draft as unknown as Draft)).toBe(due)
 })
 
 it('FR-190 the answers text is undefined until every open question has an answer', () => {

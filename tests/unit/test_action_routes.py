@@ -36,6 +36,7 @@ FILE = "<the temporary file>"
 EXAMPLES = {
     "submitIntent": (f"/v0/projects/trusscalc/intents/{TASK}", {"text": INTENT}, ["intent", TASK, "--file", FILE]),
     "answerQuestions": (f"/v0/projects/trusscalc/intents/{TASK}/answers", {"text": INTENT}, ["intent", TASK, "--answers", FILE]),
+    "continueDraft": (f"/v0/projects/trusscalc/intents/{TASK}/continue", None, ["intent", TASK]),
     "rejectDraft": (f"/v0/projects/trusscalc/intents/{TASK}/reject", {"reason": "-Not this way."},
                     ["intent", TASK, "--reject", "--reason=-Not this way."]),
     "startRun": (f"/v0/projects/trusscalc/tasks/{TASK}/runs", None, ["run", TASK, "--no-wait"]),

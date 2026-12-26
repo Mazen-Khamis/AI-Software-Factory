@@ -7,7 +7,7 @@ import subprocess
 from typing import Any, Callable
 
 from factory import plan as plan_module
-from factory.application import guard, views
+from factory.application import default_branch, guard, views
 from factory.application.context import _now, _time, Context, Result, resolve
 from factory.application.errors import Refused, Usage, action, command
 from factory.application.keys import _approving_key, _rejecting_key, _session_for, _with_key
@@ -191,7 +191,6 @@ def merge(context: Context, run: str) -> Result:
     run = _run_of(context, run)
     view = context.view(run)
     _not_paused(context, view)
-    pull = command(context.git_command("pull --ff-only origin main"))
 
     def merged_before() -> Result | None:
         commit = views.merge_commit(context.project, view)
@@ -200,7 +199,7 @@ def merge(context: Context, run: str) -> Result:
         context.report.show(f"the change {view.head} of {run} is merged already, in {commit}; nothing was merged")
         return Result("nothing_to_do", {"run": run, "task": view.task, "merged": True, "action": "merged already", "reasons": [],
                                         "written": [], "pull_request": None, "merge_commit": commit},
-                      pull if not _is_local(context, commit) else context.next_from_inbox())
+                      default_branch.after_a_merge(context))
 
     if (before := merged_before()) is not None:
         return before
@@ -218,7 +217,7 @@ def merge(context: Context, run: str) -> Result:
     for reason in step.reasons:
         context.report.show(f"  - {reason}")
     if step.merged and not step.reasons:
-        return Result("done", data, pull)
+        return Result("done", data, default_branch.after_a_merge(context))
     if step.written:
         code = step.action.removeprefix("blocker written: ")
         return Result("refused", data, _decide_command(context, step.written[0]), {"code": code, "text": "; ".join(step.reasons)})
@@ -235,11 +234,6 @@ def _not_paused(context: Context, view: views.RunView) -> None:
     if paused is not None:
         raise Refused("plan_paused", f"the plan {plan_id} is paused by {paused.id} ({paused.data['reason']}); nothing of it is merged "
                       "until it is resumed", command(context.command(f"plan resume {plan_id}")))
-
-
-def _is_local(context: Context, commit: str) -> bool:
-    return subprocess.run(["git", "-C", str(context.project), "merge-base", "--is-ancestor", commit, "refs/heads/main"],
-                          stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
 
 
 def _after_refused_merge(context: Context, step, again: str) -> dict[str, str] | None:
@@ -269,6 +263,6 @@ def merge_owner(context: Context, branch: str) -> Result:
     for reason in step.reasons:
         context.report.show(f"  - {reason}")
     if step.merged and not step.reasons:
-        return Result("done", data, command(context.git_command("pull --ff-only origin main")))
+        return Result("done", data, default_branch.after_a_merge(context))
     return Result("refused", data, _after_refused_merge(context, step, f"merge owner {branch}"),
                   {"code": "merge_refused", "text": f"{step.action}: " + "; ".join(step.reasons)})
