@@ -52,7 +52,7 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
 }
 
 function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string, session?:Session, onAnswer:(answer:Envelope) => void}) {
-  const ids = {project, task:draft.task}
+  const ids = {project, task:draft.task, head:draft.head}
   const folder = draft.intent_files[0]?.replace(/\/[^/]*$/,'') || '.factory/drafts/' + draft.task
   const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],
     ['Base', <Value of={draft.base} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Plan', <Value of={draft.plan}/>],

@@ -7,7 +7,7 @@ import type {DraftPlan} from './drafts'
 import {Team} from './Plans'
 import {Facts,Value,usd} from './shared'
 
-type Props = {project:string, task:string, plan:DraftPlan, facts:[string,ReactNode][], session?:Session}
+type Props = {project:string, task:string, head:string, plan:DraftPlan, facts:[string,ReactNode][], session?:Session}
 
 export function PlanDraft({plan}:{plan:DraftPlan}) {
   return <>
@@ -21,9 +21,9 @@ export function PlanDraft({plan}:{plan:DraftPlan}) {
   </>
 }
 
-export function ApprovePlanDraft({project,task,plan,facts,session}:Props) {
+export function ApprovePlanDraft({project,task,head,plan,facts,session}:Props) {
   const covered = session?.policy?.plans
-  return <Act op="approvePlanDraft" ids={{project, task, plan:plan.plan}} session={session} facts={[...facts, ['Plan', <Value of={plan.plan}/>],
+  return <Act op="approvePlanDraft" ids={{project, task, head, plan:plan.plan}} session={session} facts={[...facts, ['Plan', <Value of={plan.plan}/>],
     ...summary(plan), ['Tasks', <Value of={plan.tasks.map(entry => entry.id).join(', ')}/>],
     ['Team', plan.team.map(role => role.name).join(', ')],
     ['Plans the policy covers', <Value of={Array.isArray(covered) ? covered.join(', ') || 'none' : covered}/>]]}/>

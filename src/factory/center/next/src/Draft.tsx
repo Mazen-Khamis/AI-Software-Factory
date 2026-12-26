@@ -72,7 +72,7 @@ function Questions({draft,project,facts}:{draft:Draft, project:string, facts:[st
 // Reject with a reason or approve, while the draft waits for the review; otherwise what happens next.
 function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,ReactNode][]}) {
   const session = useSession(where.project,where.query,where.revision)
-  const ids = {project:where.project, task:draft.task}
+  const ids = {project:where.project, task:draft.task, head:draft.head}
   if (draft.state === 'ready') return <article>
     <p>{readOnly ? 'The draft waits for the decision of the owner.' : 'Read the content above, then reject the draft with a reason or approve it.'}</p>
     {draft.plan && <PlanDraft plan={draft.plan}/>}

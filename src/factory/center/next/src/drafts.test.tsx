@@ -98,6 +98,13 @@ it('FR-190 F2 a draft ready for review shows its content and is rejected with a 
   expect(page.text()).toContain('each member is one line')
   expect(page.text()).toContain('Plannone')
   expect(button(page.container,'Approve the draft')!.disabled).toBe(false)
+  await click(button(page.container,'Approve the draft'))                  // bound to the head the page showed (issue #150)
+  expect(dialog()!.textContent).toContain('factory approve task TASK-0003 --from draft/TASK-0003 --draft-head ' + ready.data.head)
+  await click(button(dialog()!,'Approve the draft'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/drafts/TASK-0003/heads/' + ready.data.head + '/approve'])
+  await click(button(dialog()!,'Close'))
+  calls.length = 0
   await click(button(page.container,'Reject the draft'))
   await type(dialog()!.querySelector('textarea'),'the separator must be configurable')
   await click(button(dialog()!,'Reject the draft'))
@@ -134,12 +141,12 @@ it('#150 W12 FR-181 a draft that is a plan says so, with its goal, tasks, budget
   expect(button(page.container,'Approve the draft')).toBeNull()            // never offered as one task
   await click(button(page.container,'Approve the plan'))
   for (const named of ['TASK-0008, TASK-0010', '48 minutes · 0.62 USD', 'draft/TASK-0008', '7a9e1d2', 'SES-20261220T070000Z-7a8b9c', 'Policy clause',
-    'Plans the policy coversPLN-20261213T100000Z-1a2b3c', 'factory approve plan ' + PLAN + ' --from draft/TASK-0008'])
+    'Plans the policy coversPLN-20261213T100000Z-1a2b3c', 'factory approve plan ' + PLAN + ' --from draft/TASK-0008 --draft-head 7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c'])
     expect(dialog()!.textContent).toContain(named)
   expect(posts(calls)).toHaveLength(0)
   await click(button(dialog()!,'Approve the plan'))
   await flush()
-  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/drafts/TASK-0008/plans/' + PLAN + '/approve'])
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/drafts/TASK-0008/heads/7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c/plans/' + PLAN + '/approve'])
   expect(posts(calls)[0].init?.body).toBeUndefined()
   expect(dialog()!.textContent).toContain('done')
   page.unmount()

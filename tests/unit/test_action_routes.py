@@ -30,6 +30,7 @@ from test_read_only_boundary import state_of
 
 TASK, RUN, PLAN, BLOCKER = "TASK-0003", "RUN-20261202T140733Z-a81c27", "PLN-20261213T100000Z-1a2b3c", "BLK-20261220T091500Z-4d2e1f"
 INTENT = 'The forces are summed per node; "--json" and $(rm) are only words here.\nSecond line.'
+HEAD = "7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c"
 FILE = "<the temporary file>"
 # Per operation: its path, its body, and the words of the core after `python -m factory.cli` (the shared contract of C.1c).
 EXAMPLES = {
@@ -42,10 +43,10 @@ EXAMPLES = {
     "resumeRun": (f"/v0/runs/{RUN}/resume", None, ["resume", RUN]),
     "verifyRun": (f"/v0/runs/{RUN}/verify", None, ["verify", RUN]),
     "approveStates": (f"/v0/projects/trusscalc/tasks/{TASK}/approve", None, ["approve", "task", TASK, "--session"]),
-    "approveDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/approve", None,
-                     ["approve", "task", TASK, "--from", f"draft/{TASK}", "--session"]),
-    "approvePlanDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/plans/{PLAN}/approve", None,
-                         ["approve", "plan", PLAN, "--from", f"draft/{TASK}", "--session"]),
+    "approveDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/heads/{HEAD}/approve", None,
+                     ["approve", "task", TASK, "--from", f"draft/{TASK}", "--draft-head", HEAD, "--session"]),
+    "approvePlanDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/heads/{HEAD}/plans/{PLAN}/approve", None,
+                         ["approve", "plan", PLAN, "--from", f"draft/{TASK}", "--draft-head", HEAD, "--session"]),
     "approvePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/approve", None, ["approve", "plan", PLAN, "--session"]),
     "decideBlocker": (f"/v0/projects/trusscalc/blockers/{BLOCKER}/retry", {"note": "the agent may try once more"},
                       ["decide", BLOCKER, "retry", "--note=the agent may try once more", "--session"]),
@@ -216,6 +217,19 @@ def test_a_body_the_route_does_not_take_is_refused_and_reaches_no_core(operation
             status, answer = post(page, path, sent)
             assert status == 400 and answer["error"]["code"] == code, (name, answer)
     assert core.calls == [] and plans.started == []
+
+
+@pytest.mark.req("IR-035", "IR-028")
+@pytest.mark.parametrize("operation", ["approveDraft", "approvePlanDraft"])
+@pytest.mark.parametrize("named", ["", "/heads", "/heads/", f"/heads/{HEAD[:7]}", f"/heads/{HEAD.upper()}", f"/heads/{HEAD}0", "/heads/main",
+                                   f"/heads/{HEAD}%0a", f"/heads/--{HEAD[2:]}"])
+def test_issue_150_an_approval_of_a_draft_without_the_full_head_the_page_showed_is_refused_and_reaches_no_core(
+        operation, named, tmp_path, monkeypatch):
+    core = Core(monkeypatch)
+    path = EXAMPLES[operation][0].replace(f"/heads/{HEAD}", named)
+    with page_of(OneProject(tmp_path), Plans()) as page:
+        status, _ = page.request("POST", path, **{"Origin": f"http://{HOST}:{page.port}", TOKEN_HEADER: page.token})
+    assert status == 405 and core.calls == []
 
 
 @pytest.mark.req("IR-035")

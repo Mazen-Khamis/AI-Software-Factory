@@ -2,7 +2,7 @@
 // authority (a session, FR-192), and the equivalent terminal command, shown in the dialog (FR-174) and never sent.
 // The page sends identifiers in the path and the typed field in the body; the core checks everything again.
 
-export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string}
+export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string}
 export type Field = 'text'|'reason'|'note'
 export type Operation = {
   label:string, path:(ids:Ids) => string, command:(ids:Ids) => string,
@@ -19,10 +19,10 @@ const table = {
     command:ids => `factory intent ${ids.task} --answers <file with the text>`},
   rejectDraft: {label:'Reject the draft', field:'reason', path:ids => `${project(ids)}/intents/${ids.task}/reject`,
     command:ids => `factory intent ${ids.task} --reject --reason "<reason>"`},
-  approveDraft: {label:'Approve the draft', owner:true, kind:'states', path:ids => `${project(ids)}/drafts/${ids.task}/approve`,
-    command:ids => `factory approve task ${ids.task} --from draft/${ids.task}`},
-  approvePlanDraft: {label:'Approve the plan', owner:true, kind:'plan', path:ids => `${project(ids)}/drafts/${ids.task}/plans/${ids.plan}/approve`,
-    command:ids => `factory approve plan ${ids.plan} --from draft/${ids.task}`},
+  approveDraft: {label:'Approve the draft', owner:true, kind:'states', path:ids => `${project(ids)}/drafts/${ids.task}/heads/${ids.head}/approve`,
+    command:ids => `factory approve task ${ids.task} --from draft/${ids.task} --draft-head ${ids.head}`},
+  approvePlanDraft: {label:'Approve the plan', owner:true, kind:'plan', path:ids => `${project(ids)}/drafts/${ids.task}/heads/${ids.head}/plans/${ids.plan}/approve`,
+    command:ids => `factory approve plan ${ids.plan} --from draft/${ids.task} --draft-head ${ids.head}`},
   approveStates: {label:'Approve the states', owner:true, kind:'states', path:ids => `${project(ids)}/tasks/${ids.task}/approve`,
     command:ids => `factory approve task ${ids.task}`},
   startRun: {label:'Start a run', path:ids => `${project(ids)}/tasks/${ids.task}/runs`, command:ids => `factory run ${ids.task}`},

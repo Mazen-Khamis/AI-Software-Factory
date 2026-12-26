@@ -182,10 +182,20 @@ def _show_redraft(context: Context, found) -> list[str]:
     return changes
 
 
-def _approve_draft(context: Context, key, task: str, from_draft: str, note: str | None, poll: float, session=None) -> Result:
+def _from_words(from_draft: str | None, draft_head: str | None) -> str:
+    """The words `--from … --draft-head …` of the command as typed, for a command that is named again. Raises Usage."""
+    if draft_head is None:
+        return f" --from {from_draft}" if from_draft else ""
+    if not from_draft or not draft_module.COMMIT.fullmatch(draft_head):
+        raise Usage("draft_head_invalid", "--draft-head takes the full commit of the draft you read (40 hexadecimal digits), with --from")
+    return f" --from {from_draft} --draft-head {draft_head}"
+
+
+def _approve_draft(context: Context, key, task: str, from_draft: str, draft_head: str | None, note: str | None, poll: float,
+                   session=None) -> Result:
     """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180); both with
     the human key, or both with the key of an open `session` (ADR-0022, decision 1)."""
-    found, data = _draft_to_merge(context, task, from_draft, {"task": task})
+    found, data = _draft_to_merge(context, task, from_draft, draft_head, {"task": task})
     if found.has_plan:
         raise Refused("draft_is_a_plan", f"the draft of {task} is the plan {found.plan}; it is approved as a plan, with one signature "
                       "for every task", command(context.command(f"approve plan {found.plan} --from {found.branch}")), data)
@@ -194,18 +204,24 @@ def _approve_draft(context: Context, key, task: str, from_draft: str, note: str 
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task} --from {found.branch}", session)
+    merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task}{_from_words(from_draft, draft_head)}", session)
     sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session)
     return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False})
 
 
-def _draft_to_merge(context: Context, task: str, branch: str, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
-    """The draft the branch holds, if it may be approved as it stands; the data of the answer names it."""
+def _draft_to_merge(context: Context, task: str, branch: str, read_head: str | None, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    """The draft the branch holds, if it may be approved as it stands; the data of the answer names it.
+
+    The branch name is read once, here: everything after works with the commit found. `read_head` is the commit the human
+    read, if the caller names one; a draft that has moved since is refused (issue #150)."""
     if branch != draft_module.branch_of(task):
         raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
     found = draft_module.read_draft(context.project, task)
     if found is None:
         raise Refused("no_draft", f"there is no branch {branch} in this clone", command(context.command(f"intent {task}")))
+    if read_head is not None and found.head != read_head:
+        raise Refused("draft_moved", f"nothing merged, nothing signed: {branch} is at {found.head}, you read it at {read_head}; "
+                      "it has changed since", action("read the draft again, then approve it as it is now"), data)
     problems = draft_module.approval_problems(context.project, found, context.head)
     data["draft"] = {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None, "merge": None,
                      "files": draft_module.draft_files(context.project, found)}

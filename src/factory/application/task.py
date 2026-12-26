@@ -10,7 +10,7 @@ from factory import plan as plan_module
 from factory.application import views
 from factory.application.context import _task, Context, Result, resolve
 from factory.application.errors import Refused, action, command
-from factory.application.intent import _approve_draft
+from factory.application.intent import _approve_draft, _from_words
 from factory.application.keys import _session_for, _with_key
 from factory.application.session import end_if_spent
 from factory.application.recording import (
@@ -115,15 +115,16 @@ def _next_of_phase(context: Context, view: views.RunView, phase: str) -> dict[st
 
 
 def approve_task(context: Context, task: str, note: str | None = None, *, again: bool = False, from_draft: str | None = None,
-                 poll: float = 30, session_only: bool = False) -> Result:
+                 poll: float = 30, session_only: bool = False, draft_head: str | None = None) -> Result:
     """Approves the states of a task (FR-030), also again with `--again`; with --session in a session (ADR-0022)."""
     key = None if session_only else _with_key(context, "human")
+    typed_from = _from_words(from_draft, draft_head)
     task = _task(task)
     in_session = None
     if session_only:
-        typed = f"approve task {task}" + (f" --from {from_draft}" if from_draft else "")
+        typed = f"approve task {task}{typed_from}"
         in_session = _session_for(context, "states", command(context.command(typed)), task=task)
-    result = (_approve_draft(context, key, task, from_draft, note, poll, in_session) if from_draft
+    result = (_approve_draft(context, key, task, from_draft, draft_head, note, poll, in_session) if from_draft
               else _approve_states(context, key, task, note, again, in_session))
     if in_session is not None and result.data["written"]:
         end_if_spent(context, in_session)

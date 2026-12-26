@@ -46,6 +46,7 @@ NOUN = {"decision": ("a decision", "decisions"), "action": ("an operation", "ope
 
 _ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
 PROJECT, TASK, RUN = r"/v0/projects/(?P<project>[\w.-]+)", r"(?P<task>TASK-\d{4})", rf"(?P<run>RUN-{_ID})"
+HEAD = r"heads/(?P<head>[0-9a-f]{40})"          # the commit of the draft the page showed: the approval is bound to it (issue #150)
 PLAN, BLOCKER = rf"(?P<plan>PLN-{_ID})", rf"(?P<blocker>BLK-{_ID})"
 
 
@@ -71,10 +72,10 @@ ACTIONS = (                                     # ADR-0018 points 2 and 3, witho
     Action("resumeRun", rf"/v0/runs/{RUN}/resume", lambda g: ["resume", g["run"]]),
     Action("verifyRun", rf"/v0/runs/{RUN}/verify", lambda g: ["verify", g["run"]]),
     Action("approveStates", rf"{PROJECT}/tasks/{TASK}/approve", lambda g: ["approve", "task", g["task"], "--session"], owner=True),
-    Action("approveDraft", rf"{PROJECT}/drafts/{TASK}/approve",
-           lambda g: ["approve", "task", g["task"], "--from", f"draft/{g['task']}", "--session"], owner=True),
-    Action("approvePlanDraft", rf"{PROJECT}/drafts/{TASK}/plans/{PLAN}/approve",
-           lambda g: ["approve", "plan", g["plan"], "--from", f"draft/{g['task']}", "--session"], owner=True),
+    Action("approveDraft", rf"{PROJECT}/drafts/{TASK}/{HEAD}/approve",
+           lambda g: ["approve", "task", g["task"], "--from", f"draft/{g['task']}", "--draft-head", g["head"], "--session"], owner=True),
+    Action("approvePlanDraft", rf"{PROJECT}/drafts/{TASK}/{HEAD}/plans/{PLAN}/approve",
+           lambda g: ["approve", "plan", g["plan"], "--from", f"draft/{g['task']}", "--draft-head", g["head"], "--session"], owner=True),
     Action("approvePlan", rf"{PROJECT}/plans/{PLAN}/approve", lambda g: ["approve", "plan", g["plan"], "--session"], owner=True),
     Action("decideBlocker", rf"{PROJECT}/blockers/{BLOCKER}/(?P<decision>retry|abandon)",
            lambda g: ["decide", g["blocker"], g["decision"], f"--note={g['note']}", "--session"], ("note",), owner=True),
