@@ -173,7 +173,7 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
             runs = [{**details[run["run"]], "outcome": run["outcome"], "phase": run["phase"],
                      "implementation_commit": run["implementation_commit"], "merge_commit": run["merge_commit"],
                      "trace": [event for event in events if event["run"] == run["run"]]} for run in task["runs"]]
-            tasks.append({"id": task["id"], "status": task["status"], "stages": stages, "blockers": blockers, "runs": runs})
+            tasks.append({"id": task["id"], "status": task["status"], "last_stop": views.recorded_stop(records, task["id"]), "stages": stages, "blockers": blockers, "runs": runs})
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement, "tasks": tasks})
     return {"commit": head, "stages": list(activity.STAGES), "requirements": requirements, "unreadable": unreadable,
             "agents": activity.agents(records)}

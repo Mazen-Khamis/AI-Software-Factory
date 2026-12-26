@@ -9,7 +9,7 @@ from typing import Any, Callable
 from factory import plan as plan_module, status as status_module
 from factory import role_output, role_runs
 from factory import roles as roles_module
-from factory.application import activity, plan_run as looks, plan_state, views
+from factory.application import activity, plan_run as looks, plan_state, stops, views
 from factory.application.context import _now, _plan_id, _time, Context, Result
 from factory.application.errors import Environment, Refused, Usage, action, command
 from factory.application.intent import _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
@@ -223,7 +223,8 @@ def _plan_data(context: Context, plan_id: str, head: str, records: list, known: 
                 for task in tasks for row in task["runs"] if row["grade"]]
     return {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None,
             "state": plan_state.state_of(context.project, head, plan, records, seen).as_data(context.command),
-            "last_activity": plan_state.last_activity(records, plan_id, activity.events(records, every_view)), "team": _team_rows(plan), "tasks": tasks,
+            "last_activity": plan_state.last_activity(records, plan_id, activity.events(records, every_view)),
+            "last_stop": stops.last(context, plan_id, records), "team": _team_rows(plan), "tasks": tasks,
             "attempts_max": plan["attempts"]["max"], "budget": plan["budget"], "used": used,
             "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by, "paused_by_control": control.id if control else None,
             "paused": bool(paused_by or control),

@@ -17,6 +17,13 @@
       "at": "2026-12-20T08:15:00Z",
       "record": "RUN-20261220T081500Z-3f9a0c"
     },
+    "last_stop": {
+      "code": "ended_without_answer",
+      "text": "the process that followed it since 2026-12-14T09:00:00Z ended without an answer: it was stopped, or its window or the machine was closed",
+      "next_step": "factory plan run PLN-20261213T100000Z-1a2b3c",
+      "at": "2026-12-14T09:00:00Z",
+      "record": null
+    },
     "process": null
   },
   "next": {

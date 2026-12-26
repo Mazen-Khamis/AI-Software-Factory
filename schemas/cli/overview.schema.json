@@ -893,7 +893,8 @@
                       "session-end",
                       "plan-control",
                       "role-run",
-                      "review"
+                      "review",
+                      "stop"
                     ]
                   },
                   "at": {

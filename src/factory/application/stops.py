@@ -119,16 +119,20 @@ def recorded(context: Context, about: str | Callable[[], str], again: str):
 
 
 def last(context: Context, subject: str, records: list) -> dict[str, Any] | None:
-    """Why the plan or the task stopped last: `code`, `text`, `next`, `at` and `record`, its identifier or None. None if
+    """Why the plan or the task stopped last: `code`, `text`, `next_step`, `at` and `record`, its identifier or None. None if
     nothing is known, or if a task went on since. Reads only."""
     begun = local_cache.load(context.project, BEGUN)
     if begun.get("subject") == subject and is_free(context):
         return {**_died(context, begun), "at": begun["at"]}
-    known = [stop for stop in (_recorded(records, subject), local_cache.load(context.project, _name(subject))) if stop]
-    stop = max(known, key=lambda one: one["at"], default=None)     # the note, unless another machine wrote later
-    if stop is None or _went_on(records, subject, stop["at"]):
-        return None
-    return {"code": stop["code"], "text": stop["text"], "next": stop["next"], "at": stop["at"], "record": stop["record"]}
+    noted, on_record = local_cache.load(context.project, _name(subject)), views.recorded_stop(records, subject)
+    if noted and not views.went_on(records, subject, noted["at"]) and (on_record is None or noted["at"] >= on_record["at"]):
+        return noted
+    return on_record                                               # another machine wrote later, or there is no note
+
+
+def noted(context: Context, subject: str) -> bool:
+    """Whether this machine knows more about the plan or the task than the records do."""
+    return bool(local_cache.load(context.project, _name(subject))) or local_cache.load(context.project, BEGUN).get("subject") == subject
 
 
 def gate_takes_stops(context: Context) -> bool:
@@ -144,8 +148,8 @@ def _record(context: Context, subject: str, stop: dict[str, Any], key: str) -> s
     """The identifier of the record of this stop: a new one, or the last one if it says the same in the same state."""
     records, here = context.read(), folders(context.project, Path(context.project).resolve(), Path.home())
     option = context.config.project_option
-    told = {name: without_paths(stop[name].replace(f' --project "{option}"', "").replace(f' -C "{option}"', ""), here)[:most].strip()
-            for name, most in (("text", 2000), ("next", 500)) if stop[name]}
+    told = {name: without_paths(stop[key].replace(f' --project "{option}"', "").replace(f' -C "{option}"', ""), here)[:most].strip()
+            for name, key, most in (("text", "text", 2000), ("next", "next_step", 500)) if stop[key]}
     told = {"code": stop["code"], **told, "state": _state(context, subject, records)}
     before = next((r for r in reversed(records) if r.kind == KIND and subject in (r.data.get("plan"), r.data.get("task"))), None)
     if before is not None and _same(before.data, told):
@@ -176,19 +180,6 @@ def _state(context: Context, subject: str, records: list) -> str:
     return f"sha256:{word}"
 
 
-def _recorded(records: list, subject: str) -> dict[str, Any] | None:
-    record = next((r for r in reversed(records) if r.kind == KIND and subject in (r.data.get("plan"), r.data.get("task"))), None)
-    return None if record is None else {"code": record.data["code"], "text": record.data["text"], "next": record.data.get("next"),
-                                        "at": record.data["created"], "record": record.id}
-
-
-def _went_on(records: list, subject: str, at: str) -> bool:
-    """Whether a run of the task began, ended or was verified after this time. A plan is always followed by `plan run`, which
-    says its end again."""
-    orders = {r.id for r in records if r.kind == "workorder" and r.data["task"] == subject}
-    return any(r.data["created"] > at and (r.id in orders or r.data.get("work_order") in orders) for r in records)
-
-
 def _died(context: Context, begun: dict[str, Any]) -> dict[str, Any]:
     text = f"the process that followed it since {begun['at']} ended without an answer: it was stopped, or its window or the machine was closed"
     return _stop(context, DIED, text, {"command": context.command(begun["again"])})
@@ -196,7 +187,7 @@ def _died(context: Context, begun: dict[str, Any]) -> dict[str, Any]:
 
 def _stop(context: Context, code: str, text: str, next_step: dict[str, str] | None) -> dict[str, Any]:
     step = next_step or {}
-    return scrubbed({"code": code, "text": text, "next": step.get("command") or step.get("action"), "at": _now(context), "record": None})
+    return scrubbed({"code": code, "text": text, "next_step": step.get("command") or step.get("action"), "at": _now(context), "record": None})
 
 
 def _name(subject: str) -> str:

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from factory import code_graph
-from factory.application import overview as overview_view, portfolio as portfolio_module, workflow
+from factory.application import overview as overview_view, portfolio as portfolio_module, views, workflow
 from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
 
@@ -55,6 +55,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
+    plans = [{**plan, "last_stop": views.recorded_stop(records, plan["plan"])} for plan in plans]     # a note stays on this machine
     overview["project"] = {}                                   # the folder of the project stays on this machine
     name = overview["frame"]["project"]
 
@@ -108,7 +109,7 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
     """The same data with every command taken out, also inside a text, and every path of a machine: a public snapshot tells
     nobody what to run; `here` finds the folders of this machine. The fields stay, null, so that the answers still conform to the contract."""
     if isinstance(value, dict):
-        return {key: None if key == "command" else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
+        return {key: None if key in ("command", "next_step") else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
         return _without_paths(_COMMAND.sub("[a command]", value), here)

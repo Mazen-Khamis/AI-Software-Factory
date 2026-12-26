@@ -14,8 +14,10 @@ import pytest
 import yaml
 
 from factory import local_cache, merge_rule
-from factory.application import alone, config, default_branch, plan_run as looks, plan_work, stops
+from factory.application import alone, config, default_branch, plan as planning, plan_run as looks, plan_work, stops
 from factory.application.context import Context
+from factory.center import export
+from factory.center.adapters import run_command
 from factory.records_branch import RecordsInvalid, WriteRefused
 from factory.runs import Refused as StartRefused
 from helpers import stop_gate
@@ -48,8 +50,20 @@ def context_of(made):
 
 
 def last(made, subject=PLAN):
-    context = context_of(made)
-    return stops.last(context, subject, context.read())
+    """What `plan status` says of a plan, and `workflow` of a task."""
+    if subject == PLAN:
+        return made.factory("plan", "status", PLAN, "--json").json["data"]["last_stop"]
+    if subject == OTHER_PLAN:                              # it is not on main, where `plan status` reads it
+        context = context_of(made)
+        return stops.last(context, subject, context.read())
+    data = made.factory("workflow", "--json").json["data"]
+    return next(task["last_stop"] for requirement in data["requirements"] for task in requirement["tasks"] if task["id"] == subject)
+
+
+def on_the_page(made):
+    """What the resource `plans` of the command center says of the plan."""
+    (plan,) = run_command(made.project.repo, "plan", "list")["data"]["plans"]
+    return plan["last_stop"]
 
 
 def plan_run(made):
@@ -77,7 +91,7 @@ def blocked(made):
 
 
 def over_budget(made):
-    used = {"minutes": 9999, "cost_usd": None, "runs": 1, "open_runs": 0}
+    used = {"minutes": 9999, "cost_usd": None, "runs": 1, "open_runs": 0, "role_runs": 0}
     made.monkeypatch.setattr("factory.plan.used_budget", lambda *arguments: used)
 
 
@@ -169,6 +183,8 @@ def test_every_way_a_plan_run_ends_leaves_a_signed_record_with_the_reason_and_th
     assert record.data["text"] and (record.data.get("next") or code == looks.FINISHED), record.data
     told = last(accepted)
     assert told["code"] == code and told["record"] == record.id and told["text"], told
+    assert on_the_page(accepted) == told
+    assert f"stopped last: {told['at']}, {code}: " in accepted.factory("plan", "status", PLAN).out
 
 
 @pytest.mark.req("FR-182")
@@ -194,7 +210,7 @@ def test_without_the_recording_key_the_reason_is_noted_and_nothing_is_signed(acc
     recording_key_missing(accepted)
     answer = plan_run(accepted)
     assert answer["outcome"] == "environment" and last(accepted)["code"] == answer["error"]["code"]
-    assert accepted.records("stop") == [] and last(accepted)["next"]
+    assert accepted.records("stop") == [] and last(accepted)["next_step"]
 
 
 @pytest.mark.req("FR-182")
@@ -243,7 +259,7 @@ def test_a_killed_process_is_told_by_whoever_reads_and_recorded_by_the_next_that
     """Issue #151: the first start of a plan from the browser left no run and no answer."""
     assert killed(accepted, PLAN, f"plan run {PLAN}") is None                 # while it runs nothing stopped
     told = last(accepted)
-    assert told["code"] == stops.DIED and "ended without an answer" in told["text"] and f"plan run {PLAN}" in told["next"]
+    assert told["code"] == stops.DIED and "ended without an answer" in told["text"] and f"plan run {PLAN}" in told["next_step"]
     assert accepted.records("stop") == [], "reading writes nothing"
     plan_run(accepted)
     assert [r.data["code"] for r in accepted.records("stop")] == [stops.DIED, looks.APPROVAL] and last(accepted)["code"] == looks.APPROVAL
@@ -266,7 +282,7 @@ def test_no_reason_holds_a_secret_and_no_record_a_place_on_this_machine(accepted
     prepare(accepted)
     accepted.factory("plan", "run", PLAN, "--project", accepted.project.repo)
     record, note = accepted.records("stop")[-1].data, last(accepted)
-    for text in (record["text"], record["next"], note["text"], note["next"]):
+    for text in (record["text"], record["next"], note["text"], note["next_step"]):
         assert TOKEN not in text
     for text in (record["text"], record["next"]):
         assert str(accepted.tmp) not in text and "--project" not in text, record
@@ -361,7 +377,7 @@ def test_a_refused_start_of_a_single_run_is_recorded_until_the_task_goes_on(sing
     refused = single.factory("run", TASK, "--json").json
     (stop,) = single.records("stop")
     assert refused["error"]["code"] == "not_approved" == stop.data["code"] == last(single, TASK)["code"] and stop.data["task"] == TASK
-    assert last(single, TASK)["next"].startswith(f"factory approve task {TASK}")
+    assert last(single, TASK)["next_step"].startswith(f"factory approve task {TASK}")
     single.clock.advance(2)
     single.to_evidence()
     assert last(single, TASK) is None and len(single.records("stop")) == 1      # the evidence says how the run ended
@@ -392,7 +408,36 @@ def test_a_killed_resume_is_told_for_its_task(single):
     """Issue #151: the run is still open, so the next step is to resume it."""
     assert single.factory("approve", "task", TASK).code == 0 and single.factory("run", TASK, "--no-wait").code == 0
     killed(single, TASK, f"resume {single.run_id()}")
-    assert last(single, TASK)["code"] == stops.DIED and f"resume {single.run_id()}" in last(single, TASK)["next"]
+    assert last(single, TASK)["code"] == stops.DIED and f"resume {single.run_id()}" in last(single, TASK)["next_step"]
+
+
+# ---------------------------------------------------------------- what every reader shows
+
+@pytest.mark.req("FR-166", "FR-182")
+def test_the_public_view_carries_a_recorded_stop_without_its_next_step_and_never_a_note(accepted):
+    """Issue #151: a note belongs to this machine."""
+    def shown():
+        context = context_of(accepted)
+        made = export.answers(context.project, context.read(), planning.plans_data(context, context.read()))
+        return next(answer for name, answer in made.items() if name.endswith("/plans"))["data"]["plans"][0]["last_stop"]
+    main_ahead(accepted)
+    plan_run(accepted)
+    assert shown()["code"] == default_branch.AHEAD and shown()["next_step"] is None
+    accepted.clock.advance(2)
+    recording_key_missing(accepted)
+    plan_run(accepted)
+    assert last(accepted)["record"] is None and shown()["code"] == default_branch.AHEAD
+
+
+@pytest.mark.req("FR-146", "FR-149")
+def test_a_recorded_stop_is_an_event_and_the_reason_a_plan_waits_to_be_run(accepted):
+    """Issue #151."""
+    main_ahead(accepted)
+    plan_run(accepted)
+    (item,) = accepted.factory("inbox", "--json").json["data"]["items"]
+    assert item["kind"] == "run_plan" and "it stopped last: the local main has 1 commit" in item["reason"]
+    event = accepted.factory("overview", "--json").json["data"]["activity"]["events"][-1]
+    assert (event["kind"], event["text"]) == ("stop", f"stopped: {default_branch.AHEAD}")
 
 
 # ---------------------------------------------------------------- the rule for a merge

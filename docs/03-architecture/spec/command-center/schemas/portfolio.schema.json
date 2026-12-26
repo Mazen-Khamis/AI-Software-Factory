@@ -774,7 +774,8 @@
                   "session-end",
                   "plan-control",
                   "role-run",
-                  "review"
+                  "review",
+                  "stop"
                 ],
                 "x-status": "Implemented",
                 "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"

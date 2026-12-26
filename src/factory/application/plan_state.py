@@ -50,16 +50,10 @@ def state_of(repo: Path | str, head: str, plan: dict[str, Any], records: list, s
     file = {"kind": "plan", "ref": plan_id, "state": plan_module.plan_state(repo, head, plan_id)}
     changed = not seen.finished and not any(file in record.data["covers"] for record in approvals)
     code, text, command = _state(plan_id, approval, seen)
-    stop = last_recorded_stop(records, plan_id) if code in (GOES_ON, WAITS) else None
-    return PlanState(code, text + (f"; it stopped last: {stop}" if stop else ""), command,
+    return PlanState(code, text, command,
                      code not in (FINISHED, NOT_APPROVED) and seen.asks_for_something, approval, bool(approval) or changed,
                      tuple(task.id for task in seen.tasks if task.unapproved), tuple(seen.starts),
                      tuple(task.run for task in seen.tasks if task.id in seen.starts and task.phase in (views.REVIEW, views.TO_MERGE)))
-
-
-def last_recorded_stop(records: list, plan_id: str) -> str | None:
-    """Why the last `plan run` of the plan stopped, as its records say. No record holds it yet: issue #151 adds it here."""
-    return None
 
 
 def _missing_approval(plan_id: str, approved: bool, seen: looks.Look) -> str | None:
@@ -131,12 +125,13 @@ def plan_of_tasks(repo: Path | str, head: str) -> dict[str, str]:
 
 
 def last_activity(records: list, plan_id: str, events: list[dict[str, Any]]) -> dict[str, str] | None:
-    """The newest record of the plan: its approvals and controls, and everything of its runs. None without one."""
+    """The newest record of the plan: its approvals and controls, and everything of its runs. A stop is no
+    activity; it is shown as `last_stop`. None without one."""
     approvals = {record.id for record in plan_module.plan_approvals(records, plan_id)}
     runs = {record.data["run"] for record in records if record.kind == "workorder" and record.data["starts_from"]["approval"] in approvals}
     budget = {record.id for record in records if record.kind == "blocker" and record.data["event"].get("ref") == plan_id}
     for record, event in zip(reversed(records), reversed(events)):
-        if (record.data.get("plan") == plan_id or event["run"] in runs or record.id in budget
+        if record.kind != "stop" and (record.data.get("plan") == plan_id or event["run"] in runs or record.id in budget
                 or record.kind == "decision" and record.data["blocker"] in budget):
             return {"at": record.data["created"], "record": record.id}
     return None

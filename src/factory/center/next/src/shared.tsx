@@ -2,6 +2,7 @@
 // or as "not available" (FR-164).
 import {Fragment,createContext,useContext,useState,type ReactNode} from 'react'
 import type {Envelope} from '../generated/envelope'
+import type {Workflow} from '../generated/workflow'
 import {NOT_IN_SNAPSHOT,readOnly,type Loaded} from './data'
 
 export const Refresh = createContext<() => void>(() => {})
@@ -45,6 +46,13 @@ export function Command({text}:{text:string}) {
   if (readOnly) return null
   return <span className="command"><code>{text}</code>
     <button type="button" onClick={copy} aria-label={'Copy the command ' + text}>Copy</button><span role="status">{message}</span></span>
+}
+
+// Why the last process that followed a plan or a task stopped (issue #151), whoever started it; nothing where none is known.
+export function LastStop({of}:{of?:NonNullable<Workflow['requirements'][number]['tasks'][number]['last_stop']>|null}) {
+  if (!of) return null
+  return <p>Stopped last · <Value of={of.at} format={when}/> · <code>{of.code}</code><br/>{of.text}{of.next_step && !readOnly && <><br/>Next · {of.next_step}</>}
+    <br/><span className="dim">{of.record ? <>Recorded · <Value of={of.record}/></> : 'Known on this machine only'}</span></p>
 }
 
 export function Facts({rows}:{rows:[string,ReactNode][]}) {

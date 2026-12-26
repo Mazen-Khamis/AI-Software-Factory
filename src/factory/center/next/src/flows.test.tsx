@@ -227,6 +227,24 @@ it('#148 W13 W15 W17 FR-164 every state of a plan is said with shape, word, reas
   page.unmount()
 })
 
+it('#151 FR-182 a plan says why it stopped last, when, and what comes next; one without a stop says nothing', async () => {
+  serve(url => fixtureFor(url, {plans:'states', 'plan-live':'empty'}))
+  const page = await view('plans','trusscalc')
+  const stop = fixture('plans.states').data.plans.find((plan:{last_stop?:unknown}) => plan.last_stop).last_stop
+  const shown = card(page.container,'ready_to_continue').textContent
+  for (const part of ['Stopped last', stop.code, stop.text, 'Next · ' + stop.next_step, stop.record]) expect(shown).toContain(part)
+  expect(page.text().match(/Stopped last/g)).toHaveLength(1)
+  page.unmount()
+})
+
+it('#151 FR-150 a task says why its single run stopped last, also while only this machine knows it', async () => {
+  serve(url => fixtureFor(url))
+  const page = await view('workflows','trusscalc')
+  expect(page.text()).toContain('not_approved')
+  expect(page.text()).toContain('Known on this machine only')
+  page.unmount()
+})
+
 it.each([
   ['finished', [], 'The plan is finished.'], ['paused', ['Resume the plan'], 'The plan is paused: resume it first.'],
   ['not_approved', ['Approve the plan'], 'The plan is not approved.'], ['not_started', ['Start the plan','Pause the plan'], 'The plan is approved in its current states.'],

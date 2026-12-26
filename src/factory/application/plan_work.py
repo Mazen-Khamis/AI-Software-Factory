@@ -271,15 +271,15 @@ class _Work:
         """The end when nothing of the plan moves by itself any more: finished, or what the first of its tasks waits for."""
         if seen.finished:
             return End(looks.FINISHED, looks.finished_text(self.plan["id"], seen), self.context.next_from_inbox())
-        waiting = [task for task in seen.tasks if not task.done]
+        waiting, again = [task for task in seen.tasks if not task.done], command(self.context.command(f"plan run {self.plan['id']}"))
         text = "; ".join(f"{task.id} waits: {self._waits_for(task)}" for task in waiting)
         if self.review_waits:                                # a review failed or was refused: the next run retries it (FR-187)
-            return End(looks.REVIEW_FAILED, text, command(self.context.command(f"plan run {self.plan['id']}")))
+            return End(looks.REVIEW_FAILED, text, again)
         first = next((code for code, holds in (
             (looks.MERGE_REFUSED, any(t.phase == views.TO_MERGE for t in waiting)),
             (looks.START_REFUSED, any(t.id in self.refused for t in waiting)),
             (looks.APPROVAL, any(t.phase == views.REVIEW for t in waiting))) if holds), looks.WAITS)
-        return End(first, text, self.context.next_from_inbox())
+        return End(first, text, self.context.next_from_inbox() or again)
 
     def _waits_for(self, task: looks.TaskLook) -> str | None:
         return self.refused.get(task.run) or self.refused.get(task.id) or task.waits_for

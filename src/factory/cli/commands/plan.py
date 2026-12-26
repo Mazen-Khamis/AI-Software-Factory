@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from factory import roles as roles_module
 from factory.application import plan as planning, plan_work, views
-from factory.cli.commands._shared import Result, Session
+from factory.cli.commands._shared import Result, Session, show_stop
 
 STATE_TEXT = {"finished": "finished", "paused": "paused", "budget_exceeded": "over budget", "blocked": "blocked, needs a decision",
               "not_approved": "waits for your approval", "waits_for_approval": "a change waits for your approval",
@@ -29,6 +29,7 @@ def plan_status(session: Session, args) -> Result:
     out.show(f"state: {STATE_TEXT[data['state']['code']]}; {data['state']['text']}", "yellow" if data["state"]["waits_for_owner"] else None)
     if data["last_activity"]:
         out.show(f"last activity: {data['last_activity']['at']}, {data['last_activity']['record']}")
+    show_stop(out, data["last_stop"])
     for failed in data["failed_role_runs"]:
         where = f"the answer of the model is kept at {failed['kept']}" if failed["kept"] else "the answer of the model is not kept on this machine"
         out.show(f"role run {failed['role_run']} of the {roles_module.BY_KEY[failed['role']].name} on {failed['run']} failed: "
