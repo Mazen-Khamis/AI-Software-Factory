@@ -89,7 +89,7 @@ def checkout_problem(folder: Path | str | None = None) -> str | None:
 
 def _filter_problem(listed: bytes) -> str | None:
     """A filter the clone brings along runs a program and can hide a change from `git status`. One that the owner's own
-    configuration sets alike, as `git lfs install --local` does, is his."""
+    configuration sets alike, as `git lfs install --local` does, is theirs."""
     fields = listed.split(b"\0")
     settings = [(scope in (b"local", b"worktree"), entry) for scope, entry in zip(fields[::2], fields[1::2])]
     own = {entry.split(b"\n")[0]: entry for of_the_clone, entry in settings if not of_the_clone}
