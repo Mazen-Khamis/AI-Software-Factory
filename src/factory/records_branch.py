@@ -83,6 +83,8 @@ from factory import local_cache
 from factory.records import RecordError, load_record
 
 DEFAULT_BRANCH = "main"
+# No hook and no monitor command of the clone runs when the records are read or written (issue #139): a folder that is not there.
+_NO_PROGRAMS = ("-c", f"core.hooksPath={Path(__file__).with_name('no-hooks')}", "-c", "core.fsmonitor=false")
 RECORDS_BRANCH = "factory-records"
 SIGNERS_PATH = ".factory/allowed_signers"
 FRAME_PATH = ".factory/frame.yaml"
@@ -282,9 +284,9 @@ class RecordsBranch:
         full_env = dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {}))
         if interactive:
             # ssh-keygen may ask for a passphrase on the terminal: do not take stdin away.
-            return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env,
+            return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env, input=stdin,
+        return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env, input=stdin,
                               stdin=None if stdin is not None else subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 

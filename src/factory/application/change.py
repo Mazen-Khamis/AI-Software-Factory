@@ -13,7 +13,7 @@ from factory.application.errors import Refused, Usage, action, command
 from factory.application.keys import _approving_key, _rejecting_key, _session_for, _with_key
 from factory.application.recording import (
     _as, _decide_command, _human, _pushed_or_not, _signer, _write, approve_change, merge_change, merge_owner_change, push_if_ahead,
-    records_of, REMOTE, unpushed,
+    PlanPaused, records_of, REMOTE, unpushed,
 )
 from factory.application.session import end_if_spent
 from factory.application.task import _next_of_phase, _run_of
@@ -190,7 +190,6 @@ def merge(context: Context, run: str) -> Result:
     key = _with_key(context, "recording")
     run = _run_of(context, run)
     view = context.view(run)
-    _not_paused(context, view)
 
     def merged_before() -> Result | None:
         commit = views.merge_commit(context.project, view)
@@ -204,7 +203,9 @@ def merge(context: Context, run: str) -> Result:
     if (before := merged_before()) is not None:
         return before
     try:
-        step = merge_change(context.project, context.github, key, run)
+        step = merge_change(context.project, context.github, key, run, context.read())
+    except PlanPaused as exc:
+        raise Refused("plan_paused", str(exc), command(context.command(f"plan resume {exc.plan}"))) from None
     except ChangeRefused as exc:
         subprocess.run(["git", "-C", str(context.project), "fetch", "--quiet", "--no-tags", REMOTE, "main"],
                        stdin=subprocess.DEVNULL, capture_output=True)
@@ -224,16 +225,6 @@ def merge(context: Context, run: str) -> Result:
     return Result("refused", data, _after_refused_merge(context, step, f"merge {run}"),
                   {"code": "merged_tree_differs" if step.merged else "merge_refused",
                    "text": f"{step.action}: " + "; ".join(step.reasons)})
-
-
-def _not_paused(context: Context, view: views.RunView) -> None:
-    """Nothing of a paused plan is merged until the owner resumes it (FR-182, proposed)."""
-    records = context.read()
-    plan_id = plan_module.plan_of_approval(records, view.order.data["starts_from"]["approval"])
-    paused = plan_module.paused_by(records, plan_id) if plan_id else None
-    if paused is not None:
-        raise Refused("plan_paused", f"the plan {plan_id} is paused by {paused.id} ({paused.data['reason']}); nothing of it is merged "
-                      "until it is resumed", command(context.command(f"plan resume {plan_id}")))
 
 
 def _after_refused_merge(context: Context, step, again: str) -> dict[str, str] | None:

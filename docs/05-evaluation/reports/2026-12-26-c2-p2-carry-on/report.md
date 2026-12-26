@@ -17,6 +17,8 @@ Branch `wp/c2-p2-carry-on`, on P1, P3, P10 and P6. Fixes #139 (W6, W11, W16, W18
 - **W11.** "Continue the draft" on the draft page and on the intent page (`POST …/intents/{task}/continue`). `factory intent TASK` now first takes the result of a job that already ran; before, it always started and paid for a new one. A finished job is collected without a click; a **new** job is started by a click only.
 - **Never twice.** `application/alone.py`: a lock of the operating system per project, for `run`, `resume`, `verify` and `plan run`, and per draft. A second process is refused with `at_work`. The lock ends with its process.
 - **No endless repetition.** A refusal is not tried again until the records or `main` changed. What can pass by itself is tried again after 30 seconds, then growing pauses up to 10 minutes, twelve times.
+- **A pause holds at once (follow-up of the review).** A look at a plan may take minutes, because a review or GitHub answers slowly. The records are now asked again directly before each review, approval, merge, start and request for a correction; a pause, a blocker or the budget written meanwhile ends the plan with its reason. The pause is also checked inside the merge of the core (`merge_change`), so `factory merge` and the script `tools/owner/merge.py` are held too.
+- **No planted program runs (follow-up of the review).** When `main` is fetched and moved, Git runs no hook and no `core.fsmonitor` command of the clone, and sees no `FACTORY_*` variable and no credential of a role. The same two switches now hold when the records are read or written (`records_branch.py`), because a test showed that such a command ran at every reading of the records, with the variables of the keys in its environment.
 - **Stop.** The watcher ends first, then the sessions, then the plans are paused. After that nothing starts.
 
 To see the rule: `docs/03-architecture/spec/command-line.md`, sections 4.4 and 4.5.
@@ -27,7 +29,7 @@ To see the rule: `docs/03-architecture/spec/command-line.md`, sections 4.4 and 4
 - `factory pull` is a command of its own, because the server itself must not call GitHub (IR-025).
 - A run of a plan task that you started alone counts as the start of its plan: the records do not tell the two apart. In a session the plan then goes on.
 - A session that ends stops new steps. A step that already runs ends by itself, as after a click.
-- Files outside my ownership: `runs.py` (a patient `advance`), `application/task.py`, `intent.py`, `change.py`, `recording.py`, `context.py` (small), `routes.py`, `jobs.py` (the operation `continueDraft`), `adapters.py`, `server.py`, `export.py` (the word `pull`), `cli/app.py`, `Draft.tsx`, `Intent.tsx`, `actions.ts`, `drafts.ts`.
+- Files outside my ownership: `runs.py` (a patient `advance`), `application/task.py`, `intent.py`, `change.py`, `recording.py`, `context.py` (small), `records_branch.py` (two switches for Git), `routes.py`, `jobs.py` (the operation `continueDraft`), `adapters.py`, `server.py`, `export.py` (the word `pull`), `cli/app.py`, `Draft.tsx`, `Intent.tsx`, `actions.ts`, `drafts.ts`.
 
 ## 4. Questions for the owner
 
@@ -37,6 +39,9 @@ To see the rule: `docs/03-architecture/spec/command-line.md`, sections 4.4 and 4
 ## 5. Uncertain or not done
 
 - **The suite and the server did not run on Windows.** The coordinator ran two parts there afterwards with a throwaway script and throwaway repositories: the lock (a second process is refused with `at_work`, also for a draft; free again after the release and after the holder was killed), and the held file (`main_held`, no file of the clone changed, moved forward once the file was free). Please try once: `factory serve --session`, and in a second terminal `factory run` of the same project; it must say `at_work`.
+- **A planted `core.fsmonitor` command still runs in one place:** the rule of the gate (`merge_rule.py`, `_git`) reads diffs without the switch when the core grades or merges a change. I left it, because this package changes neither the rule nor the gate. Other Git calls of the core that do not read the index were not examined one by one. It needs somebody who can write into `.git` of the clone. Proposal: a small package that gives every Git call of the core one hardened way, the gate included.
+- **A pause that is only on GitHub does not hold yet.** The core reads the records branch of this clone and does not fetch it before each act. A pause written in another clone and pushed counts here once somebody fetched the records branch.
+- A pause written in the moment between the last question and the act itself, some milliseconds to the length of one call of GitHub, is seen at the next look; an act that has begun is finished.
 - No test against the real GitHub; the scenario uses the simulated GitHub and the test adapter.
 - `factory pull` starts one process every 30 seconds while a session is open and no plan runs. The cost on Windows was not measured.
 - A server that stops ends a running `resume` or `intent --collect` at once. The records keep what was written; the next start goes on from there.
@@ -51,7 +56,7 @@ All in the container.
 | Check | Result |
 |---|---|
 | The defect on the code before (98b702a): the owner merges the change of a plan on GitHub, then `plan run` | fails: `refused`, "the task branch … has no open pull request"; the second task never starts. With this package it starts |
-| `python -m pytest -q -n 6` | 2582 passed, 15 skipped in 690.76 s |
+| `python -m pytest -q -n 6` | first delivery: 2582 passed, 15 skipped; with the follow-up of the review: 2598 passed, 15 skipped in 838.61 s |
 | page: `npm run build`, `npm test` | built; 246 passed; a second build leaves `dist` unchanged |
 | `actionlint`, `make_gate_script.py --check`, `check_packages.py` | exit code 0 each |
 | `check_protected_files.py origin/main HEAD` | "no finding", exit code 0 |
