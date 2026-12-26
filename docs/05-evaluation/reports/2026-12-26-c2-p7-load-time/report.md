@@ -154,3 +154,7 @@ Load below 1.2 on 12 processors, 900 records, 3 rounds in turn, median in second
 | one project | warm, new process | 0.008 | 0.007 | 0.009 | 3 → 3 |
 
 This answers the open point of section 10: the other packages cost no load time; the longer times there came from the busy machine.
+
+## 12. A false alarm "set back or replaced", found by CI
+
+CI failed once here and once in P5 (#163) with "the branch does not descend from the last checked head". Nothing was set back: a record was written between the two looks of a reader, first at the branch, then at the head checked last. `main` has the same order. The fix of P5 is taken over unchanged: `read_records` reads the stored head first, and looks again up to four times within 0.23 s before it refuses. A branch that was really set back is refused as before. Two tests in `test_records_branch.py` fail on the old code and pass on the new.
