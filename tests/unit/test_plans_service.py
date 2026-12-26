@@ -260,6 +260,9 @@ def test_the_end_of_serve_pauses_the_plans_and_says_what_the_core_answered(monke
         def __init__(self):
             self.stopped = False
 
+        def sessions(self):
+            return []
+
         def stop(self):
             self.stopped = True
             return [{"outcome": "done", "error": None},

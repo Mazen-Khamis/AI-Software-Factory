@@ -319,8 +319,9 @@ def _plan_problems(repo: Path | str, tree: str, draft: Draft, present: list[str]
 
 
 def delete(repo: Path | str, remote: str, draft: Draft) -> None:
-    """The branch of the draft is removed, on the remote and here, after it was merged."""
-    pushed = _git(repo, "push", "--no-verify", "--quiet", remote, "--delete", f"refs/heads/{draft.branch}", user_config=True)
+    """The branch of the draft is removed, on the remote and here, after it was merged; only if it is still at the merged head."""
+    pushed = _git(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{draft.branch}:{draft.head}", remote,
+                  "--delete", f"refs/heads/{draft.branch}", user_config=True)
     if pushed.returncode != 0:
         raise DraftError(f"the branch {draft.branch} could not be deleted on {remote}: {_text(pushed.stderr)}")
     _git(repo, "update-ref", "-d", f"refs/heads/{draft.branch}", draft.head)

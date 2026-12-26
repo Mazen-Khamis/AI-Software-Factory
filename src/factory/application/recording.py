@@ -16,11 +16,11 @@ import yaml
 
 import factory.adapters
 import factory.records_branch
-from factory import project_setup
+from factory import plan as plan_module, project_setup
 from factory.application import seams, views
 from factory.application.context import _now, _time
 from factory.application.errors import Refused, command
-from factory.merge import Merge
+from factory.merge import ChangeRefused, Merge
 from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController
@@ -32,6 +32,7 @@ REMOTE = "origin"
 # what `RunController.advance` says while a run has not ended
 STILL_OPEN = ("nothing: the run is pending", "nothing: the run is running", "start requested again",
               "termination requested", "not started")
+NO_ANSWER = "no answer yet"             # what it says while a status nobody can tell is only asked again
 
 
 def records_of(repo_dir, remember_checks: bool = False):
@@ -161,9 +162,25 @@ def approve_change(repo_dir, github, key, run: str, note: str | None = None, *, 
                                                                                default_head=default_head, graded=graded)
 
 
-def merge_change(repo_dir, github, key, run: str):
-    """Merge the approved change of a run, by the core (FR-032). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).merge(run, key)
+class PlanPaused(ChangeRefused):
+    """The change belongs to a paused plan: nothing of it is merged until the owner resumes it (FR-182, proposed)."""
+
+    def __init__(self, plan: str, paused) -> None:
+        super().__init__(f"the plan {plan} is paused by {paused.id} ({paused.data['reason']}); nothing of it is merged until it is resumed")
+        self.plan = plan
+
+
+def merge_change(repo_dir, github, key, run: str, known: list | None = None):
+    """Merge the approved change of a run, by the core (FR-032). Returns the step of the core. Every caller comes through here,
+    so the pause of its plan is asked here; `known` are the records as they are now, if the caller has read them."""
+    branch = records_of(repo_dir)
+    records = branch.read_records() if known is None else known
+    order = next((r for r in records if r.kind == "workorder" and r.data["run"] == run), None)
+    plan_id = plan_module.plan_of_approval(records, order.data["starts_from"]["approval"]) if order else None
+    paused = plan_module.paused_by(records, plan_id) if plan_id else None
+    if paused is not None:
+        raise PlanPaused(plan_id, paused)
+    return Merge(repo_dir, branch, github).merge(run, key)
 
 
 def merge_owner_change(repo_dir, github, branch: str, project: str | None = None):

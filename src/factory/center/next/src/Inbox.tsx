@@ -4,7 +4,8 @@
 import type {ReactNode} from 'react'
 import type {Inbox as InboxData} from '../generated/inbox'
 import {Act} from './Act'
-import {useResource} from './data'
+import {ChangeActions,type RunRow} from './Change'
+import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
@@ -16,22 +17,24 @@ const KINDS:Record<Item['kind'],string> = {approve_states:'▲ States to approve
 
 export function Inbox({project,query,revision}:{project?:string, query:string, revision:number}) {
   const loaded = useResource('inbox', 'inbox' + query, revision)
-  return <section><h2>Needs you <small>{ready(loaded)?.count}</small></h2>
+  return <section><h2>{readOnly ? 'What waits' : 'Needs you'} <small>{ready(loaded)?.count}</small></h2>
     <Resource of={loaded} title="Inbox">{inbox => {
       const items = inbox.items.filter(item => !project || item.project === project)
-      if (!items.length) return <p className="dim">Nothing waits for you. States to approve, changes to approve, blockers, changes ready to merge and open runs appear here.</p>
+      if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. States to approve, changes to approve, blockers, changes ready to merge and open runs appear here.</p>
       const projects = [...new Set(items.map(item => item.project))]
-      return projects.map(id => <ProjectItems key={id} project={id} items={items.filter(item => item.project === id)} query={query} revision={revision}/>)
+      return projects.map(id => <ProjectItems key={id} project={id} inbox={loaded} items={items.filter(item => item.project === id)} query={query} revision={revision}/>)
     }}</Resource>
   </section>
 }
 
-function ProjectItems({project,items,query,revision}:{project:string, items:Item[], query:string, revision:number}) {
+function ProjectItems({project,inbox,items,query,revision}:{project:string, inbox:Loaded<InboxData>, items:Item[], query:string, revision:number}) {
   const session = useSession(project,query,revision)
-  return <>{items.map((item,index) => <WaitingItem key={item.task + (item.record ?? index)} item={item} session={ready(session)}/>)}</>
+  const runs = ready(useResource('project', 'projects/' + encodeURIComponent(project) + query, revision))?.runs
+  return <>{items.map((item,index) => <WaitingItem key={item.task + (item.record ?? index)} item={item} inbox={inbox} session={ready(session)}
+    row={runs?.find(run => run.run === item.run)}/>)}</>
 }
 
-function WaitingItem({item,session}:{item:Item, session?:Session}) {
+function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData>, row?:RunRow, session?:Session}) {
   const ids = {project:item.project, task:item.task, run:item.run ?? undefined, blocker:item.record ?? undefined}
   const facts:[string,ReactNode][] =[['Project', <Value of={item.project}/>], ['Task', <Value of={item.task}/>],
     ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', item.reason]]
@@ -42,12 +45,11 @@ function WaitingItem({item,session}:{item:Item, session?:Session}) {
     <p className="dim">Run <Value of={item.run}/> · Record <Value of={item.record}/> · Since <Value of={item.since} format={when}/> ·
       Decision by <Value of={item.decision_by}/></p>
     <div className="controls">
-      {item.kind === 'approve_change' && item.run && <><Act op="approveChange" ids={ids} facts={facts} session={session}/>
-        <Act op="rejectChange" ids={ids} facts={facts} session={session}/></>}
+      {(item.kind === 'approve_change' || item.kind === 'merge') && item.run &&
+        <ChangeActions project={item.project} task={item.task} run={item.run} inbox={inbox} row={row} session={session}/>}
       {item.kind === 'approve_states' && <Act op="approveStates" ids={ids} facts={facts} session={session}/>}
       {item.kind === 'blocker' && item.record && <><Act op="decideBlockerRetry" ids={ids} facts={facts} session={session}/>
         <Act op="decideBlockerAbandon" ids={ids} facts={facts} session={session}/></>}
-      {item.kind === 'merge' && item.run && <Act op="mergeChange" ids={ids} facts={facts}/>}
       {item.kind === 'open_run' && item.run && <><Act op="resumeRun" ids={ids} facts={facts}/><Act op="verifyRun" ids={ids} facts={facts}/></>}
       {item.command && <Command text={item.command}/>}
     </div>

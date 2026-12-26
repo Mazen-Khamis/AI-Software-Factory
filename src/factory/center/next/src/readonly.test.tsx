@@ -71,3 +71,40 @@ it('FR-194 F2 the snapshot shows a draft with its questions and answers, and no 
   expect(page.text()).toContain('Not answered yet.')
   page.unmount()
 })
+
+// #150 W10: what a visitor reads, on every screen and in every state: no command, no word of the owner's terminal, no path
+// of a machine, no action offered. The fixtures hold commands and folders on purpose: here the page itself must not show them.
+const HINTS = [/\bfactory (serve|approve|plan|run|merge|decide|session|projects|gm|intent|reject|resume|verify)\b/, /terminal/i, /--[a-z]/,
+  /[A-Z]:\\|\/(home|Users)\//, /\byour?\b/i, /\b(Act|Refresh|Register)\b/, /Write an intent|Answer every|read it$/]
+const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/workflows', '#/evidence', '#/activity', '#/agents', '#/costs',
+  '#/projects/trusscalc', '#/projects/trusscalc/session', '#/projects/trusscalc/intent', '#/projects/trusscalc/plans', '#/projects/trusscalc/workflows',
+  '#/projects/trusscalc/drafts', '#/projects/trusscalc/drafts/tasks/TASK-0003', '#/projects/trusscalc/drafts/tasks/TASK-0004',
+  '#/projects/trusscalc/drafts/tasks/TASK-0008', '#/projects/trusscalc/drafts/tasks/TASK-0007', '#/unknown']
+const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries({...snapshot,
+  'projects/trusscalc/drafts/TASK-0008':fixture('draft.plan'), 'projects/trusscalc/drafts/TASK-0007':fixture('draft.approved')})
+  .map(([key,held]) => [key, cases[held.resource] ? fixture(held.resource + '.' + cases[held.resource]) : held]))
+const STATES:Record<string,Record<string,unknown>> = {
+  normal:cased({}),
+  'no session':cased({session:'empty'}),
+  empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
+  'stale or partial':(({portfolio:_, ...rest}) => rest)(cased({overview:'partial', session:'empty'})),
+  error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', workflow:'error', session:'error', portfolio:'error'}),
+  'not in the snapshot':{}
+}
+
+it.each(Object.keys(STATES).flatMap(state => SCREENS.map(hash => [state,hash])))('#150 W10 FR-166 FR-194 %s, %s: nothing a visitor cannot use is shown', async (state,hash) => {
+  const held = {...snapshot}
+  Object.keys(snapshot).forEach(key => delete snapshot[key])
+  Object.assign(snapshot, STATES[state])
+  try {
+    const page = await open(hash)
+    await flush()
+    const main = page.container.querySelector('main')!.textContent!
+    for (const hint of HINTS) expect(main).not.toMatch(hint)
+    expect(page.container.querySelectorAll('main button, main textarea, main input, main .command, a[href$="/intent"]')).toHaveLength(0)
+    page.unmount()
+  } finally {
+    Object.keys(snapshot).forEach(key => delete snapshot[key])
+    Object.assign(snapshot, held)
+  }
+})

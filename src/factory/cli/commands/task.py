@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from factory.application import change, task as tasks
+from factory.application import change, default_branch, task as tasks
 from factory.application.errors import Usage
 from factory.cli.commands._shared import Result, Session
 
@@ -11,12 +11,17 @@ from factory.cli.commands._shared import Result, Session
 def approve_task(session: Session, args) -> Result:
     """Approves the states of a task (FR-030); with `--again` also when an approval of these states exists."""
     return tasks.approve_task(session, args.task, args.note, again=args.again, from_draft=args.from_draft, poll=args.poll,
-                              session_only=args.session)
+                              session_only=args.session, draft_head=args.draft_head)
 
 
 def run(session: Session, args) -> Result:
     """Writes the work order, starts the agent and follows the run to its evidence or blocker (FR-060)."""
     return tasks.run(session, args.task, no_wait=args.no_wait, poll=args.poll)
+
+
+def pull(session: Session, args) -> Result:
+    """Brings the local default branch forward to the one of origin (issue #139)."""
+    return default_branch.pull(session)
 
 
 def resume(session: Session, args) -> Result:

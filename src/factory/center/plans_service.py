@@ -51,8 +51,11 @@ def end_sessions_at_stop(projects: list[Path]) -> None:
     _SESSIONS[:] = projects
 
 
+NO_ANSWER = {"outcome": "environment", "data": {}, "error": {"code": "core_not_answered", "text": "the plan ended without an answer"}}
+
+
 class PlanRefused(Exception):
-    """A plan the service does not start: another plan of the project runs."""
+    """A plan the service does not start: another plan of the project runs, or the server stops."""
 
 
 def child_environment(environment: dict[str, str]) -> dict[str, str]:
@@ -95,14 +98,16 @@ class PlanService:
     def __init__(self, start_process: Callable[[list[str], Path | None, bool], Any] = spawn,
                  read_records: Callable[[Path], list] = lambda project: records_of(project, remember_checks=True).read_records(),
                  sessions: Callable[[], list[Path]] = lambda: list(_SESSIONS)) -> None:
-        self._start, self._records, self._sessions = start_process, read_records, sessions
+        self._start, self._records, self.sessions = start_process, read_records, sessions
         self._plans: dict[str, Running] = {}
-        self._lock = threading.Lock()
+        self._lock, self._closed = threading.Lock(), False
 
     def start(self, project: Path, plan: str) -> dict[str, Any]:
         """Starts `plan run` of the plan. Raises PlanRefused while another plan of the project runs."""
         with self._lock:
             busy = [p.plan for p in self._plans.values() if p.project == project and p.process.poll() is None]
+            if self._closed:
+                raise PlanRefused("the server stops; no plan starts any more")
             if busy:
                 raise PlanRefused(f"the plan {busy[0]} of this project runs; one plan runs at a time per project")
             answer = local_cache.state_folder(project) / "plans" / f"{plan}.json"
@@ -128,17 +133,30 @@ class PlanService:
             running.ended = resources.now()
         answer = _answer_of(running.answer) if running.ended else None
         if running.ended and answer is None:
-            answer = {"outcome": "environment", "data": {}, "error": {"code": "core_not_answered", "text": "the plan ended without an answer"}}
+            answer = NO_ANSWER
         records = self._records(running.project)
         return {"plan": plan, "folder": str(running.project), "state": self._state(running, answer, records),
                 "started": running.started, "ended": running.ended,
                 "stopped_by": answer["data"].get("stopped_by") if answer else None,
                 "last_record": _last_new(records, running.records_before), "error": answer["error"] if answer else None}
 
+    def running(self, project: Path) -> str | None:
+        """The plan of the project that runs in a process of this server."""
+        return next((p.plan for p in list(self._plans.values()) if p.project == project and p.process.poll() is None), None)
+
+    def answer(self, plan: str) -> dict[str, Any] | None:
+        """What `plan run` answered when the plan this server started last ended; None while it runs, or if it never started it."""
+        running = self._plans.get(plan)
+        if running is None or running.process.poll() is None:
+            return None
+        return _answer_of(running.answer) or NO_ANSWER
+
     def stop(self, wait: float = STOP_WAIT, sleep: Callable[[float], None] = time.sleep) -> list[dict[str, Any]]:
         """At the stop of the server: the core ends each session of the server, then pauses each running plan; each plan is
-        given `wait` seconds to end, then ended. Returns the answers of the pauses."""
-        for project in self._sessions():
+        given `wait` seconds to end, then ended. No plan starts after it. Returns the answers of the pauses."""
+        with self._lock:
+            self._closed = True                     # nothing starts beside the stop, neither a click nor the watcher
+        for project in self.sessions():
             self._ask_core(project, "session", "close", terminal=True)
         running = [p for p in self._plans.values() if p.process.poll() is None]
         paused = [self._ask_core(p.project, "plan", "pause", p.plan, "--reason", PAUSE_REASON, terminal=True) for p in running]

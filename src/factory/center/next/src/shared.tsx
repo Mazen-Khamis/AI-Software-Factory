@@ -70,11 +70,13 @@ export function Next({of}:{of:Envelope['next']}) {
   return <p>Next · {'command' in of ? <Command text={of.command}/> : of.action}</p>
 }
 
-// The loading, missing and error state of a resource; `children` draws the normal and the empty state from the data.
+// The loading, missing and error state of a resource (a visitor of the snapshot reads no reason of the core,
+// FR-166); `children` draws the normal and the empty state from the data.
 export function Resource<T>({of,title,children}:{of:Loaded<T>, title:string, children:(data:T) => ReactNode}) {
   if (of.state === 'loading') return <p role="status">Loading {title}…</p>
   if (of.state === 'missing') return <p className="dim">{title}: {NOT_IN_SNAPSHOT}.</p>
   if (of.state === 'absent') return <p className="dim">{title}: {NOT_AVAILABLE} · this server has no such resource yet.</p>
+  if (of.state === 'error' && readOnly) return <p className="dim">{title}: {NOT_AVAILABLE} in this snapshot.</p>
   if (of.state === 'error') return <div role="alert"><p>{title} not available: {of.text}.</p><Next of={of.next}/></div>
   return <>{children(of.data)}</>
 }

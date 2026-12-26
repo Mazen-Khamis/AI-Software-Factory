@@ -60,11 +60,12 @@ function Live({plan,query}:{plan:string, query:string}) {
   const live = read.live
   return <p role="status" aria-live="polite">Live · <strong className={live.state}>{live.state.replace('_',' ')}</strong> · started <Value of={live.started} format={when}/>
     {live.ended && <> · ended <Value of={live.ended} format={when}/></>} · last record <Value of={live.last_record?.id ?? null}/>
-    {live.stopped_by && <><br/>{live.stopped_by}</>}{live.error && <><br/><span className="blocked">■ {live.error.code} · {live.error.text}</span></>}</p>
+    {live.stopped_by && !readOnly && <><br/>{live.stopped_by}</>}
+    {live.error && !readOnly && <><br/><span className="blocked">■ {live.error.code} · {live.error.text}</span></>}</p>
 }
 
 // The team the rules chose for the plan, each role with the reason (RC-016): shown, never configured here.
-function Team({team}:{team:Plan['team']}) {
+export function Team({team}:{team:Plan['team']}) {
   return <table><thead><tr><th scope="col">Role</th><th scope="col">Specialisation</th><th scope="col">Selected because</th><th scope="col">Runs in the factory</th></tr></thead>
     <tbody>{team.map(role => <tr key={role.role + (role.specialisation ?? '')}>
       <td>{role.name}</td><td>{role.specialisation ?? '–'}</td><td>{role.reason}</td><td>{role.built ? 'built' : 'not built yet'}</td>
@@ -113,7 +114,7 @@ function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query
       <Attempts attempts={task.runs}/>
       <Findings attempts={task.runs}/>
     </details>)}
-    <h4>Approved by the plan, read it</h4>
+    <h4>Approved by the plan{!readOnly && ', read it'}</h4>
     <Audit rows={plan.approved_by_plan}/>
   </article>
 }
@@ -128,7 +129,7 @@ export function Audit({rows}:{rows:Plan['approved_by_plan']}) {
 export function Plans({id,query,revision,audit}:{id:string, query:string, revision:number, audit?:boolean}) {
   const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query, revision)
   const session = useSession(id,query,revision)
-  return <section><h2>{audit ? 'Approved by the plans of ' + id + ', read it' : 'Plans of ' + id}</h2>
+  return <section><h2>{audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}</h2>
     <Resource of={loaded} title={'Plans of ' + id}>{data => audit ? <Audit rows={data.plans.flatMap(plan => plan.approved_by_plan)}/> : <>
       {data.plans.map(plan => <PlanCard key={plan.plan} plan={plan} project={id} query={query} session={ready(session)}/>)}
       {!data.plans.length && <p className="dim">No plan yet. A plan appears here once it is on the default branch and approved.</p>}

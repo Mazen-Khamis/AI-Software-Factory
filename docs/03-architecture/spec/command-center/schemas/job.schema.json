@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://factory.invalid/command-center/0/schemas/job.schema.json",
   "title": "a job of the local server: one of the long operations of IR-035 the core works on, or worked on, for the page",
-  "description": "Part of the contract factory/command-center/0. Added with C.1d (24 Dec 2026). The six operations submitIntent, answerQuestions, startRun, mergeChange, resumeRun and verifyRun answer 202 Accepted with {\"job\": \"JOB-…\", \"resource\": \"/v0/jobs/JOB-…\"} as soon as the process of the core is started; this resource is what the server knows of the job. A job lives in the memory of the server and ends with it; it is no record.",
+  "description": "Part of the contract factory/command-center/0. Added with C.1d (24 Dec 2026). The eight operations submitIntent, answerQuestions, startRun, mergeChange, resumeRun, verifyRun and, since issues #150 and #139, approvePlanDraft and continueDraft answer 202 Accepted with {\"job\": \"JOB-…\", \"resource\": \"/v0/jobs/JOB-…\"} as soon as the process of the core is started; this resource is what the server knows of the job. A job lives in the memory of the server and ends with it; it is no record. In a session the server also starts jobs by itself (resumeRun, continueDraft; command-line.md, section 4.5).",
   "type": "object",
   "properties": {
     "job": {
@@ -18,7 +18,9 @@
         "startRun",
         "mergeChange",
         "resumeRun",
-        "verifyRun"
+        "verifyRun",
+        "approvePlanDraft",
+        "continueDraft"
       ],
       "x-status": "Implemented",
       "x-source": "C.1d (24 Dec 2026): IR-035, the shared contract of the work packages c1d-frontend and c1d-jobs-backend; `jobs.py` of the server"

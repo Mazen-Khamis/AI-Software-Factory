@@ -73,6 +73,11 @@ def _session_option(parser, text: str = IN_A_SESSION) -> None:
     parser.add_argument("--session", action="store_true", default=False, help=text)
 
 
+def _draft_head_option(parser) -> None:
+    parser.add_argument("--draft-head", dest="draft_head", default=None, metavar="COMMIT",
+                        help="with --from: the full commit of the draft you read; refused if the draft is at another commit by now")
+
+
 class Parser(argparse.ArgumentParser):
     """A parser that reports wrong use as every other error is reported, instead of ending the process."""
 
@@ -155,6 +160,9 @@ def build_parser() -> Parser:
     made.add_argument("--reason", default=None, help="why you reject the draft")
     made.add_argument("--model", default=None, metavar="MODEL",
                       help="the model of the drafting agent; without it, the model the adapter of the project drafts with")
+    made.add_argument("--collect", action="store_true", default=False,
+                      help="only write what a drafting job that was started already returned, and start none; what the command "
+                           "center does by itself in a session")
     made.add_argument("--poll", **poll)
 
     approve = subs.add_parser("approve", help="approve the states of a task, a plan of several tasks, or the change of a run (human key)",
@@ -167,6 +175,7 @@ def build_parser() -> Parser:
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft of the task as a change of the owner, then approve its states: one "
                            "approval for the requirement, the task and its tests (RC-013)")
+    _draft_head_option(made)
     made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
@@ -179,6 +188,7 @@ def build_parser() -> Parser:
     made.add_argument("--note", default=None, help="a note for the approval record")
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
+    _draft_head_option(made)
     made.add_argument("--poll", **poll)
     _session_option(made)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
@@ -201,8 +211,8 @@ def build_parser() -> Parser:
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made = add("run", commands.plan_run, "Work the plan off: start its tasks in order (side by side only where their allowed "
                                          "paths do not overlap), follow their runs and verifications, start the correction "
-                                         "attempts the plan allows, and stop at a pause, at the budget and at every blocker. "
-                                         "Merges nothing. Recording key.", into=kinds, label="plan run")
+                                         "attempts the plan allows, merge the approved changes and bring main up to date after "
+                                         "it, and stop at a pause, at the budget and at every blocker. Recording key.", into=kinds, label="plan run")
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made.add_argument("--poll", **poll)
     made = add("pause", commands.plan_pause, "Pause the plan: nothing of it starts or merges until it is resumed. A record with "
@@ -260,6 +270,9 @@ def build_parser() -> Parser:
     made = add("merge", commands.merge, "Merge the approved change of a run, only if every condition of the factory holds "
                                         "(recording key). With `owner`: merge the pull request of an owner branch (ADR-0009).")
     made.add_argument("target", nargs="+", metavar="RUN-… | owner owner/TOPIC", help="the run, or the word owner and the owner branch")
+    add("pull", commands.pull, "Bring the local main forward to the one of origin: fetch, then fast-forward only. Never a merge "
+                               "or a reset: a main with commits of its own, or a changed or held file in the way, stops it with "
+                               "the reason. Needs no key.")
     made = add("shipped", commands.shipped, "The check after shipped files were replaced by hand (ADR-0008, point 5). Reads only.")
     made.add_argument("--before", required=True, type=_commit, metavar="COMMIT",
                       help="the head of the default branch of the project before the exception")

@@ -195,6 +195,27 @@ def test_a_job_that_ends_without_a_package_is_reported_and_the_same_command_trie
     assert [d["draft_commit"] for d in made.drafting.dispatches][0] == made.drafting.dispatches[1]["draft_commit"]
 
 
+@pytest.mark.req("FR-179")
+def test_continuing_a_draft_takes_the_result_that_waits_and_pays_for_no_second_job(made, monkeypatch):
+    """Issue #139, W11: before, `factory intent TASK` always started a new job, also if the last one had ended well."""
+    with monkeypatch.context() as patch:
+        patch.setattr(draft, "apply_patch", lambda *arguments: (_ for _ in ()).throw(KeyboardInterrupt()))   # the terminal was closed
+        made.factory("intent", NEW, INTENT)
+    assert on_branch(made, f"{FOLDER}/questions.md") is None
+    assert made.factory("intent", NEW).code == 0
+    assert on_branch(made, f"{FOLDER}/questions.md") is not None and len(made.drafting.dispatches) == 1
+
+
+@pytest.mark.req("FR-179")
+def test_collect_starts_no_job_and_says_so(made, monkeypatch):
+    """Issue #139, W11."""
+    made.drafting.refuse_dispatch = True
+    made.factory("intent", NEW, INTENT)
+    refused = made.factory("intent", NEW, "--collect", "--json")
+    assert refused.code == 1 and refused.json["error"]["code"] == "no_draft_job" and made.drafting.dispatches == []
+    assert made.factory("intent", NEW, INTENT, "--collect").code == 2
+
+
 @pytest.mark.req("SR-051")
 def test_the_core_refuses_a_patch_of_the_job_that_leaves_the_paths_of_the_phase(made):
     """The job cuts the patch to the paths of the phase; the core checks them again and commits nothing otherwise."""

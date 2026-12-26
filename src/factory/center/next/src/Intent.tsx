@@ -30,9 +30,11 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
       {valid && <div className="controls">
         <Act op="submitIntent" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>], ['Branch', <Value of={'draft/' + task}/>]]} onAnswer={keep}/>
         <Act op="answerQuestions" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} onAnswer={keep}/>
+        <Act op="continueDraft" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} onAnswer={keep}/>
       </div>}
       <p className="dim">An intent of at most 4,000 characters is written on the branch draft/{valid ? task : 'TASK-…'} with the recording key and
-        starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way.</p>
+        starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way. If a job ended without a
+        result, continue the draft.</p>
     </article></section>
     <section><h2>Draft of {valid ? task : 'the task'}</h2>
       {draft ? <DraftView draft={draft} project={project} session={ready(session)} onAnswer={keep}/> :
@@ -52,7 +54,7 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
 }
 
 function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string, session?:Session, onAnswer:(answer:Envelope) => void}) {
-  const ids = {project, task:draft.task}
+  const ids = {project, task:draft.task, head:draft.head}
   const folder = draft.intent_files[0]?.replace(/\/[^/]*$/,'') || '.factory/drafts/' + draft.task
   const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],
     ['Base', <Value of={draft.base} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Plan', <Value of={draft.plan}/>],
@@ -65,7 +67,8 @@ function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string
     {draft.waits_for === 'approval' && <p>The draft waits for your approval: read its files on <code>{draft.branch}</code>, then reject it with a reason or approve it.</p>}
     <div className="controls">
       <Act op="rejectDraft" ids={ids} facts={facts} onAnswer={onAnswer}/>
-      <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>
+      {draft.is_plan ? <a href={link({screen:'drafts', project, task:draft.task})}>This draft is a plan: read its goal, tasks and budget and approve it in Drafts →</a> :
+        <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>}
     </div>
   </article>
 }

@@ -25,15 +25,19 @@ approval, the evidence, and signs with the session key or refuses (RC-005,
 O-8 as the human corrected it on 6 Dec 2026).
 
 The third (IR-035; RC-018, RC-019): the operations of ADR-0018, points 2 and 3, and of ADR-0022, each in the pattern of
-the second, in the module `routes`: an intent and its answers, the rejection of a draft, a run, a merge, the resume and
+the second, in the module `routes`: an intent and its answers, the continuation of a draft, the rejection of a draft, a run, a merge, the resume and
 the verification of a run; and, inside the session opened when the server started, the approval of states, of a draft
 and of a plan, the decision on a blocker, the pause and the resume of a plan, the close of the session. A plan is
-started through the service of plans below. Six of these operations wait for the core for minutes and answer `202` with
+started through the service of plans below. Eight of these operations wait for the core for minutes and answer `202` with
 a job (C.1d, `jobs`); `GET /v0/jobs/<job>` reads what the server knows of it, from its memory, until the server stops.
 
 The server owns the service of plans (FR-191, `plans_service`): a plan it starts runs in a process of the core while
 no page is open, `GET /v0/plans/<plan>/live` reads its state, and when the server stops the service asks the core to
 pause every running plan before it ends.
+
+In a session (`factory serve --session`) a watcher per project carries on what a human would type next: a plan whose
+approval came, a run or a drafting job nobody follows, the local main behind GitHub (issue #139, `carry_on`). It starts the
+core as a click does, never decides, and ends first when the server stops.
 
 The stream (IR-026, proposed) carries no state. At a fixed interval the server
 asks its adapter what the picture is derived from, and when that moved it
@@ -62,7 +66,7 @@ from factory import local_cache
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, jobs, plans_service, port as port_module, resources, routes
+from factory.center import adapters, assistant, carry_on, jobs, plans_service, port as port_module, resources, routes
 from factory.center.port import HOST
 
 DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
@@ -346,6 +350,7 @@ def serve(adapter, bound: Server, announce: Callable[[str], None], access: assis
     announce(f"command center: {address}  (reads; approves on a confirmed click only while a session is open; Ctrl+C ends it)")
     announce(f"assistant: model {access.model}" if access.key else f"assistant: not configured ({assistant.KEY_VARIABLE} is not set)")
     earlier = _stop_on_request_to_end()
+    watchers = carry_on.Watchers(plans.sessions() if plans else [], plans, server.jobs, announce)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -355,6 +360,7 @@ def serve(adapter, bound: Server, announce: Callable[[str], None], access: assis
             signal.signal(number, handler)
         server.stopping.set()
         server.server_close()
+        watchers.stop()                             # first what starts work by itself, then the sessions and the plans
         if plans is not None:
             for paused in plans.stop():
                 announce(f"plan: {(paused.get('error') or {}).get('text') or 'paused; factory plan resume and plan run go on from here'}")

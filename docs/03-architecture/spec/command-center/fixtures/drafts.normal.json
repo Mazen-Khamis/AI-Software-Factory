@@ -38,6 +38,12 @@
         "branch": "draft/TASK-0007",
         "state": "approved",
         "created": "2026-12-21T09:00:00Z"
+      },
+      {
+        "task": "TASK-0008",
+        "branch": "draft/TASK-0008",
+        "state": "ready",
+        "created": "2026-12-24T08:15:00Z"
       }
     ],
     "unreadable": []

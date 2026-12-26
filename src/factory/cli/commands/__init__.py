@@ -63,6 +63,7 @@ from factory.cli.commands.task import (  # noqa: F401
     approve_task,
     decide,
     merge,
+    pull,
     reject,
     resume,
     run,

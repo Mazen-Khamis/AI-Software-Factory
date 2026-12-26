@@ -3,7 +3,7 @@
 import type {Overview as OverviewData} from '../generated/overview'
 import type {Portfolio} from '../generated/portfolio'
 import type {Proposals as ProposalsData} from '../generated/proposals'
-import type {Loaded} from './data'
+import {readOnly,type Loaded} from './data'
 import {link} from './route'
 import {SessionPanel} from './Session'
 import {Command,Light,Resource,Value,either,ready,usd} from './shared'
@@ -41,7 +41,7 @@ export function Lines({portfolio,overview,screen,project,query,revision}:Rows & 
   const entries = ready(overview)?.projects
   return <section><h2>{screen === 'mission' ? 'Project lines' : 'Projects'} <small>{totals}</small></h2>
     <Resource of={either(portfolio,overview)} title="Projects">{() => <>
-      {rows?.length === 0 && <p className="dim">No project to show. Register a project to see its work here.</p>}
+      {rows?.length === 0 && <p className="dim">No project to show.{!readOnly && ' Register a project to see its work here.'}</p>}
       {rows?.map(row => {
         const id = row.project.id
         const entry = entries?.find(item => item.project.id === id)
