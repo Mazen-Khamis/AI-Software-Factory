@@ -7,10 +7,12 @@ commit on that remote which the clone does not have. Nothing here calls GitHub o
 import os
 import re
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
-from factory.application import default_branch, plan_run as looks
+from factory.application import config, default_branch, plan_run as looks
+from factory.application.context import Context
 from helpers.cli_project import CliProject, ROOT, schema
 from helpers.task_project import OTHER_TASK, TASK
 from test_plan_run import PLAN, project_with_plan
@@ -129,7 +131,69 @@ def test_git_asks_nobody_for_a_password_and_ends_in_time(made, monkeypatch):
         raise subprocess.TimeoutExpired(words, options["timeout"])
 
     monkeypatch.setattr(default_branch.subprocess, "run", hangs)
-    assert "no answer within 60 seconds" in default_branch._said(default_branch._git(made.project.repo, "fetch"))
+    context = Context(config.load(SimpleNamespace(project=str(made.project.repo))))
+    assert "no answer within 60 seconds" in default_branch._said(default_branch._git(context, "fetch"))
+
+
+def plant(made):
+    """Hooks and a monitor command in the clone, each writing its name to a file; a hook of references only for main."""
+    log = made.tmp / "ran.txt"
+    hooks = made.project.repo / ".git" / "hooks"
+    hooks.mkdir(exist_ok=True)
+    for name in ("post-merge", "post-checkout", "post-index-change", "pre-merge-commit"):
+        (hooks / name).write_text(f'#!/bin/sh\necho {name} >> "{log.as_posix()}"\n', encoding="utf-8", newline="\n")
+    (hooks / "reference-transaction").write_text(
+        f'#!/bin/sh\ngrep -E "refs/(heads|remotes/origin)/main$" >> "{log.as_posix()}"\nexit 0\n', encoding="utf-8", newline="\n")
+    monitor = made.tmp / "monitor.sh"
+    monitor.write_text(f'#!/bin/sh\necho "fsmonitor of $(ps -ww -o args= -p $PPID)" >> "{log.as_posix()}"\n', encoding="utf-8", newline="\n")
+    for path in (*hooks.iterdir(), monitor):
+        path.chmod(0o755)
+    made.project.git("config", "core.fsmonitor", monitor.as_posix())
+    return log
+
+
+@pytest.mark.req("FR-032", "SR-055")
+def test_no_hook_and_no_monitor_command_of_the_clone_runs(made):
+    """Issue #139, review of P2: `factory pull` runs without a click, and so would a planted program."""
+    log = plant(made)
+    merged_on_github(made)
+    made.project.git("status")                                              # the traps work
+    assert "fsmonitor" in log.read_text() and "refs/heads/main" in log.read_text()
+    log.unlink()
+    assert made.factory("pull", "--json").json["outcome"] == "done"
+    assert not log.exists(), log.read_text()
+
+
+@pytest.mark.req("FR-182", "SR-055")
+def test_no_planted_program_runs_when_a_plan_moves_main(tmp_path, monkeypatch, capsys):
+    """Issue #139, review of P2."""
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+    made.project.git("checkout", "--quiet", "-f", "main")
+    assert made.factory("approve", "change", plan_run(made)["data"]["started"][0]).code == 0
+    log = plant(made)
+    data = plan_run(made)["data"]
+    assert data["merged"] and made.project.head("main") == made.remote_main(), data
+    # what is left is the rule of the gate, which reads a diff and is not changed here (the report of P2 names it)
+    ran = log.read_text().splitlines() if log.exists() else []
+    assert [line for line in ran if " diff-tree --no-renames -r --root --no-commit-id -z " not in line] == []
+
+
+@pytest.mark.req("SR-053", "SR-055")
+def test_git_and_what_it_starts_see_no_key_and_no_credential_of_a_role(made, monkeypatch):
+    """Issue #139, review of P2."""
+    settings = made.tmp / "home" / ".factory" / "config.toml"
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text('[roles.reviewer]\nmodel = "m"\nprovider = "openai"\ncredential = "REVIEW_ACCESS"\n', encoding="utf-8")
+    monkeypatch.setenv("REVIEW_ACCESS", "a-test-value")
+    monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'core.fsmonitor=nothing'")
+    seen = []
+    run = subprocess.run
+    monkeypatch.setattr(default_branch.subprocess, "run", lambda words, **options: (
+        seen.append(options["env"]) if "timeout" in options else None, run(words, **options))[1])
+    assert made.factory("pull").code == 0
+    assert seen and "PATH" in seen[0]
+    for environment in seen:
+        assert not [name for name in environment if name.startswith("FACTORY_") or name in ("REVIEW_ACCESS", "GIT_CONFIG_PARAMETERS")]
 
 
 @pytest.mark.req("FR-032")
