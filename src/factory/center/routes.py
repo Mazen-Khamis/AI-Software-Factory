@@ -13,7 +13,7 @@ started (ADR-0022). Without an open session the route is refused before a core i
 terminal; with one, the core checks the policy, the grant, the time and the count again. A plan is started through the
 service of plans of this server (FR-191). The mock answers the fixtures of the contract.
 
-Six operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
+Seven operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
 of the core is started, and the page asks `GET /v0/jobs/{job}` for the answer (C.1d). Every check of the request, and the
 look for its project, happens before, synchronously, and refuses as for every other route.
 """
@@ -73,6 +73,8 @@ ACTIONS = (                                     # ADR-0018 points 2 and 3, witho
     Action("approveStates", rf"{PROJECT}/tasks/{TASK}/approve", lambda g: ["approve", "task", g["task"], "--session"], owner=True),
     Action("approveDraft", rf"{PROJECT}/drafts/{TASK}/approve",
            lambda g: ["approve", "task", g["task"], "--from", f"draft/{g['task']}", "--session"], owner=True),
+    Action("approvePlanDraft", rf"{PROJECT}/drafts/{TASK}/plans/{PLAN}/approve",
+           lambda g: ["approve", "plan", g["plan"], "--from", f"draft/{g['task']}", "--session"], owner=True),
     Action("approvePlan", rf"{PROJECT}/plans/{PLAN}/approve", lambda g: ["approve", "plan", g["plan"], "--session"], owner=True),
     Action("decideBlocker", rf"{PROJECT}/blockers/{BLOCKER}/(?P<decision>retry|abandon)",
            lambda g: ["decide", g["blocker"], g["decision"], f"--note={g['note']}", "--session"], ("note",), owner=True),

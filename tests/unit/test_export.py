@@ -14,6 +14,7 @@ import pytest
 
 from factory.center import export
 from factory.cli import output
+from factory.cli.app import build_parser
 from helpers.cli_project import CliProject
 from helpers.records_project import FRAME
 
@@ -168,3 +169,31 @@ def test_export_holds_no_question_for_the_assistant_and_no_address_of_a_server(m
         text = path.read_text(encoding="utf-8")
         for word in ("/v0/ask", "/v0/assistant", "X-Factory-Ask", "POST", '"command": "factory'):
             assert word not in text, (path.name, word)
+
+
+@pytest.mark.req("FR-166", "FR-194")
+def test_issue_150_a_command_or_a_path_inside_a_text_of_the_project_is_not_exported_and_the_answers_still_conform(made, tmp_path):
+    made.to_evidence()
+    graph = json.loads(SAMPLE_GRAPH.read_text(encoding="utf-8"))
+    graph["nodes"][0]["label"] = 'stopped; factory decide BLK-20261203T082655Z-d4410f retry --note "<why>", see C:\\Users\\A Name\\run.log now'
+    (made.project.repo / "graphify-out").mkdir()
+    (made.project.repo / "graphify-out" / "graph.json").write_text(json.dumps(graph), encoding="utf-8")
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder).code == 0
+    answers = data_of(folder)
+    assert "stopped; [a command], see [a local path] now" in json.dumps(answers)
+    texts = [json.dumps(answers), markup((folder / "index.html").read_text(encoding="utf-8")),
+             *(path.read_text(encoding="utf-8") for path in folder.glob("data/*.json"))]
+    for text in texts:
+        assert not export._COMMAND.search(text) and not LOCAL_PATH.search(text) and "terminal" not in text
+        assert not re.search(r'"command": "', text)
+    for path, envelope in answers.items():
+        assert errors(schema("envelope"), envelope) == [] and errors(schema(envelope["resource"]), envelope["data"]) == [], path
+
+
+def test_issue_150_every_subcommand_of_the_command_line_is_known_to_the_export():
+    subcommands = next(action.choices for action in build_parser()._actions if isinstance(action.choices, dict))
+    assert set(export.SUBCOMMANDS) == set(subcommands)
+    for hint in ("factory serve --session", "factory approve plan PLN-20261213T100000Z-1a2b3c --from draft/TASK-0004", "factory export --public FOLDER"):
+        assert export._without_commands_and_paths(f"Run {hint}.") == "Run [a command]."
+    assert export._without_commands_and_paths("see https://github.com/work/x; the AI Software Factory") == "see https://github.com/work/x; the AI Software Factory"

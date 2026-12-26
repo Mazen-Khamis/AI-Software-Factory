@@ -6,6 +6,7 @@ import {Act} from './Act'
 import {readOnly,useResource} from './data'
 import {CONTENT,STATES,answersText,draftPath,draftsPath,filesOf,type Draft} from './drafts'
 import {link} from './route'
+import {ApprovePlanDraft,PlanDraft} from './PlanDraft'
 import {useSession} from './Session'
 import {Facts,Resource,Value,ready,short,when} from './shared'
 
@@ -72,10 +73,15 @@ function Questions({draft,project,facts}:{draft:Draft, project:string, facts:[st
 function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,ReactNode][]}) {
   const session = useSession(where.project,where.query,where.revision)
   const ids = {project:where.project, task:draft.task}
-  if (draft.state === 'ready') return <article><p>Read the content above, then reject the draft with a reason or approve it.</p>
-    <div className="controls"><Act op="rejectDraft" ids={ids} facts={facts}/><Act op="approveDraft" ids={ids} facts={facts} session={ready(session)}/></div></article>
+  if (draft.state === 'ready') return <article>
+    <p>{readOnly ? 'The draft waits for the decision of the owner.' : 'Read the content above, then reject the draft with a reason or approve it.'}</p>
+    {draft.plan && <PlanDraft plan={draft.plan}/>}
+    <div className="controls"><Act op="rejectDraft" ids={ids} facts={facts}/>
+      {draft.plan ? <ApprovePlanDraft {...ids} plan={draft.plan} facts={facts} session={ready(session)}/> :
+        <Act op="approveDraft" ids={ids} facts={facts} session={ready(session)}/>}</div></article>
   return <article><p className="dim">{{questions:'The drafter waits for the answers to its questions; the draft follows them.',
-    approved:'Approved: the task is on the default branch. Approve its states in the project.',
+    approved:readOnly ? 'Approved: the task is on the default branch.' : draft.plan ? 'Approved: the plan is on the default branch. Start it in Plans.' :
+      'Approved: the task is on the default branch. Approve its states in the project.',
     rejected:'Rejected: the drafter drafts again; the new draft appears here.'}[draft.state] ?? 'No decision is open.'}</p>
     {draft.state === 'approved' && <p><a href={link({screen:'project', project:where.project, task:draft.task})}>Project {where.project} →</a></p>}
   </article>

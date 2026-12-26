@@ -21,6 +21,8 @@ const table = {
     command:ids => `factory intent ${ids.task} --reject --reason "<reason>"`},
   approveDraft: {label:'Approve the draft', owner:true, kind:'states', path:ids => `${project(ids)}/drafts/${ids.task}/approve`,
     command:ids => `factory approve task ${ids.task} --from draft/${ids.task}`},
+  approvePlanDraft: {label:'Approve the plan', owner:true, kind:'plan', path:ids => `${project(ids)}/drafts/${ids.task}/plans/${ids.plan}/approve`,
+    command:ids => `factory approve plan ${ids.plan} --from draft/${ids.task}`},
   approveStates: {label:'Approve the states', owner:true, kind:'states', path:ids => `${project(ids)}/tasks/${ids.task}/approve`,
     command:ids => `factory approve task ${ids.task}`},
   startRun: {label:'Start a run', path:ids => `${project(ids)}/tasks/${ids.task}/runs`, command:ids => `factory run ${ids.task}`},

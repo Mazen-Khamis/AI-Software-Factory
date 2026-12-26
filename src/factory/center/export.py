@@ -6,8 +6,9 @@ and every stylesheet of the build are written into the page, and the answers sta
 with `window.FACTORY_READ_ONLY` so that the page offers no control and asks nothing of a server.
 
 What must not get out is kept out here, not in the frontend: the answers are derived without the folder of the project,
-every command and every next step is taken out (RC-007), everything is scrubbed of what has the form of a secret, the
-token of the page is taken out, and a project that is not `open` is refused before anything is written.
+every command and every next step is taken out (RC-007), also a command or a path of a machine inside a text of a record
+(FR-166), everything is scrubbed of what has the form of a secret, the token of the page is taken out, and a project that
+is not `open` is refused before anything is written.
 """
 
 from __future__ import annotations
@@ -29,6 +30,14 @@ NO_SESSION = {"open": False, "session": None, "valid_until": None, "approvals_le
 _MODULE = re.compile(r'[ \t]*<script type="module"[^>]*\bsrc="([^"]+)"></script>\n?')
 _STYLESHEET = re.compile(r'[ \t]*<link rel="stylesheet"[^>]*\bhref="([^"]+)">\n?')
 _TOKEN = re.compile(r'[ \t]*<meta name="factory-token" content="">\n?')
+# A command line inside a text: `factory`, a subcommand, and the words, options and quoted values that belong to it.
+SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", "inbox", "init", "intent", "merge",
+               "overview", "plan", "portfolio", "projects", "reject", "resume", "roles", "run", "serve", "session", "shipped",
+               "status", "use", "verify", "workflow")
+_COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
+                      r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"]*"|'[^']*'|<[^>]*>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
+                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
+_LOCAL_PATH = re.compile(r"""(?<![\w/:.])(?:[A-Za-z]:[\\/]+(?:[^\\/:*?"<>|\r\n]+\\+)*|/(?:home|Users|root|tmp|work|mnt)/)[^\s"'<>|,;]*""")
 
 
 class ExportRefused(Exception):
@@ -46,7 +55,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
     name = overview["frame"]["project"]
 
     def envelope(resource: str, data: dict[str, Any], outcome: str = "done") -> dict[str, Any]:
-        made = resources.envelope(resource, {"outcome": outcome, "next": None, "error": None}, _without_commands(data), name,
+        made = resources.envelope(resource, {"outcome": outcome, "next": None, "error": None}, _without_commands_and_paths(data), name,
                                   overview["commit"])
         made["derived"]["source"] = "export"
         return scrubbed(made)
@@ -86,12 +95,15 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
                          "total": overview["activity"]["total"]}}
 
 
-def _without_commands(value: Any) -> Any:
-    """The same data with every command taken out: a public snapshot tells nobody what to run."""
+def _without_commands_and_paths(value: Any) -> Any:
+    """The same data with every command taken out, also inside a text, and every path of a machine: a public snapshot tells
+    nobody what to run. The fields stay, null, so that the answers still conform to the contract."""
     if isinstance(value, dict):
-        return {key: None if key == "command" else {name: None for name in part} if key == "commands" else _without_commands(part)
+        return {key: None if key == "command" else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part)
                 for key, part in value.items()}
-    return [_without_commands(part) for part in value] if isinstance(value, list) else value
+    if isinstance(value, str):
+        return _LOCAL_PATH.sub("[a local path]", _COMMAND.sub("[a command]", value))
+    return [_without_commands_and_paths(part) for part in value] if isinstance(value, list) else value
 
 
 def _graph(project: Path | str) -> dict[str, Any]:

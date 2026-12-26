@@ -1,7 +1,7 @@
 // The session of a project (F1; ADR-0022, SR-056): open or not, its time and count, and the scope of its policy.
 import type {Session} from '../generated/session'
 import {Act} from './Act'
-import {useResource} from './data'
+import {readOnly,useResource} from './data'
 import {OPEN_SESSION} from './actions'
 import {Command,Facts,Resource,Value,when} from './shared'
 
@@ -29,6 +29,7 @@ export function SessionPanel({project,query,revision}:{project:string, query:str
 }
 
 export function SessionFacts({project,session}:{project:string, session:Session}) {
+  if (!session.open && readOnly) return <p className="dim">◇ This snapshot shows no session.</p>
   if (!session.open) return <article><p><strong className="dim">◇ No session</strong> · to act from this page start the server with a session
     in your terminal: <Command text={OPEN_SESSION}/></p>
     {session.ended.length > 0 && <p className="dim">Ended · {session.ended.join(', ')}</p>}</article>

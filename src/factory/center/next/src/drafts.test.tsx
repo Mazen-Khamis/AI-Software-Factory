@@ -120,3 +120,63 @@ it('FR-164 F2 an unknown task (404 not_found) is an error with the text of the c
   expect(page.container.querySelector('[role=alert]')!.textContent).toContain('no draft branch draft/TASK-0099')
   page.unmount()
 })
+
+const PLAN = 'PLN-20261224T081500Z-4c5d6e'
+const planDraft = (url:string) => url.endsWith('/drafts/TASK-0008') ? fixture('draft.plan') : answer(url)
+
+it('#150 W12 FR-181 a draft that is a plan says so, with its goal, tasks, budget, attempts and team, and is approved as a plan', async () => {
+  const calls = serve((url,init) => init?.method === 'POST' ? {status:202, body:{job:'JOB-20261224T100000Z-abcdef', resource:'/v0/jobs/JOB-20261224T100000Z-abcdef'}} :
+    url.includes('/jobs/') ? {...fixture('job.running'), data:{...fixture('job.running').data, state:'done', answer:fixture('action.normal.approvePlanDraft')}} : planDraft(url))
+  const page = await view('trusscalc','TASK-0008')
+  for (const said of ['This draft is the plan ' + PLAN, 'The member forces are listed, then printed as a table.', 'Print the list as a table.',
+    'src/trusscalc/report/', '48 minutes · 0.62 USD', 'Attempts per task2', 'Implementer'])
+    expect(page.text()).toContain(said)
+  expect(button(page.container,'Approve the draft')).toBeNull()            // never offered as one task
+  await click(button(page.container,'Approve the plan'))
+  for (const named of ['TASK-0008, TASK-0010', '48 minutes · 0.62 USD', 'draft/TASK-0008', '7a9e1d2', 'SES-20261220T070000Z-7a8b9c', 'Policy clause',
+    'Plans the policy coversPLN-20261213T100000Z-1a2b3c', 'factory approve plan ' + PLAN + ' --from draft/TASK-0008'])
+    expect(dialog()!.textContent).toContain(named)
+  expect(posts(calls)).toHaveLength(0)
+  await click(button(dialog()!,'Approve the plan'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/drafts/TASK-0008/plans/' + PLAN + '/approve'])
+  expect(posts(calls)[0].init?.body).toBeUndefined()
+  expect(dialog()!.textContent).toContain('done')
+  page.unmount()
+})
+
+it('#150 W12 SR-056 a plan outside the policy: the refusal of the core is shown with its text', async () => {
+  const refused = fixture('action.refused.approvePlanDraft')
+  serve((url,init) => init?.method === 'POST' ? {status:409, body:refused} : planDraft(url))
+  const page = await view('trusscalc','TASK-0008')
+  await click(button(page.container,'Approve the plan'))
+  await click(button(dialog()!,'Approve the plan'))
+  await flush()
+  expect(dialog()!.querySelector('[role=alert]')!.textContent).toContain('the policy does not list the plan ' + PLAN + ' in plans')
+  page.unmount()
+})
+
+it('#150 W12 FR-192 without a session the plan of a draft is shown and its approval is disabled with the command', async () => {
+  serve(url => url.endsWith('/session') ? fixture('session.empty') : planDraft(url))
+  const page = await view('trusscalc','TASK-0008')
+  const approve = button(page.container,'Approve the plan')!
+  expect(approve.disabled).toBe(true)
+  expect(approve.parentElement!.textContent).toContain('factory approve plan ' + PLAN + ' --from draft/TASK-0008')
+  page.unmount()
+})
+
+it('#150 W12 the screen of the intent never offers a plan as one task: it leads to the draft with the plan', async () => {
+  const made = fixture('action.normal.submitIntent')
+  Object.assign(made.data, {is_plan:true, plan:PLAN, waits_for:'approval'})
+  serve((url,init) => init?.method === 'POST' ? made : answer(url))
+  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0003', query:''}} revision={0}/>)
+  await click(button(page.container,'Submit intent'))
+  await type(dialog()!.querySelector('textarea'),'List the forces, then print them.')
+  await click(button(dialog()!,'Submit intent'))
+  await flush()
+  await click(button(dialog()!,'Close'))
+  expect(button(page.container,'Reject the draft')).not.toBeNull()
+  expect(button(page.container,'Approve the draft')).toBeNull()
+  expect(page.container.querySelector('a[href="#/projects/trusscalc/drafts/tasks/TASK-0003"]')!.textContent).toContain('This draft is a plan')
+  page.unmount()
+})

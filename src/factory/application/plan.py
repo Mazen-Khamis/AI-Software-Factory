@@ -81,8 +81,11 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, no
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
-    in_session = _plan_session(context, plan, f"approve plan {plan_id} --from {from_draft}") if session_only else None
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve plan {plan_id} --from {found.branch}", in_session)
+    typed = f"approve plan {plan_id} --from {from_draft}"
+    if session_only:             # the gate counts the owner commit of a draft only if the policy lists `states` (ADR-0022, decision 1)
+        _session_for(context, "states", command(context.command(typed)))
+    in_session = _plan_session(context, plan, typed) if session_only else None
+    merged = _merge_draft(context, key, found, data, approves, poll, typed, in_session)
     sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session)
     return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
                                                                    f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}))

@@ -65,7 +65,8 @@ function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string
     {draft.waits_for === 'approval' && <p>The draft waits for your approval: read its files on <code>{draft.branch}</code>, then reject it with a reason or approve it.</p>}
     <div className="controls">
       <Act op="rejectDraft" ids={ids} facts={facts} onAnswer={onAnswer}/>
-      <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>
+      {draft.is_plan ? <a href={link({screen:'drafts', project, task:draft.task})}>This draft is a plan: read its goal, tasks and budget and approve it in Drafts →</a> :
+        <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>}
     </div>
   </article>
 }

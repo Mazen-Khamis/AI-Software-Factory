@@ -44,6 +44,8 @@ EXAMPLES = {
     "approveStates": (f"/v0/projects/trusscalc/tasks/{TASK}/approve", None, ["approve", "task", TASK, "--session"]),
     "approveDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/approve", None,
                      ["approve", "task", TASK, "--from", f"draft/{TASK}", "--session"]),
+    "approvePlanDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/plans/{PLAN}/approve", None,
+                         ["approve", "plan", PLAN, "--from", f"draft/{TASK}", "--session"]),
     "approvePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/approve", None, ["approve", "plan", PLAN, "--session"]),
     "decideBlocker": (f"/v0/projects/trusscalc/blockers/{BLOCKER}/retry", {"note": "the agent may try once more"},
                       ["decide", BLOCKER, "retry", "--note=the agent may try once more", "--session"]),

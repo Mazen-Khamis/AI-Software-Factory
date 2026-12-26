@@ -293,6 +293,180 @@
       ],
       "x-status": "Implemented",
       "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written; the files of the draft that differ from the base of the intent; null while the branch holds no draft"
+    },
+    "plan": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "plan": {
+              "type": "string",
+              "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+            },
+            "goal": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^TASK-\\d{4}$",
+                    "x-status": "Implemented",
+                    "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+                  },
+                  "after": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^TASK-\\d{4}$"
+                    },
+                    "x-status": "Implemented",
+                    "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+                  },
+                  "allowed_paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "x-status": "Implemented",
+                    "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+                  }
+                },
+                "required": [
+                  "id",
+                  "purpose",
+                  "after",
+                  "allowed_paths"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only"
+            },
+            "attempts_max": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Proposed",
+              "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+            },
+            "budget": {
+              "type": "object",
+              "properties": {
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Proposed",
+                  "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                },
+                "cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Proposed",
+                  "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                },
+                "basis": {
+                  "type": "string",
+                  "x-status": "Proposed",
+                  "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                }
+              },
+              "required": [
+                "minutes",
+                "cost_usd",
+                "basis"
+              ],
+              "additionalProperties": false,
+              "x-status": "Proposed",
+              "x-source": "RC-015 (proposed), IR-032; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+            },
+            "team": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "x-status": "Proposed",
+                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "x-status": "Proposed",
+                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                  },
+                  "specialisation": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Proposed",
+                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "x-status": "Proposed",
+                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                  },
+                  "built": {
+                    "type": "boolean",
+                    "x-status": "Proposed",
+                    "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+                  }
+                },
+                "x-status": "Proposed",
+                "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)",
+                "required": [
+                  "role",
+                  "name",
+                  "specialisation",
+                  "reason",
+                  "built"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Proposed",
+              "x-source": "RC-016 (proposed), IR-033; `factory plan list --json` (`schemas/cli/plan-list.schema.json`)"
+            }
+          },
+          "required": [
+            "plan",
+            "goal",
+            "tasks",
+            "attempts_max",
+            "budget",
+            "team"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "issue #150 (W12), FR-181: the plan file at the head of the draft branch, as `plan list` reads one on the default branch, and the task files of the draft; read only; null unless the draft is a plan of several tasks"
     }
   },
   "required": [
@@ -306,7 +480,8 @@
     "intent",
     "questions",
     "answers",
-    "content"
+    "content",
+    "plan"
   ],
   "additionalProperties": false
 }
