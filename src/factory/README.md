@@ -4,7 +4,7 @@ Everything that is installed. An overview of how the parts work together is [doc
 
 | Part | Files | What it is |
 | --- | --- | --- |
-| Core | `records.py`, `records_branch.py`, `status.py`, `runs.py`, `verification.py`, `merge.py`, `merge_rule.py`, `package_check.py`, `task_branch.py`, `project_setup.py`, `use.py`, `code_graph.py`, `local_cache.py`, `gh_call.py` | Checks records and project files, derives every status, runs the chain of a task. Governance lives here. |
+| Core | `records.py`, `records_branch.py`, `records_facts.py`, `status.py`, `runs.py`, `verification.py`, `merge.py`, `merge_rule.py`, `package_check.py`, `task_branch.py`, `project_setup.py`, `use.py`, `code_graph.py`, `local_cache.py`, `gh_call.py` | Checks records and project files, derives every status, runs the chain of a task. Governance lives here. |
 | Adapters | `adapters/` | How the core reaches a coding agent: `claude_code.py`, and `scripted.py` for tests |
 | Command line | `cli/` | The command `factory`: arguments, output, the subcommands, and the views they derive from records |
 | Command center | `center/` | The server of `factory serve` and the frontend under `center/next/` (ADR-0017). Reads, and hands the confirmed clicks of IR-028 and IR-035 to the core in a process of its own. |

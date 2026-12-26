@@ -3,7 +3,7 @@
   "derived": {"source": "test", "at": "2026-12-24T10:00:00Z"},
   "data": {
     "project": {"id": "trusscalc", "repository": "example-org/trusscalc", "confidentiality": "open"},
-    "task": "TASK-0004", "branch": "draft/TASK-0004", "state": "questions", "created": "2026-12-24T09:00:00Z",
+    "task": "TASK-0004", "branch": "draft/TASK-0004", "state": "questions", "created": "2026-12-24T09:00:00Z", "waits_for": "owner", "merged": null, "phase_due": null,
     "head": "e8a9f90c6b1d24f7a35e0c9d8b7a6f5e4d3c2b1a", "requirement": null, "rejections": 0,
     "intent": "Readers must be able to save a report as PDF.",
     "questions": [

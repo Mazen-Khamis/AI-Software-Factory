@@ -13,7 +13,8 @@ export function fixture(name:string) {
 
 const RESOURCES:[RegExp,string][] = [[/^overview$/,'overview'], [/^inbox$/,'inbox'], [/^portfolio$/,'portfolio'], [/^projects$/,'projects'],
   [/^proposals$/,'proposals'], [/^projects\/[^/]+\/session$/,'session'], [/^projects\/[^/]+\/plans$/,'plans'],
-  [/^projects\/[^/]+\/workflow$/,'workflow'], [/^projects\/[^/]+$/,'project'], [/^plans\/[^/]+\/live$/,'plan-live']]
+  [/^projects\/[^/]+\/workflow$/,'workflow'], [/^projects\/[^/]+$/,'project'], [/^plans\/[^/]+\/live$/,'plan-live'],
+  [/^projects\/[^/]+\/drafts$/,'drafts'], [/^projects\/[^/]+\/drafts\/[^/]+$/,'draft']]
 export type Cases = Record<string,string|((project:string) => string)>
 
 // The fixture a GET of the mock server would answer, `cases` naming the case per resource (a function: per project).

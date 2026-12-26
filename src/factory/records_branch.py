@@ -79,10 +79,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory import local_cache
-from factory.records import RecordError, load_record
+from factory import local_cache, records_facts
+from factory.records import RecordError, load_record, parse_record
 
 DEFAULT_BRANCH = "main"
+# No hook and no monitor command of the clone runs when the records are read or written (issue #139): a folder that is not there.
+_NO_PROGRAMS = ("-c", f"core.hooksPath={Path(__file__).with_name('no-hooks')}", "-c", "core.fsmonitor=false")
 RECORDS_BRANCH = "factory-records"
 SIGNERS_PATH = ".factory/allowed_signers"
 FRAME_PATH = ".factory/frame.yaml"
@@ -106,6 +108,7 @@ ROLES_OF_KIND = {
     "plan-control": (ROLE_FACTORY,),                 # pause and resumption of a plan (RC-015, proposed)
     "role-run": (ROLE_FACTORY,),                     # a run of a role of the team, and its review (RC-016, proposed): the core
     "review": (ROLE_FACTORY,),                       # writes them with the recording key; a role holds no key
+    "stop": (ROLE_FACTORY,),                         # why a plan or a run stopped (ADR-0024, proposed; application.stops)
 }
 
 EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
@@ -124,9 +127,9 @@ _PATHS = (
     ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
     ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
     ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
+    ("stop", re.compile(rf"^stops/(STP-{_ID})\.yaml$")),
     ("evidence", re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")),
 )
-_GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
 _KEY_TYPE = re.compile(r"^(ssh-|ecdsa-|sk-)")
 # Options of a line of allowed_signers. A time must be whole and in UTC: without the Z, ssh-keygen reads local time.
 _SIGNER_OPTION = re.compile(r'namespaces="[^",]*"|valid-(after|before)="\d{14}Z"')
@@ -202,8 +205,20 @@ class _PassedChecks:
         self.repo_dir = repo_dir
         self.basis = local_cache.digest(trust.signers_text, "\n".join(trust.approvers))
         kept = local_cache.load(repo_dir, self.NAME)
-        self.commits: dict[str, Any] = kept.get("commits", {}) if kept.get("basis") == self.basis else {}
+        commits = kept.get("commits") if kept.get("basis") == self.basis else None
+        self.commits: dict[str, Any] = {key: entry for key, entry in commits.items() if self._has_form(key, entry)} \
+            if isinstance(commits, dict) else {}
         self.changed = False
+
+    @staticmethod
+    def _has_form(key: str, entry: Any) -> bool:
+        """Whether an entry is one this class wrote: nothing for a first commit, else the record of just that commit."""
+        commit, _, place = key.partition(":")
+        if entry is None or place != "record":
+            return entry is None and place == "first"
+        return (isinstance(entry, dict) and set(entry) == {"kind", "id", "path", "commit", "signer", "data", "files"}
+                and entry["commit"] == commit and isinstance(entry["data"], dict) and entry["data"].get("id") == entry["id"]
+                and isinstance(entry["files"], list) and entry["path"] in entry["files"])
 
     @staticmethod
     def _key(commit: str, first: bool) -> str:
@@ -280,9 +295,9 @@ class RecordsBranch:
         full_env = dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {}))
         if interactive:
             # ssh-keygen may ask for a passphrase on the terminal: do not take stdin away.
-            return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env,
+            return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return subprocess.run(["git", "-C", str(self.repo_dir), *args], env=full_env, input=stdin,
+        return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env, input=stdin,
                               stdin=None if stdin is not None else subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -319,7 +334,7 @@ class RecordsBranch:
         except ValueError as exc:
             raise RecordsInvalid(commit, f"{SIGNERS_PATH} on {self.default_branch}: {exc}") from None
         try:
-            frame = _load_bytes(frame_bytes, "frame.yaml")
+            frame = parse_record(frame_bytes, "frame.yaml")
         except RecordError as exc:
             raise RecordsInvalid(commit, f"{FRAME_PATH} on {self.default_branch}: {exc.reason}") from None
         if frame.get("schema") != "factory/frame/1":
@@ -334,10 +349,7 @@ class RecordsBranch:
         Raises RecordsInvalid, with the commit and the reason, and nothing else.
         """
         try:
-            head = self._commit_of(f"refs/heads/{self.branch}")
-            if head is None:
-                raise RecordsInvalid("", f"the branch {self.branch} does not exist")
-            self._check_descends_from_stored_head(head)
+            head = self._head_to_read()
             records = self._check_history(head, self._trust())
         except RecordsInvalid:
             raise
@@ -353,65 +365,112 @@ class RecordsBranch:
         return records
 
     def _check_history(self, head: str, trust: _Trust) -> list[Record]:
-        lines = self._out("rev-list", "--topo-order", "--reverse", "--parents", "--timestamp", head).splitlines()
+        """Check every commit up to `head`, oldest first, and return the records. The first bad commit is the one refused.
+
+        What Git says about the commits is gathered for all of them at once; the commits are judged here one after the
+        other, each against the signers that were permitted when it was made.
+        """
+        commits, broken = self._commits_in_order(head)
         records: list[Record] = []
         seen: dict[str, str] = {}
-        times: dict[str, int] = {}
-        now = int(self._clock())
         passed = _PassedChecks(self.repo_dir, trust) if self.remember_checks else None
-        with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp:
-            signers_file = Path(tmp) / "allowed_signers"
-            signers_file.write_bytes(trust.signers_text)
-            for index, line in enumerate(lines):
-                stamp, commit, *parents = line.split()
-                times[commit] = int(stamp)
-                if index == 0 and parents:
-                    raise RecordsInvalid(commit, "the first commit of the branch must have no parent")
-                if index > 0 and len(parents) != 1:
-                    raise RecordsInvalid(commit, f"has {len(parents)} parents; every commit must have exactly one")
-                if parents and parents[0] in times and times[commit] <= times[parents[0]]:
-                    raise RecordsInvalid(commit, f"its committer time {times[commit]} is not later than that of its parent "
-                                                 f"({times[parents[0]]}); the times of the records branch must only increase")
-                if times[commit] > now + FUTURE_TOLERANCE:
-                    raise RecordsInvalid(commit, f"its committer time {times[commit]} lies in the future, more than "
-                                                 f"{FUTURE_TOLERANCE} seconds after the time of this check ({now})")
+        with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp, records_facts.Verifiers() as threads:
+            facts = self._gather(commits, passed, trust, Path(tmp), threads)
+            signers_file, signers_text = Path(tmp) / "allowed_signers", trust.signers_text
+            signers_file.write_bytes(signers_text)
+            for index, commit in enumerate(commits):
                 first = index == 0
                 if passed is not None and passed.has(commit, first):
                     record = passed.record(commit, first)
                 else:
-                    record = self._check_commit(commit, first=first, trust=trust, signers_file=signers_file)
+                    record = self._check_commit(commit, first=first, trust=trust, signers_file=signers_file,
+                                                facts=facts.of(commit, signers_text))
                     if passed is not None:
-                        passed.add(commit, first, record)       # reached only when the check passed
+                        passed.add(commit, first, record)           # reached only when the check passed
                 if record is None:
                     continue
                 if record.id in seen:
                     raise RecordsInvalid(commit, f"the identifier {record.id} was already used in commit {seen[record.id]}")
                 seen[record.id] = commit
                 records.append(record)
-                if record.kind == "grant":                  # from here on the session key is a permitted signer
-                    signers_file.write_bytes(with_sessions(trust, records).signers_text)
+                if record.kind == "grant":                          # from here on the session key is a permitted signer
+                    signers_text = with_sessions(trust, records).signers_text
+                    signers_file.write_bytes(signers_text)
+        if broken is not None:
+            raise broken
         if passed is not None:
             passed.save()
         return records
 
-    def _check_commit(self, commit: str, *, first: bool, trust: _Trust, signers_file: Path) -> Record | None:
-        """Check one commit: only added files, one record, signature, role."""
-        raw = self._git("diff-tree", "--no-renames", "-r", "--root", "--no-commit-id", "-z", commit)
-        if raw.returncode != 0:
-            raise RecordsInvalid(commit, f"its changes cannot be read: {_text(raw.stderr)}")
-        fields = raw.stdout.decode("utf-8", errors="surrogateescape").split("\0")
-        added: list[str] = []
-        for meta, path in zip(fields[0::2], fields[1::2]):
-            _, new_mode, _, _, status = meta.lstrip(":").split(" ")
+    def _commits_in_order(self, head: str) -> tuple[list[str], RecordsInvalid | None]:
+        """The commits up to `head`, oldest first, as far as their parents and times are in order; and what is wrong with the next."""
+        commits: list[str] = []
+        times: dict[str, int] = {}
+        now = int(self._clock())
+        for line in self._out("rev-list", "--topo-order", "--reverse", "--parents", "--timestamp", head).splitlines():
+            stamp, commit, *parents = line.split()
+            times[commit] = int(stamp)
+            if not commits and parents:
+                return commits, RecordsInvalid(commit, "the first commit of the branch must have no parent")
+            if commits and len(parents) != 1:
+                return commits, RecordsInvalid(commit, f"has {len(parents)} parents; every commit must have exactly one")
+            if parents and parents[0] in times and times[commit] <= times[parents[0]]:
+                return commits, RecordsInvalid(commit, f"its committer time {times[commit]} is not later than that of its parent "
+                                                       f"({times[parents[0]]}); the times of the records branch must only increase")
+            if times[commit] > now + FUTURE_TOLERANCE:
+                return commits, RecordsInvalid(commit, f"its committer time {times[commit]} lies in the future, more than "
+                                                       f"{FUTURE_TOLERANCE} seconds after the time of this check ({now})")
+            commits.append(commit)
+        return commits, None
+
+    def _gather(self, commits: list[str], passed: _PassedChecks | None, trust: _Trust, folder: Path,
+                threads: records_facts.Verifiers) -> records_facts.Facts:
+        """What Git says about the commits that are not checked yet, for all of them at once (issue #141).
+
+        A grant extends the list of signers for the commits after it, and is not checked itself at this point. That is no
+        gap: `_check_history` takes a signature from here only if its own list, made from checked grants, is the same.
+        """
+        unchecked = {commit for index, commit in enumerate(commits) if passed is None or not passed.has(commit, index == 0)}
+        if not unchecked:
+            return records_facts.Facts()
+        facts = records_facts.Facts(records_facts.read_changes(self._git, [commit for commit in commits if commit in unchecked]))
+        added = {commit: list(records_facts.added_files(changes)) for commit, changes in facts.changes.items()}
+        facts.contents = records_facts.read_contents(self._git, [
+            blob for files in added.values() for _, blob, status, path in files if status == "A" and path.endswith(".yaml")])
+        signers_text, grants, commits_of = trust.signers_text, [], {}
+        for index, commit in enumerate(commits):
+            if commit in unchecked:
+                commits_of.setdefault(signers_text, []).append(commit)
+                grant = _grant_added(commit, added.get(commit, []), facts.contents)
+            else:
+                grant = passed.record(commit, index == 0)
+            if grant is not None and grant.kind == "grant":
+                grants.append(grant)
+                signers_text = with_sessions(trust, grants).signers_text
+        facts.signers = records_facts.read_signers(self._git, commits_of, folder, threads)
+        return facts
+
+    def _check_commit(self, commit: str, *, first: bool, trust: _Trust, signers_file: Path,
+                      facts: records_facts.CommitFacts = records_facts.CommitFacts()) -> Record | None:
+        """Check one commit: only added files, one record, signature, role. What `facts` does not hold is asked of Git."""
+        changes = facts.changes
+        if changes is None:
+            raw = self._git(*records_facts.DIFF_WORDS, commit)
+            if raw.returncode != 0:
+                raise RecordsInvalid(commit, f"its changes cannot be read: {_text(raw.stderr)}")
+            changes = raw.stdout
+        added, blob_of = [], {}
+        for new_mode, blob, status, path in records_facts.added_files(changes):
             if status != "A":
                 raise RecordsInvalid(commit, f"changes {path} (status {status}); a commit may only add files")
             if new_mode != _FILE_MODE:
                 raise RecordsInvalid(commit, f"adds {path} with mode {new_mode}; only regular files ({_FILE_MODE}) are allowed")
             added.append(path)
+            blob_of[path] = blob
         if not added:
             raise RecordsInvalid(commit, "adds no file")
 
-        principal = self._signer(commit, signers_file)
+        principal = facts.signer or self._signer(commit, signers_file)
         try:
             role = role_of(principal)
         except ValueError as exc:
@@ -426,7 +485,8 @@ class RecordsBranch:
 
         kind, record_path = _record_of(commit, added)
         try:
-            data = _load_bytes(self._show(commit, record_path), Path(record_path).name)
+            content = facts.contents.get(blob_of[record_path])
+            data = parse_record(self._show(commit, record_path) if content is None else content, Path(record_path).name)
         except RecordError as exc:
             raise RecordsInvalid(commit, f"{record_path}: {exc.reason}") from None
         except _GitError as exc:
@@ -452,10 +512,9 @@ class RecordsBranch:
 
     def _signer(self, commit: str, signers_file: Path) -> str:
         """Principal of the good signature of a commit, checked against the trusted signers only."""
-        result = self._git("-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={signers_file}",
-                           "-c", "gpg.minTrustLevel=fully", "verify-commit", commit)
+        result = self._git(*records_facts.verify_words(signers_file), commit)
         output = _text(result.stderr + b"\n" + result.stdout)
-        match = _GOOD_SIGNATURE.search(output)
+        match = records_facts.GOOD_SIGNATURE.search(output)
         if result.returncode != 0 or not match:
             detail = output.splitlines()[0] if output else "the commit is not signed"
             raise RecordsInvalid(commit, f"has no good signature of a permitted signer: {detail}")
@@ -463,18 +522,31 @@ class RecordsBranch:
 
     # ------------------------------------------------------------ rollback
 
-    def _check_descends_from_stored_head(self, head: str) -> None:
+    def _head_to_read(self) -> str:
+        """The head of the branch, which must descend from the head checked last (ADR-0006, point 4).
+
+        Another process may be writing: it moves the branch and then stores its head. So the stored head is read first, and
+        two heads that do not fit are both read again after a moment. A branch that was set back stays so and is refused.
+        """
+        for wait in (*local_cache.REPLACE_WAITS, None):
+            stored = self._stored_head()
+            head = self._commit_of(f"refs/heads/{self.branch}")
+            if head is None:
+                raise RecordsInvalid("", f"the branch {self.branch} does not exist")
+            if stored in (None, head) or self._git("merge-base", "--is-ancestor", stored, head).returncode == 0:
+                return head
+            if wait is not None:
+                self._sleep(wait)
+        raise RecordsInvalid(head, f"the branch does not descend from the last checked head {stored}; it was set back or replaced")
+
+    def _stored_head(self) -> str | None:
         try:
             stored = local_cache.read_text(self.head_file, encoding="ascii", sleep=self._sleep).strip()
         except FileNotFoundError:
-            return   # lost or never written: start again from the current head (DR-042)
+            return None   # lost or never written: start again from the current head (DR-042)
         if not re.fullmatch(r"[0-9a-f]{40,64}", stored):
-            raise RecordsInvalid(head, f"the stored head in {self.head_file} is not a commit identifier")
-        if stored == head:
-            return
-        if self._git("merge-base", "--is-ancestor", stored, head).returncode != 0:
-            raise RecordsInvalid(
-                head, f"the branch does not descend from the last checked head {stored}; it was set back or replaced")
+            raise RecordsInvalid("", f"the stored head in {self.head_file} is not a commit identifier")
+        return stored
 
     def _store_head(self, head: str) -> None:
         """Keep the head as the reference point of the next read (ADR-0006, point 4). Raises HeadNotStored."""
@@ -721,17 +793,6 @@ def _parse_signers(text: bytes) -> dict[str, str]:
     return result
 
 
-def _load_bytes(content: bytes, name: str) -> dict[str, Any]:
-    """Check content against its format with load_record (FR-007)."""
-    with tempfile.TemporaryDirectory(prefix="factory-record-") as tmp:
-        file = Path(tmp) / name
-        file.write_bytes(content)
-        try:
-            return load_record(file)
-        except RecordError as exc:
-            raise RecordError(name, exc.reason) from None
-
-
 def _record_of(commit: str, added: list[str]) -> tuple[str, str]:
     """Kind and record file of the one record a commit adds."""
     if len(added) == 1:
@@ -748,6 +809,18 @@ def _record_of(commit: str, added: list[str]) -> tuple[str, str]:
     raise RecordsInvalid(
         commit, f"adds {len(added)} files ({', '.join(sorted(added))}); a commit must add exactly one record: "
                 "one file, or one evidence folder with its four files")
+
+
+def _grant_added(commit: str, files: list[tuple[str, str, str, str]], contents: dict[str, bytes]) -> Record | None:
+    """The grant a commit adds, read before the commit is checked; None if it adds none that conforms to its format."""
+    try:
+        kind, path = _record_of(commit, [path for *_, path in files])
+        if kind != "grant":
+            return None
+        data = parse_record(contents[files[0][1]], Path(path).name)
+    except (RecordsInvalid, RecordError, KeyError):
+        return None                                                 # the check of the commit says what is wrong
+    return None if _path_problem(kind, path, data) else Record(kind, data["id"], path, commit, "", data)
 
 
 def _session_problem(kind: str, principal: str, data: dict[str, Any]) -> str | None:

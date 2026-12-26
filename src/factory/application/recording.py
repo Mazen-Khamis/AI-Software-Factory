@@ -16,11 +16,11 @@ import yaml
 
 import factory.adapters
 import factory.records_branch
-from factory import project_setup
+from factory import plan as plan_module, project_setup
 from factory.application import seams, views
 from factory.application.context import _now, _time
 from factory.application.errors import Refused, command
-from factory.merge import Merge
+from factory.merge import ChangeRefused, Merge
 from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController
@@ -32,6 +32,7 @@ REMOTE = "origin"
 # what `RunController.advance` says while a run has not ended
 STILL_OPEN = ("nothing: the run is pending", "nothing: the run is running", "start requested again",
               "termination requested", "not started")
+NO_ANSWER = "no answer yet"             # what it says while a status nobody can tell is only asked again
 
 
 def records_of(repo_dir, remember_checks: bool = False):
@@ -161,15 +162,41 @@ def approve_change(repo_dir, github, key, run: str, note: str | None = None, *, 
                                                                                default_head=default_head, graded=graded)
 
 
-def merge_change(repo_dir, github, key, run: str):
-    """Merge the approved change of a run, by the core (FR-032). Returns the step of the core."""
-    return Merge(repo_dir, records_of(repo_dir), github).merge(run, key)
+class PlanPaused(ChangeRefused):
+    """The change belongs to a paused plan: nothing of it is merged until the owner resumes it (FR-182, proposed)."""
+
+    def __init__(self, plan: str, paused) -> None:
+        super().__init__(f"the plan {plan} is paused by {paused.id} ({paused.data['reason']}); nothing of it is merged until it is resumed")
+        self.plan = plan
+
+
+def merge_change(repo_dir, github, key, run: str, known: list | None = None):
+    """Merge the approved change of a run, by the core (FR-032). Returns the step of the core. Every caller comes through here,
+    so the pause of its plan is asked here; `known` are the records as they are now, if the caller has read them."""
+    branch = records_of(repo_dir)
+    records = branch.read_records() if known is None else known
+    order = next((r for r in records if r.kind == "workorder" and r.data["run"] == run), None)
+    plan_id = plan_module.plan_of_approval(records, order.data["starts_from"]["approval"]) if order else None
+    paused = plan_module.paused_by(records, plan_id) if plan_id else None
+    if paused is not None:
+        raise PlanPaused(plan_id, paused)
+    return Merge(repo_dir, branch, github).merge(run, key)
 
 
 def merge_owner_change(repo_dir, github, branch: str, project: str | None = None):
     """Merge a change of the owner (ADR-0009); with `project` (owner/name) also one signed in a session (ADR-0022, decision 1).
     Returns the step of the core."""
     return Merge(repo_dir, records_of(repo_dir), github).merge_owner_change(branch, project)
+
+
+def adapter_of(repo_dir, name: str, adapter_name: str, *, clock=None, gh: str | None = None):
+    """The adapter of the agent the frame or the work order names. The test adapter needs nothing of GitHub."""
+    options: dict[str, Any] = {"clock": clock} if clock is not None else {}
+    if adapter_name == TEST_ADAPTER:
+        return factory.adapters.get_adapter(TEST_ADAPTER, default_scenario="success", run_minutes=0, **options)
+    if gh:
+        options["executable"] = gh
+    return factory.adapters.get_adapter(adapter_name, repo=name, working_directory=repo_dir, **options)
 
 
 def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, *, clock=None, gh: str | None = None,
@@ -183,14 +210,9 @@ def controller_of(repo_dir, records, github, name: str, key, adapter_name: str, 
     order there. With `check_project` the checks of github-and-ci.md, section
     8.3, are asked before a start.
     """
-    options: dict[str, Any] = {"clock": clock} if clock is not None else {}
+    adapter = adapter_of(repo_dir, name, adapter_name, clock=clock, gh=gh)
     more: dict[str, Any] = {}
-    if adapter_name == TEST_ADAPTER:
-        adapter = factory.adapters.get_adapter(TEST_ADAPTER, default_scenario="success", run_minutes=0, **options)
-    else:
-        if gh:
-            options["executable"] = gh
-        adapter = factory.adapters.get_adapter(adapter_name, repo=name, working_directory=repo_dir, **options)
+    if adapter_name != TEST_ADAPTER:
         more = {"credential": lambda: github.variable(CREDENTIAL_VARIABLE),
                 "publish_records": lambda: records.push_records(REMOTE, signing_key=key)}
     if check_project:

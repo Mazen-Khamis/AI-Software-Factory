@@ -84,6 +84,49 @@
             }
           ]
         },
+        "end": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "enum": [
+                "finished",
+                "paused",
+                "blocked",
+                "budget_exceeded",
+                "waits_for_approval",
+                "waits",
+                "review_failed",
+                "start_refused",
+                "merge_refused",
+                "github_unreachable",
+                "origin_unreachable",
+                "main_held",
+                "main_dirty",
+                "main_ahead",
+                "main_diverged",
+                "main_in_another_worktree"
+              ]
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "tasks": {
           "type": "array",
           "items": {
@@ -158,6 +201,8 @@
         "merged",
         "steps",
         "stopped_by",
+        "end",
+        "state",
         "tasks"
       ],
       "additionalProperties": false

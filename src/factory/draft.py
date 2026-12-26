@@ -106,9 +106,11 @@ class Draft:
 def read_draft(repo: Path | str, task: str) -> Draft | None:
     """The draft of the task from its local branch, or None if there is none."""
     found = _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch_of(task)}^{{commit}}")
-    if found.returncode != 0:
-        return None
-    head = found.stdout.decode().strip()
+    return read_draft_at(repo, task, found.stdout.decode().strip()) if found.returncode == 0 else None
+
+
+def read_draft_at(repo: Path | str, task: str, head: str) -> Draft:
+    """The draft of the task as this commit holds it: the head of its branch, or the owner commit that merged it."""
     folder = folder_of(task)
     files = tuple(sorted(_out(repo, "ls-tree", "-r", "--name-only", head, "--", folder).splitlines()))
     header = parse_intent(_show(repo, head, f"{folder}/intent.md"))
@@ -319,8 +321,9 @@ def _plan_problems(repo: Path | str, tree: str, draft: Draft, present: list[str]
 
 
 def delete(repo: Path | str, remote: str, draft: Draft) -> None:
-    """The branch of the draft is removed, on the remote and here, after it was merged."""
-    pushed = _git(repo, "push", "--no-verify", "--quiet", remote, "--delete", f"refs/heads/{draft.branch}", user_config=True)
+    """The branch of the draft is removed, on the remote and here, after it was merged; only if it is still at the merged head."""
+    pushed = _git(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{draft.branch}:{draft.head}", remote,
+                  "--delete", f"refs/heads/{draft.branch}", user_config=True)
     if pushed.returncode != 0:
         raise DraftError(f"the branch {draft.branch} could not be deleted on {remote}: {_text(pushed.stderr)}")
     _git(repo, "update-ref", "-d", f"refs/heads/{draft.branch}", draft.head)

@@ -82,6 +82,9 @@ class FakeDraftPlatform(Platform):
         return [{"id": run["id"], "display_title": f"draft {run_id}", "created_at": run["created"], "run_attempt": 1,
                  "status": "completed", "conclusion": run["conclusion"]} for run in reversed(self._runs) if run["run_id"] == run_id]
 
+    def latest(self) -> list[dict[str, Any]]:
+        return []
+
     def attempt(self, platform_run: int) -> dict[str, Any]:
         run = self._run(platform_run)
         return {"id": run["id"], "run_attempt": 1, "status": "completed", "conclusion": run["conclusion"],

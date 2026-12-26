@@ -23,6 +23,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory init [--dry-run]                set up a clone as a project: the plan, then the missing files (RC-010)
   factory inbox                           everything that waits for you
   factory status [--all]                  the table of runs
+  factory look                            what GitHub says about the open runs: agent job, pull request, checks
   factory chain REQ-…                     the chain of a requirement, as a tree
   factory overview                        the state of the project, with a traffic light
   factory portfolio                       every registered project in one answer, with one inbox (RC-012)
@@ -72,6 +73,11 @@ A_CLICK_IN_A_SESSION = ("the owner's word as a confirmed click of the command ce
 
 def _session_option(parser, text: str = IN_A_SESSION) -> None:
     parser.add_argument("--session", action="store_true", default=False, help=text)
+
+
+def _draft_head_option(parser) -> None:
+    parser.add_argument("--draft-head", dest="draft_head", default=None, metavar="COMMIT",
+                        help="with --from: the full commit of the draft you read; refused if the draft is at another commit by now")
 
 
 class Parser(argparse.ArgumentParser):
@@ -156,6 +162,9 @@ def build_parser() -> Parser:
     made.add_argument("--reason", default=None, help="why you reject the draft")
     made.add_argument("--model", default=None, metavar="MODEL",
                       help="the model of the drafting agent; without it, the model the adapter of the project drafts with")
+    made.add_argument("--collect", action="store_true", default=False,
+                      help="only write what a drafting job that was started already returned, and start none; what the command "
+                           "center does by itself in a session")
     made.add_argument("--poll", **poll)
 
     approve = subs.add_parser("approve", help="approve the states of a task, a plan of several tasks, or the change of a run (human key)",
@@ -168,6 +177,7 @@ def build_parser() -> Parser:
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft of the task as a change of the owner, then approve its states: one "
                            "approval for the requirement, the task and its tests (RC-013)")
+    _draft_head_option(made)
     made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
@@ -180,6 +190,7 @@ def build_parser() -> Parser:
     made.add_argument("--note", default=None, help="a note for the approval record")
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
+    _draft_head_option(made)
     made.add_argument("--poll", **poll)
     _session_option(made)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
@@ -202,8 +213,8 @@ def build_parser() -> Parser:
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made = add("run", commands.plan_run, "Work the plan off: start its tasks in order (side by side only where their allowed "
                                          "paths do not overlap), follow their runs and verifications, start the correction "
-                                         "attempts the plan allows, and stop at a pause, at the budget and at every blocker. "
-                                         "Merges nothing. Recording key.", into=kinds, label="plan run")
+                                         "attempts the plan allows, merge the approved changes and bring main up to date after "
+                                         "it, and stop at a pause, at the budget and at every blocker. Recording key.", into=kinds, label="plan run")
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made.add_argument("--poll", **poll)
     made = add("pause", commands.plan_pause, "Pause the plan: nothing of it starts or merges until it is resumed. A record with "
@@ -268,6 +279,9 @@ def build_parser() -> Parser:
                "again to go on. Only for you, in a terminal of your own, from a clean main of the factory (ADR-0014).")
     made.add_argument("--dry-run", action="store_true", default=False, dest="dry_run",
                       help="show the files and the steps and change nothing, locally or on GitHub")
+    add("pull", commands.pull, "Bring the local main forward to the one of origin: fetch, then fast-forward only. Never a merge "
+                               "or a reset: a main with commits of its own, or a changed or held file in the way, stops it with "
+                               "the reason. Needs no key.")
     made = add("shipped", commands.shipped, "The check after shipped files were replaced by hand (ADR-0008, point 5). Reads only.")
     made.add_argument("--before", required=True, type=_commit, metavar="COMMIT",
                       help="the head of the default branch of the project before the exception")
@@ -277,6 +291,8 @@ def build_parser() -> Parser:
                       help="the local clone of the factory repository (default: the one this command is installed from)")
     add("overview", commands.overview, "The state of the project in one answer: requirements and tasks, the latest runs, "
                                        "what waits, and a traffic light with its reason. Reads the local clone only.")
+    add("look", commands.look, "What GitHub says now about the runs that are not over: the job of the agent, the pull request and "
+                               "its checks. Reads only and writes nothing down; for the eyes, never the basis of a decision.")
     add("portfolio", commands.portfolio, "Every registered project in one answer: traffic light, what waits, blockers, session, "
                                           "the last result of doctor and init, and one inbox across projects. Local clones only, "
                                           "never GitHub (RC-012). Reads only.")
@@ -298,9 +314,11 @@ def build_parser() -> Parser:
     made.add_argument("--mock", action="store_true", default=False, help="serve the fixtures of the contract instead of the project")
     made.add_argument("--port", type=int, default=8787, metavar="PORT", help="the port on 127.0.0.1 (default: 8787)")
     made.add_argument("--session", action="store_true", default=False,
-                      help="before the server starts, open a session for each registered project, or for the one --project "
-                           "names, here in your terminal: the passphrase of the human key once per project. The server never "
-                           "holds the human key; every session ends when the server stops (ADR-0022)")
+                      help="before the server starts, check each registered project, or the one --project names (the keys of the "
+                           "reviewing roles, main equal to the one of origin, the shipped files), and only if every check holds "
+                           "open a session for each, here in your terminal: the passphrase of the human key once per "
+                           "project. The grant names every plan on the default branch the policy allows and that has unfinished work. "
+                           "The server never holds the human key; every session ends when the server stops (ADR-0022)")
 
     gm = subs.add_parser("gm", help="the General Manager: proposals across every registered project, read-only (RC-017, ADR-0021, proposal)",
                          description="The General Manager reads the portfolio of every registered project and proposes what to do "

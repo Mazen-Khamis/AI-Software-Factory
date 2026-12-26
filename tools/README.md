@@ -10,6 +10,7 @@ Scripts for developing the factory. None of them is installed with the package.
 | `check_devcontainer.sh` | Runs when the dev container starts: no credential of the host is reachable, the tools have their pinned versions |
 | `make_schemas.py`, `make_cli_schemas.py` | Generate the files under `schemas/` |
 | `make_gate_script.py` | Writes the gate script shipped to a project from `src/factory/merge_rule.py`; `--check` says whether the copy is current |
+| `measure_load.py` | Measures the load time of the command center on a throwaway project with many records (cold, second request, after one new record, warm) and counts the processes: `python tools/measure_load.py --records 900`. Runs in the container; `--source before=/old/src --source after=/w/src` compares two checkouts in turn |
 | `owner/` | The scripts the owner used before the command line existed. They use the keys of the owner and run only in the owner's clone. Nobody else runs them. |
 
 What is not here: anything a user of the factory needs. That is the command `factory`.

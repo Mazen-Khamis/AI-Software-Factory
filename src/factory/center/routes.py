@@ -13,7 +13,7 @@ started (ADR-0022). Without an open session the route is refused before a core i
 terminal; with one, the core checks the policy, the grant, the time and the count again. A plan is started through the
 service of plans of this server (FR-191). The mock answers the fixtures of the contract.
 
-Six operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
+Eight operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
 of the core is started, and the page asks `GET /v0/jobs/{job}` for the answer (C.1d). Every check of the request, and the
 look for its project, happens before, synchronously, and refuses as for every other route.
 """
@@ -46,6 +46,7 @@ NOUN = {"decision": ("a decision", "decisions"), "action": ("an operation", "ope
 
 _ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
 PROJECT, TASK, RUN = r"/v0/projects/(?P<project>[\w.-]+)", r"(?P<task>TASK-\d{4})", rf"(?P<run>RUN-{_ID})"
+HEAD = r"heads/(?P<head>[0-9a-f]{40})"          # the commit of the draft the page showed: the approval is bound to it (issue #150)
 PLAN, BLOCKER = rf"(?P<plan>PLN-{_ID})", rf"(?P<blocker>BLK-{_ID})"
 
 
@@ -64,6 +65,7 @@ class Action:
 ACTIONS = (                                     # ADR-0018 points 2 and 3, without registering a project; then ADR-0022, RC-019
     Action("submitIntent", rf"{PROJECT}/intents/{TASK}", lambda g: ["intent", g["task"], "--file", g["text"]], ("text",)),
     Action("answerQuestions", rf"{PROJECT}/intents/{TASK}/answers", lambda g: ["intent", g["task"], "--answers", g["text"]], ("text",)),
+    Action("continueDraft", rf"{PROJECT}/intents/{TASK}/continue", lambda g: ["intent", g["task"]]),
     Action("rejectDraft", rf"{PROJECT}/intents/{TASK}/reject",
            lambda g: ["intent", g["task"], "--reject", f"--reason={g['reason']}"], ("reason",)),
     Action("startRun", rf"{PROJECT}/tasks/{TASK}/runs", lambda g: ["run", g["task"], "--no-wait"]),
@@ -71,8 +73,10 @@ ACTIONS = (                                     # ADR-0018 points 2 and 3, witho
     Action("resumeRun", rf"/v0/runs/{RUN}/resume", lambda g: ["resume", g["run"]]),
     Action("verifyRun", rf"/v0/runs/{RUN}/verify", lambda g: ["verify", g["run"]]),
     Action("approveStates", rf"{PROJECT}/tasks/{TASK}/approve", lambda g: ["approve", "task", g["task"], "--session"], owner=True),
-    Action("approveDraft", rf"{PROJECT}/drafts/{TASK}/approve",
-           lambda g: ["approve", "task", g["task"], "--from", f"draft/{g['task']}", "--session"], owner=True),
+    Action("approveDraft", rf"{PROJECT}/drafts/{TASK}/{HEAD}/approve",
+           lambda g: ["approve", "task", g["task"], "--from", f"draft/{g['task']}", "--draft-head", g["head"], "--session"], owner=True),
+    Action("approvePlanDraft", rf"{PROJECT}/drafts/{TASK}/{HEAD}/plans/{PLAN}/approve",
+           lambda g: ["approve", "plan", g["plan"], "--from", f"draft/{g['task']}", "--draft-head", g["head"], "--session"], owner=True),
     Action("approvePlan", rf"{PROJECT}/plans/{PLAN}/approve", lambda g: ["approve", "plan", g["plan"], "--session"], owner=True),
     Action("decideBlocker", rf"{PROJECT}/blockers/{BLOCKER}/(?P<decision>retry|abandon)",
            lambda g: ["decide", g["blocker"], g["decision"], f"--note={g['note']}", "--session"], ("note",), owner=True),
@@ -159,7 +163,7 @@ def perform(adapter, plans: plans_service.PlanService | None, running: jobs.Jobs
     if action.operation == "startPlan":
         return answered(start_plan(plans, located.project, given["plan"]))
     if action.operation in jobs.LONG and running is not None:
-        subject = given.get("run") or f"{located.project}/{given['task']}"
+        subject = jobs.subject_of(located.project, run=given.get("run"), task=given.get("task"))
         return start_job(running, action, subject, lambda: in_envelope(run_action(located.project, action, given)))
     answer = run_action(located.project, action, given)
     if action.operation == "resumePlan" and answer["outcome"] in resources.ANSWERED:

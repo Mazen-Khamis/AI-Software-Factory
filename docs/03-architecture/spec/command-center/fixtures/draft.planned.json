@@ -1,0 +1,160 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "draft",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "task": "TASK-0011",
+    "branch": "draft/TASK-0011",
+    "state": "approved",
+    "created": "2026-12-13T09:40:00Z",
+    "waits_for": null,
+    "merged": {
+      "commit": "4b6a79881726354a5b6c7d8e9f0a1b2c3f1e5d2c",
+      "pull_request": 37,
+      "plan": "PLN-20261213T100000Z-1a2b3c"
+    },
+    "head": "7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c",
+    "requirement": "REQ-0005",
+    "rejections": 0,
+    "phase_due": null,
+    "intent": "List the member forces and print them as a table.",
+    "questions": [
+      {
+        "number": 1,
+        "text": "Which members are reported: every member, or only those under load?",
+        "assumption": "every member.",
+        "answer": null
+      },
+      {
+        "number": 2,
+        "text": "Is the report a file or a return value?",
+        "assumption": "a return value.",
+        "answer": null
+      }
+    ],
+    "answers": "Every member, also those without load; a return value.\n",
+    "content": {
+      "requirements": [
+        {
+          "path": "requirements/REQ-0005.yaml",
+          "text": "schema: factory/requirement/1\nid: REQ-0005\nstatement: The calculator lists the axial force of every member.\nacceptance_criteria: [one entry per member]\n"
+        },
+        {
+          "path": "requirements/REQ-0006.yaml",
+          "text": "schema: factory/requirement/1\nid: REQ-0006\nstatement: The list is printed as a table.\nacceptance_criteria: [two columns]\n"
+        }
+      ],
+      "tasks": [
+        {
+          "path": "tasks/TASK-0008.yaml",
+          "text": "schema: factory/task/1\nid: TASK-0008\nrequirement: REQ-0005\nacceptance_tests: [tests/acceptance/test_forces_list.py]\ntest_support: []\nallowed_paths: [src/trusscalc/]\ninstruction: Implement the list.\nlimits: {time_minutes: 20, turns: 30, runs: 3}\nmodel: claude-sonnet-4-5\n"
+        },
+        {
+          "path": "tasks/TASK-0010.yaml",
+          "text": "schema: factory/task/1\nid: TASK-0010\nrequirement: REQ-0006\nacceptance_tests: [tests/acceptance/test_table.py]\ntest_support: []\nallowed_paths: [src/trusscalc/report/]\ninstruction: Print the list as a table.\nlimits: {time_minutes: 20, turns: 30, runs: 3}\nmodel: claude-sonnet-4-5\n"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/acceptance/test_forces_list.py",
+          "text": "def test_every_member_is_listed():\n    assert False, \"not implemented yet\"\n"
+        },
+        {
+          "path": "tests/acceptance/test_table.py",
+          "text": "def test_table():\n    assert False, \"not implemented yet\"\n"
+        }
+      ],
+      "plan": {
+        "path": "plans/PLN-20261224T081500Z-4c5d6e.yaml",
+        "text": "schema: factory/plan/1\nid: PLN-20261224T081500Z-4c5d6e\nintent: TASK-0008\ngoal: The member forces are listed, then printed as a table.\ntasks:\n  - {id: TASK-0008, purpose: List the axial force of every member.}\n  - {id: TASK-0010, purpose: Print the list as a table., after: [TASK-0008]}\nattempts: {max: 2}\nbudget: {minutes: 48, cost_usd: 0.62, basis: \"2 earlier runs, median 10 minutes and 0.15 USD; 2 runs per task expected; 1 reviewing role at 2 minutes per run\"}\n"
+      }
+    },
+    "plan": {
+      "plan": "PLN-20261213T100000Z-1a2b3c",
+      "goal": "The member forces are listed, then printed as a table.",
+      "tasks": [
+        {
+          "id": "TASK-0011",
+          "purpose": "List the axial force of every member.",
+          "after": [],
+          "allowed_paths": [
+            "src/trusscalc/"
+          ]
+        },
+        {
+          "id": "TASK-0012",
+          "purpose": "Print the list as a table.",
+          "after": [
+            "TASK-0011"
+          ],
+          "allowed_paths": [
+            "src/trusscalc/report/"
+          ]
+        }
+      ],
+      "attempts_max": 2,
+      "budget": {
+        "minutes": 48,
+        "cost_usd": 0.62,
+        "basis": "2 earlier runs, median 10 minutes and 0.15 USD; 2 runs per task expected; 1 reviewing role at 2 minutes per run"
+      },
+      "team": [
+        {
+          "role": "analyst",
+          "name": "Analyst",
+          "specialisation": null,
+          "reason": "always: it drafted the plan",
+          "built": true
+        },
+        {
+          "role": "planner",
+          "name": "Planner",
+          "specialisation": null,
+          "reason": "always: it drafted the plan",
+          "built": true
+        },
+        {
+          "role": "test-designer",
+          "name": "Test Designer",
+          "specialisation": null,
+          "reason": "always: it drafted the plan",
+          "built": true
+        },
+        {
+          "role": "implementer",
+          "name": "Implementer",
+          "specialisation": "backend",
+          "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+          "built": true
+        },
+        {
+          "role": "reviewer",
+          "name": "Reviewer",
+          "specialisation": null,
+          "reason": "always: every change of a plan task is reviewed before any merge",
+          "built": true
+        }
+      ]
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

@@ -7,14 +7,14 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from factory import plan as plan_module
-from factory.application import views
+from factory.application import default_branch, stops, views
 from factory.application.context import _task, Context, Result, resolve
 from factory.application.errors import Refused, action, command
-from factory.application.intent import _approve_draft
+from factory.application.intent import _approve_draft, _from_words
 from factory.application.keys import _session_for, _with_key
 from factory.application.session import end_if_spent
 from factory.application.recording import (
-    _decide_command, _pushed_or_not, adapter_name as _adapter_name, approve_states, REMOTE, STILL_OPEN,
+    _decide_command, _pushed_or_not, adapter_name as _adapter_name, approve_states, NO_ANSWER, REMOTE, STILL_OPEN,
 )
 from factory.runs import RunController, StartedRun
 from factory.runs import Refused as StartRefused
@@ -50,13 +50,17 @@ def follow_agent(controller: RunController, run: str, wait: float = 30, on_step:
 
     Never dispatches a second time: the core asks the adapter for the run by
     its identifier, and the adapter finds a dispatched run by its name
-    (adapter contract, 4.4). With `keep_waiting` false it looks once.
+    (adapter contract, 4.4). With `keep_waiting` false it looks once. A
+    platform that does not answer is asked again for some minutes.
     """
+    patience = default_branch.Patience(controller.clock)
     while True:
-        step = controller.advance(run)
+        step = controller.advance(run, patient=patience.lasts if keep_waiting else lambda: False)
         on_step(step)
-        if not step.action.startswith(STILL_OPEN) or not keep_waiting:
+        if not step.action.startswith((*STILL_OPEN, NO_ANSWER)) or not keep_waiting:
             return step
+        if not step.action.startswith(NO_ANSWER):
+            patience.over()
         (pause or seams.sleep)(wait)
 
 
@@ -115,15 +119,16 @@ def _next_of_phase(context: Context, view: views.RunView, phase: str) -> dict[st
 
 
 def approve_task(context: Context, task: str, note: str | None = None, *, again: bool = False, from_draft: str | None = None,
-                 poll: float = 30, session_only: bool = False) -> Result:
+                 poll: float = 30, session_only: bool = False, draft_head: str | None = None) -> Result:
     """Approves the states of a task (FR-030), also again with `--again`; with --session in a session (ADR-0022)."""
     key = None if session_only else _with_key(context, "human")
+    typed_from = _from_words(from_draft, draft_head)
     task = _task(task)
     in_session = None
     if session_only:
-        typed = f"approve task {task}" + (f" --from {from_draft}" if from_draft else "")
+        typed = f"approve task {task}{typed_from}"
         in_session = _session_for(context, "states", command(context.command(typed)), task=task)
-    result = (_approve_draft(context, key, task, from_draft, note, poll, in_session) if from_draft
+    result = (_approve_draft(context, key, task, from_draft, draft_head, note, poll, in_session) if from_draft
               else _approve_states(context, key, task, note, again, in_session))
     if in_session is not None and result.data["written"]:
         end_if_spent(context, in_session)
@@ -162,7 +167,7 @@ class Follower:
             self.line.to("verifying", action_.removeprefix("waiting: "))
         elif action_.startswith(RUNNING):
             self.line.to("running", "" if action_.endswith("running") else action_)
-        elif action_.startswith(STILL_OPEN):
+        elif action_.startswith((*STILL_OPEN, NO_ANSWER)):
             self.line.to("pending", "" if action_.endswith("pending") else action_)
         elif getattr(step, "branch", None):
             self.line.to("collecting", action_)
@@ -246,8 +251,13 @@ def _earlier_attempt(context: Context, found: list, task: str, permission) -> vi
 
 def run(context: Context, task: str, *, no_wait: bool = False, poll: float = 30) -> Result:
     """Writes the work order, starts the agent and follows the run to its evidence or blocker (FR-060)."""
-    key = _with_key(context, "recording")
     task = _task(task)
+    with stops.recorded(context, task, f"run {task}") as following:
+        return _run(context, task, no_wait, poll, following)
+
+
+def _run(context: Context, task: str, no_wait: bool, poll: float, following: stops.Following) -> Result:
+    key = following.key = _with_key(context, "recording")
     head = context.head
     found = context.read()
     context.known_runs = {r.data["run"] for r in found if r.kind == "workorder"}
@@ -265,6 +275,14 @@ def run(context: Context, task: str, *, no_wait: bool = False, poll: float = 30)
             go_on = command(context.command(f"approve task {task}"))
         return Result("nothing_to_do", data, go_on)
 
+    if no_wait:
+        return _start(context, key, task, head, None)
+    with following.alone():              # from the start on: the server carries on a run that nobody follows
+        return _start(context, key, task, head, poll)
+
+
+def _start(context: Context, key, task: str, head: str, poll: float | None) -> Result:
+    """Starts the task and follows its run; without `poll` it returns after the start."""
     context.task = task
     started = context.controller(_adapter_name(context, head), key, check_project=True).start_task(task, head)
     if isinstance(started, Waiting):
@@ -283,7 +301,7 @@ def run(context: Context, task: str, *, no_wait: bool = False, poll: float = 30)
     context.report.note(f"work order {started.work_order_id} written; run {started.run_id} of {task} dispatched once")
     if started.unresolved:
         context.report.note(f"the answer to the start is not known yet (blocker {started.unresolved})", "yellow")
-    if no_wait:
+    if poll is None:
         view = context.view(started.run_id)
         return Result("done", {"task": task, "run": view.run, "work_order": view.order.id, "phase": context.phase(view),
                                "steps": [], "evidence": None, "blocker": started.unresolved},
@@ -293,11 +311,16 @@ def run(context: Context, task: str, *, no_wait: bool = False, poll: float = 30)
 
 def resume(context: Context, run: str, poll: float = 30) -> Result:
     """Follows a run that was started and not followed to its end, to its evidence or blocker."""
-    key = _with_key(context, "recording")
-    return _follow(context, key, _run_of(context, run), agent=True, wait=poll)
+    return _followed_alone(context, run, "resume", agent=True, poll=poll)
 
 
 def verify(context: Context, run: str, poll: float = 30) -> Result:
     """Follows the verification of a completed run to its evidence: `resume`, limited to the verification phase."""
-    key = _with_key(context, "recording")
-    return _follow(context, key, _run_of(context, run), agent=False, wait=poll)
+    return _followed_alone(context, run, "verify", agent=False, poll=poll)
+
+
+def _followed_alone(context: Context, run: str, word: str, *, agent: bool, poll: float) -> Result:
+    with stops.recorded(context, lambda: context.view(_run_of(context, run)).task, f"{word} {run}") as following:
+        key = following.key = _with_key(context, "recording")
+        with following.alone():
+            return _follow(context, key, _run_of(context, run), agent=agent, wait=poll)

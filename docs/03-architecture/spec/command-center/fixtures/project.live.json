@@ -1,0 +1,673 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "project",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example-org/trusscalc",
+      "confidentiality": "open",
+      "folder": "C:\\work\\trusscalc",
+      "source": "configuration file"
+    },
+    "light": {
+      "colour": "yellow",
+      "rule": "decision_waiting",
+      "text": "the change of TASK-0002 waits for approval since 2 Dec 2026",
+      "since": "2026-12-02T14:39:58Z",
+      "records": [
+        "EV-20261202T143958Z-b3a7c4"
+      ]
+    },
+    "frame": {
+      "project": "trusscalc",
+      "owner": "owner@role-human",
+      "approvers": [
+        "owner@role-human"
+      ],
+      "confidentiality": "open",
+      "agent": "claude-code"
+    },
+    "requirements": [
+      {
+        "id": "REQ-0001",
+        "state": "sha256:06a3fbb9c4e32c9a5b4264c7ee74094c49d143cf9f4f1ba274f00f06348d5a44",
+        "statement": "The tool must compute the member forces of a planar truss.",
+        "tasks": [
+          {
+            "id": "TASK-0001",
+            "status": "approved",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090001Z-000001",
+            "plan": null,
+            "next": {
+              "code": "agent_works",
+              "text": "the coding agent works on the run; its result is collected when its job has ended",
+              "command": null,
+              "who": "agent"
+            },
+            "job": null
+          },
+          {
+            "id": "TASK-0002",
+            "status": "approved",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090002Z-000002",
+            "plan": "PLN-20261213T100000Z-1a2b3c",
+            "next": {
+              "code": "agent_works",
+              "text": "the coding agent works on the run; its result is collected when its job has ended",
+              "command": null,
+              "who": "agent"
+            },
+            "job": {
+              "job": null,
+              "operation": "startPlan",
+              "started": null,
+              "plan": "PLN-20261213T100000Z-1a2b3c",
+              "blocks": [
+                "startRun",
+                "resumeRun",
+                "verifyRun"
+              ]
+            }
+          },
+          {
+            "id": "TASK-0003",
+            "status": "approved",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090003Z-000003",
+            "plan": null,
+            "next": {
+              "code": "agent_works",
+              "text": "the coding agent works on the run; its result is collected when its job has ended",
+              "command": null,
+              "who": "agent"
+            },
+            "job": {
+              "job": "JOB-20261203T092803Z-0a1b23",
+              "operation": "resumeRun",
+              "started": "2026-12-03T09:28:03Z",
+              "plan": null,
+              "blocks": [
+                "mergeChange",
+                "resumeRun",
+                "verifyRun"
+              ]
+            }
+          },
+          {
+            "id": "TASK-0004",
+            "status": "approved",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090004Z-000004",
+            "plan": null,
+            "next": {
+              "code": "agent_works",
+              "text": "the coding agent works on the run; its result is collected when its job has ended",
+              "command": null,
+              "who": "agent"
+            },
+            "job": null
+          },
+          {
+            "id": "TASK-0005",
+            "status": "approved",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090005Z-000005",
+            "plan": null,
+            "next": {
+              "code": "agent_works",
+              "text": "the coding agent works on the run; its result is collected when its job has ended",
+              "command": null,
+              "who": "agent"
+            },
+            "job": null
+          },
+          {
+            "id": "TASK-0006",
+            "status": "verified",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090006Z-000006",
+            "plan": null,
+            "next": {
+              "code": "approve_change",
+              "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0006 has the passed evidence EV-20261203T092000Z-b3a7c4 and no approval",
+              "command": "factory approve change RUN-20261203T090006Z-000006",
+              "who": "owner"
+            },
+            "job": null
+          },
+          {
+            "id": "TASK-0007",
+            "status": "verified",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090007Z-000007",
+            "plan": null,
+            "next": {
+              "code": "merge",
+              "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0007 is approved with APR-20261203T092500Z-c07e55 and not merged",
+              "command": "factory merge RUN-20261203T090007Z-000007",
+              "who": "owner"
+            },
+            "job": {
+              "job": "JOB-20261203T092807Z-0a1b27",
+              "operation": "mergeChange",
+              "started": "2026-12-03T09:28:07Z",
+              "plan": null,
+              "blocks": [
+                "mergeChange",
+                "resumeRun",
+                "verifyRun"
+              ]
+            }
+          },
+          {
+            "id": "TASK-0010",
+            "status": "verified",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090008Z-000008",
+            "plan": null,
+            "next": {
+              "code": "approve_change",
+              "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0010 has the passed evidence EV-20261203T092200Z-b3a7c6 and no approval",
+              "command": "factory approve change RUN-20261203T090008Z-000008",
+              "who": "owner"
+            },
+            "job": null
+          },
+          {
+            "id": "TASK-0008",
+            "status": "approved",
+            "runs": 0,
+            "latest_run": null,
+            "plan": null,
+            "next": {
+              "code": "start_run",
+              "text": "the states are approved and no run is open: a run can start",
+              "command": "factory run TASK-0008",
+              "who": "owner"
+            },
+            "job": {
+              "job": "JOB-20261203T092808Z-0a1b28",
+              "operation": "startRun",
+              "started": "2026-12-03T09:28:08Z",
+              "plan": null,
+              "blocks": [
+                "submitIntent",
+                "answerQuestions",
+                "continueDraft",
+                "startRun",
+                "approvePlanDraft"
+              ]
+            },
+            "last_stop": {
+              "code": "not_approved",
+              "text": "the task TASK-0008 waits for an approval of its states",
+              "next_step": "factory approve task TASK-0008",
+              "at": "2026-12-03T09:20:00Z",
+              "record": null
+            }
+          },
+          {
+            "id": "TASK-0009",
+            "status": "approved",
+            "runs": 0,
+            "latest_run": null,
+            "plan": "PLN-20261213T100000Z-1a2b3c",
+            "next": {
+              "code": "waits_for_task",
+              "text": "starts after the merge of TASK-0002",
+              "command": null,
+              "who": "factory"
+            },
+            "job": null
+          }
+        ]
+      }
+    ],
+    "runs": [
+      {
+        "task": "TASK-0001",
+        "run": "RUN-20261203T090001Z-000001",
+        "outcome": "open",
+        "head": "-",
+        "evidence": "-",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "agent",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:01Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0001/RUN-20261203T090001Z-000001",
+        "agent_job": {
+          "state": "queued",
+          "since": "2026-12-03T09:00:03Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6001",
+          "text": null
+        },
+        "not_yet": {
+          "head": "the agent has not handed over a change yet",
+          "evidence": "follows the change of the agent",
+          "approval": "follows a passed verification"
+        },
+        "next": {
+          "code": "agent_works",
+          "text": "the coding agent works on the run; its result is collected when its job has ended",
+          "command": null,
+          "who": "agent"
+        },
+        "job": null,
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": "no commit of the run is known yet, so no pull request and no checks are shown",
+          "pull_request": null,
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0002",
+        "run": "RUN-20261203T090002Z-000002",
+        "outcome": "open",
+        "head": "-",
+        "evidence": "-",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "agent",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "attempt": 2,
+        "ordered": "2026-12-03T09:00:02Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0002/RUN-20261203T090002Z-000002",
+        "agent_job": {
+          "state": "running",
+          "since": "2026-12-03T09:05:12Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6002",
+          "text": null
+        },
+        "not_yet": {
+          "head": "the agent has not handed over a change yet",
+          "evidence": "follows the change of the agent",
+          "approval": "follows a passed verification"
+        },
+        "next": {
+          "code": "agent_works",
+          "text": "the coding agent works on the run; its result is collected when its job has ended",
+          "command": null,
+          "who": "agent"
+        },
+        "job": {
+          "job": null,
+          "operation": "startPlan",
+          "started": null,
+          "plan": "PLN-20261213T100000Z-1a2b3c",
+          "blocks": [
+            "startRun",
+            "resumeRun",
+            "verifyRun"
+          ]
+        },
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": "no commit of the run is known yet, so no pull request and no checks are shown",
+          "pull_request": null,
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0003",
+        "run": "RUN-20261203T090003Z-000003",
+        "outcome": "open",
+        "head": "-",
+        "evidence": "-",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "agent",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:03Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0003/RUN-20261203T090003Z-000003",
+        "agent_job": {
+          "state": "finished",
+          "since": "2026-12-03T09:21:40Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6003",
+          "text": null
+        },
+        "not_yet": {
+          "head": "the agent has not handed over a change yet",
+          "evidence": "follows the change of the agent",
+          "approval": "follows a passed verification"
+        },
+        "next": {
+          "code": "agent_works",
+          "text": "the coding agent works on the run; its result is collected when its job has ended",
+          "command": null,
+          "who": "agent"
+        },
+        "job": {
+          "job": "JOB-20261203T092803Z-0a1b23",
+          "operation": "resumeRun",
+          "started": "2026-12-03T09:28:03Z",
+          "plan": null,
+          "blocks": [
+            "mergeChange",
+            "resumeRun",
+            "verifyRun"
+          ]
+        },
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": "no commit of the run is known yet, so no pull request and no checks are shown",
+          "pull_request": null,
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0004",
+        "run": "RUN-20261203T090004Z-000004",
+        "outcome": "open",
+        "head": "-",
+        "evidence": "-",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "agent",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:04Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0004/RUN-20261203T090004Z-000004",
+        "agent_job": {
+          "state": "failed",
+          "since": "2026-12-03T09:12:09Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6004",
+          "text": "failure"
+        },
+        "not_yet": {
+          "head": "the agent has not handed over a change yet",
+          "evidence": "follows the change of the agent",
+          "approval": "follows a passed verification"
+        },
+        "next": {
+          "code": "agent_works",
+          "text": "the coding agent works on the run; its result is collected when its job has ended",
+          "command": null,
+          "who": "agent"
+        },
+        "job": null,
+        "github": {
+          "at": "2026-12-03T09:19:20Z",
+          "stale": true,
+          "age_seconds": 640,
+          "text": "GitHub did not answer",
+          "pull_request": null,
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0005",
+        "run": "RUN-20261203T090005Z-000005",
+        "outcome": "open",
+        "head": "-",
+        "evidence": "-",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "agent",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:05Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0005/RUN-20261203T090005Z-000005",
+        "agent_job": {
+          "state": "unknown",
+          "since": null,
+          "url": null,
+          "text": "GitHub is not asked: this server does it only while the session of the project is open"
+        },
+        "not_yet": {
+          "head": "the agent has not handed over a change yet",
+          "evidence": "follows the change of the agent",
+          "approval": "follows a passed verification"
+        },
+        "next": {
+          "code": "agent_works",
+          "text": "the coding agent works on the run; its result is collected when its job has ended",
+          "command": null,
+          "who": "agent"
+        },
+        "job": null,
+        "github": {
+          "at": null,
+          "stale": false,
+          "age_seconds": null,
+          "text": "GitHub is not asked: this server does it only while the session of the project is open",
+          "pull_request": null,
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0006",
+        "run": "RUN-20261203T090006Z-000006",
+        "outcome": "completed",
+        "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+        "evidence": "EV-20261203T092000Z-b3a7c4 passed",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "ready_for_review",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:06Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0006/RUN-20261203T090006Z-000006",
+        "agent_job": {
+          "state": "finished",
+          "since": "2026-12-03T09:15:00Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6006",
+          "text": "completed"
+        },
+        "not_yet": {
+          "approval": "waits for the owner"
+        },
+        "next": {
+          "code": "approve_change",
+          "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0006 has the passed evidence EV-20261203T092000Z-b3a7c4 and no approval",
+          "command": "factory approve change RUN-20261203T090006Z-000006",
+          "who": "owner"
+        },
+        "job": null,
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": null,
+          "pull_request": {
+            "number": 16,
+            "state": "open",
+            "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+            "url": "https://github.com/example-org/trusscalc/pull/16"
+          },
+          "checks": [
+            {
+              "name": "verify-trusted",
+              "state": "success",
+              "url": "https://github.com/example-org/trusscalc/actions/runs/7001"
+            },
+            {
+              "name": "approval-gate",
+              "state": "in_progress",
+              "url": null
+            }
+          ]
+        }
+      },
+      {
+        "task": "TASK-0007",
+        "run": "RUN-20261203T090007Z-000007",
+        "outcome": "completed",
+        "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+        "evidence": "EV-20261203T092100Z-b3a7c5 passed",
+        "approval": "APR-20261203T092500Z-c07e55",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "ready_to_merge",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:07Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0007/RUN-20261203T090007Z-000007",
+        "agent_job": {
+          "state": "finished",
+          "since": "2026-12-03T09:16:00Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6007",
+          "text": "completed"
+        },
+        "not_yet": {},
+        "next": {
+          "code": "merge",
+          "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0007 is approved with APR-20261203T092500Z-c07e55 and not merged",
+          "command": "factory merge RUN-20261203T090007Z-000007",
+          "who": "owner"
+        },
+        "job": {
+          "job": "JOB-20261203T092807Z-0a1b27",
+          "operation": "mergeChange",
+          "started": "2026-12-03T09:28:07Z",
+          "plan": null,
+          "blocks": [
+            "mergeChange",
+            "resumeRun",
+            "verifyRun"
+          ]
+        },
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": null,
+          "pull_request": {
+            "number": 17,
+            "state": "merged",
+            "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+            "url": "https://github.com/example-org/trusscalc/pull/17"
+          },
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0010",
+        "run": "RUN-20261203T090008Z-000008",
+        "outcome": "completed",
+        "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+        "evidence": "EV-20261203T092200Z-b3a7c6 passed",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "ready_for_review",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:08Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0010/RUN-20261203T090008Z-000008",
+        "agent_job": {
+          "state": "finished",
+          "since": "2026-12-03T09:17:00Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6008",
+          "text": "completed"
+        },
+        "not_yet": {
+          "approval": "waits for the owner"
+        },
+        "next": {
+          "code": "approve_change",
+          "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0010 has the passed evidence EV-20261203T092200Z-b3a7c6 and no approval",
+          "command": "factory approve change RUN-20261203T090008Z-000008",
+          "who": "owner"
+        },
+        "job": null,
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": "the pull request is at the commit c0ffee1, not at e8a9f90, the one the records name for the run; its checks are not those of the run and are not shown",
+          "pull_request": {
+            "number": 18,
+            "state": "open",
+            "head": "c0ffee1000000000000000000000000000000000",
+            "url": "https://github.com/example-org/trusscalc/pull/18"
+          },
+          "checks": null
+        }
+      }
+    ],
+    "summary": {
+      "changes_merged": 1,
+      "changes_verified": 2,
+      "approvals": 3,
+      "rejections": 0,
+      "blocker_decisions": 0,
+      "steps_by_factory": 14
+    },
+    "graph": {
+      "tool": "graphify",
+      "version": "0.9.125",
+      "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+      "generated_at": "2026-12-02T16:00:00Z",
+      "nodes": 6,
+      "links": 6
+    }
+  },
+  "next": {
+    "command": "factory approve change RUN-20261202T140733Z-a81c27"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

@@ -35,7 +35,7 @@
     "again": false,
     "draft": {
       "branch": "draft/TASK-0003",
-      "head": "e8a9f90c6b1d24f7a35e0c9d8b7a6f5e4d3c2b1a",
+      "head": "3f1e5d2c4b6a79881726354a5b6c7d8e9f0a1b2c",
       "owner_branch": "owner/draft-TASK-0003",
       "pull_request": 14,
       "merge": "7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a4",

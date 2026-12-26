@@ -4,7 +4,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {View} from './App'
 import {JOB_INTERVAL} from './data'
 import {answersText} from './drafts'
-import {button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
+import {button,click,dialog,failure,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
 import list from './test-fixtures/drafts.normal.json'
 import questions from './test-fixtures/draft.questions.json'
 import ready from './test-fixtures/draft.ready.json'
@@ -34,7 +34,7 @@ it('FR-164 F2 a project without a draft says what would appear', async () => {
 })
 
 it('FR-164 F2 a server without the drafts resource (404 route_unknown) shows "not available", not an error', async () => {
-  serve(url => fixtureFor(url))
+  serve(url => url.includes('/drafts') ? failure('route_unknown','no resource at ' + url) : fixtureFor(url))
   const page = await view('trusscalc')
   expect(page.text()).toContain('Drafts of trusscalc: not available')
   expect(page.container.querySelector('[role=alert]')).toBeNull()
@@ -98,6 +98,13 @@ it('FR-190 F2 a draft ready for review shows its content and is rejected with a 
   expect(page.text()).toContain('each member is one line')
   expect(page.text()).toContain('Plannone')
   expect(button(page.container,'Approve the draft')!.disabled).toBe(false)
+  await click(button(page.container,'Approve the draft'))                  // bound to the head the page showed (issue #150)
+  expect(dialog()!.textContent).toContain('factory approve task TASK-0003 --from draft/TASK-0003 --draft-head ' + ready.data.head)
+  await click(button(dialog()!,'Approve the draft'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/drafts/TASK-0003/heads/' + ready.data.head + '/approve'])
+  await click(button(dialog()!,'Close'))
+  calls.length = 0
   await click(button(page.container,'Reject the draft'))
   await type(dialog()!.querySelector('textarea'),'the separator must be configurable')
   await click(button(dialog()!,'Reject the draft'))
@@ -105,6 +112,28 @@ it('FR-190 F2 a draft ready for review shows its content and is rejected with a 
   expect(posts(calls)[0].url).toBe('/v0/projects/trusscalc/intents/TASK-0003/reject')
   expect(JSON.parse(posts(calls)[0].init?.body as string)).toEqual({reason:'the separator must be configurable'})
   page.unmount()
+})
+
+it('FR-190 F2 a draft whose job wrote nothing is continued from the browser, without a body; a draft that waits for the human is not (issue #139)', async () => {
+  const nothing = {...questions, data:{...questions.data, state:'drafting', waits_for:'drafter', phase_due:'questions', questions:[], answers:null, content:null}}
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.refused.continueDraft') : url.endsWith('/drafts/TASK-0004') ? nothing : answer(url))
+  const page = await view('trusscalc','TASK-0004')
+  await click(button(page.container,'Continue the draft'))
+  expect(dialog()!.textContent).toContain('factory intent TASK-0004')
+  await click(button(dialog()!,'Continue the draft'))
+  await flush()
+  expect(posts(calls).map(call => [call.url,call.init?.body])).toEqual([['/v0/projects/trusscalc/intents/TASK-0004/continue',undefined]])
+  expect(dialog()!.textContent).toContain('ended with \'failure\' and no package')
+  page.unmount()
+  const waits = await view('trusscalc','TASK-0004')
+  expect(button(waits.container,'Continue the draft')).not.toBeNull()
+  waits.unmount()
+  serve(answer)
+  for (const task of ['TASK-0003','TASK-0004']) {
+    const asked = await view('trusscalc',task)
+    expect(button(asked.container,'Continue the draft')).toBeNull()
+    asked.unmount()
+  }
 })
 
 it('FR-190 the answers text is undefined until every open question has an answer', () => {
@@ -118,5 +147,82 @@ it('FR-164 F2 an unknown task (404 not_found) is an error with the text of the c
   serve(url => url.endsWith('/drafts/TASK-0099') ? {status:404, body:{...questions, outcome:'usage', data:{}, error:{code:'not_found', text:'no draft branch draft/TASK-0099'}}} : answer(url))
   const page = await view('trusscalc','TASK-0099')
   expect(page.container.querySelector('[role=alert]')!.textContent).toContain('no draft branch draft/TASK-0099')
+  page.unmount()
+})
+
+const PLAN = 'PLN-20261224T081500Z-4c5d6e'
+const planDraft = (url:string) => url.endsWith('/drafts/TASK-0008') ? fixture('draft.plan') : answer(url)
+
+it('#150 W12 FR-181 a draft that is a plan says so, with its goal, tasks, budget, attempts and team, and is approved as a plan', async () => {
+  const calls = serve((url,init) => init?.method === 'POST' ? {status:202, body:{job:'JOB-20261224T100000Z-abcdef', resource:'/v0/jobs/JOB-20261224T100000Z-abcdef'}} :
+    url.includes('/jobs/') ? {...fixture('job.running'), data:{...fixture('job.running').data, state:'done', answer:fixture('action.normal.approvePlanDraft')}} : planDraft(url))
+  const page = await view('trusscalc','TASK-0008')
+  for (const said of ['This draft is the plan ' + PLAN, 'The member forces are listed, then printed as a table.', 'Print the list as a table.',
+    'src/trusscalc/report/', '48 minutes · 0.62 USD', 'Attempts per task2', 'Implementer'])
+    expect(page.text()).toContain(said)
+  expect(button(page.container,'Approve the draft')).toBeNull()            // never offered as one task
+  await click(button(page.container,'Approve the plan'))
+  for (const named of ['TASK-0008, TASK-0010', '48 minutes · 0.62 USD', 'draft/TASK-0008', '7a9e1d2', 'SES-20261220T070000Z-7a8b9c', 'Policy clause',
+    'Plans the policy coversPLN-20261213T100000Z-1a2b3c', 'factory approve plan ' + PLAN + ' --from draft/TASK-0008 --draft-head 7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c'])
+    expect(dialog()!.textContent).toContain(named)
+  expect(posts(calls)).toHaveLength(0)
+  await click(button(dialog()!,'Approve the plan'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/drafts/TASK-0008/heads/7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c/plans/' + PLAN + '/approve'])
+  expect(posts(calls)[0].init?.body).toBeUndefined()
+  expect(dialog()!.textContent).toContain('done')
+  page.unmount()
+})
+
+it('#150 W12 SR-056 a plan outside the policy: the refusal of the core is shown with its text', async () => {
+  const refused = fixture('action.refused.approvePlanDraft')
+  serve((url,init) => init?.method === 'POST' ? {status:409, body:refused} : planDraft(url))
+  const page = await view('trusscalc','TASK-0008')
+  await click(button(page.container,'Approve the plan'))
+  await click(button(dialog()!,'Approve the plan'))
+  await flush()
+  expect(dialog()!.querySelector('[role=alert]')!.textContent).toContain('the policy does not list the plan ' + PLAN + ' in plans')
+  page.unmount()
+})
+
+it('#150 W12 FR-192 without a session the plan of a draft is shown and its approval is disabled with the command', async () => {
+  serve(url => url.endsWith('/session') ? fixture('session.empty') : planDraft(url))
+  const page = await view('trusscalc','TASK-0008')
+  const approve = button(page.container,'Approve the plan')!
+  expect(approve.disabled).toBe(true)
+  expect(approve.parentElement!.textContent).toContain('factory approve plan ' + PLAN + ' --from draft/TASK-0008')
+  page.unmount()
+})
+
+it('#150 W12 the screen of the intent never offers a plan as one task: it leads to the draft with the plan', async () => {
+  serve(planDraft)
+  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0008', query:''}} revision={0}/>)
+  expect(button(page.container,'Reject the draft')).not.toBeNull()
+  expect(button(page.container,'Approve the draft')).toBeNull()
+  expect(page.container.querySelector('a[href="#/projects/trusscalc/drafts/tasks/TASK-0008"]')!.textContent).toContain('This draft is a plan')
+  page.unmount()
+})
+
+it.each([['drafting','TASK-0010','● With the drafter · its questions are due','The drafter reads the intent'],
+  ['answered','TASK-0005','● With the drafter · the draft is due','The answers are given'], ['questions','TASK-0004','▲ Questions to answer','waits for the answers'],
+  ['approved','TASK-0007','● Approved and merged (PR #41)','the task is on the default branch'], ['planned','TASK-0011','● Approved and merged (PR #37)','the plan is on the default branch']])
+('#148 W1 W2 FR-164 the draft %s says whom it waits for, or where it went', async (name,task,word,next) => {
+  serve(url => url.endsWith('/drafts/' + task) ? fixture('draft.' + name) : answer(url))
+  const page = await view('trusscalc',task)
+  expect(page.text()).toContain('State' + word)
+  expect(page.text()).toContain(next)
+  if (name !== 'questions') expect(page.text()).not.toContain('Questions to answer')
+  if (name === 'approved') expect(page.container.querySelector('a[href="#/projects/trusscalc/tasks/TASK-0007"]')!.textContent).toContain('Task TASK-0007')
+  if (name === 'planned') expect(page.container.querySelector('a[href="#/projects/trusscalc/plans"]')!.textContent).toContain('Plan PLN-20261213T100000Z-1a2b3c')
+  page.unmount()
+})
+
+it('#148 W2 an approved draft whose merge commit names no pull request is merged without a number, and the list links to where it went', async () => {
+  const listed = fixture('drafts.normal')
+  listed.data.drafts.find((draft:{task:string}) => draft.task === 'TASK-0007').merged.pull_request = null
+  serve(url => url.endsWith('/drafts') ? listed : answer(url))
+  const page = await view('trusscalc')
+  for (const said of ['● Approved and mergedTask TASK-0007 →', '● Approved and merged (PR #37)Plan PLN-20261213T100000Z-1a2b3c →', '● With the drafter'])
+    expect(page.text()).toContain(said)
   page.unmount()
 })

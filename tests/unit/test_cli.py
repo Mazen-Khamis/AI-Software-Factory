@@ -62,8 +62,7 @@ def test_cl01_walking_skeleton_through_factory_only_and_the_chain_shows_requirem
     assert made.factory("approve", "change", run).next == f"factory merge {run}"
     merged = made.factory("merge", run)
     assert merged.code == 0 and merged.out.startswith("merged: main is at "), merged
-    assert merged.next == "git pull --ff-only origin main"
-    made.pull_main()
+    assert made.project.head("main") == made.remote_main()             # the local main followed the merge (issue #139)
 
     kinds = [r.kind for r in made.records()]
     assert kinds == ["approval", "workorder", "run", "evidence", "approval"]       # one of each, written through `factory`
@@ -114,7 +113,7 @@ def test_cl02_inbox_lists_the_blocker_of_a_failed_verification_with_its_reason_f
     (item,) = [i for i in made.factory("inbox", "--json").json["data"]["items"] if i["kind"] == "blocker"]
     assert item == {"kind": "blocker", "task": TASK, "run": run, "record": blocker.id,
                     "reason": f"verification_failed: {blocker.data['reason']['text']}",
-                    "command": f'factory decide {blocker.id} retry --note "<why>"'}
+                    "command": f'factory decide {blocker.id} retry --note "<why>"', "plan": None}
 
 
 @pytest.mark.req("FR-146")
@@ -511,7 +510,7 @@ def _leaves(parser):
 
 # ------------------------------------------------------------------- CL-08
 
-READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["use"], ["roles"], ["session", "status"],
+READING = (["doctor"], ["inbox"], ["status"], ["status", "--all"], ["chain", "REQ-0001"], ["overview"], ["look"], ["use"], ["roles"], ["session", "status"],
            ["projects", "add", "."], ["projects", "list"], ["portfolio"], ["projects", "remove", "trusscalc"])
 
 
@@ -569,7 +568,8 @@ def test_overview_shows_requirements_tasks_runs_and_what_waits_without_github_wi
     before = made.factory("overview", "--json").json["data"]
     assert before["light"]["rule"] == "decision_waiting" and before["runs"] == [] and before["run_counts"]["total"] == 0
     assert before["frame"]["project"] and before["requirements"][0]["tasks"][0] == {
-        "id": TASK, "status": "not approved", "runs": 0, "latest_run": None}
+        "id": TASK, "status": "not approved", "runs": 0, "latest_run": None, "plan": None, "last_stop": None,
+        "next": {"code": "approve_states", "text": before["waiting"][0]["reason"], "command": before["waiting"][0]["command"], "who": "owner"}}
     run = made.to_evidence()
     evidence = made.records("evidence")[0].id
     records_head = made.project.git("rev-parse", "refs/heads/factory-records")
@@ -585,7 +585,8 @@ def test_overview_shows_requirements_tasks_runs_and_what_waits_without_github_wi
     assert answer.code == 0 and data["light"] == {
         "status": "attention", "rule": "decision_waiting", "records": [evidence], "text": data["waiting"][0]["reason"] + " (and 1 more)"}
     task = next(t for r in data["requirements"] for t in r["tasks"] if t["id"] == TASK)
-    assert task == {"id": TASK, "status": "verified", "runs": 1, "latest_run": run}
+    assert task["next"]["code"] == "approve_change"
+    assert {**task, "next": None} == {"id": TASK, "status": "verified", "runs": 1, "latest_run": run, "plan": None, "next": None, "last_stop": None}
     (shown,) = data["runs"]
     assert shown["run"] == run and shown["evidence"][0]["id"] == evidence and shown["evidence"][0]["result"] == "passed"
     assert shown["phase"] == "ready_for_review" and data["run_counts"] == {"total": 1, "open": 0, "merged": 0}
@@ -1054,7 +1055,7 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     named = [" ".join(word for word in row.split() if re.fullmatch(r"[a-z]+", word)) for row in rows]
     assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "approve plan",
                      "plan list", "plan status", "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change",
-                     "reject", "decide", "merge", "merge owner", "ship", "shipped", "use", "roles", "serve", "export",
+                     "reject", "decide", "merge", "merge owner", "ship", "pull", "look", "shipped", "use", "roles", "serve", "export",
                      "session open", "session status", "session close", "projects add", "projects list", "projects remove",
                      "gm run", "gm proposals", "gm dismiss"]
     for name in named:

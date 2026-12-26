@@ -31,12 +31,19 @@ def _person_present(role: str) -> None:
                           action("run this command yourself, in a terminal"))
 
 
-def _open_session(context) -> session_module.OpenSession | None:
-    """The session whose key file lies in the state folder, or None. A key file without a grant is refused."""
+def _held_session(context) -> session_module.OpenSession | None:
+    """The session whose key file lies in the state folder, or None: to read it, not to sign with it. A key file without a
+    grant is refused."""
     try:
         return session_module.find_open(context.project, context.read())
     except session_module.SessionRefused as exc:
         raise Refused("session_without_grant", str(exc), command(context.command("session close"))) from None
+
+
+def _open_session(context) -> session_module.OpenSession | None:
+    """The session an operation signs with, for the project (owner/name) every check of the policy needs (SR-056), or None."""
+    held = _held_session(context)
+    return dataclasses.replace(held, project=context.name) if held is not None else None
 
 
 def _approving_key(context, session_only: bool = False) -> tuple[str | None, session_module.OpenSession | None]:
@@ -52,7 +59,7 @@ def _approving_key(context, session_only: bool = False) -> tuple[str | None, ses
     opened = _open_session(context)
     if opened is None:
         return context.config.key("human"), None
-    return None, dataclasses.replace(opened, project=context.name)
+    return None, opened
 
 
 def _rejecting_key(context, run: str, reason: str | None, session_only: bool) -> tuple[str | None, session_module.OpenSession | None]:
@@ -83,7 +90,7 @@ def _session_only(context, without_a_session: dict[str, str]) -> session_module.
     if opened is None:
         raise Refused("no_session", "no session is open; --session signs with the key of an open session only, never with "
                                     "the human key, and nothing was signed", without_a_session)
-    return dataclasses.replace(opened, project=context.name)
+    return opened
 
 
 def _session_for(context, kind: str, without_a_session: dict[str, str], *, task: str | None = None, plan: str | None = None,

@@ -10,11 +10,14 @@
     },
     "task": "TASK-0005",
     "branch": "draft/TASK-0005",
-    "state": "questions",
+    "state": "drafting",
     "created": "2026-12-23T16:40:05Z",
+    "waits_for": "drafter",
+    "merged": null,
     "head": "1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c",
     "requirement": "REQ-0006",
     "rejections": 0,
+    "phase_due": "draft",
     "intent": "Report the axial force of every member as a list, so that a report can be printed.",
     "questions": [
       {
@@ -31,7 +34,8 @@
       }
     ],
     "answers": "1. Every member, also those without load.\n2. A return value.",
-    "content": null
+    "content": null,
+    "plan": null
   },
   "next": null,
   "error": null,

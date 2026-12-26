@@ -227,6 +227,11 @@ class FakePlatform(Platform):
             self._asked(f"runs {run_id}", run_id)
             return [self._run_answer(sim, latest=True) for sim in self._runs if sim.run_id == run_id]
 
+    def latest(self) -> list[dict[str, Any]]:
+        with self._lock:
+            self._asked("latest", "")
+            return [self._run_answer(sim, latest=True) for sim in reversed(self._runs[-100:])]
+
     def attempt(self, platform_run: int) -> dict[str, Any]:
         with self._lock:
             sim = self._sim(platform_run)
@@ -362,7 +367,8 @@ class FakePlatform(Platform):
         answer = copy.deepcopy(RUN_FORM)
         answer.update(id=sim.id, name="factory-agent", path=".github/workflows/factory-agent.yml",
                       display_title=f"agent {sim.run_id}", event="workflow_dispatch", status=state, conclusion=conclusion,
-                      html_url=f"https://github.com/{REPO}/actions/runs/{sim.id}", created_at=_time(sim.created),
+                      html_url=f"https://github.com/{REPO}/actions/runs/{sim.id}", head_branch="main",
+                      repository={"full_name": REPO}, head_repository={"full_name": REPO}, created_at=_time(sim.created),
                       updated_at=_time(ended or self.clock.now()), run_started_at=_time(sim.created), run_attempt=1)
         if latest and sim.rerun_attempts:
             # the list of runs shows the latest attempt: refused in its first step

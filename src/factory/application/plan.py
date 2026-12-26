@@ -9,13 +9,13 @@ from typing import Any, Callable
 from factory import plan as plan_module, status as status_module
 from factory import role_output, role_runs
 from factory import roles as roles_module
-from factory.application import views
+from factory.application import activity, plan_run as looks, plan_state, stops, views
 from factory.application.context import _now, _plan_id, _time, Context, Result
 from factory.application.errors import Environment, Refused, Usage, action, command
-from factory.application.intent import _draft_to_merge, _merge_draft, _sign_merged_draft
+from factory.application.intent import _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
 from factory.application.keys import _session_for, _with_key
 from factory.application.recording import (
-    _as, _decide_command, _pushed_or_not, _signer, _write, push_if_ahead, records_of, REMOTE,
+    _as, _pushed_or_not, _signer, _write, push_if_ahead, records_of, REMOTE,
 )
 from factory.application.session import end_if_spent
 from factory.records import new_record_id
@@ -63,13 +63,13 @@ def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, sh
     return {**result, "approval": approval["id"], "written": True, "commit": commit, "pushed": True}
 
 
-def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, note: str | None, poll: float,
-                        session_only: bool) -> Result:
+def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, draft_head: str | None, note: str | None,
+                        poll: float, session_only: bool) -> Result:
     """One approval puts the draft of a plan in force: merged as an owner change, then the plan signed (FR-181, proposed)."""
     task = re.fullmatch(r"draft/(TASK-\d{4})", from_draft)
     if task is None:
         raise Usage("draft_mismatch", f"{from_draft} is not the branch of a draft (draft/TASK-…)")
-    found, data = _draft_to_merge(context, task.group(1), from_draft, {"plan": plan_id})
+    found, data = _draft_to_merge(context, task.group(1), from_draft, draft_head, {"plan": plan_id})
     if not found.has_plan or found.plan != plan_id:
         raise Refused("draft_refused", f"nothing merged, nothing signed: the draft of {found.task} holds no plan {plan_id}"
                       + (f"; it is the plan {found.plan}" if found.has_plan else ""), None, data)
@@ -81,8 +81,11 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, no
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
-    in_session = _plan_session(context, plan, f"approve plan {plan_id} --from {from_draft}") if session_only else None
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve plan {plan_id} --from {found.branch}", in_session)
+    typed = f"approve plan {plan_id}{_from_words(from_draft, draft_head)}"
+    if session_only:             # the gate counts the owner commit of a draft only if the policy lists `states` (ADR-0022, decision 1)
+        _session_for(context, "states", command(context.command(typed)))
+    in_session = _plan_session(context, plan, typed) if session_only else None
+    merged = _merge_draft(context, key, found, data, approves, poll, typed, in_session)
     sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session)
     return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
                                                                    f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}))
@@ -101,12 +104,13 @@ def _ended_if_spent(context: Context, in_session, result: Result) -> Result:
 
 
 def approve_plan(context: Context, plan: str, note: str | None = None, from_draft: str | None = None, poll: float = 30,
-                 session_only: bool = False) -> Result:
+                 session_only: bool = False, draft_head: str | None = None) -> Result:
     """Approves a plan: one signature for the frame, the plan and every task (FR-181); with --session in a session (ADR-0022)."""
     key = None if session_only else _with_key(context, "human")
+    _from_words(from_draft, draft_head)          # refuses a head without a draft, or one that is no commit
     plan_id = _plan_id(plan)
     if from_draft:
-        return _approve_plan_draft(context, key, plan_id, from_draft, note, poll, session_only)
+        return _approve_plan_draft(context, key, plan_id, from_draft, draft_head, note, poll, session_only)
     in_session = (_plan_session(context, plan_module.read_plan(context.project, context.head, plan_id), f"approve plan {plan_id}")
                   if session_only else None)
     done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note, session=in_session)
@@ -125,11 +129,9 @@ def plan_status(context: Context, plan: str) -> Result:
     plan_id = _plan_id(plan)
     head, records = context.head, context.read()
     data = _plan_data(context, plan_id, head, records)
-    paused_by, control = data["paused_by"], data["paused_by_control"]
     data["failed_role_runs"] = _failed_role_runs(records, plan_id)
-    go_on = (_decide_command(context, paused_by[-1]) if paused_by else command(data["commands"]["resume"]) if control
-             else None if data["approval"] else command(context.command(f"approve plan {plan_id}")))
-    return Result("done", data, go_on or context.next_from_inbox())
+    go_on = data["state"]["command"]
+    return Result("done", data, command(go_on) if go_on else context.next_from_inbox())
 
 
 def _failed_role_runs(records: list, plan_id: str) -> list[dict[str, Any]]:
@@ -192,35 +194,37 @@ def _plan_control(context: Context, plan: str, action_name: str, reason: str, se
 
 
 def plans_data(context: Context, records: list) -> list[dict[str, Any]]:
-    """Every plan on the default branch, as `_plan_data` reads it."""
-    head = context.head
-    return [_plan_data(context, plan_id, head, records) for plan_id in plan_module.plans_of(context.project, head)]
+    """Every plan on the default branch, as `_plan_data` reads it; Git is asked once per run for its merge commit."""
+    head, known = context.head, {}
+    return [_plan_data(context, plan_id, head, records, known) for plan_id in plan_module.plans_of(context.project, head)]
 
 
-def _plan_data(context: Context, plan_id: str, head: str, records: list) -> dict[str, Any]:
-    """A plan with its tasks, the chain of attempts under each task, the grade of every approval and the budget used
+def _plan_data(context: Context, plan_id: str, head: str, records: list, known: dict | None = None) -> dict[str, Any]:
+    """A plan with its state (`plan_state`), its tasks, the chain of attempts under each task, the grade of every approval and the budget used
     (FR-181, FR-182, IR-032, proposed). Reads the local clone only."""
     plan = plan_module.read_plan(context.project, head, plan_id)
     approvals = plan_module.plan_approvals(records, plan_id)
     approval_ids = {a.id for a in approvals}
-    every_view = views.run_views(records)
-    latest = {view.task: view for view in every_view}
+    every_view, known = views.run_views(records), {} if known is None else known
+    seen = looks.look(context.project, records, head, plan, every_view, known)
     tasks = []
-    for entry in plan["tasks"]:
+    for entry, looked in zip(plan["tasks"], seen.tasks):
         derived = status_module.derived_status(records, context.project, head, entry["id"])
-        view = latest.get(entry["id"])
         blocker = next((b.id for b in reversed(plan_module.open_blockers(records, entry["id"]))), None)
-        attempts = [_attempt_row(context, v, records) for v in every_view
+        attempts = [_attempt_row(context, v, records, known) for v in every_view
                     if v.task == entry["id"] and v.order.data["starts_from"]["approval"] in approval_ids]
         tasks.append({"id": entry["id"], "purpose": entry["purpose"], "after": list(entry.get("after", [])), "status": derived.status,
-                      "phase": context.phase(view) if view else None, "attempts": len(attempts),
-                      "run": view.run if view else None, "open_blocker": blocker, "runs": attempts})
+                      "phase": looked.phase, "attempts": len(attempts), "run": looked.run, "open_blocker": blocker,
+                      "waits_for": plan_state.neutral(looked), "runs": attempts})
     used = plan_module.used_budget(records, plan_id)
     paused_by = [b.id for b in plan_module.open_blockers(records) if b.data["event"] == {"kind": "budget_exceeded", "ref": plan_id}]
     control = plan_module.paused_by(records, plan_id)
     approved = [{"approval": row["approval"], "run": row["run"], "task": task["id"], "created": row["approved_at"]}
                 for task in tasks for row in task["runs"] if row["grade"]]
-    return {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None, "team": _team_rows(plan), "tasks": tasks,
+    return {"plan": plan_id, "goal": plan["goal"], "approval": approvals[-1].id if approvals else None,
+            "state": plan_state.state_of(context.project, head, plan, records, seen).as_data(context.command),
+            "last_activity": plan_state.last_activity(records, plan_id, activity.events(records, every_view)),
+            "last_stop": stops.last(context, plan_id, records), "team": _team_rows(plan), "tasks": tasks,
             "attempts_max": plan["attempts"]["max"], "budget": plan["budget"], "used": used,
             "over_budget": plan_module.over_budget(plan, used), "paused_by": paused_by, "paused_by_control": control.id if control else None,
             "paused": bool(paused_by or control),
@@ -243,12 +247,13 @@ def _review_rows(records: list, view: views.RunView) -> list[dict[str, Any]]:
             for r in records if r.kind == "review" and r.data["run"] == view.run and r.data["head"] == view.head]
 
 
-def _attempt_row(context: Context, view: views.RunView, records: list) -> dict[str, Any]:
+def _attempt_row(context: Context, view: views.RunView, records: list, known: dict) -> dict[str, Any]:
     """One attempt of a plan task: its run, what it followed, how it ended, its reviews, and the approval of its change with its grade."""
     approval = view.approvals[-1] if view.approvals else None
     return {"run": view.run, "attempt": view.order.data.get("attempt", 1), "after": view.order.data.get("after"),
             "reviews": _review_rows(records, view),
-            "outcome": view.record.data["outcome"] if view.record is not None else "open", "phase": context.phase(view),
+            "outcome": view.record.data["outcome"] if view.record is not None else "open",
+            "phase": views.phase_of(view, views.merge_commit(context.project, view, known=known) is not None),
             "verification": view.evidence[-1].data["result"] if view.evidence else None,
             "approval": approval.id if approval else None, "grade": approval.data.get("grade") if approval else None,
             "approved_by": ("session" if approval.data["by"].endswith("@role-session") else "human") if approval else None,

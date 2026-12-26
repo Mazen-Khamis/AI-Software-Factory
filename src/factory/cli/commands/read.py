@@ -1,4 +1,4 @@
-"""The reading subcommands: `inbox`, `status`, `chain`, `overview`, `portfolio`, `workflow`, `graph`, `use` and `roles`.
+"""The reading subcommands: `inbox`, `status`, `look`, `chain`, `overview`, `portfolio`, `workflow`, `graph`, `use` and `roles`.
 Each calls its operation of `factory.application.read` and prints the result."""
 
 from __future__ import annotations
@@ -6,11 +6,11 @@ from __future__ import annotations
 import re
 
 from factory import use as use_module
-from factory.application import read as reading, status_table, views
-from factory.cli.commands._shared import Result, Session
+from factory.application import platform_look, read as reading, status_table, views
+from factory.cli.commands._shared import Result, Session, show_stop
 
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
-         "merge": "ready to merge", "open_run": "open run"}                             # what an inbox item says it waits for
+         "merge": "ready to merge", "open_run": "open run", "approve_plan": "plan to approve", "run_plan": "plan to run"}                             # what an inbox item says it waits for
 
 
 def inbox(session: Session, args) -> Result:
@@ -34,12 +34,25 @@ def status(session: Session, args) -> Result:
     return result
 
 
+def look(session: Session, args) -> Result:
+    """What GitHub says now about the runs that are not over (issue #149, W5)."""
+    result = platform_look.look(session)
+    dash = {"state": "-", "number": "-"}
+    session.out.table(("run", "task", "agent job", "pr", "state", *views.CHECKS),
+                      [(views.short(row["run"]), row["task"], (row["agent_job"] or dash)["state"], str((row["pull_request"] or dash)["number"]),
+                        (row["pull_request"] or dash)["state"], *(check["state"] for check in row["checks"] or [dash] * len(views.CHECKS)))
+                       for row in result.data["runs"]], empty="no run is open; GitHub was not asked")
+    return result
+
+
 def workflow(session: Session, args) -> Result:
     """The stages of the work on each task, each with its state, its records and the next command (FR-150, proposed)."""
     result = reading.workflow(session, args.task)
     session.out.table(("task", "stage", "state", "why", "next"),
                       [(task["id"], stage["id"], stage["state"], stage["text"], stage["command"] or "-")
                        for task in result.shown["tasks"] for stage in task["stages"]], empty="no task on the default branch")
+    for task in result.shown["tasks"]:
+        show_stop(session.out, task["last_stop"], f"{task['id']} ")
     for text in result.data["unreadable"]:
         session.out.show(text)
     return result

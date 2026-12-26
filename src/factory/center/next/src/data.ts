@@ -40,27 +40,35 @@ export async function fetchEnvelope(path:string, signal?:AbortSignal):Promise<En
   return response.json()
 }
 
-export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Envelope['derived']} | {state:'missing'} | {state:'absent'} |
+// `late`: why the data could not be read again; what is shown is what the server said before.
+export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Envelope['derived'], late?:string} | {state:'missing'} | {state:'absent'} |
   {state:'error', text:string, next:Envelope['next']}
 
-// One resource of the contract, read again when `revision` moves. A snapshot without it gives `missing` (FR-194); a server
+const PASSES = ['environment','platform','interrupted']      // outcomes that say nothing against what was shown before
+
+// One resource of the contract, read again when `revision` moves; what was read stays until the new answer is there, so that
+// a refresh closes nothing and loses no typed text (issue #149). Without a path nothing is read. A snapshot without it gives `missing` (FR-194); a server
 // without its route (404 route_unknown, as before the drafts of C.1e) gives `absent`.
-export function useResource<K extends keyof Resources>(resource:K, path:string, revision = 0):Loaded<Resources[K]> {
-  const [loaded,set] = useState<Loaded<Resources[K]>>({state:'loading'})
+export function useResource<K extends keyof Resources>(resource:K, path:string|undefined, revision = 0):Loaded<Resources[K]> {
+  const [held,hold] = useState<{path?:string, loaded:Loaded<Resources[K]>}>({loaded:{state:'loading'}})
   useEffect(() => {
+    if (path === undefined) return
     const controller = new AbortController()
-    set({state:'loading'})
+    const set = (loaded:Loaded<Resources[K]>, passes = false) => hold(before => {
+      const known = before.path === path && before.loaded.state === 'ready' ? before.loaded : undefined
+      return {path, loaded:passes && known && loaded.state === 'error' ? {...known, late:loaded.text} : loaded}
+    })
     fetchEnvelope(path,controller.signal).then(envelope => {
       if (controller.signal.aborted) return
       if (answered(envelope) && envelope.resource === resource)
         set({state:'ready', data:envelope.data as unknown as Resources[K], derived:envelope.derived})
       else if (envelope.error?.code === 'not_in_the_snapshot') set({state:'missing'})
       else if (envelope.error?.code === 'route_unknown') set({state:'absent'})
-      else set({state:'error', text:envelope.error?.text ?? 'the server gave no reason', next:envelope.next})
-    }).catch(problem => { if (!controller.signal.aborted) set({state:'error', text:String(problem.message ?? problem), next:null}) })
+      else set({state:'error', text:envelope.error?.text ?? 'the server gave no reason', next:envelope.next}, PASSES.includes(envelope.outcome))
+    }).catch(problem => { if (!controller.signal.aborted) set({state:'error', text:String(problem.message ?? problem), next:null}, true) })
     return () => controller.abort()
   },[resource,path,revision])
-  return loaded
+  return held.path === path ? held.loaded : {state:'loading'}
 }
 
 export function watch(refresh:() => void, connection:(message:string) => void) {

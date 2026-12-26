@@ -34,6 +34,8 @@
         "decide",
         "merge",
         "ship",
+        "pull",
+        "look",
         "shipped",
         "use",
         "serve",

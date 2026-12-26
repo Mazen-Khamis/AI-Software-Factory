@@ -322,6 +322,50 @@ def test_commit_that_adds_two_records_is_rejected(project):
 
 
 @pytest.mark.req("SR-024")
+def test_a_record_written_while_the_branch_is_read_is_no_set_back_branch(project):
+    """Another process adds a record and stores its head right after this one looked at the branch."""
+    project.add("workorder.yaml")
+    project.records.read_records()
+    reader = RecordsBranch(project.repo, head_file=project.records.head_file)
+    commit_of, wrote = reader._commit_of, []
+
+    def and_then_another_writes(ref):
+        found = commit_of(ref)
+        if ref == "refs/heads/factory-records" and not wrote:
+            wrote.append(project.add("run.yaml"))
+            project.records.read_records()
+        return found
+
+    reader._commit_of = and_then_another_writes
+    assert len(reader.read_records()) == 1 and wrote
+    assert len(reader.read_records()) == 2
+
+
+@pytest.mark.req("SR-024")
+def test_a_branch_made_anew_after_a_push_is_looked_at_again_and_a_set_back_one_stays_refused(project):
+    """The writer moved the branch to its rewritten commits and stores the new head a moment later."""
+    older = project.add("workorder.yaml")
+    replaced = project.add("run.yaml")
+    project.records.read_records()
+    project.git("update-ref", "refs/heads/factory-records", older)
+    new = project.add("blocker.yaml")
+    waits = []
+
+    def wait(seconds):
+        waits.append(seconds)
+        if stores_it:
+            project.records.head_file.write_text(new + "\n")
+
+    reader = RecordsBranch(project.repo, head_file=project.records.head_file, sleep=wait)
+    stores_it = False
+    with pytest.raises(RecordsInvalid, match=f"last checked head {replaced}; it was set back"):
+        reader.read_records()
+    assert waits == [0.02, 0.04, 0.07, 0.1]
+    stores_it = True
+    assert len(reader.read_records()) == 2
+
+
+@pytest.mark.req("SR-024")
 def test_branch_that_was_set_back_below_the_stored_head_is_rejected(project):
     older = project.add("workorder.yaml")
     newer = project.add("run.yaml")
