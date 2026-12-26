@@ -4,9 +4,10 @@
 import type {ReactNode} from 'react'
 import type {Inbox as InboxData} from '../generated/inbox'
 import {Act} from './Act'
-import {ChangeActions,type RunRow} from './Change'
+import {ChangeActions} from './Change'
 import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
+import {JobNow,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
 import {Command,Resource,Value,ready,when} from './shared'
@@ -30,9 +31,12 @@ export function Inbox({project,query,revision}:{project?:string, query:string, r
 function ProjectItems({project,inbox,items,query,revision}:{project:string, inbox:Loaded<InboxData>, items:Item[], query:string, revision:number}) {
   const session = useSession(project,query,revision)
   const runs = ready(useResource('project', 'projects/' + encodeURIComponent(project) + query, revision))?.runs
-  return <>{items.map((item,index) => <WaitingItem key={item.task + (item.record ?? index)} item={item} inbox={inbox} session={ready(session)}
+  return <>{items.map(item => <WaitingItem key={keyOf(item)} item={item} inbox={inbox} session={ready(session)}
     row={runs?.find(run => run.run === item.run)}/>)}</>
 }
+
+// What an item is about, whatever its record or its kind becomes: a change that is approved stays the same item, to be merged.
+const keyOf = (item:Item) => item.kind === 'blocker' ? item.record : item.plan ? item.kind + item.plan : item.run ?? item.task
 
 function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData>, row?:RunRow, session?:Session}) {
   const ids = {project:item.project, task:item.task, run:item.run ?? undefined, plan:item.plan ?? undefined, blocker:item.record ?? undefined}
@@ -45,15 +49,16 @@ function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData
     <p>{item.reason}</p>
     <p className="dim">Run <Value of={item.run}/> · Record <Value of={item.record}/> · Since <Value of={item.since} format={when}/> ·
       Decision by <Value of={item.decision_by}/></p>
+    <JobNow of={item.job}/>
     <div className="controls">
       {(item.kind === 'approve_change' || item.kind === 'merge') && item.run &&
-        <ChangeActions project={item.project} task={item.task} run={item.run} inbox={inbox} row={row} session={session}/>}
+        <ChangeActions project={item.project} task={item.task} run={item.run} inbox={inbox} row={row} job={item.job} session={session}/>}
       {item.kind === 'approve_states' && <Act op="approveStates" ids={ids} facts={facts} session={session}/>}
       {item.kind === 'approve_plan' && <Act op="approvePlan" ids={ids} facts={facts} session={session}/>}
       {item.kind === 'run_plan' && <Act op="startPlan" ids={ids} facts={facts}/>}
       {item.kind === 'blocker' && item.record && <><Act op="decideBlockerRetry" ids={ids} facts={facts} session={session}/>
         <Act op="decideBlockerAbandon" ids={ids} facts={facts} session={session}/></>}
-      {item.kind === 'open_run' && item.run && <><Act op="resumeRun" ids={ids} facts={facts}/><Act op="verifyRun" ids={ids} facts={facts}/></>}
+      {item.kind === 'open_run' && item.run && <><Act op="resumeRun" ids={ids} facts={facts} job={item.job}/><Act op="verifyRun" ids={ids} facts={facts} job={item.job}/></>}
       {item.command && <Command text={item.command}/>}
     </div>
   </article>

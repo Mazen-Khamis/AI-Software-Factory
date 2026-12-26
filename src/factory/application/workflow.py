@@ -157,6 +157,7 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
     events = activity.events(records, run_views)
     summaries = [views.run_summary(repo, view, known) for view in run_views]
     merged = {run["task"] for run in {run["task"]: run for run in summaries}.values() if run["phase"] == views.MERGED}
+    repository = overview_view.repository_or_none(repo)
     of_records = {view.run: run_detail(view) for view in run_views}
     requirements, unreadable = [], []
     for requirement_id in overview_view.requirements_of(repo, head):
@@ -169,7 +170,7 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
         tasks = []
         next_of = {task["id"]: steps.of_task(task, merged) for task in chained["tasks"]}
         own = [(view, run) for view, run in zip(run_views, summaries) if view.task in next_of]
-        details = activity.run_details(own, steps, next_of)
+        details = activity.run_details(own, steps, next_of, repository)
         for task in chained["tasks"]:
             blockers = _blockers(records, task["id"])
             stages = stages_of({**task, "abandoned": abandoned.get(task["id"])}, chained["requirement"]["state"],
@@ -178,7 +179,8 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
             runs = [{**of_records[run["run"]], **details[run["run"]], "outcome": run["outcome"], "phase": run["phase"],
                      "implementation_commit": run["implementation_commit"], "merge_commit": run["merge_commit"],
                      "trace": [event for event in events if event["run"] == run["run"]]} for run in task["runs"]]
-            tasks.append({"id": task["id"], "status": task["status"], "plan": plan_of.get(task["id"]), "next": next_of[task["id"]], "stages": stages, "blockers": blockers, "runs": runs})
+            tasks.append({"id": task["id"], "status": task["status"], "plan": plan_of.get(task["id"]), "next": next_of[task["id"]],
+                          "last_stop": views.recorded_stop(records, task["id"]), "stages": stages, "blockers": blockers, "runs": runs})
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement, "tasks": tasks})
     return {"commit": head, "stages": list(activity.STAGES), "requirements": requirements, "unreadable": unreadable,
             "agents": activity.agents(records)}

@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module
-from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, views
+from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, stops, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
 from factory.center import resources
@@ -179,9 +179,9 @@ class LiveAdapter:
 
     def state(self) -> str:
         """What the answers are derived from: the commits of the branches and of the draft branches, the configuration of the
-        clone, the graph file, the key file."""
+        clone, the graph file, the key file, the notes of this machine on what stopped."""
         return (views.snapshot(self.project) + drafts.state(self.project) + code_graph.file_state(self.project)
-                + session_module.key_state(self.project) + proposals_state())
+                + session_module.key_state(self.project) + stops.state(self.project) + proposals_state())
 
     def locate(self, resource: str, project: str | None = None, run: str | None = None) -> Any:
         """This adapter, if it serves the project named; else the refusal as the envelope of `resource`. The core knows the run."""

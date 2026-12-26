@@ -8,10 +8,13 @@ are simulated, and time is the clock of the test: nothing calls GitHub and nothi
 import http.client
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 
-from factory.application import platform_look
+from factory import local_cache
+from factory.application import activity, alone, config, platform_look, stops
+from factory.application.context import Context
 from factory.center import carry_on, github_watch, jobs
 from factory.center.adapters import LiveAdapter
 from factory.center.server import HOST, make_server
@@ -163,16 +166,75 @@ def test_the_job_of_the_agent_is_queued_running_finished_or_failed_as_github_say
     assert agent.platform.calls == ["latest"] and agent.github.calls == [] and agent.ids() == before     # one request, no record
 
 
-@pytest.mark.req("FR-150")
-def test_a_run_github_lists_no_job_of_is_unknown_and_an_address_that_is_not_https_is_no_link(agent, monkeypatch):
-    """Issue #149, W5."""
+@pytest.mark.req("FR-150", "SR-024")
+@pytest.mark.parametrize("other", [
+    {"head_branch": "someone/else"}, {"event": "push"}, {"head_repository": {"full_name": "fork/trusscalc"}}, {"head_repository": None},
+    {"repository": {"full_name": "fork/trusscalc"}}, {"created_at": "2026-01-01T00:00:00Z"}])
+def test_a_workflow_run_with_the_name_of_the_job_that_the_core_cannot_have_started_is_not_its_job(agent, monkeypatch, other):
+    """Issue #149, W5: whoever writes a workflow chooses the name of its runs."""
     single_run(agent)
-    listed = agent.platform.latest()
-    monkeypatch.setattr(agent.platform, "latest", lambda: [{**listed[0], "html_url": "javascript:alert(1)"}])
-    assert look(agent)["data"]["runs"][0]["agent_job"]["url"] is None
-    monkeypatch.setattr(agent.platform, "latest", lambda: [])
-    job = look(agent)["data"]["runs"][0]["agent_job"]
-    assert job["state"] == "unknown" and "lists no job" in job["text"]
+    (listed,) = agent.platform.latest()
+    monkeypatch.setattr(agent.platform, "latest", lambda: [{**listed, **other}])
+    (row,) = look(agent)["data"]["runs"]
+    assert row["agent_job"]["state"] == "unknown" and "lists no job" in row["agent_job"]["text"] and row["agent_job"]["url"] is None
+
+
+@pytest.mark.req("FR-150", "SR-024")
+@pytest.mark.parametrize("url, shown", [("https://github.com/Owner/TrussCalc/actions/runs/1", True), ("https://github.com/owner/trusscalc-2/actions/runs/1", False),
+                                        ("https://github.com.evil.example/owner/trusscalc/", False), ("javascript:alert(1)", False), (None, False)])
+def test_only_an_address_of_the_project_on_github_is_a_link(agent, monkeypatch, url, shown):
+    """Issue #149, W5: also the address the run record holds."""
+    single_run(agent)
+    (listed,) = agent.platform.latest()
+    monkeypatch.setattr(agent.platform, "latest", lambda: [{**listed, "html_url": url}])
+    assert look(agent)["data"]["runs"][0]["agent_job"]["url"] == (url if shown else None)
+    assert activity.link_to("owner/trusscalc", url) == (url if shown else None) and activity.link_to(None, url) is None
+
+
+@pytest.mark.req("FR-150", "SR-024")
+@pytest.mark.parametrize("fork", [{"full_name": "stranger/trusscalc"}, None])
+def test_a_pull_request_of_a_fork_with_the_branch_of_the_run_is_never_shown_for_it(made, fork):
+    """Issue #149: a fork can use any branch name, and its pull request has a higher number; a deleted fork has no repository."""
+    made.to_evidence()
+    ours = made.github.pulls[-1]
+    theirs = {**ours, "number": 99, "html_url": "https://github.com/owner/trusscalc/pull/99", "state": "closed",
+              "head": {**ours["head"], "sha": "f" * 40, "repo": fork}}
+    made.github.pulls.append(theirs)
+    made.github.add_check("f" * 40, "verify-trusted", "failure")
+    (row,) = look(made)["data"]["runs"]
+    assert (row["pull_request"]["number"], row["checks"][0]["state"], row["text"]) == (ours["number"], "success", None)
+    made.github.pulls.remove(ours)
+    (row,) = look(made)["data"]["runs"]
+    assert row["pull_request"] is None and row["checks"] is None and "no pull request of this repository" in row["text"]
+
+
+@pytest.mark.req("FR-150", "SR-024")
+def test_the_name_of_the_repository_is_compared_without_regard_to_case(made):
+    """Issue #149: GitHub answers with the name as its owner writes it."""
+    made.to_evidence()
+    made.github.pulls[-1]["head"]["repo"] = {"full_name": "Owner/TrussCalc"}
+    assert look(made)["data"]["runs"][0]["pull_request"]["number"] == made.github.pulls[-1]["number"]
+
+
+@pytest.mark.req("FR-150", "SR-024")
+def test_checks_of_another_commit_than_the_one_of_the_records_are_not_shown_as_those_of_the_run(made):
+    """Issue #149: somebody pushed to the branch after the agent."""
+    made.to_evidence()
+    made.github.pulls[-1]["head"]["sha"] = "f" * 40
+    made.github.add_check("f" * 40, "verify-trusted")
+    made.github.calls.clear()
+    (row,) = look(made)["data"]["runs"]
+    assert row["checks"] is None and row["pull_request"]["head"] == "f" * 40 and "fffffff" in row["text"]
+    assert "check_runs" not in made.github.calls
+
+
+@pytest.mark.req("FR-150")
+def test_before_the_records_name_a_commit_no_pull_request_is_looked_for(agent):
+    """Issue #149."""
+    single_run(agent)
+    agent.github.calls.clear()
+    (row,) = look(agent)["data"]["runs"]
+    assert row["pull_request"] is None and "no commit of the run is known yet" in row["text"] and agent.github.calls == []
 
 
 @pytest.mark.req("FR-150", "IR-025")
@@ -325,6 +387,9 @@ class Page:
         data = self.get("/v0/projects/trusscalc")
         return data["runs"][-1], tasks_of(data)[TASK]
 
+    def rows_of_tasks(self):
+        return tasks_of(self.get("/v0/projects/trusscalc"))
+
     def listen(self):
         connection = http.client.HTTPConnection(HOST, self.port, timeout=30)
         connection.request("GET", "/v0/events")
@@ -449,6 +514,40 @@ def test_a_job_that_begins_or_ends_is_an_event_too(made, page_of):
     held.gate.set()
     until(lambda: not page.server.jobs.running())
     assert before != during and page.server.picture() == before
+
+
+@pytest.mark.req("IR-026", "FR-182")
+def test_a_refused_start_reaches_a_listening_page_without_an_action_and_shows_on_its_task(made, page_of):
+    """Issue #149 with #151: the reason of a stop is a note on this machine; it moves no branch."""
+    page = page_of(made)
+    head = made.project.head("factory-records")
+    assert page.rows_of_tasks()[TASK]["last_stop"] is None
+    connection, stream = page.listen()
+    try:
+        while not stream.readline().startswith(b": nothing moved"):
+            pass
+        assert made.factory("run", TASK).code == 1
+        until(lambda: b"stream.reset" in stream.readline())
+    finally:
+        connection.close()
+    assert made.project.head("factory-records") == head
+    stop = page.rows_of_tasks()[TASK]["last_stop"]
+    (of_workflow,) = [task for task in tasks_of(page.get("/v0/projects/trusscalc/workflow")).values() if task["id"] == TASK]
+    assert stop["code"] == "not_approved" and stop == of_workflow["last_stop"]
+
+
+@pytest.mark.req("IR-026", "FR-182")
+def test_a_process_that_was_killed_is_a_change_although_no_file_changes(planned, page_of):
+    """Issue #149 with #151: only the lock it held is free again."""
+    page = page_of(planned)
+    local_cache.store(planned.project.repo, stops.BEGUN, {"subject": PLAN, "at": "2026-12-26T09:00:00Z", "again": f"plan run {PLAN}"})
+    with alone.alone(Context(config.load(SimpleNamespace(project=str(planned.project.repo))))):
+        during = page.server.picture()
+        (plan,) = page.get("/v0/projects/trusscalc/plans")["plans"]
+        assert plan["last_stop"] is None
+    assert page.server.picture() != during
+    (plan,) = page.get("/v0/projects/trusscalc/plans")["plans"]
+    assert plan["last_stop"]["code"] == stops.DIED
 
 
 @pytest.mark.req("FR-166", "SR-055")

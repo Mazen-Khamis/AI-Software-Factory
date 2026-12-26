@@ -12,7 +12,7 @@ from factory.application.config import repository_name
 from factory.application.errors import Environment, Usage
 from factory.application.views import (
     AGENT, MERGED, REVIEW, TO_MERGE, VERIFICATION, _git, abandoned_tasks, brief, default_head, merge_commit, phase_of,
-    run_summary, run_views,
+    recorded_stop, run_summary, run_views,
 )
 from factory.status import (
     ArtifactError, ProjectRefused, Waiting, at_commit, current_states, derived_status, read_frame, read_requirement,
@@ -116,12 +116,22 @@ def waits(repo: Path | str, records, command: Callable[[str], str], known: dict 
             item("open_run", view.task, view.run, view.order.id, f"the run of {view.task} {what}", f"resume {view.run}")
     for plan_id, (plan, state) in plans.items():
         if state.code in (plan_state.NOT_STARTED, plan_state.GOES_ON):
-            item("run_plan", next(task for task in plan_module.task_ids(plan) if task in state.starts), None, None, state.text,
+            stop = recorded_stop(records, plan_id)
+            item("run_plan", next(task for task in plan_module.task_ids(plan) if task in state.starts), None, None,
+                 state.text + (f"; it stopped last: {stop['text']}" if stop else ""),
                  state.command, plan_id)
     return items, next_steps.Steps(items, plans, abandoned, command)
 
 
 # -------------------------------------------------------------------- chain
+
+def repository_or_none(repo: Path | str) -> str | None:
+    """The name of the project on GitHub, None if its clone names none."""
+    try:
+        return repository_name(repo)
+    except Environment:
+        return None
+
 
 def chain(repo: Path | str, records, requirement: str, known: dict | None = None) -> dict[str, Any]:
     """The chain of a requirement, each link with the state or commit it refers to (FR-120).
@@ -248,13 +258,11 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
         requirements.append({"id": requirement_id, "state": chained["requirement"]["state"], "statement": statement,
                              "tasks": [{"id": task["id"], "status": task["status"], "runs": len(task["runs"]),
                                         "latest_run": task["runs"][-1]["run"] if task["runs"] else None,
-                                        "plan": steps.plan_of.get(task["id"]), "next": next_of[task["id"]]}
+                                        "plan": steps.plan_of.get(task["id"]), "next": next_of[task["id"]],
+                                        "last_stop": recorded_stop(records, task["id"])}
                                        for task in chained["tasks"]]})
-    try:
-        repository = repository_name(repo)
-    except Environment:
-        repository = None
-    details = activity.run_details(list(zip(views, runs)), steps, next_of)
+    repository = repository_or_none(repo)
+    details = activity.run_details(list(zip(views, runs)), steps, next_of, repository)
     events = activity.events(records, views)
     newest = max(records, key=lambda record: record.data["created"], default=None)
     return {"frame": {key: frame[key] for key in ("project", "confidentiality", "agent")}, "repository": repository,

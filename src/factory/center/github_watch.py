@@ -93,9 +93,9 @@ class GitHubWatch:
     def of_run(self, run: str) -> dict[str, Any]:
         """What GitHub said of the run, how old that is, and why there is nothing or nothing newer."""
         row = self._runs.get(run)
-        said = row or {"agent_job": None, "pull_request": None, "checks": None}
+        said = row or {"agent_job": None, "pull_request": None, "checks": None, "text": None}
         stale = self._stale()
-        text = None if row and not stale else self._problem or (ASKED_SOON if self.session_open() else NO_SESSION)
+        text = said["text"] if row and not stale else self._problem or (ASKED_SOON if self.session_open() else NO_SESSION)
         return {"at": self._at.strftime("%Y-%m-%dT%H:%M:%SZ") if row else None, "stale": stale if row else False,
                 "age_seconds": int((self._now() - self._at).total_seconds()) if row else None, "text": text,
                 "agent_job": said["agent_job"], "pull_request": said["pull_request"], "checks": said["checks"]}

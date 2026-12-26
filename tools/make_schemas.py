@@ -29,7 +29,7 @@ def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
     if record:
         p.update({"id": rid({"approval":"APR","rejection":"REJ","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC",
                              "grant":"SES","session-end":"END","plan-control":"PLC","role-run":"RR","review":"REV",
-                             "gm-run":"GMR","proposal":"PRP"}[kind]),
+                             "gm-run":"GMR","proposal":"PRP","stop":"STP"}[kind]),
                   "created": s(T), "by": by})
     p.update(props)
     r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
@@ -229,6 +229,10 @@ schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
 both_or_neither = {"dependentRequired": {"session": ["policy"], "policy": ["session"]}}
 schema("plan-control", {"plan": rid("PLN"), "action": {"enum": ["pause", "resume"]}, "reason": txt, "session": rid("SES"), "policy": s(S)},
        req=["plan", "action", "reason"], by=factory, extra_rules=[both_or_neither])
+# Why a plan, or the run of a single task, stopped (ADR-0024, proposed): it permits, stops and resumes nothing.
+schema("stop", {"plan": rid("PLN"), "task": s(r"^TASK-\d{4}$"), "code": s(r"^[a-z][a-z0-9_]*$"), "text": {**txt, "maxLength": 2000},
+        "next": {**txt, "maxLength": 500}, "state": s(S)},
+       req=["code", "text", "state"], by=factory, extra_rules=[{"oneOf": [{"required": ["plan"]}, {"required": ["task"]}]}])
 # A decision on a blocker: the human key, or since ADR-0022 a session key under the policy, then naming the session and its policy.
 schema("decision", {"blocker": rid("BLK"), "decision": {"enum": ["retry","abandon"]}, "reason": txt, "session": rid("SES"), "policy": s(S)},
        req=["blocker", "decision", "reason"], by={"oneOf": [human, session]},

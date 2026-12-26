@@ -63,6 +63,8 @@ PROVIDER = "anthropic"
 
 WORKFLOW = "factory-agent.yml"
 CLAIM_STEP = "Claim the run"
+DEFAULT_BRANCH = "main"                    # where the core dispatches the job
+CLOCKS_APART = timedelta(minutes=5)        # how far the clock of this machine and the one of GitHub may be apart
 WAITING = ("queued", "requested", "waiting", "pending")            # what GitHub says of a run that has not begun
 ORDER_STEP = "Read the work order"
 AGENT_STEP = "Run the agent"
@@ -234,6 +236,14 @@ class GhPlatform(Platform):
 
 def _moment(text: Any) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _started_by_the_core(listed: dict[str, Any], ordered: str, repository: str) -> bool:
+    """Whether a platform run can be the one the core dispatched: its name is free text to whoever writes a workflow, so it
+    also has to be a dispatch in this repository, on the default branch, after the work order."""
+    where = [((listed.get(name) or {}).get("full_name") or "").lower() for name in ("repository", "head_repository")]
+    return (where == [repository.lower()] * 2 and listed["event"] == "workflow_dispatch" and listed["head_branch"] == DEFAULT_BRANCH
+            and _moment(listed["created_at"]) >= _moment(ordered) - CLOCKS_APART)
 
 
 def _job_of(listed: dict[str, Any]) -> dict[str, Any]:
@@ -466,16 +476,16 @@ class ClaudeCodeAdapter(AgentAdapter):
     def status(self, run_id: str) -> Status:
         return self._look(self._checked(run_id)).status
 
-    def jobs(self, run_ids: list[str]) -> dict[str, dict[str, Any]]:
+    def jobs(self, ordered: dict[str, str], repository: str) -> dict[str, dict[str, Any]]:
         """See `AgentAdapter.jobs`. Two jobs of one run exist when a dispatch was repeated: the one that runs is named, else
         the one that waits, else one that succeeded (a second one is refused in its first step and ends as failed)."""
-        wanted = {f"agent {self._checked(run_id)}": run_id for run_id in run_ids}
+        wanted = {f"agent {self._checked(run_id)}": run_id for run_id in ordered}
         order = ("running", "queued", "finished", "failed", "unknown")
         found: dict[str, dict[str, Any]] = {}
         try:
             for listed in self.platform.latest() if wanted else ():
                 run_id = wanted.get(listed.get("display_title"))
-                if run_id is None:
+                if run_id is None or not _started_by_the_core(listed, ordered[run_id], repository):
                     continue
                 job = _job_of(listed)
                 if run_id not in found or order.index(job["state"]) < order.index(found[run_id]["state"]):

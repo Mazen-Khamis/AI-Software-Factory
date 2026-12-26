@@ -348,7 +348,7 @@
                   "at": "2026-12-03T09:29:48Z",
                   "stale": false,
                   "age_seconds": 12,
-                  "text": null,
+                  "text": "no commit of the run is known yet, so no pull request and no checks are shown",
                   "pull_request": null,
                   "checks": null
                 }
@@ -383,6 +383,13 @@
           {
             "id": "TASK-0003",
             "status": "not approved",
+            "last_stop": {
+              "code": "not_approved",
+              "text": "no start of TASK-0003: no approval covers its current states",
+              "next_step": "factory approve task TASK-0003",
+              "at": "2026-12-02T09:20:00Z",
+              "record": null
+            },
             "blockers": [],
             "runs": [],
             "stages": [

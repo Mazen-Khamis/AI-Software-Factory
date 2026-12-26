@@ -250,6 +250,56 @@
                       ],
                       "additionalProperties": false
                     },
+                    "last_stop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "next_step": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "at": {
+                              "type": "string"
+                            },
+                            "record": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^STP-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "text",
+                            "next_step",
+                            "at",
+                            "record"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "stages": {
                       "type": "array",
                       "items": {
@@ -741,7 +791,8 @@
                                     "session-end",
                                     "plan-control",
                                     "role-run",
-                                    "review"
+                                    "review",
+                                    "stop"
                                   ]
                                 },
                                 "at": {
@@ -840,6 +891,7 @@
                     "status",
                     "plan",
                     "next",
+                    "last_stop",
                     "stages",
                     "blockers",
                     "runs"

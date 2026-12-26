@@ -161,7 +161,8 @@ class FakeGitHub(GitHub):
     def create_pull_request(self, branch, base, title, body):
         self._called("create_pull_request")
         pull = {"number": 7 + len(self.pulls), "state": "open", "title": title, "body": body, "base": {"ref": base},
-                "head": {"ref": branch, "sha": self.heads.get(branch, "0" * 40)},     # a branch of the clone GitHub never saw
+                "head": {"ref": branch, "sha": self.heads.get(branch, "0" * 40),      # a branch of the clone GitHub never saw
+                         "repo": {"full_name": REPOSITORY["full_name"]}},
                 "html_url": f"https://github.com/owner/trusscalc/pull/{7 + len(self.pulls)}"}
         self.pulls.append(pull)
         return pull

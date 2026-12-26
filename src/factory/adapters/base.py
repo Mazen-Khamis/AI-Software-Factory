@@ -190,8 +190,10 @@ class AgentAdapter(ABC):
     def collect(self, run_id: str) -> Collected:
         """Fetch report and package. Raises CollectRefused unless the status is `Ended`."""
 
-    def jobs(self, run_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """Where the jobs of these runs are, for the eyes of a person only, in as few requests as possible: per run `state`
+    def jobs(self, ordered: dict[str, str], repository: str) -> dict[str, dict[str, Any]]:
+        """Where the jobs of these runs are, for the eyes of a person only, in as few requests as possible. `ordered` gives the
+        time of the work order of each run, `repository` the project on GitHub: a job that is older, or not started there from
+        the default branch, is not the one the core started, whatever its name. Per run `state`
         (queued, running, finished, failed or unknown), `since`, `url` and `text`. A run it knows no job of is left out; an
         adapter without jobs on a platform knows none. No outcome is read from it: that is what `status` is for."""
         return {}

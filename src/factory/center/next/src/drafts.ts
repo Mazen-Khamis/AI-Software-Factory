@@ -2,6 +2,7 @@
 // listDrafts) and of GET /v0/projects/{project}/drafts/{task} (resource "draft", getDraft), as package 1 of C.1e serves them.
 // Written by hand (only the fields the page reads): every field name of the server the page uses is named in this file.
 
+import type {Draft as DraftSchema} from '../generated/draft'
 import type {Plans} from '../generated/plans'
 import {readOnly} from './data'
 
@@ -17,7 +18,7 @@ export type DraftContent = {requirements:DraftFile[], tasks:DraftFile[], tests:D
 // null unless the draft is a plan of several tasks (issue #150): what the human approves with it (FR-181)
 export type DraftPlan = {plan:string, goal:string, tasks:{id:string, purpose:string, after:string[], allowed_paths:string[]}[], attempts_max:number,
   budget:{minutes:number, cost_usd:number|null, basis:string}, team:Plans['plans'][number]['team']}
-export type Draft = DraftItem & {head:string, requirement:string|null, rejections:number, phase_due:'questions'|'draft'|null, intent:string, questions:Question[],
+export type Draft = DraftItem & {job?:DraftSchema['job'], head:string, requirement:string|null, rejections:number, phase_due:'questions'|'draft'|null, intent:string, questions:Question[],
   answers:string|null, content:DraftContent|null, plan:DraftPlan|null}
 
 export const draftsPath = (project:string) => 'projects/' + encodeURIComponent(project) + '/drafts'

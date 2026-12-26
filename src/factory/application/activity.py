@@ -32,7 +32,13 @@ def seconds_between(started: str, ended: str) -> int | None:
         return None
 
 
-def agent_job(view: views.RunView) -> dict[str, Any]:
+def link_to(repository: str | None, url: Any) -> str | None:
+    """The address if a page may link it: a page of this project on GitHub, and nothing else that a record or an answer names."""
+    ours = f"https://github.com/{repository}/".lower()
+    return url if repository and isinstance(url, str) and url.lower().startswith(ours) else None
+
+
+def agent_job(view: views.RunView, repository: str | None) -> dict[str, Any]:
     """The job of the coding agent on GitHub, as far as the records know it (issue #149, W5): how it ended and its address,
     from the run record. While the run is open no record says whether the job is queued or runs."""
     if view.record is None:
@@ -40,7 +46,7 @@ def agent_job(view: views.RunView) -> dict[str, Any]:
     record = view.record.data
     named = record["provenance"].get("platform_run")
     return {"state": "finished" if record["outcome"] == "completed" else "failed", "since": record["ended"],
-            "url": named.get("url") if isinstance(named, dict) else None, "text": record["reason"]["text"]}
+            "url": link_to(repository, named.get("url") if isinstance(named, dict) else None), "text": record["reason"]["text"]}
 
 
 def not_yet(phase: str) -> dict[str, str]:
@@ -56,7 +62,7 @@ def not_yet(phase: str) -> dict[str, str]:
 
 
 def run_details(runs: list[tuple[views.RunView, dict[str, Any]]], steps: next_steps.Steps,
-                next_of: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+                next_of: dict[str, dict[str, Any]], repository: str | None) -> dict[str, dict[str, Any]]:
     """By run, what is known of it from its start on (W4): its plan, attempt, limits and branch, its job and its next step.
     `runs` are the views with their summaries; `next_of` holds the next step of every task that can be read."""
     latest = {view.task: view.run for view, _ in runs}
@@ -65,7 +71,7 @@ def run_details(runs: list[tuple[views.RunView, dict[str, Any]]], steps: next_st
         order = view.order.data
         of_task = next_of.get(view.task) or next_steps.step(next_steps.NOTHING_LEFT, "the task cannot be read from the default branch")
         made[view.run] = {"plan": steps.plan_of.get(view.task), "attempt": order.get("attempt", 1), "ordered": order["created"],
-                          "limits": order["limits"], "branch": branch_name(order), "agent_job": agent_job(view),
+                          "limits": order["limits"], "branch": branch_name(order), "agent_job": agent_job(view, repository),
                           "not_yet": not_yet(run["phase"]), "next": steps.of_run(run, latest[view.task], of_task)}
     return made
 
@@ -109,6 +115,8 @@ def _places(records, run_views) -> dict[str, tuple]:
             places[record.id] = (None, None, "change_approval", "session ended")
         elif record.kind == "plan-control":                # a pause stops starts and merges (RC-015, proposed)
             places[record.id] = (None, None, "merge", f"plan {record.data['action']}d")
+        elif record.kind == "stop":                        # why a plan or a run stopped (ADR-0024, proposed)
+            places[record.id] = (record.data.get("task"), None, "agent_run", f"stopped: {record.data['code']}")
         elif record.kind == "role-run":                    # a reviewing role on the change of a run (RC-016, proposed)
             places[record.id] = (record.data["task"], record.data["run"], "change_approval", f"role run {record.data['role']} {record.data['outcome']}")
         elif record.kind == "review":

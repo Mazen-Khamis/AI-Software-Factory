@@ -2,7 +2,7 @@
 
 What waits for the owner is said by the inbox and where a plan is by `plan_state`; this module puts both to the run or the
 task and adds the steps that wait for nobody. It asks Git nothing and decides nothing. The codes are in command-line.md,
-section 4.7.
+section 4.8.
 """
 
 from __future__ import annotations

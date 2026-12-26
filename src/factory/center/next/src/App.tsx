@@ -3,6 +3,7 @@
 import {useEffect,useState,type ReactNode} from 'react'
 import {readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,rowsOf} from './Overview'
+import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
 import {Inbox} from './Inbox'
 import {Intent} from './Intent'
@@ -27,7 +28,7 @@ export function View({route,revision}:{route:Route, revision:number}) {
   if (!Object.hasOwn(screens,screen) && !['project','intent','session'].includes(screen))
     return <p>Page not available. <a href="#/">Open the overview</a></p>
   if (screen === 'intent' && readOnly) return <p className="dim">The public view holds no intent: nothing is written from it (FR-194).</p>
-  return <>
+  return <Dialogs key={[screen,project,route.task].join('/')}>
     {(derived?.stale || derived?.partial?.length) ?
       <p className="attention">▲ {derived.stale && 'Stale · '}Partial information · {derived.partial?.join(', ')}{!readOnly && ' · Refresh to retry.'}</p> : null}
     <div className={screen === 'mission' ? 'grid' : ''}>
@@ -46,7 +47,7 @@ export function View({route,revision}:{route:Route, revision:number}) {
       {['workflows','agents'].includes(screen) && each(id => <Work key={id} id={id} agents={screen === 'agents'} query={query} revision={revision} task={route.task}/>)}
     </div>
     <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ?? 'not available'}</code></footer>
-  </>
+  </Dialogs>
 }
 
 export function App() {

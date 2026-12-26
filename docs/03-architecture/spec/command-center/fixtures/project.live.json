@@ -163,6 +163,20 @@
             }
           },
           {
+            "id": "TASK-0010",
+            "status": "verified",
+            "runs": 1,
+            "latest_run": "RUN-20261203T090008Z-000008",
+            "plan": null,
+            "next": {
+              "code": "approve_change",
+              "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0010 has the passed evidence EV-20261203T092200Z-b3a7c6 and no approval",
+              "command": "factory approve change RUN-20261203T090008Z-000008",
+              "who": "owner"
+            },
+            "job": null
+          },
+          {
             "id": "TASK-0008",
             "status": "approved",
             "runs": 0,
@@ -186,6 +200,13 @@
                 "startRun",
                 "approvePlanDraft"
               ]
+            },
+            "last_stop": {
+              "code": "not_approved",
+              "text": "the task TASK-0008 waits for an approval of its states",
+              "next_step": "factory approve task TASK-0008",
+              "at": "2026-12-03T09:20:00Z",
+              "record": null
             }
           },
           {
@@ -246,7 +267,7 @@
           "at": "2026-12-03T09:29:48Z",
           "stale": false,
           "age_seconds": 12,
-          "text": null,
+          "text": "no commit of the run is known yet, so no pull request and no checks are shown",
           "pull_request": null,
           "checks": null
         }
@@ -301,7 +322,7 @@
           "at": "2026-12-03T09:29:48Z",
           "stale": false,
           "age_seconds": 12,
-          "text": null,
+          "text": "no commit of the run is known yet, so no pull request and no checks are shown",
           "pull_request": null,
           "checks": null
         }
@@ -356,7 +377,7 @@
           "at": "2026-12-03T09:29:48Z",
           "stale": false,
           "age_seconds": 12,
-          "text": null,
+          "text": "no commit of the run is known yet, so no pull request and no checks are shown",
           "pull_request": null,
           "checks": null
         }
@@ -562,6 +583,54 @@
             "state": "merged",
             "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
             "url": "https://github.com/example-org/trusscalc/pull/17"
+          },
+          "checks": null
+        }
+      },
+      {
+        "task": "TASK-0010",
+        "run": "RUN-20261203T090008Z-000008",
+        "outcome": "completed",
+        "head": "e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+        "evidence": "EV-20261203T092200Z-b3a7c6 passed",
+        "approval": "-",
+        "rejection": "-",
+        "blocker": "-",
+        "phase": "ready_for_review",
+        "plan": null,
+        "attempt": 1,
+        "ordered": "2026-12-03T09:00:08Z",
+        "limits": {
+          "time_minutes": 30,
+          "turns": 40
+        },
+        "branch": "factory/TASK-0010/RUN-20261203T090008Z-000008",
+        "agent_job": {
+          "state": "finished",
+          "since": "2026-12-03T09:17:00Z",
+          "url": "https://github.com/example-org/trusscalc/actions/runs/6008",
+          "text": "completed"
+        },
+        "not_yet": {
+          "approval": "waits for the owner"
+        },
+        "next": {
+          "code": "approve_change",
+          "text": "the change e8a9f90c1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f of TASK-0010 has the passed evidence EV-20261203T092200Z-b3a7c6 and no approval",
+          "command": "factory approve change RUN-20261203T090008Z-000008",
+          "who": "owner"
+        },
+        "job": null,
+        "github": {
+          "at": "2026-12-03T09:29:48Z",
+          "stale": false,
+          "age_seconds": 12,
+          "text": "the pull request is at the commit c0ffee1, not at e8a9f90, the one the records name for the run; its checks are not those of the run and are not shown",
+          "pull_request": {
+            "number": 18,
+            "state": "open",
+            "head": "c0ffee1000000000000000000000000000000000",
+            "url": "https://github.com/example-org/trusscalc/pull/18"
           },
           "checks": null
         }

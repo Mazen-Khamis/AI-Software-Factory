@@ -4,6 +4,11 @@ For each run that is not over: the job of its agent while the run is open, then 
 checks. Read with GET requests only and written nowhere. It is information for a person: no record, and no rule of the
 factory reads it; what counts is what the core checks itself when it follows, verifies or merges the run.
 
+GitHub lists what others may name: a pull request of a fork can have the branch of a run, and any workflow run can have the
+name of a job. So a pull request counts only if its head is in the repository of the project, checks are shown only for the
+commit the run record names, a job only if the core can have started it (`AgentAdapter.jobs`), and an address only if it is
+a page of the project.
+
 One look costs one request for the jobs, one for the pull requests and one per open pull request for its checks, at most
 CHECKED of them, whatever the number of runs. Without an open run nothing is asked.
 """
@@ -14,6 +19,7 @@ from typing import Any
 
 from factory.adapters import PlatformError
 from factory.application import seams, status_table, views
+from factory.application.activity import link_to
 from factory.application.context import Context, Result, _time
 from factory.application.errors import PlatformProblem, command
 from factory.application.next_steps import OVER
@@ -34,16 +40,17 @@ def look(context: Context) -> Result:
         return Result("nothing_to_do", data, context.next_from_inbox())
     try:
         jobs = _jobs(context, [view for view, phase in open_runs if phase == views.AGENT])
-        pulls = _pull_requests(context, [view for view, _ in open_runs if view.record is not None])
+        pulls = _pull_requests(context, [view for view, _ in open_runs if view.head])
     except (PlatformError, GitHubError) as exc:
         limited = "rate limit" in str(exc).lower()
         raise PlatformProblem(LIMITED if limited else UNREACHABLE, str(exc), command(context.command("look"))) from None
-    data["runs"] = [{"run": view.run, "task": view.task, "agent_job": jobs.get(view.run), **pulls.get(view.run, NO_PULL)}
+    data["runs"] = [{"run": view.run, "task": view.task, "agent_job": jobs.get(view.run), **(pulls.get(view.run, NO_PULL) if view.head else NOT_KNOWN_YET)}
                     for view, _ in open_runs]
     return Result("done", data, context.next_from_inbox())
 
 
-NO_PULL = {"pull_request": None, "checks": None}
+NOT_KNOWN_YET = {"pull_request": None, "checks": None, "text": "no commit of the run is known yet, so no pull request and no checks are shown"}
+NO_PULL = {"pull_request": None, "checks": None, "text": "GitHub lists no pull request of this repository for the branch of the run"}
 
 
 def _open_runs(context: Context) -> list[tuple[views.RunView, str]]:
@@ -57,44 +64,48 @@ def _jobs(context: Context, runs: list[views.RunView]) -> dict[str, dict[str, An
     """The jobs of the agents, from the adapter each work order names."""
     found: dict[str, dict[str, Any]] = {}
     for name in {view.order.data["adapter"] for view in runs}:
-        wanted = [view.run for view in runs if view.order.data["adapter"] == name]
+        ordered = {view.run: view.order.data["created"] for view in runs if view.order.data["adapter"] == name}
         adapter = adapter_of(context.project, "" if name == seams.TEST_ADAPTER else context.name, name, clock=context.clock, gh=context.config.gh)
-        found.update(dict.fromkeys(wanted, UNKNOWN_JOB))
-        found.update({run: {**job, "url": _address(job["url"])} for run, job in adapter.jobs(wanted).items()})
+        found.update(dict.fromkeys(ordered, UNKNOWN_JOB))
+        found.update({run: {**job, "url": link_to(context.name, job["url"])} for run, job in adapter.jobs(ordered, context.name).items()})
     return found
 
 
 def _pull_requests(context: Context, runs: list[views.RunView]) -> dict[str, dict[str, Any]]:
-    """The pull request of each run with its state and head, and the checks of the open ones."""
+    """The pull request of each run with its state and head, and the checks of the open ones at the commit of the run."""
     if not runs:
         return {}
     by_branch: dict[str, dict[str, Any]] = {}
     for pull in sorted(context.github.latest_pull_requests(), key=lambda pull: pull["number"]):
-        by_branch[pull["head"]["ref"]] = pull                    # the latest pull request of a branch
+        if _of_the_project(pull, context.name):
+            by_branch[pull["head"]["ref"]] = pull                    # the latest pull request of a branch
     found, asked = {}, 0
     for view in reversed(runs):
         pull = by_branch.get(branch_name(view.order.data))
         if pull is None:
             continue
-        state = "merged" if pull.get("merged_at") else pull["state"]
-        checks = None
-        if state == "open" and asked < CHECKED:
+        state, head = "merged" if pull.get("merged_at") else pull["state"], pull["head"]["sha"]
+        checks, text = None, None
+        if head != view.head:
+            text = (f"the pull request is at the commit {head[:7]}, not at {view.head[:7]}, the one the records name for the run; "
+                    "its checks are not those of the run and are not shown")
+        elif state == "open" and asked < CHECKED:
             asked += 1
-            checks = _checks(context.github.check_runs(pull["head"]["sha"]))
-        found[view.run] = {"pull_request": {"number": pull["number"], "state": state, "head": pull["head"]["sha"],
-                                            "url": _address(pull.get("html_url"))}, "checks": checks}
+            checks = _checks(context, view.head)
+        found[view.run] = {"pull_request": {"number": pull["number"], "state": state, "head": head,
+                                            "url": link_to(context.name, pull.get("html_url"))}, "checks": checks, "text": text}
     return found
 
 
-def _checks(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    made = []
+def _of_the_project(pull: dict[str, Any], name: str) -> bool:
+    """Whether the head of the pull request is a branch of the project itself; a fork that was deleted has no repository."""
+    return ((pull["head"].get("repo") or {}).get("full_name") or "").lower() == name.lower()
+
+
+def _checks(context: Context, commit: str) -> list[dict[str, Any]]:
+    made, listed = [], context.github.check_runs(commit)
     for name in views.CHECKS:
-        latest = status_table.newest_check(checks, name) or {}
+        latest = status_table.newest_check(listed, name) or {}
         made.append({"name": name, "state": latest.get("conclusion") or latest.get("status") or "not started",
-                     "url": _address(latest.get("html_url"))})
+                     "url": link_to(context.name, latest.get("html_url"))})
     return made
-
-
-def _address(url: Any) -> str | None:
-    """The address if a page may link it: GitHub wrote it, and a link starts nothing but a secure page."""
-    return url if isinstance(url, str) and url.startswith("https://") else None

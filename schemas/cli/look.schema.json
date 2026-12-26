@@ -200,6 +200,16 @@
                     "type": "null"
                   }
                 ]
+              },
+              "text": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -207,7 +217,8 @@
               "task",
               "agent_job",
               "pull_request",
-              "checks"
+              "checks",
+              "text"
             ],
             "additionalProperties": false
           }

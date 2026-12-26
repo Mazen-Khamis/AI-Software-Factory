@@ -188,7 +188,8 @@ class PlanService:
 def live(plan: str, row: dict[str, Any] | None, process: dict[str, Any] | None, folder: str | None) -> dict[str, Any]:
     """The data of `plan-live`: the state and the last activity from the row of `plan list`, None where it was not read, and
     beside them the process of this server."""
-    return {"plan": plan, "folder": folder, "state": row and row["state"], "last_activity": row and row["last_activity"], "process": process}
+    return {"plan": plan, "folder": folder, "state": row and row["state"], "last_activity": row and row["last_activity"],
+            "last_stop": row and row["last_stop"], "process": process}
 
 
 def _answer_of(path: Path) -> dict[str, Any] | None:
