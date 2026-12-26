@@ -14,6 +14,7 @@ ready to merge until it is.
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -42,6 +43,10 @@ def _git(repo: Path | str, *args: str) -> subprocess.CompletedProcess:
 
 def default_head(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
     """The commit of the local default branch. Stops with exit 3 if the folder is no project of the factory."""
+    wanted = f"refs/heads/{branch}", f"refs/heads/{RECORDS_BRANCH}"
+    refs = dict(line.split() for line in _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", *wanted).stdout.splitlines())
+    if all(ref in refs for ref in wanted):                  # the usual case, with one call of Git; below, what is missing
+        return refs[wanted[0]]
     if _git(repo, "rev-parse", "--git-dir").returncode != 0:
         raise Environment("project_not_found", f"{Path(repo).resolve()} is not a Git repository",
                           action("go to the clone of the project, or name it with --project"))
@@ -161,32 +166,81 @@ def abandoned_tasks(records) -> dict[str, str]:
     return abandoned
 
 
+class _History:
+    """The commits one commit is made of, read with one call of Git: which of them merged a change, and where.
+
+    It is remembered under the full identifier of that commit, whose history never changes: a branch that moved or was
+    rewritten has another commit at its head, and with it another history (FR-148; issue #141).
+    """
+
+    def __init__(self, repo: str, tip: str) -> None:
+        listed = _git(repo, "rev-list", "--parents", tip)
+        if listed.returncode != 0:                                 # not remembered: the next caller asks Git again
+            raise ValueError(listed.stderr.strip())
+        self.parents = {commit: parents for commit, *parents in map(str.split, listed.stdout.splitlines())}
+        self.position: dict[str, int] = {}                         # the first parents from the tip, the newest is 0
+        commit = tip
+        while commit in self.parents:
+            self.position[commit] = len(self.position)
+            commit = next(iter(self.parents[commit]), "")
+        self.merged_by: dict[str, list[str]] = {}                  # a change -> the first parents that brought it, oldest first
+        for commit in reversed(self.position):
+            for change in {commit, *self.parents[commit][1:]}:
+                self.merged_by.setdefault(change, []).append(commit)
+
+    def merge_commit(self, change: str, base: str) -> str:
+        """The oldest first parent after `base` that brought the change; the change itself if none did."""
+        return next((commit for commit in self.merged_by.get(change, []) if self.position[commit] < self.position[base]), change)
+
+
+_history = functools.lru_cache(maxsize=32)(_History)
+
+
+def _tips(repo: Path | str, branch: str) -> list[str]:
+    """The commits of the local default branch and of `origin/<default branch>`, those that exist, in this order."""
+    listed = _git(repo, "for-each-ref", "--format=%(objectname)", f"refs/heads/{branch}", f"refs/remotes/origin/{branch}")
+    return listed.stdout.split()
+
+
 def merge_commit(repo: Path | str, view: RunView, branch: str = DEFAULT_BRANCH, known: dict | None = None) -> str | None:
     """The commit of the default branch that merged the change of a run, as far as the local clone knows, or None.
 
-    `known` keeps the answer per run for one derivation, so that a view made of several views asks Git once.
+    `known` keeps the answer per run for one derivation, and under None the heads of the branches it is made from, so
+    that a view made of several views asks Git once for all runs.
     """
-    if known is None:
-        return _merge_commit(repo, view, branch)
+    if view.head is None:
+        return None
+    known = {} if known is None else known
     if view.run not in known:
-        known[view.run] = _merge_commit(repo, view, branch)
+        if None not in known:
+            known[None] = _tips(repo, branch)
+        known[view.run] = _merge_commit(repo, view, known[None])
     return known[view.run]
 
 
-def _merge_commit(repo: Path | str, view: RunView, branch: str) -> str | None:
-    head = view.head
-    if head is None:
-        return None
-    for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
-        if _git(repo, "merge-base", "--is-ancestor", head, ref).returncode != 0:
+def _merge_commit(repo: Path | str, view: RunView, tips: list[str]) -> str | None:
+    head, base = view.head, view.order.data["base_commit"]
+    for tip in tips:
+        try:
+            history = _history(str(repo), tip)
+        except ValueError:
             continue
-        listed = _git(repo, "rev-list", "--first-parent", "--parents", f"{view.order.data['base_commit']}..{ref}")
-        for line in reversed(listed.stdout.splitlines()):
-            commit, *parents = line.split()
-            if head in parents[1:] or commit == head:
-                return commit
-        return head
+        if head not in history.parents:
+            continue
+        if base in history.position:
+            return history.merge_commit(head, base)
+        return _merge_commit_asked(repo, head, base, tip)          # a base that is no first parent: Git walks the history
     return None
+
+
+def _merge_commit_asked(repo: Path | str, head: str, base: str, tip: str) -> str:
+    """The same answer as `_History.merge_commit`, for a base Git has to compare with the whole history."""
+    listed = _git(repo, "rev-list", "--first-parent", "--parents", f"{base}..{tip}")
+    for line in reversed(listed.stdout.splitlines()):
+        commit, *parents = line.split()
+        if head in parents[1:] or commit == head:
+            return commit
+    return head
 
 
 def phase_of(view: RunView, merged: bool = False) -> str:

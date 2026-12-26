@@ -43,6 +43,7 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     open blocker still waits: a blocker is decided, whatever became of the run.
     """
     head = default_head(repo)
+    known = {} if known is None else known
     views = run_views(records)
     phases = {view.run: phase_of(view, merge_commit(repo, view, known=known) is not None) for view in views}
     latest = {view.task: view for view in views}                      # the latest run of each task; views are oldest first
