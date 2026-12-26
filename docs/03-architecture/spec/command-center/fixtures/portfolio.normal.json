@@ -25,7 +25,8 @@
             "run": null,
             "record": null,
             "reason": "no approval of the current states",
-            "command": "factory approve task TASK-0002 --project \"C:/work/trusscalc\""
+            "command": "factory approve task TASK-0002 --project \"C:/work/trusscalc\"",
+            "plan": null
           },
           {
             "kind": "approve_change",
@@ -33,7 +34,8 @@
             "run": "RUN-20261209T221500Z-a1af00",
             "record": "EV-20261209T221900Z-0fa59a",
             "reason": "the change 85a9683 of TASK-0001 has the passed evidence EV-20261209T221900Z-0fa59a and no approval",
-            "command": "factory approve change RUN-20261209T221500Z-a1af00 --project \"C:/work/trusscalc\""
+            "command": "factory approve change RUN-20261209T221500Z-a1af00 --project \"C:/work/trusscalc\"",
+            "plan": null
           }
         ],
         "blockers": [],
@@ -78,7 +80,8 @@
             "run": null,
             "record": null,
             "reason": "no approval of the current states",
-            "command": "factory approve task TASK-0002 --project \"C:/work/beamcheck\""
+            "command": "factory approve task TASK-0002 --project \"C:/work/beamcheck\"",
+            "plan": null
           },
           {
             "kind": "blocker",
@@ -86,7 +89,8 @@
             "run": "RUN-20261209T221503Z-99b89c",
             "record": "BLK-20261209T225103Z-0bb05a",
             "reason": "cancelled: The run was cancelled.",
-            "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\""
+            "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\"",
+            "plan": null
           }
         ],
         "blockers": [
@@ -96,7 +100,8 @@
             "run": "RUN-20261209T221503Z-99b89c",
             "record": "BLK-20261209T225103Z-0bb05a",
             "reason": "cancelled: The run was cancelled.",
-            "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\""
+            "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\"",
+            "plan": null
           }
         ],
         "runs": {
@@ -134,6 +139,7 @@
         "record": null,
         "reason": "no approval of the current states",
         "command": "factory approve task TASK-0002 --project \"C:/work/trusscalc\"",
+        "plan": null,
         "project": "trusscalc"
       },
       {
@@ -143,6 +149,7 @@
         "record": "EV-20261209T221900Z-0fa59a",
         "reason": "the change 85a9683 of TASK-0001 has the passed evidence EV-20261209T221900Z-0fa59a and no approval",
         "command": "factory approve change RUN-20261209T221500Z-a1af00 --project \"C:/work/trusscalc\"",
+        "plan": null,
         "project": "trusscalc"
       },
       {
@@ -152,6 +159,7 @@
         "record": null,
         "reason": "no approval of the current states",
         "command": "factory approve task TASK-0002 --project \"C:/work/beamcheck\"",
+        "plan": null,
         "project": "beamcheck"
       },
       {
@@ -161,6 +169,7 @@
         "record": "BLK-20261209T225103Z-0bb05a",
         "reason": "cancelled: The run was cancelled.",
         "command": "factory decide BLK-20261209T225103Z-0bb05a retry --note \"<why>\" --project \"C:/work/beamcheck\"",
+        "plan": null,
         "project": "beamcheck"
       }
     ],

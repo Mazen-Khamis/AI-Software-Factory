@@ -3,7 +3,7 @@
   "derived": {"source": "test", "at": "2026-12-24T10:00:00Z"},
   "data": {
     "project": {"id": "trusscalc", "repository": "example-org/trusscalc", "confidentiality": "open"},
-    "task": "TASK-0003", "branch": "draft/TASK-0003", "state": "ready", "created": "2026-12-23T15:30:00Z",
+    "task": "TASK-0003", "branch": "draft/TASK-0003", "state": "ready", "created": "2026-12-23T15:30:00Z", "waits_for": "owner", "merged": null, "phase_due": null,
     "head": "faf2366c58fbf47b8b71455e4cc1740b64c4071e", "requirement": "REQ-0003", "rejections": 1,
     "intent": "The member forces are exported as CSV.",
     "questions": [{"number": 1, "text": "Which separator?", "assumption": "A comma.", "answer": "A semicolon."}],

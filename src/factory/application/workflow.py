@@ -17,12 +17,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import use as use_module
-from factory.application import activity, overview as overview_view, views
+from factory.application import activity, overview as overview_view, plan_state, views
 from factory.status import ArtifactError, ProjectRefused, read_requirement
 
 # `not yet supported` is for a stage the core cannot derive; today it derives all seven.
 STATES = ("completed", "active", "waiting", "blocked", "failed", "not yet supported")
-KEY_OF = {"approve_states": "human", "approve_change": "human", "blocker": "human", "merge": "recording", "open_run": "recording"}
+KEY_OF = {"approve_states": "human", "approve_plan": "human", "approve_change": "human", "blocker": "human", "merge": "recording", "open_run": "recording",
+          "run_plan": "recording"}
 
 
 def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[str, Any]], blockers: list[dict[str, Any]],
@@ -72,7 +73,7 @@ def stages_of(task: dict[str, Any], requirement_state: str, waiting: list[dict[s
         stage("approval_of_states", "completed", "the states approved for the merged run are no longer current",
               [approval["id"] for approval in task["approvals"]])
     else:
-        waits = item.get("approve_states")
+        waits = item.get("approve_states") or item.get("approve_plan")
         stage("approval_of_states", "waiting", waits["reason"] if waits else "no approval covers the current states",
               [approval["id"] for approval in task["approvals"]], waits)
 
@@ -150,6 +151,7 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
     head = views.default_head(repo)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
     waiting = overview_view.inbox(repo, records, command, known)
+    plan_of = plan_state.plan_of_tasks(repo, head)
     abandoned = views.abandoned_tasks(records)
     run_views = views.run_views(records)
     events = activity.events(records, run_views)
@@ -166,7 +168,8 @@ def workflow(repo: Path | str, records, command: Callable[[str], str] = lambda t
         for task in chained["tasks"]:
             blockers = _blockers(records, task["id"])
             stages = stages_of({**task, "abandoned": abandoned.get(task["id"])}, chained["requirement"]["state"],
-                               [entry for entry in waiting if entry["task"] == task["id"]], blockers, command)
+                               [entry for entry in waiting if entry["task"] == task["id"]
+                                or (entry["kind"] == "approve_plan" and entry["plan"] == plan_of.get(task["id"]))], blockers, command)
             runs = [{**details[run["run"]], "outcome": run["outcome"], "phase": run["phase"],
                      "implementation_commit": run["implementation_commit"], "merge_commit": run["merge_commit"],
                      "trace": [event for event in events if event["run"] == run["run"]]} for run in task["runs"]]

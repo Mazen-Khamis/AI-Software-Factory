@@ -7,6 +7,7 @@ model or GitHub, every key is a throwaway key of the project.
 """
 
 import json
+import os
 import subprocess
 
 import pytest
@@ -100,18 +101,64 @@ def test_the_questions_carry_their_assumption_and_the_answer_of_the_same_number(
 
 
 @pytest.mark.req("FR-179")
-@pytest.mark.parametrize("on_default, has_draft, rejections, expected", [
-    (True, False, 0, "approved"), (False, True, 1, "ready"), (False, False, 1, "rejected"), (False, False, 0, "questions")])
-def test_the_state_of_a_draft(on_default, has_draft, rejections, expected):
-    found = draft_module.Draft("TASK-0003", "a" * 40, "b" * 40, "REQ-0002", "model", (), rejections, has_draft)
+@pytest.mark.parametrize("on_default, has_draft, rejections, files, expected", [
+    (True, False, 0, (), ("approved", None)), (False, True, 1, (), ("ready", "owner")), (False, False, 1, (), ("rejected", "drafter")),
+    (False, False, 3, (), ("rejected", "owner")), (False, False, 0, (), ("drafting", "drafter")),
+    (False, False, 0, ("questions.md",), ("questions", "owner")), (False, False, 0, ("questions.md", "answers.md"), ("drafting", "drafter"))])
+def test_the_state_of_a_draft_says_whom_it_waits_for(on_default, has_draft, rejections, files, expected):
+    """W1 of issue #148: `questions` only while there are questions the owner has not answered."""
+    held = tuple(f".factory/intents/TASK-0003/{name}" for name in files)
+    found = draft_module.Draft("TASK-0003", "a" * 40, "b" * 40, "REQ-0002", "model", held, rejections, has_draft)
     assert drafts.state_of(found, on_default) == expected
+
+
+@pytest.mark.req("FR-164", "FR-190")
+def test_issue_148_a_draft_before_its_questions_and_after_its_answers_is_with_the_drafter(made):  # noqa: F811
+    """W1: a job that ended with nothing leaves the drafter due, before any question exists and after the answers."""
+    made.drafting.fail_with = "the agent stopped"
+    assert made.factory("intent", QUESTIONS, INTENT).code != 0
+    adapter = LiveAdapter(made.project.repo)
+    shown = adapter.get("draft", task=QUESTIONS)["data"]
+    assert (shown["state"], shown["waits_for"], shown["phase_due"], shown["questions"]) == ("drafting", "drafter", "questions", [])
+    made.drafting.fail_with = None
+    assert made.factory("intent", QUESTIONS).code == 0
+    shown = adapter.get("draft", task=QUESTIONS)["data"]
+    assert (shown["state"], shown["waits_for"], shown["phase_due"], len(shown["questions"])) == ("questions", "owner", None, 2)
+    file = made.tmp / "answers.md"
+    file.write_text("Every member; a return value.\n", encoding="utf-8")
+    made.drafting.fail_with = "the agent stopped"
+    assert made.factory("intent", QUESTIONS, "--answers", str(file)).code != 0
+    shown = adapter.get("draft", task=QUESTIONS)["data"]
+    assert (shown["state"], shown["waits_for"], shown["phase_due"]) == ("drafting", "drafter", "draft")
+    assert adapter.get("drafts")["data"]["drafts"][0]["state"] == "drafting"
+
+
+@pytest.mark.req("FR-164", "FR-190")
+@pytest.mark.parametrize("subject, number", [("Merge pull request #7 from example/draft-TASK-0006", 7), ("Merge the draft by hand", None)])
+def test_issue_148_an_approved_draft_is_read_from_the_default_branch_after_its_branch_is_deleted(made, subject, number):  # noqa: F811
+    """W2: with the number of its pull request where the merge commit says it, and without one where it does not."""
+    assert answered(made, APPROVED, "Every member; a return value.\n").code == 0
+    before = LiveAdapter(made.project.repo).get("draft", task=APPROVED)["data"]
+    assert made.factory("approve", "task", APPROVED, "--from", f"draft/{APPROVED}").code == 0
+    git = ["git", "-C", str(made.project.repo)]
+    subprocess.run([*git, "commit", "--quiet", "--amend", "--allow-empty", "-m", subject], check=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b"})
+    merge = subprocess.run([*git, "rev-parse", "main"], check=True, capture_output=True, text=True).stdout.strip()
+    assert draft_module.read_draft(made.project.repo, APPROVED) is None
+    adapter = LiveAdapter(made.project.repo)
+    (listed,) = adapter.get("drafts")["data"]["drafts"]
+    assert (listed["task"], listed["state"], listed["waits_for"]) == (APPROVED, "approved", None)
+    assert listed["merged"] == {"commit": merge, "pull_request": number, "plan": None} and listed["created"] == before["created"]
+    shown = adapter.get("draft", task=APPROVED)
+    assert shown["outcome"] == "done" and errors("draft", shown["data"]) == [], shown
+    assert shown["data"] == {**before, "state": "approved", "waits_for": None, "merged": listed["merged"]}   # the same head and content
 
 
 @pytest.mark.req("FR-190")
 def test_the_mock_answers_each_draft_by_its_task_and_an_unknown_task_with_404(served):  # noqa: F811
     status, _, body = served("GET", "/v0/projects/trusscalc/drafts")
     listed = json.loads(body)["data"]["drafts"]
-    assert status == 200 and {row["state"] for row in listed} == {"questions", "ready", "rejected", "approved"}
+    assert status == 200 and {row["state"] for row in listed} == {"drafting", "questions", "ready", "rejected", "approved"}
     for row in listed:
         status, _, body = served("GET", f"/v0/projects/trusscalc/drafts/{row['task']}")
         shown = json.loads(body)["data"]

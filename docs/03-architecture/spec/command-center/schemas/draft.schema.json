@@ -68,19 +68,81 @@
     },
     "state": {
       "enum": [
+        "drafting",
         "questions",
         "ready",
         "approved",
         "rejected"
       ],
       "x-status": "Implemented",
-      "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written; `approved` once the task is on the default branch (the branch was not deleted after the merge), `ready` while a draft waits for the human, `rejected` after a rejection until the next draft, `questions` before the first draft: the questions are asked, answered or not yet asked"
+      "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written; `drafting` while the drafting agent is due: its questions, or the draft after the answers; `questions` while its questions wait for the owner; `ready` while a draft waits for the decision of the owner; `rejected` after a rejection until the next draft; `approved` once the task is on the default branch, also when the branch of the draft is deleted"
     },
     "created": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
       "x-status": "Implemented",
       "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written; the line `created` of the header of intent.md"
+    },
+    "waits_for": {
+      "enum": [
+        "drafter",
+        "owner",
+        null
+      ],
+      "x-status": "Implemented",
+      "x-source": "read from the branch, or from the default branch once the draft is merged (issue #148): whom the draft waits for: the drafting agent, whose job is due or runs, or the owner; null once approved"
+    },
+    "merged": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "the merge commit of the draft on the default branch"
+            },
+            "pull_request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "the number in the subject of that merge commit, as GitHub writes it; no record holds it and GitHub is not asked; null where the subject does not say it"
+            },
+            "plan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "the plan the draft put on the default branch; null for a single task"
+            }
+          },
+          "required": [
+            "commit",
+            "pull_request",
+            "plan"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "the history of the default branch: the owner's commit `Draft of TASK-NNNN approved` and its merge commit; null while the draft is not merged that way"
     },
     "head": {
       "type": "string",
@@ -99,6 +161,15 @@
       "minimum": 0,
       "x-status": "Implemented",
       "x-source": "C.1e (24 Dec 2026), RC-013, ADR-0016: read from the branch `draft/TASK-NNNN` with `git show` and `git ls-tree`, as the core reads a draft; no command of its own, nothing checked out, nothing written; how many drafts the human rejected (rejected.md)"
+    },
+    "phase_due": {
+      "enum": [
+        "questions",
+        "draft",
+        null
+      ],
+      "x-status": "Implemented",
+      "x-source": "`draft.Draft.phase_due`: what the drafting agent does next; null while the draft waits for the owner"
     },
     "intent": {
       "type": "string",
@@ -481,7 +552,10 @@
     "questions",
     "answers",
     "content",
-    "plan"
+    "plan",
+    "waits_for",
+    "merged",
+    "phase_due"
   ],
   "additionalProperties": false
 }

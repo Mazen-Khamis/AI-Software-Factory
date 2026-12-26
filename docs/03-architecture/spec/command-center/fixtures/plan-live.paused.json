@@ -5,15 +5,29 @@
   "data": {
     "plan": "PLN-20261213T100000Z-1a2b3c",
     "folder": "C:/work/trusscalc",
-    "state": "paused",
-    "started": "2026-12-20T08:00:00Z",
-    "ended": "2026-12-20T18:00:04Z",
-    "stopped_by": "the plan PLN-20261213T100000Z-1a2b3c is paused by PLC-20261220T180000Z-3c4d5e (factory serve was stopped; the plan pauses so that it can be resumed (FR-191)); nothing of it starts until it is resumed",
-    "last_record": {
-      "id": "PLC-20261220T180000Z-3c4d5e",
-      "kind": "plan-control"
+    "state": {
+      "code": "paused",
+      "text": "the plan PLN-20261213T100000Z-1a2b3c is paused by PLC-20261220T180000Z-3c4d5e (factory serve was stopped; the plan pauses so that it can be resumed (FR-191)); nothing of it starts until it is resumed",
+      "command": "factory plan resume PLN-20261213T100000Z-1a2b3c",
+      "waits_for_owner": true,
+      "can_run": false,
+      "can_approve": false
     },
-    "error": null
+    "last_activity": {
+      "at": "2026-12-20T18:00:00Z",
+      "record": "PLC-20261220T180000Z-3c4d5e"
+    },
+    "process": {
+      "running": false,
+      "started": "2026-12-20T08:00:00Z",
+      "ended": "2026-12-20T18:00:04Z",
+      "stopped_by": "the plan PLN-20261213T100000Z-1a2b3c is paused by PLC-20261220T180000Z-3c4d5e (factory serve was stopped; the plan pauses so that it can be resumed (FR-191)); nothing of it starts until it is resumed",
+      "last_record": {
+        "id": "PLC-20261220T180000Z-3c4d5e",
+        "kind": "plan-control"
+      },
+      "error": null
+    }
   },
   "next": {
     "command": "factory plan status PLN-20261213T100000Z-1a2b3c"

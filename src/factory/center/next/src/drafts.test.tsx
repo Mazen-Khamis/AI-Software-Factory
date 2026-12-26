@@ -3,8 +3,8 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {View} from './App'
 import {JOB_INTERVAL} from './data'
-import {answersText,drafterIsDue,type Draft} from './drafts'
-import {button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
+import {answersText} from './drafts'
+import {button,click,dialog,failure,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
 import list from './test-fixtures/drafts.normal.json'
 import questions from './test-fixtures/draft.questions.json'
 import ready from './test-fixtures/draft.ready.json'
@@ -34,7 +34,7 @@ it('FR-164 F2 a project without a draft says what would appear', async () => {
 })
 
 it('FR-164 F2 a server without the drafts resource (404 route_unknown) shows "not available", not an error', async () => {
-  serve(url => fixtureFor(url))
+  serve(url => url.includes('/drafts') ? failure('route_unknown','no resource at ' + url) : fixtureFor(url))
   const page = await view('trusscalc')
   expect(page.text()).toContain('Drafts of trusscalc: not available')
   expect(page.container.querySelector('[role=alert]')).toBeNull()
@@ -115,7 +115,7 @@ it('FR-190 F2 a draft ready for review shows its content and is rejected with a 
 })
 
 it('FR-190 F2 a draft whose job wrote nothing is continued from the browser, without a body; a draft that waits for the human is not (issue #139)', async () => {
-  const nothing = {...questions, data:{...questions.data, questions:[], answers:null, content:null}}
+  const nothing = {...questions, data:{...questions.data, state:'drafting', waits_for:'drafter', phase_due:'questions', questions:[], answers:null, content:null}}
   const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.refused.continueDraft') : url.endsWith('/drafts/TASK-0004') ? nothing : answer(url))
   const page = await view('trusscalc','TASK-0004')
   await click(button(page.container,'Continue the draft'))
@@ -125,8 +125,15 @@ it('FR-190 F2 a draft whose job wrote nothing is continued from the browser, wit
   expect(posts(calls).map(call => [call.url,call.init?.body])).toEqual([['/v0/projects/trusscalc/intents/TASK-0004/continue',undefined]])
   expect(dialog()!.textContent).toContain('ended with \'failure\' and no package')
   page.unmount()
-  for (const [draft,due] of [[questions.data,false], [ready.data,false], [{...questions.data, answers:'1. A4'},true],
-    [{...questions.data, state:'approved', questions:[]},false]] as const) expect(drafterIsDue(draft as unknown as Draft)).toBe(due)
+  const waits = await view('trusscalc','TASK-0004')
+  expect(button(waits.container,'Continue the draft')).not.toBeNull()
+  waits.unmount()
+  serve(answer)
+  for (const task of ['TASK-0003','TASK-0004']) {
+    const asked = await view('trusscalc',task)
+    expect(button(asked.container,'Continue the draft')).toBeNull()
+    asked.unmount()
+  }
 })
 
 it('FR-190 the answers text is undefined until every open question has an answer', () => {
@@ -188,17 +195,34 @@ it('#150 W12 FR-192 without a session the plan of a draft is shown and its appro
 })
 
 it('#150 W12 the screen of the intent never offers a plan as one task: it leads to the draft with the plan', async () => {
-  const made = fixture('action.normal.submitIntent')
-  Object.assign(made.data, {is_plan:true, plan:PLAN, waits_for:'approval'})
-  serve((url,init) => init?.method === 'POST' ? made : answer(url))
-  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0003', query:''}} revision={0}/>)
-  await click(button(page.container,'Submit intent'))
-  await type(dialog()!.querySelector('textarea'),'List the forces, then print them.')
-  await click(button(dialog()!,'Submit intent'))
-  await flush()
-  await click(button(dialog()!,'Close'))
+  serve(planDraft)
+  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0008', query:''}} revision={0}/>)
   expect(button(page.container,'Reject the draft')).not.toBeNull()
   expect(button(page.container,'Approve the draft')).toBeNull()
-  expect(page.container.querySelector('a[href="#/projects/trusscalc/drafts/tasks/TASK-0003"]')!.textContent).toContain('This draft is a plan')
+  expect(page.container.querySelector('a[href="#/projects/trusscalc/drafts/tasks/TASK-0008"]')!.textContent).toContain('This draft is a plan')
+  page.unmount()
+})
+
+it.each([['drafting','TASK-0010','● With the drafter · its questions are due','The drafter reads the intent'],
+  ['answered','TASK-0005','● With the drafter · the draft is due','The answers are given'], ['questions','TASK-0004','▲ Questions to answer','waits for the answers'],
+  ['approved','TASK-0007','● Approved and merged (PR #41)','the task is on the default branch'], ['planned','TASK-0011','● Approved and merged (PR #37)','the plan is on the default branch']])
+('#148 W1 W2 FR-164 the draft %s says whom it waits for, or where it went', async (name,task,word,next) => {
+  serve(url => url.endsWith('/drafts/' + task) ? fixture('draft.' + name) : answer(url))
+  const page = await view('trusscalc',task)
+  expect(page.text()).toContain('State' + word)
+  expect(page.text()).toContain(next)
+  if (name !== 'questions') expect(page.text()).not.toContain('Questions to answer')
+  if (name === 'approved') expect(page.container.querySelector('a[href="#/projects/trusscalc/tasks/TASK-0007"]')!.textContent).toContain('Task TASK-0007')
+  if (name === 'planned') expect(page.container.querySelector('a[href="#/projects/trusscalc/plans"]')!.textContent).toContain('Plan PLN-20261213T100000Z-1a2b3c')
+  page.unmount()
+})
+
+it('#148 W2 an approved draft whose merge commit names no pull request is merged without a number, and the list links to where it went', async () => {
+  const listed = fixture('drafts.normal')
+  listed.data.drafts.find((draft:{task:string}) => draft.task === 'TASK-0007').merged.pull_request = null
+  serve(url => url.endsWith('/drafts') ? listed : answer(url))
+  const page = await view('trusscalc')
+  for (const said of ['● Approved and mergedTask TASK-0007 →', '● Approved and merged (PR #37)Plan PLN-20261213T100000Z-1a2b3c →', '● With the drafter'])
+    expect(page.text()).toContain(said)
   page.unmount()
 })

@@ -12,9 +12,12 @@
     "branch": "draft/TASK-0008",
     "state": "ready",
     "created": "2026-12-24T08:15:00Z",
+    "waits_for": "owner",
+    "merged": null,
     "head": "7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c",
     "requirement": "REQ-0005",
     "rejections": 0,
+    "phase_due": null,
     "intent": "List the member forces and print them as a table.",
     "questions": [
       {

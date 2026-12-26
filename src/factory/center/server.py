@@ -222,13 +222,16 @@ class Handler(BaseHTTPRequestHandler):
                                                {"action": "open the overview"}, self.server.adapter.source))
 
     def _send_plan_live(self, plan: str, case: str | None) -> None:
-        """The resource `plan-live`: what the service of this server knows of the plan; the mock answers its fixtures."""
+        """The resource `plan-live`: the state of the plan from the records of its project, and beside it the process of this
+        server that runs or ran it (FR-164, issue #148); the mock answers its fixtures."""
         plans, adapter = self.server.plans, self.server.adapter
         if plans is not None:
-            data = plans.live(plan)
-            done = {"outcome": "nothing_to_do" if data["state"] == plans_service.NOT_STARTED else "done",
-                    "next": {"command": f"factory plan status {plan}"}, "error": None}
-            answer = resources.envelope("plan-live", done, data)
+            process, (folder, row) = plans.process(plan), adapter.plan(plan)
+            if process is None and row is None:
+                return self._send_json(404, resources.failure("plan-live", "usage", "plan_unknown", f"no project of this server has "
+                                                              f"a plan {plan} it can read", {"action": "open the plans"}, adapter.source))
+            done = {"outcome": "done", "next": {"command": f"factory plan status {plan}"}, "error": None}
+            answer = resources.envelope("plan-live", done, plans_service.live(plan, row, process, folder))
         elif adapter.source == "mock":
             answer = adapter.get("plan-live", case=case)
         else:

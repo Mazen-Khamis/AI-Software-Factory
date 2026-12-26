@@ -12,7 +12,7 @@ import {useSession} from './Session'
 import {Command,Resource,Value,ready,when} from './shared'
 
 type Item = InboxData['items'][number]
-const KINDS:Record<Item['kind'],string> = {approve_states:'▲ States to approve', approve_change:'▲ Change to approve',
+const KINDS:Record<Item['kind'],string> = {approve_plan:'▲ Plan to approve', run_plan:'▲ Plan to run', approve_states:'▲ States to approve', approve_change:'▲ Change to approve',
   blocker:'■ Blocker to decide', merge:'▲ Ready to merge', open_run:'▲ Open run'}
 
 export function Inbox({project,query,revision}:{project?:string, query:string, revision:number}) {
@@ -20,7 +20,7 @@ export function Inbox({project,query,revision}:{project?:string, query:string, r
   return <section><h2>{readOnly ? 'What waits' : 'Needs you'} <small>{ready(loaded)?.count}</small></h2>
     <Resource of={loaded} title="Inbox">{inbox => {
       const items = inbox.items.filter(item => !project || item.project === project)
-      if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. States to approve, changes to approve, blockers, changes ready to merge and open runs appear here.</p>
+      if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. Plans and states to approve, changes to approve, blockers, changes ready to merge, open runs and plans to run appear here.</p>
       const projects = [...new Set(items.map(item => item.project))]
       return projects.map(id => <ProjectItems key={id} project={id} inbox={loaded} items={items.filter(item => item.project === id)} query={query} revision={revision}/>)
     }}</Resource>
@@ -35,12 +35,13 @@ function ProjectItems({project,inbox,items,query,revision}:{project:string, inbo
 }
 
 function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData>, row?:RunRow, session?:Session}) {
-  const ids = {project:item.project, task:item.task, run:item.run ?? undefined, blocker:item.record ?? undefined}
-  const facts:[string,ReactNode][] =[['Project', <Value of={item.project}/>], ['Task', <Value of={item.task}/>],
+  const ids = {project:item.project, task:item.task, run:item.run ?? undefined, plan:item.plan ?? undefined, blocker:item.record ?? undefined}
+  const facts:[string,ReactNode][] =[['Project', <Value of={item.project}/>], [item.plan ? 'Plan' : 'Task', <Value of={item.plan ?? item.task}/>],
     ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', item.reason]]
   return <article>
     <div className="row"><strong className={item.kind === 'blocker' ? 'blocked' : 'attention'}>{KINDS[item.kind]}</strong>
-      <a href={link({screen:'project', project:item.project, task:item.task, run:item.run ?? undefined})}>{item.project} · {item.task} ↗</a></div>
+      {item.plan ? <a href={link({screen:'plans', project:item.project})}>{item.project} · {item.plan} ↗</a> :
+        <a href={link({screen:'project', project:item.project, task:item.task, run:item.run ?? undefined})}>{item.project} · {item.task} ↗</a>}</div>
     <p>{item.reason}</p>
     <p className="dim">Run <Value of={item.run}/> · Record <Value of={item.record}/> · Since <Value of={item.since} format={when}/> ·
       Decision by <Value of={item.decision_by}/></p>
@@ -48,6 +49,8 @@ function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData
       {(item.kind === 'approve_change' || item.kind === 'merge') && item.run &&
         <ChangeActions project={item.project} task={item.task} run={item.run} inbox={inbox} row={row} session={session}/>}
       {item.kind === 'approve_states' && <Act op="approveStates" ids={ids} facts={facts} session={session}/>}
+      {item.kind === 'approve_plan' && <Act op="approvePlan" ids={ids} facts={facts} session={session}/>}
+      {item.kind === 'run_plan' && <Act op="startPlan" ids={ids} facts={facts}/>}
       {item.kind === 'blocker' && item.record && <><Act op="decideBlockerRetry" ids={ids} facts={facts} session={session}/>
         <Act op="decideBlockerAbandon" ids={ids} facts={facts} session={session}/></>}
       {item.kind === 'open_run' && item.run && <><Act op="resumeRun" ids={ids} facts={facts}/><Act op="verifyRun" ids={ids} facts={facts}/></>}

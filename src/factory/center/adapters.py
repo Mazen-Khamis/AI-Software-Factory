@@ -190,6 +190,12 @@ class LiveAdapter:
         return resources.failure(resource, "usage", "project_unknown", f"this server shows one project; no project is named {project}",
                                  {"action": "open the overview"}, "live")
 
+    def plan(self, plan: str) -> tuple[str | None, dict[str, Any] | None]:
+        """The folder of the project and the row of the plan in the resource `plans`; None and None if it holds no such plan."""
+        answer = self.get("plans")
+        rows = answer["data"]["plans"] if answer["outcome"] in resources.ANSWERED else []
+        return next(((str(self.project), row) for row in rows if row["plan"] == plan), (None, None))
+
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The answer of the core to a decision on the change of a run, as the envelope of the resource `decision`."""
         answer = self._decide(self.project, run, decision, reason)
@@ -277,6 +283,14 @@ class RegistryAdapter:
             return resources.failure(resource, "usage", "project_unknown", f"no registered project is named {project}",
                                      {"action": "open the overview"}, "live")
         return adapter.get(resource, project=project, requirement=requirement, task=task)
+
+    def plan(self, plan: str) -> tuple[str | None, dict[str, Any] | None]:
+        """The plan in the first registered project that has it, as `LiveAdapter.plan`."""
+        try:
+            looked = (adapter.plan(plan) for adapter in self.adapters())
+            return next((found for found in looked if found[1] is not None), (None, None))
+        except CommandError:
+            return None, None
 
     def decide(self, run: str, decision: str, reason: str | None = None) -> dict[str, Any]:
         """The decision goes to the one project whose change of this run waits; two projects with the run refuse it (IR-030)."""

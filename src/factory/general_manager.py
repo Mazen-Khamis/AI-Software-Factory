@@ -24,7 +24,8 @@ from factory.role_runs import Access, Input, Ranking, Request, RoleAdapter, Role
 
 ROLE = "general-manager"
 KINDS = ("approval", "decision", "blocker", "budget", "review", "setup", "session", "portfolio")
-KIND_OF_ITEM = {"approve_states": "approval", "approve_change": "approval", "merge": "decision", "open_run": "decision", "blocker": "blocker"}
+KIND_OF_ITEM = {"approve_plan": "approval", "approve_states": "approval", "approve_change": "approval", "merge": "decision", "open_run": "decision",
+                "run_plan": "decision", "blocker": "blocker"}
 COMPLETED, REFUSED, OVER_LIMIT, NOTHING = "completed", "refused", "over_limit", "nothing_to_propose"
 OUTCOMES = (COMPLETED, REFUSED, OVER_LIMIT, NOTHING)
 OPEN, DISMISSED = "open", "dismissed"
