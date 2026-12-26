@@ -74,6 +74,10 @@ class Shipping:
         add_remote(self.factory)
         self.answers, self.questions, self.pushes = [], [], []
         monkeypatch.setattr(guard, "FACTORY", self.factory.repo)
+        # the folders of the tests stand for GitHub; every other address is judged as it is
+        self.is_origin = project_publish._is_origin
+        monkeypatch.setattr(project_publish, "_is_origin", lambda url, name: url == str(self.cli.remote) or self.is_origin(url, name))
+        monkeypatch.setattr(project_publish, "PROTOCOLS", "file:http:https:ssh")
         monkeypatch.setattr(commands, "confirm", self.confirm)
         self.on_push(lambda push: push())
 
@@ -83,11 +87,11 @@ class Shipping:
 
     def on_push(self, act):
         """`act` gets the real push of the window as a function and decides what becomes of it."""
-        def push_commit(repo, commit, branch, *, rehearse=False, stop=lambda: False):
+        def push_commit(repo, commit, branch, name, *, rehearse=False, stop=lambda: False):
             self.pushes.append(("rehearsed" if rehearse else "pushed", self.github.protection["enforce_admins"]["enabled"]))
             if rehearse:
-                return project_publish.push_commit(repo, commit, branch, rehearse=True)
-            return act(lambda: project_publish.push_commit(repo, commit, branch, stop=stop))
+                return project_publish.push_commit(repo, commit, branch, name, rehearse=True)
+            return act(lambda: project_publish.push_commit(repo, commit, branch, name, stop=stop))
         self.monkeypatch.setattr(ship, "push_commit", push_commit)
 
     def ship(self, *arguments, answers=(True,)):
@@ -460,7 +464,7 @@ def test_scopes_are_read_from_the_header_and_nothing_else(monkeypatch):
 @pytest.mark.req("SR-023")
 def test_a_file_held_after_the_push_leaves_a_finished_exception_and_names_the_pull(made, monkeypatch):
     """Windows: Git cannot replace a file another program opened meanwhile."""
-    def refuse(repo, commit):
+    def refuse(repo, commit, name):
         raise PublishError("the local branch could not be moved: error: unable to unlink old 'x': Permission denied")
     monkeypatch.setattr(ship, "forward", refuse)
     answer = made.ship("--json")
@@ -530,12 +534,8 @@ def test_no_program_planted_in_the_clone_runs(made):
     ran, folder = made.cli.tmp / "ran", made.project.repo / ".git"
     for hook in ("pre-push", "post-merge", "post-checkout", "post-index-change"):
         script(folder / "hooks" / hook, f'echo {hook} >> "{ran.as_posix()}"')
-    monitor = script(folder / "monitor", f'echo fsmonitor >> "{ran.as_posix()}"')
-    made.project.git("config", "core.fsmonitor", monitor.as_posix())
     answer = made.ship()
     assert answer.code == 0 and not ran.exists(), ran.read_text() if ran.exists() else answer
-    made.project.git("status")                                              # the plant works: Git alone does ask it
-    assert "fsmonitor" in ran.read_text()
 
 
 @pytest.mark.req("SR-023", "FR-033")
@@ -594,12 +594,11 @@ def test_a_call_to_gh_that_hangs_ends_with_its_children(made, monkeypatch):
 
 @pytest.mark.req("SR-023", "SR-006")
 @pytest.mark.parametrize("key", [
-    "core.sshCommand", "core.gitProxy", "core.askPass", "credential.helper", "credential.https://example.invalid.helper",
-    "remote.origin.receivepack", "remote.origin.uploadpack", "remote.origin.vcs", "remote.origin.proxy", "remote.origin.pushurl",
-    "url.https://example.invalid/.insteadOf", "url.https://example.invalid/.pushInsteadOf", "http.proxy",
-    "http.https://example.invalid.proxy", "http.sslVerify", "gpg.program", "gpg.ssh.program", "include.path",
-    "includeIf.onbranch:other.path"])
-def test_a_clone_that_names_a_program_or_another_way_for_the_push_is_refused(made, key):
+    "core.sshCommand", "core.hooksPath", "core.fsmonitor", "core.attributesFile", "credential.helper", "protocol.ext.allow",
+    "remote.origin.receivepack", "remote.origin.vcs", "remote.origin.pushurl", "url.https://example.invalid/.insteadOf",
+    "http.https://example.invalid.curloptResolve", "http.sslCAInfo", "http.extraHeader", "gpg.ssh.program", "filter.a=b.smudge",
+    "diff.x.textconv", "merge.x.driver", "alias.push", "include.path", "includeIf.onbranch:other.path", "unknown.key"])
+def test_a_clone_that_holds_any_setting_that_is_not_known_as_harmless_is_refused(made, key):
     """The push has the credentials of the owner; nothing of the clone may take them."""
     made.project.git("config", key, "hidden-value")
     answer = made.ship("--json", answers=())
@@ -615,35 +614,84 @@ def test_settings_from_an_included_file_and_of_the_worktree_count_and_a_password
     made.project.git("config", "include.path", included.as_posix())
     made.project.git("config", "extensions.worktreeConfig", "true")
     made.project.git("config", "--worktree", "core.askPass", "x")
-    assert project_publish.redirecting_settings(made.project.repo) == [
-        "core.askpass", "include.path", "url.https://…@example.invalid/.insteadof"]
+    with pytest.raises(PublishError, match="sets core.askpass, include.path, url.https://…@example.invalid/.insteadof, which"):
+        project_publish.require_plain_clone(made.project.repo, "owner/trusscalc")
 
 
 @pytest.mark.req("SR-023", "SR-048")
 def test_what_init_and_git_write_into_a_clone_and_what_the_owner_configures_for_himself_is_allowed(made):
     project_publish.configure_signing(made.project.repo, "key.pub")
     made.project.git("config", "remote.origin.pushurl", made.project.git("config", "remote.origin.url"))
-    made.project.git("config", "branch.main.remote", "origin")
+    made.project.git("push", "--quiet", "--set-upstream", "origin", "main")
     owners_git(made, "credential.https://github.com.helper", "!gh auth git-credential")        # as gh auth setup-git writes it
     owners_git(made, "http.proxy", "http://proxy.invalid")
-    assert project_publish.redirecting_settings(made.project.repo) == []
+    project_publish.require_plain_clone(made.project.repo, "owner/trusscalc")
+    fresh = made.cli.tmp / "fresh"
+    subprocess.run(["git", "clone", "--quiet", str(made.cli.remote), str(fresh)], check=True)
+    project_publish.require_plain_clone(fresh, "owner/trusscalc")
 
 
 @pytest.mark.req("SR-023")
-def test_a_filter_of_the_clone_neither_runs_nor_hides_a_change(made):
-    ran = made.cli.tmp / "ran"
-    made.project.git("config", "filter.a=b.clean", f'echo x >> "{ran.as_posix()}"; git show HEAD:README.md')
-    (made.project.repo / ".git" / "info").mkdir(exist_ok=True)
-    (made.project.repo / ".git" / "info" / "attributes").write_text("README.md filter=a=b\n", encoding="utf-8")
-    readme = made.project.repo / "README.md"
-    readme.write_bytes(readme.read_bytes().swapcase())                       # the same length: only then Git asks the filter
+@pytest.mark.parametrize("url", ["https://github.com/owner/trusscalc.git", "https://name:token@github.com/Owner/trusscalc",
+                                 "git@github.com:owner/trusscalc.git", "ssh://git@github.com/owner/trusscalc.git"])
+def test_an_origin_on_github_is_the_one_of_its_repository(made, url):
+    assert made.is_origin(url, "owner/trusscalc") and not made.is_origin(url, "owner/other")
+
+
+@pytest.mark.req("SR-023", "SR-006")
+@pytest.mark.parametrize("url", [
+    "ext::sh -c x github.com/owner/trusscalc", "https://example.invalid/github.com/owner/trusscalc", "http://github.com/owner/trusscalc",
+    "https://github.com@example.invalid/owner/trusscalc", "git@example.invalid:github.com/owner/trusscalc", "github.com/owner/trusscalc",
+    "https://github.com/owner/other"])
+def test_an_origin_that_is_not_the_repository_of_the_run_is_refused(made, url):
+    made.project.git("remote", "set-url", "origin", url)
     answer = made.ship("--json", answers=())
-    assert answer.code == 1 and answer.json["error"]["code"] == "project_not_clean" and "README.md" in answer.json["error"]["text"] and not ran.exists()
+    assert answer.json["error"]["code"] == "clone_configuration" and "must have one address" in answer.json["error"]["text"], answer
+    assert made.untouched() and url not in answer.out + answer.err
+
+
+@pytest.mark.req("SR-023", "SR-006")
+def test_a_second_address_of_origin_is_refused(made):
+    made.project.git("remote", "set-url", "--add", "origin", str(made.cli.remote))
+    assert made.ship("--json", answers=()).json["error"]["code"] == "clone_configuration" and made.untouched()
+
+
+@pytest.mark.req("SR-023", "SR-006")
+def test_git_reaches_origin_by_the_allowed_protocols_only(made, monkeypatch):
+    """Also when the owner's own configuration leads it to another one."""
+    ran = made.cli.tmp / "ran"
+    owners_git(made, "protocol.ext.allow", "always")
+    push_goes_to(made, f"ext::sh -c touch% {ran.as_posix()}")
+    answer = made.ship("--json", answers=())
+    assert answer.json["error"]["code"] == "push_not_possible" and "'ext' not allowed" in answer.json["error"]["text"], answer
+    monkeypatch.setattr(project_publish, "PROTOCOLS", "https:ssh")
+    answer = made.ship("--json", answers=())                                # the folder of the test is reached by `file`
+    assert answer.json["error"]["code"] == "factory_not_merged" and "'file' not allowed" in answer.json["error"]["text"], answer
+    assert made.untouched() and not ran.exists()
+
+
+@pytest.mark.req("SR-023", "SR-006")
+def test_the_clone_is_looked_at_again_before_the_push_and_before_its_files_are_moved(made):
+    """The setting comes after the rehearsal, or during the push: the push does not start, and no filter runs."""
+    ran = made.cli.tmp / "ran"
+
+    def plant():
+        (made.project.repo / ".git" / "info").mkdir(exist_ok=True)
+        (made.project.repo / ".git" / "info" / "attributes").write_text("* filter=x\n", encoding="utf-8")
+        made.project.git("config", "filter.x.smudge", f'touch "{ran.as_posix()}"; cat')
+    made.on_push(lambda push: (plant(), push()))
+    answer = made.ship()
+    assert answer.code == 1 and "filter.x.smudge" in answer.out and made.protected and made.cli.remote_main() == made.before
+    made.project.git("config", "--remove-section", "filter.x")
+    made.on_push(lambda push: (push(), plant()))
+    answer = made.ship()
+    assert answer.code == 3 and "filter.x.smudge" in answer.out + answer.err and "config --local --edit" in answer.next and made.shipped() and made.project.main == made.before
+    assert not ran.exists()
 
 
 @pytest.mark.req("SR-023")
 def test_the_push_brings_no_tag_along(made):
-    made.project.git("config", "push.followTags", "true")
+    owners_git(made, "push.followTags", "true")
     made.project.git("tag", "-a", "-m", "mine", "mine", "main")
     assert made.ship().code == 0 and made.shipped()
     assert subprocess.run(["git", "-C", str(made.cli.remote), "tag"], capture_output=True, check=True).stdout == b""

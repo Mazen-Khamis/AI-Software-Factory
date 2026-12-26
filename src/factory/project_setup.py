@@ -497,20 +497,21 @@ def check_project(repo_dir: Path | str, github, commit: str | None = None, clock
     return SetupReport(tuple(problems), tuple(notes))
 
 
-def default_branch_problems(repo_dir: Path | str, remote: str, branch: str) -> list[str]:
+def default_branch_problems(repo_dir: Path | str, remote: str, branch: str, env: dict[str, str] | None = None) -> list[str]:
     """Why the local default branch is not the one of the remote; empty if both are at the same commit.
 
     The core reads the artifacts of a project from the local default branch.
     If that branch is behind or ahead of the remote, it would work on files
     that are not the project's. A repository without this remote has nothing
-    to compare and passes; a remote that does not answer does not.
+    to compare and passes; a remote that does not answer does not. `env` is
+    added to the environment of the call to the remote.
     """
     if _git(repo_dir, "remote", "get-url", remote).returncode != 0:
         return []
     local = _git(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
     if local.returncode != 0:
         return [f"the local repository has no branch {branch}"]
-    listed = _git(repo_dir, "ls-remote", remote, f"refs/heads/{branch}")
+    listed = _git(repo_dir, "ls-remote", remote, f"refs/heads/{branch}", env=env)
     if listed.returncode != 0:
         return [f"the branch {branch} of {remote} could not be read: {listed.stderr.decode('utf-8', errors='replace').strip()}"]
     there = listed.stdout.decode().split()

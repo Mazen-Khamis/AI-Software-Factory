@@ -32,15 +32,23 @@ OWNER_BRANCH = "owner/factory-init"
 COMMIT_MESSAGE = "Set up the factory"
 REMOTE = "origin"
 PUSH_LIMIT = 120                               # seconds a push of `factory ship` may take, whatever the transport
+PROTOCOLS = "https:ssh"                        # by which `factory ship` reaches origin
 SSH_UNASKED = "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
-OF_THE_CLONE = ("local", "worktree")           # the scopes of a setting that a clone brings along
-REDIRECTS = re.compile(r"core\.(sshcommand|gitproxy|askpass)|credential\..+|remote\..+\.(receivepack|uploadpack|vcs|proxy)"
-                       r"|url\..*\.(insteadof|pushinsteadof)|http\.(.*\.)?([a-z]*proxy[a-z]*|sslverify)|gpg\.(.*\.)?[a-z]*program"
-                       r"|include(if\..*)?\.path", re.DOTALL)
+# What the configuration of a clone may hold for `factory ship`: what Git, `factory init` and an editor write into it and what
+# neither names a program nor leads a push elsewhere. Every other key is refused, so an unknown one too.
+PLAIN = re.compile(r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|symlinks|ignorecase|precomposeunicode|longpaths"
+                   r"|autocrlf|eol|safecrlf)|extensions\.(worktreeconfig|objectformat|refstorage|relativeworktrees)"
+                   r"|remote\..+\.(url|fetch|pushurl)|branch\..+\.(remote|merge|rebase|vscode-merge-base)|user\.(name|email|signingkey)"
+                   r"|gpg\.format|(commit|tag)\.gpgsign|pull\.(rebase|ff)|fetch\.prune|lfs\.repositoryformatversion")
+ON_GITHUB = re.compile(r"(https://([\w.:%~+-]+@)?|ssh://(git@)?|git@)github\.com[:/]")
 
 
 class PublishError(Exception):
     """A step of publishing failed; the message says which and why, and what stays."""
+
+
+class NotPlain(PublishError):
+    """The configuration of the clone holds what a push of the owner must not follow."""
 
 
 class PushEnded(PublishError):
@@ -99,18 +107,19 @@ def push(repo: Path | str, branch: str) -> None:
         raise PublishError(f"the push of {branch} was refused: {_text(done)}")
 
 
-def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = False,
+def push_commit(repo: Path | str, commit: str, branch: str, name: str, *, rehearse: bool = False,
                 stop: Callable[[], bool] = lambda: False) -> None:
-    """Push the commit as the head of the branch, never by force. With `rehearse`, origin is asked and nothing is pushed.
+    """Push the commit as the head of the branch of `name` on GitHub, never by force. With `rehearse`, nothing is pushed.
 
-    Both run under the same conditions, so that what stops the push is found by the rehearsal: no hook, no question to
-    anybody, at most PUSH_LIMIT seconds. Raises PushEnded at the limit, or when `stop()` holds.
+    Both run under the same conditions, so that what stops the push is found by the rehearsal: a plain clone, no hook, no
+    question to anybody, at most PUSH_LIMIT seconds. Raises PushEnded at the limit, or when `stop()` holds.
     """
-    git_call = _draft().git_call
+    settings = require_plain_clone(repo, name)
+    command, environment = _draft().git_call(
+        repo, "push", "--no-verify", "--quiet", "--no-follow-tags", "--recurse-submodules=no", *(["--dry-run"] if rehearse else []),
+        REMOTE, f"{commit}:refs/heads/{branch}", env=origin_protocols(), user_config=True)
     try:
-        done = bounded_run.run(*_unasked(*git_call(repo, "push", "--no-verify", "--quiet", "--no-follow-tags",
-                                                   "--recurse-submodules=no", *(["--dry-run"] if rehearse else []),
-                                                   REMOTE, f"{commit}:refs/heads/{branch}", user_config=True), repo), stop=stop)
+        done = bounded_run.run(command, PUSH_LIMIT, _unasked(environment, settings), stop)
     except bounded_run.Ended:
         raise PushEnded(f"the push of {commit[:7]} to {branch} was ended: "
                         + ("it was interrupted" if stop() else f"it was not done after {PUSH_LIMIT} seconds")) from None
@@ -120,39 +129,59 @@ def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = 
         raise PublishError(f"the push of {commit[:7]} to {branch} was refused: {_text(done)}")
 
 
-def _unasked(command: list[str], environment: dict[str, str], repo: Path | str) -> tuple[list[str], int, dict[str, str]]:
-    """The call with its limit, where neither Git, a credential helper nor ssh can ask anybody (GIT_TERMINAL_PROMPT=0 is set)."""
-    environment = dict(environment, GIT_ASKPASS="", GCM_INTERACTIVE="never")      # empty: Git looks for no other program that asks
-    own = [value for scope, key, value in _configuration(repo) if key == "core.sshcommand" and scope not in OF_THE_CLONE]
-    ssh = (environment.get("GIT_SSH_COMMAND") or "".join(own[-1:])
-           or shlex.quote(environment.get("GIT_SSH") or "ssh"))
+def _unasked(environment: dict[str, str], settings: list[tuple[str, str, str]]) -> dict[str, str]:
+    """The environment in which neither Git, a credential helper nor ssh can ask anybody (GIT_TERMINAL_PROMPT=0 is set)."""
+    own = [value for _, key, value in settings if key == "core.sshcommand"]
+    ssh = environment.get("GIT_SSH_COMMAND") or "".join(own[-1:]) or shlex.quote(environment.get("GIT_SSH") or "ssh")
     try:
         program = re.split(r"[\\/]", shlex.split(ssh)[0])[-1].lower()
     except (ValueError, IndexError):
         program = ""
     if program in ("ssh", "ssh.exe"):          # another program, such as plink, takes other options: the limit bounds it
         ssh = f"{ssh} {SSH_UNASKED}"
-    environment["GIT_SSH_COMMAND"] = ssh       # always set, so that Git does not read the one of the clone
-    return command, PUSH_LIMIT, environment
+    # an empty GIT_ASKPASS: Git looks for no other program that asks
+    return dict(environment, GIT_ASKPASS="", GCM_INTERACTIVE="never", GIT_SSH_COMMAND=ssh)
 
 
-def _configuration(repo: Path | str) -> list[tuple[str, str, str]]:
-    """Every setting Git would use, as scope, key and value, in its order, with the included files. Values can be secret."""
+def require_plain_clone(repo: Path | str, name: str) -> list[tuple[str, str, str]]:
+    """Raises NotPlain unless the clone's own configuration is PLAIN and its origin is `name` on GitHub and nothing else.
+
+    A push has the credentials of the owner, so the clone may not name a program for it or lead it elsewhere. The message
+    names keys, never a value, and leaves out a password inside a key. Returns every setting as scope, key and value; the
+    configuration of the user and of the machine is the owner's and may hold anything.
+    """
     done = _draft()._git(repo, "config", "--show-scope", "--includes", "--null", "--list", user_config=True)
     if done.returncode != 0:
         raise PublishError(f"the configuration of Git could not be read: {_text(done)}")
-    fields = done.stdout.decode("utf-8", errors="replace").split("\0")
-    return [(scope, *entry.partition("\n")[::2]) for scope, entry in zip(fields[::2], fields[1::2])]
+    fields = done.stdout.decode("utf-8", errors="backslashreplace").split("\0")
+    settings = [(scope, *entry.partition("\n")[::2]) for scope, entry in zip(fields[::2], fields[1::2])]
+
+    def values(wanted: str) -> list[str]:
+        return [value for _, key, value in settings if key == wanted]
+    refused = {key for scope, key, _ in settings if scope in ("local", "worktree") and
+               (not PLAIN.fullmatch(key) or key.endswith(".pushurl") and values(key) != values(key.removesuffix("pushurl") + "url"))}
+    if refused:
+        shown = ", ".join(sorted(re.sub(r"//[^/]*@", "//…@", key) for key in refused))
+        raise NotPlain(f"the configuration of the clone sets {shown}, which could name a program for a push with your credentials "
+                       "or lead it elsewhere")
+    urls = values(f"remote.{REMOTE}.url")
+    if len(urls) != 1 or not _is_origin(urls[0], name):
+        raise NotPlain(f"the remote {REMOTE} of the clone must have one address, the one of {name} on GitHub by https or ssh")
+    return settings
 
 
-def redirecting_settings(repo: Path | str) -> list[str]:
-    """The keys of the clone's own configuration that name a program for a push or lead it elsewhere. Never a value; a name
-    and password inside a key are left out. The configuration of the user and of the machine is the owner's and may hold them."""
-    local = [(key, value) for scope, key, value in _configuration(repo) if scope in OF_THE_CLONE]
-    urls = {key: [value for other, value in local if other == key] for key, _ in local if key.startswith("remote.")}
-    found = {key for key, _ in local if REDIRECTS.fullmatch(key)}
-    found |= {key for key, pushed in urls.items() if key.endswith(".pushurl") and pushed != urls.get(key.removesuffix("pushurl") + "url")}
-    return sorted(re.sub(r"//[^/]*@", "//…@", key) for key in found)
+def _is_origin(url: str, name: str) -> bool:
+    """Whether the address is the one of this repository on GitHub. The tests replace it, and PROTOCOLS, for their folders."""
+    from factory.application.config import name_from_remote          # here, not at the top: factory.application imports this module
+    try:
+        return bool(ON_GITHUB.match(url)) and name_from_remote(url).lower() == name.lower()
+    except ValueError:
+        return False
+
+
+def origin_protocols() -> dict[str, str]:
+    """The variable that keeps Git to these protocols, whatever a configuration allows: `ext::` would run a program."""
+    return {"GIT_ALLOW_PROTOCOL": PROTOCOLS}
 
 
 def _draft():
@@ -160,8 +189,9 @@ def _draft():
     return draft
 
 
-def forward(repo: Path | str, commit: str) -> None:
-    """Move the branch that is checked out, and its files, forward to the commit. No hook of the clone runs."""
+def forward(repo: Path | str, commit: str, name: str) -> None:
+    """Move the branch that is checked out, and its files, forward to the commit. No hook and no filter of the clone runs."""
+    require_plain_clone(repo, name)
     done = _draft()._git(repo, "merge", "--ff-only", "--quiet", commit, user_config=True)
     if done.returncode != 0:
         raise PublishError(f"the local branch could not be moved to {commit[:7]}: {_text(done)}")

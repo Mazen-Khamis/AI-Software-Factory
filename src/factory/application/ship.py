@@ -25,7 +25,7 @@ from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, action, command
 from factory.application.setup import shipped_checks, shipped_lines
-from factory.project_publish import REMOTE, PublishError, PushEnded, forward, push_commit, redirecting_settings
+from factory.project_publish import REMOTE, NotPlain, PublishError, PushEnded, forward, origin_protocols, push_commit, require_plain_clone
 from factory.project_setup import _git
 from factory.records_branch import WriteRefused
 
@@ -150,16 +150,20 @@ def _observe(context: Context) -> Shipment:
     if _git(guard.FACTORY, "remote", "get-url", REMOTE).returncode != 0:
         raise Refused("factory_not_merged", f"the factory checkout {guard.FACTORY} has no remote {REMOTE}, so nothing shows that its "
                       "commit is merged. Nothing was changed", action("run factory from a clone of the factory repository"))
-    problems = project_setup.default_branch_problems(guard.FACTORY, REMOTE, MAIN)
+    problems = project_setup.default_branch_problems(guard.FACTORY, REMOTE, MAIN, origin_protocols())
     if problems:
         raise Refused("factory_not_merged", f"the files come from a merged commit of the factory only: {'; '.join(problems)}. "
                       "Nothing was changed", command(f'git -C "{guard.FACTORY}" pull --ff-only {REMOTE} {MAIN}'))
-    _require_own_configuration(context)
+    try:
+        require_plain_clone(context.project, context.name)                   # before origin is asked, which would follow it too
+    except PublishError as exc:
+        raise Refused("clone_configuration", f"{exc}. Nothing was changed",
+                      _put_right(context, context.command("ship"))) from None
     problem = guard._common().checkout_problem(context.project)
     if problem:
         raise Refused("project_not_clean", f"the clone of the project {context.config.project_folder()}: {problem}. Nothing was changed",
                       command(context.git_command("status")))
-    problems = project_setup.default_branch_problems(context.project, REMOTE, MAIN)
+    problems = project_setup.default_branch_problems(context.project, REMOTE, MAIN, origin_protocols())
     if problems:
         raise Refused("main_not_current", f"{'; '.join(problems)}. Nothing was changed",
                       command(context.git_command(f"pull --ff-only {REMOTE} {MAIN}")))
@@ -176,18 +180,9 @@ def _observe(context: Context) -> Shipment:
     return Shipment(before, factory, files, new, _scope_warning(context, files))
 
 
-def _require_own_configuration(context: Context) -> None:
-    """The push runs with the credentials of the owner, so the clone may not name a program for it or lead it elsewhere.
-    Asked before anything else is asked of origin, which would follow the same settings."""
-    try:
-        found = redirecting_settings(context.project)
-    except PublishError as exc:
-        raise Refused("clone_configuration", f"{exc}. Nothing was changed") from None
-    if found:
-        raise Refused("clone_configuration", f"the configuration of the clone sets {', '.join(found)}: a push with your credentials would "
-                      "follow it. Nothing was changed",
-                      action(f"open it with {context.git_command('config --local --edit')} and remove these settings; one that you need "
-                             "belongs into your own configuration, git config --global --edit"))
+def _put_right(context: Context, then: str) -> dict[str, str]:
+    return action(f"put it right with {context.git_command('config --local --edit')}, then run {then}; a setting that you need "
+                  "belongs into your own configuration, git config --global --edit")
 
 
 def _commit_of(repo: Path | str) -> str:
@@ -281,7 +276,7 @@ def _signed_commit(context: Context, shipment: Shipment) -> str:
     if failed:
         raise Refused("commit_refused", f"the commit {commit} would not pass the check: {'; '.join(failed)}. {untouched}")
     try:
-        push_commit(context.project, commit, MAIN, rehearse=True)
+        push_commit(context.project, commit, MAIN, context.name, rehearse=True)
     except PublishError as exc:
         raise Refused("push_not_possible", f"the rehearsal of the push failed: {exc}. {untouched}",
                       action("make a push from this clone work without a question, then run factory ship again: over HTTPS sign in "
@@ -320,7 +315,7 @@ def _publish(context: Context, shipment: Shipment, commit: str) -> Result | None
         try:
             context.github.set_enforce_admins(MAIN, False)
             if not interrupted:
-                push_commit(context.project, commit, MAIN, stop=lambda: bool(interrupted))
+                push_commit(context.project, commit, MAIN, context.name, stop=lambda: bool(interrupted))
                 unknown = True
         except BaseException as exc:           # whatever it was, also an unclear answer to the lift: the setting comes first
             problem, unknown = str(exc) or type(exc).__name__, isinstance(exc, PushEnded)
@@ -398,10 +393,11 @@ def _finish(context: Context, shipment: Shipment, commit: str) -> Result:
     """The check, and the local main moved to the commit, as `git pull --ff-only` would."""
     result = _checked(context, shipment, commit)
     try:
-        forward(context.project, commit)
+        forward(context.project, commit, context.name)
     except PublishError as exc:
         if result.outcome == "done":
-            return Result("environment", result.data, command(context.git_command(f"pull --ff-only {REMOTE} {MAIN}")),
+            pull = context.git_command(f"pull --ff-only {REMOTE} {MAIN}")        # it would run a filter of the clone
+            return Result("environment", result.data, _put_right(context, pull) if isinstance(exc, NotPlain) else command(pull),
                           {"code": "local_main_behind", "text": f"the files are shipped and checked, but {exc}. The factory works on "
                            "this project again when the local main is the one of origin"})
     return result
