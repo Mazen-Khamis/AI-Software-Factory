@@ -642,7 +642,9 @@ def test_an_origin_on_github_is_the_one_of_its_repository(made, url):
 @pytest.mark.parametrize("url", [
     "ext::sh -c x github.com/owner/trusscalc", "https://example.invalid/github.com/owner/trusscalc", "http://github.com/owner/trusscalc",
     "https://github.com@example.invalid/owner/trusscalc", "git@example.invalid:github.com/owner/trusscalc", "github.com/owner/trusscalc",
-    "https://github.com/owner/other"])
+    "https://github.com:x@example.invalid/github.com/owner/trusscalc", "ssh://git@github.com:x@example.invalid/github.com/owner/trusscalc",
+    "https://github.com:x@example.invalid/owner/trusscalc", "https://github.com:8443/owner/trusscalc", "https://github.com/x/github.com/owner/trusscalc",
+    "https://github.com\\@example.invalid/owner/trusscalc", "https://github.com/owner/trusscalc?x=.git", "https://github.com/owner/other"])
 def test_an_origin_that_is_not_the_repository_of_the_run_is_refused(made, url):
     made.project.git("remote", "set-url", "origin", url)
     answer = made.ship("--json", answers=())

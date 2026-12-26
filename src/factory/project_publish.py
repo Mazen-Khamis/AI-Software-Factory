@@ -40,7 +40,9 @@ PLAIN = re.compile(r"core\.(repositoryformatversion|filemode|bare|logallrefupdat
                    r"|autocrlf|eol|safecrlf)|extensions\.(worktreeconfig|objectformat|refstorage|relativeworktrees)"
                    r"|remote\..+\.(url|fetch|pushurl)|branch\..+\.(remote|merge|rebase|vscode-merge-base)|user\.(name|email|signingkey)"
                    r"|gpg\.format|(commit|tag)\.gpgsign|pull\.(rebase|ff)|fetch\.prune|lfs\.repositoryformatversion")
-ON_GITHUB = re.compile(r"(https://([\w.:%~+-]+@)?|ssh://(git@)?|git@)github\.com[:/]")
+# The whole address, so that no part of it is read otherwise than Git reads it: `https://github.com:x@host/…` leads to `host`.
+ON_GITHUB = re.compile(r"(?:https://(?:[\w.:%~+-]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?",
+                       re.ASCII | re.IGNORECASE)
 
 
 class PublishError(Exception):
@@ -172,11 +174,8 @@ def require_plain_clone(repo: Path | str, name: str) -> list[tuple[str, str, str
 
 def _is_origin(url: str, name: str) -> bool:
     """Whether the address is the one of this repository on GitHub. The tests replace it, and PROTOCOLS, for their folders."""
-    from factory.application.config import name_from_remote          # here, not at the top: factory.application imports this module
-    try:
-        return bool(ON_GITHUB.match(url)) and name_from_remote(url).lower() == name.lower()
-    except ValueError:
-        return False
+    found = ON_GITHUB.fullmatch(url)
+    return found is not None and found[1].lower() == name.lower()
 
 
 def origin_protocols() -> dict[str, str]:
