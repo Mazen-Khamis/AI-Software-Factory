@@ -181,6 +181,11 @@
             "x-status": "Proposed",
             "x-source": "this proposal; D-contract-needs.md N-32; hard limit: a proposal is never approval evidence; for the General Manager: RC-017 (proposed), IR-034; `factory gm proposals --json` (`schemas/cli/gm-proposals.schema.json`)"
           },
+          "powershell": {
+            "type": "string",
+            "x-status": "Proposed",
+            "x-source": "`factory.shell` (issue #154): the command for PowerShell, on Windows, only where it differs from `command`, which is then for cmd"
+          },
           "state": {
             "enum": [
               "open",

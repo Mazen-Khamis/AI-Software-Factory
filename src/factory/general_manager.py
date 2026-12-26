@@ -16,7 +16,7 @@ from typing import Any
 
 import yaml
 
-from factory import local_cache, plan as plan_module
+from factory import local_cache, plan as plan_module, shell
 from factory.application.config import config_file
 from factory.secret_forms import SECRETS
 from factory.records import new_record_id
@@ -159,7 +159,7 @@ def _stamp_of(identifier: str | None) -> str | None:
 
 
 def _command(folder: str, text: str) -> str:
-    return f'factory {text} --project "{folder}"'
+    return shell.line(f"factory {text} --project", folder)
 
 
 # --------------------------------------------------------------- the request

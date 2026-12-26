@@ -127,7 +127,10 @@ GitHub's push protection stays on as a further layer for the core's push (E1, te
 1. Find the runs of the workflow: `GET /repos/{o}/{r}/actions/workflows/verify-trusted.yml/runs?event=pull_request_target`, and keep those whose run name is `verify-trusted pr-<number> <implementation commit>`. Neither `head_sha` (4.2) nor the field `pull_requests` (not always filled) is used. The match is confirmed only by the attested `result.json`, whose `pull_request` and `implementation_commit` must be this pull request and this commit (step 3). The core starts nothing here; it only looks.
 2. **Rule on attempts.** Evidence for a commit is passed only if every completed attempt of every run found in step 1 passed (`GET …/runs/{id}/attempts/{n}` for each attempt). A failed attempt followed by a passed one gives `failed`, so that a test cannot be repeated until it passes. A run that is still in progress means: wait.
 3. Download `result.json`. Verify it with
-   ```
+
+   bash:
+
+   ```bash
    gh attestation verify result.json --repo <owner>/<repo> \
      --cert-identity https://github.com/<owner>/<repo>/.github/workflows/verify-trusted.yml@refs/heads/<default branch> \
      --deny-self-hosted-runners --format json
@@ -246,7 +249,7 @@ A blocker `rule_missing` names every check that failed. Before a start it affect
 
 `allowed_signers` is read from the head of the default branch, and every commit of the records branch is verified against it on every read. A key that is taken off the list would therefore make every record it ever signed invalid, and with them the whole branch. A key is never removed ([ADR-0008](../adr/ADR-0008-key-retirement-and-shipped-files.md), point 1). Its line gets a limit:
 
-```
+```text
 factory@role-factory valid-before="20261127120000Z" ssh-ed25519 AAAA…
 ```
 

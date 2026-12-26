@@ -151,6 +151,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "powershell": {
+                "type": "string"
               }
             },
             "required": [
@@ -271,6 +274,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "powershell": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -737,6 +743,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "powershell": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -861,6 +870,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "powershell": {
+                "type": "string"
               }
             },
             "required": [

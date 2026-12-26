@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any, Callable
 
 import factory.adapters
-from factory import grades, plan as plan_module, role_runs, use as use_module
+from factory import grades, plan as plan_module, role_runs, shell, use as use_module
 from factory import roles as roles_module
 from factory.application import default_branch, plan_run as looks, stops, views
 from factory.application.answer import translate
@@ -311,7 +311,7 @@ def _role_credentials_present(context: Context, plan: dict[str, Any], adapter_na
         if problem:
             raise Environment("role_credential_missing", f"the {role.name} cannot run: {problem}",
                               action(f"set the variable, or write the file, that {access.credential} names, in a window opened "
-                                     f"after that, then run {context.command('plan run ' + plan['id'])} again"))
+                                     f"after that, then run {shell.in_words(context.command('plan run ' + plan['id']))} again"))
 
 
 def _grade_one(context: Context, run: str, plan: dict[str, Any], head: str, note, refused: dict[str, str],

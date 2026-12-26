@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from factory import shell
+
 FOLDER = "graphify-out"
 FILE = "graph.json"
 COMMIT_FILE = "commit"                         # written by the human next to the graph: the commit it was made from
@@ -26,8 +28,10 @@ SCHEMA_VERSION = 1                             # `graph.schema_version` of the f
 FROM_THE_PARSER = "ast"                        # `_origin` of everything `--code-only` writes
 PROVENANCE = ("EXTRACTED", "INFERRED", "AMBIGUOUS")
 MOST_NODES, MOST_LINKS = 2000, 6000            # what one answer carries at most
-HOW_TO_MAKE = ("graphify extract . --code-only && git rev-parse HEAD > graphify-out/commit   "
-               "(in the project folder, in a container without a provider key; the factory never runs it)")
+# Git writes the file itself: `>` of PowerShell 5.1 would write it in UTF-16.
+HOW_TO_MAKE = (f"{shell.in_words('graphify extract . --code-only')}, then "
+               f"{shell.in_words('git log -1 --format=%H --output=graphify-out/commit')}; "
+               "in the project folder, in a container without a provider key; the factory never runs it")
 
 
 class GraphRefused(Exception):
@@ -67,6 +71,16 @@ def read(project: Path | str) -> dict[str, Any]:
                        "provenance": link["confidence"] if link.get("confidence") in PROVENANCE else "AMBIGUOUS"}
                       for link in between],
             "truncated": len(kept) < len(nodes) or len(between) < len(links)}
+
+
+def in_project(file: str, project: Path | str | None) -> str | None:
+    """The file of a node from the folder of the project on, with forward slashes; None if it lies elsewhere or cannot be told.
+    The tool names whole paths if it was started with one; without `project` only a file that is named from it on is taken."""
+    file, folder = file.replace("\\", "/"), str(project or "").replace("\\", "/").rstrip("/") + "/"
+    if len(folder) > 1 and file.lower().startswith(folder.lower()):
+        file = file[len(folder):]
+    file = file.removeprefix("./")
+    return None if not file or file.startswith(("/", "~")) or ":" in file or ".." in file.split("/") else file
 
 
 def _commit_beside(graph_file: Path) -> str | None:

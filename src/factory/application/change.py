@@ -6,7 +6,7 @@ import re
 import subprocess
 from typing import Any, Callable
 
-from factory import plan as plan_module
+from factory import plan as plan_module, shell
 from factory.application import default_branch, guard, views
 from factory.application.context import _now, _time, Context, Result, resolve
 from factory.application.errors import Refused, Usage, action, command
@@ -77,7 +77,7 @@ def _after_a_refused_change(context: Context, view: views.RunView, text: str) ->
     if phase in (views.AGENT, views.VERIFICATION, views.DECISION):
         return _next_of_phase(context, view, phase)
     if "was rejected" in text or phase == views.REJECTED:
-        return action(f"a rejection is not taken back; a new attempt of the task starts with: {context.command('run ' + view.task)}")
+        return action(f"a rejection is not taken back; a new attempt of the task starts with: {shell.in_words(context.command('run ' + view.task))}")
     return command(context.command("status"))
 
 
@@ -99,7 +99,8 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
         context.report.note(f"signs: approval of the change of {run} ({view.task}), as {principal}"
                             + (f" (session {in_session.id}, without the passphrase)" if in_session else ""))
         context.report.note(f"approves: change {view.task} commit {view.head} evidence {passed[-1].id}")
-        context.report.note(f"read the change first: gh pr diff --repo {context.name} <number of its pull request>")
+        context.report.note(f"read the change first: {shell.in_words(shell.line(f'gh pr diff --repo {context.name} NUMBER'))}; "
+                            "NUMBER is its pull request")
     try:
         step = approve_change(context.project, context.github, key, run, note, session=in_session,
                               default_head=context.head if in_session else None, clock=context.clock)
@@ -233,7 +234,7 @@ def _after_refused_merge(context: Context, step, again: str) -> dict[str, str] |
     if "bring them together" in text:
         return command(context.git_command("pull --ff-only origin main"))
     if "is still running" in text or "has not run" in text:
-        return action(f"wait until verify-trusted and approval-gate are green on the pull request, then: {context.command(again)}")
+        return action(f"wait until verify-trusted and approval-gate are green on the pull request, then: {shell.in_words(context.command(again))}")
     blocker = re.search(r"the blocker (BLK-\S+) says", step.action)
     if blocker:
         return _decide_command(context, blocker.group(1))
@@ -247,7 +248,7 @@ def merge_owner(context: Context, branch: str) -> Result:
         step = merge_owner_change(context.project, context.github, branch, context.name)
     except ChangeRefused as exc:
         raise Refused("change_refused", f"nothing merged: {exc}",
-                      action(f"an owner change needs an open pull request of a branch owner/<topic>: gh pr list --repo {context.name}")) from None
+                      action(f"an owner change needs an open pull request of a branch owner/<topic>: {shell.in_words(shell.line(f'gh pr list --repo {context.name}'))}")) from None
     data = {"branch": branch, "merged": step.merged, "action": step.action, "reasons": list(step.reasons),
             "pull_request": step.pull_request}
     context.report.show(step.action, "green" if step.merged and not step.reasons else "red")

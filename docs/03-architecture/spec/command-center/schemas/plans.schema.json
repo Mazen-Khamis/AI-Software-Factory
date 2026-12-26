@@ -120,6 +120,11 @@
                 "x-status": "Implemented",
                 "x-source": "`application.plan_state`, from the records and the default branch alone (FR-164, issue #148): the next step, as text to copy; null where nothing is to be done, and in the public view"
               },
+              "powershell": {
+                "type": "string",
+                "x-status": "Proposed",
+                "x-source": "`factory.shell` (issue #154): the command for PowerShell, on Windows, only where it differs from `command`, which is then for cmd"
+              },
               "waits_for_owner": {
                 "type": "boolean",
                 "x-status": "Implemented",

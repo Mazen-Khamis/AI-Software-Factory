@@ -12,7 +12,7 @@ import subprocess
 import factory.verification
 import pytest
 
-from factory import project_init, project_setup
+from factory import project_init, project_setup, shell
 from factory.cli import commands
 from factory import gh_call, project_github
 from factory.project_init import BLOCKED, INCOMPLETE, READY, Baseline, steps_of
@@ -526,7 +526,7 @@ def test_on_a_protected_main_the_files_go_through_an_owner_branch_and_a_pull_req
     shown = steps_shown(answer)
     assert shown[f"file {POLICY_PATH}"] == "waiting" and shown["publish"] == "waiting" and shown["commit"] == "ok"
     assert f"in pull request #{pulls[0]['number']}" in answer.out and "Result: SETUP INCOMPLETE" in answer.out
-    assert answer.next == f"publish: factory merge owner {pulls[0]['number']}; then git switch main and git pull"
+    assert answer.next == f"publish: factory merge owner {pulls[0]['number']} ({shell.name()}), then git switch main ({shell.name()}) and git pull ({shell.name()})"
     assert not (repo / POLICY_PATH).exists()                                      # main lacks it until the merge
 
     again = protected.factory("init")                                             # nothing to do while the pull request is open

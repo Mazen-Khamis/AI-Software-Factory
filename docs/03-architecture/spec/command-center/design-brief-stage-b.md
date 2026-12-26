@@ -4,7 +4,7 @@ Status: draft of a coding agent, 12 Dec 2026, for the owner's decision. Not revi
 
 ## 1. The grid every view shares
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┬──────────────┐
 │ top bar: factory ▸ project ▸ object   lights   session   source  │  assistant   │
 ├──────┬───────────────────────────────────────────────────────────┤  (always     │

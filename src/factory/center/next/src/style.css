@@ -47,6 +47,7 @@ p {margin:8px 0}
 pre,.command {padding:12px;background:var(--bg);white-space:pre-wrap;overflow:auto}
 .command {display:inline-flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;max-width:100%;vertical-align:middle}
 .command code {min-width:0}
+.command small {float:none;flex:none;color:var(--dim)}
 .command button {padding:2px 8px;flex:none}
 .controls {margin:12px 0}
 .no-session {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}

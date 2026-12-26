@@ -22,6 +22,7 @@ import time
 from contextlib import contextmanager
 from typing import Iterable
 
+from factory import shell
 from factory.application.scrub import REPLACED, scrub, scrubbed  # noqa: F401  what is printed is scrubbed as well
 from factory.secret_forms import SECRETS  # noqa: F401  `output.SECRETS`, which tests read
 
@@ -115,7 +116,10 @@ class Output:
         """The last line of every command: what the owner most likely does next."""
         if self.json_mode:
             return
-        text = "Nothing waits for you." if step is None else step.get("command") or step.get("action") or ""
+        if step is None:
+            text = "Nothing waits for you."
+        else:
+            text = shell.in_terminal(step["command"]) if step.get("command") else step.get("action") or ""
         if self.fancy:
             from rich.text import Text
             self.console.print(Text.assemble(("Next: ", "bold"), (scrub(text), "bold cyan" if step and "command" in step else "")),

@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+from factory import shell
 from factory.application.errors import Environment, action
 
 FACTORY = Path(__file__).resolve().parents[3]          # the checkout of the factory this package lies in
@@ -28,7 +29,7 @@ def _common():
     if not path.is_file():
         raise Environment("factory_not_a_checkout",
                           f"the package factory is not loaded from a checkout of the factory: {path} does not exist",
-                          action("install the factory from its repository: python -m pip install -e <factory repository>"))
+                          action("install the factory from its repository, in its folder: " + shell.in_words("python -m pip install -e .")))
     spec = importlib.util.spec_from_file_location("factory_owner_common", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -49,4 +50,5 @@ def require() -> None:
         raise Environment("checkout_not_released",
                           f"the factory checkout {FACTORY}: {found}. A subcommand with a key runs only from a clean "
                           "checkout of main. Nothing was done.",
-                          action(f"bring the factory checkout {FACTORY} to a clean main (git switch main, git status)"))
+                          action(f"bring the factory checkout {FACTORY} to a clean main, in that folder: "
+                                 f"{shell.in_words('git switch main')}, then {shell.in_words('git status')}"))

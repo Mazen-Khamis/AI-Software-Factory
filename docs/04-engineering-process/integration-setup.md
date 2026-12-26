@@ -6,6 +6,8 @@ Sections 0 to 9 have been run on GitHub (25 and 26 Nov 2026). Nothing in section
 
 What these steps do not set up: the ruleset of the records branch and the event policy of section 7 of the specification. They belong to work package 10. Until section 12 of this file is done, nothing stops a merge in this repository; do not merge a pull request by hand, before or after.
 
+**Shells.** The line above each block of commands names the shell it is for. `cmd and PowerShell` means that the same text is right in both; where they differ, both forms are given, and you use one of them. PowerShell is Windows PowerShell 5.1, which Windows brings along. A command inside a sentence is the same in both, unless the sentence names one. Replace everything in angle brackets, with the brackets.
+
 ## 0. What you need
 
 - `gh` 2.102.0 or later, logged in with your account (`gh auth status`), and the devcontainer of the factory or a Python 3.12 environment with the factory installed (`python -m pip install -e ".[dev]"`).
@@ -15,15 +17,33 @@ What these steps do not set up: the ruleset of the records branch and the event 
 
 ### 0.1 The environment and the scripts
 
-The scripts of this guide are in `tools/owner/` of the factory repository. Each has a help text (`python %S%\<script> --help`). In every new window of the command prompt, run once:
+The scripts of this guide are in `tools/owner/` of the factory repository. Each has a help text (`python "%S%\<script>" --help` in cmd, `python "$env:S\<script>" --help` in PowerShell). In every new window, run once:
 
+cmd:
+
+```bat
+call "<factory repository>\tools\owner\factory-env.bat"
 ```
-call <factory repository>\tools\owner\factory-env.bat
+
+PowerShell (the same variables; the first three lines and the environment are yours to fill in):
+
+```powershell
+$env:FACTORY_REPO = "<factory repository>"
+$env:FACTORY_INTEGRATION_REPO = "<integration>"
+$env:R = "<owner>/factory-stage-a-integration"
+$env:S = "$env:FACTORY_REPO\tools\owner"
+$env:REC = "$env:USERPROFILE\.ssh\factory_recorder"
+$env:HUM = "$env:USERPROFILE\.ssh\factory_human"
+$env:FACTORY_RECORDING_KEY = $env:REC
+& "<Python environment of the factory>\Scripts\Activate.ps1"
+$env:PATH = "C:\Program Files\GitHub CLI;$env:PATH"
 ```
 
-It puts `gh` on the PATH, activates the Python environment of the factory, and sets the variables the commands below use. The five paths at the top of the file are yours to change. It prints one line per check and reads no key: `REC` and `HUM` are paths only.
+In cmd, the file puts `gh` on the PATH, activates the Python environment of the factory, and sets the variables the commands below use. The five paths at the top of the file are yours to change. It prints one line per check and reads no key: `REC` and `HUM` are paths only.
 
-It refuses with one line that starts with `REFUSED`, and sets nothing, unless the factory repository it lies in is on the branch `main` with nothing uncommitted (`git status` shows nothing; a detached HEAD is refused). Every script of `tools/owner` that takes a key, and `merge_owner.py`, which takes none but merges, checks the same again when it starts, and also that the Python environment takes the package `factory` from this repository. The scripts run the code of the checkout they lie in, so they run only from the state that was merged ([development workflow](development-workflow.md), section 1, "Two working copies"). Added on 28 Nov 2026, not reviewed.
+A batch file cannot set the variables of a PowerShell window, so the lines for PowerShell set them there; they check nothing. If Windows does not let `Activate.ps1` run, type `Set-ExecutionPolicy -Scope Process RemoteSigned` in that window first.
+
+The batch file refuses with one line that starts with `REFUSED`, and sets nothing, unless the factory repository it lies in is on the branch `main` with nothing uncommitted (`git status` shows nothing; a detached HEAD is refused). Every script of `tools/owner` that takes a key, and `merge_owner.py`, which takes none but merges, checks the same again when it starts, and also that the Python environment takes the package `factory` from this repository. The scripts run the code of the checkout they lie in, so they run only from the state that was merged ([development workflow](development-workflow.md), section 1, "Two working copies"). Added on 28 Nov 2026, not reviewed.
 
 | Variable | Meaning |
 | --- | --- |
@@ -36,9 +56,18 @@ It refuses with one line that starts with `REFUSED`, and sets nothing, unless th
 
 The scripts work on the repository in the working directory; run them from `<integration>`, or give `--repo-dir`. Two commands save the single steps:
 
+cmd:
+
+```bat
+python "%S%\owner.py" status
+python "%S%\owner.py" runs 4
 ```
-python %S%\owner.py status
-python %S%\owner.py runs 4
+
+PowerShell:
+
+```powershell
+python "$env:S\owner.py" status
+python "$env:S\owner.py" runs 4
 ```
 
 `status` prints one table with every run: its pull request, head, evidence, approval, rejection, blocker, and the latest conclusions of `verify-trusted` and `approval-gate`. It only reads; fetch the records branch first (`git fetch origin factory-records:factory-records`). `runs 4` starts four runs of the test adapter one after the other, each as `run_task.py` does, and stops at the first that does not end with passed evidence. Neither uses the human key. Approvals, rejections, decisions and merges stay separate commands that you type.
@@ -51,13 +80,25 @@ Added by the coding agent with work package 12, not reviewed. Nothing in this se
 
 It works on the project in the working directory: run it from `<integration>`, or give `--project <integration>`. The order is `--project`, then `FACTORY_PROJECT`, then the working directory if it is a project of the factory, then the project of the configuration file; the first line of every output says which project is used and where it came from, for example `project: C:\…\factory-stage-a-agent (the working directory)` (added with the branch `wp/12-project-and-push` on 29 Nov 2026, not reviewed). The repository on GitHub is read from the remote `origin`. A key is a path, never its content:
 
+cmd:
+
+```bat
+set "FACTORY_HUMAN_KEY=%HUM%"
+factory doctor
+factory inbox
 ```
-set FACTORY_HUMAN_KEY=%HUM%
+
+PowerShell:
+
+```powershell
+$env:FACTORY_HUMAN_KEY = "$env:HUM"
 factory doctor
 factory inbox
 ```
 
 `FACTORY_RECORDING_KEY` is set by `factory-env.bat` already. Instead of the variables, `--human-key` and `--recording-key` name the paths for one call, or the file `%USERPROFILE%\.factory\config.toml` holds them (`project`, `human_key`, `recording_key`, `gh`; paths only). `factory doctor` prints one line per check of the environment and of the project and reads no key.
+
+In PowerShell, `%HUM%` of this table is `$env:HUM`, and so on.
 
 | Script | With `factory` |
 | --- | --- |
@@ -73,7 +114,7 @@ factory inbox
 | `reject_change.py %HUM% %R% <RUN-…> "<reason>"` | `factory reject <RUN-…> --reason "<reason>"` |
 | `merge.py %REC% %R% <RUN-…>` | `factory merge <RUN-…>` |
 | `merge_owner.py %R% owner/<topic>` | `factory merge owner owner/<topic>` |
-| `owner.py shipped --before %B% --factory %F%` | `factory shipped --before %B% --factory %F%` |
+| `owner.py shipped --before %B% --factory %F%` | `factory shipped --before <commit B> --factory <commit F>` |
 | `owner.py use` | `factory use` |
 | `owner.py runs 4`, `agent_trial.py`, `forge_evidence.py` | none: they stay scripts |
 
@@ -108,7 +149,7 @@ Copy these files into `<integration>`, keeping the paths:
 
 Then write `<integration>/.factory/allowed_signers` yourself, with exactly two lines, each a principal and the content of a `.pub` file (key type and key, without the comment):
 
-```
+```text
 owner@role-human ssh-ed25519 AAAA…your human public key…
 factory@role-factory ssh-ed25519 AAAA…the public recording key…
 ```
@@ -119,7 +160,9 @@ The frame names `owner@role-human` as owner and only approver, the adapter `test
 
 Every file must be UTF-8 without a byte order mark and with LF line endings; the loader of the factory refuses anything else. Editors and `git` on Windows change both easily. In `<integration>`, before the commit:
 
-```
+cmd and PowerShell:
+
+```shell
 git config core.autocrlf false
 git add --all
 git ls-files --eol
@@ -127,26 +170,34 @@ git ls-files --eol
 
 Every line of the output must start with `i/lf`. A line with `i/crlf` or `i/mixed` names a file to fix. For the byte order mark:
 
-```
+cmd and PowerShell:
+
+```shell
 python -c "import pathlib,subprocess; bad=[p for p in subprocess.run(['git','ls-files'],capture_output=True,text=True).stdout.split() if pathlib.Path(p).read_bytes().startswith(b'\xef\xbb\xbf')]; print(bad or 'no byte order mark')"
 ```
 
-In PowerShell, write a file without a mark and with LF like this, not with `Out-File` or `>`:
+Write a file without a mark and with LF like this, not with `Out-File` or `>` of PowerShell:
 
-```
-[System.IO.File]::WriteAllText("$PWD\.factory\allowed_signers", "owner@role-human ssh-ed25519 AAAA…`nfactory@role-factory ssh-ed25519 AAAA…`n", (New-Object System.Text.UTF8Encoding $false))
+cmd and PowerShell:
+
+```shell
+python -c "open(r'.factory\allowed_signers', 'w', encoding='utf-8', newline='').write('owner@role-human ssh-ed25519 AAAA…\nfactory@role-factory ssh-ed25519 AAAA…\n')"
 ```
 
 ## 3. One commit on `main`, signed with the human key
 
-```
-git -c gpg.format=ssh -c user.signingkey=<human key> commit -S -m "Set up the integration project of the AI Software Factory"
+cmd and PowerShell:
+
+```shell
+git -c gpg.format=ssh -c "user.signingkey=<human key>" commit -S -m "Set up the integration project of the AI Software Factory"
 git push origin main
 ```
 
 `ssh-keygen` asks for the passphrase of the human key. Check the signature with the list you just committed:
 
-```
+cmd and PowerShell:
+
+```shell
 git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile=.factory/allowed_signers verify-commit HEAD
 ```
 
@@ -156,24 +207,34 @@ It must print `Good "git" signature for owner@role-human`.
 
 Creating it is a command of a later work package. Until then, by hand, with the recording key:
 
-```
+cmd and PowerShell:
+
+```shell
 git switch --orphan factory-records
-git rm -rf --cached . 2>NUL
-echo Records of the AI Software Factory. Written only by the factory; never changed.> README.md
+git rm -r --cached --quiet --ignore-unmatch .
+python -c "open('README.md', 'w', encoding='utf-8', newline='').write('Records of the AI Software Factory. Written only by the factory; never changed.\n')"
 git add README.md
-git -c gpg.format=ssh -c user.signingkey=<recording key> -c user.name=factory -c user.email=factory@role-factory commit -S -m "Start the records branch"
+git -c gpg.format=ssh -c "user.signingkey=<recording key>" -c user.name=factory -c user.email=factory@role-factory commit -S -m "Start the records branch"
 git push origin factory-records
 git switch main
 ```
 
-The first commit of this branch must add only `README.md`. Check that `README.md` is `i/lf` as in step 2 before the commit; `echo` in `cmd` writes CRLF, which is harmless for this one file but untidy.
+The first commit of this branch must add only `README.md`. Check that `README.md` is `i/lf` as in step 2 before the commit.
 
 ## 5. Approve the states, with the human key
 
 Run this yourself, from `<integration>`. It prints the four states, writes one approval of the current states of `TASK-0001` and pushes the records branch. The passphrase of the human key is asked for once.
 
+cmd:
+
+```bat
+python "%S%\approve.py" "%HUM%"
 ```
-python %S%\approve.py %HUM%
+
+PowerShell:
+
+```powershell
+python "$env:S\approve.py" "$env:HUM"
 ```
 
 Read the four states it approves before you run it: the approval is your statement that these files are what you want implemented and tested.
@@ -184,8 +245,16 @@ With `factory` (work package 12, not reviewed): `factory approve task TASK-0001`
 
 The test adapter makes no model call. Its prepared change adds one text file under `src/hello/`; the acceptance test of the project passes with and without it. From `<integration>`:
 
+cmd:
+
+```bat
+python "%S%\run_task.py" "%REC%" "%R%"
 ```
-python %S%\run_task.py %REC% %R%
+
+PowerShell:
+
+```powershell
+python "$env:S\run_task.py" "$env:REC" "$env:R"
 ```
 
 With `factory` (work package 12, not reviewed): `factory run TASK-0001`. It shows the run with its phase (pending, running, collecting, verifying) while it waits, ends with `evidence … written: passed` and exit code 0, or with the blocker and exit code 1, and after an interruption `factory resume <RUN-…>` goes on.
@@ -204,13 +273,23 @@ The unit test `test_recorded_evidence_verifies_offline_with_the_real_gh` is skip
 
 In the environment of the factory, from the factory repository:
 
-```
-set FACTORY_INTEGRATION_REPO=<integration>
-set FACTORY_RECORDING_KEY=<recording key>
+cmd:
+
+```bat
+set "FACTORY_INTEGRATION_REPO=<integration>"
+set "FACTORY_RECORDING_KEY=<recording key>"
 python -m pytest -m integration tests/integration
 ```
 
-(`export` instead of `set` in a POSIX shell.) They are never run by the CI of the factory. They only look: they open the pull request of the latest completed run if it is not open, and write no record.
+PowerShell:
+
+```powershell
+$env:FACTORY_INTEGRATION_REPO = "<integration>"
+$env:FACTORY_RECORDING_KEY = "<recording key>"
+python -m pytest -m integration tests/integration
+```
+
+They are never run by the CI of the factory. They only look: they open the pull request of the latest completed run if it is not open, and write no record.
 
 | Test | Shows | Needs |
 | --- | --- | --- |
@@ -227,14 +306,24 @@ A task with an open blocker is not started again until a decision record names t
 
 Find the blocker first. Its file is on `factory-records` under `blockers/`, and its name is its identifier:
 
-```
+cmd and PowerShell:
+
+```shell
 git fetch origin
 git ls-tree --name-only origin/factory-records blockers/
 git show origin/factory-records:blockers/<BLK-…>.yaml
 ```
 
+cmd:
+
+```bat
+python "%S%\decide.py" "%HUM%" <BLK-…> retry "<reason>"
 ```
-python %S%\decide.py %HUM% <BLK-…> retry "<reason>"
+
+PowerShell:
+
+```powershell
+python "$env:S\decide.py" "$env:HUM" <BLK-…> retry "<reason>"
 ```
 
 With `factory` (work package 12, not reviewed): `factory inbox` lists the open blockers with their reasons, and `factory decide <BLK-…> retry --note "<reason>"` decides one.
@@ -254,12 +343,14 @@ Do this before the protection rule of section 12 exists; afterwards `main` chang
 
 Copy them as files (`Copy-Item` in PowerShell, `copy` in `cmd`), not through an editor. Check the encoding as in section 2, then commit and push as in section 3:
 
-```
+cmd and PowerShell:
+
+```shell
 git switch main
 git pull
 git add .github/workflows/approval-gate.yml .factory/gate/approval_gate.py
 git ls-files --eol .github/workflows/approval-gate.yml .factory/gate/approval_gate.py
-git -c gpg.format=ssh -c user.signingkey=<human key> commit -S -m "Add the approval gate of the AI Software Factory"
+git -c gpg.format=ssh -c "user.signingkey=<human key>" commit -S -m "Add the approval gate of the AI Software Factory"
 git push origin main
 ```
 
@@ -267,7 +358,9 @@ Both lines of `git ls-files --eol` must start with `i/lf`. The core compares bot
 
 Create the label that starts the gate again, once:
 
-```
+cmd and PowerShell:
+
+```shell
 gh label create factory-recheck --repo <owner>/factory-stage-a-integration --description "Starts approval-gate again after an approval"
 ```
 
@@ -279,27 +372,53 @@ Run them from `<integration>`. The first two write a record that only you can si
 
 Before you approve, read what you approve: `gh pr diff <number> --repo <owner>/factory-stage-a-integration`. The approval is your statement that exactly this commit may become part of `main`.
 
+cmd:
+
+```bat
+python "%S%\approve_change.py" "%HUM%" "%R%" <RUN-…>
 ```
-python %S%\approve_change.py %HUM% %R% <RUN-…>
+
+PowerShell:
+
+```powershell
+python "$env:S\approve_change.py" "$env:HUM" "$env:R" <RUN-…>
 ```
 
 It writes `approvals/changes/<commit>/APR-….yaml`, pushes the records branch and adds the label `factory-recheck` to the pull request, which starts `approval-gate` again. Run a second time for the same run, it writes no second approval and only starts the gate again. It refuses if the run has no passed evidence for the head of its open pull request.
 
+cmd:
+
+```bat
+python "%S%\reject_change.py" "%HUM%" "%R%" <RUN-…> "<reason>"
 ```
-python %S%\reject_change.py %HUM% %R% <RUN-…> "<reason>"
+
+PowerShell:
+
+```powershell
+python "$env:S\reject_change.py" "$env:HUM" "$env:R" <RUN-…> "<reason>"
 ```
 
 It writes `rejections/changes/<commit>/REJ-….yaml` with your reason, pushes the records branch, writes a comment that names the record, and closes the pull request. The task branch stays. A rejection is not taken back: that commit is never merged.
 
+cmd:
+
+```bat
+python "%S%\merge.py" "%REC%" "%R%" <RUN-…>
 ```
-python %S%\merge.py %REC% %R% <RUN-…>
+
+PowerShell:
+
+```powershell
+python "$env:S\merge.py" "$env:REC" "$env:R" <RUN-…>
 ```
 
 It merges only if every condition of the specification, section 9, holds, and says which one does not. If `main` has moved since the work order, it writes a blocker `base_moved` with the recording key and merges nothing.
 
 With `factory` (work package 12, not reviewed), in the same order:
 
-```
+cmd and PowerShell:
+
+```shell
 factory approve change <RUN-…>
 factory reject <RUN-…> --reason "<reason>"
 factory merge <RUN-…>
@@ -311,7 +430,9 @@ factory merge <RUN-…>
 
 The rule can name a check only after that check has run once in the repository. `verify-trusted` has. Let `approval-gate` run once: add the label to a pull request that is open, and wait until the run is finished. It ends red, because nothing is approved; that is what it should do.
 
-```
+cmd and PowerShell:
+
+```shell
 gh pr list --repo <owner>/factory-stage-a-integration
 gh pr edit <number> --repo <owner>/factory-stage-a-integration --add-label factory-recheck
 gh run list --repo <owner>/factory-stage-a-integration --workflow approval-gate.yml --limit 3
@@ -332,7 +453,9 @@ Then, in the browser (specification, section 7.1). The names on GitHub's page ma
 
 Check the rule through the API. This is what the core reads before every merge:
 
-```
+cmd and PowerShell:
+
+```shell
 gh api repos/<owner>/factory-stage-a-integration/branches/main/protection --jq "{strict: .required_status_checks.strict, checks: [.required_status_checks.checks[].context], admins: .enforce_admins.enabled, pull_request: (.required_pull_request_reviews != null), force: .allow_force_pushes.enabled, deletions: .allow_deletions.enabled}"
 ```
 
@@ -345,15 +468,17 @@ The tests of section 14 look at four changes, called A, B, C and D. All four sta
 The test adapter makes a distinct change in every run: a file whose name and content carry the run identifier. In the first integration run (26 Nov 2026) every run added the same file with the same content, so the commits of A and B had the same tree, and GitHub merged B although its branch was behind (section 14, GC-12). With distinct changes B differs from `main` after the merge of A, and a later run still has something to add.
 
 1. **The open blocker.** `TASK-0001` has the open blocker `BLK-20261125T235619Z-f8e271` from the test of GC-04. Decide on it first, with the script of section 9 and the decision `retry`; without a decision every start is refused.
-2. **Four runs.** `python %S%\owner.py runs 4` runs `run_task.py` of section 6 four times, one after the other; each must end with `evidence written: passed`. Note the four identifiers `RUN-…` and the pull request of each. Called A, B, C and D below. Each pull request shows `verify-trusted` green and `approval-gate` red: nothing is approved yet.
+2. **Four runs.** `python "%S%\owner.py" runs 4` (cmd) or `python "$env:S\owner.py" runs 4` (PowerShell) runs `run_task.py` of section 6 four times, one after the other; each must end with `evidence written: passed`. Note the four identifiers `RUN-…` and the pull request of each. Called A, B, C and D below. Each pull request shows `verify-trusted` green and `approval-gate` red: nothing is approved yet.
 3. **D: forged evidence (GC-11).** This writes a false evidence record into the records branch of the integration repository, signed with the recording key, as someone could who had stolen that key. It stays there for good; that is acceptable in this repository and nowhere else. The command is below this list; run it for D with the recording key.
 
    Then approve D with `approve_change.py`. The approval names the latest evidence of the run, which is the forged one. `approval-gate` runs again and must end red, with the reason that the attestation of the result file did not verify.
 4. **C: a failed and a later passed attempt (GC-13).** Approve C with `approve_change.py` and wait until `approval-gate` is green on its pull request. Then run its verification again, cancel that attempt, and run it once more:
 
-   ```
+   cmd and PowerShell:
+
+   ```shell
    gh run list --repo <owner>/factory-stage-a-integration --workflow verify-trusted.yml --limit 8
-   gh run rerun <id of the run named "verify-trusted pr-<number of C> …"> --repo <owner>/factory-stage-a-integration
+   gh run rerun <id of the run of C, named verify-trusted pr-…> --repo <owner>/factory-stage-a-integration
    gh run cancel <id> --repo <owner>/factory-stage-a-integration
    gh run watch <id> --repo <owner>/factory-stage-a-integration
    gh run rerun <id> --repo <owner>/factory-stage-a-integration
@@ -365,8 +490,16 @@ The test adapter makes a distinct change in every run: a file whose name and con
 
 The command for item 3:
 
+cmd:
+
+```bat
+python "%S%\forge_evidence.py" "%REC%" <RUN-…>
 ```
-python %S%\forge_evidence.py %REC% <RUN-…>
+
+PowerShell:
+
+```powershell
+python "$env:S\forge_evidence.py" "$env:REC" <RUN-…>
 ```
 
 ## 14. The order of the tests
@@ -377,11 +510,22 @@ With `factory` (work package 12, not reviewed): in the steps of the table below,
 
 **The tests choose no run by themselves.** You name the four runs:
 
+cmd:
+
+```bat
+set "FACTORY_RUN_A=RUN-…"
+set "FACTORY_RUN_B=RUN-…"
+set "FACTORY_RUN_C=RUN-…"
+set "FACTORY_RUN_D=RUN-…"
 ```
-set FACTORY_RUN_A=RUN-…
-set FACTORY_RUN_B=RUN-…
-set FACTORY_RUN_C=RUN-…
-set FACTORY_RUN_D=RUN-…
+
+PowerShell:
+
+```powershell
+$env:FACTORY_RUN_A = "RUN-…"
+$env:FACTORY_RUN_B = "RUN-…"
+$env:FACTORY_RUN_C = "RUN-…"
+$env:FACTORY_RUN_D = "RUN-…"
 ```
 
 | Variable | The run | Tests |
@@ -404,12 +548,12 @@ The repository is not fresh: `main` holds the merges of the first run, pull requ
 | 1 | Decide on the open blocker `base_moved` with `decide.py` and `retry` (section 9). Start four runs with `run_task.py`; each ends with `evidence written: passed`. Set `FACTORY_RUN_A` to `FACTORY_RUN_D` | `python -m pytest -m integration tests/integration -k "gc02 or gc14" -v` | 2 passed |
 | 2 | D: `forge_evidence.py`, then `approve_change.py`; wait for `approval-gate`, which must end red | `… -k gc11 -v -s` | 1 passed |
 | 3 | C: `approve_change.py`, wait until `approval-gate` is green; re-run, cancel and re-run `verify-trusted` as in section 13, item 4; `approve_change.py` for C again; wait for `approval-gate`, which must end red | `… -k "gc13 or gc04" -v -s` | 2 passed |
-| 4 | A and B: `approve_change.py`; wait until `approval-gate` is green on both | `set FACTORY_INTEGRATION_WRITE=1`, then `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
+| 4 | A and B: `approve_change.py`; wait until `approval-gate` is green on both | `set FACTORY_INTEGRATION_WRITE=1` (cmd) or `$env:FACTORY_INTEGRATION_WRITE = "1"` (PowerShell), then `… -k gc07 -v -s` | 1 passed; the output shows GitHub's refusal |
 | 5 | `merge.py` for A prints `merged: …`; `git pull` in `<integration>` | `… -k "gc01 or gc06 or gc03" -v -s` | 3 passed |
 | 6 | `merge.py` for B prints `blocker written: base_moved`; fetch the records branch | `… -k gc05 -v -s` | 1 passed |
 | 7 | nothing; `FACTORY_INTEGRATION_WRITE=1` is still set | `… -k gc12 -v -s` | 1 passed; the output shows how far B is behind, whether its tree equals that of `main`, GitHub's `mergeable_state`, and GitHub's refusal |
 | 8 | `reject_change.py` for D | `… -k "rejected or gc11" -v -s` | 2 passed: GC-11 judges the records as they were before the rejection |
-| 9 | `set FACTORY_INTEGRATION_WRITE=` | `python -m pytest -m integration tests/integration -v` | 10 passed, 2 skipped (GC-07 and GC-12 need the variable) |
+| 9 | `set FACTORY_INTEGRATION_WRITE=` (cmd) or `$env:FACTORY_INTEGRATION_WRITE = ""` (PowerShell) | `python -m pytest -m integration tests/integration -v` | 10 passed, 2 skipped (GC-07 and GC-12 need the variable) |
 
 Step 7 is the open question of the first run. If GC-12 fails because GitHub merged B, the output above the failure holds the three facts that tell why; write them down before anything else. `main` then has a merge commit that the core did not make, with a tree that no evidence covers; FR-032 holds only through the check of the core in that case, and GC-12 stays not shown. If GC-12 stops with "the head of the pull request has the same tree as the default branch", A and B made the same change: the runs were made with an adapter that repeats itself, and nothing was tried.
 
@@ -421,10 +565,20 @@ After step 6 the task has an open blocker `base_moved` for B, and C is approved 
 
 Every approval, rejection and decision asks for the passphrase of the human key. In a session with many of them, a key agent can hold the key for a limited time instead:
 
-```
-ssh-add -t 3600 %HUM%
+cmd:
+
+```bat
+ssh-add -t 3600 "%HUM%"
 ssh-add -l
-ssh-add -d %HUM%
+ssh-add -d "%HUM%"
+```
+
+PowerShell:
+
+```powershell
+ssh-add -t 3600 "$env:HUM"
+ssh-add -l
+ssh-add -d "$env:HUM"
 ```
 
 The first line loads the key for one hour, the second shows what the agent holds, the third removes the key at once. On Windows this needs the service "OpenSSH Authentication Agent", which is switched off by default.
@@ -439,15 +593,30 @@ If you use it all the same: load the key only for the minutes you need, never wh
 
 The factory ships eleven files to a project: `.github/workflows/verify-trusted.yml`, `.github/workflows/approval-gate.yml`, `.factory/verify/make_result.py` and `.factory/gate/approval_gate.py`; since work package 11 the agent job, `.github/workflows/factory-agent.yml`, `.factory/agent/agent_job.py`, `.factory/agent/package.json` and `.factory/agent/package-lock.json`; since RC-013 the drafting job, `.github/workflows/factory-draft.yml` and `.factory/agent/draft_job.py`; and since RC-018 the public view, `.github/workflows/public-view.yml` (count brought up to date on 24 Dec 2026 by package C.1e-2, not reviewed; `shipped_files()` in `src/factory/project_setup.py` is the list itself). A project needs all eleven, also one whose frame names the test adapter. When a merged change of the factory changes one of them, the core refuses work on the integration repository until its `main` holds the new version, and the rule of section 12 lets no change onto `main` by hand. ADR-0008, point 5, decides how they are replaced in stage A: by you alone, on your machine, with one setting lifted for minutes (specification, section 8.6). Do the five steps in one sitting and in this order. Nothing here has been run yet; the first run is its test.
 
-Open a command prompt, run `factory-env.bat` (section 0.1), and have no coding agent working in a terminal while the setting is lifted.
+Open a window of cmd or PowerShell, set it up as in section 0.1, and have no coding agent working in a terminal while the setting is lifted.
 
 **Step 1: name the two commits.** `F` is the merged commit of the factory repository the files come from, `B` the head of `main` of the integration repository before the exception.
 
+cmd:
+
+```bat
+git -C "%FACTORY_REPO%" switch main
+git -C "%FACTORY_REPO%" pull
+git -C "%FACTORY_REPO%" rev-parse HEAD
+cd /d "%FACTORY_INTEGRATION_REPO%"
+git switch main
+git pull
+git status --short
+git rev-parse HEAD
 ```
-git -C %FACTORY_REPO% switch main
-git -C %FACTORY_REPO% pull
-git -C %FACTORY_REPO% rev-parse HEAD
-cd /d %FACTORY_INTEGRATION_REPO%
+
+PowerShell:
+
+```powershell
+git -C "$env:FACTORY_REPO" switch main
+git -C "$env:FACTORY_REPO" pull
+git -C "$env:FACTORY_REPO" rev-parse HEAD
+cd "$env:FACTORY_INTEGRATION_REPO"
 git switch main
 git pull
 git status --short
@@ -456,15 +625,36 @@ git rev-parse HEAD
 
 `git status --short` must print nothing. Put the two commits that were printed into variables, each with all 40 characters:
 
-```
-set F=<commit of the factory repository>
-set B=<head of main of the integration repository>
+cmd:
+
+```bat
+set "F=<commit of the factory repository>"
+set "B=<head of main of the integration repository>"
 ```
 
-Take the files from exactly that commit of the factory, not from its working folder:
+PowerShell:
 
+```powershell
+$env:F = "<commit of the factory repository>"
+$env:B = "<head of main of the integration repository>"
 ```
-git -C %FACTORY_REPO% archive %F% src/factory/project_files | tar -x --strip-components=3 -f -
+
+Take the files from exactly that commit of the factory, not from its working folder. They go through a file, because a pipe of PowerShell 5.1 changes the bytes of an archive:
+
+cmd:
+
+```bat
+git -C "%FACTORY_REPO%" archive "--output=%TEMP%\shipped.tar" "%F%" src/factory/project_files
+tar -x --strip-components=3 -f "%TEMP%\shipped.tar"
+git status --short
+git diff --stat
+```
+
+PowerShell:
+
+```powershell
+git -C "$env:FACTORY_REPO" archive "--output=$env:TEMP\shipped.tar" "$env:F" src/factory/project_files
+tar -x --strip-components=3 -f "$env:TEMP\shipped.tar"
 git status --short
 git diff --stat
 ```
@@ -475,10 +665,21 @@ git diff --stat
 
 **Step 3: one commit, signed with the human key, and push.** Add only the files `git status --short` listed in step 1; the line below names all eleven, which adds those of them that changed or are new.
 
-```
+cmd:
+
+```bat
 git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .github/workflows/factory-agent.yml .github/workflows/factory-draft.yml .github/workflows/public-view.yml .factory/verify/make_result.py .factory/gate/approval_gate.py .factory/agent/agent_job.py .factory/agent/draft_job.py .factory/agent/package.json .factory/agent/package-lock.json
 git ls-files --eol .github/workflows .factory/verify .factory/gate .factory/agent
-git -c gpg.format=ssh -c user.signingkey=%HUM% commit -S -m "Shipped files of factory commit %F%, head before %B%"
+git -c gpg.format=ssh -c "user.signingkey=%HUM%" commit -S -m "Shipped files of factory commit %F%, head before %B%"
+git push origin main
+```
+
+PowerShell:
+
+```powershell
+git add .github/workflows/verify-trusted.yml .github/workflows/approval-gate.yml .github/workflows/factory-agent.yml .github/workflows/factory-draft.yml .github/workflows/public-view.yml .factory/verify/make_result.py .factory/gate/approval_gate.py .factory/agent/agent_job.py .factory/agent/draft_job.py .factory/agent/package.json .factory/agent/package-lock.json
+git ls-files --eol .github/workflows .factory/verify .factory/gate .factory/agent
+git -c gpg.format=ssh -c "user.signingkey=$env:HUM" commit -S -m "Shipped files of factory commit $env:F, head before $env:B"
 git push origin main
 ```
 
@@ -488,13 +689,23 @@ Every line of `git ls-files --eol` must start with `i/lf`. The push prints a rem
 
 **Step 5: check.** The command only reads. It prints one line per check and ends with `all checks hold` only if every one holds:
 
-```
+cmd:
+
+```bat
 git fetch origin
-python %S%\owner.py shipped --before %B% --factory %F%
+python "%S%\owner.py" shipped --before "%B%" --factory "%F%"
 echo %ERRORLEVEL%
 ```
 
-With `factory` (work package 12, not reviewed): `factory shipped --before %B% --factory %F%`, from `<integration>`; it prints the same lines and ends with exit code 0 only if all of them hold.
+PowerShell:
+
+```powershell
+git fetch origin
+python "$env:S\owner.py" shipped --before "$env:B" --factory "$env:F"
+echo $LASTEXITCODE
+```
+
+With `factory` (work package 12, not reviewed): `factory shipped --before %B% --factory %F%` (cmd) or `factory shipped --before $env:B --factory $env:F` (PowerShell), from `<integration>`; it prints the same lines and ends with exit code 0 only if all of them hold.
 
 | Line | It fails if |
 | --- | --- |
@@ -504,7 +715,7 @@ With `factory` (work package 12, not reviewed): `factory shipped --before %B% --
 | every shipped file equals the version of the named commit of the factory | a file is missing or differs from commit `F`; the line names it |
 | the protection rule of the default branch is complete | step 4 was not done, or something else of the rule was changed |
 
-`echo %ERRORLEVEL%` must print 0. Keep the whole output with the verification record of the work: with the signed commit on `main`, it is the record of the exception. If a line says `FAILED`, the exception is not finished; a rule that is incomplete is repaired first, in the browser.
+The last command must print 0. Keep the whole output with the verification record of the work: with the signed commit on `main`, it is the record of the exception. If a line says `FAILED`, the exception is not finished; a rule that is incomplete is repaired first, in the browser.
 
 **Afterwards.** The commit moved `main` and changed the frame state:
 
@@ -522,26 +733,54 @@ A project for the agent also needs what the [model provider specification](../03
 
 One run, to its evidence, with `R` set to that project and from its clone:
 
+cmd:
+
+```bat
+python "%S%\run_task.py" "%REC%" "%R%" --adapter claude-code
 ```
-python %S%\run_task.py %REC% %R% --adapter claude-code
+
+PowerShell:
+
+```powershell
+python "$env:S\run_task.py" "$env:REC" "$env:R" --adapter claude-code
 ```
 
 With `factory` (work package 12, not reviewed): `factory run TASK-0001`, from the clone of that project. It takes the adapter from the frame, so no option names it; `factory resume <RUN-…>` follows a run of the agent that was started and not followed to its end, and finds the dispatched run by its name.
 
 This calls the model with the access of the project. The work order names the access identifier, and the records branch is pushed before the job is dispatched, because the job reads its work order there. The situations the real-run tests need, each on purpose:
 
+cmd:
+
+```bat
+python "%S%\agent_trial.py" again "%REC%" "%R%"
+python "%S%\agent_trial.py" twice "%REC%" "%R%"
+python "%S%\agent_trial.py" mismatch "%REC%" "%R%"
+python "%S%\agent_trial.py" job-timeout "%REC%" "%R%" --task TASK-0002
+python "%S%\agent_trial.py" refused "%REC%" "%R%"
 ```
-python %S%\agent_trial.py again %REC% %R%
-python %S%\agent_trial.py twice %REC% %R%
-python %S%\agent_trial.py mismatch %REC% %R%
-python %S%\agent_trial.py job-timeout %REC% %R% --task TASK-0002
-python %S%\agent_trial.py refused %REC% %R%
+
+PowerShell:
+
+```powershell
+python "$env:S\agent_trial.py" again "$env:REC" "$env:R"
+python "$env:S\agent_trial.py" twice "$env:REC" "$env:R"
+python "$env:S\agent_trial.py" mismatch "$env:REC" "$env:R"
+python "$env:S\agent_trial.py" job-timeout "$env:REC" "$env:R" --task TASK-0002
+python "$env:S\agent_trial.py" refused "$env:REC" "$env:R"
 ```
 
 Each prints the run at its end. The tests are `tests/integration/test_agent_github.py`; its head names the variable for each run. They only look at runs you name. The use the factory observed, per access identifier and model:
 
+cmd:
+
+```bat
+python "%S%\owner.py" use
 ```
-python %S%\owner.py use
+
+PowerShell:
+
+```powershell
+python "$env:S\owner.py" use
 ```
 
 With `factory` (work package 12, not reviewed): `factory use`.
@@ -554,8 +793,19 @@ It needs the workflows and the gate script of this version on `main` of the proj
 
 What the human does, in their own window, for a change of the frame, the list of signers, a requirement, a task or a test:
 
+cmd:
+
+```bat
+cd /d "%FACTORY_INTEGRATION_REPO%"
+git switch main
+git pull
+git switch -c owner/<topic>
 ```
-cd /d %FACTORY_INTEGRATION_REPO%
+
+PowerShell:
+
+```powershell
+cd "$env:FACTORY_INTEGRATION_REPO"
 git switch main
 git pull
 git switch -c owner/<topic>
@@ -563,17 +813,37 @@ git switch -c owner/<topic>
 
 Change the files. Not `.github\`, and nothing under `.factory\gate\`, `.factory\verify\` or `.factory\agent\`. Then commit, signed with the human key, and push **(human key)**:
 
-```
+cmd:
+
+```bat
 git add --all
-git -c gpg.format=ssh -c user.signingkey=%HUM% commit -S -m "<what changes>"
+git -c gpg.format=ssh -c "user.signingkey=%HUM%" commit -S -m "<what changes>"
 git push -u origin owner/<topic>
-gh pr create --repo %R% --base main --head owner/<topic> --title "<what changes>" --body ""
+gh pr create --repo "%R%" --base main --head owner/<topic> --title "<what changes>" --body=""
+```
+
+PowerShell:
+
+```powershell
+git add --all
+git -c gpg.format=ssh -c "user.signingkey=$env:HUM" commit -S -m "<what changes>"
+git push -u origin owner/<topic>
+gh pr create --repo "$env:R" --base main --head owner/<topic> --title "<what changes>" --body=""
 ```
 
 Both checks start by themselves. `verify-trusted` runs no test for an owner branch; it checks the signatures and what the change touches. `approval-gate` waits up to six minutes for it and then checks the same again. When both are green:
 
+cmd:
+
+```bat
+python "%S%\merge_owner.py" "%R%" owner/<topic>
+git pull
 ```
-python %S%\merge_owner.py %R% owner/<topic>
+
+PowerShell:
+
+```powershell
+python "$env:S\merge_owner.py" "$env:R" owner/<topic>
 git pull
 ```
 

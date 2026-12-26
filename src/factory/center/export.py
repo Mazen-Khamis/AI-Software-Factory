@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from factory import code_graph
+from factory import code_graph, shell
 from factory.application import overview as overview_view, portfolio as portfolio_module, views, workflow
 from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
@@ -40,8 +40,9 @@ SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", 
                "overview", "plan", "portfolio", "projects", "pull", "reject", "resume", "roles", "run", "serve", "session", "shipped",
                "status", "use", "verify", "workflow")
 _COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
-                      r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
-                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
+                      r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"(?:\^%"[^"\n]{0,500}")*|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
+                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*"""
+                      r"""(?: \((?:cmd and PowerShell|cmd|PowerShell|bash)\))?""")
 
 
 class ExportRefused(Exception):
@@ -103,6 +104,7 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
 
 
 NOWHERE = _folders()
+NO_GRAPH = {"available": False, "origin": None, "nodes": [], "links": [], "truncated": False}
 NOT_PUBLIC = ("command", "next", "next_step", "job", "agent_job")            # what to run, what is next and who works on it (FR-166, issue #149)
 
 
@@ -110,22 +112,26 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
     """The same data with every command taken out, also inside a text, and every path of a machine: a public snapshot tells
     nobody what to run; `here` finds the folders of this machine. The fields stay, null, so that the answers still conform to the contract."""
     if isinstance(value, dict):
-        return {key: None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
+        value = {key: part for key, part in value.items() if key != "powershell"}          # the other form of `command` (issue #154)
+        return {_without_paths(key, here): None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
-        return _without_paths(_COMMAND.sub("[a command]", value), here)
+        return _without_paths(_COMMAND.sub("[a command]", shell.without_folder(value)), here)
     return [_without_commands_and_paths(part, here) for part in value] if isinstance(value, list) else value
 
 
 def _graph(project: Path | str) -> dict[str, Any]:
-    """The graph of the code, or none if its file is not taken: an export does not fail for it."""
+    """The graph of the code, or none if its file is not taken or names a place on this machine: an export does not fail for it."""
     try:
         graph = code_graph.read(project)
-        for node in graph["nodes"]:              # on Windows the file of a node has backslashes, which a text loses
-            node["file"] = node["file"] and node["file"].replace("\\", "/")
-        return graph
     except code_graph.GraphRefused:
-        return {"available": False, "origin": None, "nodes": [], "links": [], "truncated": False}
+        return dict(NO_GRAPH)
+    for node in graph["nodes"]:                  # with forward slashes: a text is cut at a backslash
+        file = node["file"] and code_graph.in_project(node["file"], None)
+        if node["file"] and not file:            # made with whole paths: its identifiers and labels can hold them too
+            return dict(NO_GRAPH)
+        node["file"] = file
+    return graph
 
 
 def page(made: dict[str, dict[str, Any]], dist: Path = DIST) -> str:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from factory import shell
 from factory.application import gm as manager
 from factory.cli.commands._shared import Result, Session
 
@@ -32,7 +33,7 @@ def gm_proposals(session: Session, args) -> Result:
     if last:
         session.out.show(f"last run {last['run']} at {last['created']}: {last['outcome']}")
     else:
-        session.out.show("the General Manager has not run yet: factory gm run")
+        session.out.show(f"the General Manager has not run yet: {shell.in_words('factory gm run')}")
     _gm_table(session.out, result.data["proposals"])
     return result
 
@@ -44,5 +45,6 @@ def gm_dismiss(session: Session, args) -> Result:
 
 def _gm_table(out, proposals: list[dict[str, Any]]) -> None:
     out.table(("rank", "proposal", "project", "kind", "since (UTC)", "fact", "command"),
-              [(str(p["rank"]), p["id"], p["project"] or "portfolio", p["kind"], p["since"] or "-", p["fact"], p["command"] or "-")
+              [(str(p["rank"]), p["id"], p["project"] or "portfolio", p["kind"], p["since"] or "-", p["fact"],
+                shell.in_terminal(p["command"] or "-"))
                for p in proposals], empty="no proposal")

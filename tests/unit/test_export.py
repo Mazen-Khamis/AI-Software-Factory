@@ -300,12 +300,13 @@ def test_issue_150_the_rule_for_texts_damages_no_identifier_and_no_name_of_a_fil
     for file in (CONTRACT.parent / "fixtures").glob("*.json"):
         if file.name.split(".")[0] in exported:
             changed = {key for key, text in texts_of(json.loads(file.read_text(encoding="utf-8"))) if rule(text, export.NOWHERE) != text}
-            assert changed <= {"folder", "registry", "command", "action", "text", "error", "fact", "ref"}, (file.name, changed)
+            assert changed <= {"folder", "registry", "command", "powershell", "action", "text", "error", "fact", "ref"}, (file.name, changed)
 
 
 @pytest.mark.parametrize("piece", ["a", " ", "/", "\\", "\\\\", "a ", "a,", ", ", "C:", "C:\\", "/home/", "/home/a, ", "/home/a b", "//", "~", "file:", "https://",
                                    "\\\\a", "factory run <", 'factory run "', "factory run '", "factory run ", "factory run A-", "http://a?", "http://a?/tmp/ ", "http://a?%25",
-                                   "http://localhost", "localhost ", "a@", "%2F", "*", "**/", "a.", "1:", "https://a.b/c ", "https://a.b/c?", "-", "\n", "a/", "a/ "])
+                                   "http://localhost", "localhost ", "a@", "%2F", "*", "**/", "a.", "1:", "https://a.b/c ", "https://a.b/c?", "-", "\n", "a/", "a/ ",
+                                   ' --project "', " --project '", " --project \"a\"^%", "git -C ", " (cmd) or ", " (cmd) or a (PowerShell)"])
 def test_issue_150_a_long_line_is_cleaned_in_a_time_that_grows_with_its_length_only(piece):
     here = export._folders("/home/a b/c", "C:\\Users\\a")
     for text in (piece * (300_000 // len(piece)), "https://" + piece * (300_000 // len(piece)), "a " + piece * (300_000 // len(piece)) + "/home/a b/c"):

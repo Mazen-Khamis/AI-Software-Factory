@@ -10,7 +10,7 @@ import dataclasses
 import os
 from pathlib import Path
 
-from factory import session as session_module
+from factory import session as session_module, shell
 from factory.application import plan as planning, registry, session as sessions, start_checks
 from factory.application.config import NO_HUMAN_KEY, OPTION, VARIABLES
 from factory.application.context import names_a_project
@@ -72,7 +72,7 @@ def _open_sessions(session: Session, folders: list[Path]) -> list[Path]:
     server does not start and the sessions opened before are closed. Returns the folders."""
     if not folders:
         raise Usage("no_project", "--session opens a session per project, and there is none: name one with --project, "
-                                  "or register your projects with factory projects add")
+                                  f"or register your projects: {shell.in_words('factory projects add FOLDER')}")
     opened = []
     try:
         for folder in folders:

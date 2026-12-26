@@ -46,6 +46,11 @@ def obj(props, required=None):
             "additionalProperties": False}
 
 
+def with_command(props):
+    """An object with a `command`: on Windows `powershell` holds its form for PowerShell, only where it differs (issue #154)."""
+    return obj({**props, "powershell": text}, list(props))
+
+
 def many(schema):
     return {"type": "array", "items": schema}
 
@@ -74,7 +79,7 @@ run_of_chain = obj({
 # the next step of a run or a task (command-line.md, section 4.8); the codes of `application.next_steps` (issue #149)
 NEXT_CODES = ["blocker", "merge", "approve_change", "approve_states", "approve_plan", "run_plan", "agent_works", "checks_run",
               "nothing_left", "superseded", "abandoned", "plan_holds", "waits_for_task", "start_run"]
-next_step = obj({"code": {"enum": NEXT_CODES}, "text": text, "command": maybe(text), "who": maybe({"enum": ["owner", "agent", "github", "factory"]})})
+next_step = with_command({"code": {"enum": NEXT_CODES}, "text": text, "command": maybe(text), "who": maybe({"enum": ["owner", "agent", "github", "factory"]})})
 JOB_STATES = ["queued", "running", "finished", "failed", "unknown"]
 agent_job = obj({"state": {"enum": JOB_STATES}, "since": maybe(text), "url": maybe(text), "text": maybe(text)})
 # what is known of a run from its start on, and why the rest is still empty
@@ -86,7 +91,7 @@ LIGHT_RULES = ["blocker_open", "states_unreadable", "decision_waiting", "run_in_
 LIGHT_STATUS = ["blocked", "attention", "ok", "unknown"]
 INIT_RESULTS = ["READY", "SETUP INCOMPLETE", "BLOCKED"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
-inbox_item = obj({
+inbox_item = with_command({
     "kind": {"enum": ["approve_plan", "approve_states", "approve_change", "blocker", "merge", "open_run", "run_plan"]}, "task": task,
     "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text),
     "plan": maybe(plan)})                                      # of approve_plan and run_plan (issue #148)
@@ -140,7 +145,7 @@ attempt_row = obj({"run": s(RUN), "attempt": number, "after": maybe(s(RUN)), "ou
 last_stop = maybe(obj({"code": text, "text": text, "next_step": maybe(text), "at": text, "record": maybe(rid("STP"))}))
 plan_status_fields = {
     "plan": plan, "goal": text, "approval": maybe(rid("APR")),
-    "state": obj({"code": {"enum": PLAN_STATES}, "text": text, "command": maybe(text), "waits_for_owner": flag, "can_run": flag, "can_approve": flag}),
+    "state": with_command({"code": {"enum": PLAN_STATES}, "text": text, "command": maybe(text), "waits_for_owner": flag, "can_run": flag, "can_approve": flag}),
     "last_activity": maybe(obj({"at": text, "record": text})), "last_stop": last_stop, "attempts_max": number, "team": many(team_row),
     "tasks": many(obj({"id": task, "purpose": text, "after": many(task), "status": TASK_STATUS, "phase": maybe({"enum": PHASES}),
                        "attempts": number, "run": maybe(s(RUN)), "open_blocker": maybe(rid("BLK")), "waits_for": maybe(text),
@@ -161,7 +166,7 @@ GM_OUTCOMES = ["completed", "refused", "over_limit", "nothing_to_propose"]
 proposal_row = obj({"schema": {"const": "factory/proposal/1"}, "id": rid("PRP"), "created": text, "by": {"const": "factory"}, "run": rid("GMR"),
                     "project": maybe(project_id), "kind": {"enum": GM_KINDS}, "rank": {"type": "integer", "minimum": 1}, "fact": text,
                     "reason": text, "since": maybe(text), "evidence": many(obj({"kind": text, "ref": text, "project": maybe(project_id)})),
-                    "command": maybe(text), "state": {"enum": ["open", "dismissed"]}, "dismissed": text},
+                    "command": maybe(text), "powershell": text, "state": {"enum": ["open", "dismissed"]}, "dismissed": text},
                    required=["schema", "id", "created", "by", "run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state"])
 
 DATA = {
@@ -176,7 +181,7 @@ DATA = {
         "commit": s(COMMIT),
         "light": obj({"status": {"enum": LIGHT_STATUS}, "rule": {"enum": LIGHT_RULES},
                       "text": text, "records": many(text)}),
-        "exceptions": many(obj({"rule": {"enum": LIGHT_RULES[:-1]}, "status": {"enum": ["blocked", "attention", "unknown"]},
+        "exceptions": many(with_command({"rule": {"enum": LIGHT_RULES[:-1]}, "status": {"enum": ["blocked", "attention", "unknown"]},
                                 "text": text, "record": maybe(text), "command": maybe(text)})),
         "requirements": many(obj({"id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
             "id": task, "status": TASK_STATUS, "runs": number, "latest_run": maybe(s(RUN)), "plan": maybe(plan), "next": next_step,
@@ -201,7 +206,7 @@ DATA = {
         "duration_seconds": maybe(number)})), "requirements": many(obj({
         "id": requirement, "state": s(STATE), "statement": text, "tasks": many(obj({
             "id": task, "status": TASK_STATUS, "plan": maybe(plan), "next": next_step, "last_stop": last_stop,
-            "stages": many(obj({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),
+            "stages": many(with_command({"id": {"enum": STAGES}, "state": {"enum": STAGE_STATES}, "text": text, "records": many(text),
                                 "command": maybe(text), "key": maybe({"enum": ["human", "recording"]})})),
             "blockers": many(obj({"record": rid("BLK"), "code": text, "text": text, "stage": {"enum": STAGES},
                                   "run": maybe(s(RUN)), "decision": maybe({"enum": ["retry", "abandon"]})})),
@@ -314,7 +319,7 @@ DATA = {
             "setup": obj({"doctor": maybe(obj({"result": {"enum": ["passed", "failed"]}, "at": text, "failed": many(text)})),
                           "init": maybe(obj({"result": {"enum": INIT_RESULTS}, "at": text, "dry_run": flag}))})})),
         "errors": many(obj({"folder": text, "code": text, "text": text})),
-        "inbox": many(obj({**inbox_item["properties"], "project": project_id})),
+        "inbox": many(obj({**inbox_item["properties"], "project": project_id}, [*inbox_item["required"], "project"])),
         "totals": obj({"projects": number, "readable": number, "waiting": number, "blockers": number,
                        "by_status": obj({status: number for status in LIGHT_STATUS})}),
         "activity": obj({"events": many(obj({**event["properties"], "project": project_id})), "total": number})}),
@@ -355,7 +360,7 @@ def schemas():
         "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "cli/envelope.schema.json", "title": "factory/cli/1",
         **obj({"schema": {"const": "factory/cli/1"}, "command": {"enum": COMMANDS + [""]}, "outcome": {"enum": OUTCOMES},
                "data": {"type": "object"},
-               "next": maybe({"oneOf": [obj({"command": text}), obj({"action": text})]}),
+               "next": maybe({"oneOf": [with_command({"command": text}), obj({"action": text})]}),
                "error": maybe(obj({"code": s(r"^[a-z][a-z0-9_]*$"), "text": text}))})}}
     for command in COMMANDS:
         variants = [DATA[command], obj({})] + ([INTERRUPTED] if command in ("run", "resume", "verify") else [])

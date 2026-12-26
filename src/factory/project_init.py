@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from factory import shell
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, keys_valid_now
 from factory.project_setup import (
@@ -354,7 +355,7 @@ def _clone_steps(clone: Clone) -> list[Step]:
     else:
         found = f"origin is {clone.remote_url}, not on GitHub" if clone.remote_url else "no remote origin"
         steps.append(Step("remote", CLONE, found, "the remote origin is the repository on GitHub", blocked=True,
-                          diagnosis="add the repository on GitHub as the remote origin: git remote add origin <address>"))
+                          diagnosis="add the repository on GitHub as the remote origin: " + shell.in_words('git remote add origin ADDRESS')))
     steps.append(_branch_step(clone))
     return steps
 
@@ -366,7 +367,7 @@ def _branch_step(clone: Clone) -> Step:
                     diagnosis="init switches back to main once the pull request is open")
     if clone.head_branch != "main":
         found = f"HEAD is {clone.head_branch}" if clone.head_branch else "HEAD is detached"
-        return Step("default-branch", CLONE, found, desired, blocked=True, diagnosis="switch to main first: git switch main")
+        return Step("default-branch", CLONE, found, desired, blocked=True, diagnosis=f"switch to main first: {shell.in_words('git switch main')}")
     if clone.remote_main == UNAVAILABLE:
         return Step("default-branch", CLONE, "HEAD is main; origin did not answer", desired, blocked=True,
                     diagnosis="the remote origin could not be asked for its branches (network, or no access)")
@@ -375,14 +376,14 @@ def _branch_step(clone: Clone) -> Step:
                     diagnosis="the first commit creates main; init stages the files for it")
     if clone.local_main is None:
         return Step("default-branch", CLONE, "no local branch main; origin has one", desired, blocked=True,
-                    diagnosis="bring main here first: git fetch origin main:main, then git switch main")
+                    diagnosis=f"bring main here first: {shell.in_words('git fetch origin main:main')}, then {shell.in_words('git switch main')}")
     if clone.remote_main is None or clone.main_ahead:
         count = clone.main_ahead if clone.remote_main else "all"
         return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}: {count} commits that origin lacks", desired,
                     work="push main to origin", authority=CONFIRM, diagnosis="init runs git push origin main after your confirmation")
     if clone.main_behind:
         return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}, behind origin at {clone.remote_main[:7]}", desired,
-                    blocked=True, diagnosis="bring main up to date first: git pull --ff-only origin main")
+                    blocked=True, diagnosis=f"bring main up to date first: {shell.in_words('git pull --ff-only origin main')}")
     if clone.main_ahead is None:
         return Step("default-branch", CLONE, f"main is at {clone.local_main[:7]}, origin has it at {clone.remote_main[:7]}",
                     desired, blocked=True, diagnosis="bring the local branch main and the one of origin together first")
@@ -396,10 +397,11 @@ def _file_steps(clone: Clone, baseline: Baseline, files: dict[str, bytes], reaso
         desired = f"{path} on main" + ("" if path in OWN_FILES else ", the version the factory ships")
         step_id = f"file {path}"
         if on_main in (SAME, PRESENT):
-            note = {MISSING: f"the working tree lacks it: git checkout -- {path}",
+            note = {MISSING: f"the working tree lacks it: {shell.in_words(shell.line(f'git checkout -- {path}'))}",
                     DIFFERS: "the working tree differs from main"}.get(in_tree, "")
             if path == POLICY_PATH and not clone.signed_policy:
-                note = f"not signed yet; a session needs: ssh-keygen -Y sign -f <human key> -n {NAMESPACE} {POLICY_PATH}"
+                note = ("not signed yet; a session needs: "
+                        + shell.in_words(shell.line(f'ssh-keygen -Y sign -f "<human key>" -n {NAMESPACE} {POLICY_PATH}')))
             steps.append(Step(step_id, FILE, "on main", desired, diagnosis=note))
         elif on_main == DIFFERS:
             steps.append(Step(step_id, FILE, "on main with other content", desired, blocked=True,
@@ -466,7 +468,8 @@ def _publish_step(clone: Clone, baseline: Baseline) -> Step | None:
     if isinstance(baseline.publish, dict):
         number = baseline.publish["number"]
         return Step("publish", KEY, f"pull request #{number} is open", desired, waiting=True, authority=GITHUB,
-                    work="merge the pull request", diagnosis=f"factory merge owner {number}; then git switch main and git pull")
+                    work="merge the pull request", diagnosis=f"{shell.in_words(f'factory merge owner {number}')}, then {shell.in_words('git switch main')} "
+                                                            f"and {shell.in_words('git pull')}")
     if clone.owner_ahead:
         if clone.remote_owner == clone.head_commit:
             return Step("publish", KEY, f"{OWNER_BRANCH} is on origin, without a pull request", desired, authority=CONFIRM,
@@ -513,8 +516,8 @@ def _rule_waits_for(clone: Clone, baseline: Baseline) -> str:
 
 
 RUNS_HOW = ("the rule can name a check only after it has run once: open a pull request from any branch, add the label "
-            "factory-recheck to it (gh pr edit <number> --add-label factory-recheck), wait for both runs to end (red is fine), "
-            "then run factory init again")
+            f"factory-recheck to it: {shell.in_words('gh pr edit NUMBER --add-label factory-recheck')}, wait for both runs to end (red is "
+            f"fine), then run {shell.in_words('factory init')} again")
 
 
 def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
@@ -542,7 +545,7 @@ def _github_steps(clone: Clone, baseline: Baseline) -> list[Step]:
             steps.append(Step(step_id, REMOTE, "as desired", desired))
         elif step_id == "github signing key":
             steps.append(Step(step_id, KEY, "; ".join(found), desired, work="add the public key of the owner as an SSH signing key "
-                              "of the account", authority=GITHUB, diagnosis="gh ssh-key add --type signing <public key file>; "
+                              "of the account", authority=GITHUB, diagnosis=shell.in_words('gh ssh-key add --type signing "<public key file>"') + "; "
                               "init never adds a key to an account"))
         elif step_id == "github protection main" and (waits := _rule_waits_for(clone, baseline)):
             steps.append(Step(step_id, REMOTE, "; ".join(found), desired, work=f"set {name}", waiting=True, authority=GITHUB,

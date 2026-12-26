@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 
-from factory import project_github, project_init, project_publish, project_setup
+from factory import project_github, project_init, project_publish, project_setup, shell
 from factory.merge_rule import GitHubError
 from factory.project_publish import OWNER_BRANCH, PublishError
 from factory.records_branch import RECORDS_BRANCH, RecordsInvalid, WriteRefused
@@ -80,7 +80,7 @@ def _github_item(context, step: project_init.Step, github, confirm, again: bool)
     changes = project_github.changes_for(step.id, github)
     if not changes:
         return (f"{step.id}: {step.observed}. init lowers no setting, so this stays as it is; change it yourself on GitHub "
-                "if you want the baseline exactly, then run factory init again")
+                f"if you want the baseline exactly, then run {shell.in_words('factory init')} again")
     if again:
         raise NotKept(f"{step.id} was set, but reading it back still shows: {step.observed}")
     for change in changes:

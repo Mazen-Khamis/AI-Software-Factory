@@ -28,7 +28,7 @@ export function NextStep({of}:{of:RunRow['next']}) {
   if (readOnly) return null
   if (!of) return <Value of={undefined}/>
   return <div>{of.who && <strong className={of.who === 'owner' ? 'attention' : 'running'}>{WHO[of.who]}</strong>} {of.text}
-    {of.command && <p><Command text={of.command}/></p>}</div>
+    {of.command && <p><Command text={of.command} powershell={of.powershell}/></p>}</div>
 }
 
 // The job of this server on the row; nothing when none works on it.

@@ -29,7 +29,7 @@ export function Proposals({data,project}:{data?:ProposalsData, project?:string})
         since {proposal.since ?? 'not available'}<span>{proposal.fact ?? 'Fact not available'}</span></summary>
       <p>{proposal.reason ?? 'Reason not available'}</p>
       <p>Evidence · {proposal.evidence?.length ? proposal.evidence.map(item => <code key={item.ref}>{item.ref} </code>) : 'none'}</p>
-      {proposal.command && <Command text={proposal.command}/>}
+      {proposal.command && <Command text={proposal.command} powershell={proposal.powershell}/>}
       {proposal.id && <Command text={'factory gm dismiss ' + proposal.id}/>}
     </details>)}
   </section>

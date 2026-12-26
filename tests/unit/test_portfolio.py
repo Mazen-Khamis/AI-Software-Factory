@@ -8,6 +8,7 @@ import shutil
 
 import pytest
 
+from factory import shell
 from factory.cli import commands
 from factory.application import overview as overview_view, seams
 from helpers.cli_project import CliProject, other_project
@@ -111,7 +112,7 @@ def test_without_a_registered_project_the_portfolio_says_so_and_names_the_comman
     made = CliProject(tmp_path, monkeypatch, capsys)
     answer = made.factory("portfolio")
     assert answer.code == 0 and answer.out.startswith("no project is registered in ") and "projects.toml" in answer.out
-    assert answer.next == "register a project: factory projects add FOLDER"
+    assert answer.next == f"register a project: factory projects add FOLDER ({shell.name()})"
     data = made.factory("portfolio", "--json").json["data"]
     assert data["projects"] == [] and data["inbox"] == [] and data["totals"]["projects"] == 0
 
