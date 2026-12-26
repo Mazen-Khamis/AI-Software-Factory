@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/ship.schema.json",
+  "title": "data of `factory ship --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "factory": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "change": {
+                "enum": [
+                  "changed",
+                  "new"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "change"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pushed": {
+          "type": "boolean"
+        },
+        "protected": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "ok",
+              "detail"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "project",
+        "dry_run",
+        "repository",
+        "before",
+        "factory",
+        "files",
+        "warnings",
+        "commit",
+        "pushed",
+        "protected",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

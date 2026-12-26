@@ -20,7 +20,7 @@ STATE = r"^sha256:[0-9a-f]{64}$"
 OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platform", "interrupted"]
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
-            "decide", "merge", "shipped", "use", "serve", "export", "session open", "session status", "session close",
+            "decide", "merge", "ship", "shipped", "use", "serve", "export", "session open", "session status", "session close",
             "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -249,6 +249,10 @@ DATA = {
         obj({"run": s(RUN), "task": task, "merged": flag, "action": text, "reasons": many(text), "written": many(text),
              "pull_request": maybe(number), "merge_commit": maybe(s(COMMIT))}),
         obj({"branch": text, "merged": flag, "action": text, "reasons": many(text), "pull_request": maybe(number)})]},
+    # the exception of ADR-0008 as one command: what it brings, and which state it left (pushed, protected)
+    "ship": obj({"dry_run": flag, "repository": text, "before": s(COMMIT), "factory": s(COMMIT),
+                 "files": many(obj({"path": text, "change": {"enum": ["changed", "new"]}})), "warnings": many(text),
+                 "commit": maybe(s(COMMIT)), "pushed": flag, "protected": flag, "checks": many(check)}),
     "shipped": obj({"before": s(COMMIT), "factory": s(COMMIT), "checks": many(check)}),
     "use": obj({"rows": many(use_row)}),
     # the catalog of roles and the rules (RC-016, ADR-0020, proposed; FR-185, IR-033): the configured model and provider

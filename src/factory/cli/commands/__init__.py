@@ -57,7 +57,7 @@ from factory.cli.commands.read import (  # noqa: F401
     workflow,
 )
 from factory.cli.commands.session import session_close, session_open, session_status  # noqa: F401
-from factory.cli.commands.setup import confirm, doctor, init, shipped  # noqa: F401
+from factory.cli.commands.setup import confirm, doctor, init, ship, shipped  # noqa: F401
 from factory.cli.commands.task import (  # noqa: F401
     approve_change_command,
     approve_task,

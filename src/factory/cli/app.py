@@ -39,6 +39,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory decide BLK-… retry --note "…"   decide a blocker                      (human key)
   factory merge RUN-…                     merge an approved change              (recording key)
   factory merge owner owner/…             merge a change of the owner
+  factory ship [--dry-run]                replace the shipped files of a project (ADR-0008) (human key)
   factory shipped --before … --factory …  the check after replacing shipped files
   factory use                             use per access and model
   factory serve [--mock] [--session]      the command center on 127.0.0.1; with --session a session per project
@@ -55,7 +56,7 @@ in your home folder. Exit codes: 0 done, 1 refused or blocked, 2 wrong use,
 
 
 # The subcommands that sign with the human key: a refused signature names that key, the others the recording key.
-HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open")
+HUMAN_KEY_COMMANDS = ("approve task", "approve change", "reject", "decide", "session open", "ship")
 
 
 # What --session means for an operation of the owner's authority that the command center asks for (ADR-0022, FR-192).
@@ -260,6 +261,13 @@ def build_parser() -> Parser:
     made = add("merge", commands.merge, "Merge the approved change of a run, only if every condition of the factory holds "
                                         "(recording key). With `owner`: merge the pull request of an owner branch (ADR-0009).")
     made.add_argument("target", nargs="+", metavar="RUN-… | owner owner/TOPIC", help="the run, or the word owner and the owner branch")
+    made = add("ship", commands.ship, "Replace the shipped files of the project by the exception of ADR-0008, point 5: one commit with "
+               "exactly the files that differ, signed with your human key and checked first; then, after your confirmation, "
+               "\"Do not allow bypassing the above settings\" of main is lifted, the commit pushed, and the setting set again at "
+               "once and read back; then the check of factory shipped. Stops at the first error and says what it left; run it "
+               "again to go on. Only for you, in a terminal of your own, from a clean main of the factory (ADR-0014).")
+    made.add_argument("--dry-run", action="store_true", default=False, dest="dry_run",
+                      help="show the files and the steps and change nothing, locally or on GitHub")
     made = add("shipped", commands.shipped, "The check after shipped files were replaced by hand (ADR-0008, point 5). Reads only.")
     made.add_argument("--before", required=True, type=_commit, metavar="COMMIT",
                       help="the head of the default branch of the project before the exception")

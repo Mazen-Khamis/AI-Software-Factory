@@ -1,0 +1,452 @@
+"""Tests of `factory ship` (issue #153): the owner's exception of ADR-0008, point 5, as one command.
+
+Throwaway repositories and keys, and a simulated GitHub whose `main` refuses a push while its protection holds for
+administrators: a hook of the bare repository asks for the setting the fake holds. Nothing reaches a network.
+"""
+
+import signal
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from factory import draft, project_publish
+from factory.application import guard, seams, ship
+from factory.application.config import NO_HUMAN_KEY
+from factory.center import routes
+from factory.cli import commands
+from factory.project_publish import PublishError
+from factory.project_setup import shipped_files
+from factory.verification import GhCli, GitHubError
+from helpers.cli_project import CliProject
+from helpers.fake_github import FakeGitHub
+from helpers.packages import add_remote
+from helpers.records_project import Project, public
+
+GATE, WORKFLOW, NEW = ".factory/gate/approval_gate.py", ".github/workflows/verify-trusted.yml", ".github/workflows/later.yml"
+FOLDER = "src/factory/project_files/"
+RESTORE = "gh api --method POST repos/owner/trusscalc/branches/main/protection/enforce_admins"
+PAGE = "https://github.com/owner/trusscalc/settings/branches"
+LIFT, RESET = ("set_enforce_admins", False), ("set_enforce_admins", True)
+HOOK = """#!/bin/sh
+while read old new ref; do
+  [ "$ref" != refs/heads/main ] || [ -e "$GIT_DIR/lifted" ] || { echo "GH006: Protected branch update failed" >&2; exit 1; }
+done
+"""
+
+
+class GuardedGitHub(FakeGitHub):
+    """GitHub whose main takes a push only while the setting is lifted."""
+
+    def __init__(self, remote):
+        super().__init__()
+        self.remote = remote
+        hook = remote / "hooks" / "pre-receive"
+        hook.write_bytes(HOOK.encode())
+        hook.chmod(0o755)
+
+    def set_enforce_admins(self, branch, enabled):
+        super().set_enforce_admins(branch, enabled)
+        (self.remote / "lifted").unlink(missing_ok=True) if enabled else (self.remote / "lifted").write_bytes(b"")
+
+
+class Shipping:
+    """A project with the shipped files of today, a factory whose merged main holds newer ones, and `factory ship`."""
+
+    def __init__(self, tmp_path, monkeypatch, capsys):
+        self.cli = CliProject(tmp_path, monkeypatch, capsys)
+        self.project, self.monkeypatch = self.cli.project, monkeypatch
+        self.project.git("reset", "--quiet", "--hard", "main")
+        self.github = self.cli.github = GuardedGitHub(self.cli.remote)
+        self.github.set_up(public(self.project.human))
+        self.before = self.project.main
+        self.new = {**shipped_files(), GATE: shipped_files()[GATE] + b"# newer\n", WORKFLOW: shipped_files()[WORKFLOW] + b"# newer\n",
+                    NEW: b"name: later\n"}
+        (tmp_path / "other").mkdir()
+        self.factory = Project(tmp_path / "other", name="factory")
+        self.factory.commit("main", {FOLDER + path: content for path, content in self.new.items()})
+        self.factory.git("reset", "--quiet", "--hard", "main")
+        add_remote(self.factory)
+        self.answers, self.questions, self.pushes = [], [], []
+        monkeypatch.setattr(guard, "FACTORY", self.factory.repo)
+        monkeypatch.setattr(commands, "confirm", self.confirm)
+        self.on_push(lambda push: push())
+
+    def confirm(self, out, question):
+        self.questions.append(question)
+        return self.answers.pop(0)
+
+    def on_push(self, act):
+        """`act` gets the real push of the window as a function and decides what becomes of it."""
+        def push_commit(repo, commit, branch, *, rehearse=False):
+            self.pushes.append(("rehearsed" if rehearse else "pushed", self.github.protection["enforce_admins"]["enabled"]))
+            if rehearse:
+                return project_publish.push_commit(repo, commit, branch, rehearse=True)
+            return act(lambda: project_publish.push_commit(repo, commit, branch))
+        self.monkeypatch.setattr(ship, "push_commit", push_commit)
+
+    def ship(self, *arguments, answers=(True,)):
+        self.answers[:] = answers
+        return self.cli.factory("ship", *arguments)
+
+    @property
+    def protected(self):
+        return self.github.protection["enforce_admins"]["enabled"]
+
+    def untouched(self):
+        """Nothing changed: no setting was sent, and both repositories are where they were."""
+        return self.github.sent == [] and self.cli.remote_main() == self.project.main == self.before
+
+    def shipped(self):
+        """main holds one commit on the head before with the files of the factory, and the protection holds."""
+        head = self.cli.remote_main()
+        assert self.project.git("rev-parse", f"{head}^") == self.before and self.protected
+        for path in self.new:
+            assert self.project.git("rev-parse", f"{head}:{path}") == self.factory.git("rev-parse", f"main:{FOLDER}{path}"), path
+        return True
+
+
+@pytest.fixture
+def made(tmp_path, monkeypatch, capsys):
+    return Shipping(tmp_path, monkeypatch, capsys)
+
+
+# --------------------------------------------------------------- the whole way
+
+@pytest.mark.req("FR-033", "SR-023", "SR-024")
+def test_ship_brings_the_files_by_one_signed_commit_and_lifts_the_protection_for_the_push_only(made):
+    """Issue #153: the whole way passes."""
+    answer = made.ship("--json")
+    assert answer.code == 0 and answer.json["outcome"] == "done", answer
+    head, data = made.cli.remote_main(), answer.json["data"]
+    assert made.shipped() and data["commit"] == head and data["pushed"] and data["protected"]
+    assert made.project.git("diff", "--name-only", made.before, head).split() == sorted([GATE, WORKFLOW, NEW])
+    assert data["files"] == [{"path": GATE, "change": "changed"}, {"path": NEW, "change": "new"}, {"path": WORKFLOW, "change": "changed"}]
+    assert [check["ok"] for check in data["checks"]] == [True] * 5
+    message = made.project.git("log", "-1", "--format=%B", head)
+    assert f"Factory commit: {made.factory.head('main')}" in message and f"Head before: {made.before}" in message
+    # one setting is changed and nothing else; the push is all that lies between, and it was rehearsed before
+    assert made.github.sent == [LIFT, RESET] and made.pushes == [("rehearsed", True), ("pushed", False)]
+    first = made.github.calls.index("set_enforce_admins")
+    assert made.github.calls[first + 1:first + 3] == ["set_enforce_admins", "branch_protection"]     # set again, then read back
+    assert made.project.main == head and made.project.git("status", "--porcelain") == ""
+    assert made.questions == [f'Lift "Do not allow bypassing the above settings" of main on owner/trusscalc, push {head[:7]}, and set '
+                              "it again at once? [y/N]"]
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+@pytest.mark.req("FR-033", "SR-006")
+def test_what_is_signed_is_shown_before_the_passphrase_is_asked(made, monkeypatch, capsys):
+    """CL-07 for this command: ssh-keygen asks for the passphrase inside the signature."""
+    shown, sign = [], draft._sign
+    monkeypatch.setattr(draft, "_sign", lambda *args: (shown.append(capsys.readouterr().out), sign(*args))[1])
+    assert made.ship().code == 0 and len(shown) == 1
+    for text in (f"head before: {made.before}", f"commit of the factory: {made.factory.head('main')}", GATE, WORKFLOW, NEW,
+                 f"signing the commit with the human key {made.project.human}"):
+        assert text in shown[0], text
+
+
+@pytest.mark.req("SR-023")
+def test_ship_says_that_the_states_need_a_new_approval_and_a_repeat_makes_the_check_again(made):
+    answer = made.ship()
+    assert "every task and every plan needs a new approval of its states" in answer.out
+    assert "all checks hold: keep this output with the verification record" in answer.out
+    assert answer.next == "factory init"                                    # a new workflow needs its event policy (7.3)
+    again = made.ship(answers=())
+    assert again.code == 0 and "this is its check" in again.out and "all checks hold" in again.out
+    assert made.github.sent == [LIFT, RESET]
+
+
+@pytest.mark.req("SR-023")
+def test_dry_run_shows_exactly_what_a_run_does_and_changes_nothing(made, monkeypatch):
+    monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)          # it reads only, so it needs no person
+    answer = made.ship("--dry-run", answers=())
+    assert answer.code == 0 and made.untouched() and made.pushes == [] and answer.next == "factory ship"
+    for text in (made.before, made.factory.head("main"), f"changed  {GATE}", f"new      {NEW}", "owner/trusscalc",
+                 "exactly these 3 files", "nothing was changed"):
+        assert text in answer.out, text
+    assert not made.github.WRITES & set(made.github.calls)
+    assert made.ship("--dry-run", "--json", answers=()).json["data"]["dry_run"] is True
+
+
+@pytest.mark.req("SR-023")
+def test_nothing_differs_and_a_declined_confirmation_change_nothing(made):
+    declined = made.ship(answers=(False,))
+    assert declined.code == 0 and made.untouched() and "nothing was pushed and no setting was changed" in declined.out
+    made.factory.commit("main", {FOLDER + NEW: None, **{FOLDER + path: content for path, content in shipped_files().items()}})
+    made.factory.git("reset", "--quiet", "--hard", "main")
+    made.factory.git("push", "--quiet", "origin", "main")
+    answer = made.ship("--json", answers=())
+    assert answer.code == 0 and answer.json["outcome"] == "nothing_to_do" and made.untouched()
+
+
+@pytest.mark.req("SR-024")
+def test_files_reach_the_project_byte_for_byte_also_where_git_writes_crlf_into_the_working_folders(made):
+    """Windows: a clone with core.autocrlf holds CRLF in its folder; the commit holds what the factory committed."""
+    for repository in (made.project, made.factory):
+        repository.git("config", "core.autocrlf", "true")
+    (made.factory.repo / FOLDER / GATE).write_bytes(made.new[GATE].replace(b"\n", b"\r\n"))
+    made.factory.git("add", "--renormalize", ".")
+    assert made.ship().code == 0 and made.shipped()
+    blob = subprocess.run(["git", "-C", str(made.cli.remote), "show", f"main:{GATE}"], capture_output=True, check=True).stdout
+    assert blob == made.new[GATE] and b"\r" not in blob
+    assert made.project.git("status", "--porcelain") == ""
+
+
+# --------------------------------------------- refused before anything changes
+
+def no_terminal(made):
+    made.monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)
+
+
+def dirty_factory(made):
+    made.monkeypatch.setattr(guard, "problem", lambda folder=None: "it has changes that are not committed: x.py")
+
+
+def unmerged_factory(made):
+    made.factory.commit("main", {"README.md": b"not merged\n"})
+
+
+def factory_without_origin(made):
+    made.factory.git("remote", "remove", "origin")
+
+
+def changed_file(made):
+    (made.project.repo / "README.md").write_bytes(b"edited\n")
+
+
+def unknown_file(made):
+    (made.project.repo / "note.txt").write_bytes(b"mine\n")
+
+
+def local_main_ahead(made):
+    made.project.commit("main", {"README.md": b"local only\n"})
+    made.project.git("reset", "--quiet", "--hard", "main")
+    made.before = made.cli.remote_main()
+
+
+def rule_without_a_check(made):
+    made.github.protect(required_status_checks={"strict": True, "contexts": ["verify-trusted"],
+                                                "checks": [{"context": "verify-trusted", "app_id": 15368}]})
+
+
+def no_rule(made):
+    made.github.protection = None
+
+
+def another_repository(made):
+    made.monkeypatch.setattr(made.github, "branch", lambda name: {"sha": "e" * 40, "tree": "e" * 40})
+
+
+def recording_key(made):
+    made.monkeypatch.setenv("FACTORY_HUMAN_KEY", str(made.project.factory))
+
+
+def unknown_key(made):
+    made.monkeypatch.setenv("FACTORY_HUMAN_KEY", str(made.project.stranger))
+
+
+def unusable_key(made):
+    made.project.human.write_bytes(b"no private key\n")
+
+
+def other_file_in_the_commit(made):
+    tree_with = draft._tree_with
+    made.monkeypatch.setattr(draft, "_tree_with", lambda repo, parent, files: tree_with(repo, parent, {**files, "src/extra.py": b"x\n"}))
+
+
+def no_way_to_push(made):
+    made.project.git("remote", "set-url", "--push", "origin", str(made.cli.tmp / "gone.git"))
+
+
+def held_file(made):
+    """Windows raises PermissionError for a file another program holds."""
+    opened = Path.open
+
+    def refuse(self, mode="r", *args, **kwargs):
+        if mode == "r+b" and self.name == "approval_gate.py":
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process", str(self))
+        return opened(self, mode, *args, **kwargs)
+    made.monkeypatch.setattr(Path, "open", refuse)
+
+
+@pytest.mark.req("SR-023", "FR-033", "SR-006")
+@pytest.mark.parametrize("spoil, code, error", [
+    (no_terminal, 3, "no_terminal"), (dirty_factory, 3, "checkout_not_released"), (unmerged_factory, 1, "factory_not_merged"),
+    (factory_without_origin, 1, "factory_not_merged"), (changed_file, 1, "project_not_clean"), (unknown_file, 1, "project_not_clean"),
+    (local_main_ahead, 1, "main_not_current"), (rule_without_a_check, 1, "protection_incomplete"), (no_rule, 1, "protection_incomplete"),
+    (another_repository, 1, "repository_differs"), (recording_key, 1, "key_not_human"), (unknown_key, 1, "key_not_on_list"),
+    (unusable_key, 1, "signature_failed"), (other_file_in_the_commit, 1, "commit_refused"), (no_way_to_push, 1, "push_not_possible"),
+    (held_file, 3, "file_held")], ids=lambda value: getattr(value, "__name__", None))
+def test_ship_is_refused_before_anything_changes(made, spoil, code, error):
+    spoil(made)
+    answer = made.ship("--json", answers=())                                # it never comes to a question
+    assert answer.code == code and answer.json["error"]["code"] == error, answer
+    assert made.github.sent == [] and made.cli.remote_main() == made.before and made.questions == []
+    assert answer.json["next"]
+
+
+@pytest.mark.req("SR-006", "SR-055")
+@pytest.mark.parametrize("arguments", [(), ("--dry-run",)])
+def test_the_server_and_what_it_starts_never_ship(made, monkeypatch, arguments):
+    monkeypatch.setenv(NO_HUMAN_KEY, "1")
+    answer = made.ship(*arguments, answers=())
+    assert answer.code == 3 and "only the owner ships" in answer.err and made.untouched() and made.github.calls == []
+
+
+@pytest.mark.req("SR-006", "IR-035")
+def test_no_route_of_the_command_center_asks_for_ship():
+    assert '"ship"' not in Path(routes.__file__).read_text(encoding="utf-8")
+
+
+# ------------------------------------------- while the protection is lifted
+
+def refused_push(push):
+    raise PublishError("the push of main was refused: remote: GH006")
+
+
+def interrupted_push(push):
+    signal.raise_signal(signal.SIGINT)                                       # Ctrl+C reaches the core and Git alike
+    raise PublishError("the push of main was refused: ")
+
+
+def raised_interruption(push):
+    raise KeyboardInterrupt
+
+
+@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.parametrize("act, code, said", [
+    (refused_push, 1, "GH006"), (interrupted_push, 130, "interrupted"), (raised_interruption, 1, "KeyboardInterrupt")])
+def test_a_push_that_fails_leaves_main_protected_and_as_it_was_and_the_next_run_goes_on(made, act, code, said):
+    made.on_push(act)
+    answer = made.ship()
+    assert answer.code == code and said in answer.out, answer
+    assert "main is still at " + made.before in answer.out and "the protection is set again" in answer.out.replace("The p", "the p")
+    assert made.protected and made.github.sent == [LIFT, RESET] and answer.next == "factory ship"
+    assert made.project.main == made.cli.remote_main() == made.before and made.project.git("status", "--porcelain") == ""
+    made.on_push(lambda push: push())
+    assert made.ship().code == 0 and made.shipped()
+
+
+@pytest.mark.req("FR-033", "SR-023")
+def test_ctrl_c_during_a_push_that_arrives_and_a_window_closed_before_the_check_are_checked_by_the_next_run(made):
+    """Pushed but not checked: the run says so; after the pull it names, the next one makes the check."""
+    made.on_push(lambda push: (signal.raise_signal(signal.SIGINT), push()))
+    answer = made.ship()
+    assert answer.code == 130 and "is on main, and the protection is set again" in answer.out and made.shipped()
+    behind = made.ship(answers=())
+    assert behind.code == 1 and behind.next == "git pull --ff-only origin main"
+    made.cli.pull_main()
+    checked = made.ship(answers=())
+    assert checked.code == 0 and "all checks hold" in checked.out and made.github.sent == [LIFT, RESET]
+
+
+@pytest.mark.req("FR-033", "SR-023")
+def test_ctrl_c_during_the_lift_pushes_nothing_and_sets_the_protection_again(made, monkeypatch):
+    lift = made.github.set_enforce_admins
+
+    def interrupted(branch, enabled):
+        lift(branch, enabled)
+        if not enabled:
+            signal.raise_signal(signal.SIGINT)
+    monkeypatch.setattr(made.github, "set_enforce_admins", interrupted)
+    assert made.ship().code == 130 and made.protected and made.pushes == [("rehearsed", True)]
+    assert made.cli.remote_main() == made.before
+
+
+@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.parametrize("lifted", [True, False], ids=["it was lifted all the same", "it was refused"])
+def test_an_unclear_answer_to_the_lift_is_followed_by_setting_it_again(made, monkeypatch, lifted):
+    send = made.github.set_enforce_admins
+
+    def unclear(branch, enabled):
+        if enabled or lifted:
+            send(branch, enabled)
+        if not enabled:
+            raise GitHubError("gh api DELETE …/enforce_admins could not be run: TimeoutExpired")
+    monkeypatch.setattr(made.github, "set_enforce_admins", unclear)
+    answer = made.ship()
+    assert answer.code == 1 and "TimeoutExpired" in answer.out and "The protection is set again" in answer.out
+    assert made.protected and made.github.sent[-1] == RESET and made.cli.remote_main() == made.before
+    assert ("pushed", False) not in made.pushes
+
+
+def restore_fails(made, times):
+    """GitHub does not take the setting back for this many attempts."""
+    send, left = made.github.set_enforce_admins, [times]
+
+    def failing(branch, enabled):
+        if enabled and left[0]:
+            left[0] -= 1
+            raise GitHubError("HTTP 502")
+        send(branch, enabled)
+    made.monkeypatch.setattr(made.github, "set_enforce_admins", failing)
+    return left
+
+
+@pytest.mark.req("FR-033", "SR-023")
+def test_setting_the_protection_again_is_tried_several_times_and_counts_only_when_read_back(made):
+    left = restore_fails(made, len(ship.PAUSES) - 1)
+    assert made.ship().code == 0 and left == [0] and made.shipped()
+
+
+@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.parametrize("push_fails", [False, True])
+def test_a_protection_that_stays_lifted_ends_with_the_command_and_the_page_and_the_next_run_repairs_it(made, push_fails):
+    left = restore_fails(made, len(ship.PAUSES))
+    if push_fails:
+        made.on_push(refused_push)
+    answer = made.ship()
+    assert answer.code == 4 and not made.protected
+    assert "THE PROTECTION OF main IS STILL LIFTED" in answer.err and answer.err.rstrip().splitlines()[-1] == PAGE
+    assert answer.next == RESTORE and ("still at " + made.before if push_fails else "is on main") in answer.err
+
+    shown = made.ship("--dry-run", answers=())                              # says it, and changes nothing
+    assert shown.code == 1 and "already lifted" in shown.out and shown.next == RESTORE and not made.protected
+    declined = made.ship(answers=(False,))
+    assert declined.code == 1 and declined.next == RESTORE and PAGE in declined.out and not made.protected
+    assert left == [0]
+
+    if not push_fails:
+        made.cli.pull_main()
+    made.on_push(lambda push: push())
+    repaired = made.ship(answers=(True, True) if push_fails else (True,))
+    assert repaired.code == 0 and "Set it again now? [y/N]" in made.questions and "all checks hold" in repaired.out
+    assert made.shipped()
+
+
+# ------------------------------------------------------- the scope and Windows
+
+@pytest.mark.req("FR-033")
+def test_a_login_without_the_scope_workflow_is_named_before_the_passphrase(made):
+    made.github.scopes = frozenset({"repo"})
+    assert "gh auth refresh -h github.com -s workflow" in made.ship("--dry-run", answers=()).out
+
+    def refuse(push):
+        raise PublishError("refusing to allow an OAuth App to create or update workflow `x.yml` without `workflow` scope")
+    made.on_push(refuse)
+    answer = made.ship()
+    assert answer.code == 1 and made.protected and answer.next == "gh auth refresh -h github.com -s workflow"
+    assert answer.out.index("lacks the scope workflow") < answer.out.index("signing the commit")
+    made.github.scopes = None                                               # a fine-grained token names no scopes
+    assert "Warning" not in made.ship("--dry-run", answers=()).out
+
+
+@pytest.mark.req("FR-033")
+def test_scopes_are_read_from_the_header_and_nothing_else(monkeypatch):
+    head = "HTTP/2.0 200 OK\r\nX-Oauth-Scopes: gist, repo, workflow\r\n\r\n"
+    monkeypatch.setattr(GhCli, "_run", lambda self, *args, **more: head + '{"login": "owner"}')
+    assert GhCli("owner/name").token_scopes() == {"gist", "repo", "workflow"}
+    monkeypatch.setattr(GhCli, "_run", lambda self, *args, **more: 'HTTP/2.0 200 OK\r\n\r\n{"bio": "\\nX-Oauth-Scopes: repo"}')
+    assert GhCli("owner/name").token_scopes() is None
+
+
+@pytest.mark.req("SR-023")
+def test_a_file_held_after_the_push_leaves_a_finished_exception_and_names_the_pull(made, monkeypatch):
+    """Windows: Git cannot replace a file another program opened meanwhile."""
+    def refuse(repo, commit):
+        raise PublishError("the local branch could not be moved: error: unable to unlink old 'x': Permission denied")
+    monkeypatch.setattr(ship, "forward", refuse)
+    answer = made.ship("--json")
+    assert answer.code == 3 and answer.json["error"]["code"] == "local_main_behind" and made.shipped()
+    assert answer.json["next"] == {"command": "git pull --ff-only origin main"} and answer.json["data"]["pushed"]

@@ -50,7 +50,7 @@ IDENTITY = "https://github.com/owner/trusscalc/.github/workflows/verify-trusted.
 class FakeGitHub(GitHub):
     # Every method that changes something on GitHub. A reading command and a dry run reach none of them.
     WRITES = frozenset({"create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request",
-                        "set_branch_protection", "create_ruleset", "update_ruleset", "set_workflow_permissions", "set_security",
+                        "set_branch_protection", "set_enforce_admins", "create_ruleset", "update_ruleset", "set_workflow_permissions", "set_security",
                         "create_event_policy", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions"})
 
     def __init__(self, heads=None):
@@ -86,6 +86,7 @@ class FakeGitHub(GitHub):
         self.fork_policy = {"approval_policy": "all_external_contributors"}
         self.actions = {"enabled": True, "allowed_actions": "selected"}
         self.selected = {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": []}
+        self.scopes = frozenset({"repo", "workflow"})     # of the login of gh; None: GitHub names none
         self.refuse = {}                      # method -> the error GitHub answers instead of doing it
 
     def _called(self, name):
@@ -304,6 +305,15 @@ class FakeGitHub(GitHub):
         self._called("set_selected_actions")
         self.sent.append(("set_selected_actions", copy.deepcopy(body)))
         self.selected = copy.deepcopy(body)
+
+    def set_enforce_admins(self, branch, enabled):
+        self._called("set_enforce_admins")
+        self.sent.append(("set_enforce_admins", enabled))
+        self.protection["enforce_admins"] = {"enabled": enabled}
+
+    def token_scopes(self):
+        self._called("token_scopes")
+        return self.scopes
 
     def set_branch_protection(self, branch, body):
         self._called("set_branch_protection")

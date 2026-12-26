@@ -165,7 +165,7 @@ Before the owner change, `main` of the project must hold the files the factory s
 factory doctor
 ```
 
-The line `shipped files` must say `ok`. If it says `MISSING`, it names each file that differs. They are replaced by you alone, by the exception of ADR-0008, point 5, as integration-setup.md, section 16, gives it step by step; its last step is the check `factory shipped --before <head before> --factory <commit of the factory>`, which must end with `all checks hold` and exit code 0. No command of `factory` replaces the files: the exception is a signed commit of yours with one setting of the protection rule lifted for minutes.
+The line `shipped files` must say `ok`. If it says `MISSING`, it names each file that differs. They are replaced by you alone, by the exception of ADR-0008, point 5, as integration-setup.md, section 16, gives it step by step; its last step is the check `factory shipped --before <head before> --factory <commit of the factory>`, which must end with `all checks hold` and exit code 0. `factory ship`, started by you in your own window, does the same steps as one command (26 Dec 2026, issue #153): the exception is a signed commit of yours with one setting of the protection rule lifted for the push.
 
 Afterwards `factory doctor` gives nine of nine, and `main` of the project has moved: pull it (`git pull --ff-only origin main`).
 

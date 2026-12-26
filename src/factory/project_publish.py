@@ -8,6 +8,8 @@ the temporary lift of ADR-0008 stays outside `init`.
 
     commit_signed       commit exactly the named files, signed with the human key, on main or the owner branch
     push                push one branch to origin, with the owner's credentials at the terminal
+    push_commit         push one commit as the head of a branch, or rehearse it (`factory ship`)
+    forward             move the branch that is checked out forward to a commit, as `git pull --ff-only` would
     fetch               bring one branch of origin here
     configure_signing   gpg.format ssh and user.signingkey the .pub file of the human key, in the clone
     open_pull_request   the pull request of the owner branch
@@ -81,6 +83,22 @@ def push(repo: Path | str, branch: str) -> None:
     done = _git(repo, "push", "--quiet", "--set-upstream", REMOTE, f"refs/heads/{branch}:refs/heads/{branch}", interactive=True)
     if done.returncode != 0:
         raise PublishError(f"the push of {branch} was refused: {_text(done)}")
+
+
+def push_commit(repo: Path | str, commit: str, branch: str, *, rehearse: bool = False) -> None:
+    """Push the commit as the head of the branch, never by force. With `rehearse`, origin and the credentials are asked and
+    nothing is pushed. A transfer that stands still for a minute ends, so that a push cannot wait without end."""
+    done = _git(repo, "-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=60", "push", "--quiet",
+                *(["--dry-run"] if rehearse else []), REMOTE, f"{commit}:refs/heads/{branch}", interactive=True)
+    if done.returncode != 0:
+        raise PublishError(f"the push of {commit[:7]} to {branch} was refused: {_text(done)}")
+
+
+def forward(repo: Path | str, commit: str) -> None:
+    """Move the branch that is checked out, and its files, forward to the commit."""
+    done = _git(repo, "merge", "--ff-only", "--quiet", commit)
+    if done.returncode != 0:
+        raise PublishError(f"the local branch could not be moved to {commit[:7]}: {_text(done)}")
 
 
 def fetch(repo: Path | str, branch: str) -> None:

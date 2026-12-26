@@ -222,6 +222,14 @@ class GitHub(ABC):
         """`PUT …/branches/{branch}/protection`."""
 
     @abstractmethod
+    def set_enforce_admins(self, branch: str, enabled: bool) -> None:
+        """`POST` or `DELETE …/branches/{branch}/protection/enforce_admins`: this one setting of the rule and nothing else."""
+
+    @abstractmethod
+    def token_scopes(self) -> frozenset[str] | None:
+        """The scopes of the login of `gh`, from the header `X-OAuth-Scopes`; None if GitHub names none (a fine-grained token)."""
+
+    @abstractmethod
     def set_fork_pr_approval(self, body: dict[str, Any]) -> None:
         """`PUT …/actions/permissions/fork-pr-contributor-approval`."""
 
@@ -474,6 +482,15 @@ class GhCli(GitHub):
 
     def set_branch_protection(self, branch: str, body: dict[str, Any]) -> None:
         self._send("PUT", f"/branches/{urllib.parse.quote(branch, safe='')}/protection", body)
+
+    def set_enforce_admins(self, branch: str, enabled: bool) -> None:
+        self._run("api", "--method", "POST" if enabled else "DELETE", "-H", "Accept: application/vnd.github+json",
+                  f"repos/{self.repo}/branches/{urllib.parse.quote(branch, safe='')}/protection/enforce_admins")
+
+    def token_scopes(self) -> frozenset[str] | None:
+        head = self._run("api", "--method", "GET", "--include", "user").replace("\r\n", "\n").partition("\n\n")[0]
+        named = re.search(r"^x-oauth-scopes:(.*)$", head, flags=re.IGNORECASE | re.MULTILINE)
+        return frozenset(scope.strip() for scope in named.group(1).split(",") if scope.strip()) if named else None
 
     def set_fork_pr_approval(self, body: dict[str, Any]) -> None:
         self._send("PUT", "/actions/permissions/fork-pr-contributor-approval", body)
