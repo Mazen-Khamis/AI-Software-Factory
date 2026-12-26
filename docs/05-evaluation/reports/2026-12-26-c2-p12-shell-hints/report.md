@@ -21,7 +21,7 @@ Branch `wp/c2-p12-shell-hints`, on P5 (with P7, P9, P4, P2, P1, P3, P6). Fixes #
 
 - `%` is written as `"^%"` for cmd: inside quotes cmd would replace `%NAME%`. PowerShell gets single quotes where a value holds a sign it reads.
 - A control sign, a sign that turns the direction of the text and, on Windows, a double quote become `?`. No file and no branch can hold them on Windows.
-- No hint calls a program by a quoted path, so PowerShell's `&` is needed in one block of a guide only.
+- No hint calls a program by a quoted path, so PowerShell's `&` is needed in one block of one guide only.
 - `commands` (pause and resume) of a plan has no second form: no reader shows it.
 - In the guide, the shipped files go through a file and not a pipe: a pipe of PowerShell 5.1 changes the bytes of an archive.
 - **Files of other packages, changed as little as possible:** `Inbox.tsx`, `Run.tsx`, `Confirm.tsx`, `resources.py`, `server.py`, `assistant.py`, `scrub.py`, `stops.py`, `export.py`, `code_graph.py`.
@@ -55,7 +55,7 @@ None.
 |---|---|
 | cmd.exe and Windows PowerShell 5.1 on the Windows host, with a program that only prints its arguments | 619 cases, 0 wrong in either shell, no added command ran |
 | The archive commands of the guide in both shells, in a temporary folder | the 11 shipped files, byte for byte |
-| `python -m pytest -q -n 6` | @SUITE@ |
+| `python -m pytest -q -n 6` | 2971 passed, 16 skipped in 474.62s |
 | Page: build and `npm test` | 307 passed; a second build left `dist` unchanged |
 | `actionlint` on both sets of workflows | no finding |
 | `make_gate_script.py --check`, `check_packages.py` | ok, ok |
@@ -73,4 +73,4 @@ None.
 
 ## 8. Size of the change
 
-Against P5: 100 files, about 1,500 lines added and 300 removed, above the 400 lines of a package. About 530 of them are the guides, where many blocks now stand twice, 440 are tests, and 360 are code of the core and the page. It is one topic: a hint that is left out would be the one that is wrong.
+Against P5: 102 files, about 1,700 lines added and 300 removed, above the 400 lines of a package. About 530 of them are the guides, where many blocks now stand twice, about 600 are tests, and 400 are code of the core and the page. It is one topic: a hint that is left out would be the one that is wrong.
