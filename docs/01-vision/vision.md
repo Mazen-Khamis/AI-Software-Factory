@@ -1,7 +1,7 @@
 # Vision – Agentic Software Factory
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Status: Version 1.2, 20 Dec 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
+Status: Version 1.3, 26 Dec 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
 
 My vision is to build a central, AI-supported development environment that works as an invisible engineering infrastructure in the background of my software projects and at the same time stays fully controllable and transparent through an interactive dashboard.
 
@@ -229,7 +229,7 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 | Project files | In the repository of the project, with derived verification status |
 | Operational state | Persistent storage for runs in progress, sessions, notifications, accounts and cost |
 | Command center | Five views: portfolio, workflow of a project, inbox with review, traceability & evidence, cost |
-| Operating mode | Local first (C.1), with a public read-only view; hosted for invited users with open projects (C.2) |
+| Operating mode | Local first (C.1, C.2), with a public read-only view; hosted for invited users with open projects (C.3) |
 | Comparison | "Agent alone" against "agent with factory" on four prepared changes, under equal conditions, as an exploratory first measurement |
 
 **Stages.** The MVP is built in four stages. The first technical stage is the walking skeleton; only when it stands does the next begin.
@@ -239,7 +239,8 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 | A Walking skeleton | One requirement of the truss calculator goes once through the whole chain: frame, requirement, task and acceptance test, approval, work order, the coding agent in the cloud, independent verification, evidence, approval, merge. Operation through the command line. A test adapter without a model replays prepared behaviour. | I write requirement, plan and acceptance test myself. No roles except Implementer and Verifier. No dashboard, local only. | With the test adapter, the walking skeleton runs through completely from a fresh clone every time. With the chosen agent it is executed twice from a fresh clone; at least one execution succeeds up to the merge, and an execution that does not succeed ends in a correctly recorded blocker. One command shows the chain from the requirement through the test to the evidence. |
 | B Roles and approvals | Analyst, Planner, Test Designer, Reviewer and Security Engineer; all three approvals; plans with graded approvals; a General Manager. The Architect is selected for a plan but not executed | No dashboard; the change impact preview moves to stage D | J1 to J9 run for the truss calculator through the command line |
 | C.1 Command center, local | The command center is the owner's working surface: four flows in the browser (overview and inbox, intent to approved plan, a plan live, decisions); the core in the background of the local server; signing once a day when the server starts; a public read-only view of an open project | Everything listed under "Not in the MVP"; hosting and sign-in | The owner goes through J1 to J8 for one new change in the browser; a plan runs on with the browser closed; the public view shows the same state (VR-022) |
-| C.2 Command center, hosted | The same core, hosted, with sign-in for invited users | Everything listed under "Not in the MVP" | An invited person goes through J1 to J9 in the browser |
+| C.2 Command center, usable | The local command center works for the owner without help: inside the session of the server start a plan carries on by itself after each approval and merge; status, the next step and running jobs are shown from the records; approve and merge in one place; every stop has a reason; the load time is measured; the shipped files are delivered by one command of the owner | Everything listed under "Not in the MVP"; hosting and sign-in | The owner takes a plan of two tasks in the browser from an intent to the merge of both changes, typing no command after the start of the server, and the plan carries on after each merge without a click (VR-023) |
+| C.3 Command center, hosted | The same core, hosted, with sign-in for invited users | Everything listed under "Not in the MVP" | An invited person goes through J1 to J9 in the browser |
 | D Comparison | Exploratory first measurement on four changes with a hidden evaluation test set; a first version of the change impact preview (J9) | General statements about other projects | Results for S1, S2, S5 and S7 exist |
 
 Not in the MVP:
@@ -340,7 +341,7 @@ C1 to C9 were set from outside the project when it started. They were last check
 
 | ID | Constraint | Consequence |
 | --- | --- | --- |
-| C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; those who evaluate the MVP receive access. The protection of accounts and data is a requirement of this project's own. | Met in C.1 by the public read-only view; hosted operating mode in C.2 |
+| C1 | Publicly reachable MVP: a public address, already for MVP v0. A sign-in for invited users satisfies this; those who evaluate the MVP receive access. The protection of accounts and data is a requirement of this project's own. | Met in C.1 by the public read-only view; hosted operating mode in C.3 |
 | C2 | Standard setup suggested from outside: GitHub, Codespaces, OpenCode, OpenRouter. No tool is prescribed; other agents, models and providers are allowed. A coding agent may run unattended outside a codespace. | The first supported agent is chosen in the architecture, with OpenCode as a candidate; the coding agents are Claude Code and Codex with the human's subscriptions (ADR-0007); the repository has a devcontainer – as a choice in line with the standard setup |
 | C3 | Only synthetic or public data. No personal or confidential company data is sent to AI services. A key appears in no file, no prompt, no commit and no log; it is kept only as a secret of the platform that needs it. | Hosted operating mode only for open projects; records name persons by an identifier only |
 | C4 | Evaluation suite. Business case with value in ranges, total cost based on actual token usage, evaluation evidence, a governance and rollout plan, and a recommendation. | Comparison "agent alone" against "agent with factory"; cost log from actual usage |
