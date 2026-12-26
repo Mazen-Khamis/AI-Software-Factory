@@ -63,3 +63,7 @@ I recommend (a): the look reads only and needs no key of the factory, and the pa
 `test_visibility.py` holds next step, job and agent job, the look with simulated GitHub (a fork with the same branch and a higher number, a deleted fork, a moved head, a foreign job, a foreign address, outage, rate limit) and the events (a change on GitHub, a refused start, a killed process) without a click. `live.test.tsx` holds the dialog and the rows. An earlier full run had 3 failures: lists in `test_gh_arguments.py` and `test_local_cache.py` that must name every new call and reading command. They now do.
 
 Size against P9 (2030149), without the built page: about 5,500 lines added. Most is generated or data: schemas, `schemas/cli` and fixtures are about 3,600 lines, the two new test files about 800. The source of core, server and page is about 1,000 lines. It is over 400 lines because core, server, contract and page have to change together for one visible result.
+
+## 7. After the merge of P7
+
+`wp/c2-p7-load-time` was merged in without a conflict. Checked on that state: whole unit suite `2804 passed, 15 skipped`; page tests `305 passed`; a new build leaves `dist` unchanged; `make_gate_script.py --check` and `check_packages.py` ok.
