@@ -1,6 +1,6 @@
 # ADR-0023: The Owner's Exception for Shipped Files Is Carried Out by One Command
 
-Status: proposed, 26 Dec 2026, draft of a coding agent for the owner's decision; accepted by nobody. Adds to [ADR-0008](ADR-0008-key-retirement-and-shipped-files.md), decision point 5, and changes none of its words. Follows the [architecture principles](../principles.md). Specified in [github-and-ci.md](../spec/github-and-ci.md), section 8.6, and [command-line.md](../spec/command-line.md), section 4 (`factory ship`). Found as issue #153.
+Status: accepted, 26 Dec 2026, Mazen Khamis, with [RC-021](../../02-requirements/changes.md), as proposed: point 1 confirmed, the limits of point 2 fixed, point 3 read as written (proposed 26 Dec 2026, draft of a coding agent). Adds to [ADR-0008](ADR-0008-key-retirement-and-shipped-files.md), decision point 5, and changes none of its words. Follows the [architecture principles](../principles.md). Specified in [github-and-ci.md](../spec/github-and-ci.md), section 8.6, and [command-line.md](../spec/command-line.md), section 4 (`factory ship`). Found as issue #153.
 
 ## Requirements served
 
