@@ -12,7 +12,7 @@ from factory import roles as roles_module
 from factory.application import views
 from factory.application.context import _now, _plan_id, _time, Context, Result
 from factory.application.errors import Environment, Refused, Usage, action, command
-from factory.application.intent import _draft_to_merge, _merge_draft, _sign_merged_draft
+from factory.application.intent import _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
 from factory.application.keys import _session_for, _with_key
 from factory.application.recording import (
     _as, _decide_command, _pushed_or_not, _signer, _write, push_if_ahead, records_of, REMOTE,
@@ -63,13 +63,13 @@ def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, sh
     return {**result, "approval": approval["id"], "written": True, "commit": commit, "pushed": True}
 
 
-def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, note: str | None, poll: float,
-                        session_only: bool) -> Result:
+def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, draft_head: str | None, note: str | None,
+                        poll: float, session_only: bool) -> Result:
     """One approval puts the draft of a plan in force: merged as an owner change, then the plan signed (FR-181, proposed)."""
     task = re.fullmatch(r"draft/(TASK-\d{4})", from_draft)
     if task is None:
         raise Usage("draft_mismatch", f"{from_draft} is not the branch of a draft (draft/TASK-…)")
-    found, data = _draft_to_merge(context, task.group(1), from_draft, {"plan": plan_id})
+    found, data = _draft_to_merge(context, task.group(1), from_draft, draft_head, {"plan": plan_id})
     if not found.has_plan or found.plan != plan_id:
         raise Refused("draft_refused", f"nothing merged, nothing signed: the draft of {found.task} holds no plan {plan_id}"
                       + (f"; it is the plan {found.plan}" if found.has_plan else ""), None, data)
@@ -81,8 +81,11 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, no
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
-    in_session = _plan_session(context, plan, f"approve plan {plan_id} --from {from_draft}") if session_only else None
-    merged = _merge_draft(context, key, found, data, approves, poll, f"approve plan {plan_id} --from {found.branch}", in_session)
+    typed = f"approve plan {plan_id}{_from_words(from_draft, draft_head)}"
+    if session_only:             # the gate counts the owner commit of a draft only if the policy lists `states` (ADR-0022, decision 1)
+        _session_for(context, "states", command(context.command(typed)))
+    in_session = _plan_session(context, plan, typed) if session_only else None
+    merged = _merge_draft(context, key, found, data, approves, poll, typed, in_session)
     sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session)
     return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
                                                                    f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}))
@@ -101,12 +104,13 @@ def _ended_if_spent(context: Context, in_session, result: Result) -> Result:
 
 
 def approve_plan(context: Context, plan: str, note: str | None = None, from_draft: str | None = None, poll: float = 30,
-                 session_only: bool = False) -> Result:
+                 session_only: bool = False, draft_head: str | None = None) -> Result:
     """Approves a plan: one signature for the frame, the plan and every task (FR-181); with --session in a session (ADR-0022)."""
     key = None if session_only else _with_key(context, "human")
+    _from_words(from_draft, draft_head)          # refuses a head without a draft, or one that is no commit
     plan_id = _plan_id(plan)
     if from_draft:
-        return _approve_plan_draft(context, key, plan_id, from_draft, note, poll, session_only)
+        return _approve_plan_draft(context, key, plan_id, from_draft, draft_head, note, poll, session_only)
     in_session = (_plan_session(context, plan_module.read_plan(context.project, context.head, plan_id), f"approve plan {plan_id}")
                   if session_only else None)
     done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note, session=in_session)

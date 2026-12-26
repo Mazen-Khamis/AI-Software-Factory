@@ -52,7 +52,7 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
 }
 
 function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string, session?:Session, onAnswer:(answer:Envelope) => void}) {
-  const ids = {project, task:draft.task}
+  const ids = {project, task:draft.task, head:draft.head}
   const folder = draft.intent_files[0]?.replace(/\/[^/]*$/,'') || '.factory/drafts/' + draft.task
   const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],
     ['Base', <Value of={draft.base} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Plan', <Value of={draft.plan}/>],
@@ -65,7 +65,8 @@ function DraftView({draft,project,session,onAnswer}:{draft:Draft, project:string
     {draft.waits_for === 'approval' && <p>The draft waits for your approval: read its files on <code>{draft.branch}</code>, then reject it with a reason or approve it.</p>}
     <div className="controls">
       <Act op="rejectDraft" ids={ids} facts={facts} onAnswer={onAnswer}/>
-      <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>
+      {draft.is_plan ? <a href={link({screen:'drafts', project, task:draft.task})}>This draft is a plan: read its goal, tasks and budget and approve it in Drafts →</a> :
+        <Act op="approveDraft" ids={ids} facts={facts} session={session} onAnswer={onAnswer}/>}
     </div>
   </article>
 }

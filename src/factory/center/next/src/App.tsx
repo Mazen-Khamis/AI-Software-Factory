@@ -29,7 +29,7 @@ export function View({route,revision}:{route:Route, revision:number}) {
   if (screen === 'intent' && readOnly) return <p className="dim">The public view holds no intent: nothing is written from it (FR-194).</p>
   return <>
     {(derived?.stale || derived?.partial?.length) ?
-      <p className="attention">▲ {derived.stale && 'Stale · '}Partial information · {derived.partial?.join(', ')} · Refresh to retry.</p> : null}
+      <p className="attention">▲ {derived.stale && 'Stale · '}Partial information · {derived.partial?.join(', ')}{!readOnly && ' · Refresh to retry.'}</p> : null}
     <div className={screen === 'mission' ? 'grid' : ''}>
       {['mission','decisions'].includes(screen) && <Inbox project={project} query={query} revision={revision}/>}
       {screen === 'mission' && !readOnly && <Proposals data={ready(proposals)} project={project}/>}

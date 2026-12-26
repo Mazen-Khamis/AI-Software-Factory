@@ -73,6 +73,11 @@ def _session_option(parser, text: str = IN_A_SESSION) -> None:
     parser.add_argument("--session", action="store_true", default=False, help=text)
 
 
+def _draft_head_option(parser) -> None:
+    parser.add_argument("--draft-head", dest="draft_head", default=None, metavar="COMMIT",
+                        help="with --from: the full commit of the draft you read; refused if the draft is at another commit by now")
+
+
 class Parser(argparse.ArgumentParser):
     """A parser that reports wrong use as every other error is reported, instead of ending the process."""
 
@@ -167,6 +172,7 @@ def build_parser() -> Parser:
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft of the task as a change of the owner, then approve its states: one "
                            "approval for the requirement, the task and its tests (RC-013)")
+    _draft_head_option(made)
     made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
@@ -179,6 +185,7 @@ def build_parser() -> Parser:
     made.add_argument("--note", default=None, help="a note for the approval record")
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
+    _draft_head_option(made)
     made.add_argument("--poll", **poll)
     _session_option(made)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "

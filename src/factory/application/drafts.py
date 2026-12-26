@@ -13,10 +13,12 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from factory import draft as draft_module
+from factory import draft as draft_module, plan as plan_module
 from factory.application import overview as overview_view
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Refused, Usage, action
+from factory.application.plan import _team_rows
+from factory.status import ArtifactError, read_task
 
 DRAFT_BRANCHES = "refs/heads/draft/"
 TASK = re.compile(r"TASK-\d{4}")
@@ -47,7 +49,7 @@ def draft_show(context: Context, task: str) -> Result:
             raise Usage("not_found", f"this project has no draft of {task}: there is no branch {draft_module.branch_of(task)} "
                         "in its clone", action("choose a draft from the list of drafts"))
         return Result("done", _details(context, found))
-    except draft_module.DraftError as exc:
+    except (draft_module.DraftError, ArtifactError) as exc:
         raise Refused("draft_unreadable", f"the branch {draft_module.branch_of(task)} cannot be read: {exc}",
                       action("look at the branch in a terminal")) from None
 
@@ -58,7 +60,18 @@ def _details(context: Context, found: draft_module.Draft) -> dict[str, Any]:
     answers = _intent_file(context.project, found, "answers.md")
     return {**_row(context.project, found, on_default), "head": found.head, "requirement": found.requirement,
             "rejections": found.rejections, "intent": intent_text(draft_module.file_text(context.project, found, "intent.md")),
-            "questions": questions_of(asked or "", answers), "answers": answers, "content": _content(context.project, found)}
+            "questions": questions_of(asked or "", answers), "answers": answers, "content": _content(context.project, found),
+            "plan": _plan(context.project, found) if found.has_plan else None}
+
+
+def _plan(repo: Path | str, found: draft_module.Draft) -> dict[str, Any]:
+    """What the human approves if the draft is a plan: the summary of FR-181 (goal, tasks with their allowed paths, budget) and
+    the team, read at the head of the draft branch. Raises ArtifactError."""
+    plan = plan_module.read_plan(repo, found.head, found.plan)
+    tasks = [{"id": entry["id"], "purpose": entry["purpose"], "after": list(entry.get("after", [])),
+              "allowed_paths": read_task(repo, found.head, entry["id"])["allowed_paths"]} for entry in plan["tasks"]]
+    return {"plan": found.plan, "goal": plan["goal"], "tasks": tasks, "attempts_max": plan["attempts"]["max"],
+            "budget": plan["budget"], "team": _team_rows(plan)}
 
 
 def state(repo: Path | str) -> str:

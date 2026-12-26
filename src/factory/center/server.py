@@ -28,7 +28,7 @@ The third (IR-035; RC-018, RC-019): the operations of ADR-0018, points 2 and 3, 
 the second, in the module `routes`: an intent and its answers, the rejection of a draft, a run, a merge, the resume and
 the verification of a run; and, inside the session opened when the server started, the approval of states, of a draft
 and of a plan, the decision on a blocker, the pause and the resume of a plan, the close of the session. A plan is
-started through the service of plans below. Six of these operations wait for the core for minutes and answer `202` with
+started through the service of plans below. Seven of these operations wait for the core for minutes and answer `202` with
 a job (C.1d, `jobs`); `GET /v0/jobs/<job>` reads what the server knows of it, from its memory, until the server stops.
 
 The server owns the service of plans (FR-191, `plans_service`): a plan it starts runs in a process of the core while
