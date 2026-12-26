@@ -16,8 +16,11 @@ from types import SimpleNamespace
 import pytest
 
 from factory import bounded_run, draft, project_publish, verification, windows_job
-from factory.application import guard, seams, ship
+from factory import shell
+from factory.application import alone, config, guard, seams, ship
 from factory.application.config import NO_HUMAN_KEY
+from factory.application.context import Context
+from factory.application.errors import Refused
 from factory.center import routes
 from factory.cli import commands
 from factory.project_publish import PublishError
@@ -93,6 +96,9 @@ class Shipping:
                 return project_publish.push_commit(repo, commit, branch, name, rehearse=True)
             return act(lambda: project_publish.push_commit(repo, commit, branch, name, stop=stop))
         self.monkeypatch.setattr(ship, "push_commit", push_commit)
+
+    def context(self):
+        return Context(config.load(SimpleNamespace(project=str(self.project.repo))))
 
     def ship(self, *arguments, answers=(True,)):
         self.answers[:] = answers
@@ -317,6 +323,35 @@ def test_the_server_and_what_it_starts_never_ship(made, monkeypatch, arguments):
 @pytest.mark.req("SR-006", "IR-035")
 def test_no_route_of_the_command_center_asks_for_ship():
     assert '"ship"' not in Path(routes.__file__).read_text(encoding="utf-8")
+
+
+@pytest.mark.req("SR-023", "FR-060")
+def test_ship_and_a_process_that_follows_a_run_keep_out_of_each_others_way(made):
+    """Issue #139: the watcher of the server follows runs and pulls main while a session is open."""
+    with alone.alone(made.context()):                                       # a run or a plan is followed
+        refused = made.ship("--json", answers=())
+        assert refused.code == 1 and refused.json["error"]["code"] == "at_work" and made.untouched(), refused
+        assert made.ship("--dry-run", answers=()).code == 0                  # it reads only
+    met = []
+
+    def meanwhile(push):
+        with pytest.raises(Refused, match="replaces its shipped files"), alone.alone(made.context()):
+            pass
+        met.append((made.cli.factory("pull", "--json").json["error"], made.cli.factory("ship", "--json").json["error"]["code"]))
+        push()
+    made.on_push(meanwhile)
+    assert made.ship().code == 0 and made.shipped()
+    ((pull, second),) = met
+    assert pull["code"] == "main_held" and "factory ship" in pull["text"] and second == "at_work"
+    assert made.cli.factory("pull").code == 0                               # both locks are given back
+
+
+@pytest.mark.req("SR-023")
+def test_a_protection_that_was_left_lifted_is_set_again_also_while_a_run_is_followed(made):
+    made.github.set_enforce_admins("main", False)
+    with alone.alone(made.context()):
+        refused = made.ship("--json", answers=(True,))
+    assert refused.json["error"]["code"] == "at_work" and made.protected and made.pushes == []
 
 
 # ------------------------------------------- while the protection is lifted
@@ -769,3 +804,30 @@ def test_a_real_job_ends_the_children_too(tmp_path):
         bounded_run.run([sys.executable, "-c", f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"], 3)
     time.sleep(0.5)
     assert nothing_runs(trace)
+
+
+# ------------------------------------------------------- what the owner types
+
+@pytest.mark.req("SR-023", "IR-020")
+def test_the_commands_that_restore_and_repair_are_right_in_both_shells_of_windows(made, monkeypatch):
+    """Issue #154: a folder with a space, % and $ stays one argument, and each form names its shell."""
+    monkeypatch.setattr(shell, "WINDOWS", True)
+    folder = made.cli.tmp / "my 100% $HOME folder"
+    made.project.repo.rename(folder)
+    monkeypatch.chdir(made.cli.tmp)
+    cmd = str(folder).replace("%", '"^%"')
+
+    restore_fails(made, len(ship.PAUSES))
+    lifted = made.ship("--project", str(folder))
+    assert lifted.next == RESTORE and lifted.err.rstrip().splitlines()[-1] == PAGE           # one text, right in both
+    shown = made.ship("--project", str(folder), answers=(False,))
+    assert f"By hand it is set again with: {RESTORE} (cmd and PowerShell)" in shown.out and shown.next == RESTORE
+
+    subprocess.run(["git", "-C", str(folder), "pull", "--quiet", "--ff-only", "origin", "main"], check=True)
+    subprocess.run(["git", "-C", str(folder), "config", "alias.x", "y"], check=True)
+    refused = made.ship("--project", str(folder), answers=(True,))
+    assert f"""git -C "{cmd}" log --show-signature -5 (cmd) or git -C '{folder}' log --show-signature -5 (PowerShell)""" in refused.out
+    for text in (f"""git -C "{cmd}" config --local --edit (cmd) or git -C '{folder}' config --local --edit (PowerShell)""",
+                 f"""factory ship --project "{cmd}" (cmd) or factory ship --project '{folder}' (PowerShell)""",
+                 "git config --global --edit (cmd and PowerShell)"):
+        assert text in refused.next, (text, refused.next)

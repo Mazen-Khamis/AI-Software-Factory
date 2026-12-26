@@ -16,6 +16,8 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0006](adr/ADR-0006-records-branch.md) | D5 |
 | [ADR-0007](adr/ADR-0007-coding-agents-and-access.md) | D8: Claude Code and Codex with the human's subscriptions (proposed) |
 | [ADR-0008](adr/ADR-0008-key-retirement-and-shipped-files.md) | How a key leaves the list of signers, the committer times of the records branch, and how the shipped files of a project are replaced in stage A; changes ADR-0006, point 3, and adds to ADR-0005, point 7 (accepted) |
+| [ADR-0023](adr/ADR-0023-ship-command.md) | The exception of ADR-0008 for the shipped files as one command, `factory ship` (proposed) |
+| [ADR-0024](adr/ADR-0024-recorded-reason-of-a-stop.md) | A signed record of why a plan or a run stopped (proposed) |
 
 The other decisions are listed in section 7.
 

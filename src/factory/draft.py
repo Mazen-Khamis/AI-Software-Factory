@@ -29,7 +29,7 @@ from factory import plan as plan_module
 from factory import roles, shell
 from factory.application import overview as overview_view
 from factory.records import new_record_id
-from factory.records_branch import Record
+from factory.records_branch import _NO_PROGRAMS, Record
 from factory.status import ArtifactError, read_requirement, read_task
 
 INTENTS = ".factory/intents"
@@ -402,10 +402,9 @@ def bring_default(repo: Path | str, remote: str, commit: str, default: str = "ma
 
 @functools.lru_cache(maxsize=1)
 def _scratch() -> Path:
-    """An empty configuration file and an empty hooks folder: nothing from outside shapes a Git call."""
+    """A folder with an empty configuration file: nothing from outside shapes a Git call."""
     folder = Path(tempfile.mkdtemp(prefix="factory-draft-git-"))
     (folder / "gitconfig").write_bytes(b"")
-    (folder / "no-hooks").mkdir()
     return folder
 
 
@@ -416,9 +415,7 @@ def git_call(repo: Path | str, *args: str, env: dict[str, str] | None = None,
     environment.update(LC_ALL="C", TZ="UTC", GIT_TERMINAL_PROMPT="0", **(env or {}))
     if not user_config:                            # the user's configuration is read for the credentials of a remote only
         environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(_scratch() / "gitconfig"))
-    command = ["git", "-C", str(repo), "-c", f"core.hooksPath={_scratch() / 'no-hooks'}", "-c", "core.fsmonitor=false",
-               "-c", "core.quotePath=false", *args]
-    return command, environment
+    return ["git", "-C", str(repo), *_NO_PROGRAMS, "-c", "core.quotePath=false", *args], environment
 
 
 def _git(repo: Path | str, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,

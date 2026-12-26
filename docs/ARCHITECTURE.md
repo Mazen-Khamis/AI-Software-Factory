@@ -158,6 +158,7 @@ A lock on this machine keeps two processes, for example a terminal and the serve
 | The General Manager and its proposals | [ADR-0021](03-architecture/adr/ADR-0021-general-manager.md) |
 | How the coding agent pushes its own branches | [ADR-0015](03-architecture/adr/ADR-0015-agent-push.md), [agent-push-setup.md](04-engineering-process/agent-push-setup.md) |
 | The second frontend of the command center, React and TypeScript | [ADR-0017](03-architecture/adr/ADR-0017-frontend-technology.md) |
+| Replacing the shipped files, and `factory ship`, one command for it that only the human starts (proposed) | [ADR-0008](03-architecture/adr/ADR-0008-key-retirement-and-shipped-files.md), [ADR-0023](03-architecture/adr/ADR-0023-ship-command.md) |
 | Which checkout may sign, and `factory init` | [ADR-0014](03-architecture/adr/ADR-0014-installed-package-trust.md), [factory-init.md](03-architecture/spec/factory-init.md) |
 | The assistant and its key | [ADR-0012](03-architecture/adr/ADR-0012-assistant-access.md) |
 | The first technology of the command center (proposed, never accepted; its point 5 superseded by ADR-0017) | [ADR-0010](03-architecture/adr/ADR-0010-command-center-technology.md) |

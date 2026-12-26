@@ -14,13 +14,14 @@ from __future__ import annotations
 import os
 import re
 import signal
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from factory import draft, project_setup
+from factory import draft, project_setup, shell
 from factory.application import guard, seams
+from factory.application.alone import alone, RUNS, SHIP
 from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, action, command
@@ -35,6 +36,8 @@ SHIPPED_FOLDER = "src/factory/project_files/"
 WORKFLOWS = ".github/workflows/"
 MESSAGE = "Ship the files of the factory (ADR-0008)\n\nFactory commit: {factory}\nHead before: {before}\n"
 SHIPPED_BY = re.compile(MESSAGE.replace("(", r"\(").replace(")", r"\)").format(factory="([0-9a-f]{40})", before="([0-9a-f]{40})"))
+NOTHING_DONE = "this run pushed nothing and did not lift the protection of main"
+ADD_SCOPE = "gh auth refresh -h github.com -s workflow"
 PAUSES = (0, 2, 5, 10, 20)                     # seconds before each attempt to set the protection again
 
 
@@ -57,11 +60,29 @@ class _AsIfPushed:
 
 
 def ship(context: Context, *, dry_run: bool, confirm: Callable[[str], bool]) -> Result:
-    """Ship the files of the factory into the project, or show with `dry_run` what a run would do."""
+    """Ship the files of the factory into the project, or show with `dry_run` what a run would do.
+
+    No other process of the factory works on the project meanwhile. A protection that was left lifted comes first: it is set
+    again also while a run or a plan is followed."""
+    _owner_present(dry_run)
+    with _no_other(context, SHIP, dry_run):
+        try:
+            _require_protection(context, dry_run, confirm)
+        except KeyboardInterrupt:
+            return _interrupted(context, {}, NOTHING_DONE)
+        with _no_other(context, RUNS, dry_run):
+            return _ship(context, dry_run, confirm)
+
+
+def _no_other(context: Context, work: str, dry_run: bool):
+    return nullcontext() if dry_run else alone(context, work)
+
+
+def _ship(context: Context, dry_run: bool, confirm: Callable[[str], bool]) -> Result:
     try:
         prepared = _prepare(context, dry_run, confirm)
     except KeyboardInterrupt:
-        return _interrupted(context, {}, "this run pushed nothing and did not lift the protection of main")
+        return _interrupted(context, {}, NOTHING_DONE)
     if isinstance(prepared, Result):
         return prepared
     shipment, commit = prepared
@@ -92,8 +113,6 @@ def _data(context: Context, shipment: Shipment, commit: str | None = None, *, dr
 def _prepare(context: Context, dry_run: bool, confirm: Callable[[str], bool]) -> Result | tuple[Shipment, str]:
     """Everything that can be refused, and the signed commit. Returns the shipment and its commit, or the result of a run
     that ends here."""
-    _owner_present(dry_run)
-    _require_protection(context, dry_run, confirm)
     shipment = _observe(context)
     if not shipment.files:
         return _nothing_differs(context, shipment, dry_run)
@@ -112,7 +131,7 @@ def _owner_present(dry_run: bool) -> None:
     """ADR-0008: the owner alone, on their own machine. Never the server, never a process without a person."""
     if os.environ.get(NO_HUMAN_KEY) == "1":
         raise Environment("not_the_owner", f"this process runs under factory serve ({NO_HUMAN_KEY}=1); only the owner ships, in a "
-                          "terminal of their own. Nothing was changed", action("run factory ship yourself, in your terminal"))
+                          "terminal of their own. Nothing was changed", action("run this command yourself, in your terminal"))
     guard.require()
     if not dry_run and not seams.stdin_is_terminal():
         raise Environment("no_terminal", "factory ship runs only with a person at the terminal; nothing was changed",
@@ -125,7 +144,7 @@ def _require_protection(context: Context, dry_run: bool, confirm: Callable[[str]
     if rule is not None and not _holds_for_administrators(rule):
         lifted = (f"the protection of {MAIN} on {context.name} is already lifted ({SETTING} is off): an earlier run or a change "
                   "by hand left it so")
-        context.report.note(f"{lifted}. By hand it is set again with: {_set_again_command(context)}")
+        context.report.note(f"{lifted}. By hand it is set again with: {shell.in_words(_set_again_command(context))}")
         if dry_run or not confirm("Set it again now? [y/N]"):
             raise Refused("protection_lifted", f"{lifted}. This run changed nothing. Set it again at {_settings_page(context)}, "
                           "or with the next command", command(_set_again_command(context)))
@@ -134,7 +153,7 @@ def _require_protection(context: Context, dry_run: bool, confirm: Callable[[str]
         if not set_again:
             raise _still_lifted(context, "this run pushed nothing", {})
         context.report.note(f"set again, and read back from GitHub. Look at what reached {MAIN} while it was lifted: "
-                            + context.git_command("log --show-signature -5"))
+                            + shell.in_words(context.git_command("log --show-signature -5")))
         rule = context.github.branch_protection(MAIN)
     problems = project_setup.protection_rule_problems(rule, MAIN)
     if problems:
@@ -149,11 +168,11 @@ def _observe(context: Context) -> Shipment:
     """Both repositories as they must be, and the files that differ. Reads only."""
     if _git(guard.FACTORY, "remote", "get-url", REMOTE).returncode != 0:
         raise Refused("factory_not_merged", f"the factory checkout {guard.FACTORY} has no remote {REMOTE}, so nothing shows that its "
-                      "commit is merged. Nothing was changed", action("run factory from a clone of the factory repository"))
+                      "commit is merged. Nothing was changed", action("use the factory from a clone of its repository"))
     problems = project_setup.default_branch_problems(guard.FACTORY, REMOTE, MAIN, origin_protocols())
     if problems:
         raise Refused("factory_not_merged", f"the files come from a merged commit of the factory only: {'; '.join(problems)}. "
-                      "Nothing was changed", command(f'git -C "{guard.FACTORY}" pull --ff-only {REMOTE} {MAIN}'))
+                      "Nothing was changed", command(shell.line("git -C", str(guard.FACTORY), f"pull --ff-only {REMOTE} {MAIN}")))
     try:
         require_plain_clone(context.project, context.name)                   # before origin is asked, which would follow it too
     except PublishError as exc:
@@ -181,8 +200,8 @@ def _observe(context: Context) -> Shipment:
 
 
 def _put_right(context: Context, then: str) -> dict[str, str]:
-    return action(f"put it right with {context.git_command('config --local --edit')}, then run {then}; a setting that you need "
-                  "belongs into your own configuration, git config --global --edit")
+    return action(f"put it right with {shell.in_words(context.git_command('config --local --edit'))}, then run {shell.in_words(then)}; "
+                  f"a setting that you need belongs into your own configuration, {shell.in_words('git config --global --edit')}")
 
 
 def _commit_of(repo: Path | str) -> str:
@@ -221,7 +240,7 @@ def _scope_warning(context: Context, files: dict[str, bytes]) -> tuple[str, ...]
     if scopes is None or "workflow" in scopes:
         return ()
     return ("a workflow file is among them, and your gh login lacks the scope workflow: GitHub refuses the push if Git uses this "
-            "login. To add it: gh auth refresh -h github.com -s workflow",)
+            f"login. To add it: {shell.in_words(ADD_SCOPE)}",)
 
 
 def _nothing_differs(context: Context, shipment: Shipment, dry_run: bool) -> Result:
@@ -279,8 +298,9 @@ def _signed_commit(context: Context, shipment: Shipment) -> str:
         push_commit(context.project, commit, MAIN, context.name, rehearse=True)
     except PublishError as exc:
         raise Refused("push_not_possible", f"the rehearsal of the push failed: {exc}. {untouched}",
-                      action("make a push from this clone work without a question, then run factory ship again: over HTTPS sign in "
-                             "with gh auth login, then gh auth setup-git; over SSH load the key into your agent, so that "
+                      action(f"make a push from this clone work without a question, then run {shell.in_words(context.command('ship'))} "
+                             f"again: over HTTPS sign in with {shell.in_words('gh auth login')}, then "
+                             f"{shell.in_words('gh auth setup-git')}; over SSH load the key into your agent, so that "
                              "the passphrase is not asked. While the protection is lifted, nothing may ask")) from None
     context.report.note(f"committed {commit}, signed by {principal}; it would pass the check, and its push was rehearsed")
     return commit
@@ -336,7 +356,7 @@ def _publish(context: Context, shipment: Shipment, commit: str) -> Result | None
         return _interrupted(context, data, f"{left}, and the protection is set again")
     if not pushed:
         raise Refused("not_shipped", f"{problem or 'GitHub does not show the commit'}. {left}. The protection is set again",
-                      command("gh auth refresh -h github.com -s workflow" if "`workflow` scope" in (problem or "")
+                      command(ADD_SCOPE if "`workflow` scope" in (problem or "")
                               else context.command("ship")), data)
     return None
 
@@ -376,7 +396,7 @@ def _settings_page(context: Context) -> str:
 
 
 def _set_again_command(context: Context) -> str:
-    return f"gh api --method POST repos/{context.name}/branches/{MAIN}/protection/enforce_admins"
+    return shell.line(f"gh api --method POST repos/{context.name}/branches/{MAIN}/protection/enforce_admins")
 
 
 def _still_lifted(context: Context, left: str, data: dict[str, Any]) -> PlatformProblem:
@@ -411,7 +431,7 @@ def _checked(context: Context, shipment: Shipment, commit: str, dry_run: bool = 
     data = _data(context, shipment, commit, dry_run=dry_run, pushed=True, protected=results[-1][1], checks=results)
     if not all(holds for _, holds, _ in results):
         failed = next(name for name, holds, _ in results if not holds)
-        return Result("refused", data, action(f"repair: {failed}; then run factory ship again, which makes this check again"),
+        return Result("refused", data, action(f"repair: {failed}; then run {shell.in_words(context.command('ship'))} again, which makes this check again"),
                       {"code": "shipped_check_failed", "text": lines[-1]})
     context.report.note("the commit changed the frame state: every task and every plan needs a new approval of its states before its "
                         "next start, and a pull request that was open before is no longer up to date")

@@ -14,6 +14,7 @@ from datetime import timedelta
 
 from factory import draft as draft_module, shell
 from factory.application import guard
+from factory.application.alone import is_free, SHIP
 from factory.application.context import Context, Result
 from factory.application.errors import PlatformProblem, Refused, action, command
 from factory.records_branch import DEFAULT_BRANCH as MAIN
@@ -53,6 +54,9 @@ class Patience:
 def bring(context: Context) -> Apart | None:
     """Fetches the default branch and moves the local one forward to it; None if both are at the same commit then. A clone
     without this remote has nothing to follow."""
+    if not is_free(context, SHIP):               # it pushes to main and moves the local one itself
+        return Apart(HELD, f"factory ship replaces the shipped files of this project; {MAIN} was not moved here meanwhile",
+                     action("wait until it has ended"))
     if _git(context, "remote", "get-url", REMOTE).returncode != 0:
         return None
     fetched = _git(context, "fetch", "--quiet", "--no-tags", REMOTE, f"+refs/heads/{MAIN}:{THERE}")
@@ -131,12 +135,10 @@ def _git(context: Context, *words: str) -> subprocess.CompletedProcess:
     """A call of Git that asks nobody for a password and ends in time. No hook and no monitor command of the clone runs, and
     Git and what it starts see no key and no credential of the factory; the configuration of the user is read, because it
     names the credentials of the remote."""
-    dropped = {*draft_module._UNSET, *(str(role.get("credential")).upper() for role in context.config.roles.values())}
-    environment = {name: value for name, value in os.environ.items()
-                   if name.upper() not in dropped and not name.upper().startswith("FACTORY_")}
-    environment.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0")
-    command_line = ["git", "-C", str(context.project), "-c", f"core.hooksPath={draft_module._scratch() / 'no-hooks'}",
-                    "-c", "core.fsmonitor=false", *words]
+    credentials = {str(role.get("credential")).upper() for role in context.config.roles.values()}
+    command_line, environment = draft_module.git_call(context.project, *words, user_config=True)
+    environment = {name: value for name, value in environment.items()
+                   if name.upper() not in credentials and not name.upper().startswith("FACTORY_")}
     try:
         return subprocess.run(command_line, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
                               errors="replace", env=environment, timeout=ANSWER_WITHIN)
