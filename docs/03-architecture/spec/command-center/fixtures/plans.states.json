@@ -1,0 +1,892 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "plans",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "plans": [
+      {
+        "plan": "PLN-20261202T100000Z-1a2b01",
+        "goal": "A plan that is done",
+        "approval": "APR-20261202T101500Z-2b3c01",
+        "state": {
+          "code": "finished",
+          "text": "nothing of the plan PLN-20261202T100000Z-1a2b01 is left: merged: TASK-0011; TASK-0012 was closed by the decision DEC-20261215T150000Z-4d5e6f",
+          "command": null,
+          "waits_for_owner": false,
+          "can_run": false,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-02T10:15:00Z",
+          "record": "APR-20261202T101500Z-2b3c01"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0011",
+            "purpose": "Do part 11 of the work",
+            "after": [],
+            "status": "verified",
+            "phase": "merged",
+            "attempts": 1,
+            "run": "RUN-20261215T100001Z-aa0001",
+            "open_blocker": null,
+            "waits_for": null,
+            "runs": []
+          },
+          {
+            "id": "TASK-0012",
+            "purpose": "Do part 12 of the work",
+            "after": [],
+            "status": "approved",
+            "phase": "ended",
+            "attempts": 1,
+            "run": "RUN-20261215T100002Z-aa0002",
+            "open_blocker": null,
+            "waits_for": "nothing: the task was abandoned by the decision DEC-20261215T150000Z-4d5e6f",
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261202T100000Z-1a2b01 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261202T100000Z-1a2b01"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261203T100000Z-1a2b02",
+        "goal": "A plan the owner paused",
+        "approval": "APR-20261203T101500Z-2b3c02",
+        "state": {
+          "code": "paused",
+          "text": "the plan PLN-20261203T100000Z-1a2b02 is paused by PLC-20261215T180000Z-3c4d5e (a look at the costs first); nothing of it starts until it is resumed",
+          "command": "factory plan resume PLN-20261203T100000Z-1a2b02",
+          "waits_for_owner": true,
+          "can_run": false,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-03T10:15:00Z",
+          "record": "APR-20261203T101500Z-2b3c02"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0013",
+            "purpose": "Do part 13 of the work",
+            "after": [],
+            "status": "approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "waits_for": null,
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": "PLC-20261215T180000Z-3c4d5e",
+        "paused": true,
+        "commands": {
+          "pause": "factory plan pause PLN-20261203T100000Z-1a2b02 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261203T100000Z-1a2b02"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261204T100000Z-1a2b03",
+        "goal": "A plan with a blocker",
+        "approval": "APR-20261204T101500Z-2b3c03",
+        "state": {
+          "code": "blocked",
+          "text": "TASK-0014 has the open blocker BLK-20261215T120000Z-7a8b9c (turn_limit); it needs a decision",
+          "command": "factory decide BLK-20261215T120000Z-7a8b9c retry --note \"<why>\"",
+          "waits_for_owner": true,
+          "can_run": false,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-04T10:15:00Z",
+          "record": "APR-20261204T101500Z-2b3c03"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0014",
+            "purpose": "Do part 14 of the work",
+            "after": [],
+            "status": "approved",
+            "phase": "needs_decision",
+            "attempts": 1,
+            "run": "RUN-20261215T100003Z-aa0003",
+            "open_blocker": "BLK-20261215T120000Z-7a8b9c",
+            "waits_for": "a decision on the blocker BLK-20261215T120000Z-7a8b9c (turn_limit)",
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261204T100000Z-1a2b03 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261204T100000Z-1a2b03"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261205T100000Z-1a2b04",
+        "goal": "A plan that waits for its approval",
+        "approval": null,
+        "state": {
+          "code": "not_approved",
+          "text": "the plan PLN-20261205T100000Z-1a2b04 waits for the approval of the owner",
+          "command": "factory approve plan PLN-20261205T100000Z-1a2b04",
+          "waits_for_owner": true,
+          "can_run": false,
+          "can_approve": true
+        },
+        "last_activity": null,
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0015",
+            "purpose": "Do part 15 of the work",
+            "after": [],
+            "status": "not approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "waits_for": "an approval of its states: no approval of the current states",
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261205T100000Z-1a2b04 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261205T100000Z-1a2b04"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261206T100000Z-1a2b05",
+        "goal": "A plan with an approved change",
+        "approval": "APR-20261206T101500Z-2b3c05",
+        "state": {
+          "code": "ready_to_merge",
+          "text": "TASK-0016 waits for the merge of the approved change of the run RUN-20261215T100004Z-aa0004",
+          "command": "factory merge RUN-20261215T100004Z-aa0004",
+          "waits_for_owner": true,
+          "can_run": true,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-06T10:15:00Z",
+          "record": "APR-20261206T101500Z-2b3c05"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0016",
+            "purpose": "Do part 16 of the work",
+            "after": [],
+            "status": "implemented",
+            "phase": "ready_to_merge",
+            "attempts": 1,
+            "run": "RUN-20261215T100004Z-aa0004",
+            "open_blocker": null,
+            "waits_for": "the merge of the approved change of the run RUN-20261215T100004Z-aa0004",
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261206T100000Z-1a2b05 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261206T100000Z-1a2b05"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261207T100000Z-1a2b06",
+        "goal": "A plan another process works on",
+        "approval": "APR-20261207T101500Z-2b3c06",
+        "state": {
+          "code": "in_progress",
+          "text": "the run RUN-20261215T100005Z-aa0005 of TASK-0017 is open: it has no run record yet",
+          "command": "factory plan run PLN-20261207T100000Z-1a2b06",
+          "waits_for_owner": false,
+          "can_run": true,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-15T10:00:05Z",
+          "record": "WO-20261215T100005Z-aa0005"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0017",
+            "purpose": "Do part 17 of the work",
+            "after": [],
+            "status": "approved",
+            "phase": "agent",
+            "attempts": 1,
+            "run": "RUN-20261215T100005Z-aa0005",
+            "open_blocker": null,
+            "waits_for": null,
+            "runs": []
+          },
+          {
+            "id": "TASK-0018",
+            "purpose": "Do part 18 of the work",
+            "after": [
+              "TASK-0017"
+            ],
+            "status": "approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "waits_for": "the merge of TASK-0017",
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261207T100000Z-1a2b06 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261207T100000Z-1a2b06"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261208T100000Z-1a2b07",
+        "goal": "A plan that was never started",
+        "approval": "APR-20261208T101500Z-2b3c07",
+        "state": {
+          "code": "not_started",
+          "text": "the plan PLN-20261208T100000Z-1a2b07 is approved and was never started",
+          "command": "factory plan run PLN-20261208T100000Z-1a2b07",
+          "waits_for_owner": true,
+          "can_run": true,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-08T10:15:00Z",
+          "record": "APR-20261208T101500Z-2b3c07"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0019",
+            "purpose": "Do part 19 of the work",
+            "after": [],
+            "status": "approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "waits_for": null,
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261208T100000Z-1a2b07 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261208T100000Z-1a2b07"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261209T100000Z-1a2b08",
+        "goal": "A plan that stopped with a task left",
+        "approval": "APR-20261209T101500Z-2b3c08",
+        "state": {
+          "code": "ready_to_continue",
+          "text": "not every task is merged; next: TASK-0021",
+          "command": "factory plan run PLN-20261209T100000Z-1a2b08",
+          "waits_for_owner": false,
+          "can_run": true,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-09T10:15:00Z",
+          "record": "APR-20261209T101500Z-2b3c08"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0020",
+            "purpose": "Do part 20 of the work",
+            "after": [],
+            "status": "verified",
+            "phase": "merged",
+            "attempts": 1,
+            "run": "RUN-20261215T100006Z-aa0006",
+            "open_blocker": null,
+            "waits_for": null,
+            "runs": []
+          },
+          {
+            "id": "TASK-0021",
+            "purpose": "Do part 21 of the work",
+            "after": [
+              "TASK-0020"
+            ],
+            "status": "approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "waits_for": null,
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261209T100000Z-1a2b08 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261209T100000Z-1a2b08"
+        },
+        "approved_by_plan": []
+      },
+      {
+        "plan": "PLN-20261210T100000Z-1a2b09",
+        "goal": "A plan that waits for an abandoned task",
+        "approval": "APR-20261210T101500Z-2b3c09",
+        "state": {
+          "code": "waits",
+          "text": "TASK-0023 waits for the merge of TASK-0022 (abandoned by the decision DEC-20261215T150000Z-4d5e6f)",
+          "command": "factory approve task TASK-0022",
+          "waits_for_owner": true,
+          "can_run": false,
+          "can_approve": false
+        },
+        "last_activity": {
+          "at": "2026-12-10T10:15:00Z",
+          "record": "APR-20261210T101500Z-2b3c09"
+        },
+        "attempts_max": 3,
+        "team": [
+          {
+            "role": "analyst",
+            "name": "Analyst",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "planner",
+            "name": "Planner",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "test-designer",
+            "name": "Test Designer",
+            "specialisation": null,
+            "reason": "always: it drafted the plan",
+            "built": true
+          },
+          {
+            "role": "implementer",
+            "name": "Implementer",
+            "specialisation": "backend",
+            "reason": "the allowed paths of TASK-0001 (no interface and no data files), TASK-0002 (no interface and no data files)",
+            "built": true
+          },
+          {
+            "role": "reviewer",
+            "name": "Reviewer",
+            "specialisation": null,
+            "reason": "always: every change of a plan task is reviewed before any merge",
+            "built": true
+          }
+        ],
+        "tasks": [
+          {
+            "id": "TASK-0022",
+            "purpose": "Do part 22 of the work",
+            "after": [],
+            "status": "approved",
+            "phase": "ended",
+            "attempts": 1,
+            "run": "RUN-20261215T100007Z-aa0007",
+            "open_blocker": null,
+            "waits_for": "nothing: the task was abandoned by the decision DEC-20261215T150000Z-4d5e6f",
+            "runs": []
+          },
+          {
+            "id": "TASK-0023",
+            "purpose": "Do part 23 of the work",
+            "after": [
+              "TASK-0022"
+            ],
+            "status": "approved",
+            "phase": null,
+            "attempts": 0,
+            "run": null,
+            "open_blocker": null,
+            "waits_for": "the merge of TASK-0022 (abandoned by the decision DEC-20261215T150000Z-4d5e6f)",
+            "runs": []
+          }
+        ],
+        "budget": {
+          "minutes": 80,
+          "cost_usd": 0.42,
+          "basis": "the limits of the three tasks and the two runs of TASK-0001 recorded before"
+        },
+        "used": {
+          "minutes": 0,
+          "cost_usd": null,
+          "runs": 0,
+          "open_runs": 0,
+          "role_runs": 0
+        },
+        "over_budget": null,
+        "paused_by": [],
+        "paused_by_control": null,
+        "paused": false,
+        "commands": {
+          "pause": "factory plan pause PLN-20261210T100000Z-1a2b09 --reason \"<why>\"",
+          "resume": "factory plan resume PLN-20261210T100000Z-1a2b09"
+        },
+        "approved_by_plan": []
+      }
+    ]
+  },
+  "next": {
+    "command": "factory merge RUN-20261215T100004Z-aa0004"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-13T16:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

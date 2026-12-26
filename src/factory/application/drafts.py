@@ -1,15 +1,18 @@
 """The drafts of a project as the command center reads them (RC-013, ADR-0016; C.1e): every local branch `draft/TASK-NNNN`
 with its state, and one draft with its intent, the questions of the drafting agent with the answers the human gave, and
-the files of the draft as text.
+the files of the draft as text; and every draft that was approved, whose branch is deleted, from the default branch.
 
-Read only: everything comes from `git show`, `git ls-tree` and `git for-each-ref` of the branch, the way the core reads
-a draft (`draft.read_draft`); nothing is checked out and nothing is written.
+Read only: everything comes from Git, the way the core reads a draft (`draft.read_draft`); nothing is checked out and
+nothing is written. No record names the pull request of a draft. What the default branch holds of it: the commit of the
+owner, `Draft of TASK-NNNN approved`, with the whole draft, and its merge commit, whose subject GitHub writes with the
+number. The number is None where the subject does not say it (issue #148).
 """
 
 from __future__ import annotations
 
 import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -18,47 +21,112 @@ from factory.application import overview as overview_view
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Refused, Usage, action
 from factory.application.plan import _team_rows
-from factory.status import ArtifactError, read_task
+from factory.status import ArtifactError, at_commit, read_task
 
 DRAFT_BRANCHES = "refs/heads/draft/"
 TASK = re.compile(r"TASK-\d{4}")
 ITEM = re.compile(r"^ {0,3}(\d+)[.)]\s+(.*?)\s*$")                       # an item of a numbered list in Markdown
 ASSUMPTION = re.compile(r"^\W*Assumption if not answered:?\**\s*(.*?)\s*$", re.IGNORECASE)
+OWNER_COMMIT = re.compile(r"Draft of (TASK-\d{4}) approved")                 # its subject, and the draft it was made from (`draft.owner_commit`)
+FROM_DRAFT = re.compile(r"^From draft/TASK-\d{4} at ([0-9a-f]{40})$", re.M)
+MERGE_COMMIT = re.compile(r"Merge pull request #(\d+)")
+DRAFTER, OWNER = "drafter", "owner"                                      # whom a draft waits for
 CONTENT = {"requirements": "requirements/", "tasks": "tasks/", "tests": "tests/"}       # the plan is the one file plans/<plan>.yaml
+
+
+@dataclass(frozen=True)
+class Merged:
+    """An approved draft as the default branch holds it."""
+    owner_commit: str              # the draft as one commit of the owner
+    draft_head: str                # the commit of the draft branch it was made from
+    commit: str                    # the merge commit
+    pull_request: int | None
+    created: str                   # of the intent
+    plan: str | None               # the plan the draft put on the default branch; None for a single task
+
+    def as_data(self) -> dict[str, Any]:
+        return {"commit": self.commit, "pull_request": self.pull_request, "plan": self.plan}
 
 
 def draft_list(context: Context) -> Result:
     """Every draft of the project with its state; a branch whose intent cannot be read is named under `unreadable`."""
-    on_default = set(overview_view.tasks_of(context.project, context.head))
-    drafts, unreadable = [], []
-    for task in draft_tasks(context.project):
+    on_default, merged = set(overview_view.tasks_of(context.project, context.head)), merged_drafts(context.project, context.head)
+    open_tasks, unreadable = draft_tasks(context.project), []
+    drafts = [{"task": task, "branch": draft_module.branch_of(task), "state": "approved", "created": found.created, "waits_for": None,
+               "merged": found.as_data()} for task, found in merged.items() if task not in open_tasks]
+    for task in open_tasks:
         try:
             found = draft_module.read_draft(context.project, task)
-            drafts.append(_row(context.project, found, task in on_default))
+            drafts.append(_row(context.project, found, task in on_default, merged.get(task)))
         except draft_module.DraftError as exc:
             unreadable.append({"branch": draft_module.branch_of(task), "text": str(exc)})
-    return Result("done", {"drafts": drafts, "unreadable": unreadable})
+    return Result("done", {"drafts": sorted(drafts, key=lambda row: row["task"]), "unreadable": unreadable})
 
 
 def draft_show(context: Context, task: str) -> Result:
-    """One draft: its intent, the questions with the answers given, and its files as text. `not_found` without a branch."""
+    """One draft: its intent, the questions with the answers given, and its files as text; an approved one, whose branch is
+    deleted, as it was merged. `not_found` without either."""
     task = _task(task)
     try:
+        merged = merged_drafts(context.project, context.head).get(task)
         found = draft_module.read_draft(context.project, task)
+        if found is None and merged is not None:
+            found = draft_module.read_draft_at(context.project, task, merged.owner_commit)
+            return Result("done", {**_details(context, found, merged), "head": merged.draft_head})
         if found is None:
             raise Usage("not_found", f"this project has no draft of {task}: there is no branch {draft_module.branch_of(task)} "
-                        "in its clone", action("choose a draft from the list of drafts"))
-        return Result("done", _details(context, found))
+                        "in its clone, and its default branch holds none", action("choose a draft from the list of drafts"))
+        return Result("done", _details(context, found, merged))
     except (draft_module.DraftError, ArtifactError) as exc:
         raise Refused("draft_unreadable", f"the branch {draft_module.branch_of(task)} cannot be read: {exc}",
                       action("look at the branch in a terminal")) from None
 
 
-def _details(context: Context, found: draft_module.Draft) -> dict[str, Any]:
+@at_commit
+def merged_drafts(repo: Path | str, commit: str) -> dict[str, Merged]:
+    """The approved drafts by their task, from the history of the default branch at the commit: one `git log`, and one
+    `git cat-file` for the intents of all."""
+    log = _git(repo, "log", "--extended-regexp", "--grep=^Draft of TASK-[0-9]{4} approved$", "--grep=^Merge ",
+               "--format=%H%x00%P%x00%B%x01", commit)
+    commits = {entry[0]: entry[1:] for entry in (text.strip().split("\0") for text in log.split("\1")) if len(entry) == 3}
+    found = {}
+    for merge, (parents, message) in commits.items():
+        owner = parents.split()[1:2]
+        body = commits[owner[0]][1] if owner and owner[0] in commits else ""
+        subject, source = OWNER_COMMIT.fullmatch(body.split("\n", 1)[0]), FROM_DRAFT.search(body)
+        if subject and source:
+            number = MERGE_COMMIT.match(message)
+            found.setdefault(subject[1], (owner[0], source[1], merge, int(number[1]) if number else None))    # the newest first
+    intents = _files(repo, {task: f"{entry[0]}:{draft_module.folder_of(task)}/intent.md" for task, entry in found.items()})
+    plans, merged = set(plan_module.plans_of(repo, commit)), {}
+    for task, text in intents.items():
+        header = draft_module.parse_intent(text)
+        merged[task] = Merged(*found[task], header["created"], header.get("plan") if header.get("plan") in plans else None)
+    return merged
+
+
+def _files(repo: Path | str, names: dict[str, str]) -> dict[str, bytes]:
+    """The content of the files `commit:path`, by the key of each, read by one process; one that is not there is left out."""
+    if not names:
+        return {}
+    done = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"], input="".join(f"{name}\n" for name in names.values()).encode(),
+                          capture_output=True)
+    found, rest = {}, done.stdout
+    for key in names:
+        head, _, rest = rest.partition(b"\n")
+        if head.endswith(b" missing"):
+            continue
+        size = int(head.rsplit(b" ", 1)[1])
+        found[key], rest = rest[:size], rest[size + 1:]
+    return found
+
+
+def _details(context: Context, found: draft_module.Draft, merged: Merged | None) -> dict[str, Any]:
     on_default = found.task in overview_view.tasks_of(context.project, context.head)
     asked = _intent_file(context.project, found, "questions.md")
     answers = _intent_file(context.project, found, "answers.md")
-    return {**_row(context.project, found, on_default), "head": found.head, "requirement": found.requirement,
+    row = _row(context.project, found, on_default, merged)
+    return {**row, "phase_due": found.phase_due if row["waits_for"] == DRAFTER else None, "head": found.head, "requirement": found.requirement,
             "rejections": found.rejections, "intent": intent_text(draft_module.file_text(context.project, found, "intent.md")),
             "questions": questions_of(asked or "", answers), "answers": answers, "content": _content(context.project, found),
             "plan": _plan(context.project, found) if found.has_plan else None}
@@ -85,14 +153,18 @@ def draft_tasks(repo: Path | str) -> list[str]:
     return sorted(name.removeprefix(DRAFT_BRANCHES) for name in names if TASK.fullmatch(name.removeprefix(DRAFT_BRANCHES)))
 
 
-def state_of(found: draft_module.Draft, on_default: bool) -> str:
-    """`approved` once the task is on the default branch, `ready` while a draft waits for the human, `rejected` after a
-    rejection until the next draft, `questions` before the first draft: asked, answered, or not yet asked."""
+def state_of(found: draft_module.Draft, on_default: bool) -> tuple[str, str | None]:
+    """The state of a draft on its branch, and whom it waits for. `approved` once the task is on the default branch, `ready`
+    while a draft waits for the human, `rejected` after a rejection until the next draft, `drafting` while the drafting
+    agent is due (its questions, or the draft after the answers), `questions` while they wait for the human. Whether a job
+    of the agent runs right now is on no branch."""
     if on_default:
-        return "approved"
+        return "approved", None
     if found.has_draft:
-        return "ready"
-    return "rejected" if found.rejections else "questions"
+        return "ready", OWNER
+    if found.rejections:
+        return "rejected", OWNER if found.rejections >= draft_module.MAX_DRAFTS else DRAFTER
+    return ("drafting", DRAFTER) if found.phase_due else ("questions", OWNER)
 
 
 def intent_text(text: str) -> str:
@@ -128,9 +200,11 @@ def questions_of(asked: str, answers: str | None) -> list[dict[str, Any]]:
     return found
 
 
-def _row(repo: Path | str, found: draft_module.Draft, on_default: bool) -> dict[str, Any]:
+def _row(repo: Path | str, found: draft_module.Draft, on_default: bool, merged: Merged | None) -> dict[str, Any]:
     created = draft_module.parse_intent(draft_module.file_text(repo, found, "intent.md").encode("utf-8"))["created"]
-    return {"task": found.task, "branch": found.branch, "state": state_of(found, on_default), "created": created}
+    state, waits_for = state_of(found, on_default)
+    return {"task": found.task, "branch": found.branch, "state": state, "created": created, "waits_for": waits_for,
+            "merged": merged.as_data() if merged else None}
 
 
 def _intent_file(repo: Path | str, found: draft_module.Draft, name: str) -> str | None:

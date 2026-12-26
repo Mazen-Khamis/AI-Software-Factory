@@ -13,37 +13,73 @@
         "task": "TASK-0003",
         "branch": "draft/TASK-0003",
         "state": "ready",
-        "created": "2026-12-23T14:02:11Z"
+        "created": "2026-12-23T14:02:11Z",
+        "waits_for": "owner",
+        "merged": null
       },
       {
         "task": "TASK-0004",
         "branch": "draft/TASK-0004",
         "state": "questions",
-        "created": "2026-12-24T08:15:40Z"
+        "created": "2026-12-24T08:15:40Z",
+        "waits_for": "owner",
+        "merged": null
       },
       {
         "task": "TASK-0005",
         "branch": "draft/TASK-0005",
-        "state": "questions",
-        "created": "2026-12-23T16:40:05Z"
+        "state": "drafting",
+        "created": "2026-12-23T16:40:05Z",
+        "waits_for": "drafter",
+        "merged": null
       },
       {
         "task": "TASK-0006",
         "branch": "draft/TASK-0006",
         "state": "rejected",
-        "created": "2026-12-22T10:11:12Z"
+        "created": "2026-12-22T10:11:12Z",
+        "waits_for": "drafter",
+        "merged": null
       },
       {
         "task": "TASK-0007",
         "branch": "draft/TASK-0007",
         "state": "approved",
-        "created": "2026-12-21T09:00:00Z"
+        "created": "2026-12-21T09:00:00Z",
+        "waits_for": null,
+        "merged": {
+          "commit": "4b6a79881726354a5b6c7d8e9f0a1b2c3f1e5d2c",
+          "pull_request": 41,
+          "plan": null
+        }
       },
       {
         "task": "TASK-0008",
         "branch": "draft/TASK-0008",
         "state": "ready",
-        "created": "2026-12-24T08:15:00Z"
+        "created": "2026-12-24T08:15:00Z",
+        "waits_for": "owner",
+        "merged": null
+      },
+      {
+        "task": "TASK-0010",
+        "branch": "draft/TASK-0010",
+        "state": "drafting",
+        "created": "2026-12-24T09:28:00Z",
+        "waits_for": "drafter",
+        "merged": null
+      },
+      {
+        "task": "TASK-0011",
+        "branch": "draft/TASK-0011",
+        "state": "approved",
+        "created": "2026-12-13T09:40:00Z",
+        "waits_for": null,
+        "merged": {
+          "commit": "4b6a79881726354a5b6c7d8e9f0a1b2c3f1e5d2c",
+          "pull_request": 37,
+          "plan": "PLN-20261213T100000Z-1a2b3c"
+        }
       }
     ],
     "unreadable": []

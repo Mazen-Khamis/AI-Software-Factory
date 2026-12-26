@@ -1008,9 +1008,9 @@
     "/v0/plans/{plan}/live": {
       "get": {
         "operationId": "getPlanLive",
-        "summary": "the state of a plan the local server runs in the background (running, paused, finished, failed) with the newest record written since its start; read-only",
+        "summary": "the state of a plan from the records of its project, with its last activity, and beside it the process of this server that runs it; read-only",
         "x-status": "Implemented",
-        "x-source": "FR-191, C.1b-2: the service of plans of `factory serve`; starting a plan from the page comes with IR-035 (C.1c)",
+        "x-source": "FR-191, FR-164: the state is that of the resource `plans`; the service of plans of `factory serve` adds its process (issue #148)",
         "x-writes-records": false,
         "responses": {
           "200": {

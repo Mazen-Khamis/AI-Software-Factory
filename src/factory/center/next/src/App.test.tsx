@@ -12,7 +12,7 @@ const routes = [...Object.keys(screens).map(screen => ({screen, query:''})),
 describe.each(routes)('screen $screen', route => {
   it.each(['normal','empty','partial','error'])('FR-164 FR-167 QR-024 draws the state %s', async state => {
     serve(url => fixtureFor(url, {overview:state === 'empty' ? 'empty' : state === 'partial' ? 'partial' : state, inbox:state === 'partial' ? 'warning' : state,
-      portfolio:state === 'error' ? 'error' : 'normal', session:state, plans:state, workflow:state, project:state === 'normal' ? 'warning' : state, projects:state}))
+      portfolio:state === 'error' ? 'error' : 'normal', session:state, plans:state, workflow:state, project:state === 'normal' ? 'warning' : state, projects:state, drafts:state === 'partial' ? 'normal' : state}))
     const page = await render(<View route={{...route, screen:route.screen}} revision={0}/>)
     expect(page.text().length).toBeGreaterThan(0)
     if (state === 'error' && route.screen !== 'intent') expect(page.container.querySelector('[role=alert]')).not.toBeNull()

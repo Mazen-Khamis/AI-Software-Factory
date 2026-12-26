@@ -113,7 +113,7 @@ def test_cl02_inbox_lists_the_blocker_of_a_failed_verification_with_its_reason_f
     (item,) = [i for i in made.factory("inbox", "--json").json["data"]["items"] if i["kind"] == "blocker"]
     assert item == {"kind": "blocker", "task": TASK, "run": run, "record": blocker.id,
                     "reason": f"verification_failed: {blocker.data['reason']['text']}",
-                    "command": f'factory decide {blocker.id} retry --note "<why>"'}
+                    "command": f'factory decide {blocker.id} retry --note "<why>"', "plan": None}
 
 
 @pytest.mark.req("FR-146")
