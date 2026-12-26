@@ -73,6 +73,16 @@ def read(project: Path | str) -> dict[str, Any]:
             "truncated": len(kept) < len(nodes) or len(between) < len(links)}
 
 
+def in_project(file: str, project: Path | str | None) -> str | None:
+    """The file of a node from the folder of the project on, with forward slashes; None if it lies elsewhere or cannot be told.
+    The tool names whole paths if it was started with one; without `project` only a file that is named from it on is taken."""
+    file, folder = file.replace("\\", "/"), str(project or "").replace("\\", "/").rstrip("/") + "/"
+    if len(folder) > 1 and file.lower().startswith(folder.lower()):
+        file = file[len(folder):]
+    file = file.removeprefix("./")
+    return None if not file or file.startswith(("/", "~")) or ":" in file or ".." in file.split("/") else file
+
+
 def _commit_beside(graph_file: Path) -> str | None:
     """The commit the human wrote next to the graph, if it is one."""
     try:

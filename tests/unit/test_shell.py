@@ -12,7 +12,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from factory import shell
+from factory import code_graph, shell
 from factory.application.scrub import folders, without_paths
 from factory.center import assistant, export, resources
 from factory.center.adapters import LiveAdapter
@@ -242,6 +242,80 @@ def test_the_assistant_is_given_the_commands_without_the_folder_of_the_project(t
             adapter.fails = True
             text, failed = assistant.read(adapter, "workflow", {})
             assert failed and "hidden" not in text, adapter.told
+
+
+@pytest.fixture
+def with_a_graph(tmp_path, monkeypatch, capsys):
+    """A project in a folder with a telling name, whose graph names its files with the whole path, one of them elsewhere."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    made.to_evidence()
+    folder = tmp_path / "hidden & $hidden it's 100%hidden%"
+    monkeypatch.chdir(tmp_path)
+    made.project.repo.rename(folder)
+    graph = json.loads((ROOT / "tests" / "fixtures" / "graphify" / "graph.json").read_text(encoding="utf-8"))
+    for number, node in enumerate(graph["nodes"]):
+        node["source_file"] = f"{folder}/src/{node['source_file']}" if number else "/elsewhere/hidden/secret.py"
+    (folder / "graphify-out").mkdir()
+    (folder / "graphify-out" / "graph.json").write_text(json.dumps(graph), encoding="utf-8")
+    made.folder = folder
+    return made
+
+
+@pytest.mark.req("SR-046", "FR-170")
+def test_no_part_of_the_folder_is_in_the_whole_message_to_the_model_provider(with_a_graph):
+    """Issue #154: the messages of a question that uses every tool, as they are sent, with the keys of every dictionary."""
+    folder, sent = with_a_graph.folder, []
+
+    class WithKeys(LiveAdapter):
+        def get(self, resource, **named):
+            answer = json.loads(json.dumps(super().get(resource, **named)))
+            if resource == "workflow":
+                answer["data"]["tokens"] = {f"{folder}/model": 1}                      # a key that holds data, not a name of the contract
+            return answer
+
+    def model(access, body):
+        sent.append(json.dumps(body, ensure_ascii=False))
+        if len(sent) == 2:
+            return {"content": [{"type": "text", "text": "done"}], "stop_reason": "end_turn"}
+        given = {"chain": {"requirement": "REQ-0001"}, "record": {"id": "APR-1"}}
+        return {"content": [{"type": "tool_use", "id": name, "name": name, "input": given.get(name, {})} for name in assistant.READERS],
+                "stop_reason": "tool_use"}
+
+    asked = assistant.answer(assistant.Access("no-key"), WithKeys(folder), assistant.parse(b'{"question": "What waits?"}'), model)
+    assert asked["data"]["answer"] == "done"
+    results = json.loads(sent[1])["messages"][-1]["content"]
+    assert len(results) == len(assistant.READERS) and [part["tool_use_id"] for part in results if part.get("is_error")] == ["record"]
+    for part in ("hidden", "elsewhere", with_a_graph.tmp.name, with_a_graph.tmp.parent.name):
+        assert part not in sent[1], part
+    summary = json.loads(next(part["content"] for part in results if part["tool_use_id"] == "graph_summary"))
+    rows = summary["files_with_most_nodes"]
+    assert all(set(row) == {"file", "nodes"} for row in rows) and any(row["file"].startswith("src/factory/") for row in rows)
+    assert sum(row["nodes"] for row in rows) <= summary["nodes"]
+
+
+@pytest.mark.req("FR-166")
+def test_no_part_of_the_folder_is_in_a_file_of_the_public_view(with_a_graph):
+    """Issue #154: keys included. The identifiers of a graph that was made with whole paths can hold them too: it is left out."""
+    public = with_a_graph.tmp / "public"
+    assert with_a_graph.factory("export", "--public", public, "--project", with_a_graph.folder).code == 0
+    for path in public.glob("data/*.json"):
+        text = path.read_text(encoding="utf-8")
+        for part in ("hidden", "elsewhere", with_a_graph.tmp.name):
+            assert part not in text, (path.name, part)
+    assert json.loads((public / "data" / "projects-trusscalc-graph.json").read_text(encoding="utf-8"))["data"]["available"] is False
+    assert export._without_commands_and_paths({"/work/hidden/model": 1}, folders()) == {"[a local path]": 1}
+
+
+@pytest.mark.req("SR-046", "FR-165")
+@pytest.mark.parametrize("file, project, shown", [
+    ("src/a.py", "/w/p", "src/a.py"), ("./src/a.py", "/w/p", "src/a.py"), ("src\\a.py", "C:\\w\\p", "src/a.py"),
+    ("/w/p/src/a.py", "/w/p", "src/a.py"), ("c:\\W\\P\\src\\a.py", "C:\\w\\p", "src/a.py"), ("/w/p2/a.py", "/w/p", None),
+    ("../p2/a.py", "/w/p", None), ("src/../../p2/a.py", "/w/p", None), ("/w/p/../q/a.py", "/w/p", None), ("~/a.py", "/w/p", None),
+    ("C:a.py", "C:\\w\\p", None), ("\\\\srv\\share\\a.py", "C:\\w\\p", None), ("file:///w/a.py", "/w/p", None), ("/w/p/a.py", None, None),
+])
+def test_a_file_of_the_graph_is_named_from_the_project_or_not_at_all(file, project, shown):
+    """Issue #154."""
+    assert code_graph.in_project(file, project) == shown
 
 
 @pytest.mark.req("FR-166")
