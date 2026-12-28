@@ -40,6 +40,9 @@ PLAIN = re.compile(r"core\.(repositoryformatversion|filemode|bare|logallrefupdat
                    r"|autocrlf|eol|safecrlf)|extensions\.(worktreeconfig|objectformat|refstorage|relativeworktrees)"
                    r"|remote\..+\.(url|fetch|pushurl)|branch\..+\.(remote|merge|rebase|vscode-merge-base)|user\.(name|email|signingkey)"
                    r"|gpg\.format|(commit|tag)\.gpgsign|pull\.(rebase|ff)|fetch\.prune|lfs\.repositoryformatversion")
+# Allowed with this value and in the clone's own configuration only (issue #180). Git reads it to show a signature; it names no
+# program, and `factory ship` judges its commit by the list of the head before, never by this file.
+SIGNERS_SETTING = ("local", "gpg.ssh.allowedsignersfile", SIGNERS_PATH)
 # The whole address, so that no part of it is read otherwise than Git reads it: `https://github.com:x@host/…` leads to `host`.
 ON_GITHUB = re.compile(r"(?:https://(?:[\w.:%~+-]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?",
                        re.ASCII | re.IGNORECASE)
@@ -160,7 +163,7 @@ def require_plain_clone(repo: Path | str, name: str) -> list[tuple[str, str, str
 
     def values(wanted: str) -> list[str]:
         return [value for _, key, value in settings if key == wanted]
-    refused = {key for scope, key, _ in settings if scope in ("local", "worktree") and
+    refused = {key for scope, key, value in settings if scope in ("local", "worktree") and (scope, key, value) != SIGNERS_SETTING and
                (not PLAIN.fullmatch(key) or key.endswith(".pushurl") and values(key) != values(key.removesuffix("pushurl") + "url"))}
     if refused:
         shown = ", ".join(sorted(re.sub(r"//[^/]*@", "//…@", key) for key in refused))
