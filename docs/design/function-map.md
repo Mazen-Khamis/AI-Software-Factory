@@ -1,6 +1,8 @@
 # Command Center Reference V4: Function Map and Deviations from Vision 1.3
 
-Status: proposal of 27 Dec 2026, written with Claude for the owner's review. It accompanies `AI_Software_Factory_Command_Center_V4.html`.
+Status: proposal of 27 Dec 2026, written with Claude for the owner's review. It accompanies `docs/design/reference-v4.html`. The reference embeds the fonts Inter, Space Grotesk and DM Mono, all under the SIL Open Font License 1.1.
+
+The HTML reference is a **template**, not a specification of pixels: it fixes the structure, the screens, the interactions and the visual character. Colours, spacing and details may change during implementation, as long as the character stays (a distinct, futuristic command center, not a generic admin dashboard) and `tokens.css` stays the only source of colours and fonts (ADR-0017).
 
 The HTML reference shows the **finished product** (Target). This file says, for every screen and function, what exists today (As-Is), what the next stage builds (Next) and what only the target shows (Target). It also lists where the reference goes beyond vision 1.3.
 
