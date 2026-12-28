@@ -16,8 +16,11 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0006](adr/ADR-0006-records-branch.md) | D5 |
 | [ADR-0007](adr/ADR-0007-coding-agents-and-access.md) | D8: Claude Code and Codex with the human's subscriptions (proposed) |
 | [ADR-0008](adr/ADR-0008-key-retirement-and-shipped-files.md) | How a key leaves the list of signers, the committer times of the records branch, and how the shipped files of a project are replaced in stage A; changes ADR-0006, point 3, and adds to ADR-0005, point 7 (accepted) |
-| [ADR-0023](adr/ADR-0023-ship-command.md) | The exception of ADR-0008 for the shipped files as one command, `factory ship` (proposed) |
-| [ADR-0024](adr/ADR-0024-recorded-reason-of-a-stop.md) | A signed record of why a plan or a run stopped (proposed) |
+| [ADR-0023](adr/ADR-0023-ship-command.md) | The exception of ADR-0008 for the shipped files as one command, `factory ship` (accepted) |
+| [ADR-0024](adr/ADR-0024-recorded-reason-of-a-stop.md) | A signed record of why a plan or a run stopped (accepted) |
+| [ADR-0025](adr/ADR-0025-action-catalog.md) | One catalog of all actions with three classes: read-only, pre-authorised, approval required (proposed) |
+| [ADR-0026](adr/ADR-0026-role-registry.md) | The roles in one registry, as data that grants no right (proposed) |
+| [ADR-0027](adr/ADR-0027-prepared-actions.md) | The General Manager prepares actions; the person confirms, the core acts (proposed) |
 
 The other decisions are listed in section 7.
 
