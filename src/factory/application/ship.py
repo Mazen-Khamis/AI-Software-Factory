@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 import signal
+import time
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,10 +22,11 @@ from typing import Any, Callable, Iterator
 
 from factory import draft, project_setup, shell
 from factory.application import guard, seams
-from factory.application.alone import alone, RUNS, SHIP
+from factory.application.alone import alone, ports_served, AT_WORK, RUNS, SHIP
+from factory.application.answer import translate
 from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import Context, Result
-from factory.application.errors import Environment, PlatformProblem, Refused, action, command
+from factory.application.errors import CommandError, Environment, PlatformProblem, Refused, action, command
 from factory.application.setup import shipped_checks, shipped_lines
 from factory.project_publish import REMOTE, NotPlain, PublishError, PushEnded, forward, origin_protocols, push_commit, require_plain_clone
 from factory.project_setup import _git
@@ -39,6 +41,8 @@ SHIPPED_BY = re.compile(MESSAGE.replace("(", r"\(").replace(")", r"\)").format(f
 PULL_IS_YOURS = "Nothing was changed; the next command is yours to run, and it moves the branch"
 NOTHING_DONE = "this run pushed nothing and did not lift the protection of main"
 ADD_SCOPE = "gh auth refresh -h github.com -s workflow"
+WINDOW = 120                                   # seconds the setting may be lifted (SR-057)
+SET_AGAIN = 40                                 # of them, kept for the end of a push that hangs (5) and the call that sets it again (30)
 PAUSES = (0, 2, 5, 10, 20)                     # seconds before each attempt to set the protection again
 
 
@@ -64,15 +68,43 @@ def ship(context: Context, *, dry_run: bool, confirm: Callable[[str], bool]) -> 
     """Ship the files of the factory into the project, or show with `dry_run` what a run would do.
 
     No other process of the factory works on the project meanwhile. A protection that was left lifted comes first: it is set
-    again also while a run or a plan is followed."""
+    again also while a server runs, or a run or a plan is followed."""
     _owner_present(dry_run)
-    with _no_other(context, SHIP, dry_run):
-        try:
-            _require_protection(context, dry_run, confirm)
-        except KeyboardInterrupt:
-            return _interrupted(context, {}, NOTHING_DONE)
-        with _no_other(context, RUNS, dry_run):
-            return _ship(context, dry_run, confirm)
+    try:
+        with _no_other(context, SHIP, dry_run):
+            try:
+                with _naming(NOTHING_DONE):
+                    _require_protection(context, dry_run, confirm)
+                    _require_no_server(dry_run)
+            except KeyboardInterrupt:
+                return _interrupted(context, {}, NOTHING_DONE)
+            with _no_other(context, RUNS, dry_run):
+                return _ship(context, dry_run, confirm)
+    except Refused as exc:
+        if exc.code != AT_WORK:
+            raise
+        raise Refused(AT_WORK, f"{exc.text}. {NOTHING_DONE}", exc.next) from None
+
+
+@contextmanager
+def _naming(left: str) -> Iterator[None]:
+    """An error that does not know of `ship`, as when GitHub does not answer, also says what this run leaves (SR-057)."""
+    try:
+        yield
+    except CommandError:
+        raise
+    except Exception as exc:
+        error = translate(exc)
+        raise type(error)(error.code, f"{error.text}. {left}", error.next, error.data) from exc
+
+
+def _require_no_server(dry_run: bool) -> None:
+    """Asked at the start, and again before the lift: a server may start while the passphrase is typed."""
+    ports = [] if dry_run else ports_served()
+    if ports:
+        raise Refused("server_running", f"factory serve runs on this machine (port {', '.join(map(str, ports))}), and factory ship works "
+                      f"only while no server does. {NOTHING_DONE}",
+                      action("press Ctrl+C in the window of the server, wait until it has ended, then run the same command again"))
 
 
 def _no_other(context: Context, work: str, dry_run: bool):
@@ -81,7 +113,8 @@ def _no_other(context: Context, work: str, dry_run: bool):
 
 def _ship(context: Context, dry_run: bool, confirm: Callable[[str], bool]) -> Result:
     try:
-        prepared = _prepare(context, dry_run, confirm)
+        with _naming(NOTHING_DONE):
+            prepared = _prepare(context, dry_run, confirm)
     except KeyboardInterrupt:
         return _interrupted(context, {}, NOTHING_DONE)
     if isinstance(prepared, Result):
@@ -90,11 +123,12 @@ def _ship(context: Context, dry_run: bool, confirm: Callable[[str], bool]) -> Re
     stopped = _publish(context, shipment, commit)
     if stopped is not None:
         return stopped
+    left = f"the commit {commit} is on main and the protection is set again; only the check is missing"
     try:
-        return _finish(context, shipment, commit)
+        with _naming(left):
+            return _finish(context, shipment, commit)
     except KeyboardInterrupt:
-        return _interrupted(context, _data(context, shipment, commit, pushed=True),
-                            f"the commit {commit} is on main and the protection is set again; only the check is missing")
+        return _interrupted(context, _data(context, shipment, commit, pushed=True), left)
 
 
 def _interrupted(context: Context, data: dict[str, Any], left: str) -> Result:
@@ -125,6 +159,7 @@ def _prepare(context: Context, dry_run: bool, confirm: Callable[[str], bool]) ->
     if not confirm(f"Lift {SETTING} of {MAIN} on {context.name}, push {commit[:7]}, and set it again at once? [y/N]"):
         context.report.note("not confirmed: nothing was pushed and no setting was changed")
         return Result("nothing_to_do", _data(context, shipment), command(context.command("ship")))
+    _require_no_server(dry_run)
     return shipment, commit
 
 
@@ -146,7 +181,11 @@ def _require_protection(context: Context, dry_run: bool, confirm: Callable[[str]
         lifted = (f"the protection of {MAIN} on {context.name} is already lifted ({SETTING} is off): an earlier run or a change "
                   "by hand left it so")
         context.report.note(f"{lifted}. By hand it is set again with: {shell.in_words(_set_again_command(context))}")
-        if dry_run or not confirm("Set it again now? [y/N]"):
+        try:
+            agreed = not dry_run and confirm("Set it again now? [y/N]")
+        except (KeyboardInterrupt, EOFError):  # no answer: what counts is that it is still lifted
+            agreed = False
+        if not agreed:
             raise Refused("protection_lifted", f"{lifted}. This run changed nothing. Set it again at {_settings_page(context)}, "
                           "or with the next command", command(_set_again_command(context)))
         with _interruptions_noted():
@@ -329,14 +368,16 @@ def _interruptions_noted() -> Iterator[list[int]]:
 
 def _publish(context: Context, shipment: Shipment, commit: str) -> Result | None:
     """Lift, push, set again. None if the commit is on main and the protection was read back as set; the result of an
-    interruption, if there was one; every other end raises."""
+    interruption, if there was one; every other end raises. The push is ended early enough that the setting can be set again
+    within WINDOW."""
     problem, unknown = None, False             # unknown: the push may have arrived, or arrive yet
     context.report.note(f"lifting, pushing, setting again: keep this window open until it says that {MAIN} is protected again")
     with _interruptions_noted() as interrupted:
+        until = time.monotonic() + WINDOW - SET_AGAIN
         try:
             context.github.set_enforce_admins(MAIN, False)
             if not interrupted:
-                push_commit(context.project, commit, MAIN, context.name, stop=lambda: bool(interrupted))
+                push_commit(context.project, commit, MAIN, context.name, stop=lambda: bool(interrupted), until=until)
                 unknown = True
         except BaseException as exc:           # whatever it was, also an unclear answer to the lift: the setting comes first
             problem, unknown = str(exc) or type(exc).__name__, isinstance(exc, PushEnded)
