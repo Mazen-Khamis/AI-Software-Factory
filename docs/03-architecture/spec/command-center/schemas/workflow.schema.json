@@ -244,12 +244,12 @@
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9_]*$",
                           "x-status": "Proposed",
-                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed); the codes: command-line.md, sections 4.4 and 4.7"
+                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024); the codes: command-line.md, sections 4.4 and 4.7"
                         },
                         "text": {
                           "type": "string",
                           "x-status": "Proposed",
-                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed)"
+                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024)"
                         },
                         "next_step": {
                           "anyOf": [
@@ -261,13 +261,13 @@
                             }
                           ],
                           "x-status": "Proposed",
-                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed); a command to copy or what to do; null in the public view"
+                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024); a command to copy or what to do; null in the public view"
                         },
                         "at": {
                           "type": "string",
                           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
                           "x-status": "Proposed",
-                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed)"
+                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024)"
                         },
                         "record": {
                           "anyOf": [
@@ -280,7 +280,7 @@
                             }
                           ],
                           "x-status": "Proposed",
-                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed); null while only this machine knows the stop"
+                          "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024); null while only this machine knows the stop"
                         }
                       },
                       "required": [
@@ -297,7 +297,7 @@
                     }
                   ],
                   "x-status": "Proposed",
-                  "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024, proposed): why the last process that followed the work stopped; null if none is known"
+                  "x-source": "`application.stops` (issue #151): the note of this machine or the record `stop` (ADR-0024): why the last process that followed the work stopped; null if none is known"
                 },
                 "stages": {
                   "type": "array",

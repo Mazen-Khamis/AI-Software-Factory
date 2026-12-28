@@ -229,7 +229,7 @@ schema("blocker", {"reason": obj({"code": {"enum": BLK_CODES}, "text": txt}),
 both_or_neither = {"dependentRequired": {"session": ["policy"], "policy": ["session"]}}
 schema("plan-control", {"plan": rid("PLN"), "action": {"enum": ["pause", "resume"]}, "reason": txt, "session": rid("SES"), "policy": s(S)},
        req=["plan", "action", "reason"], by=factory, extra_rules=[both_or_neither])
-# Why a plan, or the run of a single task, stopped (ADR-0024, proposed): it permits, stops and resumes nothing.
+# Why a plan, or the run of a single task, stopped (ADR-0024): it permits, stops and resumes nothing.
 schema("stop", {"plan": rid("PLN"), "task": s(r"^TASK-\d{4}$"), "code": s(r"^[a-z][a-z0-9_]*$"), "text": {**txt, "maxLength": 2000},
         "next": {**txt, "maxLength": 500}, "state": s(S)},
        req=["code", "text", "state"], by=factory, extra_rules=[{"oneOf": [{"required": ["plan"]}, {"required": ["task"]}]}])

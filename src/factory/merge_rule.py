@@ -100,7 +100,8 @@ ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMA
                  "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
                  "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,),
                  "plan-control": (ROLE_FACTORY,),                         # pause and resumption of a plan (RC-015, proposed)
-                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,)}  # a role holds no key (RC-016, ADR-0020, proposed)
+                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,),  # a role holds no key (RC-016, ADR-0020, proposed)
+                 "stop": (ROLE_FACTORY,)}                                 # why a plan or a run stopped; no rule reads it (ADR-0024)
 # The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
 # approver in this namespace. Every session stays within these bounds, whatever the policy says.
 POLICY_PATH = ".factory/policy.yaml"
@@ -150,6 +151,7 @@ _PATHS = (
     ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
     ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
     ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
+    ("stop", re.compile(rf"^stops/(STP-{_ID})\.yaml$")),
 )
 _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
