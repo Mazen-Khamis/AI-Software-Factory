@@ -1,6 +1,6 @@
 # ADR-0024: The Reason of Every Stop Is a Record of Its Own
 
-Status: proposed, 26 Dec 2026, written by a coding agent for the owner's decision (issue #151, found in VR-022). Adds one kind of record to [ADR-0006](ADR-0006-records-branch.md). It changes the shipped gate, so it reaches a project only through a shipping under [ADR-0008](ADR-0008-key-retirement-and-shipped-files.md). The text of no accepted record changes. Follows the [architecture principles](../principles.md).
+Status: accepted, 28 Dec 2026, Mazen Khamis, with RC-022, as proposed; the new kind of record reaches a project with the next shipping of the gate (proposed 26 Dec 2026 by a coding agent, issue #151, found in VR-022). Adds one kind of record to [ADR-0006](ADR-0006-records-branch.md). It changes the shipped gate, so it reaches a project only through a shipping under [ADR-0008](ADR-0008-key-retirement-and-shipped-files.md). The text of no accepted record changes. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
