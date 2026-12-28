@@ -57,7 +57,6 @@ import itertools
 import json
 import re
 import secrets
-import signal
 import sys
 import threading
 import time
@@ -70,7 +69,7 @@ from factory import local_cache, shell
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, carry_on, github_watch, jobs, live_rows, plans_service, port as port_module, resources, routes
+from factory.center import adapters, assistant, carry_on, github_watch, jobs, live_rows, plans_service, port as port_module, resources, routes, stopping
 from factory.center.port import HOST
 
 DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
@@ -274,17 +273,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         text = f"retry: {int(server.events_interval * 1000)}\n: connected\n\n"
         seen = server.picture()
-        try:
-            while True:
-                self.wfile.write(text.encode("utf-8"))
-                self.wfile.flush()
-                if server.stopping.wait(server.events_interval):
-                    return
-                now = server.picture()
-                text = ": nothing moved\n\n" if now == seen else _reset_event(next(server.event_numbers))
-                seen = now
-        except OSError as exc:                     # the client closed the stream: one line, no traceback
-            self.log_message("the client closed the event stream (%s)", type(exc).__name__)
+        while True:                                 # a client that closed the stream ends it with an exception (`handle_error`)
+            self.wfile.write(text.encode("utf-8"))
+            self.wfile.flush()
+            if server.stopping.wait(server.events_interval):
+                return
+            now = server.picture()
+            text = ": nothing moved\n\n" if now == seen else _reset_event(next(server.event_numbers))
+            seen = now
 
     def _send_json(self, status: int, answer: dict) -> None:
         self._send(status, JSON, json.dumps(answer).encode("utf-8"))
@@ -332,13 +328,10 @@ class Server(ThreadingHTTPServer):
         return watches
 
     def handle_error(self, request, client_address) -> None:
-        """A connection the client closed while the server wrote is one line in the log; nothing else loses its traceback."""
-        exc = sys.exc_info()[1]
-        if isinstance(exc, CLOSED_BY_CLIENT):
-            sys.stderr.write(f"{client_address[0]} - - [{time.strftime('%d/%b/%Y %H:%M:%S')}] the client closed the connection "
-                             f"while the server wrote ({type(exc).__name__})\n")
-            return
-        super().handle_error(request, client_address)
+        """A page that is closed or loaded again closes its connections: that is normal and is not logged (issue #177).
+        Every other error keeps its traceback."""
+        if not isinstance(sys.exc_info()[1], CLOSED_BY_CLIENT):
+            super().handle_error(request, client_address)
 
 
 def bind(port: int) -> Server:
@@ -372,41 +365,39 @@ def _equip(server: Server, adapter, events_interval: float, access: assistant.Ac
 def serve(adapter, bound: Server, announce: Callable[[str], None], access: assistant.Access = assistant.Access(None),
           plans: plans_service.PlanService | None = None) -> str:
     """Serve on a bound server until interrupted with Ctrl+C or a request to end (SIGTERM; Ctrl+Break on Windows). Returns the
-    address that was served. At the end the running plans are paused first (FR-191)."""
+    address that was served. The stop names what runs before it ends anything (`stopping`); the running plans are paused
+    (FR-191)."""
     server = _equip(bound, adapter, EVENTS_INTERVAL, access, plans)
     address = f"http://{HOST}:{server.server_address[1]}/"
     announce(f"command center: {address}  (reads; approves on a confirmed click only while a session is open; Ctrl+C ends it)")
     announce(f"assistant: model {access.model}" if access.key else f"assistant: not configured ({assistant.KEY_VARIABLE} is not set)")
-    earlier = _stop_on_request_to_end()
     sessions = plans.sessions() if plans else []
-    watchers, github = carry_on.Watchers(sessions, plans, server.jobs, announce), server.look_at_github(sessions)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        for number, handler in earlier.items():
-            signal.signal(number, handler)
-        server.stopping.set()
-        server.server_close()
-        github.stop()
-        watchers.stop()                             # first what starts work by itself, then the sessions and the plans
-        if plans is not None:
-            for paused in plans.stop():
-                announce(f"plan: {(paused.get('error') or {}).get('text') or 'paused; factory plan resume and plan run go on from here'}")
+    stopping.CLICKS.open()
+    with stopping.Interrupts() as interrupts:
+        watchers, github = carry_on.Watchers(sessions, plans, server.jobs, announce), server.look_at_github(sessions)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            _stop(server, plans, watchers, github, interrupts, announce)
     return address
 
 
-def _stop_on_request_to_end() -> dict[int, object]:
-    """A request to end the process stops the server as Ctrl+C does, so that the plans are paused (FR-191). Returns the
-    handlers it replaced, to be put back when the server ends."""
-    if threading.current_thread() is not threading.main_thread():
-        return {}                                                  # a server of a test, in a thread of its own
-
-    def stop(number, frame):
-        raise KeyboardInterrupt
-    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGBREAK") if hasattr(signal, name)]   # SIGBREAK: Ctrl+Break, Windows
-    return {number: signal.signal(number, stop) for number in numbers}
+def _stop(server: Server, plans: plans_service.PlanService | None, watchers: carry_on.Watchers, github: github_watch.GitHubWatches,
+          interrupts: stopping.Interrupts, announce: Callable[[str], None]) -> None:
+    """The order matters: first it is said what runs, then what starts work by itself ends, then the clicks, which may need
+    their session, and last the sessions and the plans."""
+    clicks = stopping.CLICKS.close()
+    stopping.say_what_runs(clicks, watchers.followed(), plans.all_running() if plans else [], announce)
+    server.stopping.set()
+    server.server_close()
+    github.stop()
+    watchers.stop()
+    stopping.finish(clicks, interrupts.hurry, announce)
+    if plans is not None:
+        for paused in plans.stop():
+            announce(f"plan: {(paused.get('error') or {}).get('text') or 'paused; factory plan resume and plan run go on from here'}")
 
 
 def start(bound: Server, announce: Callable[[str], None], *, mock: bool, project: Path | None) -> str:

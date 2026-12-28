@@ -24,7 +24,7 @@ from factory import code_graph, general_manager, session as session_module
 from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, stops, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
-from factory.center import resources
+from factory.center import resources, stopping
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
 _WITH_THE_CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
@@ -123,8 +123,9 @@ def core_environment() -> dict[str, str]:
 def run_core(words: list[str], timeout: float = CORE_TIMEOUT) -> dict[str, Any]:
     """The JSON answer of the core to the command line `words`, in a process of its own without a terminal."""
     try:
-        done = subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
-                              env=core_environment(), timeout=timeout)
+        done = stopping.CLICKS.run(words, stdin=subprocess.DEVNULL, env=core_environment(), timeout=timeout)
+    except stopping.Closed:
+        return _core_not_answered("the server stops; nothing was handed to the core")
     except subprocess.TimeoutExpired:
         return _core_not_answered(f"the core did not answer within {timeout:.0f} seconds; look at the terminal of factory serve")
     try:

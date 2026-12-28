@@ -82,6 +82,11 @@ class Jobs:
         with self._lock:
             return [job for job in self._jobs.values() if job.state == RUNNING]
 
+    def last_ended(self, subject: str) -> str | None:
+        """The newest job for the subject that has ended."""
+        with self._lock:
+            return next((job.job for job in reversed(self._jobs.values()) if job.subject == subject and job.state != RUNNING), None)
+
     def _run(self, job: Job, work: Callable[[], dict[str, Any]]) -> None:
         try:
             answer = work()
