@@ -53,7 +53,7 @@ From the moment before the lift is sent, the push may run until second 80. It th
 
 ## Files outside this package
 
-`src/factory/application/alone.py`, `src/factory/cli/commands/center.py` (one line and its import) and `src/factory/project_publish.py`; `docs/README.md`, `docs/GLOSSARY.md`, `docs/ARCHITECTURE.md` and `system-architecture.md` (the word "proposed" for ADR-0023). `docs/README.md` also still calls ADR-0024 proposed; that is left to its own package.
+`src/factory/application/alone.py`, `src/factory/cli/commands/center.py` (one line and its import) and `src/factory/project_publish.py`; `docs/GLOSSARY.md` and `docs/ARCHITECTURE.md` (the word "proposed" for ADR-0023). `docs/README.md` and `system-architecture.md` still say "proposed"; #194 corrects both, for ADR-0023 and ADR-0024 at once.
 
 ## Tests
 
