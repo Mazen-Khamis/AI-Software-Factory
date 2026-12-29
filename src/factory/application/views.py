@@ -290,7 +290,7 @@ def run_summary(repo: Path | str, view: RunView, known: dict | None = None) -> d
 
 
 def recorded_stop(records, subject: str) -> dict[str, Any] | None:
-    """Why the plan or the task stopped last, as the last record `stop` about it says (ADR-0024, proposed); None without one,
+    """Why the plan or the task stopped last, as the last record `stop` about it says (ADR-0024); None without one,
     or if the task went on since."""
     for record in reversed(records):
         if record.kind == "stop" and subject in (record.data.get("plan"), record.data.get("task")):

@@ -10,6 +10,7 @@ import time
 import pytest
 import yaml
 
+from factory import session
 from factory.application.config import NO_HUMAN_KEY
 from factory.center import server
 from helpers.cli_project import REPO
@@ -115,6 +116,30 @@ def test_core_and_gate_count_grade_1_under_a_plan_approved_in_a_session_whose_po
     made.head, made.now = approval.data["covers"][0]["commit"], int(time.time())
     made.pull = next(p["number"] for p in made.github.pulls if p["head"]["sha"] == made.head)
     assert decide(made, approval.commit).passed
+
+
+@pytest.mark.req("SR-047", "SR-052")
+def test_the_gate_refuses_grade_1_under_a_plan_approved_in_a_session_whose_policy_does_not_list_plan(made, monkeypatch):
+    """RC-022, the other half of the case above: a core that did not look at the policy signed the approval of the plan."""
+    another_plan(made, PLAN, budget={"minutes": 500, "cost_usd": 1.0, "basis": "a test"})
+    with_policy(made, budget_per_plan_usd=5)
+    monkeypatch.setattr(session.Policy, "refusals", lambda *arguments, **options: [])
+
+    def work():
+        assert made.factory("approve", "plan", PLAN, "--session").code == 0
+        made.github.merge_error = "the test lets GitHub refuse the merge"
+        return plan_run(made)
+
+    _, _, data = served(made, work)
+    (approval,) = graded_approvals(made)
+    made.head, made.now = approval.data["covers"][0]["commit"], int(time.time())
+    made.pull = next(p["number"] for p in made.github.pulls if p["head"]["sha"] == made.head)
+    decision = decide(made, approval.commit)
+    planned = made.records("approval")[-2]
+    assert planned.data["plan"] == PLAN and planned.signer == approval.signer, data
+    assert not decision.passed and decision.reasons == (
+        f"{approval.id}: the approval {planned.id} the work order started from does not count: "
+        "the policy does not allow a session to approve a plan",)
 
 
 # ---------------------------------------------------------------- what stays outside
