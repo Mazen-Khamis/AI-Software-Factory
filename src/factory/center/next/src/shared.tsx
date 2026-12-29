@@ -30,8 +30,8 @@ export function Badge({tone,title,children}:{tone?:string, title?:string, childr
 }
 
 // A state the records name with a bare word: the word gets the shape of its tone.
-const SHAPES:[string,string[]][] = [['■',['blocked','failed','refused','stale']], ['▲',['attention','waiting','active','paused','implemented','open']],
-  ['●',['ok','completed','verified','merged','done','approved','running','finished']]]
+const SHAPES:[string,string[]][] = [['■',['blocked','failed','refused','rejected','stale']], ['▲',['attention','waiting','active','paused','implemented','open','changes requested']],
+  ['●',['ok','completed','verified','merged','done','approved','running','finished','passed']]]
 export function Status({of}:{of:string}) {
   return <Badge tone={of.replaceAll(' ','-')}>{SHAPES.find(([,words]) => words.includes(of))?.[0] ?? '◇'} {of}</Badge>
 }

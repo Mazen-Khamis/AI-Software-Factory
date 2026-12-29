@@ -105,15 +105,22 @@ summary::marker {color:var(--fn)}
 .primary:disabled {background:var(--soft);color:var(--faint);border-color:var(--edge);box-shadow:none}
 
 /* States: the colour of a word that has its shape beside it; a badge draws the border in the colour of its text. */
-.ok,.completed,.verified,.merged,.done,.approved,.finished {color:var(--ok)}
-.running {color:var(--info)}
-.attention,.waiting,.active,.paused,.implemented,.open {color:var(--str)}
-.blocked,.failed,.refused,.stale {color:var(--warn)}
-.dim,.not-available,.unknown {color:var(--dim)}
+.ok,.recorded,.completed,.verified,.merged,.done,.approved,.finished,.passed {color:var(--ok)}
+.running,.not_yet {color:var(--info)}
+.attention,.waiting,.active,.paused,.implemented,.open,.changes-requested {color:var(--str)}
+.blocked,.failed,.refused,.rejected,.stale,.invalid {color:var(--warn)}
+.dim,.absent,.not-available,.unknown {color:var(--dim)}
 strong[class],.mark,.signer-mark,nav small.planned,nav small.decision {display:inline-block;padding:1px 8px;border:1px solid currentColor;border-radius:4px;font:12px/1.6 var(--m)}
 .signer-mark.human {color:var(--fn);background:var(--tint)}
 .signer-mark.session {color:var(--info)}
 .signer-mark.plan {color:var(--plan)}
+
+/* The nine links of a task */
+.chain table {table-layout:fixed}
+.chain thead th:nth-child(1) {width:130px}
+.chain thead th:nth-child(2) {width:32%}
+.chain td>p:first-child {margin-top:0}
+.chain td .availability {margin:2px 0}
 
 /* Availability: available, planned (stripes, dashes, its own colour), pending decision, restricted. */
 .availability.available {color:var(--ok)}

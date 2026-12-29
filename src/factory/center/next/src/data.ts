@@ -9,6 +9,7 @@ import type {Session} from '../generated/session'
 import type {Plans} from '../generated/plans'
 import type {Project} from '../generated/project'
 import type {Projects} from '../generated/projects'
+import type {Lifecycle} from '../generated/lifecycle'
 import type {PlanLive} from '../generated/plan-live'
 import type {Proposals} from '../generated/proposals'
 import type {Ask} from '../generated/ask'
@@ -16,7 +17,7 @@ import type {Job} from '../generated/job'
 import type {Draft,DraftList} from './drafts'
 
 type Resources = {overview:Overview, inbox:Inbox, portfolio:Portfolio, workflow:Workflow, session:Session, plans:Plans,
-  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft}
+  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft, lifecycle:Lifecycle}
 type Snapshot = Record<string,Envelope>
 declare global { interface Window { FACTORY_READ_ONLY?:unknown, FACTORY_DATA?:Snapshot } }
 

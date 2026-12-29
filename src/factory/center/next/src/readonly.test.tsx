@@ -7,7 +7,7 @@ import ready from './test-fixtures/draft.ready.json'
 
 const snapshot = Object.fromEntries([['overview','overview.normal'], ['portfolio','portfolio.normal'], ['inbox','inbox.normal'], ['projects','projects.normal'],
   ['projects/trusscalc','project.warning'], ['projects/trusscalc/session','session.widened'], ['projects/trusscalc/plans','plans.normal'],
-  ['projects/trusscalc/workflow','workflow.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.elsewhere']].map(([key,name]) => [key, fixture(name)]))
+  ['projects/trusscalc/workflow','workflow.normal'], ['projects/trusscalc/lifecycle','lifecycle.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.elsewhere']].map(([key,name]) => [key, fixture(name)]))
 Object.assign(snapshot, {'projects/trusscalc/drafts':drafts, 'projects/trusscalc/drafts/TASK-0004':questions, 'projects/trusscalc/drafts/TASK-0003':ready})
 
 async function open(hash:string) {
@@ -80,6 +80,7 @@ const HINTS = [/PLANNED|pending decision|show planned|RC-P\d/i, /\bfactory (serv
   /[A-Z]:\\|\/(home|Users)\//, /\byour?\b/i, /\b(Act|Refresh|Register)\b/, /Write an intent|Answer every|read it$/]
 const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/workflows', '#/evidence', '#/activity', '#/agents', '#/costs',
   '#/projects/trusscalc', '#/projects/trusscalc/session', '#/projects/trusscalc/intent', '#/projects/trusscalc/plans', '#/projects/trusscalc/workflows',
+  '#/engineering', '#/projects/trusscalc/engineering',
   '#/projects/trusscalc/drafts', '#/projects/trusscalc/drafts/tasks/TASK-0003', '#/projects/trusscalc/drafts/tasks/TASK-0004',
   '#/projects/trusscalc/drafts/tasks/TASK-0008', '#/projects/trusscalc/drafts/tasks/TASK-0007', '#/unknown']
 const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries({...snapshot,
@@ -88,10 +89,10 @@ const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries
 const STATES:Record<string,Record<string,unknown>> = {
   normal:cased({}),
   'no session':cased({session:'empty'}),
-  'every state of a plan':cased({plans:'states', inbox:'plans', 'plan-live':'failed'}),
-  empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
+  'every state of a plan':cased({plans:'states', lifecycle:'warning', inbox:'plans', 'plan-live':'failed'}),
+  empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', lifecycle:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
   'stale or partial':(({portfolio:_, ...rest}) => rest)(cased({overview:'partial', session:'empty'})),
-  error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', workflow:'error', session:'error', portfolio:'error'}),
+  error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', lifecycle:'error', workflow:'error', session:'error', portfolio:'error'}),
   'not in the snapshot':{}
 }
 
@@ -128,5 +129,13 @@ it('FR-166 the public view says that it is restricted, naming only the missing a
   const page = await open('#/projects/trusscalc/intent')
   expect(page.container.querySelector('.status')!.textContent).toContain('◈ Restricted · needs write access')
   expect(page.container.querySelector('main')!.textContent).toContain('◈ Restricted · needs write access')
+  page.unmount()
+})
+
+it('FR-166 FR-194 the public view shows the chains of its snapshot: who signed as the owner, no address of a draft', async () => {
+  const page = await open('#/projects/trusscalc/engineering')
+  expect(page.text()).toContain('RUN-20261213T100002Z-000002')
+  expect(page.text()).toContain('◉ Owner · human key')
+  expect(page.container.querySelectorAll('main a[href*="drafts"]')).toHaveLength(0)
   page.unmount()
 })
