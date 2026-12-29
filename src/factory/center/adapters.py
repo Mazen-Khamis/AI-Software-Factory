@@ -81,9 +81,9 @@ OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): 
               ("portfolio",): read.portfolio, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
               ("gm", "proposals"): gm.gm_proposals}
 REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"))           # they answer for every registered project
-# What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, read only
-# and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
-CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("carry-on",): carry_on.carry_on}
+# What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, the chain of every
+# task in nine links and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("lifecycle",): read.lifecycle, ("carry-on",): carry_on.carry_on}
 
 
 def run_command(project: Path | None, *words: str) -> dict[str, Any]:

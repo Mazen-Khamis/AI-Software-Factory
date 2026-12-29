@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from factory import code_graph, shell
-from factory.application import overview as overview_view, portfolio as portfolio_module, views, workflow
+from factory.application import drafts, lifecycle, overview as overview_view, portfolio as portfolio_module, views, workflow
 from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
 
@@ -57,6 +57,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
     plans = [{**plan, "last_stop": views.recorded_stop(records, plan["plan"])} for plan in plans]     # a note stays on this machine
+    approved = drafts.approved(project, overview["commit"])    # a draft the owner has not approved is not public
     overview["project"] = {}                                   # the folder of the project stays on this machine
     name = overview["frame"]["project"]
 
@@ -75,6 +76,8 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}": envelope("project", resources.project(overview)),
             f"projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
             f"projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
+            f"projects/{name}/lifecycle": envelope("lifecycle", resources.lifecycle(overview, lifecycle.lifecycle(
+                project, records, {"drafts": approved, "unreadable": []}))),
             f"projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans})),
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
             "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}

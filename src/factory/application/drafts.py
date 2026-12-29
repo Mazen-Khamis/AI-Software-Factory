@@ -52,8 +52,7 @@ def draft_list(context: Context) -> Result:
     """Every draft of the project with its state; a branch whose intent cannot be read is named under `unreadable`."""
     on_default, merged = set(overview_view.tasks_of(context.project, context.head)), merged_drafts(context.project, context.head)
     open_tasks, unreadable = draft_tasks(context.project), []
-    drafts = [{"task": task, "branch": draft_module.branch_of(task), "state": "approved", "created": found.created, "waits_for": None,
-               "merged": found.as_data()} for task, found in merged.items() if task not in open_tasks]
+    drafts = [row for row in approved(context.project, context.head) if row["task"] not in open_tasks]
     for task in open_tasks:
         try:
             found = draft_module.read_draft(context.project, task)
@@ -61,6 +60,12 @@ def draft_list(context: Context) -> Result:
         except draft_module.DraftError as exc:
             unreadable.append({"branch": draft_module.branch_of(task), "text": str(exc)})
     return Result("done", {"drafts": sorted(drafts, key=lambda row: row["task"]), "unreadable": unreadable})
+
+
+def approved(repo: Path | str, commit: str) -> list[dict[str, Any]]:
+    """The rows of the drafts that were approved, from the default branch at the commit."""
+    return [{"task": task, "branch": draft_module.branch_of(task), "state": "approved", "created": found.created, "waits_for": None,
+             "merged": found.as_data()} for task, found in merged_drafts(repo, commit).items()]
 
 
 def draft_show(context: Context, task: str) -> Result:

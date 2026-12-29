@@ -98,6 +98,7 @@ ROUTES = (
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/graph"), "graph"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/workflow"), "workflow"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/plans"), "plans"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/lifecycle"), "lifecycle"),                 # the nine links of every task
     (re.compile(r"/v0/session"), "session"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts"), "drafts"),                       # read from the draft branches (C.1e)
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts/(?P<task>TASK-\d{4})"), "draft"),
