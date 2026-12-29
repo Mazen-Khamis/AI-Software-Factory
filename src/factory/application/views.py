@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from factory.application.errors import Environment, action
+from factory.programs import program
 from factory.records_branch import DEFAULT_BRANCH, RECORDS_BRANCH
 from factory.verification import VERIFICATION_BLOCKERS
 
@@ -38,7 +39,7 @@ PHASE_TEXT = {AGENT: "agent: open", VERIFICATION: "verification", REVIEW: "ready
 
 
 def _git(repo: Path | str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return subprocess.run([program("git"), "-C", str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
 
 def default_head(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:

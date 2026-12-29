@@ -28,6 +28,7 @@ import yaml
 from factory import plan as plan_module
 from factory import roles, shell
 from factory.application import overview as overview_view
+from factory.programs import program
 from factory.records import new_record_id
 from factory.records_branch import _NO_PROGRAMS, Record
 from factory.status import ArtifactError, read_requirement, read_task
@@ -426,7 +427,7 @@ def git_call(repo: Path | str, *args: str, env: dict[str, str] | None = None,
     environment.update(LC_ALL="C", TZ="UTC", GIT_TERMINAL_PROMPT="0", **(env or {}))
     if not user_config:                            # the user's configuration is read for the credentials of a remote only
         environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(_scratch() / "gitconfig"))
-    return ["git", "-C", str(repo), *_NO_PROGRAMS, "-c", "core.quotePath=false", *args], environment
+    return [program("git"), "-C", str(repo), *_NO_PROGRAMS, "-c", "core.quotePath=false", *args], environment
 
 
 def _git(repo: Path | str, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,

@@ -55,6 +55,7 @@ from factory.adapters.base import (
     AgentAdapter, Clock, CollectRefused, Collected, Description, Ended, NotFound, Package, Pending, PlatformError, Running,
     StartRefused, Started, Status, TerminationRequested, Unresolved, collected,
 )
+from factory.programs import program
 
 NAME = "claude-code"
 VERSION = "1"
@@ -155,7 +156,7 @@ class GhPlatform(Platform):
 
     def _run(self, *args: str, binary: bool = False) -> Any:
         try:
-            result = subprocess.run([self.executable, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+            result = subprocess.run([program(self.executable), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise PlatformError(gh_call.not_run(args, exc)) from None
         if result.returncode != 0:
@@ -621,7 +622,7 @@ class ClaudeCodeAdapter(AgentAdapter):
         folder = self.working_directory or Path.cwd()
 
         def git(*args: str) -> bytes | None:
-            done = subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True)
+            done = subprocess.run([program("git"), "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True)
             return done.stdout if done.returncode == 0 else None
 
         listed = git("ls-tree", "-r", "--name-only", f"refs/heads/{RECORDS_BRANCH}", "--", "workorders")

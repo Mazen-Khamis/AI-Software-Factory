@@ -49,10 +49,11 @@ def build_parser():
 def run_one(repo_dir, name, key, task="TASK-0001", wait=30, out=print, adapter_name="test", sleep=time.sleep):
     """Start one run and follow it to its evidence or blocker. Returns the last step, or None if nothing started."""
     from factory.cli import commands
+    from factory.programs import program
     from factory.runs import StartedRun
     from factory.verification import Verification
 
-    main = subprocess.run(["git", "-C", str(repo_dir), "rev-parse", "refs/heads/main"],
+    main = subprocess.run([program("git"), "-C", str(repo_dir), "rev-parse", "refs/heads/main"],
                           capture_output=True, text=True, check=True).stdout.strip()
     records = commands.records_of(repo_dir)
     github = commands.github_of(name)

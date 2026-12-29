@@ -18,6 +18,7 @@ the diff of a pull request, and
 Only the standard library is used.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -28,6 +29,8 @@ PROTECTED_FILES = (
 )
 ADR_DIR = "docs/03-architecture/adr/"
 WORKFLOW_DIR = ".github/workflows/"
+# Windows then does not take a git.exe of the checked folder for Git (issue #184; this script imports nothing of the factory).
+os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 HEADING = re.compile(r"^#{1,6}\s")

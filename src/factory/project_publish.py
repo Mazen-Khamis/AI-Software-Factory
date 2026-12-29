@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Callable
 
 from factory import bounded_run
+from factory.programs import program
 from factory.records_branch import SIGNERS_PATH
 
 OWNER_BRANCH = "owner/factory-init"
@@ -63,7 +64,7 @@ class PushEnded(PublishError):
 
 def _git(repo: Path | str, *args: str, interactive: bool = False) -> subprocess.CompletedProcess:
     # Interactive: ssh-keygen may ask the passphrase and Git the credentials; standard input stays with the terminal.
-    return subprocess.run(["git", "-C", str(repo), *args], stdin=None if interactive else subprocess.DEVNULL,
+    return subprocess.run([program("git"), "-C", str(repo), *args], stdin=None if interactive else subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, LC_ALL="C"))
 
 
