@@ -129,6 +129,10 @@ def static_files(dist: Path = DIST) -> dict[str, Path]:
 class Handler(BaseHTTPRequestHandler):
     """One request. The adapter and the static files are those of the server."""
 
+    def log_date_time_string(self) -> str:
+        """The time of a line of the log, with its zone (issue #179)."""
+        return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+
     def _names_of_this_server(self) -> tuple[str, str]:
         port = self.server.server_address[1]
         return f"{HOST}:{port}", f"localhost:{port}"
@@ -155,8 +159,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, TEXT, b"not found\n")
         body = path.read_bytes()
         if path == self.server.static["/"]:
-            shell_name = f'><meta name="factory-shell" content="{shell.name()}"'         # where its commands are typed (issue #154)
-            body = body.replace(TOKEN_PLACE, TOKEN_PLACE[:-1] + f'{self.server.token}"{shell_name}'.encode("ascii"))
+            told = f'><meta name="factory-shell" content="{shell.name()}"'               # where its commands are typed (issue #154)
+            if isinstance(self.server.adapter, adapters.LiveAdapter):                    # one project: no portfolio (issue #176)
+                told += '><meta name="factory-one-project" content="yes"'
+            body = body.replace(TOKEN_PLACE, TOKEN_PLACE[:-1] + f'{self.server.token}"{told}'.encode("ascii"))
         self._send(200, CONTENT_TYPES[path.suffix], body)
 
     def do_POST(self) -> None:
@@ -287,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             self.log_message("the client closed the event stream (%s)", type(exc).__name__)
 
     def _send_json(self, status: int, answer: dict) -> None:
-        self._send(status, JSON, json.dumps(answer).encode("utf-8"))
+        self._send(status, JSON, json.dumps(shell.sent(answer)).encode("utf-8"))
 
     def _send(self, status: int, content_type: str, body: bytes, location: str | None = None) -> None:
         self.send_response(status)

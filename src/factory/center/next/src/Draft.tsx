@@ -9,7 +9,7 @@ import {link} from './route'
 import {JobNow} from './Run'
 import {ApprovePlanDraft,PlanDraft} from './PlanDraft'
 import {useSession} from './Session'
-import {Facts,Resource,Value,ready,short,when} from './shared'
+import {Facts,Resource,Said,Value,ready,short,when} from './shared'
 
 type Where = {project:string, query:string, revision:number}
 
@@ -17,7 +17,7 @@ export function DraftList({project,query,revision}:Where) {
   const loaded = useResource('drafts', draftsPath(project) + query, revision)
   return <section><h2>Drafts of {project}</h2>
     <Resource of={loaded} title={'Drafts of ' + project}>{data => <>{data.drafts.length ? <table>
-      <thead><tr><th scope="col">Task</th><th scope="col">State</th><th scope="col">Branch</th><th scope="col">Created (UTC)</th></tr></thead>
+      <thead><tr><th scope="col">Task</th><th scope="col">State</th><th scope="col">Branch</th><th scope="col">Created</th></tr></thead>
       <tbody>{data.drafts.map(draft => <tr key={draft.task}>
         <td><a href={link({screen:'drafts', project, task:draft.task, query})}><Value of={draft.task}/></a></td>
         <td><strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>{draft.merged && <><br/><Approved draft={draft} project={project}/></>}</td>
@@ -25,7 +25,7 @@ export function DraftList({project,query,revision}:Where) {
       </tr>)}</tbody></table> :
       <p className="dim">No draft in {project}. A draft appears here once an intent is submitted for a task
         {!readOnly && <>: <a href={link({screen:'intent', project})}>write an intent →</a></>}.</p>}
-      {data.unreadable.map(entry => <p key={entry.branch} className="attention">▲ Branch <Value of={entry.branch}/> cannot be read: {entry.text}</p>)}
+      {data.unreadable.map(entry => <p key={entry.branch} className="attention">▲ Branch <Value of={entry.branch}/> cannot be read: <Said text={entry.text}/></p>)}
     </>}</Resource>
   </section>
 }
@@ -34,7 +34,7 @@ export function DraftPage({project,task,query,revision}:Where & {task:string}) {
   const loaded = useResource('draft', draftPath(project,task) + query, revision)
   return <Resource of={loaded} title={'Draft ' + task}>{draft => {
     const facts:[string,ReactNode][] = [['Project', <Value of={project}/>], ['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>],
-      ['State', <strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>], ['Merge commit', <Value of={draft.merged?.commit ?? null} format={short}/>], ['Created (UTC)', <Value of={draft.created} format={when}/>],
+      ['State', <strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>], ['Merge commit', <Value of={draft.merged?.commit ?? null} format={short}/>], ['Created', <Value of={draft.created} format={when}/>],
       ['Head commit', <Value of={draft.head} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Rejections', <Value of={draft.rejections}/>]]
     return <>
       <section><h2>Draft {draft.task} of {project}</h2><article><Facts rows={facts}/>
@@ -46,7 +46,7 @@ export function DraftPage({project,task,query,revision}:Where & {task:string}) {
         {CONTENT.map(([part,name]) => <div key={part}><h3>{name}</h3>
           {filesOf(draft.content,part).length ? filesOf(draft.content,part).map(file => <div key={file.path}>
             <p><Value of={file.path}/></p><pre>{file.text}</pre></div>) : <p className="dim">none</p>}</div>)}</article></section>
-      <section><h2>Decision on the draft</h2><JobNow of={draft.job}/><Decision draft={draft} where={{project,query,revision}} facts={facts}/></section>
+      <section><h2>Decision on the draft</h2><JobNow of={draft.job} refusal={draft.refusal}/><Decision draft={draft} where={{project,query,revision}} facts={facts}/></section>
     </>
   }}</Resource>
 }

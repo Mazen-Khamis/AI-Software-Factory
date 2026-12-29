@@ -1,5 +1,5 @@
 """What only the running server knows, put to the rows of its answers (issue #149; W5, W7, W8): the job of this server that
-works on a run or a task, and what GitHub said of the run last.
+works on a run or a task, how its last one was refused (issue #173), and what GitHub said of the run last.
 
 The answer of the adapter is kept until a branch moves, and both change without a branch: so they are added to a copy, at
 every request. Nothing here is a record, and an export, which has no server, never holds it.
@@ -27,7 +27,8 @@ class LiveRows:
 
     def state(self) -> str:
         """What the event stream compares beside the branches: a job that began or ended, a plan likewise, news from GitHub."""
-        return repr(([job.job for job in self._jobs.running()], self._plans.all_running() if self._plans else [])) + (
+        return repr(([job.job for job in self._jobs.running()], [job.job for job in self._jobs.refused()],
+                     self._plans.all_running() if self._plans else [])) + (
             self._github.state() if self._github else "")
 
     def added(self, adapter, answer: dict[str, Any]) -> dict[str, Any]:
@@ -51,28 +52,32 @@ class LiveRows:
 
     def _inbox(self, adapter, data: dict[str, Any]) -> dict[str, Any]:
         of = {name: self._of(adapter, name) for name in {item["project"] for item in data["items"]}}
-        return {**data, "items": [{**item, "job": of[item["project"]].item(item)} for item in data["items"]]}
+        return {**data, "items": [{**item, "job": of[item["project"]].item(item),
+                                    "refusal": of[item["project"]].refusal(item["run"], item["task"])} for item in data["items"]]}
 
     def _draft(self, adapter, data: dict[str, Any]) -> dict[str, Any]:
-        return {**data, "job": self._of(adapter, data["project"]["id"]).of_task(data["task"])}
+        rows = self._of(adapter, data["project"]["id"])
+        return {**data, "job": rows.of_task(data["task"]), "refusal": None if data["state"] == "approved" else rows.refusal(task=data["task"])}
 
     def _of(self, adapter, project: str) -> _Rows:
         folder = adapter.locate("project", project=project).project
-        return _Rows(folder, {job.subject: job for job in self._jobs.running()}, self._plans.running(folder) if self._plans else None,
-                     self._github.of(folder) if self._github else None)
+        return _Rows(folder, {job.subject: job for job in self._jobs.running()}, {job.subject: job for job in self._jobs.refused()},
+                     self._plans.running(folder) if self._plans else None, self._github.of(folder) if self._github else None)
 
 
 class _Rows:
     """The rows of one project at one request."""
 
-    def __init__(self, folder: Path, running: dict[str, jobs.Job], plan: str | None, github: github_watch.GitHubWatch | None) -> None:
-        self._folder, self._running, self._plan, self._github = folder, running, plan, github
+    def __init__(self, folder: Path, running: dict[str, jobs.Job], refused: dict[str, jobs.Job], plan: str | None,
+                 github: github_watch.GitHubWatch | None) -> None:
+        self._folder, self._running, self._refused, self._plan, self._github = folder, running, refused, plan, github
 
     def run(self, row: dict[str, Any]) -> dict[str, Any]:
         """A run with its job and, while it is not over, what GitHub says of it."""
-        made = {**row, "job": self._of_run(row["run"]) or self._of_plan(row)}
+        made = {**row, "job": self._of_run(row["run"]) or self._of_plan(row), "refusal": None}
         if row["next"]["code"] in NOT_WORKED_ON or row["outcome"] in ("failed", "interrupted"):
             return made
+        made["refusal"] = self.refusal(row["run"])
         said = self._github.of_run(row["run"]) if self._github else github_watch.NOT_ASKED
         job = said["agent_job"] or row["agent_job"]
         if job["state"] == "unknown" and said["text"]:
@@ -81,7 +86,14 @@ class _Rows:
 
     def task(self, row: dict[str, Any], runs: list[str | None]) -> dict[str, Any]:
         of_runs = (self._of_run(run) for run in reversed(runs) if run)
-        return {**row, "job": self.of_task(row["id"]) or next(filter(None, of_runs), None) or self._of_plan(row)}
+        return {**row, "job": self.of_task(row["id"]) or next(filter(None, of_runs), None) or self._of_plan(row),
+                "refusal": None if row["next"]["code"] in NOT_WORKED_ON else self.refusal(task=row["id"])}
+
+    def refusal(self, run: str | None = None, task: str | None = None) -> dict[str, Any] | None:
+        """How the last job for the run, else for the task, was refused: the reason and the next step of the core, unchanged."""
+        subjects = [jobs.subject_of(self._folder, run=run)] * bool(run) + [jobs.subject_of(self._folder, task=task)] * bool(task)
+        job = next((self._refused[subject] for subject in subjects if subject in self._refused), None)
+        return job and {"job": job.job, "operation": job.operation, "ended": job.ended, **{key: job.answer[key] for key in ("outcome", "error", "next")}}
 
     def item(self, item: dict[str, Any]) -> dict[str, Any] | None:
         """The job of an item of the inbox: of its run, else of its task, else the process of its plan."""

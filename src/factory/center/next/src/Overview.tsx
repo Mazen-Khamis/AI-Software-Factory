@@ -6,7 +6,7 @@ import type {Proposals as ProposalsData} from '../generated/proposals'
 import {readOnly,type Loaded} from './data'
 import {link} from './route'
 import {SessionPanel} from './Session'
-import {Command,Light,Resource,Value,either,ready,usd} from './shared'
+import {Command,Light,Resource,Value,Said,either,ready,usd,when} from './shared'
 
 type Rows = {portfolio:Loaded<Portfolio>, overview:Loaded<OverviewData>}
 type Events = NonNullable<OverviewData['activity']>['events']
@@ -22,12 +22,12 @@ export function Proposals({data,project}:{data?:ProposalsData, project?:string})
   const last = data?.last_run
   return <section><h2>General Manager <small>{listed?.length}</small></h2>
     {!data && <p className="dim">Proposals not available. Refresh to retry.</p>}
-    {data && <p>{last ? 'Last run ' + last.run + ' at ' + last.created + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
+    {data && <p>{last ? 'Last run ' + last.run + ' at ' + when(last.created) + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
     {listed?.length === 0 && <p>No open proposal.</p>}
     {listed?.map((proposal,index) => <details key={proposal.id ?? index}>
       <summary><b>{proposal.rank ?? '–'}</b> · <code>{proposal.project ?? 'portfolio'}</code> · {proposal.kind ?? 'kind not available'} ·
-        since {proposal.since ?? 'not available'}<span>{proposal.fact ?? 'Fact not available'}</span></summary>
-      <p>{proposal.reason ?? 'Reason not available'}</p>
+        since {proposal.since ? when(proposal.since) : 'not available'}<span>{when(proposal.fact ?? 'Fact not available')}</span></summary>
+      <p>{when(proposal.reason ?? 'Reason not available')}</p>
       <p>Evidence · {proposal.evidence?.length ? proposal.evidence.map(item => <code key={item.ref}>{item.ref} </code>) : 'none'}</p>
       {proposal.command && <Command text={proposal.command} powershell={proposal.powershell}/>}
       {proposal.id && <Command text={'factory gm dismiss ' + proposal.id}/>}
@@ -47,7 +47,7 @@ export function Lines({portfolio,overview,screen,project,query,revision}:Rows & 
         const entry = entries?.find(item => item.project.id === id)
         return <article key={id}>
           <div className="row"><a href={link({screen:'project', project:id})}>{id} ↗</a><Light of={row.light}/></div>
-          <p>{row.light?.text ?? 'Reason not available'}</p>
+          <p><Said text={row.light?.text ?? 'Reason not available'}/></p>
           <div className="rail"><span>{row.runs.open} open</span><i/><span>{row.runs.merged} merged</span></div>
           {'setup' in row && screen === 'projects' && <p>
             Setup · <Value of={row.setup.init?.result}/><br/>Environment · <Value of={row.setup.doctor?.result}/></p>}
@@ -68,7 +68,7 @@ export function Activity({portfolio,overview,project}:Rows & {project?:string}) 
       {!listed && <p className="dim">Activity not available: the answer holds no events.</p>}
       {listed?.length === 0 && <p className="dim">No events recorded yet.</p>}
       {listed?.slice().sort((a,b) => b.at.localeCompare(a.at)).map(event => <article key={event.project + event.record}>
-        <code>{event.project} · {event.at}</code><p>{event.text}</p></article>)}
+        <code>{event.project} · {when(event.at)}</code><p><Said text={event.text}/></p></article>)}
     </>}</Resource>
   </section>
 }

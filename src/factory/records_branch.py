@@ -79,7 +79,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory import local_cache, records_facts
+from factory import local_cache, records_facts, shell
 from factory.records import RecordError, load_record, parse_record
 
 DEFAULT_BRANCH = "main"
@@ -576,6 +576,7 @@ class RecordsBranch:
         head = self._out("rev-parse", f"refs/heads/{self.branch}")
         trust = with_sessions(self._trust(), existing)
         files, kind, data, record_path = _files_to_write(Path(record), path)
+        files = {target: shell.plain(content.decode('latin-1')).encode('latin-1') for target, content in files.items()}
 
         if data["id"] in {r.id for r in existing}:
             raise WriteRefused(f"the identifier {data['id']} already exists on the branch")

@@ -18,6 +18,7 @@ from factory.application import alone, config, default_branch, plan as planning,
 from factory.application.context import Context
 from factory.center import export
 from factory.center.adapters import run_command
+from factory.cli.output import said
 from factory.records_branch import RecordsInvalid, WriteRefused
 from factory.runs import Refused as StartRefused
 from helpers import stop_gate
@@ -184,7 +185,7 @@ def test_every_way_a_plan_run_ends_leaves_a_signed_record_with_the_reason_and_th
     told = last(accepted)
     assert told["code"] == code and told["record"] == record.id and told["text"], told
     assert on_the_page(accepted) == told
-    assert f"stopped last: {told['at']}, {code}: " in accepted.factory("plan", "status", PLAN).out
+    assert said(f"stopped last: {told['at']}, {code}: ") in accepted.factory("plan", "status", PLAN).out
 
 
 @pytest.mark.req("FR-182")
@@ -301,7 +302,7 @@ def test_the_record_of_a_stop_names_no_folder_a_shell_writes_in_another_form(acc
     folder.rename(accepted.project.repo)
     record = accepted.records("stop")[-1].data
     assert "hidden" not in record["text"] + record["next"] \
-        and record["next"] == "git log --oneline origin/main..main (cmd and PowerShell)", record
+        and record["next"] == "git log --oneline origin/main..main", record
 
 
 # ---------------------------------------------------------------- no flood, no loop

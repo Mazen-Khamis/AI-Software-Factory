@@ -58,7 +58,7 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
       return <tr key={task.id} aria-selected={task.id === chosen || undefined}>
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
         <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
-        {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job}/><LastStop of={task.last_stop}/></td>
+        {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job} refusal={task.refusal}/><LastStop of={task.last_stop}/></td>
         <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
           <Act op="startRun" ids={{project, task:task.id}} facts={facts} job={task.job}/></div></td></>}
       </tr>
@@ -77,7 +77,7 @@ function Runs({data,project,chosen,inbox,session}:RunsProps) {
     <tbody>{data.runs.map(run => <tr key={run.run} aria-selected={run.run === chosen || undefined}>
       <td><Value of={run.run}/><br/>Task <Value of={run.task}/><Ordered of={run}/></td>
       <td><State run={run}/></td>
-      {!readOnly && <><td><NextStep of={run.next}/><JobNow of={run.job}/><LastStop of={tasks.find(task => task.latest_run === run.run)?.last_stop}/></td>
+      {!readOnly && <><td><NextStep of={run.next}/><JobNow of={run.job} refusal={run.refusal}/><LastStop of={tasks.find(task => task.latest_run === run.run)?.last_stop}/></td>
         <td><AgentJob of={run.agent_job}/></td></>}
       <td>Commit · <Known of={run.head} why={run.not_yet?.head} format={short}/><OnGitHub of={run.github}/></td>
       <td>Evidence · <Known of={run.evidence} why={run.not_yet?.evidence}/><br/>Approval · <Known of={run.approval} why={run.not_yet?.approval}/>

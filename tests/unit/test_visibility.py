@@ -11,6 +11,7 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from factory import local_cache
 from factory.application import activity, alone, config, platform_look, stops
@@ -20,6 +21,7 @@ from factory.center.adapters import LiveAdapter
 from factory.center.server import HOST, make_server
 from helpers.cli_project import CliProject
 from helpers.task_project import OTHER_TASK, TASK
+from test_command_center_contract import SCHEMAS
 from test_carry_on import in_a_session, in_this_process, single_run
 from test_plan_run import PLAN, project_with_plan
 from test_plans_service import until
@@ -440,6 +442,27 @@ def test_a_job_shows_on_its_run_and_its_task_with_the_operations_the_server_woul
     held.gate.set()
     until(lambda: not page.server.jobs.running())
     assert [row["job"] for row in page.rows()] == [None, None]
+
+
+@pytest.mark.req("IR-035", "IR-026", "FR-164")
+def test_a_refused_job_shows_on_its_run_with_the_reason_of_the_core_until_the_next_job_for_the_run(evidence, page_of):
+    """Issue #173 (VR-023, V3): before, the server forgot a refusal that nobody waited for, and the page showed nothing."""
+    page, run = page_of(evidence), evidence.run_id()
+    started = page.server.picture()
+    answer = {"outcome": "refused", "data": {}, "next": {"command": "factory inbox"}, "error": {"code": "draft_refused", "text": "nothing merged"}}
+    job = page.server.jobs.start("verifyRun", run, lambda: answer)
+    until(lambda: not page.server.jobs.running())
+    assert page.server.picture() != started                       # a job that is over between two looks is an event all the same
+    (item,) = [item for item in page.get("/v0/inbox")["items"] if item["run"] == run]
+    assert page.rows()[0]["refusal"] == item["refusal"] == {
+        "job": job.job, "operation": "verifyRun", "ended": job.ended, **{key: answer[key] for key in ("outcome", "error", "next")}}
+    assert page.rows()[0]["job"] is None and page.rows()[1]["refusal"] is None       # it was a job of the run, not of the task
+    for resource, data in (("inbox", page.get("/v0/inbox")), ("project", page.get("/v0/projects/trusscalc")),
+                           ("workflow", page.get("/v0/projects/trusscalc/workflow"))):
+        assert list(Draft202012Validator(SCHEMAS[resource]).iter_errors(data)) == []
+    page.server.jobs.start("verifyRun", run, lambda: {**answer, "outcome": "done", "error": None})
+    until(lambda: not page.server.jobs.running())
+    assert page.rows()[0]["refusal"] is None
 
 
 @pytest.mark.req("IR-035", "FR-191")

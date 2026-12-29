@@ -49,6 +49,7 @@ pre,.command {padding:12px;background:var(--bg);white-space:pre-wrap;overflow:au
 .command code {min-width:0}
 .command small {float:none;flex:none;color:var(--dim)}
 .command button {padding:2px 8px;flex:none}
+.commands {display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:4px 0}
 .controls {margin:12px 0}
 .no-session {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 input,textarea,select {display:block;width:100%;margin:8px 0 20px}

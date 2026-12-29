@@ -20,7 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from factory import code_graph, general_manager, session as session_module
+from factory import code_graph, general_manager, session as session_module, shell
 from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, stops, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
@@ -128,7 +128,7 @@ def run_core(words: list[str], timeout: float = CORE_TIMEOUT) -> dict[str, Any]:
     except subprocess.TimeoutExpired:
         return _core_not_answered(f"the core did not answer within {timeout:.0f} seconds; look at the terminal of factory serve")
     try:
-        return json.loads(done.stdout)
+        return shell.received(json.loads(done.stdout))
     except ValueError:
         return _core_not_answered(f"the core ended with exit code {done.returncode} and no answer")
 

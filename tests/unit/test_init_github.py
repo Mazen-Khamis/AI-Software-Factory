@@ -526,7 +526,9 @@ def test_on_a_protected_main_the_files_go_through_an_owner_branch_and_a_pull_req
     shown = steps_shown(answer)
     assert shown[f"file {POLICY_PATH}"] == "waiting" and shown["publish"] == "waiting" and shown["commit"] == "ok"
     assert f"in pull request #{pulls[0]['number']}" in answer.out and "Result: SETUP INCOMPLETE" in answer.out
-    assert answer.next == f"publish: factory merge owner {pulls[0]['number']} ({shell.name()}), then git switch main ({shell.name()}) and git pull ({shell.name()})"
+    merge = f"factory merge owner {pulls[0]['number']}"
+    assert answer.next.splitlines() == [f"publish: {merge}, then git switch main and git pull",
+                                        *(f"  {shell.name()}: {command}" for command in (merge, "git switch main", "git pull"))]
     assert not (repo / POLICY_PATH).exists()                                      # main lacks it until the merge
 
     again = protected.factory("init")                                             # nothing to do while the pull request is open

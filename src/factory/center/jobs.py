@@ -82,6 +82,12 @@ class Jobs:
         with self._lock:
             return [job for job in self._jobs.values() if job.state == RUNNING]
 
+    def refused(self) -> list[Job]:
+        """The last job of each run or task, where it ended without doing its work (issue #173)."""
+        with self._lock:
+            last = {job.subject: job for job in self._jobs.values()}
+        return [job for job in last.values() if job.answer and job.answer["outcome"] not in resources.ANSWERED]
+
     def _run(self, job: Job, work: Callable[[], dict[str, Any]]) -> None:
         try:
             answer = work()

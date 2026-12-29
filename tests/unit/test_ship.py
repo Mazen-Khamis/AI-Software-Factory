@@ -821,13 +821,13 @@ def test_the_commands_that_restore_and_repair_are_right_in_both_shells_of_window
     lifted = made.ship("--project", str(folder))
     assert lifted.next == RESTORE and lifted.err.rstrip().splitlines()[-1] == PAGE           # one text, right in both
     shown = made.ship("--project", str(folder), answers=(False,))
-    assert f"By hand it is set again with: {RESTORE} (cmd and PowerShell)" in shown.out and shown.next == RESTORE
+    assert f"By hand it is set again with:\n  cmd and PowerShell: {RESTORE}" in shown.out and shown.next == RESTORE
 
     subprocess.run(["git", "-C", str(folder), "pull", "--quiet", "--ff-only", "origin", "main"], check=True)
     subprocess.run(["git", "-C", str(folder), "config", "alias.x", "y"], check=True)
     refused = made.ship("--project", str(folder), answers=(True,))
-    assert f"""git -C "{cmd}" log --show-signature -5 (cmd) or git -C '{folder}' log --show-signature -5 (PowerShell)""" in refused.out
-    for text in (f"""git -C "{cmd}" config --local --edit (cmd) or git -C '{folder}' config --local --edit (PowerShell)""",
-                 f"""factory ship --project "{cmd}" (cmd) or factory ship --project '{folder}' (PowerShell)""",
-                 "git config --global --edit (cmd and PowerShell)"):
+    assert f"""  cmd: git -C "{cmd}" log --show-signature -5\n  PowerShell: git -C '{folder}' log --show-signature -5""" in refused.out
+    for text in (f"""  cmd: git -C "{cmd}" config --local --edit\n  PowerShell: git -C '{folder}' config --local --edit""",
+                 f"""  cmd: factory ship --project "{cmd}"\n  PowerShell: factory ship --project '{folder}'""",
+                 "  cmd and PowerShell: git config --global --edit"):
         assert text in refused.next, (text, refused.next)

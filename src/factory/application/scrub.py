@@ -50,10 +50,10 @@ def folders(*folders: Path | str) -> re.Pattern[str]:
 
 
 def without_paths(text: str, here: re.Pattern[str]) -> str:
-    """The text without the folder option of its commands (`shell.without_folder`), then with each line cut from the first word
+    """The text without the folder option and the marks of its commands (`shell`), then with each line cut from the first word
     that may name a place on a machine to its end: a folder may hold spaces, so what follows is lost with it. A web address
     loses its query and fragment, whatever they hold."""
-    return "".join(_cut(line, here) for line in shell.without_folder(text).splitlines(keepends=True))
+    return "".join(_cut(line, here) for line in shell.plain(shell.without_folder(text)).splitlines(keepends=True))
 
 
 def _cut(line: str, here: re.Pattern[str]) -> str:
