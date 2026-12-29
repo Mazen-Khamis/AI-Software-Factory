@@ -70,6 +70,8 @@ def _state(plan_id: str, approval: str | None, seen: looks.Look) -> tuple[str, s
     run = f"plan run {plan_id}"
     if seen.finished:
         return FINISHED, looks.finished_text(plan_id, seen), None
+    if seen.stop_code == looks.NOT_OPEN:                  # no command lifts it
+        return WAITS, seen.stop, None
     if seen.stop:
         return seen.stop_code, seen.stop, (f"plan resume {plan_id}" if seen.stop_code == PAUSED
                                            else f'decide {seen.stop_record} retry --note "<why>"')

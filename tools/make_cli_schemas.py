@@ -102,7 +102,7 @@ use_row = obj({
     "lower_bound": many(text), "estimated_cost_usd": cost, "cost_unknown_runs": number})
 RESULTS = ["passed", "failed", "not executable"]
 # why a `plan run` ended (command-line.md, section 4.4); the codes of `application.plan_run` and `application.default_branch`
-PLAN_ENDS = ["finished", "paused", "blocked", "budget_exceeded", "waits_for_approval", "waits", "review_failed", "start_refused",
+PLAN_ENDS = ["finished", "project_not_open", "paused", "blocked", "budget_exceeded", "waits_for_approval", "waits", "review_failed", "start_refused",
              "merge_refused", "github_unreachable", "origin_unreachable", "main_held", "main_dirty", "main_ahead", "main_diverged",
              "main_in_another_worktree"]
 # where a plan is, from its records alone (command-line.md, section 4.6); the codes of `application.plan_state`
@@ -250,7 +250,8 @@ DATA = {
     "plan status": obj({**plan_status_fields, "failed_role_runs": many(failed_role_run)}),
     # RC-017 (FR-188, FR-189, proposed): the General Manager; proposals are files of the human's state, never records of a project
     "gm run": {"anyOf": [obj({"run": rid("GMR"), "outcome": {"enum": GM_OUTCOMES}, "candidates": number, "left_out": number,
-                             "reason": maybe(text), "proposals": many(proposal_row)}),
+                             "reason": maybe(text), "proposals": many(proposal_row),
+                             "not_open": many(obj({"project": text, "why": text}))}),
                          obj({"schedule": obj({"windows": text, "cron": text})})]},
     "gm proposals": obj({"proposals": many(proposal_row),
                          "last_run": maybe(obj({"run": rid("GMR"), "created": text, "outcome": {"enum": GM_OUTCOMES}}))}),

@@ -291,7 +291,7 @@ def test_every_end_of_a_plan_is_one_of_the_codes_of_the_specification(tmp_path, 
     done = plan_run(made)
     assert done["data"]["end"]["code"] == looks.FINISHED and done["data"]["stopped_by"] is None
     named = {looks.FINISHED, looks.PAUSED, looks.BLOCKED, looks.BUDGET, looks.APPROVAL, looks.WAITS, looks.REVIEW_FAILED, looks.START_REFUSED,
-             looks.MERGE_REFUSED, looks.NO_GITHUB, default_branch.UNREACHABLE, default_branch.HELD, default_branch.DIRTY,
+             looks.MERGE_REFUSED, looks.NO_GITHUB, looks.NOT_OPEN, default_branch.UNREACHABLE, default_branch.HELD, default_branch.DIRTY,
              default_branch.AHEAD, default_branch.DIVERGED, default_branch.ELSEWHERE}
     text = (ROOT / "docs" / "03-architecture" / "spec" / "command-line.md").read_text(encoding="utf-8")
     section = text.split("### 4.4 ")[1].split("### 4.5 ")[0]

@@ -109,6 +109,7 @@ At the completion of stage A the human records both: the sums of the factory, an
 - The agent reads only the checked-out project at the commit the work order starts from (`base_commit`, or `continues.commit` of a correction attempt) and the instruction, with file tools only (adapter contract, 4.2, step 4).
 - **No network tool is not no network.** The runner of GitHub Actions has network access; Claude Code needs it to reach Anthropic. Code that reaches execution in the job could also reach the network and read the token; ADR-0007 accepts this risk. The job therefore holds no other credential with a right to write: `GITHUB_TOKEN` with `contents: read, actions: read` only, and no `id-token`. Masking of secrets in logs is not a protection; it only lowers the chance of an accidental print.
 - A project with confidential content does not use the factory in stage A.
+- The roles beside the Implementer (ADR-0020, ADR-0021) read a project only if the frame on its default branch says `confidentiality: open`. For every other level, and for one that cannot be read, the core refuses the role run and `plan run`, and leaves the project out of `gm run`, before any request (issue #195, 29 Dec 2026, not reviewed). The frame has no field that allows a single provider.
 
 ## 8. Tests
 
