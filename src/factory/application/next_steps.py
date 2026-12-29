@@ -81,5 +81,7 @@ class Steps:
             return step(PLAN_HOLDS, state.text, state.command and self._command(state.command), OWNER)
         if missing:
             return step(WAITS_FOR_TASK, f"starts after the merge of {', '.join(missing)}", None, FACTORY)
+        if state.code == plan_state.WAITS:                    # the task could start, but nothing of the plan runs here
+            return step(PLAN_HOLDS, state.text, None, OWNER)
         return step("run_plan", f"the task may start; the plan {plan_id} starts it", self._command(f"plan run {plan_id}"),
                     OWNER if state.code == plan_state.NOT_STARTED else FACTORY)

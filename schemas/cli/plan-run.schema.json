@@ -90,6 +90,7 @@
             "code": {
               "enum": [
                 "finished",
+                "project_not_open",
                 "paused",
                 "blocked",
                 "budget_exceeded",
