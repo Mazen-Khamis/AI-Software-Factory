@@ -20,6 +20,7 @@ import yaml
 from factory.application import seams
 from factory import session as session_module
 from factory.cli import commands
+from factory.cli.output import said
 from factory.merge import shipped_files
 from factory.records_branch import RecordsBranch, RecordsInvalid, WriteRefused
 from helpers.cli_project import CliProject
@@ -104,7 +105,7 @@ def test_open_approve_and_close_with_the_human_key_once_and_the_session_key_for_
     assert grant.data["by"] == "owner@role-human" and grant.signer == "owner@role-human"
     assert signed_with == [("sessions", "human")]
     assert f"signs: grant of the session {grant.id}, as owner@role-human" in answer.text
-    assert f"session {grant.id} open until {grant.data['valid_until']}, 10 approvals" in answer.out
+    assert said(f"session {grant.id} open until {grant.data['valid_until']}, 10 approvals") in answer.out
 
     status = made.factory("session", "status", "--json")           # `.json` checks the answer against its schema
     assert status.json["data"] == {"open": True, "session": grant.id, "valid_until": grant.data["valid_until"],

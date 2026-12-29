@@ -1193,11 +1193,11 @@ def test_f2_no_refusal_ends_with_the_inbox_each_names_what_lifts_it(made):
     made.factory("reject", open_run, "--reason", "Not wanted.")
     # a rejected change is final: the next step is a new attempt of the task, said in words
     after = collect(made.factory("approve", "change", open_run))
-    assert after == f"a rejection is not taken back; a new attempt of the task starts with: factory run {TASK} ({shell.name()})"
+    assert after == f"a rejection is not taken back; a new attempt of the task starts with:\n  {shell.name()}: factory run {TASK}"
     for answer in refused:
         assert answer.next and "Nothing waits" not in answer.out
         assert answer.next not in (f"factory approve task {TASK}", f"factory approve task {OTHER_TASK}")
-        assert [line for line in answer.out.splitlines() if line.startswith("Next: ")] == [f"Next: {answer.next}"]
+        assert [line for line in answer.out.splitlines() if line.startswith("Next: ")] == [f"Next: {answer.next}".splitlines()[0]]
     assert len(refused) == 5
 
 

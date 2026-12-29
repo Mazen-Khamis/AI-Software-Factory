@@ -215,5 +215,5 @@ def open_pull_request(github, branch: str, files: list[str]) -> dict:
     """The pull request of the owner branch (ADR-0009): the owner's signed commits are its approval."""
     body = ("The files of the factory, written by `factory init` and signed with the human key (ADR-0009):\n\n"
             + "".join(f"- `{path}`\n" for path in files)
-            + "\nMerge with `factory merge owner NUMBER`; then `git switch main` and `git pull` in the clone (each in cmd and PowerShell).")
+            + "\nMerge it and bring the clone up to date. cmd and PowerShell:\n\n```\nfactory merge owner NUMBER\ngit switch main\ngit pull\n```\n")
     return github.create_pull_request(branch, "main", "Set up the factory", body)

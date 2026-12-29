@@ -28,6 +28,9 @@ _SINGLE_QUOTES = re.compile("(['\u2018\u2019\u201a\u201b])")   # PowerShell take
 # `line` always puts the folder in quotes. The argument goes on while one quoted part follows another; a quote that does not end
 # (a text that was cut) takes the rest of its line along.
 _FOLDER_OPTION = re.compile(r"""(?: --project|(?<=\bgit) -C)[ =](?=["'])(?:"[^"\n]*"|'[^'\n]*'|\^%)*(?:["'][^\n]*)?""")
+# a command inside a sentence, as `in_words` marks it; what a value holds stands in quotes, so a mark in it ends nothing
+_INSIDE = r"""((?:"[^"\n]*"|'[^'\n]*'|[^"'\n›])+)"""
+MARKED = re.compile(f"‹{_INSIDE}›(?:‹{_INSIDE}›)?")
 _CMD_WORD = re.compile(r'(?:"[^"]*"|\^%|[^\s"])+')             # one word as `_for_cmd` writes it
 
 
@@ -47,20 +50,39 @@ def in_powershell(command: str) -> str | None:
 
 
 def in_words(command: str) -> str:
-    """The command inside a sentence, with the name of its shell; both forms where they differ."""
+    """The command inside a sentence, marked and without the name of a shell (issue #171): ‹command›, and right behind it the form
+    for PowerShell where that differs. `apart` and the page draw it on a line of its own, with its shell as the label."""
     other = in_powershell(command)
-    if other:
-        return f"{command} ({CMD}) or {other} ({POWERSHELL})"
-    return f"{command} ({name()})"
+    return f"‹{command}›" + (f"‹{other}›" if other else "")
 
 
 def in_terminal(command: str) -> str:
-    """The command where the terminal shows it alone, as after `Next:`: without a name if one form is right, else as `in_words`."""
+    """The command where the terminal shows it alone, as after `Next:`: as it is if one form is right, else as `in_words`."""
     return in_words(command) if in_powershell(command) else command
 
 
+def apart(text: str) -> str:
+    """The text as a person reads it in the terminal: every sentence without a mark and without the name of a shell, and below it
+    each of its commands alone, after the name of its shell. A command that ends its sentence stands below only."""
+    return "\n".join(_sentence_apart(line) for line in text.split("\n"))
+
+
+def _sentence_apart(sentence: str) -> str:
+    found = list(MARKED.finditer(sentence))
+    if not found:
+        return sentence
+    before, after = sentence[:found[-1].start()].rstrip(), sentence[found[-1].end():]
+    if (not before or before.endswith(":")) and not after.strip(" ."):
+        sentence = before
+    said = MARKED.sub(r"\1", sentence)
+    rows = [row for command, other in (part.groups() for part in found)
+            for row in ([f"{CMD}: {command}", f"{POWERSHELL}: {other}"] if other else [f"{name()}: {command}"])]
+    below = " " * (len(said) - len(said.lstrip()) + 2) if said else ""
+    return "\n".join([*([said] if said else []), *(below + row for row in dict.fromkeys(rows))])
+
+
 def step_in_words(step: dict[str, str] | None) -> str | None:
-    """A next step as one text: its command with the name of the shell, or its action."""
+    """A next step as one text: its command, marked, or its action."""
     if not step:
         return None
     return in_words(step["command"]) if step.get("command") else step.get("action")
@@ -69,12 +91,8 @@ def step_in_words(step: dict[str, str] | None) -> str | None:
 def without_folder(text: str) -> str:
     """The text with the folder option taken out of its commands: what leaves the machine names no place on it. The argument is
     found by where it ends, never by what it holds, so no way to write a folder is missed."""
-    parts = _FOLDER_OPTION.sub("", text).split(f" ({CMD}) or ")
-    made = parts[0]
-    for part in parts[1:]:                                     # the two forms of a command are one again
-        other, label, rest = part.partition(f" ({POWERSHELL})")
-        made += f" ({BOTH}){rest}" if label and made.endswith(other) else f" ({CMD}) or {part}"
-    return made
+    # without the folder, the two forms of a command are mostly one again
+    return MARKED.sub(lambda part: f"‹{part[1]}›" if part[1] == part[2] else part[0], _FOLDER_OPTION.sub("", text))
 
 
 def name() -> str:

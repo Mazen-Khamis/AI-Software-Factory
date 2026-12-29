@@ -1,11 +1,11 @@
 // What is known of a run while it goes on (issue #149): its next step, the job of this server that works on it, the job of
 // its agent and what GitHub says. Every state has a shape, a word and a colour; what is not known yet says why. The public
 // view shows no next step and no job (FR-166).
-import type {ReactNode} from 'react'
+import {useEffect,type ReactNode} from 'react'
 import type {Project} from '../generated/project'
 import {operations,type Op} from './actions'
-import {readOnly} from './data'
-import {Command,Value,short,when} from './shared'
+import {followJob,readOnly} from './data'
+import {Command,Next,Said,Value,short,useRefresh,when} from './shared'
 
 export type RunRow = Project['runs'][number]
 export type ServerJob = RunRow['job']
@@ -27,15 +27,24 @@ export function blockedBy(job:ServerJob, op:Op) {
 export function NextStep({of}:{of:RunRow['next']}) {
   if (readOnly) return null
   if (!of) return <Value of={undefined}/>
-  return <div>{of.who && <strong className={of.who === 'owner' ? 'attention' : 'running'}>{WHO[of.who]}</strong>} {of.text}
+  return <div>{of.who && <strong className={of.who === 'owner' ? 'attention' : 'running'}>{WHO[of.who]}</strong>} <Said text={of.text}/>
     {of.command && <p><Command text={of.command} powershell={of.powershell}/></p>}</div>
 }
 
-// The job of this server on the row; nothing when none works on it.
-export function JobNow({of}:{of:ServerJob}) {
-  if (readOnly || !of) return null
+// The job of this server on the row, followed until it ends: then the page is read again and its actions are free. Without one,
+// how the last one was refused, as the server keeps it (issue #173); nothing when there is neither.
+export function JobNow({of,refusal}:{of:ServerJob, refusal?:RunRow['refusal']}) {
+  const refresh = useRefresh(), job = of?.job
+  useEffect(() => readOnly || !job ? undefined : followJob('jobs/' + job, state => { if (state.state !== 'running') refresh() }),[job])
+  if (readOnly) return null
+  if (!of) return refusal ? <Refused of={refusal}/> : null
   return <p><strong className="running">● Works here now</strong> · {of.plan ? <>plan <Value of={of.plan}/></> :
     <>{labelOf(of.operation)} · job <Value of={of.job}/> · since <Value of={of.started} format={when}/></>}</p>
+}
+
+function Refused({of}:{of:NonNullable<RunRow['refusal']>}) {
+  return <div role="alert"><strong className="blocked">■ {labelOf(of.operation)}: {of.outcome}</strong> · job <Value of={of.job}/> · ended <Value of={of.ended}/>
+    {of.error && <p><Said text={of.error.text}/> <code>{of.error.code}</code></p>}<Next of={of.next}/></div>
 }
 
 export function AgentJob({of}:{of:RunRow['agent_job']}) {
@@ -43,7 +52,7 @@ export function AgentJob({of}:{of:RunRow['agent_job']}) {
   if (!of) return <Value of={of}/>
   const [word,tone] = AGENT[of.state]
   return <div><strong className={tone}>{word}</strong>{of.since && <> · since <Value of={of.since} format={when}/></>}
-    {of.text && <><br/><span className="dim">{of.text}</span></>}{of.url && <><br/><Outside url={of.url}>Job on GitHub ↗</Outside></>}</div>
+    {of.text && <><br/><span className="dim"><Said text={of.text}/></span></>}{of.url && <><br/><Outside url={of.url}>Job on GitHub ↗</Outside></>}</div>
 }
 
 // The pull request and its checks as GitHub said them last, with the age of the answer while it is not current.
@@ -54,7 +63,7 @@ export function OnGitHub({of}:{of:RunRow['github']}) {
     {pull && <p>Pull request {pull.url ? <Outside url={pull.url}>#{pull.number} {pull.state} ↗</Outside> : <>#{pull.number} {pull.state}</>}</p>}
     {of.checks?.map(check => <p key={check.name}><code>{check.name}</code> {check.url ? <Outside url={check.url}>{check.state} ↗</Outside> : check.state}</p>)}
     {of.stale && <strong className="attention">▲ Not current · {age(of.age_seconds)} old</strong>}
-    {of.text && <p className="dim">{of.text}</p>}
+    {of.text && <p className="dim"><Said text={of.text}/></p>}
   </div>
 }
 

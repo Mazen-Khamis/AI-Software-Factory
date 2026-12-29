@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from factory import project_setup, shell
+from factory import project_setup
 from factory.application import registry, session as sessions
 from factory.center import server
 from helpers.cli_project import CliProject, other_project
@@ -88,7 +88,7 @@ def test_a_main_behind_origin_refuses_the_start_and_the_command_it_names_lifts_i
     """Issue #140: the plan of VR-022 ended without a word because main was behind after a merge on GitHub."""
     fall_behind(made.project)
     text = refused(made)
-    assert "lift it: git pull --ff-only origin main" in text
+    assert "lift it: ‹git pull --ff-only origin main›" in text
     assert made.project.head("main") != made.remote_main()                # the start itself pulls nothing
     made.project.git("pull", "--quiet", "--ff-only", "origin", "main")
     assert made.factory("serve", "--session").code == 0 and made.started
@@ -100,7 +100,7 @@ def test_a_main_behind_origin_that_is_not_checked_out_gets_a_command_that_moves_
     fall_behind(made.project)
     made.project.git("switch", "--quiet", "-c", "other")
     text = refused(made, "--project", made.project.repo)
-    assert f'lift it: git -C "{made.project.repo}" fetch origin main:main' in text
+    assert f'lift it: ‹git -C "{made.project.repo}" fetch origin main:main›' in text
     made.project.git("fetch", "--quiet", "origin", "main:main")
     assert made.project.head("main") == made.remote_main()
 
@@ -122,7 +122,7 @@ def test_an_origin_that_does_not_answer_refuses_a_session_and_not_a_server_that_
     """Issue #140: without origin nobody knows whether main is current, and the grant could not be pushed."""
     made.project.git("remote", "set-url", "origin", str(made.tmp / "gone.git"))
     text = refused(made)
-    assert "the branch main of origin could not be read" in text and f"git fetch origin main ({shell.name()}) shows why" in text
+    assert "the branch main of origin could not be read" in text and f"‹git fetch origin main› shows why" in text
     assert "factory serve without --session starts all the same" in text
     assert made.factory("serve").code == 0 and made.started == [made.project.repo]
 

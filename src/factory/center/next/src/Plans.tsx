@@ -11,11 +11,12 @@ import type {Op} from './actions'
 import {answered,fetchEnvelope,readOnly,useResource} from './data'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
-import {Command,LastStop,Resource,Value,ready,usd,when} from './shared'
+import {Command,LastStop,Resource,Said,Value,ready,usd,when} from './shared'
 
 type Plan = PlansData['plans'][number]
 type Attempt = Plan['tasks'][number]['runs'][number]
 export const LIVE_INTERVAL = 3000                            // ms between two reads of the live state of a plan
+export const LIVE_PATIENCE = 10000                           // ms without an answer after which the page says so
 
 function budgetText(plan:Plan) {
   const cost = plan.used.cost_usd !== null && plan.budget.cost_usd !== null ? ' · ' + usd(plan.used.cost_usd) + ' of ' + usd(plan.budget.cost_usd) + ' USD' : ''
@@ -55,14 +56,19 @@ function reviewsText(attempt:Attempt) {
 }
 
 // The process of this server that runs a plan (FR-191): read again every LIVE_INTERVAL; the snapshot is read once.
+// Whatever comes back, and nothing within LIVE_PATIENCE as well, ends the asking (issue #178): it is an answer or a problem.
 export function useLive(plan:string, query:string) {
   const [live,set] = useState<{live:PlanLive}|{problem:string}>()
   useEffect(() => {
     let timer:ReturnType<typeof setTimeout>|undefined, stopped = false
     const look = async () => {
-      const envelope = await fetchEnvelope('plans/' + plan + '/live' + query)
+      const late = setTimeout(() => { if (!stopped) set({problem:'the server has not answered yet; the page goes on asking'}) },LIVE_PATIENCE)
+      const read = await fetchEnvelope('plans/' + plan + '/live' + query).then(
+        envelope => answered(envelope) ? {live:envelope.data as unknown as PlanLive} : {problem:envelope.error?.text ?? 'the server gave no reason'},
+        problem => ({problem:'no answer of the server: ' + String(problem?.message ?? problem)}))
+      clearTimeout(late)
       if (stopped) return
-      set(answered(envelope) ? {live:envelope.data as unknown as PlanLive} : {problem:envelope.error?.text ?? 'not answered'})
+      set(read)
       if (!readOnly) timer = setTimeout(look,LIVE_INTERVAL)
     }
     look()
@@ -74,7 +80,7 @@ export function useLive(plan:string, query:string) {
 // Where the plan is, from the records: whichever process ran it, and whatever this server remembers.
 function State({plan}:{plan:Plan}) {
   const {code,text,command,powershell,waits_for_owner} = plan.state
-  return <><p><strong className={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</strong>{waits_for_owner && ' · waits for the owner'}<br/>{text}</p>
+  return <><p><strong className={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</strong>{waits_for_owner && ' · waits for the owner'}<br/><Said text={text}/></p>
     {command && !readOnly && <p>Next · <Command text={command} powershell={powershell}/></p>}
     <p className="dim">Last activity · {plan.last_activity ? <><Value of={plan.last_activity.at} format={when}/> · <Value of={plan.last_activity.record}/></> : 'none yet'}</p></>
 }
@@ -83,13 +89,13 @@ function State({plan}:{plan:Plan}) {
 function Process({read}:{read:ReturnType<typeof useLive>}) {
   if (readOnly) return null
   if (!read) return <p role="status">Asking whether this server runs the plan…</p>
-  if ('problem' in read) return <p className="dim">Whether this server runs the plan is not available: {read.problem}</p>
+  if ('problem' in read) return <p className="dim">Whether this server runs the plan is not available: <Said text={read.problem}/></p>
   const of = read.live.process
   if (!of) return <p role="status" className="dim">This server runs no process for the plan.</p>
   return <p role="status" aria-live="polite">{of.running ? <><span className="ok">●</span> A process of this server runs the plan now</> : 'The last process of this server for the plan is over'}
     {' '}· started <Value of={of.started} format={when}/>{of.ended && <> · ended <Value of={of.ended} format={when}/></>} · last record <Value of={of.last_record?.id ?? null}/>
-    {of.stopped_by && <><br/>{of.stopped_by}</>}
-    {of.error && <><br/><span className="blocked">■ {of.error.code} · {of.error.text}</span></>}</p>
+    {of.stopped_by && <><br/><Said text={of.stopped_by}/></>}
+    {of.error && <><br/><span className="blocked">■ {of.error.code} · <Said text={of.error.text}/></span></>}</p>
 }
 
 // The team the rules chose for the plan, each role with the reason (RC-016): shown, never configured here.
@@ -154,7 +160,7 @@ function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query
 export function Audit({rows}:{rows:Plan['approved_by_plan']}) {
   if (!rows.length) return <p>The plan approved nothing by itself yet.</p>
   return <ul>{rows.map(row => <li key={row.approval}>
-    <code>{row.created}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code></li>)}</ul>
+    <code>{when(row.created)}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code></li>)}</ul>
 }
 
 export function Plans({id,query,revision,audit}:{id:string, query:string, revision:number, audit?:boolean}) {
