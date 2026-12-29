@@ -12,7 +12,7 @@ from factory import roles as roles_module
 from factory.application import activity, plan_run as looks, plan_state, stops, views
 from factory.application.context import _now, _plan_id, _time, Context, Result
 from factory.application.errors import Environment, Refused, Usage, action, command
-from factory.application.intent import _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
+from factory.application.intent import _alone_with, _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
 from factory.application.keys import _session_for, _with_key
 from factory.application.recording import (
     _as, _pushed_or_not, _signer, _write, push_if_ahead, records_of, REMOTE,
@@ -88,7 +88,7 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, dr
     merged = _merge_draft(context, key, found, data, approves, poll, typed, in_session)
     sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session)
     return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
-                                                                   f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}))
+                                                                   f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}, approves))
 
 
 def _plan_session(context: Context, plan: dict[str, Any], typed: str):
@@ -110,7 +110,8 @@ def approve_plan(context: Context, plan: str, note: str | None = None, from_draf
     _from_words(from_draft, draft_head)          # refuses a head without a draft, or one that is no commit
     plan_id = _plan_id(plan)
     if from_draft:
-        return _approve_plan_draft(context, key, plan_id, from_draft, draft_head, note, poll, session_only)
+        with _alone_with(context, from_draft):
+            return _approve_plan_draft(context, key, plan_id, from_draft, draft_head, note, poll, session_only)
     in_session = (_plan_session(context, plan_module.read_plan(context.project, context.head, plan_id), f"approve plan {plan_id}")
                   if session_only else None)
     done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note, session=in_session)

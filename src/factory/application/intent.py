@@ -5,20 +5,24 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Callable
 
 import factory.adapters
 import factory.records_branch
-from factory import draft as draft_module, shell, status as status_module
+from factory import draft as draft_module, merge_rule, owner_draft, shell, status as status_module
+from factory.application import overview as overview_view
 from factory.application.alone import alone
-from factory.application.context import _task, Context, Result
+from factory.application.context import _epoch, _task, Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.application.keys import _with_key
 from factory.application.recording import (
-    _as, _human, _merged_owner_change, adapter_name as _adapter_name, approve_states, REMOTE,
+    _as, _human, _merged_owner_change, _pushed_or_not, adapter_name as _adapter_name, approve_states, push_if_ahead, REMOTE,
 )
+from factory.records_branch import session_principal
+from factory.session import OpenSession, POLICY_PATH
 from factory.status import current_states
 
 from factory.application import seams
@@ -223,6 +227,13 @@ def _from_words(from_draft: str | None, draft_head: str | None) -> str:
     return f" --from {from_draft} --draft-head {draft_head}"
 
 
+def _alone_with(context: Context, branch: str):
+    """One approval of a draft at a time: a second one would go on with the commit the first is still merging (issue #174)."""
+    if not re.fullmatch(r"draft/TASK-\d{4}", branch):
+        raise Usage("draft_mismatch", f"{branch} is not the branch of a draft (draft/TASK-…)")
+    return alone(context, f"the approval of the draft of {branch.removeprefix('draft/')}")
+
+
 def _approve_draft(context: Context, key, task: str, from_draft: str, draft_head: str | None, note: str | None, poll: float,
                    session=None) -> Result:
     """One approval puts a draft in force: merged as an owner change, then the states of the task signed (FR-180); both with
@@ -238,17 +249,24 @@ def _approve_draft(context: Context, key, task: str, from_draft: str, draft_head
     approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
     merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task}{_from_words(from_draft, draft_head)}", session)
     sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session)
-    return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False})
+    return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False}, approves)
 
 
 def _draft_to_merge(context: Context, task: str, branch: str, read_head: str | None, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     """The draft the branch holds, if it may be approved as it stands; the data of the answer names it.
 
     The branch name is read once, here: everything after works with the commit found. `read_head` is the commit the human
-    read, if the caller names one; a draft that has moved since is refused (issue #150)."""
+    read, if the caller names one; a draft that has moved since is refused (issue #150). A draft that an interrupted
+    approval merged already is returned with its merge under `data`: what is left to do is the second signature (issue #174)."""
     if branch != draft_module.branch_of(task):
         raise Usage("draft_mismatch", f"{branch} is not the draft branch of {task} ({draft_module.branch_of(task)})")
     found = draft_module.read_draft(context.project, task)
+    try:
+        landed = _landed(context, task)
+        if landed is not None:
+            return _landed_draft(context, task, found, landed, read_head, data), data
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", f"nothing signed: {exc}", None, data) from None
     if found is None:
         raise Refused("no_draft", f"there is no branch {branch} in this clone", command(context.command(f"intent {task}")))
     if read_head is not None and found.head != read_head:
@@ -258,31 +276,99 @@ def _draft_to_merge(context: Context, task: str, branch: str, read_head: str | N
     data["draft"] = {"branch": branch, "head": found.head, "owner_branch": None, "pull_request": None, "merge": None,
                      "files": draft_module.draft_files(context.project, found)}
     if problems:
-        raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems),
-                      action(f"reject the draft with a reason with {shell.in_words(context.command(f'intent {task} --reject --reason "<why>"'))}, or write the task yourself"), data)
+        lift = f"reject the draft with a reason with {shell.in_words(context.command(f'intent {task} --reject --reason "<why>"'))}, or write the task yourself"
+        here, there = owner_draft.heads(context.project, REMOTE, task)
+        if here or there:
+            problems.append(f"the branch {owner_draft.branch_of(task)} of an earlier approval is left")
+            lift += f"; for a new draft of {task}, {_remove_words(context, task, bool(here), bool(there))}"
+        raise Refused("draft_refused", "nothing merged, nothing signed: " + "; ".join(problems), action(lift), data)
     return found, data
+
+
+def _landed(context: Context, task: str):
+    """The approved draft of the task as the default branch holds it, or None. A merge only GitHub knows, because the approval
+    stopped before it brought it here, is brought here now. What is on the default branch passed the rule of the gate."""
+    from factory.application.drafts import merged_drafts          # it reads the team through `plan`, which imports this module
+    merged = merged_drafts(context.project, context.head).get(task)
+    if merged is None:
+        ahead = draft_module.remote_default(context.project, REMOTE)
+        merged = merged_drafts(context.project, ahead).get(task)
+        if merged is not None:
+            draft_module.bring_default(context.project, REMOTE, ahead)
+    return merged if task in overview_view.tasks_of(context.project, context.head) else None
+
+
+def _landed_draft(context: Context, task: str, found, landed, read_head: str | None, data: dict[str, Any]):
+    """The draft that is merged, if it is the one the human read and main still holds it as it was merged."""
+    plain = f"approve plan {data['plan']}" if "plan" in data else f"approve task {data['task']}"
+    lift = command(context.command(plain))
+    read = read_head or (found.head if found else landed.draft_head)
+    if read != landed.draft_head:
+        raise Refused("draft_refused", f"nothing signed: main holds this draft already, as it was at {landed.draft_head}; "
+                      f"what is new at {read} is not merged", lift, data)
+    if found is None or found.head != landed.draft_head:           # the draft branch is deleted, or has moved on since
+        found = draft_module.read_draft_at(context.project, task, landed.owner_commit)
+    files = draft_module.draft_files(context.project, found)
+    data["draft"] = {"branch": found.branch, "head": landed.draft_head, "owner_branch": owner_draft.branch_of(task),
+                     "pull_request": landed.pull_request, "merge": landed.commit, "files": files}
+    changed = draft_module.changed_between(context.project, landed.owner_commit, context.head,
+                                           [*files, merge_rule.FRAME_PATH, merge_rule.SIGNERS_PATH, POLICY_PATH])
+    if changed:
+        raise Refused("draft_refused", f"nothing signed: the draft is merged with {landed.commit}, and main has changed since in "
+                      + ", ".join(changed), lift, data)
+    return found
+
+
+def _remove_words(context: Context, task: str, here: bool, there: bool) -> str:
+    """How the owner removes the owner branch of a draft himself, where it exists."""
+    branch, ways = owner_draft.branch_of(task), []
+    if there:
+        ways.append(f"on GitHub, which closes its pull request, with {shell.in_words(context.git_command(f'push {REMOTE} --delete {branch}'))}")
+    if here:
+        ways.append(f"in this clone with {shell.in_words(context.git_command(f'branch -D {branch}'))}")
+    return f"delete {branch} " + " and ".join(ways)
 
 
 def _merge_draft(context: Context, key, found, data: dict[str, Any], approves: list[str], poll: float, again: str,
                  session=None) -> str:
-    """The draft as one change of the owner on top of the default branch, merged; the commit of the merge (FR-180).
+    """The draft as one change of the owner on top of the default branch, merged; the head of the default branch then (FR-180).
+    What an interrupted approval of this draft left is taken up where it stopped (issue #174).
 
     In a `session` the owner commit is signed with the session key under its principal `<grant id>@role-session`
     (ADR-0009, point 2, as ADR-0022, decision 1, adds to it); whether the gate takes it is the rule of the gate.
     """
     head, report = context.head, context.report
+    if data["draft"]["merge"]:
+        report.note(f"an earlier approval merged the draft already, with {data['draft']['merge']}; only the approval of its states is left")
+        return head
     principal = _human(context.records, key) if session is None else session.principal
     key = key if session is None else session.key
-    report.note(f"signs: the draft of {found.task} from {found.branch} at {found.head} as one change of the owner on top of {head}, "
-                f"{_as(principal, session)}")
+    owner_branch = owner_draft.branch_of(found.task)
+    try:
+        left = _left_behind(context, found)
+        if left is None:
+            report.note(f"signs: the draft of {found.task} from {found.branch} at {found.head} as one change of the owner on top of "
+                        f"{head}, {_as(principal, session)}")
+        else:
+            report.note(f"goes on with an interrupted approval: its commit {left.commit} on {owner_branch}, signed by {left.signer}, "
+                        f"is the draft of {found.task} from {found.branch} at {found.head} on top of {head}")
+    except owner_draft.ForeignCommit as exc:
+        raise Refused("draft_refused", str(exc), action(f"look at what the branch holds; if you do not need it, "
+                      f"{_remove_words(context, found.task, exc.here, exc.there)}, then approve again"), data) from None
+    except draft_module.DraftError as exc:
+        raise Refused("draft_refused", str(exc), command(context.command(again)), data) from None
     for path in data["draft"]["files"]:
         report.note(f"changes: {path}")
     for line in approves:
         report.note(f"approves, after the merge: {line}")
-    owner_branch = f"owner/draft-{found.task}"
     try:
-        draft_module.owner_commit(context.project, REMOTE, found, owner_branch, key, principal)
-        pull = context.github.create_pull_request(owner_branch, "main", f"Draft of {found.task}", f"From {found.branch} at {found.head}.")
+        if left is None:
+            owner_draft.make(context.project, REMOTE, found, key, principal)
+        else:
+            owner_draft.take_up(context.project, REMOTE, found.task, left)
+        opened = context.github.open_pull_requests(owner_branch) if left else []
+        pull = opened[0] if opened else context.github.create_pull_request(
+            owner_branch, "main", f"Draft of {found.task}", f"From {found.branch} at {found.head}.")
         data["draft"].update(owner_branch=owner_branch, pull_request=int(pull["number"]))
         step = _merged_owner_change(context, owner_branch, poll)
         if not step.merged:
@@ -296,10 +382,32 @@ def _merge_draft(context: Context, key, found, data: dict[str, Any], approves: l
     return merged
 
 
+def _left_behind(context: Context, found) -> owner_draft.OwnerCommit | None:
+    """The owner commit an interrupted approval of this draft left, if it still counts.
+
+    A commit signed in a session counts only while that session lasts (ADR-0022, decision 1; SR-047). One of a session that
+    has ended is of no use to anybody: its pull request is closed and its branch removed, and this approval signs a new one."""
+    records, now = context.read(), _epoch(context)
+    grants = [record for record in records if record.kind == "grant"]
+    left = owner_draft.left_behind(context.project, REMOTE, found, grants, now)
+    grant = next((grant for grant in grants if left is not None and left.signer == session_principal(grant.id)), None)
+    ended = OpenSession(grant, None).over(records, now) if grant else []
+    if not ended:
+        return left
+    branch = owner_draft.branch_of(found.task)
+    for pull in context.github.open_pull_requests(branch):
+        context.github.close_pull_request(int(pull["number"]))
+    owner_draft.withdraw(context.project, REMOTE, found.task, left)
+    context.report.show(f"the commit {left.commit} of an interrupted approval no longer counts: {'; '.join(ended)}; its pull request is "
+                        f"closed and {branch} is removed, and this approval signs a new one", "yellow")
+    return None
+
+
 def _sign_merged_draft(context: Context, found, merged: str, data: dict[str, Any], sign: Callable[[], dict[str, Any]],
-                       finish: str, go_on: str, more: dict[str, Any]) -> Result:
+                       finish: str, go_on: str, more: dict[str, Any], approves: list[str]) -> Result:
     """The second signature of `approve … --from`, after the merge: the approval of the states (FR-180); `more` is what
-    the answer holds besides the approval.
+    the answer holds besides the approval. One that covers exactly `approves` is on the records branch if an earlier approval
+    was interrupted after it: then nothing is signed.
 
     The owner commit and the approval are two signatures with the human key, and the passphrase is asked for each
     (ADR-0005, point 2; ADR-0013, point 3: the key is never held unlocked). From here on the draft is on `main`, whatever
@@ -314,7 +422,7 @@ def _sign_merged_draft(context: Context, found, merged: str, data: dict[str, Any
         report.show(f"{found.branch} could not be deleted: {exc}; delete it yourself", "yellow")
         deleted = ""
     try:
-        done = sign()
+        done = _signed_before(context, found, approves) or sign()
     except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid) as exc:
         raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}",
                       command(context.command(finish)), data) from None
@@ -322,5 +430,19 @@ def _sign_merged_draft(context: Context, found, merged: str, data: dict[str, Any
         raise PlatformProblem("push_failed", f"{merged_text}; the approval of its states is written, but the records branch could not "
                               f"be pushed: {exc}", command(context.command(finish)), data) from None
     data.update({name: done[name] for name in ("approval", "written", "covers")}, **more)
+    if not done["written"]:
+        report.show(f"{merged_text}; approval {done['approval']} of it exists already; nothing was written{_pushed_or_not(done['pushed'])}{deleted}")
+        return Result("nothing_to_do", data, command(context.command(go_on)))
     report.show(f"{merged_text}; approval {done['approval']} written in commit {done['commit']}; the records branch is pushed{deleted}", "green")
     return Result("done", data, command(context.command(go_on)))
+
+
+def _signed_before(context: Context, found, approves: list[str]) -> dict[str, Any] | None:
+    """The approval of exactly these states an earlier call signed, pushed if it was not; None if there is none."""
+    plan = found.plan if found.has_plan else None
+    for record in reversed(context.read()):
+        if record.kind == "approval" and record.data.get("plan") == plan and \
+                [f"{cover['kind']} {cover['ref']} {cover.get('state')}" for cover in record.data["covers"]] == approves:
+            return {"approval": record.id, "written": False, "covers": record.data["covers"],
+                    "pushed": push_if_ahead(context.records, context.project)}
+    return None
