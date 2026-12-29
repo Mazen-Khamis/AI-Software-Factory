@@ -80,6 +80,7 @@ from pathlib import Path
 from typing import Any
 
 from factory import local_cache, records_facts
+from factory.programs import program
 from factory.records import RecordError, load_record, parse_record
 
 DEFAULT_BRANCH = "main"
@@ -295,9 +296,9 @@ class RecordsBranch:
         full_env = dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {}))
         if interactive:
             # ssh-keygen may ask for a passphrase on the terminal: do not take stdin away.
-            return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env,
+            return subprocess.run([program("git"), "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env, input=stdin,
+        return subprocess.run([program("git"), "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env, input=stdin,
                               stdin=None if stdin is not None else subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -619,7 +620,7 @@ class RecordsBranch:
             if public_file.is_file():
                 public = public_file.read_text(encoding="utf-8")
             else:
-                done = subprocess.run(["ssh-keygen", "-y", "-f", str(key)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                done = subprocess.run([program("ssh-keygen"), "-y", "-f", str(key)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 if done.returncode != 0:
                     raise WriteRefused(f"the public key of {key} cannot be read: {_text(done.stderr)}")
                 public = done.stdout.decode("utf-8", errors="replace")

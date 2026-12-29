@@ -18,6 +18,7 @@ from factory.application.recording import (
 from factory.application.session import end_if_spent
 from factory.application.task import _next_of_phase, _run_of
 from factory.merge import ChangeRefused, Merge
+from factory.programs import program
 from factory.records import new_record_id
 
 DECISIONS = ("retry", "abandon")                     # the decisions the record formats allow
@@ -208,7 +209,7 @@ def merge(context: Context, run: str) -> Result:
     except PlanPaused as exc:
         raise Refused("plan_paused", str(exc), command(context.command(f"plan resume {exc.plan}"))) from None
     except ChangeRefused as exc:
-        subprocess.run(["git", "-C", str(context.project), "fetch", "--quiet", "--no-tags", REMOTE, "main"],
+        subprocess.run([program("git"), "-C", str(context.project), "fetch", "--quiet", "--no-tags", REMOTE, "main"],
                        stdin=subprocess.DEVNULL, capture_output=True)
         if (before := merged_before()) is not None:
             return before

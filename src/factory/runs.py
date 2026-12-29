@@ -44,6 +44,7 @@ from factory.adapters import (
 from factory import plan as plan_module
 from factory.package_check import Rejected as PackageRejected
 from factory.package_check import check_package_tree, scan_with_gitleaks
+from factory.programs import program
 from factory.project_setup import default_branch_problems, write_rule_missing
 from factory.records import form_problem, new_record_id
 from factory.records_branch import Record, RecordsBranch
@@ -507,7 +508,7 @@ class RunController:
         return timedelta(minutes=order["limits"]["time_minutes"]) + self.setup_margin
 
     def _full_commit(self, commit: str) -> str:
-        result = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", f"{commit}^{{commit}}"],
+        result = subprocess.run([program("git"), "-C", str(self.repo), "rev-parse", "--verify", f"{commit}^{{commit}}"],
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
         if result.returncode != 0:
             raise ValueError(f"{commit} is not a commit of the project repository")
@@ -584,7 +585,7 @@ class RunController:
 
     def _own_task_branch(self, branch: str, base: str, tree: str) -> str | None:
         """The commit of the local task branch if it is exactly the checked tree on top of the base, else None."""
-        result = subprocess.run(["git", "-C", str(self.repo), "log", "-1", "--format=%H %T %P", f"refs/heads/{branch}"],
+        result = subprocess.run([program("git"), "-C", str(self.repo), "log", "-1", "--format=%H %T %P", f"refs/heads/{branch}"],
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
         found = result.stdout.split()
         if result.returncode != 0 or found[1:] != [tree, base]:

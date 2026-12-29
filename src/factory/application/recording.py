@@ -21,6 +21,7 @@ from factory.application import seams, views
 from factory.application.context import _now, _time
 from factory.application.errors import Refused, command
 from factory.merge import ChangeRefused, Merge
+from factory.programs import program
 from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController
@@ -49,7 +50,7 @@ def unpushed(repo_dir, branch: str = "factory-records", remote: str = REMOTE) ->
     the records branch moves; nothing is asked of the remote. Without a
     remote-tracking branch there is nothing to compare with, and the answer is no.
     """
-    counted = subprocess.run(["git", "-C", str(repo_dir), "rev-list", "--count",
+    counted = subprocess.run([program("git"), "-C", str(repo_dir), "rev-list", "--count",
                               f"refs/remotes/{remote}/{branch}..refs/heads/{branch}"],
                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
     return counted.returncode == 0 and counted.stdout.strip() not in ("", "0")
@@ -245,7 +246,7 @@ def _decide_command(context, blocker_id: str) -> dict[str, str]:
 
 def adapter_name(context, head: str) -> str:
     """The adapter the frame of the project names at this commit of the default branch (ADR-0007)."""
-    frame = yaml.safe_load(subprocess.run(["git", "-C", str(context.project), "show", f"{head}:.factory/frame.yaml"],
+    frame = yaml.safe_load(subprocess.run([program("git"), "-C", str(context.project), "show", f"{head}:.factory/frame.yaml"],
                                           stdin=subprocess.DEVNULL, capture_output=True).stdout.decode("utf-8", errors="replace"))
     adapter_name = frame.get("agent") if isinstance(frame, dict) else None
     if not isinstance(adapter_name, str):

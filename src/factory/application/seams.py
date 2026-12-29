@@ -13,6 +13,7 @@ import time
 import factory.adapters
 import factory.verification
 from factory import draft as draft_module
+from factory.programs import program
 
 TEST_ADAPTER = "test"
 STATUS_ROWS = 10                                     # how many runs `status` shows unless --all is given
@@ -49,7 +50,7 @@ def github_of(name: str, executable: str | None = None):
 def tool_version(executable: str, *arguments: str) -> str | None:
     """The first line a tool prints about its version, or None if it cannot be run."""
     try:
-        done = subprocess.run([executable, *arguments], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        done = subprocess.run([program(executable), *arguments], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
     lines = (done.stdout or done.stderr).strip().splitlines()

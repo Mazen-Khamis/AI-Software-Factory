@@ -25,6 +25,7 @@ import yaml
 from factory import plan as plan_module
 from factory import role_output
 from factory import roles
+from factory.programs import program
 from factory.records import form_problem, new_record_id
 from factory.records_branch import Record
 from factory.role_output import CHANGES_REQUESTED, NO_PATH, NOT_REPORTED, OK
@@ -320,7 +321,7 @@ class RoleRunner:
     # ------------------------------------------------------------------ edges
 
     def _git(self, *args: str) -> str:
-        done = subprocess.run(["git", "-C", str(self.repo), *args], stdin=subprocess.DEVNULL, capture_output=True)
+        done = subprocess.run([program("git"), "-C", str(self.repo), *args], stdin=subprocess.DEVNULL, capture_output=True)
         if done.returncode != 0:
             raise RoleRefused(f"git {args[0]} failed in the project repository: {done.stderr.decode('utf-8', 'replace').strip()}")
         return done.stdout.decode("utf-8", errors="replace")

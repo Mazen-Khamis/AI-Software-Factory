@@ -39,6 +39,7 @@ import yaml
 from factory import merge_rule, project_setup, session as session_module
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError
+from factory.programs import program
 from factory.records import new_record_id
 from factory.task_branch import branch_name
 from factory.records_branch import ROLE_HUMAN, SIGNERS_PATH, Record, RecordsBranch, role_of
@@ -301,7 +302,7 @@ class Merge:
             return MergeStep(run_id, "blocker written: base_moved", (blocker,), pull.number,
                              (f"{default} is at {base}, the work order starts from {order['base_commit']}",))
 
-        local = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}"],
+        local = subprocess.run([program("git"), "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}"],
                                stdin=subprocess.DEVNULL, capture_output=True).stdout.decode().strip()
         if local != base:
             return MergeStep(run_id, "nothing merged: the local default branch is not the one of GitHub", (), pull.number,
@@ -365,7 +366,7 @@ class Merge:
         pull = PullRequest(int(pulls[0]["number"]), pulls[0]["head"]["sha"], pulls[0].get("html_url", ""))
         default = self.github.repository()["default_branch"]
         base = self.github.branch(default)["sha"]
-        local = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}"],
+        local = subprocess.run([program("git"), "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{default}^{{commit}}"],
                                stdin=subprocess.DEVNULL, capture_output=True).stdout.decode().strip()
         if local != base:
             return MergeStep(branch, "nothing merged: the local default branch is not the one of GitHub", (), pull.number,
@@ -404,7 +405,7 @@ class Merge:
 
     def _rule_problems(self, pull: PullRequest, default_head: str) -> list[str]:
         """The rule for a merge, by the module that `approval-gate` runs as a copy, with the stored bundle and root."""
-        shown = subprocess.run(["git", "-C", str(self.repo), "show", f"{default_head}:{SIGNERS_PATH}"],
+        shown = subprocess.run([program("git"), "-C", str(self.repo), "show", f"{default_head}:{SIGNERS_PATH}"],
                                stdin=subprocess.DEVNULL, capture_output=True)
         if shown.returncode != 0:
             return [f"{SIGNERS_PATH} cannot be read at the head {default_head} of the default branch"]
@@ -436,7 +437,7 @@ class Merge:
         return problems
 
     def _tree(self, commit: str) -> str:
-        result = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}"],
+        result = subprocess.run([program("git"), "-C", str(self.repo), "rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}"],
                                 stdin=subprocess.DEVNULL, capture_output=True)
         if result.returncode != 0:
             raise ChangeRefused(f"the commit {commit} is not in the local repository")

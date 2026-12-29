@@ -8,6 +8,7 @@ configuration are never used.
 
 import json
 import subprocess
+from pathlib import Path
 
 import factory.verification
 import pytest
@@ -246,7 +247,7 @@ class GitHubOfAnEmptyRepository:
 
     def __call__(self, command, **options):
         words = [str(word) for word in command]
-        if words[0] != "gh":
+        if Path(words[0]).stem != "gh":
             return self.run(command, **options)
         args = words[1:]
         self.calls.append(args)

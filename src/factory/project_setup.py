@@ -38,6 +38,7 @@ import yaml
 
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, keys_valid_now, parse_signers
+from factory.programs import program
 from factory.records import new_record_id
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH, RecordsBranch, WriteRefused
 
@@ -74,7 +75,7 @@ class SetupReport:
 # ------------------------------------------------------------------- git
 
 def _git(repo: Path | str, *args: str, stdin: bytes | None = None, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], input=stdin, env=dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {})),
+    return subprocess.run([program("git"), "-C", str(repo), *args], input=stdin, env=dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {})),
                           stdin=None if stdin is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
@@ -160,7 +161,7 @@ def create_records_branch(repo_dir: Path | str, recording_key: Path | str, branc
         identity = {"GIT_AUTHOR_NAME": principal, "GIT_AUTHOR_EMAIL": principal,
                     "GIT_COMMITTER_NAME": principal, "GIT_COMMITTER_EMAIL": principal}
         key = Path(os.path.abspath(recording_key))
-        signed = subprocess.run(["git", "-C", str(repo_dir), "-c", "gpg.format=ssh", "-c", f"user.signingkey={key}",
+        signed = subprocess.run([program("git"), "-C", str(repo_dir), "-c", "gpg.format=ssh", "-c", f"user.signingkey={key}",
                                  "commit-tree", "-S", "-m", "Start the records branch", tree],
                                 env=dict(os.environ, LC_ALL="C", TZ="UTC", **identity), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if signed.returncode != 0 or not tree:

@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory.adapters import Package
+from factory.programs import program
 
 PROTECTED_FOLDERS = (".factory/", ".github/", ".claude/", "requirements/", "tasks/")
 REGULAR_FILE = "100644"
@@ -88,7 +89,7 @@ class ControlledGit:
         if not user_config:
             env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(self._empty_config), GIT_ATTR_NOSYSTEM="1")
         options = getattr(self, "_options", [])
-        command = ["git", "-C", str(cwd or self.repo), *options, *args]
+        command = [program("git"), "-C", str(cwd or self.repo), *options, *args]
         if interactive:
             result = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         else:
@@ -117,12 +118,14 @@ def scan_with_gitleaks(patch: bytes) -> str | None:
     Runs `gitleaks stdin` in an empty folder, so that no configuration of the
     project can relax it. Fails closed. The finding itself is never returned.
     """
-    if shutil.which("gitleaks") is None:
+    try:
+        scanner = program("gitleaks")
+    except FileNotFoundError:
         return "the secret scanner Gitleaks is not installed; a package is not accepted without a scan"
     with tempfile.TemporaryDirectory(prefix="factory-scan-") as empty:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GITLEAKS_")}
         try:
-            result = subprocess.run(["gitleaks", "stdin", "--no-banner", "--redact"], input=patch, cwd=empty,
+            result = subprocess.run([scanner, "stdin", "--no-banner", "--redact"], input=patch, cwd=empty,
                                     env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as exc:
             return f"the secret scanner could not be run ({type(exc).__name__}); a package is not accepted without a scan"

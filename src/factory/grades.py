@@ -17,6 +17,7 @@ from typing import Any
 from factory import plan as plan_module
 from factory import roles
 from factory.merge_rule import GRADE_CRITERIA, path_criteria
+from factory.programs import program
 from factory.status import ArtifactError, Permitted, read_task, start_permission
 
 HELD = {
@@ -112,6 +113,6 @@ def _cover_problem(repo, records, task: str, approval: str, plan: dict[str, Any]
 
 def changed_paths(repo, base: str, head: str) -> list[str] | None:
     """The paths the change touches, from its base to its head; None if Git cannot tell."""
-    listed = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", "--no-renames", base, head],
+    listed = subprocess.run([program("git"), "-C", str(repo), "diff", "--name-only", "--no-renames", base, head],
                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
     return sorted(listed.stdout.split()) if listed.returncode == 0 else None
