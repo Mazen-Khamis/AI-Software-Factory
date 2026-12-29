@@ -14,7 +14,9 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+from factory.application import lifecycle_links
 from factory.center import export
+from factory.center.adapters import LiveAdapter
 from factory.cli import output
 from factory.cli.app import build_parser
 from helpers.cli_project import CliProject
@@ -131,6 +133,40 @@ def test_export_carries_its_fonts_inside_the_page_and_their_licences_beside_it(m
         assert f"url(data:font/woff2;base64,{base64.b64encode(font.read_bytes()).decode()})" in style, font.name
     for licence in (export.DIST / "fonts").glob("*-OFL.txt"):
         assert (folder / "fonts" / licence.name).read_bytes() == licence.read_bytes()
+
+
+def planned_in(value) -> list:
+    """Every link that is planned as a whole, and every planned part of a link, wherever it stands in an answer."""
+    if isinstance(value, dict):
+        own = [value] if value.get("state") == "planned" else []
+        return own + list(value.get("planned") or []) + [found for part in value.values() for found in planned_in(part)]
+    return [found for part in value for found in planned_in(part)] if isinstance(value, list) else []
+
+
+@pytest.mark.req("FR-166", "FR-194")
+def test_export_holds_no_planned_link_and_no_planned_part_of_a_link(made, tmp_path):
+    """The owner's decision 14 of 29 Dec 2026: what is only planned is not public. The local resource keeps it."""
+    made.to_evidence()
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder).code == 0
+    assert planned_in(LiveAdapter(made.project.repo).get("lifecycle"))
+    answers = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in folder.rglob("*.json")}
+    assert answers["projects-trusscalc-lifecycle.json"]["data"]["tasks"]
+    assert planned_in(answers) == [] and planned_in(data_of(folder)) == []
+    texts = [text for parts in lifecycle_links.PLANNED_PARTS.values() for text in parts.values()]
+    for path in folder.rglob("*"):
+        if path.is_file():
+            held = path.read_text(encoding="utf-8")
+            assert texts and not [text for text in texts if text in held], path
+
+
+@pytest.mark.req("FR-166")
+def test_a_link_planned_as_a_whole_leaves_the_export_and_the_rest_still_conforms():
+    shown = json.loads((CONTRACT.parent / "fixtures" / "lifecycle.warning.json").read_text(encoding="utf-8"))["data"]
+    left = export._without_planned(shown)
+    assert any(link["state"] == "planned" for task in shown["tasks"] for link in task["links"]) and planned_in(left) == []
+    assert [task["id"] for task in left["tasks"]] == [task["id"] for task in shown["tasks"]]
+    assert errors(schema("lifecycle"), left) == []
 
 
 def test_export_refuses_a_build_of_more_than_one_script(made, tmp_path):

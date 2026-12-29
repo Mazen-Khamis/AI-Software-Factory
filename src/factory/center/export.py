@@ -77,8 +77,8 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}": envelope("project", resources.project(overview)),
             f"projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
             f"projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
-            f"projects/{name}/lifecycle": envelope("lifecycle", resources.lifecycle(overview, lifecycle.lifecycle(
-                project, records, {"drafts": approved, "unreadable": []}))),
+            f"projects/{name}/lifecycle": envelope("lifecycle", _without_planned(resources.lifecycle(overview, lifecycle.lifecycle(
+                project, records, {"drafts": approved, "unreadable": []})))),
             f"projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans})),
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
             "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}
@@ -105,6 +105,13 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
                        "by_status": {status: int(light["status"] == status) for status in ("blocked", "attention", "ok", "unknown")}},
             "activity": {"events": [{**event, "project": name} for event in overview["activity"]["events"]],
                          "total": overview["activity"]["total"]}}
+
+
+def _without_planned(chains: dict[str, Any]) -> dict[str, Any]:
+    """The resource `lifecycle` with what has a record or may still get one: no link and no part of a link that the product
+    only plans. What is planned is the owner's to see (FR-166)."""
+    return {**chains, "tasks": [{**task, "links": [{**link, "planned": []} for link in task["links"] if link["state"] != "planned"]}
+                                for task in chains["tasks"]]}
 
 
 NOWHERE = _folders()

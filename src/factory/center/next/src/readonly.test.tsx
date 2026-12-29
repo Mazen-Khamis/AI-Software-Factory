@@ -86,10 +86,14 @@ const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/wo
 const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries({...snapshot,
   'projects/trusscalc/drafts/TASK-0008':fixture('draft.refused'), 'projects/trusscalc/drafts/TASK-0007':fixture('draft.approved')})
   .map(([key,held]) => [key, cases[held.resource] ? fixture(held.resource + '.' + cases[held.resource]) : held]))
+// The chains as the export writes them: no link that is only planned, no planned part (src/factory/center/export.py).
+const exported = fixture('lifecycle.warning')
+exported.data.tasks.forEach((task:any) => { task.links = task.links.filter((one:any) => one.state !== 'planned').map((one:any) => ({...one, planned:[]})) })
 const STATES:Record<string,Record<string,unknown>> = {
   normal:cased({}),
   'no session':cased({session:'empty'}),
   'every state of a plan':cased({plans:'states', lifecycle:'warning', inbox:'plans', 'plan-live':'failed'}),
+  'chains as exported':{...cased({}), 'projects/trusscalc/lifecycle':exported},
   empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', lifecycle:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
   'stale or partial':(({portfolio:_, ...rest}) => rest)(cased({overview:'partial', session:'empty'})),
   error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', lifecycle:'error', workflow:'error', session:'error', portfolio:'error'}),
