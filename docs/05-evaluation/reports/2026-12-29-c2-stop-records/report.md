@@ -1,6 +1,6 @@
 # The reason of every stop is a record (ADR-0024)
 
-Branch `wp/c2-stop-records`, on `main` at a049a41. For #151. Sources: ADR-0024 (accepted with RC-022), ADR-0006, ADR-0008, SR-024, SR-052, FR-029, FR-182.
+Branch `wp/c2-stop-records`, on `main` at a049a41. Fixes #151. Sources: ADR-0024 (accepted with RC-022), ADR-0006, ADR-0008, SR-024, SR-052, FR-029, FR-182.
 
 ## 1. Read first
 
@@ -14,7 +14,7 @@ Branch `wp/c2-stop-records`, on `main` at a049a41. For #151. Sources: ADR-0024 (
 
 - **The gate and the rule for a merge** (`merge_rule.py`, and its generated copy): the two entries ADR-0024 names, the kind `stop` for the recording key and its path. Nothing else. The rule reads nothing from the record.
 - **Nothing had to be switched on.** Package C.2-P9 had built the schema, the writing, the look at the gate of the project (in the clone and on `origin`) and the display on page and terminal. No page source, contract form, fixture, mock or generated type changed.
-- **Six tests of other packages expected no record after a stop** and now name it: three of `test_cli.py` (Ctrl+C), one each of `test_plan_state.py`, `test_plans_service.py` and `test_visibility.py`. The newest record a page names for a plan the server ran (`last_record`) is now often its stop; `last_activity` still leaves stops out.
+- **Seven tests of other packages expected no record after a stop** and now allow for it: three of `test_cli.py` (Ctrl+C), one each of `test_plan_state.py`, `test_plans_service.py`, `test_roles.py` and `test_visibility.py`. The newest record a page names for a plan the server ran (`last_record`) is now often its stop; `last_activity` still leaves stops out.
 - **Specification:** the word "proposed" beside ADR-0024 is gone where it was wrong; record-formats.md and github-and-ci.md say what an older core and an older pin do.
 - **SR-052 (RC-022).** The case "plan approved with a session key, `plan` in the policy" existed. The case without `plan` is new: the gate refuses that approval, with this as the only reason. It passed at once; the rule was not changed for it.
 
@@ -54,3 +54,18 @@ The 16 ways include a refusal at the start, a missing role key, a local `main` b
 - Nothing was run on GitHub, on Windows or in a real project. The first real stop record appears after your first shipping.
 - A stop before the core knows the project (wrong folder, a wrong word in the command) is on the terminal only, and so is the end of `factory merge` and `factory intent` alone; ADR-0024 does not name them.
 - Reading the records takes longer with every commit (#141); stops add to it.
+
+## 7. Checks
+
+All in the container.
+
+| Check | Result |
+| --- | --- |
+| whole suite, `python -m pytest -q -n 6` | 1 failed, 3091 passed, 17 skipped in 567.64 s |
+| the one failure, `test_roles.py`: it listed the kinds of record allowed and met the stop of its own preparation | test corrected (it now compares only what the role wrote); `test_roles.py` alone: 25 passed. The whole suite was not run again after this change of one test |
+| the new behaviour on the old gate and rule | 19 of 19 selected tests of `test_stops.py` fail there, as they should |
+| references | 6 passed |
+| `tools/make_gate_script.py --check`, `tools/check_packages.py`, `tools/ai_use_log.py`, `actionlint` | exit 0 each |
+| `tools/check_protected_files.py origin/main HEAD` | protected-files: no finding. |
+
+Size: source and tools about 10 lines of effect and as many corrected comments; tests about 130 lines added; the rest is specification and this report.
