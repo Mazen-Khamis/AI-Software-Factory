@@ -25,6 +25,7 @@ from factory.records import RecordError
 from factory.records_branch import PushFailed
 from factory.runs import StartedRun
 from factory.runs import Refused as StartRefused
+from factory.status import ArtifactError
 from factory.verification import Verification
 
 from factory.application import seams
@@ -302,14 +303,19 @@ class _Work:
         return Result(outcome, data, end.next, error, shown={"review_waits": self.review_waits})
 
 
-BY_HAND = action("run its tasks one by one with factory run, and decide on each change yourself: no role reviews it")
+BY_HAND = action(f"run its tasks one by one with {shell.in_words('factory run TASK-NNNN')} and decide on each change yourself: "
+                 "no role reviews it")
 
 
 def _roles_may_read(context: Context, plan_id: str) -> None:
     """Refuses the plan run before a key, a credential or a record is touched when a role would have to read a project that is
     not open (issue #195). `plan_run.look` stops a plan that is under way when the level changes."""
     head = context.head
-    refusal = plan_module.review_refusal(context.project, head, plan_module.read_plan(context.project, head, plan_id))
+    try:
+        plan = plan_module.read_plan(context.project, head, plan_id)
+    except ArtifactError:
+        return                                     # nothing runs without the plan: it is read again with the key, which records why
+    refusal = plan_module.review_refusal(context.project, head, plan)
     if refusal:
         raise Refused(looks.NOT_OPEN, refusal, BY_HAND)
 

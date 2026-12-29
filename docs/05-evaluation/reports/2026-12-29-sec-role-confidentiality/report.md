@@ -6,7 +6,7 @@ Branch `wp/sec-role-confidentiality`, package 1 of the run of 29 Dec 2026, on ma
 
 1. A role run, `factory plan run` and `factory gm run` are refused for every project whose confidentiality is not `open`. A level that is missing or cannot be read counts as not open.
 2. **A restricted project can no longer work off a plan.** The rules put the Reviewer in the team of every plan, so every plan there is refused. Its tasks can still be run one by one, without a review by a role.
-3. **The whole unit suite did not finish.** The machine ran low on memory and the run was stopped; it was not started again. What ran is listed below. The suite has to pass before a merge.
+3. **The whole unit suite ran only in CI**, because this machine was short of memory. Merge only when the CI of the pull request is green.
 4. The page needs no new build: it shows the state the core gives. There is no action for the General Manager on the page.
 5. The jobs in the project's own CI (the Implementer and the drafting job) are unchanged; see the questions.
 
@@ -54,7 +54,8 @@ In the container, with throwaway keys, temporary projects and a provider that on
 - The same new tests on the old code: `16 failed, 1 passed`; the one that passes shows that `open` is unchanged. On the old code the role run on a restricted project was performed (`DID NOT RAISE`). With an unreadable level the old code already refused a role run, because it could not read the records.
 - Eleven related files (plan, General Manager, Reviewer, carry-on, state): `12 failed, 183 passed`. Eleven failures were one existing test of `test_roles.py`, because the new check came too early; one was a mistake in a new test. Both were corrected and pass in the `42 passed` above. The other files were not run again after the check moved within `RoleRunner.perform`.
 - `pytest -k references`: `6 passed`; `actionlint`: exit 0; `make_gate_script.py --check` and `check_packages.py`: `ok`.
-- Whole unit suite: **no result**, stopped for lack of memory.
+- Whole unit suite on this machine: **no result**, stopped for lack of memory. It runs in the CI of the pull request instead.
+- The coordinator then ran the 25 files that touch plans, roles and the General Manager: `2 failed, 848 passed, 1 skipped`, and found a third defect in a trial merge. All three are corrected in the second commit: a plan that is not on `main` left no record of its stop, because the new check read it before the key; the new end code was missing in the list of a test; and one sentence named a command without its mark. Afterwards the six files concerned: `286 passed, 1 skipped`.
 
 ## Size
 
