@@ -40,6 +40,7 @@ from factory.adapters import Clock
 from factory.merge_rule import GitHubError, keys_valid_now, parse_signers
 from factory.records import new_record_id
 from factory.records_branch import FRAME_PATH, RECORDS_BRANCH, SIGNERS_PATH, RecordsBranch, WriteRefused
+from factory.task_branch import listed_head
 
 REQUIRED_CHECKS = ("verify-trusted", "approval-gate")
 ACTIONS_APP_ID = 15368        # the app GitHub Actions, the only source the required checks may come from (section 7.1)
@@ -514,12 +515,12 @@ def default_branch_problems(repo_dir: Path | str, remote: str, branch: str, env:
     listed = _git(repo_dir, "ls-remote", remote, f"refs/heads/{branch}", env=env)
     if listed.returncode != 0:
         return [f"the branch {branch} of {remote} could not be read: {listed.stderr.decode('utf-8', errors='replace').strip()}"]
-    there = listed.stdout.decode().split()
+    there = listed_head(listed.stdout.decode("utf-8", errors="replace"), f"refs/heads/{branch}")
     here = local.stdout.decode().strip()
     if not there:
         return [f"{remote} has no branch {branch}"]
-    if there[0] != here:
-        return [f"the local branch {branch} is at {here}, but {remote} has it at {there[0]}; bring them together first"]
+    if there != here:
+        return [f"the local branch {branch} is at {here}, but {remote} has it at {there}; bring them together first"]
     return []
 
 

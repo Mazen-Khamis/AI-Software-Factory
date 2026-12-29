@@ -128,17 +128,28 @@ def states_to_approve(repo_dir, task: str):
     return records, found, head, states, existing
 
 
+def refuse_unless_shown(covers: list[dict[str, str]], shown: list[str] | None) -> None:
+    """Raises WriteRefused if an approval would cover other states than those `shown` before an earlier signature, each as
+    `<kind> <ref> <state>`; None: nothing was shown before (issue #174)."""
+    now = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
+    if shown is not None and now != shown:
+        differ = dict.fromkeys(line.rsplit(" ", 1)[0] for line in [*now, *shown] if line not in now or line not in shown)
+        raise factory.records_branch.WriteRefused(
+            f"states on the default branch are not as they were shown: {', '.join(differ)}; read them and approve them by themselves")
+
+
 def approve_states(repo_dir, key, task: str, note: str | None = None, show: Callable[[str], None] = print,
-                   again: bool = False, session=None) -> dict[str, Any]:
+                   again: bool = False, session=None, shown: list[str] | None = None) -> dict[str, Any]:
     """Approve the current states of a task with the human key, or the key of an open `session` (ADR-0022), and push the
     records branch (FR-030).
 
     Shows the four states before the record is written. Writes nothing if an
     approval of exactly these states exists after which a start is still
-    possible, unless `again` asks for a new one in every case.
+    possible, unless `again` asks for a new one in every case. With `shown` only exactly these states are approved.
     """
     records, found, head, states, existing = states_to_approve(repo_dir, task)
     covers = [{"kind": kind, "ref": states.refs()[kind], "state": state} for kind, state in states.as_dict().items()]
+    refuse_unless_shown(covers, shown)
     if existing and not again:
         return {"task": task, "approval": existing, "written": False, "commit": None, "covers": covers,
                 "pushed": push_if_ahead(records, repo_dir)}
