@@ -115,7 +115,7 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
         return {_without_paths(key, here): None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
-        return _without_paths(_COMMAND.sub("[a command]", shell.MARKED.sub("[a command]", shell.without_folder(value))), here)
+        return shell.sent(_without_paths(_COMMAND.sub("[a command]", shell.MARKED.sub("[a command]", shell.without_folder(value))), here))
     return [_without_commands_and_paths(part, here) for part in value] if isinstance(value, list) else value
 
 

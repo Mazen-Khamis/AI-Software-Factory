@@ -370,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
     code, made = answer(arguments, out)
     if out.json_mode:
-        print(json.dumps(made), file=out.stdout, flush=True)
+        print(json.dumps(shell.sent(made)), file=out.stdout, flush=True)
     return code
 
 

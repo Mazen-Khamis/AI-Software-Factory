@@ -141,7 +141,7 @@ def test_on_windows_the_last_resort_is_taskkill_for_every_process_on_the_port(mo
     with running(server.make_server(MockAdapter(), port=0)) as port:
         said = port_module.problem(port, PermissionError(errno.EACCES, "access forbidden"))
     assert "PID 11 and the PID 12" in said.text \
-        and "‹taskkill /PID 11 /F› and ‹taskkill /PID 12 /F›" in said.text
+        and " and ".join(shell.in_words(f"taskkill /PID {pid} /F") for pid in (11, 12)) in said.text
 
 
 @pytest.mark.req("IR-025")

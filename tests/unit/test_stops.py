@@ -302,7 +302,7 @@ def test_the_record_of_a_stop_names_no_folder_a_shell_writes_in_another_form(acc
     folder.rename(accepted.project.repo)
     record = accepted.records("stop")[-1].data
     assert "hidden" not in record["text"] + record["next"] \
-        and record["next"] == "‹git log --oneline origin/main..main›", record
+        and record["next"] == "git log --oneline origin/main..main", record
 
 
 # ---------------------------------------------------------------- no flood, no loop
@@ -394,7 +394,7 @@ def test_a_refused_start_of_a_single_run_is_recorded_until_the_task_goes_on(sing
     refused = single.factory("run", TASK, "--json").json
     (stop,) = single.records("stop")
     assert refused["error"]["code"] == "not_approved" == stop.data["code"] == last(single, TASK)["code"] and stop.data["task"] == TASK
-    assert last(single, TASK)["next_step"].startswith(f"‹factory approve task {TASK}")
+    assert last(single, TASK)["next_step"].startswith(f"factory approve task {TASK}")
     single.clock.advance(2)
     single.to_evidence()
     assert last(single, TASK) is None and len(single.records("stop")) == 1      # the evidence says how the run ended

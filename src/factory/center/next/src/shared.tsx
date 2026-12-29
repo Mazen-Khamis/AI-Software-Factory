@@ -58,11 +58,11 @@ function Typed({text,shell}:{text:string, shell:string}) {
     <button type="button" onClick={copy} aria-label={'Copy the command for ' + shell + ': ' + text}>Copy</button><span role="status">{message}</span></span>
 }
 
-// A sentence of the core. A command inside it is marked ‹command›, with ‹the form for PowerShell› right behind where that differs
-// (`shell.in_words`): it is read as a part of the sentence, without a shell, and stands below it alone, to copy, with its shell as
-// the label (issue #171). A command that ends its sentence stands below only.
-const INSIDE = `((?:"[^"\\n]*"|'[^'\\n]*'|[^"'\\n›])+)`
-const MARKED = new RegExp(`‹${INSIDE}›(?:‹${INSIDE}›)?`,'g')
+// A sentence of the core. A command inside it stands between two signs of the private use area, with its form for PowerShell behind
+// a third where that differs. The server takes these signs out of every text it did not write (`shell.sent`), so what a model or a
+// person wrote never becomes a command here. A command is read as a part of the sentence, without a shell, and stands below it alone,
+// to copy, with its shell as the label (issue #171). One that ends its sentence stands below only.
+const MARKED = /\ue000([^\ue000-\ue002]*)(?:\ue001([^\ue000-\ue002]*))?\ue002/g
 
 export function Said({text}:{text:string}) {
   const found = [...text.matchAll(MARKED)], last = found[found.length - 1]

@@ -7,14 +7,21 @@ the command, and `in_powershell` derives the other from it. Elsewhere the text i
 A value in a command (a folder, a branch, an identifier of a record) is data. `line` takes the text apart into words and
 quotes each word again, so whatever a value holds, the text stays one command with other arguments. What no shell can take
 inside an argument (a line break, a control sign; on Windows also a double quote) becomes `?`, which no file and no branch holds.
+
+A command inside a sentence is marked, and only `in_words` can make a mark (issue #171): a text of a model, a person, a record
+or GitHub that looks like one stays text. Inside a process a mark holds a random word that nobody outside learns: whatever is
+stored or sent to a model goes through `plain`. In the JSON of this process and of the server three signs of the private use
+area stand for it: `sent` takes them out of every text first, so there they come from `in_words` alone, and `received` takes
+over the answer of a process of the core that this one started, and nothing else.
 """
 
 from __future__ import annotations
 
 import re
+import secrets
 import shlex
 import sys
-from typing import Any
+from typing import Any, Callable
 
 WINDOWS = sys.platform == "win32"
 CMD, POWERSHELL, BOTH, POSIX = "cmd", "PowerShell", "cmd and PowerShell", "bash"
@@ -28,9 +35,14 @@ _SINGLE_QUOTES = re.compile("(['\u2018\u2019\u201a\u201b])")   # PowerShell take
 # `line` always puts the folder in quotes. The argument goes on while one quoted part follows another; a quote that does not end
 # (a text that was cut) takes the rest of its line along.
 _FOLDER_OPTION = re.compile(r"""(?: --project|(?<=\bgit) -C)[ =](?=["'])(?:"[^"\n]*"|'[^'\n]*'|\^%)*(?:["'][^\n]*)?""")
-# a command inside a sentence, as `in_words` marks it; what a value holds stands in quotes, so a mark in it ends nothing
-_INSIDE = r"""((?:"[^"\n]*"|'[^'\n]*'|[^"'\n›])+)"""
-MARKED = re.compile(f"‹{_INSIDE}›(?:‹{_INSIDE}›)?")
+_KEY = f"mark{secrets.token_hex(16)}"
+_FORM = f"((?:(?!{_KEY}).)*)"
+MARKED = re.compile(rf"{_KEY}\({_FORM}(?:{_KEY}\|{_FORM})?{_KEY}\)", re.DOTALL)      # its command and, if there are two, the form for PowerShell
+_REST_OF_A_MARK = re.compile(_KEY[:12] + "".join(f"(?:{sign}" for sign in _KEY[12:]) + "[(|)]?" + ")?" * len(_KEY[12:]))     # of a text that was cut
+# a line that would read as one of `apart`, in a text that has it already
+_LIKE_A_LABEL = re.compile(rf"^(?=\s*(?:{CMD}|{POWERSHELL}|{BOTH}|{POSIX}):)")
+_SENT = re.compile("\ue000([^\ue000-\ue002]*)(?:\ue001([^\ue000-\ue002]*))?\ue002")      # the same in JSON; shared.tsx reads it
+_SIGNS_OF_SENT = re.compile("[\ue000-\ue002]")
 _CMD_WORD = re.compile(r'(?:"[^"]*"|\^%|[^\s"])+')             # one word as `_for_cmd` writes it
 
 
@@ -50,10 +62,40 @@ def in_powershell(command: str) -> str | None:
 
 
 def in_words(command: str) -> str:
-    """The command inside a sentence, marked and without the name of a shell (issue #171): ‹command›, and right behind it the form
-    for PowerShell where that differs. `apart` and the page draw it on a line of its own, with its shell as the label."""
-    other = in_powershell(command)
-    return f"‹{command}›" + (f"‹{other}›" if other else "")
+    """The command inside a sentence, marked and without the name of a shell (issue #171), with its form for PowerShell where
+    that differs. `apart` and the page draw it on a line of its own, with its shell as the label."""
+    return _marked(command, in_powershell(command))
+
+
+def _marked(command: str, other: str | None) -> str:
+    return f"{_KEY}({command}" + (f"{_KEY}|{other}" if other else "") + f"{_KEY})"
+
+
+def plain(text: str) -> str:
+    """The text without marks, for what is stored or leaves the machine: a command in it is words, in its first form."""
+    return _REST_OF_A_MARK.sub("", MARKED.sub(r"\1", text))
+
+
+def sent(value: Any) -> Any:
+    """The value as this process gives it out in JSON: the marks of `in_words`, and no sign of a mark from anywhere else."""
+    def text(of: str) -> str:
+        made = MARKED.sub(lambda part: f"\ue000{part[1]}" + (f"\ue001{part[2]}" if part[2] else "") + "\ue002", _SIGNS_OF_SENT.sub("\ufffd", of))
+        return _REST_OF_A_MARK.sub("", made)
+    return _each_text(value, text)
+
+
+def received(value: Any) -> Any:
+    """The answer of a process of the core that this process started, with the marks of this one. For nothing else: whoever
+    wrote the value is taken for the factory."""
+    return _each_text(value, lambda of: _SENT.sub(lambda part: _marked(part[1], part[2]), of))
+
+
+def _each_text(value: Any, change: Callable[[str], str]) -> Any:
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, dict):
+        return {_each_text(key, change): _each_text(part, change) for key, part in value.items()}
+    return [_each_text(part, change) for part in value] if isinstance(value, (list, tuple)) else value
 
 
 def in_terminal(command: str) -> str:
@@ -63,8 +105,9 @@ def in_terminal(command: str) -> str:
 
 def apart(text: str) -> str:
     """The text as a person reads it in the terminal: every sentence without a mark and without the name of a shell, and below it
-    each of its commands alone, after the name of its shell. A command that ends its sentence stands below only."""
-    return "\n".join(_sentence_apart(line) for line in text.split("\n"))
+    each of its commands alone, after the name of its shell. A command that ends its sentence stands below only. A line that only
+    looks like such a command begins with `>`."""
+    return _REST_OF_A_MARK.sub("", "\n".join(_sentence_apart(_LIKE_A_LABEL.sub("> ", line)) for line in text.split("\n")))
 
 
 def _sentence_apart(sentence: str) -> str:
@@ -92,7 +135,7 @@ def without_folder(text: str) -> str:
     """The text with the folder option taken out of its commands: what leaves the machine names no place on it. The argument is
     found by where it ends, never by what it holds, so no way to write a folder is missed."""
     # without the folder, the two forms of a command are mostly one again
-    return MARKED.sub(lambda part: f"‹{part[1]}›" if part[1] == part[2] else part[0], _FOLDER_OPTION.sub("", text))
+    return MARKED.sub(lambda part: _marked(part[1], None) if part[1] == part[2] else part[0], _FOLDER_OPTION.sub("", text))
 
 
 def name() -> str:

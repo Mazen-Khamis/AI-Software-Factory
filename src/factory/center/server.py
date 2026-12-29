@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             self.log_message("the client closed the event stream (%s)", type(exc).__name__)
 
     def _send_json(self, status: int, answer: dict) -> None:
-        self._send(status, JSON, json.dumps(answer).encode("utf-8"))
+        self._send(status, JSON, json.dumps(shell.sent(answer)).encode("utf-8"))
 
     def _send(self, status: int, content_type: str, body: bytes, location: str | None = None) -> None:
         self.send_response(status)
@@ -341,7 +341,7 @@ class Server(ThreadingHTTPServer):
         """A connection the client closed while the server wrote is one line in the log; nothing else loses its traceback."""
         exc = sys.exc_info()[1]
         if isinstance(exc, CLOSED_BY_CLIENT):
-            sys.stderr.write(f"{client_address[0]} - - [{time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}] the client closed the connection "
+            sys.stderr.write(f"{client_address[0]} - - [{time.strftime('%d/%b/%Y %H:%M:%S')}] the client closed the connection "
                              f"while the server wrote ({type(exc).__name__})\n")
             return
         super().handle_error(request, client_address)

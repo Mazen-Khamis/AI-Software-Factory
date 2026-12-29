@@ -19,6 +19,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from factory import shell
+
 # Windows refuses to move a file onto one that another program holds for a moment (a reader, a virus scanner),
 # and to read one that is being replaced. Both are tried again after each of these waits, in seconds: five tries in all.
 REPLACE_WAITS = (0.02, 0.04, 0.07, 0.1)
@@ -73,7 +75,7 @@ def write_in_one_step(path: Path, text: str, encoding: str = "utf-8", sleep=time
     with lock_of(path):
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(text, encoding=encoding)
+            temporary.write_text(shell.plain(text), encoding=encoding)
             _tried_again(lambda: os.replace(temporary, path), sleep)
         finally:
             with contextlib.suppress(OSError):

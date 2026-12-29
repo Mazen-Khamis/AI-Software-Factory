@@ -27,7 +27,7 @@ export function Proposals({data,project}:{data?:ProposalsData, project?:string})
     {listed?.map((proposal,index) => <details key={proposal.id ?? index}>
       <summary><b>{proposal.rank ?? '–'}</b> · <code>{proposal.project ?? 'portfolio'}</code> · {proposal.kind ?? 'kind not available'} ·
         since {proposal.since ? when(proposal.since) : 'not available'}<span>{when(proposal.fact ?? 'Fact not available')}</span></summary>
-      <p><Said text={proposal.reason ?? 'Reason not available'}/></p>
+      <p>{when(proposal.reason ?? 'Reason not available')}</p>
       <p>Evidence · {proposal.evidence?.length ? proposal.evidence.map(item => <code key={item.ref}>{item.ref} </code>) : 'none'}</p>
       {proposal.command && <Command text={proposal.command} powershell={proposal.powershell}/>}
       {proposal.id && <Command text={'factory gm dismiss ' + proposal.id}/>}

@@ -64,7 +64,7 @@ def test_a_command_that_is_the_same_in_both_shells_has_one_text(windows, folder)
     """Issue #154: double quotes are right in cmd and PowerShell; nothing is printed twice without need."""
     made = shell.line("factory run TASK-0001 --project", folder)
     assert made == f'factory run TASK-0001 --project "{folder}"' and shell.in_powershell(made) is None
-    assert shell.in_words(made) == f"‹{made}›" and shell.in_terminal(made) == made
+    assert shell.sent(shell.in_words(made)) == f"\ue000{made}\ue002" and shell.in_terminal(made) == made
     assert shell.apart(shell.in_words(made)) == f"cmd and PowerShell: {made}"
 
 
@@ -81,7 +81,8 @@ def test_a_folder_the_shells_read_differently_gives_two_texts(windows, folder, c
     made = shell.line("git -C", folder, "pull --ff-only origin main")
     assert made == f"git -C {cmd} pull --ff-only origin main"
     assert shell.in_powershell(made) == f"git -C {powershell} pull --ff-only origin main"
-    assert shell.in_words(made) == shell.in_terminal(made) == f"‹{made}›‹{shell.in_powershell(made)}›"
+    assert shell.in_words(made) == shell.in_terminal(made)
+    assert shell.sent(shell.in_words(made)) == f"\ue000{made}\ue001{shell.in_powershell(made)}\ue002"
     assert shell.apart(shell.in_words(made)) == f"cmd: {made}\nPowerShell: {shell.in_powershell(made)}"
 
 
@@ -139,7 +140,7 @@ def test_both_shells_of_windows_hand_over_the_folder_as_it_is_and_run_nothing_el
 ])
 def test_the_name_of_a_shell_stands_beside_a_command_that_stands_alone_and_never_in_a_sentence(windows, told, read):
     """Issue #171 (VR-023, V1)."""
-    assert shell.apart(told) == read
+    assert shell.apart(re.sub("‹(.*?)›", lambda part: shell.in_words(part[1]), told)) == read
 
 
 @pytest.mark.parametrize("folder", FOLDERS + HOSTILE + ["C:\\a›b", "C:\\a$‹b› c"])
@@ -229,9 +230,9 @@ def test_the_record_of_a_stop_holds_one_command_and_no_folder(windows):
     """Issue #154: a stop keeps its next step as a text; the folder of this machine is taken out of both forms (ADR-0024)."""
     for folder in (r"C:\work\a b", r"C:\a$b\%TEMP%"):
         step = shell.step_in_words({"command": shell.line("factory plan run PLN-1 --project", folder)})
-        assert shell.without_folder(step) == "‹factory plan run PLN-1›"
+        assert shell.without_folder(step) == shell.in_words("factory plan run PLN-1")
         step = f"commit, then: {shell.in_words(shell.line('git -C', folder, 'pull'))}"
-        assert shell.without_folder(step) == "commit, then: ‹git pull›"
+        assert shell.without_folder(step) == f"commit, then: {shell.in_words('git pull')}"
     assert shell.step_in_words({"action": "wait"}) == "wait" and shell.step_in_words(None) is None
 
 

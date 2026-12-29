@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import session as session_module
+from factory import session as session_module, shell
 from factory.application import alone, carry_on, default_branch, drafts, views
 from factory.center import adapters, jobs, plans_service, resources, routes
 
@@ -55,7 +55,7 @@ class Core:
             self._processes.add(process)
         try:
             said, _ = process.communicate(timeout=self._timeout)
-            return json.loads(said)
+            return shell.received(json.loads(said))
         except subprocess.TimeoutExpired:
             process.terminate()
             process.communicate()
