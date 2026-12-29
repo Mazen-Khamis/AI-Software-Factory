@@ -142,6 +142,16 @@ def test_the_gate_refuses_grade_1_under_a_plan_approved_in_a_session_whose_polic
         "the policy does not allow a session to approve a plan",)
 
 
+@pytest.mark.req("SR-047", "SR-052", "SR-056", "FR-182")
+def test_a_plan_run_merges_the_change_approved_with_the_last_signature_and_approves_nothing_more(made):
+    """RC-023, issue #182: the count ends the session before the merge; the change still merges, the next one waits for the owner."""
+    with_policy(made, max_approvals=1)
+    _, _, data = served(made, lambda: plan_run(made))
+    assert len(made.records("session-end")) == 1 and len(graded_approvals(made)) == 1
+    assert len(data["approved"]) == 1 and data["merged"] == data["approved"], data
+    assert sorted(task["phase"] for task in data["tasks"]) == ["merged", "ready_for_review"], data
+
+
 # ---------------------------------------------------------------- what stays outside
 
 @pytest.mark.req("FR-171", "SR-056")

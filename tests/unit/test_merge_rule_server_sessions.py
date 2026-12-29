@@ -236,6 +236,21 @@ def test_an_approval_of_states_or_a_plan_or_a_decision_stands_after_the_session_
         assert judge(made, ended, record_id, main=main, now=made.now + 2 * 3600) == []
 
 
+@pytest.mark.req("SR-047", "SR-056")
+@pytest.mark.parametrize("kind", ["states", "plan", "decision"])
+def test_each_kind_counts_before_the_first_end_record_and_not_after_it(made, kind):
+    """RC-023: the end of a session is judged alike for every kind of record it signs."""
+    main, policy, state = plan_main(made)
+    fields = {"state": state} if kind == "plan" else {}
+    granted, ses = grant_for(made, made.verified_records, 4, policy=policy)
+    before, first = signed(made, granted, kind, 40, ses, policy=policy, **fields)
+    ended = session_end(made, before, new_id("END", 40), ses)
+    after, second = signed(made, ended, kind, 41, ses, policy=policy, **fields)
+    last = session_end(made, after, new_id("END", 41), ses)
+    assert judge(made, last, first, main=main) == []
+    assert judge(made, last, second, main=main) == [f"the session {ses} ended with {new_id('END', 40)}"]
+
+
 @pytest.mark.req("SR-047", "FR-173")
 def test_a_plan_control_written_in_a_session_counts_toward_its_count(made):
     granted, ses = grant_for(made, made.verified_records, 3, max_approvals=1)

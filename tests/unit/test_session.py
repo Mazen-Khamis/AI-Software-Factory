@@ -17,7 +17,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from factory.application import seams
+from factory.application import config, seams
+from factory.application.carry_on import carry_on
+from factory.application.context import Context
 from factory import session as session_module
 from factory.cli import commands
 from factory.cli.output import said
@@ -569,52 +571,92 @@ def test_overview_and_inbox_answer_while_a_session_is_open_and_show_the_grant_an
     assert events[end.id]["text"] == "session ended" and events[end.id]["kind"] == "session-end"
 
 
-# ------------------------------------------------- approvals an end takes with it (#182), and the close without a terminal (#183)
+# ------------------------------------------------- approved and not merged at the end (#182, RC-023), and the close without a terminal (#183)
 
-@pytest.mark.req("FR-172", "SR-047")
-def test_closing_names_the_approved_changes_that_are_not_merged_before_it_signs_the_end(made):
-    """Issue #182: the end record makes the gate refuse them, and nothing said so."""
+@pytest.mark.req("FR-172", "SR-047", "IR-035")
+def test_after_the_close_terminal_and_page_say_until_when_the_approved_changes_can_still_be_merged(made):
+    """RC-023: the end stops the signing, not what was signed; the page shows the next step of the answer (issue #182)."""
     first, second = opened(made, TASK, OTHER_TASK)
+    until = made.records("grant")[0].data["valid_until"]
     for run in (first, second):
         assert made.factory("approve", "change", run).code == 0
-    assert made.factory("reject", second, "--session", "--reason", "No.").code == 0          # rejected: nothing of it can be lost
-    closed = made.factory("session", "close")
-    assert closed.code == 0 and closed.next == f"factory approve change {first}", closed
-    warned = closed.out.index(f"{first} ({TASK}) is approved and not merged")
-    assert warned < closed.out.index("closed with END-") and warned < closed.out.index("signs: end of the session")
-    assert f"{second} (" not in closed.out
+    assert made.factory("reject", second, "--session", "--reason", "No.").code == 0          # rejected: it cannot be merged
+    closed = made.factory("session", "close", "--json")                                       # as the stop of the server asks
+    said = f"{first} ({TASK}) is approved and not merged; it can still be merged until {until[:10]} {until[11:19]} UTC"
+    assert closed.code == 0 and said in closed.err and "no longer counts" not in closed.err, closed
+    told = closed.json["next"]["action"]
+    assert f"can still be merged until {until}" in told and f"factory merge {first}" in told and second not in told
+    (waits,) = [item for item in made.factory("inbox", "--json").json["data"]["items"] if item["kind"] == "merge"]
+    assert waits["run"] == first and f"it counts until {until}" in waits["reason"]
 
 
 @pytest.mark.req("FR-172")
 def test_closing_names_no_change_that_is_merged(made):
-    """Issue #182: a merged change loses nothing with the end of the session."""
+    """Issue #182: a merged change waits for nothing."""
     (run,) = opened(made)
     assert made.factory("approve", "change", run).code == 0
     git, change = made.project.git, made.records("run")[-1].data["implementation_commit"]
     git("update-ref", "refs/heads/main", git("commit-tree", "main^{tree}", "-p", "main", "-p", change, "-m", "merge").strip())
     closed = made.factory("session", "close")
-    assert closed.code == 0 and "is approved and not merged" not in closed.out, closed
+    assert closed.code == 0 and "is approved and not merged" not in closed.out and "approve change" not in closed.next, closed
     again = made.factory("approve", "change", run, "--json")
     assert again.json["outcome"] == "nothing_to_do" and len(change_approvals(made)) == 1       # merged: no second approval
 
 
+@pytest.mark.req("FR-172", "SR-047")
+def test_closing_promises_no_merge_while_the_gate_of_the_project_is_not_the_one_of_this_factory(made):
+    """RC-023: the gate of before refuses an approval of an ended session until `factory ship` ran."""
+    (run,) = opened(made)
+    assert made.factory("approve", "change", run).code == 0
+    made.project.commit("main", {".factory/gate/approval_gate.py": shipped_files()[".factory/gate/approval_gate.py"] + b"# older\n"})
+    closed = made.factory("session", "close")
+    assert closed.code == 0 and "can still be merged" not in closed.out and closed.next == "factory doctor", closed
+    assert f"{run}: approved and not merged; the merge is refused while" in closed.out
+
+
 @pytest.mark.req("FR-173", "SR-047")
-@pytest.mark.parametrize("end", ["close", "count", "time"])
-def test_a_change_approved_in_a_session_that_ended_can_be_approved_again_with_the_human_key(made, end):
-    """Issue #182: the gate no longer counts the first approval, and `approve change` said that it exists already."""
+@pytest.mark.parametrize("end", ["close", "count"])
+def test_a_change_approved_in_a_session_that_ended_needs_no_second_approval(made, end):
+    """Issue #182: after the last signature the next step is the merge, and `approve change` signs nothing again."""
     (run,) = opened(made, max_approvals=1 if end == "count" else 10)
     approved = made.factory("approve", "change", run)
-    assert approved.next == f"factory {'approve change' if end == 'count' else 'merge'} {run}", approved
+    assert approved.next == f"factory merge {run}", approved
+    assert (f"{run} ({TASK}) is approved and not merged; it can still be merged until" in approved.out) is (end == "count")
     if end == "close":
-        closed = made.factory("session", "close", "--json")                    # as the stop of the server asks: named in its terminal
-        assert closed.code == 0 and f"{run} ({TASK}) is approved and not merged" in closed.err
-    if end == "time":
-        made.clock.advance(4 * 60 + 1)
         assert made.factory("session", "close").code == 0
+    again = made.factory("approve", "change", run)
+    assert "exists already" in again.out and again.next == f"factory merge {run}" and len(change_approvals(made)) == 1, again
+
+
+@pytest.mark.req("FR-173", "SR-047")
+@pytest.mark.parametrize("lost_by", ["time", "policy"])
+def test_an_approval_that_no_longer_counts_is_named_at_the_close_and_given_again_with_the_human_key(made, lost_by):
+    """Issue #182: after the time of the grant, or under another policy, the gate refuses the first approval."""
+    (run,) = opened(made)
+    assert made.factory("approve", "change", run).code == 0
+    if lost_by == "time":
+        made.clock.advance(4 * 60 + 1)
+    else:
+        on_main(made, POLICY + b"# changed\n")
+    closed = made.factory("session", "close")
+    assert closed.next == f"factory approve change {run}" and "its approval no longer counts" in closed.out, closed
     again = made.factory("approve", "change", run)
     assert again.code == 0 and again.next == f"factory merge {run}", again
     assert [a.signer for a in change_approvals(made)] == [f"{made.records('grant')[0].id}@role-session", "owner@role-human"]
     assert "exists already" in made.factory("approve", "change", run).out and len(change_approvals(made)) == 2
+
+
+@pytest.mark.req("SR-047", "FR-173", "SR-056")
+def test_an_ended_session_signs_starts_and_carries_on_nothing_although_its_approval_still_counts(made):
+    """RC-023 lets an approval stand; it gives a closed session no right."""
+    first, second = opened(made, TASK, OTHER_TASK)
+    assert made.factory("approve", "change", first).code == 0 and made.factory("session", "close").code == 0
+    before = len(made.records())
+    for words in (("approve", "change", second), ("reject", first, "--reason", "No.")):
+        assert made.factory(*words, "--session", "--json").json["error"]["code"] == "no_session"
+    context = Context(config.load(type("Options", (), {"project": str(made.project.repo)})()), reading=True)
+    seen = carry_on(context).data
+    assert (seen["open"], seen["steps"]) == (False, []) and len(made.records()) == before
 
 
 @pytest.mark.req("FR-172", "IR-035")

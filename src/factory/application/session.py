@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from factory import plan as plan_module, session as session_module, shell
+from factory import plan as plan_module, project_setup, session as session_module, shell
 from factory.application import guard, views
 from factory.application.context import _epoch, _plan_id, Context, Result
 from factory.application.errors import Refused, action, command
@@ -143,7 +143,6 @@ def session_close(context: Context, session_only: bool = False) -> Result:
     if opened is None:
         context.report.show("no session is open; nothing was written")
         return Result("nothing_to_do", {"open": False, "session": None, "record": None, "approvals": 0})
-    lost = _name_unmerged(context, opened, records)
     written, ended, pushed = _end(context, opened, records)
     approvals = len(opened.decisions(records))
     if written:
@@ -152,30 +151,45 @@ def session_close(context: Context, session_only: bool = False) -> Result:
     else:
         context.report.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
     return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals},
-                  command(context.command(f"approve change {lost[0].run}")) if lost else None)
+                  _name_unmerged(context, opened))
 
 
-def end_if_spent(context: Context, opened: session_module.OpenSession) -> bool:
-    """Ends the session once it has given its count: its end record, and its key deleted (ADR-0022, e). Whether it ended."""
+def end_if_spent(context: Context, opened: session_module.OpenSession) -> None:
+    """Ends the session once it has given its count: its end record, and its key deleted (ADR-0022, e)."""
     records = context.read()
     if len(opened.decisions(records)) < opened.max_approvals:
-        return False
-    _name_unmerged(context, opened, records)
+        return
     written, ended, pushed = _end(context, opened, records)
     context.report.show(f"the session {opened.id} has given its {opened.max_approvals} signatures and has ended"
                         + (f" with {written}" if written else f": {'; '.join(ended)}") + "; its key is deleted", "yellow")
-    return True
+    _name_unmerged(context, opened)
 
 
-def _name_unmerged(context: Context, opened: session_module.OpenSession, records: list) -> list[views.RunView]:
-    """Names, before a session ends, the changes only it approved and that are not merged as far as this clone knows: the gate
-    no longer counts their approval after the end (issue #182). Returns their runs."""
-    lost = [view for view in views.run_views(records) if context.phase(view) == views.TO_MERGE
-            and all(approval.data.get("session") == opened.id for approval in view.approvals)]
-    for view in lost:
-        context.report.note(f"{view.run} ({view.task}) is approved and not merged: with the end of the session its approval no longer "
-                            f"counts; approve it again with {shell.in_words(context.command(f'approve change {view.run}'))}", "yellow")
-    return lost
+def _name_unmerged(context: Context, opened: session_module.OpenSession) -> dict[str, str] | None:
+    """Says, after the end of a session, what becomes of each change only it approved and that is not merged as far as this clone
+    knows: it can be merged until the time of the grant (SR-047, RC-023), or its approval no longer counts (issue #182).
+    Returns the next step; the page shows nothing else of this, so it says until when."""
+    records, now = context.read(), _epoch(context)
+    waiting = [view for view in views.run_views(records) if context.phase(view) == views.TO_MERGE
+               and all(approval.data.get("session") == opened.id for approval in view.approvals)]
+    if not waiting:
+        return None
+    if project_setup.shipped_problems(context.project, views.DEFAULT_BRANCH, context.head):      # its gate may know another rule
+        context.report.note(f"{', '.join(view.run for view in waiting)}: approved and not merged; the merge is refused while the "
+                            "shipped files of this project are not the ones of this factory", "yellow")
+        return command(context.command("doctor"))
+    policy, until = session_module.policy_or_none(context.project, context.head), opened.grant.data["valid_until"]
+    mergeable, lost = [], []
+    for view in waiting:
+        counts = any(session_module.still_counts(approval, records, now, policy) for approval in view.approvals)
+        (mergeable if counts else lost).append(view)
+        context.report.note(f"{view.run} ({view.task}) is approved and not merged; " + (
+            f"it can still be merged until {until}" if counts else "its approval no longer counts; approve it again with "
+            + shell.in_words(context.command(f"approve change {view.run}"))), None if counts else "yellow")
+    if not mergeable:
+        return command(context.command(f"approve change {lost[0].run}"))
+    return action(f"approved changes can still be merged until {until}, although the session has ended: "
+                  + ", ".join(shell.in_words(context.command(f"merge {view.run}")) for view in mergeable))
 
 
 def _end(context: Context, opened: session_module.OpenSession, records: list) -> tuple[str | None, list[str], bool]:

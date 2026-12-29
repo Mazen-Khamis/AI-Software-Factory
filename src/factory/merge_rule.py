@@ -40,9 +40,10 @@ only; a line of the list of signers never names a session. An approval or a
 rejection signed by a session key counts only under the signed policy
 `.factory/policy.yaml` of the default branch, which the grant and the record
 name by its hash, given before `valid_until` of the grant, within its count and
-without an end record; an approval must also be checked before `valid_until`,
-a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
-2026). Such a record fails alone; the branch stays valid.
+before any end record of the session on the branch: the end stops the signing,
+not what was signed before it (RC-023). An approval must also be checked before
+`valid_until`, a rejection stands once given (RC-005, O-8 as the human corrected
+it on 6 Dec 2026). Such a record fails alone; the branch stays valid.
 
 Sessions at the start of the server (ADR-0022, decisions b and d; RC-018): a
 policy that names `projects` may also let a session sign the approval of a
@@ -799,11 +800,11 @@ def _session_problems(record: Entry, records: list[Entry], trusted_dir, default_
     through the line the grant of that identifier added, so the grant lies
     earlier on the branch, is signed by a human approver and names the key.
     Every record that names the session counts toward its count, but its end.
-    Only an approval of a change must also be checked before `valid_until` and
-    without any end record; every other record stands once given: only its own
-    committer time is held against `valid_until`, and only an end record before
-    it on the branch. `project` is the repository, owner/name, that a policy
-    with `projects` must name.
+    Every record must lie on the branch before any end record of its session
+    (RC-023) and carry a committer time not after `valid_until`. Only an
+    approval of a change must also be checked before `valid_until`; every other
+    record stands once given. `project` is the repository, owner/name, that a
+    policy with `projects` must name.
     """
     if role_of(record.signer) != ROLE_SESSION:
         return []
@@ -887,7 +888,8 @@ def _budget_problem(approval: Entry, budget: Any, trusted_dir, default_head: str
 
 
 def _time_problems(record: Entry, grant: Entry, records: list[Entry], now: int, stands: bool) -> list[str]:
-    """Why the record lies outside the time of the session or after its end (ADR-0013, 4.4). `stands`: judged at its own time."""
+    """Why the record lies outside the time of the session, or on the branch after its first end record (ADR-0013, 4.4, as SR-047
+    says it since RC-023). `stands`: `valid_until` is held against the time of the record only, not against `now`."""
     until = _time_of(grant.data["valid_until"])
     problems = []
     if record.time > until:
@@ -895,9 +897,8 @@ def _time_problems(record: Entry, grant: Entry, records: list[Entry], now: int, 
                         f"({grant.data['valid_until']})")
     if not stands and now >= until:
         problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
-    ended = [r for r in records if r.kind == "session-end" and r.data.get("session") == grant.id]
-    if stands:
-        ended = [r for r in ended if records.index(r) < records.index(record)]
+    before = records[:records.index(record)]                # the order of the branch, never a time a record names
+    ended = [r for r in before if r.kind == "session-end" and r.data.get("session") == grant.id]
     if ended:
         problems.append(f"the session {grant.id} ended with {ended[0].id}")
     return problems

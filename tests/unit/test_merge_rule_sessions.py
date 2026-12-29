@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 from factory import merge_rule
+from factory.center.plans_service import PlanService
 from factory.session import GATE_KNOWS_SESSIONS
 from helpers import change_project
 from helpers.change_project import PULL, VerifiedChange
@@ -362,39 +363,151 @@ def test_never_5_one_approval_decides_one_change_only(rule, change):
     refused(rule, change, approved, "must cover exactly one change")
 
 
-# ------------------------------------------------- approved again after the session ended (issue #182)
+# ------------------------------------------------- the end of a session and what it gave before (RC-023, issue #182)
 
-@pytest.mark.req("FR-033", "FR-173", "SR-047")
-@pytest.mark.parametrize("again_with", ["human key", "new session"])
-@pytest.mark.parametrize("ended_by", ["count", "close"])
-def test_a_change_approved_again_after_its_session_ended_passes_the_gate_and_merges(tmp_path, monkeypatch, capsys, ended_by, again_with):
-    """Issue #182: the first approval alone is refused by module and gate; with the second, written by the core, the change merges."""
-    made = CliProject(tmp_path, monkeypatch, capsys)
-    on_main(made, POLICY.replace(b"[TASK-0001]", b"all").replace(b"max_approvals: 10", b"max_approvals: 2"))
+HOURS = 3600
+
+
+def approved_then_ended(change, number, ends=1, **how):
+    """A grant, an approval in its session, and after it the end records; the identifier of the session, and the last commit."""
+    ses = new_id("SES", number)
+    last = session_approval(change, grant(change, change.verified_records, ses), new_id("APR", number), ses, **how)
+    for end in range(ends):
+        last = session_end(change, last, new_id("END", number + end), ses)
+    return ses, last
+
+
+@pytest.mark.req("SR-047", "SR-056")
+@pytest.mark.parametrize("ends", [1, 2])
+def test_an_approval_before_the_end_record_counts_until_the_time_of_the_grant_and_not_a_second_longer(rule, change, ends):
+    _, ended = approved_then_ended(change, 200, ends)
+    decision = decide(rule, change, ended, now=change.now + 4 * HOURS - 1)
+    assert (decision.passed, decision.approval) == (True, new_id("APR", 200)), decision
+    for late in (change.now + 4 * HOURS, change.now + 5 * HOURS):
+        assert len(refused(rule, change, ended, "which has passed", now=late).reasons) == 1
+
+
+@pytest.mark.req("SR-047")
+def test_an_approval_after_the_first_end_record_is_refused_whatever_time_it_names(rule, change):
+    """The order of the branch decides: the approval claims an earlier time than the end, and a second end follows it."""
+    ses, ended = approved_then_ended(change, 210, commit="1" * 40)                       # the one before the end is of another commit
+    after = session_approval(change, ended, new_id("APR", 212), ses)
+    assert yaml.safe_load(change.stored(f"approvals/changes/{change.head}/{new_id('APR', 212)}.yaml", after))["created"] == stamp(change.now)
+    again = session_end(change, after, new_id("END", 213), ses)
+    for records in (after, again):
+        assert refused(rule, change, records, f"ended with {new_id('END', 210)}").reasons == (
+            f"{new_id('APR', 212)}: the session {ses} ended with {new_id('END', 210)}",)
+
+
+@pytest.mark.req("SR-047")
+def test_an_approval_in_one_commit_with_the_end_record_is_refused(rule, change):
+    ses, approved = approved_then_ended(change, 215, ends=0)
+    ended = session_end(change, approved, new_id("END", 215), ses)
+    paths = [f"approvals/changes/{change.head}/{new_id('APR', 215)}.yaml", f"sessions/ends/{new_id('END', 215)}.yaml"]
+    parent = change.project.git("rev-parse", f"{approved}^").strip()
+    both = change.project.commit("factory-records", {path: change.stored(path, ended) for path in paths}, key=change.session,
+                                 parents=[parent], move=False)
+    refused(rule, change, both, f"records commit {both}")
+
+
+@pytest.mark.req("SR-047")
+@pytest.mark.parametrize("case, word", [("other policy", "the policy of the default branch is"), ("task", "to decide on TASK-0002"),
+                                        ("evidence", "is not on the records branch"), ("count", "number 2 of the session"),
+                                        ("committed after valid_until", "after the session")])
+def test_every_other_condition_still_holds_for_an_approval_before_the_end_record(rule, change, case, word):
+    ses = new_id("SES", 220)
+    how = {"other policy": {"policy": "sha256:" + "0" * 64}, "task": {"ref": "TASK-0002"}, "evidence": {"evidence": new_id("EV", 99)},
+           "committed after valid_until": {"when": change.now + HOURS + 1}}.get(case, {})
+    parent = grant(change, change.verified_records, ses, hours=1, max_approvals=1, policy=how.get("policy"))
+    if case == "count":
+        parent = session_approval(change, parent, new_id("APR", 220), ses, commit="1" * 40)
+    approved = session_approval(change, parent, new_id("APR", 221), ses, **how)
+    ended = session_end(change, approved, new_id("END", 221), ses)
+    decision = refused(rule, change, ended, word, now=change.now + HOURS + 2 if "when" in how else None)
+    assert not any("records commit" in reason for reason in decision.reasons)                   # the branch stays valid
+
+
+@pytest.mark.req("SR-047", "FR-034")
+def test_a_rejection_with_the_human_key_after_the_end_takes_the_approval_back_and_one_of_the_ended_session_does_not(rule, change):
+    ses, ended = approved_then_ended(change, 230)
+    of_the_session = session_rejection(change, ended, new_id("REJ", 230), ses)
+    assert decide(rule, change, of_the_session).approval == new_id("APR", 230)
+    data = {"schema": "factory/rejection/1", "id": new_id("REJ", 231), "created": stamp(change.now), "by": "owner@role-human",
+            "covers": [{"kind": "change", "ref": TASK, "commit": change.head}], "reason": "Taken back."}
+    taken_back = change.project.commit("factory-records", {f"rejections/changes/{change.head}/{data['id']}.yaml": yaml.safe_dump(data).encode()},
+                                       key=change.project.human, parents=[ended], move=False)
+    refused(rule, change, taken_back, f"was rejected by owner@role-human with {new_id('REJ', 231)}: Taken back.")
+
+
+# ------------------------------------------------- the records the core writes: what still merges, and what is approved again
+
+def approved_by_the_core(made, max_approvals=10):
+    """A change approved in an open session of the core, and a second one with passed evidence; returns their runs."""
+    policy = POLICY.replace(b"[TASK-0001]", b"all").replace(b"max_approvals: 10", b"max_approvals: %d" % max_approvals)
+    on_main(made, policy)
     run, other = made.to_evidence(TASK), made.to_evidence(OTHER_TASK)
     made.head = next(r for r in made.records("run") if r.id == run).data["implementation_commit"]
     made.pull = next(p["number"] for p in made.github.pulls if p["head"]["sha"] == made.head)
-
-    def gate_now():
-        return decide_in_project(made, made.project.head(), now=int(time.time()))
-
     assert made.factory("session", "open").code == 0
     assert made.factory("approve", "change", run).code == 0
-    assert gate_now().passed                                                # while the session is open
-    ending = ("approve", "change", other) if ended_by == "count" else ("session", "close")
-    assert made.factory(*ending).code == 0
-    (end,) = made.records("session-end")
-    alone = gate_now()
-    assert not alone.passed and any(f"ended with {end.id}" in reason for reason in alone.reasons), alone
-    refused_merge = made.factory("merge", run, "--json")
-    assert refused_merge.code == 1 and f"ended with {end.id}" in refused_merge.json["error"]["text"], refused_merge
+    return run, other
 
-    if again_with == "new session":
-        assert made.factory("session", "open").code == 0
-    assert made.factory("approve", "change", run).code == 0
-    second = [a for a in change_approvals(made) if a.data["covers"][0]["commit"] == made.head][-1]
-    signer = "owner@role-human" if again_with == "human key" else f"{made.records('grant')[-1].id}@role-session"
-    decision = gate_now()
-    assert second.signer == signer and (decision.passed, decision.approval) == (True, second.id), decision
+
+def stop_of_the_server(made):
+    """The stop of the server asks the core for the close, as `PlanService` starts it."""
+    def core(words, answer, terminal):
+        assert words[3:5] == ["session", "close"]
+        assert made.factory(*words[3:]).code == 0
+        return SimpleNamespace(wait=lambda timeout: 0, poll=lambda: 0)
+    PlanService(core, sessions=lambda: [made.project.repo]).stop()
+
+
+@pytest.mark.req("SR-047", "SR-056", "FR-032", "FR-172")
+@pytest.mark.parametrize("ended_by", ["close", "stop of the server", "last signature"])
+def test_a_change_approved_in_a_session_merges_after_its_end(tmp_path, monkeypatch, capsys, ended_by):
+    """Issue #182, RC-023: module, gate script and `factory merge` agree, and no second approval is needed or written."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    run, other = approved_by_the_core(made, max_approvals=2)
+    if ended_by == "stop of the server":
+        stop_of_the_server(made)
+    else:
+        assert made.factory(*(("session", "close") if ended_by == "close" else ("approve", "change", other))).code == 0
+    assert len(made.records("session-end")) == 1
+    approval = next(a for a in change_approvals(made) if a.data["covers"][0]["commit"] == made.head)
+    decision = decide_in_project(made, made.project.head(), now=int(time.time()))
+    assert (decision.passed, decision.approval) == (True, approval.id), decision
+    again = made.factory("approve", "change", run, "--json")
+    assert again.json["outcome"] == "nothing_to_do" and again.json["next"]["command"] == f"factory merge {run}", again
     merged = made.factory("merge", run, "--json")
     assert merged.code == 0 and merged.json["data"]["merged"] is True, merged
+
+
+@pytest.mark.req("SR-047", "FR-034")
+def test_the_owner_takes_an_approval_of_an_ended_session_back_with_the_human_key(tmp_path, monkeypatch, capsys):
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    run, _ = approved_by_the_core(made)
+    assert made.factory("session", "close").code == 0
+    assert made.factory("reject", run, "--reason", "Taken back.").code == 0
+    assert made.records("rejection")[-1].signer == "owner@role-human"
+    assert not decide_in_project(made, made.project.head(), now=int(time.time())).passed
+    assert made.factory("merge", run).code == 1
+    assert made.factory("approve", "change", run, "--json").json["outcome"] == "nothing_to_do" and len(change_approvals(made)) == 1
+
+
+@pytest.mark.req("FR-033", "FR-173", "SR-047")
+def test_after_the_time_of_the_grant_a_change_is_refused_and_approved_again_and_merges(tmp_path, monkeypatch, capsys):
+    """Issue #182: what is lost with the time of the session is named at the refused merge, and a second approval lifts it."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    run, _ = approved_by_the_core(made)
+    assert made.factory("session", "close").code == 0
+    made.clock.advance(4 * 60 + 1)
+    late = merge_rule._time_of(made.records("grant")[0].data["valid_until"])                  # the first second that is too late
+    monkeypatch.setattr(merge_rule, "time", SimpleNamespace(time=lambda: late, strptime=time.strptime))
+    refused_merge = made.factory("merge", run, "--json")
+    assert refused_merge.code == 1 and "which has passed" in refused_merge.json["error"]["text"], refused_merge
+    assert refused_merge.json["next"]["command"] == f"factory approve change {run}"
+    assert made.factory("approve", "change", run).code == 0
+    second = [a for a in change_approvals(made) if a.data["covers"][0]["commit"] == made.head][-1]
+    decision = decide_in_project(made, made.project.head(), now=late)
+    assert second.signer == "owner@role-human" and (decision.passed, decision.approval) == (True, second.id), decision
+    assert made.factory("merge", run, "--json").json["data"]["merged"] is True
