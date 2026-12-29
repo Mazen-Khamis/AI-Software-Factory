@@ -51,12 +51,12 @@ Records lie at least a second apart, so a grant written right after another reco
 
 In the agent's own container, on Linux, with throwaway keys and repositories:
 
-- Whole unit suite on the final code: `3096 passed, 17 skipped in 515.34s`.
+- Whole unit suite on the final code (without the one test added later, see #182): `3096 passed, 17 skipped in 515.34s`.
 - **#183:** `test_closing_through_the_route_ends_the_session_in_a_real_process_without_a_terminal` sends the click to a running server, which starts the real process of the core without a terminal. Only the check that the factory checkout is a clean `main` is left out. With the old words of the route it fails with 503, `no_terminal`: "a subcommand with the session key signs only with a terminal on standard input".
-- **#182:** the new tests of the naming and of the second approval (after a close, after the count, after the time) failed on the old code. The one that approves again after a merge guards against a second approval; it did not fail before. That the gate counts the second approval was read in `merge_rule.py` (one approval without a problem is enough), not run in a test.
+- **#182:** the new tests of the naming and of the second approval (after a close, after the count, after the time) failed on the old code. The one that approves again after a merge guards against a second approval; it did not fail before. The gate counts the second approval: `test_a_change_approved_again_after_its_session_ended_passes_the_gate_and_merges` asks `merge_rule.py` and the shipped gate script about records the core wrote, for a session ended by its count and by a close, approved again with the human key and in a new session. With the first approval alone both refuse, and so does `factory merge`; with the second both pass and `factory merge` merges on the simulated GitHub. Added after the whole suite ran, with its file: `33 passed`.
 - **The opening:** the new test fails without the wait in 2 of its 3 cases (0.7 s ahead, 30 s ahead); the third, a grant that has begun, passes either way. It sets the clock and does not depend on the speed of the machine.
 - `-k references`: 6 passed; `actionlint`, `make_gate_script.py --check`, `check_packages.py` and `ai_use_log.py`: exit code 0.
 
 ## 8. Size
 
-Code, tests and specification: 10 files changed, 188 insertions(+), 22 deletions(-).
+Code, tests and specification: 11 files changed, 230 insertions(+), 23 deletions(-).
