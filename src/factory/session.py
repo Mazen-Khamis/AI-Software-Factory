@@ -326,6 +326,14 @@ def find_open(repo_dir: Path | str, records: list[Record]) -> OpenSession | None
     raise SessionRefused(f"a session key lies in {key.parent}, but no grant on the records branch names it")
 
 
+def still_counts(approval: Record, records: list[Record], now: int) -> bool:
+    """Whether the end of its session took the approval of a change with it (ADR-0013, 4.4); one of the human key stays."""
+    if "session" not in approval.data:
+        return True
+    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
+    return not OpenSession(grant, Path()).over(records, now)
+
+
 def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int, plans: list[str] = ()) -> dict[str, Any]:
     """The grant of a new session: valid until the policy's hours, within the bounds of ADR-0013 and ADR-0022; `plans` it may
     cover (RC-015)."""

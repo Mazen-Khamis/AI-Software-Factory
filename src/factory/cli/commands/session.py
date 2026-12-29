@@ -27,4 +27,4 @@ def session_status(session: Session, args) -> Result:
 
 def session_close(session: Session, args) -> Result:
     """Closes the session: writes its end record with the session key and deletes the key (FR-172)."""
-    return sessions.session_close(session)
+    return sessions.session_close(session, args.session)

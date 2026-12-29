@@ -6,9 +6,9 @@ import re
 import subprocess
 from typing import Any, Callable
 
-from factory import plan as plan_module, shell
+from factory import plan as plan_module, session as session_module, shell
 from factory.application import default_branch, guard, views
-from factory.application.context import _now, _time, Context, Result, resolve
+from factory.application.context import _epoch, _now, _time, Context, Result, resolve
 from factory.application.errors import Refused, Usage, action, command
 from factory.application.keys import _approving_key, _rejecting_key, _session_for, _with_key
 from factory.application.recording import (
@@ -88,6 +88,9 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
     view = context.view(run)
     passed = view.passed
     existing = [a for a in view.approvals if passed and a.data["covers"][0].get("evidence") == passed[-1].id]
+    records, now = context.read(), _epoch(context)
+    if context.phase(view) == views.TO_MERGE and not any(session_module.still_counts(a, records, now) for a in existing):
+        existing = []                                      # lost with its session before the merge: it is given again (#182)
     if existing and not unpushed(context.project):
         # Written and pushed before: the repeat writes nothing and does not touch GitHub, not even to start the
         # gate again. A record that was written and not pushed goes on below: the core pushes it and starts the gate.
@@ -112,9 +115,9 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
     view = context.view(run)
     approval = step.written[0] if step.written else view.approvals[-1].id
     context.report.show(step.action, "green" if step.written else None)
-    if in_session is not None and step.written:
-        end_if_spent(context, in_session)
     data = _change_data(view, approval, bool(step.written), step.pull_request)
+    if in_session is not None and step.written and end_if_spent(context, in_session):
+        return Result("done", data, command(context.command(f"approve change {run}")))      # its session ended: not to be merged
     go_on = command(context.command(f"merge {run}"))
     context.report.show("approval-gate runs again on the pull request; the merge needs it green")
     return Result("done" if step.written else "nothing_to_do", data, go_on)
