@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -18,7 +19,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from factory.center import adapters, assistant, jobs, resources, routes
+from factory.center import adapters, assistant, jobs, plans_service, resources, routes
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.plans_service import PlanRefused
 from factory.center.routes import ACTION_BODY, ACTIONS, ACTIONS_PER_MINUTE, TOKEN_HEADER
@@ -27,6 +28,7 @@ from helpers.cli_project import CliProject
 from test_command_center_contract import CONTRACT, OPENAPI
 from test_decision_route import Page
 from test_read_only_boundary import state_of
+from test_session import key_files, opened
 
 TASK, RUN, PLAN, BLOCKER = "TASK-0003", "RUN-20261202T140733Z-a81c27", "PLN-20261213T100000Z-1a2b3c", "BLK-20261220T091500Z-4d2e1f"
 INTENT = 'The forces are summed per node; "--json" and $(rm) are only words here.\nSecond line.'
@@ -55,7 +57,7 @@ EXAMPLES = {
     "pausePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/pause", {"reason": "lunch"},
                   ["plan", "pause", PLAN, "--reason=lunch", "--session"]),
     "resumePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/resume", None, ["plan", "resume", PLAN, "--session"]),
-    "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close"]),
+    "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close", "--session"]),
 }
 OPERATIONS = [action.operation for action in ACTIONS]
 LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
@@ -335,6 +337,27 @@ def test_an_operation_of_the_recording_key_needs_no_session(operation, tmp_path,
         status, answer = outcome_of(page, operation, *post(page, path, body))
     assert status == 200 and answer["outcome"] == "done", answer
     assert len(core.calls) + len(plans.started) == 1
+
+
+@pytest.mark.req("IR-035", "FR-172", "FR-192", "SR-055")
+def test_closing_through_the_route_ends_the_session_in_a_real_process_without_a_terminal(tmp_path, monkeypatch, capsys):
+    """Issue #183: only the check that the checkout of the factory is a clean main is left out of the process of the core."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    opened(made)
+    for name in ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY"):
+        monkeypatch.delenv(name)
+    unguarded = "import sys; from factory.application import guard; guard.problem = lambda folder=None: None; " \
+                "from factory.cli import app; sys.exit(app.main(sys.argv[1:]))"
+    words = plans_service.core_words
+    monkeypatch.setattr(plans_service, "core_words", lambda project, *given: [sys.executable, "-c", unguarded, *words(project, *given)[3:]])
+    adapter = LiveAdapter(made.project.repo)
+    name = adapter.get("overview")["data"]["projects"][0]["project"]["id"]
+    with page_of(adapter, Plans()) as page:
+        status, answer = post(page, f"/v0/projects/{name}/session/close")
+    assert status == 200 and answer["outcome"] == "done", answer
+    (end,) = made.records("session-end")
+    assert answer["data"]["record"] == end.id and end.data["session"] == made.records("grant")[0].id
+    assert not key_files(made)[0].exists()
 
 
 @pytest.mark.req("FR-192", "IR-035", "IR-025")

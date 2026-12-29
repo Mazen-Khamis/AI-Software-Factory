@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import subprocess
+import time
 from typing import Any
 
 from factory import plan as plan_module, session as session_module, shell
-from factory.application import views
+from factory.application import guard, views
 from factory.application.context import _epoch, _plan_id, Context, Result
 from factory.application.errors import Refused, action, command
 from factory.application.keys import _held_session, _person_present, _with_key
 from factory.application.recording import _human, _pushed_or_not, _write, push_if_ahead
 from factory.records import new_record_id
 from factory.status import ArtifactError
+
+LONGEST_WAIT = 1.0                   # seconds the opening waits for the time of its grant to begin
 
 
 def session_open(context: Context, plans: list[str] | None = None, every_plan: bool = False) -> Result:
@@ -58,14 +62,29 @@ def session_open(context: Context, plans: list[str] | None = None, every_plan: b
                         + (f"; routine changes of the plan{'s' if len(plans) > 1 else ''} {', '.join(plans)} are approved by the core "
                         "by itself (grade 1)" if plans else ""))
     try:
-        _write(context.records, data, f"sessions/{grant_id}.yaml", key)
+        commit = _write(context.records, data, f"sessions/{grant_id}.yaml", key)
     except BaseException:
         session_module.delete_key(context.project)         # no key without its grant
         raise
     pushed = push_if_ahead(context.records, context.project)
+    _wait_for_the_grant(context, commit)
     context.report.show(f"session {grant_id} open until {data['valid_until']}, {data['max_approvals']} approvals"
                         + _pushed_or_not(pushed), "green")
     return Result("done", _session_data(context, _held_session(context), context.read(), now), context.next_from_inbox())
+
+
+def _wait_for_the_grant(context: Context, commit: str) -> None:
+    """Waits until the commit time of the grant has come: records lie at least a second apart, so a grant right after another
+    record is dated ahead, and the gate refuses a draft signed before it. The machine's clock dates commits, not `context.clock`."""
+    shown = subprocess.run(["git", "-C", str(context.project), "log", "-1", "--format=%ct", commit], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, check=True)
+    begins = int(shown.stdout)
+    ahead = begins - time.time()
+    if ahead > LONGEST_WAIT:
+        context.report.note(f"the session begins at {session_module.time_text(begins)}, in {ahead:.0f} seconds: the records before it are "
+                            "dated ahead; a draft approved before then is refused", "yellow")
+    elif ahead > 0:
+        time.sleep(ahead + 0.05)                           # Git reads a clock that may lag a few milliseconds
 
 
 def _plans_to_cover(context: Context, policy: session_module.Policy, head: str) -> list[str]:
@@ -109,9 +128,13 @@ def session_status(context: Context) -> Result:
     return Result("done", data, None if data["open"] else command(context.command("session close")))
 
 
-def session_close(context: Context) -> Result:
-    """Closes the session: writes its end record with the session key and deletes the key (FR-172)."""
-    _person_present("session")
+def session_close(context: Context, session_only: bool = False) -> Result:
+    """Closes the session: writes its end record with the session key and deletes the key (FR-172); with --session without a
+    person at a terminal, as the command center asks after a confirmed click (IR-035, ADR-0022)."""
+    if session_only:
+        guard.require()
+    else:
+        _person_present("session")
     records = context.read()
     try:
         opened = session_module.find_open(context.project, records)
@@ -122,6 +145,7 @@ def session_close(context: Context) -> Result:
     if opened is None:
         context.report.show("no session is open; nothing was written")
         return Result("nothing_to_do", {"open": False, "session": None, "record": None, "approvals": 0})
+    lost = _name_unmerged(context, opened, records)
     written, ended, pushed = _end(context, opened, records)
     approvals = len(opened.decisions(records))
     if written:
@@ -129,17 +153,31 @@ def session_close(context: Context) -> Result:
                             + _pushed_or_not(pushed), "green")
     else:
         context.report.show(f"the session {opened.id} had ended: {'; '.join(ended)}; its key is deleted")
-    return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals})
+    return Result("done", {"open": False, "session": opened.id, "record": written, "approvals": approvals},
+                  command(context.command(f"approve change {lost[0].run}")) if lost else None)
 
 
-def end_if_spent(context: Context, opened: session_module.OpenSession) -> None:
-    """Ends the session once it has given its count: its end record, and its key deleted (ADR-0022, e)."""
+def end_if_spent(context: Context, opened: session_module.OpenSession) -> bool:
+    """Ends the session once it has given its count: its end record, and its key deleted (ADR-0022, e). Whether it ended."""
     records = context.read()
     if len(opened.decisions(records)) < opened.max_approvals:
-        return
+        return False
+    _name_unmerged(context, opened, records)
     written, ended, pushed = _end(context, opened, records)
     context.report.show(f"the session {opened.id} has given its {opened.max_approvals} signatures and has ended"
                         + (f" with {written}" if written else f": {'; '.join(ended)}") + "; its key is deleted", "yellow")
+    return True
+
+
+def _name_unmerged(context: Context, opened: session_module.OpenSession, records: list) -> list[views.RunView]:
+    """Names, before a session ends, the changes only it approved and that are not merged as far as this clone knows: the gate
+    no longer counts their approval after the end (issue #182). Returns their runs."""
+    lost = [view for view in views.run_views(records) if context.phase(view) == views.TO_MERGE
+            and all(approval.data.get("session") == opened.id for approval in view.approvals)]
+    for view in lost:
+        context.report.note(f"{view.run} ({view.task}) is approved and not merged: with the end of the session its approval no longer "
+                            f"counts; approve it again with {shell.in_words(context.command(f'approve change {view.run}'))}", "yellow")
+    return lost
 
 
 def _end(context: Context, opened: session_module.OpenSession, records: list) -> tuple[str | None, list[str], bool]:

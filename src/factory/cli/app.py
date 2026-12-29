@@ -240,7 +240,10 @@ def build_parser() -> Parser:
     made.add_argument("--plan", action="append", metavar="PLN-…", help="a plan the session covers; repeat for several")
     add("status", commands.session_status, "Whether a session is open, until when and how many approvals are left. Reads only.",
         into=kinds, label="session status")
-    add("close", commands.session_close, "Write the end record of the session and delete its key.", into=kinds, label="session close")
+    made = add("close", commands.session_close, "Write the end record of the session and delete its key. Names first the approved "
+                                                "changes that are not merged: their approval ends with the session.",
+               into=kinds, label="session close")
+    _session_option(made, "the owner's word as a confirmed click of the command center: no terminal is needed (IR-035)")
 
     made = add("run", commands.run, "Write the work order of a task, start its agent once and follow the run to its evidence or "
                                     "blocker. Recording key.")
