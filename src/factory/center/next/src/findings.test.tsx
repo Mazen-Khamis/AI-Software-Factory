@@ -6,7 +6,7 @@ import {JOB_INTERVAL} from './data'
 import {LIVE_INTERVAL,LIVE_PATIENCE} from './Plans'
 import {Refresh,when} from './shared'
 import {screens} from './navigation'
-import {button,failure,fixture,fixtureFor,flush,render,serve} from './harness'
+import {button,click,dialog,failure,fixture,fixtureFor,flush,posts,render,serve} from './harness'
 
 function Page({screen,project,task}:{screen:string, project?:string, task?:string}) {
   const [revision,update] = useState(0)
@@ -114,6 +114,19 @@ it('#173 FR-174 a page that shows a job at work follows it, and shows its refusa
   expect(page.text()).not.toContain('Works here now')
   expect(page.text()).toContain(refused.data.refusal.error.text)
   expect(button(page.container,'Approve the plan')!.disabled).toBe(false)
+  page.unmount()
+})
+
+// ---------------------------------------------------------------- closing a session from the page
+
+it('#183 FR-174 SR-056 the session is closed from its card with one confirmed click, and the answer of the core is shown', async () => {
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.closeSession') : fixtureFor(url, {session:'widened'}))
+  const page = await render(<Page screen="session" project="trusscalc"/>)
+  await click(button(page.container.querySelector('.card')!,'Close the session'))
+  expect(posts(calls)).toEqual([])
+  await click(button(dialog()!,'Close the session'))
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/session/close'])
+  expect(dialog()!.querySelector('.answer .ok')!.textContent).toBe('● done')
   page.unmount()
 })
 
