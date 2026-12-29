@@ -13,7 +13,7 @@ export function fixture(name:string) {
 
 const RESOURCES:[RegExp,string][] = [[/^overview$/,'overview'], [/^inbox$/,'inbox'], [/^portfolio$/,'portfolio'], [/^projects$/,'projects'],
   [/^proposals$/,'proposals'], [/^projects\/[^/]+\/session$/,'session'], [/^projects\/[^/]+\/plans$/,'plans'],
-  [/^projects\/[^/]+\/workflow$/,'workflow'], [/^projects\/[^/]+$/,'project'], [/^plans\/[^/]+\/live$/,'plan-live'],
+  [/^projects\/[^/]+\/workflow$/,'workflow'], [/^projects\/[^/]+\/lifecycle$/,'lifecycle'], [/^projects\/[^/]+$/,'project'], [/^plans\/[^/]+\/live$/,'plan-live'],
   [/^projects\/[^/]+\/drafts$/,'drafts'], [/^projects\/[^/]+\/drafts\/[^/]+$/,'draft']]
 export type Cases = Record<string,string|((project:string) => string)>
 

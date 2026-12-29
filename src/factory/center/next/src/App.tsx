@@ -5,6 +5,7 @@ import {readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,Totals,rowsOf} from './Overview'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
+import {Engineering} from './Engineering'
 import {Inbox} from './Inbox'
 import {Intent} from './Intent'
 import {Plans} from './Plans'
@@ -45,6 +46,7 @@ export function View({route,revision}:{route:Route, revision:number}) {
       {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query} revision={revision}/> :
         each(id => <DraftList key={id} project={id} query={query} revision={revision}/>))}
       {screen === 'plans' && each(id => <Plans key={id} id={id} query={query} revision={revision}/>)}
+      {screen === 'engineering' && <Engineering project={project} query={query} revision={revision} task={route.task}/>}
       {['mission','costs','evidence'].includes(screen) && <Lines {...{portfolio,overview,screen,project,query,revision}}/>}
       {screen === 'projects' && <Projects query={query} revision={revision}/>}
       {screen === 'project' && project && <Project id={project} query={query} revision={revision} task={route.task} run={route.run}/>}

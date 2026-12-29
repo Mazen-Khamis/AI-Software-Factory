@@ -3,7 +3,7 @@
 import type {Drawing} from './Icon'
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', workflows:'Workflows',
+  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', workflows:'Workflows',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 
@@ -14,8 +14,6 @@ export const unbuilt:Record<string,Unbuilt> = {
   'quick-tasks':{name:'Quick Tasks', icon:'quick', source:['3.2', 'Quick Tasks', 'Capture without a project, promote to a project']},
   'live-operations':{name:'Live Operations', icon:'activity',
     source:['3.2', 'Live Operations', 'Jobs at work, what waits, plans with budget bars, recent stops with reason, CI activity']},
-  engineering:{name:'Engineering', icon:'blocks',
-    source:['3.3', 'Engineering', 'Lifecycle chain with 9 links: intent, requirement, plan, code, tests, results, review, approval, merge']},
   verification:{name:'Verification Center', icon:'evidence',
     source:['3.3', 'Verification Center', 'Release gates per requirement from the records; evidence list; check it yourself']},
   're-verify':{name:'Re-verify in CI', icon:'repeat', decision:'RC-P4', source:['3.3', 'Verification Center', 'Re-verify in CI from the browser']},
@@ -36,6 +34,6 @@ export const unbuilt:Record<string,Unbuilt> = {
 
 // The groups of the navigation, in the order of the reference. The second one belongs to the chosen project, or to all.
 export const WORKSPACE = {built:['mission','projects'], unbuilt:['general-manager','quick-tasks','live-operations']}
-export const SCOPE = {built:['decisions','drafts','plans','workflows','evidence','activity','agents','costs'],
-  unbuilt:['engineering','verification','re-verify','releases','team','flow','manager-chat','architecture','repositories','knowledge','settings']}
+export const SCOPE = {built:['decisions','drafts','plans','engineering','workflows','evidence','activity','agents','costs'],
+  unbuilt:['verification','re-verify','releases','team','flow','manager-chat','architecture','repositories','knowledge','settings']}
 export const TOOLS = {built:[], unbuilt:['registry','shared','analytics','connections']}

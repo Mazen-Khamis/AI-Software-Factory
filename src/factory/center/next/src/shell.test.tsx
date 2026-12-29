@@ -71,7 +71,7 @@ it.each([['verified','● verified'], ['implemented','▲ implemented'], ['stale
 it('FR-167 the navigation leads to every screen of the chosen project, says where one is and what waits', async () => {
   const page = await open('#/projects/trusscalc/plans')
   const nav = page.container.querySelector('nav')!
-  for (const key of ['decisions','drafts','plans','workflows','evidence','activity','agents','costs'])
+  for (const key of ['decisions','drafts','plans','engineering','workflows','evidence','activity','agents','costs'])
     expect(nav.querySelector(`a[href="#/projects/trusscalc/${key}"]`)!.textContent, key).toContain(screens[key])
   for (const href of ['#/','#/projects','#/projects/trusscalc','#/projects/trusscalc/session']) expect(nav.querySelector(`a[href="${href}"]`), href).not.toBeNull()
   expect([...nav.querySelectorAll('[aria-current=page]')].map(node => node.textContent)).toEqual(['Plans'])

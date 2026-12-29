@@ -17,7 +17,7 @@ const DRAWINGS = {
   book:'M4 5q5-2 8 1 3-3 8-1v14q-5-2-8 1-3-3-8-1zM12 6v14',
   chart:'M4 4v16h16M7 15l4-5 3 3 5-7',
   link:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',
-  blocks:'M4 13h7v7H4zM13 13h7v7h-7zM8 4h8v7H8z',
+  engineering:'M4 13h7v7H4zM13 13h7v7h-7zM8 4h8v7H8z',
   repeat:'M4 11a8 8 0 0 1 14-5l2 2M20 3v5h-5M20 13a8 8 0 0 1-14 5l-2-2M4 21v-5h5',
   board:'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
   layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
