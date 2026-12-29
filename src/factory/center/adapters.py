@@ -163,20 +163,24 @@ class LiveAdapter:
     def __init__(self, project: Path, run: Callable[..., dict[str, Any]] = run_command,
                  decide: Callable[..., dict[str, Any]] = run_decision) -> None:
         self.project, self.run, self._decide = project, run, decide
-        self._derived_from, self._answers = None, {}
+        self._kept: tuple[str | None, dict] = (None, {})    # a state and its answers, always replaced together
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None, task: str | None = None) -> dict[str, Any]:
-        """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed)."""
+        """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed). Several requests
+        ask at once: each stays with the answers of the state it found, so it never writes an old answer among the new ones.
+        Two may derive the same answer; a lock would hold up every other resource for seconds."""
         if resource == "proposals":
             return proposals_answer(self.run)
         now = self.state()
-        if now != self._derived_from:
-            self._derived_from, self._answers = now, {}
+        derived_from, answers = self._kept
+        if now != derived_from:
+            answers = {}
+            self._kept = now, answers
         key = (resource, project, requirement or task)
-        if key not in self._answers:
-            self._answers[key] = self._derive(resource, project, requirement or task)
-        return self._answers[key]
+        if key not in answers:
+            answers[key] = self._derive(resource, project, requirement or task)
+        return answers[key]
 
     def state(self) -> str:
         """What the answers are derived from: the commits of the branches and of the draft branches, the configuration of the

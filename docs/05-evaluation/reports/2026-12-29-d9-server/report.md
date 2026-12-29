@@ -26,6 +26,8 @@ Now the end of a click's job makes the server try afresh, the two refusals are t
 
 **V7, Fixes #177.** `server.py`. The line was not a stack trace but a log line with the name of the exception, one per closed stream. A closed connection now leaves nothing, decided in `handle_error` alone. The event stream also took every other `OSError`, for example Git that cannot be started, for a client that left; those now keep their traceback.
 
+**The likely trigger of #178 (V8), not proven on the owner's machine.** `center/adapters.py`, `LiveAdapter.get`. Several requests share the kept answers. When a branch moved meanwhile, a request could fail with a KeyError, which drops the connection; and a slow request could write its old answer among the new ones, so that the page showed it until the next branch moved. A state and its answers are now replaced together, and each request stays with those it found. Two requests may derive the same answer twice; a lock would hold up every other resource for seconds. `RegistryAdapter` keeps adapters, not answers: two first requests at once can only cost a second derivation. `proposals_answer` keeps nothing. Neither was changed.
+
 Specification: command-line.md 4.5; contract.md, the entry `job` (it said a job runs on after the stop).
 
 ## Decisions
@@ -52,6 +54,7 @@ Specification: command-line.md 4.5; contract.md, the entry `job` (it said a job 
 In the container, Python 3.12:
 
 - New tests on the old source (`-k "172 or 177"`): `11 failed`. Examples: "the result is never taken" after 900 seconds; 335 seconds instead of 10 after a click that ended; the log line `the client closed the event stream (ConnectionResetError)`.
+- The two tests of #178 on the old source: `2 failed`, `KeyError: ('chain', None, 'REQ-0001')` and `'old' == 'new'`.
 - `test_stopping.py` and `test_plans_service.py`: `14 passed`. The first presses real signals at the real `serve`, with a stand-in for the core.
 - References: `6 passed`. `actionlint` 0, `make_gate_script.py --check` ok, `check_packages.py` ok, `ai_use_log.py` 0.
 - Whole unit suite: waits for its turn on this machine; its result is added in a later commit.
@@ -68,4 +71,4 @@ Not tested: a real approval on GitHub that is interrupted, and a real terminal w
 
 ## Diff size
 
-About 700 lines added and 120 removed, of which about 290 added in tests and 170 in the new module with its texts. Over 400 because three findings are in one package.
+About 700 lines added and 120 removed, of which about 290 added in tests and 170 in the new module with its texts. Over 400 because several findings are in one package.
