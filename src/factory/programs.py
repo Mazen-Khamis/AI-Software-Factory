@@ -4,8 +4,8 @@ Windows looks for a program named without a folder in the current folder before 
 `PATH` means the current folder too. That folder is often a project, whose files a coding agent wrote; a `git.exe` there
 would run with the rights and the credentials of the user. So every start names its program through `program`.
 
-`merge_rule.py` is copied into projects and names its programs itself. In a process of the factory, the variable that
-`factory/__init__.py` sets keeps the current folder out of its starts.
+`merge_rule.py` is copied into projects and imports nothing of the factory: it holds the same rule as a text of its own.
+A change here is a change there, and reaches the projects by shipping (ADR-0008); test_programs.py asks both.
 """
 
 from __future__ import annotations

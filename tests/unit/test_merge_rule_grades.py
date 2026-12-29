@@ -128,6 +128,23 @@ def test_the_honest_grade_1_approval_passes_the_gate_and_the_copy_decides_the_sa
     assert "pull_request_files" in made.github.calls
 
 
+@pytest.mark.req("SR-052", "SR-047")
+def test_a_grade_1_approval_counts_before_the_end_record_of_its_session_until_its_time_and_not_after_it(tmp_path, monkeypatch, capsys):
+    """RC-023: grade 1 counts under the conditions of SR-047, so its end is the one of every approval of a session."""
+    made = graded_project(tmp_path, monkeypatch, capsys)
+    session = made.approval.data["session"]
+
+    def ended(number, parent):
+        data = {"schema": "factory/session-end/1", "id": new_id("END", number), "created": made.approval.data["created"],
+                "by": f"{session}@role-session", "session": session, "approvals": 1}
+        return forged_record(made, f"sessions/ends/{data['id']}.yaml", data, made.session_key, parent)
+
+    closed = ended(21, made.approval.commit)
+    assert decide(made, closed).approval == made.approval.id
+    refused(made, closed, "which has passed", now=made.now + 12 * 3600 + 1)
+    refused(made, forged_approval(made, 22, parent=ended(23, made.before)), f"ended with {new_id('END', 23)}")
+
+
 @pytest.mark.req("SR-052")
 @pytest.mark.parametrize("case", ["plan approval does not cover the task", "diff leaves the allowed paths", "grant does not name the plan",
                                   "policy without plan-change", "a human approval with a grade", "a criterion missing",
@@ -319,7 +336,8 @@ def test_never_13_continuing_a_plan_after_the_human_paused_or_ended_it(tmp_path,
     (end,) = made.records("session-end")
     made.before = end.commit
     forged = forged_approval(made, 17, key=copied)                          # signed with the copy after the end
-    refused(made, forged, f"ended with {end.id}")
+    assert decide(made, forged).approval == made.approval.id                # the one given before the end still counts (RC-023)
+    assert any(f"ended with {end.id}" in problem for problem in session_problems(made, forged, new_id("APR", 17)))
 
 
 @pytest.mark.req("SR-052", "FR-181", "SR-047")

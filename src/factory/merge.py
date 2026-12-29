@@ -196,8 +196,9 @@ class Merge:
             raise ChangeRefused(f"the commit {pull.head} was rejected with {rejected[0]}; a rejection is not taken back")
         cover = {"kind": "change", "ref": order["task"], "commit": pull.head, "evidence": evidence[-1].id}
         now = int(calendar.timegm(self.clock.now().utctimetuple()))
+        policy = session_module.policy_or_none(self.repo, default_head) if default_head else None
         existing = [r.id for r in records if r.kind == "approval" and r.data["covers"][0] == cover
-                    and session_module.still_counts(r, records, now)]           # one lost with its session is given again (#182)
+                    and session_module.still_counts(r, records, now, policy)]   # one that no longer counts is given again (#182)
         if existing:
             approval_id, written = existing[-1], ()
         else:
