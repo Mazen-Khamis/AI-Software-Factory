@@ -1,0 +1,730 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "lifecycle",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "links": [
+      "intent",
+      "requirement",
+      "plan",
+      "code",
+      "tests",
+      "results",
+      "review",
+      "approval",
+      "merge"
+    ],
+    "tasks": [
+      {
+        "id": "TASK-0001",
+        "requirement": "REQ-0001",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "status": "verified",
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0003",
+                "at": "2026-12-13T09:00:00Z",
+                "result": "approved",
+                "role": "owner",
+                "pull_request": 41
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "PLN-20261213T100000Z-1a2b3c",
+                "at": null,
+                "result": "ready_to_continue",
+                "state": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "RUN-20261213T100002Z-000002",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100002Z-000002",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 2,
+                "commit": "9999999999999999999999999999999999999999",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "history": [
+              {
+                "id": "RUN-20261213T100001Z-000001",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100001Z-000001",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 1,
+                "commit": "3333333333333333333333333333333333333333",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "EV-20261213T101000Z-000002",
+                "at": "2026-11-24T20:30:00Z",
+                "result": "passed",
+                "role": "verifier",
+                "run": "RUN-20261213T100002Z-000002",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [
+              {
+                "id": "EV-20261213T101000Z-000001",
+                "at": "2026-11-24T20:30:00Z",
+                "result": "failed",
+                "role": "verifier",
+                "run": "RUN-20261213T100001Z-000001",
+                "commit": "3333333333333333333333333333333333333333"
+              }
+            ],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REV-20261124T204452Z-5e6f7a",
+                "at": "2026-11-24T20:44:52Z",
+                "result": "ok",
+                "role": "reviewer",
+                "run": "RUN-20261213T100002Z-000002",
+                "commit": "9999999999999999999999999999999999999999",
+                "findings": 1,
+                "blocking": 0,
+                "model": "test-reviewer",
+                "duration_seconds": 42,
+                "estimated_cost_usd": 0.01
+              }
+            ],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "APR-20261213T140000Z-6f7a8b",
+                "at": "2026-12-13T14:00:00Z",
+                "result": "approved",
+                "signer": {
+                  "kind": "plan_grade_1",
+                  "session": "SES-20261205T090000Z-5e5510",
+                  "plan": "PLN-20261213T100000Z-1a2b3c"
+                },
+                "run": "RUN-20261213T100002Z-000002",
+                "commit": "9999999999999999999999999999999999999999",
+                "evidence": "EV-20261213T101000Z-000002"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "5555555555555555555555555555555555555555",
+                "at": "2026-12-13T14:05:00Z",
+                "result": "merged",
+                "run": "RUN-20261213T100002Z-000002",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0002",
+        "requirement": "REQ-0001",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "status": "verified",
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0003",
+                "at": "2026-12-13T09:00:00Z",
+                "result": "approved",
+                "role": "owner",
+                "pull_request": 41
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "PLN-20261213T100000Z-1a2b3c",
+                "at": null,
+                "result": "ready_to_continue",
+                "state": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "RUN-20261213T100001Z-000021",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100001Z-000021",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 1,
+                "commit": "9999999999999999999999999999999999999999",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0002",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "EV-20261213T101000Z-000021",
+                "at": "2026-11-24T20:30:00Z",
+                "result": "passed",
+                "role": "verifier",
+                "run": "RUN-20261213T100001Z-000021",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REV-20261124T204452Z-5e6f72",
+                "at": "2026-11-24T20:44:52Z",
+                "result": "ok",
+                "role": "reviewer",
+                "run": "RUN-20261213T100001Z-000021",
+                "commit": "9999999999999999999999999999999999999999",
+                "findings": 1,
+                "blocking": 0,
+                "model": "test-reviewer",
+                "duration_seconds": 42,
+                "estimated_cost_usd": 0.01
+              }
+            ],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "APR-20261205T100000Z-5e55a1",
+                "at": "2026-12-05T10:00:00Z",
+                "result": "approved",
+                "signer": {
+                  "kind": "session",
+                  "session": "SES-20261205T090000Z-5e5510",
+                  "plan": null
+                },
+                "run": "RUN-20261213T100001Z-000021",
+                "commit": "9999999999999999999999999999999999999999",
+                "evidence": "EV-20261213T101000Z-000021"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "the change is approved and not merged",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0004",
+        "requirement": "REQ-0001",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "status": "approved",
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0003",
+                "at": "2026-12-13T09:00:00Z",
+                "result": "approved",
+                "role": "owner",
+                "pull_request": 41
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "PLN-20261213T100000Z-1a2b3c",
+                "at": null,
+                "result": "ready_to_continue",
+                "state": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "not_yet",
+            "reason": "no run was started",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0004",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "not_yet",
+            "reason": "waits for a completed run",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "not_yet",
+            "reason": "waits for a verified change",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "not_yet",
+            "reason": "waits for a passed verification",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "waits for the approval of the change",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0005",
+        "requirement": null,
+        "plan": null,
+        "status": null,
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0005",
+                "at": "2026-12-24T08:15:40Z",
+                "result": "questions",
+                "role": "owner",
+                "pull_request": null
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "follows the approval of the draft",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "unreadable": []
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

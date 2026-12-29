@@ -73,7 +73,7 @@ def test_export_of_an_open_project_holds_the_answers_of_every_screen_and_nothing
 
     answers = data_of(folder)
     assert set(answers) == {"overview", "inbox", "portfolio", "projects", "projects/trusscalc", "projects/trusscalc/graph",
-                            "projects/trusscalc/workflow", "projects/trusscalc/plans", "projects/trusscalc/session", "proposals",
+                            "projects/trusscalc/workflow", "projects/trusscalc/lifecycle", "projects/trusscalc/plans", "projects/trusscalc/session", "proposals",
                             "projects/trusscalc/chains/REQ-0001"}
     for path, envelope in answers.items():
         assert errors(schema("envelope"), envelope) == [] and errors(schema(envelope["resource"]), envelope["data"]) == [], path

@@ -18,6 +18,7 @@ import functools
 import re
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -174,10 +175,12 @@ class _History:
     """
 
     def __init__(self, repo: str, tip: str) -> None:
-        listed = _git(repo, "rev-list", "--parents", tip)
+        listed = _git(repo, "rev-list", "--timestamp", "--parents", tip)
         if listed.returncode != 0:                                 # not remembered: the next caller asks Git again
             raise ValueError(listed.stderr.strip())
-        self.parents = {commit: parents for commit, *parents in map(str.split, listed.stdout.splitlines())}
+        lines = [line.split() for line in listed.stdout.splitlines()]
+        self.parents = {commit: parents for _, commit, *parents in lines}
+        self.committed = {commit: int(seconds) for seconds, commit, *_ in lines}
         self.position: dict[str, int] = {}                         # the first parents from the tip, the newest is 0
         commit = tip
         while commit in self.parents:
@@ -216,6 +219,18 @@ def merge_commit(repo: Path | str, view: RunView, branch: str = DEFAULT_BRANCH, 
             known[None] = _tips(repo, branch)
         known[view.run] = _merge_commit(repo, view, known[None])
     return known[view.run]
+
+
+def commit_time(repo: Path | str, commit: str, known: dict) -> str | None:
+    """When a commit `merge_commit` found was made, from the history that was read for it; `known` is the one of that call."""
+    for tip in known[None]:
+        try:
+            seconds = _history(str(repo), tip).committed.get(commit)
+        except ValueError:
+            continue
+        if seconds is not None:
+            return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
 
 
 def _merge_commit(repo: Path | str, view: RunView, tips: list[str]) -> str | None:
