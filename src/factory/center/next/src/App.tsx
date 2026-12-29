@@ -1,7 +1,7 @@
 // The shell: the navigation, the project switcher, the screen the address names (FR-167). The public snapshot (FR-166,
 // FR-194) renders the same screens without the assistant, the stream and every control.
 import {useEffect,useState,type ReactNode} from 'react'
-import {readOnly,useResource,watch} from './data'
+import {oneProject,readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,rowsOf} from './Overview'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
@@ -13,11 +13,11 @@ import {SessionPanel} from './Session'
 import {Work} from './Work'
 import {Assistant} from './Assistant'
 import {link,parse,screens,type Route} from './route'
-import {Refresh,Resource,either,ready} from './shared'
+import {Refresh,Resource,either,ready,when} from './shared'
 
 export function View({route,revision}:{route:Route, revision:number}) {
   const {screen,project,query} = route
-  const portfolio = useResource('portfolio', 'portfolio' + query, revision)
+  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + query, revision)
   const overview = useResource('overview', 'overview' + query, revision)
   const proposals = useResource('proposals', 'proposals' + query, revision)
   const rows = rowsOf({portfolio,overview})
@@ -46,7 +46,7 @@ export function View({route,revision}:{route:Route, revision:number}) {
       {['mission','activity'].includes(screen) && <Activity {...{portfolio,overview,project}}/>}
       {['workflows','agents'].includes(screen) && each(id => <Work key={id} id={id} agents={screen === 'agents'} query={query} revision={revision} task={route.task}/>)}
     </div>
-    <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ?? 'not available'}</code></footer>
+    <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ? when(derived.at) : 'not available'}</code></footer>
   </Dialogs>
 }
 
@@ -56,7 +56,8 @@ export function App() {
   const [connection,status] = useState(readOnly ? 'Public snapshot · read-only' : 'Connecting…')
   const [light,theme] = useState(false)
   const route = parse(hash)
-  const portfolio = useResource('portfolio', 'portfolio' + route.query, revision)
+  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + route.query, revision)
+  const overview = useResource('overview', oneProject() ? 'overview' + route.query : undefined, revision)
   const refresh = () => update(value => value + 1)
   useEffect(() => {
     const changed = () => {navigate(location.hash); window.scrollTo(0,0)}
@@ -84,7 +85,7 @@ export function App() {
           location.hash = event.target.value ? link({screen:'project', project:event.target.value, query:route.query}) : link({screen:'mission', query:route.query})
         }}>
           <option value="">All projects</option>
-          {ready(portfolio)?.projects.map(({project}) => <option key={project.id}>{project.id}</option>)}
+          {rowsOf({portfolio,overview})?.map(({project}) => <option key={project.id}>{project.id}</option>)}
         </select></label>
         <span role="status">{connection} {!readOnly && <button type="button" onClick={refresh}>Refresh</button>}</span></div>
       <h1>{title}</h1>

@@ -23,6 +23,9 @@ set "FACTORY_INTEGRATION_REPO=%~dp0..\..\..\factory-stage-a-integration"
 set "FACTORY_KEYS=%USERPROFILE%\.ssh"
 
 rem ------------------------------------------------------------ variables
+rem In this window a program named without a folder is looked for on the PATH
+rem only, not first in the current folder, which may be a project (issue 184).
+set "NoDefaultCurrentDirectoryInExePath=1"
 for %%I in ("%FACTORY_REPO%") do set "FACTORY_REPO=%%~fI"
 for %%I in ("%FACTORY_INTEGRATION_REPO%") do set "FACTORY_INTEGRATION_REPO=%%~fI"
 set "REC=%FACTORY_KEYS%\factory_recorder"
@@ -55,6 +58,7 @@ if not defined FACTORY_REFUSED goto :released
 echo REFUSED  the factory checkout %FACTORY_REPO%: %FACTORY_REFUSED%
 echo          The scripts of the owner run only from a clean checkout of main. Nothing was set.
 set "FACTORY_REFUSED="
+set "NoDefaultCurrentDirectoryInExePath="
 set "S="
 set "R="
 set "REC="

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from factory import roles
+from factory.programs import program
 from factory.records import state_of
 from factory.records_branch import Record
 from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, at_commit, current_states, read_task
@@ -50,7 +51,7 @@ def read_plan(repo, commit: str, plan_id: str) -> dict[str, Any]:
 @at_commit
 def plans_of(repo, commit: str) -> list[str]:
     """The identifiers of the plans the project has at the commit."""
-    listed = subprocess.run(["git", "-C", str(repo), "ls-tree", "--name-only", commit, "plans/"],
+    listed = subprocess.run([program("git"), "-C", str(repo), "ls-tree", "--name-only", commit, "plans/"],
                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
     names = [Path(line).name for line in listed.stdout.splitlines()]
     return sorted(name[:-5] for name in names if name.startswith("PLN-") and name.endswith(".yaml"))
@@ -244,7 +245,7 @@ def paths_overlap(some: Iterable[str], other: Iterable[str]) -> bool:
 def result_of(repo, evidence: Record) -> dict[str, Any]:
     """The result file of the evidence, as the verification stored it; {} if it cannot be read."""
     folder = evidence.path.rsplit("/", 1)[0]
-    shown = subprocess.run(["git", "-C", str(repo), "show", f"{evidence.commit}:{folder}/result.json"],
+    shown = subprocess.run([program("git"), "-C", str(repo), "show", f"{evidence.commit}:{folder}/result.json"],
                            stdin=subprocess.DEVNULL, capture_output=True)
     try:
         result = json.loads(shown.stdout.decode("utf-8")) if shown.returncode == 0 else {}
@@ -321,7 +322,7 @@ def follow_up(repo, records: Iterable[Record], task_id: str, approval_id: str, p
 
 def is_ancestor(repo, commit: str, of: str) -> bool:
     """Whether the commit is reachable from `of`: a change whose head is one is merged."""
-    return subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", commit, of],
+    return subprocess.run([program("git"), "-C", str(repo), "merge-base", "--is-ancestor", commit, of],
                           stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
 
 

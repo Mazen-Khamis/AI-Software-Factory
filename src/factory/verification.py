@@ -53,6 +53,7 @@ from factory import bounded_run, gh_call
 from factory.adapters import Clock
 from factory.merge_rule import GitHubError, attempts_of, certificate_problem, run_name, signer_identity
 from factory import plan as plan_module
+from factory.programs import program
 from factory.records import RecordError, load_record, new_record_id
 from factory.records_branch import Record, RecordsBranch
 from factory.status import read_task
@@ -281,8 +282,8 @@ class GhCli(GitHub):
     def _run(self, *args: str, cwd: Path | None = None, binary: bool = False, limit: int | None = None) -> Any:
         """`limit`: a call that must end within these seconds, also where a child of `gh` holds its output."""
         try:
-            result = bounded_run.run([self.executable, *args], limit) if limit else subprocess.run(
-                [self.executable, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+            result = bounded_run.run([program(self.executable), *args], limit) if limit else subprocess.run(
+                [program(self.executable), *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitHubError(gh_call.not_run(args, exc)) from None
         if result.returncode != 0:
@@ -296,7 +297,7 @@ class GhCli(GitHub):
         """A writing call with a JSON body on standard input. The body holds settings, never a secret."""
         args = ["api", "--method", method, "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", "--input", "-"]
         try:
-            result = subprocess.run([self.executable, *args], input=json.dumps(body).encode("utf-8"), capture_output=True, timeout=300)
+            result = subprocess.run([program(self.executable), *args], input=json.dumps(body).encode("utf-8"), capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitHubError(gh_call.not_run(args, exc)) from None
         if result.returncode != 0:
@@ -762,7 +763,7 @@ class Verification:
         with tempfile.TemporaryDirectory(prefix="factory-offline-") as tmp:
             folder = Path(tmp)
             for name in EVIDENCE_FILES:
-                shown = subprocess.run(["git", "-C", str(self.repo), "show", f"{evidence.commit}:{folder_path}/{name}"],
+                shown = subprocess.run([program("git"), "-C", str(self.repo), "show", f"{evidence.commit}:{folder_path}/{name}"],
                                        stdin=subprocess.DEVNULL, capture_output=True)
                 if shown.returncode != 0:
                     raise ResultRefused(f"the evidence {evidence.id} has no file {name}")

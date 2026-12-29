@@ -20,7 +20,7 @@ from test_merge_rule_grades import OTHER_PLAN, decide
 from test_plan_run import PLAN, project_with_plan
 
 LATER_PLAN = "PLN-20261213T120000Z-5e6f70"
-RESTART = "stop the server and start it again with factory serve --session"
+RESTART = "stop the server and start it again with \ue000factory serve --session\ue002"
 
 
 @pytest.fixture

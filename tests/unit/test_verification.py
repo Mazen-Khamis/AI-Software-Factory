@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from factory.adapters import FakeClock, get_adapter
+from factory.programs import program
 from factory.records import load_record
 from factory.runs import Refused, RunController, StartedRun
 from factory.status import VERIFIED, derived_status
@@ -463,7 +464,7 @@ def test_gh_cli_holds_and_passes_no_secret(monkeypatch):
     monkeypatch.setenv("GH_TOKEN", "not-a-real-token")
     assert GhCli("owner/trusscalc").gh_version() == (2, 102, 0)
     (command, env), = seen
-    assert command == ["gh", "--version"] and env is None                       # the environment is passed on unchanged
+    assert command == [program("gh"), "--version"] and env is None                       # the environment is passed on unchanged
     assert not any("token" in part.lower() for part in command)
     assert "not-a-real-token" not in repr(vars(GhCli("owner/trusscalc")))
     assert os.environ["GH_TOKEN"] == "not-a-real-token"

@@ -16,6 +16,7 @@ from factory import local_cache, shell, plan as plan_module, status as status_mo
 from factory.application import activity, next_steps, overview as overview_view, plan_run, plan_state, status_table, views, workflow as workflow_module
 from factory.application.config import OPTION, VARIABLE, Config, project_here, repository_name
 from factory.application.errors import Usage, command
+from factory.programs import program
 from factory.runs import RunController
 
 from factory.application import seams
@@ -128,7 +129,7 @@ class Context:
         since the last look of this call; the same head holds the same records.
         """
         records = self.records
-        head = subprocess.run(["git", "-C", str(self.project), "rev-parse", "--verify", "--quiet",
+        head = subprocess.run([program("git"), "-C", str(self.project), "rev-parse", "--verify", "--quiet",
                                f"refs/heads/{records.branch}"], stdin=subprocess.DEVNULL, capture_output=True).stdout.strip()
         if self._found is None or not head or head != self._head:
             self._found, self._head = records.read_records(), head

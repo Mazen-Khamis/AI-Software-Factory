@@ -20,7 +20,7 @@ export function Act({op,ids,facts = [],session,text,blocked,job,onAnswer}:Props)
   const why = blockedBy(job,op) ?? blocked
   const closed = operation.owner && !session?.open
   const signed:[string,ReactNode][] = operation.owner && session ? [
-    ['Session', <Value of={session.session}/>], ['Valid until (UTC)', <Value of={session.valid_until} format={when}/>],
+    ['Session', <Value of={session.session}/>], ['Valid until', <Value of={session.valid_until} format={when}/>],
     ['Policy', <Value of={session.policy?.hash}/>],
     ['Policy clause', operation.kind ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']
   ] : []
@@ -31,7 +31,7 @@ export function Act({op,ids,facts = [],session,text,blocked,job,onAnswer}:Props)
     <button type="button" disabled aria-describedby={reason}>{operation.label}</button><span className="dim" id={reason}>{why}</span></span>
   if (closed) return <span className="no-session">
     <button type="button" disabled>{operation.label}</button>
-    <span className="dim"> {session ? 'no session' : 'session not available'} · start <Command text={OPEN_SESSION}/> or
-      run <Command text={operation.command(ids)}/></span></span>
+    <span className="dim">{session ? 'no session' : 'session not available'}: start the server with a session, or act in the terminal
+      <span className="commands"><Command text={OPEN_SESSION}/><Command text={operation.command(ids)}/></span></span></span>
   return <button type="button" onClick={open}>{operation.label}</button>
 }

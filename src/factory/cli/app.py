@@ -240,7 +240,10 @@ def build_parser() -> Parser:
     made.add_argument("--plan", action="append", metavar="PLN-…", help="a plan the session covers; repeat for several")
     add("status", commands.session_status, "Whether a session is open, until when and how many approvals are left. Reads only.",
         into=kinds, label="session status")
-    add("close", commands.session_close, "Write the end record of the session and delete its key.", into=kinds, label="session close")
+    made = add("close", commands.session_close, "Write the end record of the session and delete its key. Names first the approved "
+                                                "changes that are not merged: their approval ends with the session.",
+               into=kinds, label="session close")
+    _session_option(made, "the owner's word as a confirmed click of the command center: no terminal is needed (IR-035)")
 
     made = add("run", commands.run, "Write the work order of a task, start its agent once and follow the run to its evidence or "
                                     "blocker. Recording key.")
@@ -277,7 +280,8 @@ def build_parser() -> Parser:
                "exactly the files that differ, signed with your human key and checked first; then, after your confirmation, "
                "\"Do not allow bypassing the above settings\" of main is lifted, the commit pushed, and the setting set again at "
                "once and read back; then the check of factory shipped. Stops at the first error and says what it left; run it "
-               "again to go on. Only for you, in a terminal of your own, from a clean main of the factory (ADR-0014).")
+               "again to go on. Only for you, in a terminal of your own, while no factory serve runs, from a clean main of the "
+               "factory (ADR-0014).")
     made.add_argument("--dry-run", action="store_true", default=False, dest="dry_run",
                       help="show the files and the steps and change nothing, locally or on GitHub")
     add("pull", commands.pull, "Bring the local main forward to the one of origin: fetch, then fast-forward only. Never a merge "
@@ -370,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     out = Output(json_mode="--json" in arguments, plain="--plain" in arguments)
     code, made = answer(arguments, out)
     if out.json_mode:
-        print(json.dumps(made), file=out.stdout, flush=True)
+        print(json.dumps(shell.sent(made)), file=out.stdout, flush=True)
     return code
 
 

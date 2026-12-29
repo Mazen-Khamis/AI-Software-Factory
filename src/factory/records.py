@@ -18,6 +18,8 @@ from typing import Any, Iterable
 import yaml
 from jsonschema import Draft202012Validator
 
+from factory.programs import program
+
 # An installed package carries the schemas beside this module (pyproject.toml). In a checkout they lie in schemas/ at its root.
 _WITH_THE_PACKAGE = Path(__file__).resolve().parent / "schemas"
 SCHEMA_DIR = _WITH_THE_PACKAGE if _WITH_THE_PACKAGE.is_dir() else Path(__file__).resolve().parents[2] / "schemas"
@@ -126,7 +128,7 @@ def state_of(repo_dir: Path | str, commit: str, paths: Iterable[str]) -> str:
     entries = []
     for p in paths:
         result = subprocess.run(
-            ["git", "-C", str(repo_dir), "ls-tree", "-z", commit, "--", p],
+            [program("git"), "-C", str(repo_dir), "ls-tree", "-z", commit, "--", p],
             capture_output=True, check=False,
         )
         if result.returncode != 0:

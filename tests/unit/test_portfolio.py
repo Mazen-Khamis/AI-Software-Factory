@@ -10,6 +10,7 @@ import pytest
 
 from factory import shell
 from factory.cli import commands
+from factory.cli.output import said
 from factory.application import overview as overview_view, seams
 from helpers.cli_project import CliProject, other_project
 from helpers.task_project import TASK
@@ -112,7 +113,7 @@ def test_without_a_registered_project_the_portfolio_says_so_and_names_the_comman
     made = CliProject(tmp_path, monkeypatch, capsys)
     answer = made.factory("portfolio")
     assert answer.code == 0 and answer.out.startswith("no project is registered in ") and "projects.toml" in answer.out
-    assert answer.next == f"register a project: factory projects add FOLDER ({shell.name()})"
+    assert answer.next == f"register a project:\n  {shell.name()}: factory projects add FOLDER"
     data = made.factory("portfolio", "--json").json["data"]
     assert data["projects"] == [] and data["inbox"] == [] and data["totals"]["projects"] == 0
 
@@ -138,7 +139,7 @@ def test_the_last_result_of_doctor_and_of_init_is_carried_with_its_time(tmp_path
     assert entry["setup"]["doctor"] == {"result": "passed", "at": at, "failed": []}
     assert entry["setup"]["init"] == {"result": "SETUP INCOMPLETE", "at": at, "dry_run": True}
     text = made.factory("portfolio")
-    assert f"passed {at}" in text.out and f"SETUP INCOMPLETE {at}" in text.out
+    assert said(f"passed {at}") in text.out and said(f"SETUP INCOMPLETE {at}") in text.out
 
 
 @pytest.mark.req("FR-178", "SR-050")

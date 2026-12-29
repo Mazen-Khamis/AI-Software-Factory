@@ -14,6 +14,7 @@ import sys
 import pytest
 
 from factory.merge import RECHECK_LABEL, ChangeRefused, Merge, MergeStep, shipped_files
+from factory.programs import program
 from factory.records_branch import WriteRefused
 from factory.runs import Refused
 from factory.verification import GhCli
@@ -170,7 +171,7 @@ def test_merge_command_matches_the_head_and_never_overrides_the_rules(monkeypatc
 
     monkeypatch.setattr("factory.verification.subprocess.run", lambda command, **kwargs: seen.append(command) or Done())
     GhCli("owner/trusscalc").merge_pull_request(7, "a" * 40)
-    assert seen == [["gh", "pr", "merge", "7", "--repo", "owner/trusscalc", "--merge", "--match-head-commit", "a" * 40]]
+    assert seen == [[program("gh"), "pr", "merge", "7", "--repo", "owner/trusscalc", "--merge", "--match-head-commit", "a" * 40]]
     with pytest.raises(ValueError):
         GhCli("owner/trusscalc").merge_pull_request(7, "main")
     assert not any(option in " ".join(seen[0]) for option in ("--admin", "--auto", "--squash", "--rebase", "--delete-branch"))

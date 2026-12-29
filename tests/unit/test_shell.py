@@ -16,6 +16,7 @@ from factory import code_graph, shell
 from factory.application.scrub import folders, without_paths
 from factory.center import assistant, export, resources
 from factory.center.adapters import LiveAdapter
+from factory.cli import output
 from helpers.cli_project import CliProject
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,7 +64,8 @@ def test_a_command_that_is_the_same_in_both_shells_has_one_text(windows, folder)
     """Issue #154: double quotes are right in cmd and PowerShell; nothing is printed twice without need."""
     made = shell.line("factory run TASK-0001 --project", folder)
     assert made == f'factory run TASK-0001 --project "{folder}"' and shell.in_powershell(made) is None
-    assert shell.in_words(made) == f"{made} (cmd and PowerShell)" and shell.in_terminal(made) == made
+    assert shell.sent(shell.in_words(made)) == f"\ue000{made}\ue002" and shell.in_terminal(made) == made
+    assert shell.apart(shell.in_words(made)) == f"cmd and PowerShell: {made}"
 
 
 @pytest.mark.parametrize("folder, cmd, powershell", [
@@ -79,7 +81,9 @@ def test_a_folder_the_shells_read_differently_gives_two_texts(windows, folder, c
     made = shell.line("git -C", folder, "pull --ff-only origin main")
     assert made == f"git -C {cmd} pull --ff-only origin main"
     assert shell.in_powershell(made) == f"git -C {powershell} pull --ff-only origin main"
-    assert shell.in_words(made) == shell.in_terminal(made) == f"{made} (cmd) or {shell.in_powershell(made)} (PowerShell)"
+    assert shell.in_words(made) == shell.in_terminal(made)
+    assert shell.sent(shell.in_words(made)) == f"\ue000{made}\ue001{shell.in_powershell(made)}\ue002"
+    assert shell.apart(shell.in_words(made)) == f"cmd: {made}\nPowerShell: {shell.in_powershell(made)}"
 
 
 @pytest.mark.parametrize("folder", ["/home/a b/$x", "/w/it's", "/w/`id`", '/w/a"b', "/w/a\\b", "/w/plain", "-x"])
@@ -87,7 +91,7 @@ def test_elsewhere_the_command_is_for_a_posix_shell(posix, folder):
     """Issue #154: the same place quotes for a POSIX shell, which reads the folder back as it is."""
     made = shell.line("factory run TASK-0001 --project", folder)
     assert shlex.split(made)[-1].removeprefix("./") == folder and shell.in_powershell(made) is None
-    assert shell.in_words(made) == f"{made} (bash)"
+    assert shell.apart(shell.in_words(made)) == f"bash: {made}"
 
 
 @pytest.mark.parametrize("text", HOSTILE)
@@ -124,6 +128,47 @@ def test_both_shells_of_windows_hand_over_the_folder_as_it_is_and_run_nothing_el
     assert not (tmp_path / "pwned").exists()
 
 
+# --------------------------------------------------------- a command in a sentence
+
+@pytest.mark.parametrize("told, read", [
+    ("‹factory plan run PLAN› goes on", "factory plan run PLAN goes on\n  cmd and PowerShell: factory plan run PLAN"),
+    ("  lift it: ‹git pull›", "  lift it:\n    cmd and PowerShell: git pull"),
+    ("first ‹git switch main›, then ‹git pull›; look\nand ‹git pull›.",
+     "first git switch main, then git pull; look\n  cmd and PowerShell: git switch main\n  cmd and PowerShell: git pull\n"
+     "and git pull.\n  cmd and PowerShell: git pull"),
+    ("a sentence", "a sentence"),
+])
+def test_the_name_of_a_shell_stands_beside_a_command_that_stands_alone_and_never_in_a_sentence(windows, told, read):
+    """Issue #171 (VR-023, V1)."""
+    assert shell.apart(re.sub("‹(.*?)›", lambda part: shell.in_words(part[1]), told)) == read
+
+
+@pytest.mark.parametrize("folder", FOLDERS + HOSTILE + ["C:\\a›b", "C:\\a$‹b› c"])
+def test_a_value_does_not_end_the_mark_of_its_command(windows, folder):
+    """Issue #171: what stands alone, to copy, is the whole command in each form, whatever the folder holds."""
+    made = shell.line("factory run TASK-0001 --project", folder)
+    other = shell.in_powershell(made)
+    assert shell.apart(f"go on with: {shell.in_words(made)}") == "go on with:\n  " + (
+        f"cmd: {made}\n  PowerShell: {other}" if other else f"cmd and PowerShell: {made}")
+
+
+def test_the_terminal_shows_the_shell_and_the_zone_as_labels_only(windows, capsys):
+    """Issues #171 and #179 (VR-023, V1 and V9): a line, an error, the next step and a table; each time says that it is UTC."""
+    text = f"open until 2026-12-26T23:10:31Z; {shell.in_words('factory plan run PLAN')} goes on"
+    out = output.Output(plain=True)
+    out.show(text)
+    out.error(text)
+    out.next({"action": f"register a project: {shell.in_words('factory projects add FOLDER')}"})
+    out.next({"command": "factory inbox"})
+    out.table(("since", "why", "last"), [("2026-12-26T23:10:31Z", f"then: {shell.in_words('git pull')}", "x")])
+    said = "open until 2026-12-26 23:10:31 UTC; factory plan run PLAN goes on\n  cmd and PowerShell: factory plan run PLAN\n"
+    shown = capsys.readouterr()
+    assert shown.err == said and shown.out.startswith(
+        said + "Next: register a project:\n  cmd and PowerShell: factory projects add FOLDER\nNext: factory inbox\n")
+    assert shown.out.splitlines()[-2:] == ["2026-12-26 23:10:31 UTC  then:                           x",
+                                           "                           cmd and PowerShell: git pull"]
+
+
 # ------------------------------------------------------- the answers of the core
 
 @pytest.fixture
@@ -150,7 +195,7 @@ def test_every_command_of_an_answer_has_its_form_for_powershell(awkward):
             assert one_command_in_cmd(part["command"]) and one_command_in_powershell(part["powershell"]), part
             assert part["powershell"].endswith("'" + folder.replace("'", "''") + "'"), part
     shown = awkward.factory("inbox", "--project", folder)
-    assert "(cmd) or factory approve change" in shown.next and shown.next.endswith("(PowerShell)")
+    assert "  cmd: factory approve change" in shown.out and "  PowerShell: factory approve change" in shown.out
 
 
 def test_a_command_with_one_text_has_no_second_field(tmp_path, monkeypatch, capsys, windows):
@@ -181,13 +226,13 @@ def test_the_public_view_keeps_nothing_of_a_folder_cmd_reads(windows):
     assert export._without_commands_and_paths(text) == "stopped; type [a command] again"
 
 
-def test_the_record_of_a_stop_names_the_shell_and_no_folder(windows):
+def test_the_record_of_a_stop_holds_one_command_and_no_folder(windows):
     """Issue #154: a stop keeps its next step as a text; the folder of this machine is taken out of both forms (ADR-0024)."""
     for folder in (r"C:\work\a b", r"C:\a$b\%TEMP%"):
         step = shell.step_in_words({"command": shell.line("factory plan run PLN-1 --project", folder)})
-        assert shell.without_folder(step) == "factory plan run PLN-1 (cmd and PowerShell)"
+        assert shell.without_folder(step) == shell.in_words("factory plan run PLN-1")
         step = f"commit, then: {shell.in_words(shell.line('git -C', folder, 'pull'))}"
-        assert shell.without_folder(step) == "commit, then: git pull (cmd and PowerShell)"
+        assert shell.without_folder(step) == f"commit, then: {shell.in_words('git pull')}"
     assert shell.step_in_words({"action": "wait"}) == "wait" and shell.step_in_words(None) is None
 
 
@@ -370,7 +415,7 @@ def hints_without_a_shell(source: str) -> list[tuple[int, str]]:
 
 
 def test_no_hint_of_the_core_is_written_past_the_one_place():
-    """Issue #154: a command in a sentence names its shell (`shell.in_words`), and a folder gets into a command only there."""
+    """Issues #154 and #171: a command in a sentence is marked, so that it stands alone with its shell (`shell.in_words`), and a folder gets into a command only there."""
     wrong = {}
     for path in sorted((ROOT / "src" / "factory").rglob("*.py")):
         if path.name != "shell.py" and not set(SHIPPED) & set(path.parts) and (found := hints_without_a_shell(path.read_text(encoding="utf-8"))):

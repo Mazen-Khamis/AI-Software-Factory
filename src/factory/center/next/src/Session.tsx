@@ -36,7 +36,7 @@ export function SessionFacts({project,session}:{project:string, session:Session}
   const of = scope(session)
   return <article>
     <Facts rows={[
-      ['Session', <Value of={session.session}/>], ['Valid until (UTC)', <Value of={session.valid_until} format={when}/>],
+      ['Session', <Value of={session.session}/>], ['Valid until', <Value of={session.valid_until} format={when}/>],
       ['Count used / max', session.count ? <Value of={session.count.used + ' / ' + session.count.max}/> : <>left <Value of={session.approvals_left}/></>],
       ['Approves', <Value of={of.approves}/>], ['Projects', <Stated of={of.projects}/>], ['Plans', <Value of={of.plans}/>],
       ['Budget per plan (USD)', <Stated of={of.budget}/>], ['Hours at most', <Value of={of.hours}/>], ['Approvals at most', <Value of={of.approvals}/>],

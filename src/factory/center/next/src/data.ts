@@ -23,6 +23,8 @@ declare global { interface Window { FACTORY_READ_ONLY?:unknown, FACTORY_DATA?:Sn
 // The public export (FR-166, FR-194) sets FACTORY_READ_ONLY before this script runs: read once, no token, no stream, no write.
 export const readOnly = typeof window !== 'undefined' && window.FACTORY_READ_ONLY === true
 export const NOT_IN_SNAPSHOT = 'not in this snapshot'
+// A server of one project has no portfolio, and says so in the page it serves: it is not asked for one (issue #176).
+export const oneProject = () => typeof document !== 'undefined' && !!document.querySelector('meta[name=factory-one-project]')
 export const JOB_INTERVAL = 2000                             // ms between two looks at a job of the server
 
 export function answered(envelope:Envelope) {
@@ -47,7 +49,7 @@ export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Enve
 const PASSES = ['environment','platform','interrupted']      // outcomes that say nothing against what was shown before
 
 // One resource of the contract, read again when `revision` moves; what was read stays until the new answer is there, so that
-// a refresh closes nothing and loses no typed text (issue #149). Without a path nothing is read. A snapshot without it gives `missing` (FR-194); a server
+// a refresh closes nothing and loses no typed text (issue #149). Without a path nothing is read (`absent`). A snapshot without it gives `missing` (FR-194); a server
 // without its route (404 route_unknown, as before the drafts of C.1e) gives `absent`.
 export function useResource<K extends keyof Resources>(resource:K, path:string|undefined, revision = 0):Loaded<Resources[K]> {
   const [held,hold] = useState<{path?:string, loaded:Loaded<Resources[K]>}>({loaded:{state:'loading'}})
@@ -68,6 +70,7 @@ export function useResource<K extends keyof Resources>(resource:K, path:string|u
     }).catch(problem => { if (!controller.signal.aborted) set({state:'error', text:String(problem.message ?? problem), next:null}, true) })
     return () => controller.abort()
   },[resource,path,revision])
+  if (path === undefined) return {state:'absent'}
   return held.path === path ? held.loaded : {state:'loading'}
 }
 
@@ -107,8 +110,9 @@ export function isStarted(answer:Envelope|Started):answer is Started {
 export function followJob(resource:string, onState:(job:Followed) => void) {
   let timer:ReturnType<typeof setTimeout>|undefined, stopped = false
   const look = async () => {
-    const envelope = await fetchEnvelope(resource.replace(/^\/v0\//,''))
+    const envelope = await fetchEnvelope(resource.replace(/^\/v0\//,'')).catch(() => undefined)
     if (stopped) return
+    if (!envelope) { timer = setTimeout(look,JOB_INTERVAL); return }        // no answer says nothing of the job: ask again
     const job = envelope.data as unknown as Job
     onState(answered(envelope) ? job : {state:'failed', answer:envelope})
     if (answered(envelope) && job.state === 'running') timer = setTimeout(look,JOB_INTERVAL)

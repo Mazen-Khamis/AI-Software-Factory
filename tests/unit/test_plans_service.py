@@ -272,7 +272,11 @@ def test_the_end_of_serve_pauses_the_plans_and_says_what_the_core_answered(monke
         def sessions(self):
             return []
 
+        def all_running(self):
+            return [PLAN]
+
         def stop(self):
+            assert said[-1] == f"the plan {PLAN} pauses, so that it can be resumed"        # named before anything ended (issue #175)
             self.stopped = True
             return [{"outcome": "done", "error": None},
                     {"outcome": "environment", "error": {"code": "no_terminal", "text": "plan pause is the word of a person at the terminal"}}]

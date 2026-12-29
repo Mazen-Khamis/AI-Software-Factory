@@ -17,9 +17,11 @@ a token or of a private key.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 from contextlib import contextmanager
+from itertools import zip_longest
 from typing import Iterable
 
 from factory import shell
@@ -37,6 +39,14 @@ COLOURS = {
           "abandon", "not executable", "blocked"),
 }
 _COLOUR_OF = {word: colour for colour, words in COLOURS.items() for word in words}
+_TIME = re.compile(r"\b(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z")
+
+
+def said(text: str) -> str:
+    """The text as a person reads it: scrubbed, a time of a record with its zone in words (issue #179), a command below its
+    sentence with the name of its shell (issue #171). With --json the object keeps the texts and the times as the core gives them."""
+    return shell.apart(_TIME.sub(r"\1 \2 UTC", scrub(text)))
+
 
 def is_terminal(stream) -> bool:
     """Whether a stream is a terminal. The tests replace this to see the output of a terminal."""
@@ -93,7 +103,7 @@ class Output:
 
     def note(self, text: str = "", colour: str | None = None) -> None:
         """One line a person reads: progress, a hint, what is about to be signed."""
-        text = scrub(text)
+        text = said(text)
         if self.fancy:
             self.console.print(self._styled(text, colour or ""), soft_wrap=True)
         else:
@@ -108,7 +118,7 @@ class Output:
         """Why the command stopped. Wrong use, the environment and the platform are reported on standard error;
         a refusal of the factory is the answer of the command and stays with what a person reads."""
         if own_channel and not self.json_mode:
-            print(scrub(text), file=self.stderr, flush=True)
+            print(said(text), file=self.stderr, flush=True)
         else:
             self.note(text, RED)
 
@@ -120,12 +130,13 @@ class Output:
             text = "Nothing waits for you."
         else:
             text = shell.in_terminal(step["command"]) if step.get("command") else step.get("action") or ""
+        text = said(f"next: {text}").removeprefix("next:")       # small: a line of the text itself that begins with Next: is marked
         if self.fancy:
             from rich.text import Text
-            self.console.print(Text.assemble(("Next: ", "bold"), (scrub(text), "bold cyan" if step and "command" in step else "")),
+            self.console.print(Text.assemble(("Next:", "bold"), (text, "bold cyan" if step and "command" in step else "")),
                                soft_wrap=True)
         else:
-            print(f"Next: {scrub(text)}", file=self.stream, flush=True)
+            print(f"Next:{text}", file=self.stream, flush=True)
 
     # --------------------------------------------------------------- tables
 
@@ -137,7 +148,7 @@ class Output:
         if self.json_mode:
             return
         columns = list(columns)
-        rows = [[scrub(str(cell)) for cell in row] for row in rows]
+        rows = [[said(str(cell)) for cell in row] for row in rows]
         if not rows:
             if empty is not None:
                 self.note(empty)
@@ -152,6 +163,7 @@ class Output:
                 made.add_row(*(self._styled(cell) for cell in row))
             self.console.print(made)
             return
+        rows = [line for row in rows for line in zip_longest(*(cell.split("\n") for cell in row), fillvalue="")]
         widths = [max(len(columns[i]), *(len(row[i]) for row in rows)) for i in range(len(columns))]
         print("  ".join(name.ljust(width) for name, width in zip(columns, widths)).rstrip(), file=self.stream)
         print("  ".join("-" * width for width in widths), file=self.stream)
@@ -168,7 +180,7 @@ class Output:
             from rich.tree import Tree
 
             def label(parts):
-                return Text.assemble(*((scrub(p), "") if isinstance(p, str) else (scrub(p[0]), p[1] or colour_of(p[0]) or "")
+                return Text.assemble(*((said(p), "") if isinstance(p, str) else (said(p[0]), p[1] or colour_of(p[0]) or "")
                                        for p in parts))
 
             def grow(branch, children):
@@ -184,7 +196,7 @@ class Output:
         def write(entry, prefix, last, top=False):
             parts, children = entry
             text = "".join(p if isinstance(p, str) else p[0] for p in parts)
-            print(scrub(text if top else f"{prefix}{'`- ' if last else '|- '}{text}"), file=self.stream)
+            print(said(text if top else f"{prefix}{'`- ' if last else '|- '}{text}"), file=self.stream)
             below = "" if top else prefix + ("   " if last else "|  ")
             for number, child in enumerate(children):
                 write(child, below, number == len(children) - 1)

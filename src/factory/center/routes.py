@@ -85,7 +85,7 @@ ACTIONS = (                                     # ADR-0018 points 2 and 3, witho
     Action("pausePlan", rf"{PROJECT}/plans/{PLAN}/pause",
            lambda g: ["plan", "pause", g["plan"], f"--reason={g['reason']}", "--session"], ("reason",), owner=True),
     Action("resumePlan", rf"{PROJECT}/plans/{PLAN}/resume", lambda g: ["plan", "resume", g["plan"], "--session"], owner=True),
-    Action("closeSession", rf"{PROJECT}/session/close", lambda g: ["session", "close"], owner=True),
+    Action("closeSession", rf"{PROJECT}/session/close", lambda g: ["session", "close", "--session"], owner=True),
 )
 
 

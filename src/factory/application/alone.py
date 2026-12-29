@@ -21,19 +21,46 @@ AT_WORK = "at_work"                      # the code of the refusal: it passes wh
 RUNS = "runs"                            # the runs and the plans of a project: one run executes at a time (CR-024)
 SHIP = "ship"                            # `factory ship`, which also holds RUNS while it replaces the files
 DOES = {RUNS: "follows a run or a plan of this project, or replaces its shipped files,", SHIP: "replaces the shipped files of this project"}
+SERVER = "server-"                       # and its port: a `factory serve` of this user, whatever projects it shows
 
 
 @contextmanager
 def alone(context: Context, work: str = RUNS):
     """Holds the lock of this work of the project. Raises Refused while another process holds it."""
-    path = local_cache.state_folder(context.project) / "at-work" / f"{work}.lock"
+    does = DOES.get(work, f"follows {work} of this project")
+    with _held(_lock_file(context.project, work), Refused(
+            AT_WORK, f"another process of the factory {does} already (a terminal, or factory serve); nothing was done twice",
+            action("wait until it has ended, or follow it where it runs"))):
+        yield
+
+
+@contextmanager
+def serving(port: int):
+    """Holds the sign that a server of the factory runs, which `factory ship` looks for (SR-057). It is one for all projects,
+    because the registry a server shows can grow while it runs. Raises Refused while the server before it on the port ends."""
+    with _held(_lock_file(Path.home(), f"{SERVER}{port}"), Refused(
+            AT_WORK, f"the server that ran on the port {port} still ends its sessions and plans; no server was started",
+            action("wait until it has ended, then run the same command again"))):
+        yield
+
+
+def ports_served() -> list[int]:
+    """The ports of the servers that run now, started by this user from a factory that knows `serving`."""
+    files = _lock_file(Path.home(), SERVER).parent.glob(f"{SERVER}*.lock")
+    ports = sorted(int(file.stem.removeprefix(SERVER)) for file in files)
+    return [port for port in ports if not is_free_in(Path.home(), f"{SERVER}{port}")]
+
+
+def _lock_file(folder: Path | str, work: str) -> Path:
+    return local_cache.state_folder(folder) / "at-work" / f"{work}.lock"
+
+
+@contextmanager
+def _held(path: Path, refusal: Refused):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as file:
         if not _taken(file):
-            does = DOES.get(work, f"follows {work} of this project")
-            raise Refused(AT_WORK, f"another process of the factory {does} already (a terminal, or "
-                          "factory serve); nothing was done twice",
-                          action("wait until it has ended, or follow it where it runs"))
+            raise refusal
         try:
             yield
         finally:
@@ -59,7 +86,7 @@ def is_free(context: Context, work: str = RUNS) -> bool:
 
 def is_free_in(project: Path | str, work: str = RUNS) -> bool:
     """`is_free` for whoever has the folder of the project only."""
-    path = local_cache.state_folder(project) / "at-work" / f"{work}.lock"
+    path = _lock_file(project, work)
     if not path.exists():
         return True
     try:

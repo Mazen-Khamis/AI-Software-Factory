@@ -21,6 +21,7 @@ from factory.application import overview as overview_view
 from factory.application.context import _task, Context, Result
 from factory.application.errors import Refused, Usage, action
 from factory.application.plan import _team_rows
+from factory.programs import program
 from factory.status import ArtifactError, at_commit, read_task
 
 DRAFT_BRANCHES = "refs/heads/draft/"
@@ -109,7 +110,7 @@ def _files(repo: Path | str, names: dict[str, str]) -> dict[str, bytes]:
     """The content of the files `commit:path`, by the key of each, read by one process; one that is not there is left out."""
     if not names:
         return {}
-    done = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"], input="".join(f"{name}\n" for name in names.values()).encode(),
+    done = subprocess.run([program("git"), "-C", str(repo), "cat-file", "--batch"], input="".join(f"{name}\n" for name in names.values()).encode(),
                           capture_output=True)
     found, rest = {}, done.stdout
     for key in names:
@@ -227,7 +228,7 @@ def _file(repo: Path | str, commit: str, path: str) -> dict[str, str]:
 
 
 def _run(repo: Path | str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True)
+    return subprocess.run([program("git"), "-C", str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True)
 
 
 def _git(repo: Path | str, *args: str, strip: bool = True) -> str:
