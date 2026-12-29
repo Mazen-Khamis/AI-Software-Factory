@@ -20,7 +20,8 @@ This module decides whether a change may be merged. It is used in two places:
 Both run this very text, so both decide the same way. For that reason the
 module uses the standard library and PyYAML only and imports nothing else of
 the factory. `tools/make_gate_script.py` writes the copy; a test fails if the
-copy differs.
+copy differs. How it finds `git`, `ssh-keygen` and `gh` is the rule of
+`factory.programs`, held here as a text of its own (issue #184).
 
 What it trusts, and where it takes it from:
 
@@ -80,6 +81,7 @@ import tempfile
 import time
 import zipfile
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -216,11 +218,37 @@ class Decision:
     evidence: str | None = None
 
 
+# ------------------------------------------------------------------ programs
+
+WINDOWS = sys.platform == "win32"
+
+
+def _program(name: str) -> str:
+    """The absolute path of a program from `PATH`, never one of the current folder, whose files an agent may have written. The
+    same rule as `factory.programs.program`; a name with a folder is returned as it is.
+
+    Raises FileNotFoundError, never RuleError: a program that is missing ends the check, and is no reason why one record,
+    such as a rejection, does not count.
+    """
+    return name if os.path.dirname(name) else _find(name, os.environ.get("PATH", ""))
+
+
+@lru_cache
+def _find(name: str, path: str) -> str:
+    file = f"{name}.exe" if WINDOWS and not os.path.splitext(name)[1] else name
+    for folder in path.split(os.pathsep):
+        found = os.path.join(folder, file)
+        if (Path(folder).is_absolute() and os.path.isfile(found) and os.access(found, os.X_OK)
+                and not os.path.samefile(folder, os.curdir)):
+            return found
+    raise FileNotFoundError(f"{file} is in no folder of PATH; the current folder and relative entries of PATH do not count")
+
+
 # ----------------------------------------------------------------------- git
 
 def _git(folder: Path | str, *args: str) -> subprocess.CompletedProcess:
     # UTC: Git compares the time of a commit with valid-before of a signer in the local time zone.
-    return subprocess.run(["git", "-C", str(folder), *args], env=dict(os.environ, LC_ALL="C", TZ="UTC"),
+    return subprocess.run([_program("git"), "-C", str(folder), *args], env=dict(os.environ, LC_ALL="C", TZ="UTC"),
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
@@ -936,7 +964,7 @@ def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tu
         for approver in approvers:
             if role_of(approver) != ROLE_HUMAN:
                 continue
-            verified = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed_signers), "-I", approver,
+            verified = subprocess.run([_program("ssh-keygen"), "-Y", "verify", "-f", str(allowed_signers), "-I", approver,
                                        "-n", POLICY_NAMESPACE, "-s", str(signature_file)], input=content, capture_output=True)
             if verified.returncode == 0:
                 return None, {"hash": "sha256:" + hashlib.sha256(content).hexdigest(), "session": session}
@@ -1547,7 +1575,7 @@ class GhCommand:
 
     def _run(self, *args: str, binary: bool = False) -> Any:
         try:
-            result = subprocess.run([self.executable, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+            result = subprocess.run([_program(self.executable), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitHubError(f"gh {args[0]} could not be run: {type(exc).__name__}") from None
         if result.returncode != 0:
@@ -1660,7 +1688,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.owner_verify:
         return _owner_verify(args, env)
     records, trusted = _absolute(args.records), _absolute(args.trusted)
-    # A path to gh is made absolute; a bare name stays a name, to be found on the PATH.
+    # A path to gh is made absolute; a bare name stays a name, looked for on PATH (`_program`).
     executable = str(_absolute(args.gh)) if os.path.dirname(args.gh) else args.gh
     try:
         head, number = env["HEAD_SHA"], int(env["PULL_REQUEST"])
