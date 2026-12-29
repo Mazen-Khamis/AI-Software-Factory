@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import time
 from typing import Any
 
@@ -76,8 +75,7 @@ def session_open(context: Context, plans: list[str] | None = None, every_plan: b
 def _wait_for_the_grant(context: Context, commit: str) -> None:
     """Waits until the commit time of the grant has come: records lie at least a second apart, so a grant right after another
     record is dated ahead, and the gate refuses a draft signed before it. The machine's clock dates commits, not `context.clock`."""
-    shown = subprocess.run(["git", "-C", str(context.project), "log", "-1", "--format=%ct", commit], stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, check=True)
+    shown = views._git(context.project, "log", "-1", "--format=%ct", commit)
     begins = int(shown.stdout)
     ahead = begins - time.time()
     if ahead > LONGEST_WAIT:
