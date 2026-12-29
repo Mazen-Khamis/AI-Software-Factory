@@ -36,6 +36,7 @@ SHIPPED_FOLDER = "src/factory/project_files/"
 WORKFLOWS = ".github/workflows/"
 MESSAGE = "Ship the files of the factory (ADR-0008)\n\nFactory commit: {factory}\nHead before: {before}\n"
 SHIPPED_BY = re.compile(MESSAGE.replace("(", r"\(").replace(")", r"\)").format(factory="([0-9a-f]{40})", before="([0-9a-f]{40})"))
+PULL_IS_YOURS = "Nothing was changed; the next command is yours to run, and it moves the branch"
 NOTHING_DONE = "this run pushed nothing and did not lift the protection of main"
 ADD_SCOPE = "gh auth refresh -h github.com -s workflow"
 PAUSES = (0, 2, 5, 10, 20)                     # seconds before each attempt to set the protection again
@@ -172,7 +173,7 @@ def _observe(context: Context) -> Shipment:
     problems = project_setup.default_branch_problems(guard.FACTORY, REMOTE, MAIN, origin_protocols())
     if problems:
         raise Refused("factory_not_merged", f"the files come from a merged commit of the factory only: {'; '.join(problems)}. "
-                      "Nothing was changed", command(shell.line("git -C", str(guard.FACTORY), f"pull --ff-only {REMOTE} {MAIN}")))
+                      f"{PULL_IS_YOURS}", command(shell.line("git -C", str(guard.FACTORY), f"pull --ff-only {REMOTE} {MAIN}")))
     try:
         require_plain_clone(context.project, context.name)                   # before origin is asked, which would follow it too
     except PublishError as exc:
@@ -184,7 +185,7 @@ def _observe(context: Context) -> Shipment:
                       command(context.git_command("status")))
     problems = project_setup.default_branch_problems(context.project, REMOTE, MAIN, origin_protocols())
     if problems:
-        raise Refused("main_not_current", f"{'; '.join(problems)}. Nothing was changed",
+        raise Refused("main_not_current", f"{'; '.join(problems)}. {PULL_IS_YOURS}",
                       command(context.git_command(f"pull --ff-only {REMOTE} {MAIN}")))
     before, factory = context.head, _commit_of(guard.FACTORY)
     on_github = context.github.branch(MAIN)["sha"]

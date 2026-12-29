@@ -4,6 +4,8 @@ Throwaway repositories and keys, and a simulated GitHub whose `main` refuses a p
 administrators: a hook of the bare repository asks for the setting the fake holds. Nothing reaches a network.
 """
 
+import copy
+import os
 import signal
 import subprocess
 import sys
@@ -182,6 +184,67 @@ def test_dry_run_shows_exactly_what_a_run_does_and_changes_nothing(made, monkeyp
         assert text in answer.out, text
     assert not made.github.WRITES & set(made.github.calls)
     assert made.ship("--dry-run", "--json", answers=()).json["data"]["dry_run"] is True
+
+
+def signers_setting(made):
+    """The setting as the owner's clone has it (issue #180)."""
+    made.project.git("config", "gpg.ssh.allowedSignersFile", ".factory/allowed_signers")
+
+
+def project_behind(made):
+    made.project.git("reset", "--quiet", "--hard", "main^")
+
+
+def factory_behind(made):
+    made.factory.git("reset", "--quiet", "--hard", "main^")
+
+
+def left_lifted(made):
+    made.github.protect(enforce_admins={"enabled": False})
+
+
+def shipped_before(made):
+    owners_git(made, "maintenance.auto", "false")                           # no upkeep of Git in the background of the run before
+    assert made.ship().code == 0
+
+
+def everything_on_disk(made):
+    """Every file of both clones, of the remote and of the local state: work files, branches, index, settings, objects."""
+    return {path: (path.stat().st_mtime_ns, path.read_bytes()) for path in made.cli.tmp.rglob("*") if path.is_file()}
+
+
+@pytest.mark.req("SR-023", "SR-057")
+@pytest.mark.parametrize("prepare, code", [
+    (lambda made: None, 0), (signers_setting, 0), (project_behind, 1), (factory_behind, 1), (left_lifted, 1), (shipped_before, 0)],
+    ids=["files differ", "signers setting", "project behind", "factory behind", "left lifted", "shipped before"])
+def test_a_dry_run_changes_no_branch_file_index_or_setting_and_no_program_it_starts_prints(made, prepare, code):
+    """Issue #181: at every end of a dry run. What Git prints would reach the file descriptors, past the report."""
+    prepare(made)
+    made.github.sent.clear()
+    before, protection = everything_on_disk(made), copy.deepcopy(made.github.protection)
+    printed, kept = made.cli.tmp.parent / f"{made.cli.tmp.name}.printed", [os.dup(1), os.dup(2)]
+    with printed.open("wb") as file:
+        for number in (1, 2):
+            os.dup2(file.fileno(), number)
+        try:
+            answer = made.ship("--dry-run", answers=())
+        finally:
+            for number, old in zip((1, 2), kept):
+                os.dup2(old, number)
+                os.close(old)
+    assert answer.code == code, answer
+    assert everything_on_disk(made) == before and made.github.sent == [] and copy.deepcopy(made.github.protection) == protection
+    assert printed.read_bytes() == b"" and "fast-forward" not in (answer.out + answer.err).lower()
+
+
+@pytest.mark.req("SR-057")
+@pytest.mark.parametrize("behind", [project_behind, factory_behind])
+def test_a_refusal_that_names_a_pull_says_that_the_pull_is_not_done(made, behind):
+    """Issue #181: Git's "Fast-forward" is the answer to the command the refusal names, not to the dry run."""
+    behind(made)
+    answer = made.ship("--dry-run", answers=())
+    assert "Nothing was changed; the next command is yours to run, and it moves the branch" in answer.out + answer.err
+    assert "pull --ff-only origin main" in answer.next
 
 
 @pytest.mark.req("SR-023")
@@ -640,6 +703,43 @@ def test_a_clone_that_holds_any_setting_that_is_not_known_as_harmless_is_refused
     assert answer.code == 1 and answer.json["error"]["code"] == "clone_configuration" and made.untouched(), answer
     assert key.lower() in answer.json["error"]["text"].lower() and "--global" in str(answer.json["next"])
     assert "hidden-value" not in answer.out + answer.err and made.pushes == []
+
+
+@pytest.mark.req("SR-057", "SR-023")
+def test_the_list_of_signers_of_the_project_may_be_named_in_the_clone(made):
+    """Issue #180."""
+    signers_setting(made)
+    assert made.ship().code == 0 and made.shipped()
+
+
+@pytest.mark.req("SR-057", "SR-006")
+@pytest.mark.parametrize("scope, values", [
+    ("--local", ["mine"]), ("--local", ["../.factory/allowed_signers"]), ("--local", ["./.factory/allowed_signers"]),
+    ("--local", ["/elsewhere/.factory/allowed_signers"]), ("--local", [".factory/allowed_signers", "mine"]), ("--local", [""]),
+    ("--worktree", [".factory/allowed_signers"])])
+def test_another_list_of_signers_or_another_level_is_refused(made, scope, values):
+    """Issue #180: this one value, in the configuration of the clone, and nothing else."""
+    made.project.git("config", "extensions.worktreeConfig", "true")
+    for value in values:
+        made.project.git("config", scope, "--add", "gpg.ssh.allowedSignersFile", value)
+    answer = made.ship("--json", answers=())
+    assert answer.json["error"]["code"] == "clone_configuration" and made.untouched(), answer
+    assert "gpg.ssh.allowedsignersfile" in answer.json["error"]["text"]
+
+
+@pytest.mark.req("SR-057", "SR-024")
+def test_a_list_of_signers_changed_in_the_work_folder_only_counts_for_nothing(made):
+    """Issue #180: the setting names a file of the work folder. Git is told to hide its change, so the clone looks clean."""
+    signers_setting(made)
+    made.project.git("update-index", "--assume-unchanged", ".factory/allowed_signers")
+    (made.project.repo / ".factory" / "allowed_signers").write_text(f"owner@role-human {public(made.project.stranger)}\n", encoding="utf-8")
+    unknown_key(made)
+    answer = made.ship("--json", answers=())
+    assert answer.json["error"]["code"] == "key_not_on_list" and made.untouched(), answer
+    forged = draft._sign(made.project.repo, f"{made.before}^{{tree}}", made.before, "forged", made.project.stranger, "owner@role-human")
+    judged = ship.shipped_checks(made.project.repo, ship._AsIfPushed(made.github, forged), made.before, made.factory.repo,
+                                 made.factory.head("main"))
+    assert judged[1][1] is False and "no good signature of a key on the list" in judged[1][2]
 
 
 @pytest.mark.req("SR-023", "SR-006")
