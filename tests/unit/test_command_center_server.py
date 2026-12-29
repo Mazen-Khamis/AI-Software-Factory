@@ -339,12 +339,13 @@ def test_server_serves_the_built_frontend_at_the_root_with_the_token_and_nothing
         assert f'<meta name="factory-shell" content="{shell.name()}">'.encode() in body, path       # the page names it (issue #154)
     status, content_type, body = served("GET", "/tokens.css")
     assert status == 200 and content_type.startswith("text/css") and body == TOKENS.read_bytes()
-    assets = sorted((DIST / "assets").iterdir())
-    assert assets
+    assets = sorted([*(DIST / "assets").iterdir(), *(DIST / "fonts").iterdir()])
+    assert {asset.suffix for asset in assets} == {".js", ".css", ".woff2", ".txt"}
+    kinds = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".txt": "text/plain"}
     for asset in assets:                                        # built before or after the move to /: both addresses answer
-        for prefix in ("/assets/", "/next/assets/"):
-            status, content_type, body = served("GET", prefix + asset.name)
-            assert status == 200 and body == asset.read_bytes() and content_type.startswith(("text/javascript", "text/css")), prefix
+        for prefix in ("/", "/next/"):
+            status, content_type, body = served("GET", f"{prefix}{asset.parent.name}/{asset.name}")
+            assert status == 200 and body == asset.read_bytes() and content_type.split(";")[0] == kinds[asset.suffix], (prefix, asset.name)
     for path in ("/../adapters.py", "/server.py", "/%2e%2e/adapters.py", "/next/package.json", "/next/index.html",
                  "/screens/chain.js", "/app.js", "/v0/projects/trusscalc/chains/REQ-1"):
         assert served("GET", path)[0] == 404, path

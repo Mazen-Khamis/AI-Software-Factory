@@ -46,7 +46,7 @@ Every answer has the same envelope: `outcome`, `data`, `next`, `error`, `derived
 1. **Read-only but for the routes above.** The frontend sends `GET`, the question of the assistant, and the confirmed clicks of the routes of IR-028 and IR-035; nothing else writes. No control approves or signs in the browser: the core does, in a process of its own.
 2. **Nothing invented.** No status, sum or verdict is computed in the browser or in the server. A field is shown as it is delivered; a field the answer lacks is shown as "not available", never as zero, empty or success.
 3. **Every screen has every state.** Normal, empty, loading and error; mock mode answers `?case=empty` and `?case=error`.
-4. **Colour never alone**, and **only the tokens** of `tokens.css`. No web font, nothing from another site: the server sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+4. **Colour never alone**, and **only the tokens** of `tokens.css`. The three fonts are files of this repository (`next/public/fonts`, each with its licence, the OFL 1.1); nothing comes from another site: the server sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 5. **No new dependency** without an accepted decision record; a change of `package-lock.json` is a reviewed change (ADR-0017).
 6. **Keyboard and names.** Every control is reachable by keyboard and has a text or an `aria-label`.
 
@@ -54,7 +54,7 @@ The tests enforce most of this: `tests/unit/test_command_center_server.py`, `tes
 
 ## The public export
 
-`factory export --public FOLDER` (FR-166, FR-194) writes the same page for an open project so that it opens from the folder without a server: the answers stand at the head of the page as `window.FACTORY_DATA`, with `window.FACTORY_READ_ONLY`, the one script and the stylesheets of the build are written into the page, and the token, every command and every next step are taken out (`export.py`).
+`factory export --public FOLDER` (FR-166, FR-194) writes the same page for an open project so that it opens from the folder without a server: the answers stand at the head of the page as `window.FACTORY_DATA`, with `window.FACTORY_READ_ONLY`, the one script and the stylesheets of the build, with the fonts, are written into the page (the licences of the fonts lie beside it), and the token, every command and every next step are taken out (`export.py`).
 
 ## The assistant: the tab Ask
 

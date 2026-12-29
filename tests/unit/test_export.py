@@ -4,6 +4,7 @@ The snapshot is checked as files: what it holds, what it must not hold, and
 that nothing in it needs a server. No test opens a browser.
 """
 
+import base64
 import json
 import re
 import shutil
@@ -114,9 +115,22 @@ def test_export_opens_from_the_folder_without_a_server_read_only_and_without_a_t
     linked = [export._asset(export.DIST, reference) for reference in export._STYLESHEET.findall(built)]
     assert linked and page.count("<style>") == len(linked)                                     # every stylesheet the page links, no other
     for sheet in linked:
-        assert f"<style>{sheet.read_text(encoding='utf-8').strip()[:120]}" in page
+        assert f"{sheet.read_text(encoding='utf-8').strip()[-120:]}</style>" in page                 # its end: at its head the fonts are written in
     assert page.index("window.FACTORY_DATA") < page.index("<style>") < page.index('<div id="root">') < page.rindex("<script>")
     assert re.sub(r"\s", "", rest) == re.sub(r"<script[^>]*></script>|<link[^>]*>|<meta name=\"factory-token\"[^>]*>|\s", "", built)
+
+
+@pytest.mark.req("FR-166", "QR-024")
+def test_export_carries_its_fonts_inside_the_page_and_their_licences_beside_it(made, tmp_path):
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder).code == 0
+    style = "".join(re.findall(r"<style>(.*?)</style>", (folder / "index.html").read_text(encoding="utf-8"), re.S))
+    fonts = sorted((export.DIST / "fonts").glob("*.woff2"))
+    assert len(fonts) == 3 and len(re.findall(r"url\(", style)) == 3                               # nothing else is asked for
+    for font in fonts:
+        assert f"url(data:font/woff2;base64,{base64.b64encode(font.read_bytes()).decode()})" in style, font.name
+    for licence in (export.DIST / "fonts").glob("*-OFL.txt"):
+        assert (folder / "fonts" / licence.name).read_bytes() == licence.read_bytes()
 
 
 def test_export_refuses_a_build_of_more_than_one_script(made, tmp_path):

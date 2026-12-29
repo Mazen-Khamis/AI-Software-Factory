@@ -74,7 +74,7 @@ section .card>h2 {padding:4px 0 8px}
 article,section>details,section>p,section>ul,section>div[role=alert] {margin:0;padding:16px 20px;border-bottom:1px solid var(--rule)}
 section>ul {list-style:none}
 section>:last-child {border-bottom:0}
-article .row a {font:bold 15px var(--m)}
+article .row a {font:15px var(--m)}
 article details {padding:8px 0}
 summary span {display:block;margin:8px 0 0 20px}
 summary::marker {color:var(--fn)}
