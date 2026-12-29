@@ -12,7 +12,7 @@ from factory import roles as roles_module
 from factory.application import default_branch, plan_run as looks, stops, views
 from factory.application.answer import translate
 from factory.application.context import _plan_id, Context, Result
-from factory.application.errors import Environment, PlatformProblem, action, command
+from factory.application.errors import Environment, PlatformProblem, Refused, action, command
 from factory.application.keys import _forbidden_credentials, _open_session, _with_key
 from factory.application.recording import (
     _decide_command, adapter_name as _adapter_name, approve_change, merge_change, NO_ANSWER, PlanPaused, REMOTE, STILL_OPEN,
@@ -25,6 +25,7 @@ from factory.records import RecordError
 from factory.records_branch import PushFailed
 from factory.runs import StartedRun
 from factory.runs import Refused as StartRefused
+from factory.status import ArtifactError
 from factory.verification import Verification
 
 from factory.application import seams
@@ -43,6 +44,7 @@ def plan_run(context: Context, plan_name: str, poll: float = 30) -> Result:
 
 
 def _plan_run(context: Context, plan_id: str, poll: float, following: stops.Following) -> Result:
+    _roles_may_read(context, plan_id)
     key = following.key = _with_key(context, "recording")
     with following.alone():
         plan = plan_module.read_plan(context.project, context.head, plan_id)
@@ -62,7 +64,8 @@ def _plan_run(context: Context, plan_id: str, poll: float, following: stops.Foll
 
 NOT_REACHED = (default_branch.UNREACHABLE, looks.NO_GITHUB)
 APART = (default_branch.HELD, default_branch.DIRTY, default_branch.AHEAD, default_branch.DIVERGED, default_branch.ELSEWHERE)
-STOPPED = (looks.PAUSED, looks.BLOCKED, looks.BUDGET, *APART, *NOT_REACHED)      # what `stopped_by` names; the rest waits or is finished
+REFUSED = (*APART, looks.NOT_OPEN)          # the ends with the outcome `refused`
+STOPPED = (looks.PAUSED, looks.BLOCKED, looks.BUDGET, *REFUSED, *NOT_REACHED)    # what `stopped_by` names; the rest waits or is finished
 FRESH = timedelta(seconds=30)               # how old the last fetch of the default branch may be while only runs are followed
 
 
@@ -79,6 +82,7 @@ class _Work:
         self.steps, self.started, self.approved, self.merged, self.review_waits = [], [], [], [], []
         self.refused: dict[str, str] = {}           # why a task or the change of a run does not move, by its identifier
         self.state: str | None = None               # what the last look saw, in one word (`Look.state`)
+        self.stop_code: str | None = None           # and what stops the plan there (`Look.stop_code`)
         self.fetched = None                         # when the default branch was fetched last
         self.patience = default_branch.Patience(context.clock)
         self.unanswered: str | None = None          # the outage that was named already
@@ -144,7 +148,7 @@ class _Work:
         head = self.context.head
         self.read = self.context.read()
         seen = looks.look(self.context.project, self.read, head, self.plan)
-        self.state = seen.state(head)
+        self.state, self.stop_code = seen.state(head), seen.stop_code
         return seen
 
     def _go_on(self) -> None:
@@ -260,7 +264,10 @@ class _Work:
         return f"restart after {order['after']}" if "after" in order else "first run"
 
     def _stopped(self, text: str) -> End:
-        """The end at a pause, at the budget or at a blocker: a decision or a resumption lifts it."""
+        """The end at a pause, at the budget or at a blocker: a decision or a resumption lifts it. Or where no role may read
+        the project any more."""
+        if self.stop_code == looks.NOT_OPEN:
+            return End(looks.NOT_OPEN, text, BY_HAND)
         blocker = re.search(r"\b(BLK-\d{8}T\d{6}Z-[0-9a-f]{6})\b", text)
         if blocker is None:
             return End(looks.PAUSED, text, command(self.context.command(f"plan resume {self.plan['id']}")))
@@ -291,9 +298,26 @@ class _Work:
         data = {"plan": self.plan["id"], "started": self.started, "approved": self.approved, "merged": self.merged, "steps": self.steps,
                 "stopped_by": end.text if end.code in STOPPED else None, "end": {"code": end.code, "text": end.text},
                 "state": self.state, "tasks": tasks}
-        outcome = "platform" if end.code in NOT_REACHED else "refused" if end.code in APART else "done"
+        outcome = "platform" if end.code in NOT_REACHED else "refused" if end.code in REFUSED else "done"
         error = None if outcome == "done" else {"code": end.code, "text": end.text}
         return Result(outcome, data, end.next, error, shown={"review_waits": self.review_waits})
+
+
+BY_HAND = action(f"run its tasks one by one with {shell.in_words('factory run TASK-NNNN')} and decide on each change yourself: "
+                 "no role reviews it")
+
+
+def _roles_may_read(context: Context, plan_id: str) -> None:
+    """Refuses the plan run before a key, a credential or a record is touched when a role would have to read a project that is
+    not open (issue #195). `plan_run.look` stops a plan that is under way when the level changes."""
+    head = context.head
+    try:
+        plan = plan_module.read_plan(context.project, head, plan_id)
+    except ArtifactError:
+        return                                     # nothing runs without the plan: it is read again with the key, which records why
+    refusal = plan_module.review_refusal(context.project, head, plan)
+    if refusal:
+        raise Refused(looks.NOT_OPEN, refusal, BY_HAND)
 
 
 def _role_credentials_present(context: Context, plan: dict[str, Any], adapter_name: str) -> None:

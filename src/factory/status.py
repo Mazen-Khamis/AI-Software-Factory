@@ -36,7 +36,8 @@ from factory.records_branch import Record
 FRAME_PATH = ".factory/frame.yaml"
 SIGNERS_PATH = ".factory/allowed_signers"
 
-SUPPORTED_LEVELS = ("open", "restricted")
+OPEN = "open"                                # the one level whose content may reach the model provider of a role
+SUPPORTED_LEVELS = (OPEN, "restricted")
 STATE_KINDS = ("frame", "requirement", "task", "tests")
 PLAN_PATH = "plans/{}.yaml"                  # the plan an approval of states may cover as well (RC-015, proposed)
 
@@ -230,6 +231,22 @@ def check_project(repo: Path | str, commit: str) -> dict[str, Any]:
             f"the project {frame['project']} has the confidentiality level '{level}'; "
             f"the factory works only on projects of the levels {' and '.join(SUPPORTED_LEVELS)}")
     return frame
+
+
+def role_refusal(repo: Path | str, commit: str) -> str | None:
+    """Why no role may read the project whose frame lies at the commit, or None if one may (ADR-0020, remaining risks;
+    issue #195). A role sends what it reads to a model provider, and only the level `open` allows that. A level that
+    cannot be read counts as not open.
+    """
+    try:
+        level = read_frame(repo, commit)["confidentiality"]
+    except ArtifactError as exc:
+        why = f"cannot be read ({exc})"
+    else:
+        if level == OPEN:
+            return None
+        why = f"is '{level}'"
+    return f"the confidentiality of the project {why}; a role sends what it reads to its model provider, so it reads only a project that is '{OPEN}'"
 
 
 # ------------------------------------------------------------------ approvals
