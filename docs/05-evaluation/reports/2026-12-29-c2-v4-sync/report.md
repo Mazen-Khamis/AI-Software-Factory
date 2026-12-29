@@ -47,6 +47,8 @@ Eleven source files and the build conflicted. Both sides stayed in each. Where t
 
 ![A refusal on the card of the draft](refused-dark.png)
 
+The pictures are reduced to a small palette. In this one the accent looks amber; `tokens.css` has only the green one of the other pictures.
+
 ## 3. The fonts
 
 Only what the page uses: Latin letters, one file each. A sign that is not in them (arrows, shapes, other scripts) comes from the fonts of the system, which also stay as the fallback.
