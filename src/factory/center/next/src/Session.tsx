@@ -1,6 +1,8 @@
 // The session of a project (F1; ADR-0022, SR-056): open or not, its time and count, and the scope of its policy.
 import type {Session} from '../generated/session'
 import {Act} from './Act'
+import {Availability} from './Availability'
+import {Card} from './Card'
 import {readOnly,useResource} from './data'
 import {OPEN_SESSION} from './actions'
 import {Command,Facts,Resource,Value,when} from './shared'
@@ -23,18 +25,19 @@ function scope(session:Session) {
 
 export function SessionPanel({project,query,revision}:{project:string, query:string, revision:number}) {
   const loaded = useSession(project,query,revision)
-  return <section><h2>Session of {project}</h2>
+  return <Card title={'Session of ' + project}>
     <Resource of={loaded} title="Session">{session => <SessionFacts project={project} session={session}/>}</Resource>
-  </section>
+  </Card>
 }
 
 export function SessionFacts({project,session}:{project:string, session:Session}) {
   if (!session.open && readOnly) return <p className="dim">◇ This snapshot shows no session.</p>
-  if (!session.open) return <article><p><strong className="dim">◇ No session</strong> · to act from this page start the server with a session
+  if (!session.open) return <article><p>◇ No session · <Availability state="restricted" text="an open session"/> · to act from this page start the server with a session
     in your terminal: <Command text={OPEN_SESSION}/></p>
     {session.ended.length > 0 && <p className="dim">Ended · {session.ended.join(', ')}</p>}</article>
   const of = scope(session)
   return <article>
+    {!readOnly && <Availability state="available" text="the session signs what its policy lists"/>}
     <Facts rows={[
       ['Session', <Value of={session.session}/>], ['Valid until (UTC)', <Value of={session.valid_until} format={when}/>],
       ['Count used / max', session.count ? <Value of={session.count.used + ' / ' + session.count.max}/> : <>left <Value of={session.approvals_left}/></>],

@@ -8,10 +8,12 @@ import type {Plans as PlansData} from '../generated/plans'
 import type {PlanLive} from '../generated/plan-live'
 import {Act} from './Act'
 import type {Op} from './actions'
+import {Card} from './Card'
 import {answered,fetchEnvelope,readOnly,useResource} from './data'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
-import {Command,LastStop,Resource,Value,ready,usd,when} from './shared'
+import {SignerMark,signerOf} from './Signer'
+import {Badge,Command,LastStop,Resource,Value,ready,usd,when} from './shared'
 
 type Plan = PlansData['plans'][number]
 type Attempt = Plan['tasks'][number]['runs'][number]
@@ -44,11 +46,6 @@ export function blockedBy({state,paused_by_control:control}:Plan, running:boolea
   }
 }
 
-function gradeText(attempt:Attempt) {
-  if (attempt.grade) return 'grade ' + attempt.grade + ' · signed by the core in a session'
-  return attempt.approval ? 'grade 2 · signed by the human' : '–'
-}
-
 function reviewsText(attempt:Attempt) {
   if (!attempt.reviews.length) return '–'
   return attempt.reviews.map(review => review.role + ': ' + review.verdict + ' · ' + review.findings.length + ' finding(s) · ' + review.model).join('; ')
@@ -74,7 +71,7 @@ export function useLive(plan:string, query:string) {
 // Where the plan is, from the records: whichever process ran it, and whatever this server remembers.
 function State({plan}:{plan:Plan}) {
   const {code,text,command,powershell,waits_for_owner} = plan.state
-  return <><p><strong className={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</strong>{waits_for_owner && ' · waits for the owner'}<br/>{text}</p>
+  return <><p><Badge tone={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</Badge>{waits_for_owner && ' · waits for the owner'}<br/>{text}</p>
     {command && !readOnly && <p>Next · <Command text={command} powershell={powershell}/></p>}
     <p className="dim">Last activity · {plan.last_activity ? <><Value of={plan.last_activity.at} format={when}/> · <Value of={plan.last_activity.record}/></> : 'none yet'}</p></>
 }
@@ -103,11 +100,11 @@ export function Team({team}:{team:Plan['team']}) {
 // The chain of attempts of one task: each run, the run it followed, how it ended, its reviews and the approval of its change.
 function Attempts({attempts}:{attempts:Attempt[]}) {
   if (!attempts.length) return <p>Not started yet.</p>
-  return <table><thead><tr>{['Attempt','Run','After','Outcome','Verification','Reviews','Approval','Grade'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+  return <table><thead><tr>{['Attempt','Run','After','Outcome','Verification','Reviews','Approval','Signed by'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
     <tbody>{attempts.map(attempt => <tr key={attempt.run}>
       <td>{attempt.attempt}</td><td><Value of={attempt.run}/></td><td><Value of={attempt.after ?? null}/></td>
       <td>{attempt.outcome}</td><td>{attempt.verification ?? '–'}</td><td>{reviewsText(attempt)}</td>
-      <td><Value of={attempt.approval ?? null}/></td><td>{gradeText(attempt)}</td>
+      <td><Value of={attempt.approval ?? null}/></td><td>{attempt.approval ? <SignerMark of={signerOf(attempt)}/> : '–'}</td>
     </tr>)}</tbody></table>
 }
 
@@ -154,17 +151,17 @@ function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query
 export function Audit({rows}:{rows:Plan['approved_by_plan']}) {
   if (!rows.length) return <p>The plan approved nothing by itself yet.</p>
   return <ul>{rows.map(row => <li key={row.approval}>
-    <code>{row.created}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code></li>)}</ul>
+    <code>{row.created}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code> <SignerMark of="plan"/></li>)}</ul>
 }
 
 export function Plans({id,query,revision,audit}:{id:string, query:string, revision:number, audit?:boolean}) {
   const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query, revision)
   const session = useSession(id,query,revision)
-  return <section><h2>{audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}</h2>
+  return <Card title={audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}>
     <Resource of={loaded} title={'Plans of ' + id}>{data => audit ? <Audit rows={data.plans.flatMap(plan => plan.approved_by_plan)}/> : <>
       {data.plans.map(plan => <PlanCard key={plan.plan} plan={plan} project={id} query={query} session={ready(session)}/>)}
       {!data.plans.length && <p className="dim">No plan yet. A plan appears here once it is on the default branch and approved.</p>}
     </>}</Resource>
-  </section>
+  </Card>
 }
 

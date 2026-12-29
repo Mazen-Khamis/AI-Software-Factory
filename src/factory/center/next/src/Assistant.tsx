@@ -16,9 +16,9 @@ export function Assistant() {
     } catch { set('Assistant unavailable. Check the local server and try again.') }
     finally { wait(false) }
   }
-  return <details><summary>Ask the assistant</summary>
+  return <><h2>Assistant</h2>
     <label>Question<textarea value={question} maxLength={2000} onChange={event => edit(event.target.value)}/></label>
     <button type="button" disabled={busy || !question.trim()} onClick={ask}>Ask</button>
-    <p role="status">{busy ? 'Asking…' : answer}</p></details>
+    <p role="status">{busy ? 'Asking…' : answer}</p></>
 }
 

@@ -6,12 +6,13 @@ import type {Inbox} from '../generated/inbox'
 import type {Project as ProjectData} from '../generated/project'
 import {Act} from './Act'
 import {ChangeActions} from './Change'
+import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered,State,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {SessionFacts,useSession} from './Session'
-import {Command,Facts,LastStop,Light,Resource,Value,ready,short} from './shared'
+import {Badge,Command,Facts,LastStop,Light,Resource,Status,Value,ready,short} from './shared'
 
 const NOT_DELIVERED = 'not available: the core does not deliver this yet'
 
@@ -20,25 +21,25 @@ export function Project({id,query,revision,task,run}:{id:string, query:string, r
   const session = useSession(id,query,revision)
   const inbox = useResource('inbox', 'inbox' + query, revision)
   return <>
-    <section><h2>Project {id}</h2>
+    <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
         <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],
           ['Repository', <Value of={data.project.repository}/>], ['Confidentiality', <Value of={data.project.confidentiality}/>],
           ...folderRow(data.project.folder), ['Agent', <Value of={data.frame?.agent}/>]]}/>
         <p>{!readOnly && <><a href={link({screen:'intent', project:id})}>Write an intent for a new task →</a> · </>}<a href={link({screen:'plans', project:id})}>Plans →</a></p>
       </article>}</Resource>
-    </section>
-    <section><h2>Session</h2>
+    </Card>
+    <Card title="Session">
       <Resource of={session} title="Session">{data => <SessionFacts project={id} session={data}/>}</Resource>
-    </section>
+    </Card>
     <Resource of={loaded} title="Requirements and runs">{data => <>
-      <section><h2>Requirements and tasks</h2><Tasks data={data} project={id} session={ready(session)} chosen={task}/></section>
-      <section><h2>Latest runs and their verification</h2><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></section>
-      <section><h2>Summary</h2>{data.summary ? <article><Facts rows={[
+      <Card title="Requirements and tasks"><Tasks data={data} project={id} session={ready(session)} chosen={task}/></Card>
+      <Card title="Latest runs and their verification"><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></Card>
+      <Card title="Summary">{data.summary ? <article><Facts rows={[
         ['Changes verified', <Value of={data.summary.changes_verified}/>], ['Changes merged', <Value of={data.summary.changes_merged}/>],
         ['Approvals', <Value of={data.summary.approvals}/>], ['Rejections', <Value of={data.summary.rejections}/>],
         ['Blocker decisions', <Value of={data.summary.blocker_decisions}/>], ['Steps done by the factory', <Value of={data.summary.steps_by_factory}/>]
-      ]}/></article> : <p className="dim">{NOT_DELIVERED}</p>}</section>
+      ]}/></article> : <p className="dim">{NOT_DELIVERED}</p>}</Card>
     </>}</Resource>
   </>
 }
@@ -57,7 +58,7 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
       const facts:[string,ReactNode][] =[['Task', <Value of={task.id}/>], ['Requirement', <Value of={requirement.id}/>], ['Statement', requirement.statement]]
       return <tr key={task.id} aria-selected={task.id === chosen || undefined}>
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
-        <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
+        <td><Status of={task.status}/></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
         {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job}/><LastStop of={task.last_stop}/></td>
         <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
           <Act op="startRun" ids={{project, task:task.id}} facts={facts} job={task.job}/></div></td></>}
@@ -97,16 +98,16 @@ function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inb
 
 export function Projects({query,revision}:{query:string, revision:number}) {
   const loaded = useResource('projects', 'projects' + query, revision)
-  return <section><h2>Registered projects</h2>
+  return <Card title="Registered projects">
     <Resource of={loaded} title="Projects">{data => data.projects.length ? <>
       {!readOnly && <p className="dim">Registry · <Value of={data.registry}/></p>}
       {data.projects.map((entry,index) => <article key={index}>
         <div className="row">{entry.project.id ? <a href={link({screen:'project', project:entry.project.id})}>{entry.project.id} ↗</a> : <Value of={null}/>}
-          <strong className={entry.readable ? 'ok' : 'blocked'}>{entry.readable ? '● readable' : '■ not readable'}</strong></div>
+          <Badge tone={entry.readable ? 'ok' : 'blocked'}>{entry.readable ? '● readable' : '■ not readable'}</Badge></div>
         <p className="dim">Repository <Value of={entry.project.repository}/> · Confidentiality <Value of={entry.project.confidentiality}/>
           {!readOnly && <> · Folder <Value of={entry.project.folder}/></>}</p>
         {entry.error && !readOnly && <p role="alert">{entry.error}</p>}
       </article>)}
     </> : readOnly ? <p className="dim">This snapshot holds no project.</p> : <p className="dim">No project is registered. A project is registered in the terminal: <Command text="factory projects add FOLDER"/></p>}</Resource>
-  </section>
+  </Card>
 }

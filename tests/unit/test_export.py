@@ -106,6 +106,7 @@ def test_export_opens_from_the_folder_without_a_server_read_only_and_without_a_t
     built = (export.DIST / "index.html").read_text(encoding="utf-8")
     assert "window.FACTORY_READ_ONLY=true" in page and page.count("</script>") == 2           # the answers, and the one script
     rest = markup(page)
+    assert not re.search(r"planned|pending decision|RC-P\d", rest, re.I)                         # planned screens are the owner's alone
     assert 'type="module"' not in rest and "<link" not in rest and 'src="' not in rest and "crossorigin" not in rest
     assert "factory-token" not in rest and 'name="factory-token" content=""' in built            # the token belongs to a start of the server
     for script in export.DIST.glob("assets/*.js"):

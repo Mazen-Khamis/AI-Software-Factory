@@ -3,6 +3,7 @@
 import type {Overview as OverviewData} from '../generated/overview'
 import type {Portfolio} from '../generated/portfolio'
 import type {Proposals as ProposalsData} from '../generated/proposals'
+import {Card} from './Card'
 import {readOnly,type Loaded} from './data'
 import {link} from './route'
 import {SessionPanel} from './Session'
@@ -15,12 +16,20 @@ export function rowsOf({portfolio,overview}:Rows) {
   return ready(portfolio)?.projects ?? ready(overview)?.projects
 }
 
+// The totals of the portfolio as the core counts them, one figure each.
+export function Totals({of}:{of?:Portfolio['totals']}) {
+  if (!of) return null
+  const figures:[string,number,string?][] = [['Projects',of.projects], ['Wait for a decision',of.waiting,'attention'], ['Blockers',of.blockers,'blocked'],
+    ['Projects blocked',of.by_status.blocked,'blocked'], ['Projects that need attention',of.by_status.attention,'attention']]
+  return <dl className="totals">{figures.map(([name,value,tone]) => <div key={name}><dt>{name}</dt><dd className={value ? tone : undefined}>{value}</dd></div>)}</dl>
+}
+
 // What the General Manager proposes (RC-017): ranked, with the fact the core found, the reason of its model, the evidence
 // and the command the core prepared. Every command is text to copy, dismissing included: the page starts nothing.
 export function Proposals({data,project}:{data?:ProposalsData, project?:string}) {
   const listed = data?.proposals?.filter(proposal => !project || proposal.project === project)
   const last = data?.last_run
-  return <section><h2>General Manager <small>{listed?.length}</small></h2>
+  return <Card title="General Manager" count={listed?.length}>
     {!data && <p className="dim">Proposals not available. Refresh to retry.</p>}
     {data && <p>{last ? 'Last run ' + last.run + ' at ' + last.created + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
     {listed?.length === 0 && <p>No open proposal.</p>}
@@ -32,14 +41,14 @@ export function Proposals({data,project}:{data?:ProposalsData, project?:string})
       {proposal.command && <Command text={proposal.command} powershell={proposal.powershell}/>}
       {proposal.id && <Command text={'factory gm dismiss ' + proposal.id}/>}
     </details>)}
-  </section>
+  </Card>
 }
 
 export function Lines({portfolio,overview,screen,project,query,revision}:Rows & {screen:string, project?:string, query:string, revision:number}) {
   const rows = rowsOf({portfolio,overview})?.filter(row => !project || row.project.id === project)
   const totals = ready(portfolio)?.totals.projects ?? ready(overview)?.totals?.projects
   const entries = ready(overview)?.projects
-  return <section><h2>{screen === 'mission' ? 'Project lines' : 'Projects'} <small>{totals}</small></h2>
+  return <Card title={screen === 'mission' ? 'Project lines' : 'Projects'} count={totals}>
     <Resource of={either(portfolio,overview)} title="Projects">{() => <>
       {rows?.length === 0 && <p className="dim">No project to show.{!readOnly && ' Register a project to see its work here.'}</p>}
       {rows?.map(row => {
@@ -57,18 +66,18 @@ export function Lines({portfolio,overview,screen,project,query,revision}:Rows & 
         </article>
       })}
     </>}</Resource>
-  </section>
+  </Card>
 }
 
 export function Activity({portfolio,overview,project}:Rows & {project?:string}) {
   const events:Events|undefined = ready(portfolio)?.activity.events ?? ready(overview)?.activity?.events
   const listed = events?.filter(event => !project || event.project === project)
-  return <section><h2>Recent activity</h2>
+  return <Card title="Recent activity">
     <Resource of={either(portfolio,overview)} title="Activity">{() => <>
       {!listed && <p className="dim">Activity not available: the answer holds no events.</p>}
       {listed?.length === 0 && <p className="dim">No events recorded yet.</p>}
       {listed?.slice().sort((a,b) => b.at.localeCompare(a.at)).map(event => <article key={event.project + event.record}>
         <code>{event.project} · {event.at}</code><p>{event.text}</p></article>)}
     </>}</Resource>
-  </section>
+  </Card>
 }

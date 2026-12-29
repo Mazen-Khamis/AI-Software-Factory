@@ -29,6 +29,8 @@ Then open `http://127.0.0.1:8787/`. Mock mode answers with the fixtures of the c
 
 To change the frontend: `npm ci --ignore-scripts` and `npm run build` in `next/`, in the container; see [next/report.md](next/report.md). Nothing is built on the owner's machine.
 
+The frontend has one table of its screens, `next/src/navigation.ts`: those that exist, and those of the [function map](../../../docs/design/function-map.md) that have no source yet, each with its row and, where one is needed, the change record that decides it. Whether something can be used is shown by one component, `Availability.tsx`: available, planned, pending decision, restricted. Planned things show no figure; the switch "Show planned" hides them, and the public view neither shows nor offers them.
+
 ## The boundary to the core
 
 The frontend depends on one thing: the contract `factory/command-center/0` in [`docs/03-architecture/spec/command-center/`](../../../docs/03-architecture/spec/command-center/): [contract.md](../../../docs/03-architecture/spec/command-center/contract.md) says which resources exist and what each field means, `schemas/` the exact form of every answer, `fixtures/` an example per resource and case (the data of mock mode), `openapi.json` the routes.

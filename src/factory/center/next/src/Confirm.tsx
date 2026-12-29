@@ -3,9 +3,10 @@
 // What it shows may change while it is open (issue #149): then it names what changed and waits for a new look.
 import {useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode,type RefObject} from 'react'
 import type {Envelope} from '../generated/envelope'
-import {FIELD_LABEL,LONGEST,operations} from './actions'
+import {FIELD_LABEL,LONGEST,operations,type Operation} from './actions'
 import {followJob,isStarted,post,type Followed} from './data'
 import type {Shown} from './Dialogs'
+import {SignerMark} from './Signer'
 import {Answer,Facts,Value,shell,when} from './shared'
 
 type Phase = 'ask'|'sending'|'job'|'answered'
@@ -41,11 +42,13 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
   const waits = !!now.blocked || changed.length > 0 || (!!field && text === undefined && !typed.trim())
   return <div className="backdrop"><div role="dialog" aria-modal="true" aria-labelledby={title} ref={box}>
     <h2 id={title}>{operation.label}?</h2>
+    <h3>{signs(operation) ? 'What is signed' : 'What runs'}</h3>
     <Facts rows={[...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
+    <WhoSigns operation={operation}/>
     {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
     {phase === 'ask' && <p className="dim">Nothing is sent until you confirm. The page sends the identifiers{field && ' and the ' + FIELD_LABEL[field].toLowerCase()} and
-      nothing else; the core checks everything again and {operation.owner ? 'signs with the key of the session, or refuses' : 'acts with the recording key, or refuses'}.</p>}
+      nothing else; the core checks everything again and {signs(operation) ? 'signs with the key of the session, or refuses' : 'acts with the recording key, or refuses'}.</p>}
     {phase === 'ask' && now.blocked && <p role="alert">■ Not possible now: {now.blocked}.</p>}
     {phase === 'ask' && !now.blocked && changed.length > 0 && <div role="alert"><p>▲ Changed since you opened this dialog:</p>
       <ul>{changed.map(([name,before]) => <li key={name}>{name}, before: <code>{before || 'not shown'}</code></li>)}</ul>
@@ -62,6 +65,19 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
       {phase === 'answered' && <button type="button" onClick={() => onClose(final)}>Close</button>}
     </div>
   </div></div>
+}
+
+// An operation of the owner's authority is signed by the key of the session; a pause or a resume of a plan keeps the recording key
+// and only counts toward the session (ADR-0022).
+const signs = ({owner,kind}:Operation) => !!owner && kind !== 'plan-control'
+
+function WhoSigns({operation}:{operation:Operation}) {
+  const {owner,kind} = operation
+  return <div className="signer"><h3>Who signs</h3>
+    <p>{signs(operation) ? <><SignerMark of="session"/> with the key of the open session, never with the human key</> :
+      <>◇ No approval is signed: the factory records it with the recording key{owner && ', and it counts toward the session'}</>}</p>
+    <p>{kind ? <>Allowed only if the policy lists <code>{kind}</code></> : 'No clause of the policy is needed'}</p>
+  </div>
 }
 
 // What the facts of the dialog say now against what they said when somebody last looked, read as they are drawn.

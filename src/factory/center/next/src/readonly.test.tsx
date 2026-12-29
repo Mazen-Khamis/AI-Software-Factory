@@ -76,7 +76,7 @@ it('FR-194 F2 the snapshot shows a draft with its questions and answers, and no 
 
 // #150 W10: what a visitor reads, on every screen and in every state: no command, no word of the owner's terminal, no path
 // of a machine, no action offered. The fixtures hold commands and folders on purpose: here the page itself must not show them.
-const HINTS = [/\bfactory (serve|approve|plan|run|merge|decide|session|projects|gm|intent|reject|resume|verify)\b/, /terminal/i, /--[a-z]/,
+const HINTS = [/PLANNED|pending decision|show planned|RC-P\d/i, /\bfactory (serve|approve|plan|run|merge|decide|session|projects|gm|intent|reject|resume|verify)\b/, /terminal/i, /--[a-z]/,
   /[A-Z]:\\|\/(home|Users)\//, /\byour?\b/i, /\b(Act|Refresh|Register)\b/, /Write an intent|Answer every|read it$/]
 const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/workflows', '#/evidence', '#/activity', '#/agents', '#/costs',
   '#/projects/trusscalc', '#/projects/trusscalc/session', '#/projects/trusscalc/intent', '#/projects/trusscalc/plans', '#/projects/trusscalc/workflows',
@@ -104,10 +104,29 @@ it.each(Object.keys(STATES).flatMap(state => SCREENS.map(hash => [state,hash])))
     await flush()
     const main = page.container.querySelector('main')!.textContent!
     for (const hint of HINTS) expect(main).not.toMatch(hint)
+    expect(page.container.innerHTML).not.toMatch(HINTS[0])                  // nor in the navigation, the bars or an attribute
     expect(page.container.querySelectorAll('main button, main textarea, main input, main .command, a[href$="/intent"]')).toHaveLength(0)
     page.unmount()
   } finally {
     Object.keys(snapshot).forEach(key => delete snapshot[key])
     Object.assign(snapshot, held)
   }
+})
+
+it('FR-166 the public view offers no switch for planned screens and knows no address of one', async () => {
+  const {unbuilt} = await import('./navigation')
+  for (const key of Object.keys(unbuilt)) {
+    const page = await open('#/projects/trusscalc/' + key)
+    expect(page.container.querySelector('[role=switch]')).toBeNull()
+    expect(page.container.querySelector('main')!.textContent).toContain('Page not available')
+    expect(page.text(), key).not.toContain(unbuilt[key].name)
+    page.unmount()
+  }
+})
+
+it('FR-166 the public view says that it is restricted, naming only the missing authorisation', async () => {
+  const page = await open('#/projects/trusscalc/intent')
+  expect(page.container.querySelector('.status')!.textContent).toContain('◈ Restricted · needs write access')
+  expect(page.container.querySelector('main')!.textContent).toContain('◈ Restricted · needs write access')
+  page.unmount()
 })

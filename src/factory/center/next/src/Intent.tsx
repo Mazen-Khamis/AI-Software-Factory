@@ -3,6 +3,7 @@
 // is read from its branch (resource `draft`), never kept from an answer of this page (FR-164, issue #148).
 import {useState,type ReactNode} from 'react'
 import {Act} from './Act'
+import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {Approved} from './Draft'
 import {STATES,draftPath,stateWord,type Draft} from './drafts'
@@ -10,7 +11,7 @@ import {link} from './route'
 import {JobNow} from './Run'
 import type {Session} from '../generated/session'
 import {SessionFacts,useSession} from './Session'
-import {Facts,Resource,Value,ready,short} from './shared'
+import {Badge,Facts,Resource,Value,ready,short} from './shared'
 
 const TASK = /^TASK-\d{4}$/
 
@@ -22,7 +23,7 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
   const draft = useResource('draft', valid ? draftPath(project,task) + query : undefined, revision)
   const job = ready(draft)?.job
   return <>
-    <section><h2>Intent for a task of {project}</h2><article>
+    <Card title={'Intent for a task of ' + project}><article>
       <label>Task identifier, for example TASK-0004 <input value={task} onChange={event => name(event.target.value.trim())} pattern="TASK-\d{4}"
         aria-invalid={task !== '' && !valid}/></label>
       {task !== '' && !valid && <p role="alert">A task identifier is TASK- and four digits.</p>}
@@ -34,20 +35,20 @@ export function Intent({project,query,revision,task:named}:{project:string, quer
       <p className="dim">An intent of at most 4,000 characters is written on the branch draft/{valid ? task : 'TASK-…'} with the recording key and
         starts the drafting job; the job is followed here until it ends. The answers to its questions go the same way. If a job ended without a
         result, continue the draft.</p>
-    </article></section>
-    <section><h2>Draft of {valid ? task : 'the task'}</h2>
+    </article></Card>
+    <Card title={'Draft of ' + (valid ? task : 'the task')}>
       {valid ? <DraftNow loaded={draft} project={project} task={task} session={ready(session)}/> :
         <p className="dim">{readOnly ? 'The drafts are on their own screen' : 'Name a task to see where its draft is; every draft is listed'} in <a href={link({screen:'drafts', project})}>Drafts</a>.</p>}
-    </section>
-    <section><h2>Session that signs the approvals</h2>
+    </Card>
+    <Card title="Session that signs the approvals">
       <Resource of={session} title="Session">{data => <SessionFacts project={project} session={data}/>}</Resource>
-    </section>
-    <section><h2>States of the task</h2><article>
+    </Card>
+    <Card title="States of the task"><article>
       <p className="dim">Once the draft is approved, the task is on the default branch; approving its states lets a run start.</p>
       {valid && <div className="controls"><Act op="approveStates" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} session={ready(session)}/>
         <Act op="startRun" job={job} ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]}/></div>}
       <p><a href={link({screen:'plans', project})}>Approve a plan with its budget in Plans →</a></p>
-    </article></section>
+    </article></Card>
   </>
 }
 
@@ -60,7 +61,7 @@ function DraftNow({loaded,project,task,session}:{loaded:Loaded<Draft>, project:s
 
 function DraftView({draft,project,session}:{draft:Draft, project:string, session?:Session}) {
   const ids = {project, task:draft.task, head:draft.head}
-  const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['State', <strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>],
+  const facts:[string,ReactNode][] = [['Task', <Value of={draft.task}/>], ['State', <Badge tone={STATES[draft.state]?.tone}>{stateWord(draft)}</Badge>],
     ['Waits for', <Value of={draft.waits_for}/>], ['Branch', <Value of={draft.branch}/>], ['Head commit', <Value of={draft.head} format={short}/>],
     ['Requirement', <Value of={draft.requirement}/>], ['Plan', <Value of={draft.plan?.plan ?? null}/>], ['Rejections', <Value of={draft.rejections}/>]]
   const page = link({screen:'drafts', project, task:draft.task})

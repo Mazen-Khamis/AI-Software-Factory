@@ -4,6 +4,7 @@
 import {useId,type ReactNode} from 'react'
 import type {Envelope} from '../generated/envelope'
 import {OPEN_SESSION,operations,type Ids,type Op} from './actions'
+import {Availability} from './Availability'
 import {readOnly} from './data'
 import {useDialog} from './Dialogs'
 import {blockedBy,type ServerJob} from './Run'
@@ -27,11 +28,9 @@ export function Act({op,ids,facts = [],session,text,blocked,job,onAnswer}:Props)
   const open = useDialog({op, ids, facts:[...facts, ...signed], text, blocked:why ?? (closed ? 'no session is open any more' : undefined),
     onAnswer:answer => { onAnswer?.(answer); refresh() }})
   if (readOnly) return null
-  if (why) return <span className="no-session">
+  if (why) return <span className="held">
     <button type="button" disabled aria-describedby={reason}>{operation.label}</button><span className="dim" id={reason}>{why}</span></span>
-  if (closed) return <span className="no-session">
-    <button type="button" disabled>{operation.label}</button>
-    <span className="dim"> {session ? 'no session' : 'session not available'} · start <Command text={OPEN_SESSION}/> or
-      run <Command text={operation.command(ids)}/></span></span>
+  if (closed) return <Availability state="restricted" text="an open session" action={operation.label}>
+    <span className="dim">{!session && 'session not available · '}start <Command text={OPEN_SESSION}/> or run <Command text={operation.command(ids)}/></span></Availability>
   return <button type="button" onClick={open}>{operation.label}</button>
 }
