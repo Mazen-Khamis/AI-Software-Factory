@@ -24,7 +24,7 @@ from factory import code_graph, general_manager, session as session_module, shel
 from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, stops, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
-from factory.center import resources
+from factory.center import resources, stopping
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
 _WITH_THE_CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
@@ -123,8 +123,9 @@ def core_environment() -> dict[str, str]:
 def run_core(words: list[str], timeout: float = CORE_TIMEOUT) -> dict[str, Any]:
     """The JSON answer of the core to the command line `words`, in a process of its own without a terminal."""
     try:
-        done = subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
-                              env=core_environment(), timeout=timeout)
+        done = stopping.CLICKS.run(words, stdin=subprocess.DEVNULL, env=core_environment(), timeout=timeout)
+    except stopping.Closed:
+        return _core_not_answered("the server stops; nothing was handed to the core")
     except subprocess.TimeoutExpired:
         return _core_not_answered(f"the core did not answer within {timeout:.0f} seconds; look at the terminal of factory serve")
     try:
@@ -162,20 +163,24 @@ class LiveAdapter:
     def __init__(self, project: Path, run: Callable[..., dict[str, Any]] = run_command,
                  decide: Callable[..., dict[str, Any]] = run_decision) -> None:
         self.project, self.run, self._decide = project, run, decide
-        self._derived_from, self._answers = None, {}
+        self._kept: tuple[str | None, dict] = (None, {})    # a state and its answers, always replaced together
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
             case: str | None = None, task: str | None = None) -> dict[str, Any]:
-        """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed)."""
+        """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed). Several requests
+        ask at once: each stays with the answers of the state it found, so it never writes an old answer among the new ones.
+        Two may derive the same answer; a lock would hold up every other resource for seconds."""
         if resource == "proposals":
             return proposals_answer(self.run)
         now = self.state()
-        if now != self._derived_from:
-            self._derived_from, self._answers = now, {}
+        derived_from, answers = self._kept
+        if now != derived_from:
+            answers = {}
+            self._kept = now, answers
         key = (resource, project, requirement or task)
-        if key not in self._answers:
-            self._answers[key] = self._derive(resource, project, requirement or task)
-        return self._answers[key]
+        if key not in answers:
+            answers[key] = self._derive(resource, project, requirement or task)
+        return answers[key]
 
     def state(self) -> str:
         """What the answers are derived from: the commits of the branches and of the draft branches, the configuration of the

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from factory.adapters.claude_code import PlatformError
 from factory.application import alone, carry_on as rule, plan_run as looks, seams
 from factory.application.context import Context
 from factory.application import config
@@ -20,6 +21,7 @@ from factory.center import carry_on, jobs, plans_service
 from factory.center.plans_service import PlanService
 from factory.cli import app
 from factory.cli.output import Output
+from factory.draft import DraftError
 from helpers.cli_project import CliProject, REPO
 from helpers.fake_draft import FakeDraftPlatform
 from helpers.task_project import TASK
@@ -297,6 +299,126 @@ def test_a_drafting_job_that_wrote_nothing_is_not_paid_for_again_by_the_server(d
     server.settle()
     assert server.asked == [f"intent {NEW} --collect"] and len(drafting.drafting.dispatches) == 1
     assert any("the agent changed nothing" in line for line in server.said)
+
+
+BOUND = carry_on.DRAFT_PAUSES[-1] + carry_on.TICK       # seconds a result may wait after a look that failed
+
+
+def left_alone(made):
+    """An intent whose drafting job ended on GitHub while nobody followed it."""
+    with made.monkeypatch.context() as patch:
+        patch.setattr("factory.draft.apply_patch", lambda *arguments: (_ for _ in ()).throw(KeyboardInterrupt()))
+        made.factory("intent", NEW, INTENT)
+    assert len(made.drafting.dispatches) == 1 and not questions_there(made)
+
+
+def questions_there(made):
+    return "questions.md" in made.project.git("ls-tree", "-r", "--name-only", f"draft/{NEW}")
+
+
+def look_for(server, count):
+    """So many looks, half a minute apart."""
+    for _ in range(count):
+        server.watcher.look()
+        until(lambda: not server.jobs.running())
+        server.time += 30
+
+
+def seconds_until_collected(server, most=900):
+    """How long the result waits when nobody clicks and the server looks at its pace."""
+    begun = server.time
+    while not questions_there(server.made):
+        assert server.time - begun < most, "the result is never taken"
+        server.watcher.look()
+        until(lambda: not server.jobs.running())
+        server.time += carry_on.TICK
+    return server.time - begun
+
+
+@pytest.mark.req("FR-179", "FR-191")
+def test_issue_172_the_result_is_taken_at_once_when_the_click_that_followed_the_job_ends_without_it(drafting):
+    """Issue #172 (V2): the pauses grew while the job of the click ran, and went on for minutes after it had ended."""
+    server = in_a_session(drafting)
+    left_alone(drafting)
+    ended = threading.Event()
+    lost = {"outcome": "environment", "data": {}, "next": None, "error": {"code": "core_not_answered", "text": "no answer within 1800 seconds"}}
+    server.jobs.start("submitIntent", f"{drafting.project.repo}/{NEW}", lambda: ended.wait(60) and lost)
+    for _ in range(60):
+        server.watcher.look()
+        server.time += 30
+    assert server.asked == []
+    ended.set()
+    until(lambda: not server.jobs.running())
+    assert seconds_until_collected(server) <= 2 * carry_on.TICK and server.asked == [f"intent {NEW} --collect"]
+
+
+@pytest.mark.req("FR-179", "FR-191")
+@pytest.mark.parametrize("failure", ["not listed yet", "push refused", "GitHub does not answer", "main cannot be followed"])
+def test_issue_172_a_look_that_failed_delays_the_result_by_two_minutes_at_most(drafting, failure):
+    """Issue #172 (V2): no branch moves here; before, the first two were never tried again, and nothing was while main was unreachable."""
+    server = in_a_session(drafting)
+    left_alone(drafting)
+    with drafting.monkeypatch.context() as patch:
+        if failure == "not listed yet":
+            patch.setattr(drafting.drafting, "runs", lambda run_id: [])
+        elif failure == "push refused":
+            patch.setattr("factory.draft._push", lambda *arguments: (_ for _ in ()).throw(DraftError("the push was refused")))
+        elif failure == "GitHub does not answer":
+            patch.setattr(drafting.drafting, "runs", lambda run_id: (_ for _ in ()).throw(PlatformError("no answer")))
+        else:
+            server.answers["pull"] = {"outcome": "platform", "data": {}, "next": None, "error": {"code": "origin_unreachable", "text": "no answer"}}
+            patch.setattr(drafting.drafting, "runs", lambda run_id: (_ for _ in ()).throw(PlatformError("no answer")))
+        look_for(server, 30)
+        assert not questions_there(drafting)
+    assert seconds_until_collected(server) <= BOUND and len(drafting.drafting.dispatches) == 1
+
+
+@pytest.mark.req("FR-191")
+def test_issue_172_records_that_could_not_be_read_once_are_read_again(drafting):
+    """Issue #172 (V2): when the first look after the start failed, the server never looked again until a branch moved."""
+    server = in_a_session(drafting)
+    left_alone(drafting)
+    read, failed = server.watcher._read, []
+
+    def once_unreadable(project, *words):
+        if not failed:
+            failed.append(words)
+            return {"outcome": "environment", "data": {}, "next": None, "error": {"code": "file_held", "text": "another program holds a file"}}
+        return read(project, *words)
+
+    server.watcher._read = once_unreadable
+    assert seconds_until_collected(server) <= carry_on.READ_AGAIN + 2 * carry_on.TICK
+
+
+@pytest.mark.req("FR-179", "FR-191")
+def test_issue_172_a_job_a_click_started_later_is_collected_too_and_none_is_started_by_the_server(drafting):
+    """Issue #172 (V2): the first job wrote nothing, which was final; the click started a second one and did not live to its end."""
+    server = in_a_session(drafting)
+    drafting.drafting.fail_with = "the agent changed nothing"
+    drafting.factory("intent", NEW, INTENT)
+    server.settle()
+    tried = len(server.asked)
+
+    def click():
+        with drafting.monkeypatch.context() as patch:
+            patch.setattr("factory.draft.apply_patch", lambda *arguments: (_ for _ in ()).throw(DraftError("the push was refused")))
+            return in_this_process(drafting.project.repo, "intent", NEW)
+
+    server.jobs.start("continueDraft", f"{drafting.project.repo}/{NEW}", click)
+    until(lambda: not server.jobs.running())
+    assert len(drafting.drafting.dispatches) == 2 and not questions_there(drafting)
+    assert seconds_until_collected(server) <= 2 * carry_on.TICK
+    assert len(drafting.drafting.dispatches) == 2 and len(server.asked) == tried + 1
+
+
+@pytest.mark.req("FR-179", "FR-182")
+def test_issue_172_a_result_that_never_applies_is_not_asked_for_for_ever(drafting):
+    """Issue #172 (V2): a refusal is tried as often as every other one, and no new job is started."""
+    server = in_a_session(drafting)
+    left_alone(drafting)
+    drafting.monkeypatch.setattr("factory.draft.apply_patch", lambda *arguments: (_ for _ in ()).throw(DraftError("it does not apply")))
+    look_for(server, 80)
+    assert len(server.asked) == carry_on.TRIES + 1 and len(drafting.drafting.dispatches) == 1
 
 
 # ---------------------------------------------------------------- the session, time, and the stop

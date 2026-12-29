@@ -1,6 +1,6 @@
 """The operations of IR-035 in `factory serve`: each in the pattern of IR-028 (RC-018, RC-019; ADR-0018, ADR-0022).
 
-The process of the core is stood in for at `subprocess.run`: the test sees the words and the environment it would get and
+The process of the core is stood in for at `stopping.CLICKS.run`: the test sees the words and the environment it would get and
 gives the answer of the command line. The words of the session (`approve task --session`, `decide --session`, `plan
 pause --session`, ...) come with the core of another package; the routes build them as the shared contract names them.
 One test starts the real process of the core with a word main's command line knows. Nothing calls GitHub or a model.
@@ -68,15 +68,13 @@ DONE = {"schema": "factory/cli/1", "command": "x", "outcome": "done", "data": {"
 
 
 class Core:
-    """Stands in for the process of the core at `subprocess.run`: the words, the options and the text files it was started with."""
+    """Stands in for the process of the core at `stopping.CLICKS.run`: the words, the options and the text files it was started with."""
 
     def __init__(self, monkeypatch, answer=DONE):
-        self.calls, self.answer, self.other = [], answer, subprocess.run
-        monkeypatch.setattr(adapters.subprocess, "run", self)
+        self.calls, self.answer = [], answer
+        monkeypatch.setattr(adapters.stopping.CLICKS, "run", self)
 
     def __call__(self, words, **options):
-        if words[1:3] != ["-m", "factory.cli"]:
-            return self.other(words, **options)                     # Git, for a real project: not the core
         files = {word: Path(word).read_text(encoding="utf-8") for word in words if word.endswith("text.md")}
         self.calls.append((words, options, files))
         return subprocess.CompletedProcess(words, 0, stdout=json.dumps(self.answer))
@@ -285,7 +283,7 @@ def test_the_answer_of_the_core_is_returned_unchanged_in_the_envelope_and_a_core
         core.answer = refused
         status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
         assert status == 409 and answer["data"] == {} and (answer["next"], answer["error"]) == (refused["next"], refused["error"])
-        monkeypatch.setattr(adapters.subprocess, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
+        monkeypatch.setattr(adapters.stopping.CLICKS, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
         status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
     assert status == 503 and answer["error"]["code"] == "core_not_answered" and "exit code 2" in answer["error"]["text"]
 
