@@ -157,7 +157,15 @@ Screenshots of each changed screen in dark and light and of the states that matt
 
 ## 7. What was tested
 
-RESULTS
+In the container of this package (Linux, Python 3.12, Node 24), on aaa6a40, the last commit that changes code or tests:
+
+| Check | Result |
+|---|---|
+| Whole unit suite | `3369 passed, 18 skipped in 646.91s` |
+| Page tests | 12 files, `435 passed` |
+| Clean install and second build in a new folder (`test_next.py`) | `dist/` is the same byte for byte |
+| `actionlint`, `make_gate_script.py --check`, `check_packages.py`, `ai_use_log.py` | passed |
+| `check_protected_files.py`, against `origin/main` and `origin/wp/c2-v4` | no finding |
 
 Seen in Edge, with the data of the mock and the export of a test project: the pictures here, the overview in light, and the decisions at a width of 480 pixels without sideways scrolling. In both, the browser reported all three fonts as loaded.
 
