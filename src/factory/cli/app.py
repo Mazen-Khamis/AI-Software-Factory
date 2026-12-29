@@ -277,7 +277,8 @@ def build_parser() -> Parser:
                "exactly the files that differ, signed with your human key and checked first; then, after your confirmation, "
                "\"Do not allow bypassing the above settings\" of main is lifted, the commit pushed, and the setting set again at "
                "once and read back; then the check of factory shipped. Stops at the first error and says what it left; run it "
-               "again to go on. Only for you, in a terminal of your own, from a clean main of the factory (ADR-0014).")
+               "again to go on. Only for you, in a terminal of your own, while no factory serve runs, from a clean main of the "
+               "factory (ADR-0014).")
     made.add_argument("--dry-run", action="store_true", default=False, dest="dry_run",
                       help="show the files and the steps and change nothing, locally or on GitHub")
     add("pull", commands.pull, "Bring the local main forward to the one of origin: fetch, then fast-forward only. Never a merge "

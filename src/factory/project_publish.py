@@ -22,6 +22,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -31,7 +32,7 @@ from factory.records_branch import SIGNERS_PATH
 OWNER_BRANCH = "owner/factory-init"
 COMMIT_MESSAGE = "Set up the factory"
 REMOTE = "origin"
-PUSH_LIMIT = 120                               # seconds a push of `factory ship` may take, whatever the transport
+PUSH_LIMIT = 80                                # seconds a push of `factory ship` may take, whatever the transport
 PROTOCOLS = "https:ssh"                        # by which `factory ship` reaches origin
 SSH_UNASKED = "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
 # What the configuration of a clone may hold for `factory ship`: what Git, `factory init` and an editor write into it and what
@@ -113,21 +114,25 @@ def push(repo: Path | str, branch: str) -> None:
 
 
 def push_commit(repo: Path | str, commit: str, branch: str, name: str, *, rehearse: bool = False,
-                stop: Callable[[], bool] = lambda: False) -> None:
+                stop: Callable[[], bool] = lambda: False, until: float = float("inf")) -> None:
     """Push the commit as the head of the branch of `name` on GitHub, never by force. With `rehearse`, nothing is pushed.
 
     Both run under the same conditions, so that what stops the push is found by the rehearsal: a plain clone, no hook, no
-    question to anybody, at most PUSH_LIMIT seconds. Raises PushEnded at the limit, or when `stop()` holds.
+    question to anybody, at most PUSH_LIMIT seconds and not beyond the moment `until` of `time.monotonic()`. Raises PushEnded when the
+    time is over, or when `stop()` holds.
     """
     settings = require_plain_clone(repo, name)
     command, environment = _draft().git_call(
         repo, "push", "--no-verify", "--quiet", "--no-follow-tags", "--recurse-submodules=no", *(["--dry-run"] if rehearse else []),
         REMOTE, f"{commit}:refs/heads/{branch}", env=origin_protocols(), user_config=True)
+    seconds = min(PUSH_LIMIT, until - time.monotonic())
+    if seconds <= 0:
+        raise PublishError(f"the push of {commit[:7]} to {branch} was not started: no time was left for it")
     try:
-        done = bounded_run.run(command, PUSH_LIMIT, _unasked(environment, settings), stop)
+        done = bounded_run.run(command, seconds, _unasked(environment, settings), stop)
     except bounded_run.Ended:
         raise PushEnded(f"the push of {commit[:7]} to {branch} was ended: "
-                        + ("it was interrupted" if stop() else f"it was not done after {PUSH_LIMIT} seconds")) from None
+                        + ("it was interrupted" if stop() else f"it was not done after {seconds:.0f} seconds")) from None
     except OSError as exc:
         raise PublishError(f"the push of {commit[:7]} to {branch} could not be started: {exc}") from None
     if done.returncode != 0:

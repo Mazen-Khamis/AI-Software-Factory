@@ -6,6 +6,7 @@ administrators: a hook of the bare repository asks for the setting the fake hold
 
 import copy
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -23,7 +24,7 @@ from factory.application import alone, config, guard, seams, ship
 from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import Context
 from factory.application.errors import Refused
-from factory.center import routes
+from factory.center import routes, server
 from factory.cli import commands
 from factory.project_publish import PublishError
 from factory.project_setup import shipped_files
@@ -92,11 +93,11 @@ class Shipping:
 
     def on_push(self, act):
         """`act` gets the real push of the window as a function and decides what becomes of it."""
-        def push_commit(repo, commit, branch, name, *, rehearse=False, stop=lambda: False):
+        def push_commit(repo, commit, branch, name, *, rehearse=False, stop=lambda: False, until=float("inf")):
             self.pushes.append(("rehearsed" if rehearse else "pushed", self.github.protection["enforce_admins"]["enabled"]))
             if rehearse:
                 return project_publish.push_commit(repo, commit, branch, name, rehearse=True)
-            return act(lambda: project_publish.push_commit(repo, commit, branch, name, stop=stop))
+            return act(lambda: project_publish.push_commit(repo, commit, branch, name, stop=stop, until=until))
         self.monkeypatch.setattr(ship, "push_commit", push_commit)
 
     def context(self):
@@ -130,7 +131,7 @@ def made(tmp_path, monkeypatch, capsys):
 
 # --------------------------------------------------------------- the whole way
 
-@pytest.mark.req("FR-033", "SR-023", "SR-024")
+@pytest.mark.req("FR-033", "SR-023", "SR-024", "SR-057")
 def test_ship_brings_the_files_by_one_signed_commit_and_lifts_the_protection_for_the_push_only(made):
     """Issue #153: the whole way passes."""
     answer = made.ship("--json")
@@ -174,7 +175,7 @@ def test_ship_says_that_the_states_need_a_new_approval_and_a_repeat_makes_the_ch
     assert made.github.sent == [LIFT, RESET]
 
 
-@pytest.mark.req("SR-023")
+@pytest.mark.req("SR-023", "SR-057")
 def test_dry_run_shows_exactly_what_a_run_does_and_changes_nothing(made, monkeypatch):
     monkeypatch.setattr(seams, "stdin_is_terminal", lambda: False)          # it reads only, so it needs no person
     answer = made.ship("--dry-run", answers=())
@@ -247,7 +248,7 @@ def test_a_refusal_that_names_a_pull_says_that_the_pull_is_not_done(made, behind
     assert "pull --ff-only origin main" in answer.next
 
 
-@pytest.mark.req("SR-023")
+@pytest.mark.req("SR-023", "SR-057")
 def test_nothing_differs_and_a_declined_confirmation_change_nothing(made):
     declined = made.ship(answers=(False,))
     assert declined.code == 0 and made.untouched() and "nothing was pushed and no setting was changed" in declined.out
@@ -359,7 +360,7 @@ def held_file(made):
     made.monkeypatch.setattr(Path, "open", refuse)
 
 
-@pytest.mark.req("SR-023", "FR-033", "SR-006")
+@pytest.mark.req("SR-023", "FR-033", "SR-006", "SR-057")
 @pytest.mark.parametrize("spoil, code, error", [
     (no_terminal, 3, "no_terminal"), (dirty_factory, 3, "checkout_not_released"), (unmerged_factory, 1, "factory_not_merged"),
     (factory_without_origin, 1, "factory_not_merged"), (changed_file, 1, "project_not_clean"), (unknown_file, 1, "project_not_clean"),
@@ -375,7 +376,7 @@ def test_ship_is_refused_before_anything_changes(made, spoil, code, error):
     assert answer.json["next"]
 
 
-@pytest.mark.req("SR-006", "SR-055")
+@pytest.mark.req("SR-006", "SR-055", "SR-057")
 @pytest.mark.parametrize("arguments", [(), ("--dry-run",)])
 def test_the_server_and_what_it_starts_never_ship(made, monkeypatch, arguments):
     monkeypatch.setenv(NO_HUMAN_KEY, "1")
@@ -417,7 +418,136 @@ def test_a_protection_that_was_left_lifted_is_set_again_also_while_a_run_is_foll
     assert refused.json["error"]["code"] == "at_work" and made.protected and made.pushes == []
 
 
+@pytest.mark.req("SR-057")
+def test_ship_is_refused_while_a_server_runs_that_was_started_elsewhere(made):
+    """A process of its own, as in another window. The sign goes with the process, also when it is killed."""
+    serve = subprocess.Popen([sys.executable, "-m", "factory.cli", "serve", "--port", "0", "--project", str(made.project.repo),
+                              "--repo", "owner/trusscalc"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        until = time.monotonic() + 30
+        while not alone.ports_served():
+            assert serve.poll() is None and time.monotonic() < until, serve.stdout.read().decode() if serve.poll() is not None else ""
+            time.sleep(0.1)
+        refused = made.ship("--json", answers=())
+        assert refused.code == 1 and refused.json["error"]["code"] == "server_running" and made.untouched(), refused
+        assert "pushed nothing and did not lift" in refused.json["error"]["text"] and "Ctrl+C" in str(refused.json["next"])
+        assert made.ship("--dry-run", answers=()).code == 0                  # it reads only
+    finally:
+        serve.kill()
+        serve.communicate(timeout=30)
+    assert alone.ports_served() == [] and made.ship().code == 0 and made.shipped()
+
+
+@pytest.mark.req("SR-057")
+def test_a_server_that_starts_while_the_owner_is_asked_stops_ship_before_the_lift(made, monkeypatch):
+    running = alone.serving(8787)
+    monkeypatch.setattr(commands, "confirm", lambda out, question: running.__enter__() or True)
+    answer = made.ship("--json")
+    running.__exit__(None, None, None)
+    assert answer.json["error"]["code"] == "server_running" and made.untouched() and made.pushes == [("rehearsed", True)], answer
+
+
+@pytest.mark.req("SR-057")
+def test_a_protection_that_was_left_lifted_is_set_again_also_while_a_server_runs(made):
+    left_lifted(made)
+    with alone.serving(8787):
+        refused = made.ship("--json", answers=(True,))
+    assert refused.json["error"]["code"] == "server_running" and made.protected and made.github.sent == [RESET] and made.pushes == []
+
+
+@pytest.mark.req("SR-057", "IR-025")
+def test_serve_holds_its_sign_from_the_port_to_its_end_and_the_mock_holds_none(made, monkeypatch):
+    seen = []
+    monkeypatch.setattr(server, "start", lambda bound, *args, **options: seen.append(
+        alone.ports_served() == [bound.server_address[1]]) or "http://127.0.0.1/")
+    assert made.cli.factory("serve").code == 0 and made.cli.factory("serve", "--mock").code == 0
+    assert seen == [True, False] and alone.ports_served() == []
+
+
+@pytest.mark.req("SR-057")
+def test_the_lift_comes_after_the_checks_the_rehearsal_and_the_confirmation(made, monkeypatch):
+    steps, judge, lift = [], ship._judge, made.github.set_enforce_admins
+    monkeypatch.setattr(ship, "_judge", lambda *args: (steps.append("judged"), judge(*args))[1])
+    monkeypatch.setattr(commands, "confirm", lambda out, question: (steps.extend([*made.pushes, "confirmed"]), True)[1])
+    monkeypatch.setattr(made.github, "set_enforce_admins", lambda branch, enabled: (steps.append(enabled), lift(branch, enabled)))
+    assert made.ship().code == 0
+    assert steps == ["judged", ("rehearsed", True), "confirmed", False, True, "judged"]
+
+
+def no_answer(*args, **options):
+    raise GitHubError("gh api could not be run: TimeoutExpired")
+
+
+@pytest.mark.req("SR-057")
+@pytest.mark.parametrize("call", ["branch_protection", "branch", "token_scopes"])
+def test_a_stop_because_github_does_not_answer_names_the_state_it_left(made, monkeypatch, call):
+    monkeypatch.setattr(made.github, call, no_answer)
+    answer = made.ship("--json", answers=())
+    assert answer.code == 4 and made.untouched(), answer
+    assert "this run pushed nothing and did not lift the protection of main" in answer.json["error"]["text"]
+
+
+@pytest.mark.req("SR-057")
+def test_a_stop_because_another_process_works_names_the_state_it_left(made):
+    with alone.alone(made.context()):
+        answer = made.ship("--json", answers=())
+    assert answer.json["error"]["code"] == "at_work" and "did not lift the protection of main" in answer.json["error"]["text"]
+
+
+@pytest.mark.req("SR-057")
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
+def test_no_answer_to_setting_it_again_says_that_the_protection_is_still_lifted(made, monkeypatch, stop):
+    left_lifted(made)
+
+    def confirm(out, question):
+        raise stop
+    monkeypatch.setattr(commands, "confirm", confirm)
+    answer = made.ship()
+    assert answer.code == 1 and "is already lifted" in answer.out and answer.next == RESTORE and made.github.sent == []
+
+
+@pytest.mark.req("SR-057")
+def test_an_error_after_the_push_names_the_state_it_left(made, monkeypatch):
+    def broken(*args):
+        raise OSError("no space left")
+    monkeypatch.setattr(ship, "_finish", broken)
+    answer = made.ship("--json")
+    assert made.shipped() and answer.code == 3
+    assert "is on main and the protection is set again; only the check is missing" in answer.json["error"]["text"]
+
+
 # ------------------------------------------- while the protection is lifted
+
+@pytest.mark.req("SR-057")
+def test_the_time_of_the_lift_counts_for_the_window_and_a_push_that_hangs_is_ended_within_it(made, monkeypatch):
+    """A slow answer to the lift leaves less time for the push: 4 seconds of window, 2 of them used."""
+    monkeypatch.setattr(ship, "SET_AGAIN", ship.WINDOW - 4)
+    trace, send, moments = hang(made, "pre-receive"), made.github.set_enforce_admins, []
+
+    def slow(branch, enabled):
+        moments.append(time.monotonic())
+        if not enabled:
+            time.sleep(2)
+        send(branch, enabled)
+    monkeypatch.setattr(made.github, "set_enforce_admins", slow)
+    answer = made.ship("--json")
+    assert re.search("it was not done after [012] seconds", answer.json["error"]["text"]), answer
+    assert 3.5 < moments[1] - moments[0] < 10 and made.github.sent == [LIFT, RESET] and nothing_runs(trace)
+
+
+@pytest.mark.req("SR-057")
+def test_a_push_does_not_start_when_no_time_is_left_for_it(made, monkeypatch):
+    monkeypatch.setattr(ship, "SET_AGAIN", ship.WINDOW)
+    answer = made.ship()
+    assert answer.code == 1 and "no time was left for it" in answer.out and made.protected and made.cli.remote_main() == made.before
+
+
+@pytest.mark.req("SR-057")
+def test_the_window_is_at_most_120_seconds_with_every_program_at_its_limit():
+    end_of_a_program = 5                                                     # `bounded_run._reap`
+    assert ship.WINDOW == 120 and ship.SET_AGAIN > end_of_a_program + verification.PROTECTION_LIMIT
+    assert project_publish.PUSH_LIMIT <= ship.WINDOW - ship.SET_AGAIN and ship.PAUSES[0] == 0
+
 
 def refused_push(push):
     raise PublishError("the push of main was refused: remote: GH006")
@@ -432,7 +562,7 @@ def raised_interruption(push):
     raise KeyboardInterrupt
 
 
-@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.req("FR-033", "SR-023", "SR-057")
 @pytest.mark.parametrize("act, code, said", [
     (refused_push, 1, "GH006"), (interrupted_push, 130, "interrupted"), (raised_interruption, 1, "KeyboardInterrupt")])
 def test_a_push_that_fails_leaves_main_protected_and_as_it_was_and_the_next_run_goes_on(made, act, code, said):
@@ -446,7 +576,7 @@ def test_a_push_that_fails_leaves_main_protected_and_as_it_was_and_the_next_run_
     assert made.ship().code == 0 and made.shipped()
 
 
-@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.req("FR-033", "SR-023", "SR-057")
 def test_ctrl_c_during_a_push_that_arrives_and_a_window_closed_before_the_check_are_checked_by_the_next_run(made):
     """Pushed but not checked: the run says so; after the pull it names, the next one makes the check."""
     made.on_push(lambda push: (push(), signal.raise_signal(signal.SIGINT)))
@@ -459,7 +589,7 @@ def test_ctrl_c_during_a_push_that_arrives_and_a_window_closed_before_the_check_
     assert checked.code == 0 and "all checks hold" in checked.out and made.github.sent == [LIFT, RESET]
 
 
-@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.req("FR-033", "SR-023", "SR-057")
 def test_ctrl_c_during_the_lift_pushes_nothing_and_sets_the_protection_again(made, monkeypatch):
     lift = made.github.set_enforce_admins
 
@@ -472,7 +602,7 @@ def test_ctrl_c_during_the_lift_pushes_nothing_and_sets_the_protection_again(mad
     assert made.cli.remote_main() == made.before
 
 
-@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.req("FR-033", "SR-023", "SR-057")
 @pytest.mark.parametrize("lifted", [True, False], ids=["it was lifted all the same", "it was refused"])
 def test_an_unclear_answer_to_the_lift_is_followed_by_setting_it_again(made, monkeypatch, lifted):
     send = made.github.set_enforce_admins
@@ -502,13 +632,13 @@ def restore_fails(made, times):
     return left
 
 
-@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.req("FR-033", "SR-023", "SR-057")
 def test_setting_the_protection_again_is_tried_several_times_and_counts_only_when_read_back(made):
     left = restore_fails(made, len(ship.PAUSES) - 1)
     assert made.ship().code == 0 and left == [0] and made.shipped()
 
 
-@pytest.mark.req("FR-033", "SR-023")
+@pytest.mark.req("FR-033", "SR-023", "SR-057")
 @pytest.mark.parametrize("push_fails", [False, True])
 def test_a_protection_that_stays_lifted_ends_with_the_command_and_the_page_and_the_next_run_repairs_it(made, push_fails):
     left = restore_fails(made, len(ship.PAUSES))
@@ -592,7 +722,7 @@ def nothing_runs(trace):
     return size > 0 and trace.stat().st_size == size
 
 
-@pytest.mark.req("SR-023", "FR-033")
+@pytest.mark.req("SR-023", "FR-033", "SR-057")
 def test_a_push_that_hangs_is_ended_with_its_children_and_the_protection_is_set_again(made, monkeypatch):
     """Issue #153: the restore must not wait for a transport that stands still."""
     monkeypatch.setattr(project_publish, "PUSH_LIMIT", 2)
@@ -605,14 +735,14 @@ def test_a_push_that_hangs_is_ended_with_its_children_and_the_protection_is_set_
     assert nothing_runs(trace)
 
 
-@pytest.mark.req("SR-023", "FR-033")
+@pytest.mark.req("SR-023", "FR-033", "SR-057")
 def test_a_commit_that_arrived_before_its_push_was_ended_is_found_on_main(made, monkeypatch):
     monkeypatch.setattr(project_publish, "PUSH_LIMIT", 2)
     trace = hang(made, "post-receive")                                      # main has moved when this hook runs
     assert made.ship().code == 0 and made.shipped() and nothing_runs(trace)
 
 
-@pytest.mark.req("SR-023", "FR-033")
+@pytest.mark.req("SR-023", "FR-033", "SR-057")
 def test_an_interruption_ends_a_push_that_hangs_long_before_its_limit(made):
     trace = hang(made, "pre-receive")
 
@@ -636,7 +766,7 @@ def test_no_program_planted_in_the_clone_runs(made):
     assert answer.code == 0 and not ran.exists(), ran.read_text() if ran.exists() else answer
 
 
-@pytest.mark.req("SR-023", "FR-033")
+@pytest.mark.req("SR-023", "FR-033", "SR-057")
 @pytest.mark.parametrize("variable", ["GIT_ASKPASS", "SSH_ASKPASS"])
 def test_credentials_that_must_be_asked_for_are_found_before_the_lift(made, monkeypatch, variable):
     class Asks(BaseHTTPRequestHandler):
