@@ -67,13 +67,18 @@ def branch_name(work_order: dict[str, Any]) -> str:
     return name
 
 
+def listed_head(listed: str, ref: str) -> str | None:
+    """The commit of exactly this ref in the output of `git ls-remote`, or None. Git matches a name also at the end of a longer
+    one: `refs/heads/a/refs/heads/main` is listed, and first, for `refs/heads/main`."""
+    return next((commit for commit, name in map(str.split, listed.splitlines()) if name == ref), None)
+
+
 def _remote_head(git: ControlledGit, remote: str, ref: str) -> str | None:
     listed = git.run("ls-remote", remote, ref, user_config=True, check=False)
     if listed.returncode != 0:
         raise TaskBranchError(f"the remote {remote} could not be asked: "
                               f"{listed.stderr.decode('utf-8', errors='replace').strip()}")
-    lines = listed.stdout.decode().split()
-    return lines[0] if lines else None
+    return listed_head(listed.stdout.decode("utf-8", errors="replace"), ref)
 
 
 def task_branch_heads(repo: Path | str, remote: str, work_order: dict[str, Any]) -> tuple[str | None, str | None]:

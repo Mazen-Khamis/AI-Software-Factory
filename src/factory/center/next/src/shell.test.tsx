@@ -113,7 +113,7 @@ it('FR-192 IR-026 the status bar says the connection and the open session until 
   expect(bar.textContent).toContain('◇ Connecting…')
   await act(async () => connect!())
   expect(bar.textContent).toContain('● Connected')
-  expect(bar.textContent).toContain('trusscalc · session until 2026-12-10 02:19 UTC · 10 approvals left')
+  expect(bar.textContent).toContain('trusscalc · session until 2026-12-10 02:19:00 UTC · 10 approvals left')
   page.unmount()
   const closed = await open('#/projects/beamcheck')
   expect(closed.container.querySelector('.status')!.textContent).toContain('◈ Restricted · needs an open session')

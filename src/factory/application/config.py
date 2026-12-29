@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from factory.application.errors import Environment, Usage, action
+from factory.programs import program
 
 # name in the configuration -> environment variable
 VARIABLES = {"project": "FACTORY_PROJECT", "human_key": "FACTORY_HUMAN_KEY",
@@ -104,7 +105,7 @@ def project_here(folder: Path | str = ".") -> Path | None:
     is asked of the remote.
     """
     def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        return subprocess.run([program("git"), "-C", str(folder), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
 
     try:
         top = git("rev-parse", "--show-toplevel")
@@ -217,7 +218,7 @@ def repository_name(project: Path | str, given: str | None = None) -> str:
     """The name on GitHub: the one given, or the one of the remote `origin` of the project repository."""
     if given:
         return given
-    shown = subprocess.run(["git", "-C", str(project), "remote", "get-url", "origin"], stdin=subprocess.DEVNULL,
+    shown = subprocess.run([program("git"), "-C", str(project), "remote", "get-url", "origin"], stdin=subprocess.DEVNULL,
                            capture_output=True, text=True)
     if shown.returncode != 0:
         raise Environment("project_without_remote", f"{project} has no remote origin",

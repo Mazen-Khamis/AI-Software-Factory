@@ -231,7 +231,8 @@ def test_package_with_a_secret_pattern_is_rejected_and_the_secret_is_not_named(c
 
 @pytest.mark.req("SR-001")
 def test_missing_scanner_rejects_every_package(checked, monkeypatch):
-    monkeypatch.setattr(package_check.shutil, "which", lambda name: None)
+    find = package_check.program
+    monkeypatch.setattr(package_check, "program", lambda name: find("no-such-scanner" if name == "gitleaks" else name))
     assert "not installed" in scan_with_gitleaks(b"anything")
     rejected(check_package_tree(checked.project.repo, checked.order, checked.task, checked.package(HONEST)),
              "not installed", "not accepted without a scan")
@@ -249,7 +250,7 @@ def test_scanner_that_fails_or_finds_something_rejects_before_anything_is_applie
 
 @pytest.mark.req("SR-001")
 def test_scanner_that_cannot_be_started_rejects(monkeypatch):
-    monkeypatch.setattr(package_check.shutil, "which", lambda name: "gitleaks")
+    monkeypatch.setattr(package_check, "program", lambda name: name)
 
     def broken(*args, **kwargs):
         raise OSError("cannot execute")

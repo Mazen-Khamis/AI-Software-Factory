@@ -76,7 +76,7 @@ it('FR-194 F2 the snapshot shows a draft with its questions and answers, and no 
 
 // #150 W10: what a visitor reads, on every screen and in every state: no command, no word of the owner's terminal, no path
 // of a machine, no action offered. The fixtures hold commands and folders on purpose: here the page itself must not show them.
-const HINTS = [/PLANNED|pending decision|show planned|RC-P\d/i, /\bfactory (serve|approve|plan|run|merge|decide|session|projects|gm|intent|reject|resume|verify)\b/, /terminal/i, /--[a-z]/,
+const HINTS = [/PLANNED|pending decision|show planned|RC-P\d/i, /[\ue000-\ue002]|refused|Works here now/, /\bfactory (serve|approve|plan|run|merge|decide|session|projects|gm|intent|reject|resume|verify)\b/, /terminal/i, /--[a-z]/,
   /[A-Z]:\\|\/(home|Users)\//, /\byour?\b/i, /\b(Act|Refresh|Register)\b/, /Write an intent|Answer every|read it$/]
 const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/workflows', '#/evidence', '#/activity', '#/agents', '#/costs',
   '#/projects/trusscalc', '#/projects/trusscalc/session', '#/projects/trusscalc/intent', '#/projects/trusscalc/plans', '#/projects/trusscalc/workflows',
@@ -84,7 +84,7 @@ const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/wo
   '#/projects/trusscalc/drafts', '#/projects/trusscalc/drafts/tasks/TASK-0003', '#/projects/trusscalc/drafts/tasks/TASK-0004',
   '#/projects/trusscalc/drafts/tasks/TASK-0008', '#/projects/trusscalc/drafts/tasks/TASK-0007', '#/unknown']
 const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries({...snapshot,
-  'projects/trusscalc/drafts/TASK-0008':fixture('draft.plan'), 'projects/trusscalc/drafts/TASK-0007':fixture('draft.approved')})
+  'projects/trusscalc/drafts/TASK-0008':fixture('draft.refused'), 'projects/trusscalc/drafts/TASK-0007':fixture('draft.approved')})
   .map(([key,held]) => [key, cases[held.resource] ? fixture(held.resource + '.' + cases[held.resource]) : held]))
 const STATES:Record<string,Record<string,unknown>> = {
   normal:cased({}),

@@ -67,7 +67,7 @@ function DraftView({draft,project,session}:{draft:Draft, project:string, session
   const page = link({screen:'drafts', project, task:draft.task})
   return <article>
     <Facts rows={facts}/>
-    <JobNow of={draft.job}/>
+    <JobNow of={draft.job} refusal={draft.refusal}/>
     {draft.state === 'ready' ? <div className="controls">
       <Act op="rejectDraft" ids={ids} facts={facts}/>
       {draft.plan ? <a href={page}>This draft is a plan: read its goal, tasks and budget and approve it in Drafts →</a> :

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any, Callable
 
@@ -63,7 +62,7 @@ def doctor(context: Context) -> Result:
 
     for tool, executable, arguments in (("git", "git", ("--version",)), ("gh", config.gh or "gh", ("--version",)),
                                         ("gitleaks", "gitleaks", ("version",))):
-        found = seams.tool_version(shutil.which(executable) or executable, *arguments)
+        found = seams.tool_version(executable, *arguments)
         detail = found or "cannot be run"
         if tool == "gh" and found:
             numbers = re.search(r"(\d+)\.(\d+)\.(\d+)", found)

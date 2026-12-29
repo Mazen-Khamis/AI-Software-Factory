@@ -13,12 +13,15 @@ owner ran the uncommitted code of a work branch).
 """
 
 import argparse
+import os
 import re
 import subprocess
 from pathlib import Path
 
 FACTORY = Path(__file__).resolve().parents[2]      # the checkout of the factory this script lies in
 RELEASED_BRANCH = "main"
+# As in factory/__init__.py: the check of the checkout starts git before anything of the package may be imported (issue #184).
+os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 
 def name_from_remote(url: str) -> str:
@@ -34,7 +37,8 @@ def repository_name(repo_dir: Path | str, given: str | None = None) -> str:
     """The name on GitHub: the one given, or the one of the remote `origin` of the project repository."""
     if given:
         return given
-    shown = subprocess.run(["git", "-C", str(repo_dir), "remote", "get-url", "origin"], capture_output=True, text=True)
+    from factory.programs import program
+    shown = subprocess.run([program("git"), "-C", str(repo_dir), "remote", "get-url", "origin"], capture_output=True, text=True)
     if shown.returncode != 0:
         raise SystemExit(f"{repo_dir} has no remote origin; name the repository with --repo owner/name")
     try:

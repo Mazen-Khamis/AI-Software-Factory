@@ -41,8 +41,7 @@ SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", 
                "status", "use", "verify", "workflow")
 _COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
                       r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"(?:\^%"[^"\n]{0,500}")*|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
-                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*"""
-                      r"""(?: \((?:cmd and PowerShell|cmd|PowerShell|bash)\))?""")
+                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
 
 
 class ExportRefused(Exception):
@@ -119,7 +118,7 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
         return {_without_paths(key, here): None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
-        return _without_paths(_COMMAND.sub("[a command]", shell.without_folder(value)), here)
+        return shell.sent(_without_paths(_COMMAND.sub("[a command]", shell.MARKED.sub("[a command]", shell.without_folder(value))), here))
     return [_without_commands_and_paths(part, here) for part in value] if isinstance(value, list) else value
 
 

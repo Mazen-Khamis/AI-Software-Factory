@@ -44,7 +44,7 @@ def gm_dismiss(session: Session, args) -> Result:
 
 
 def _gm_table(out, proposals: list[dict[str, Any]]) -> None:
-    out.table(("rank", "proposal", "project", "kind", "since (UTC)", "fact", "command"),
+    out.table(("rank", "proposal", "project", "kind", "since", "fact", "command"),
               [(str(p["rank"]), p["id"], p["project"] or "portfolio", p["kind"], p["since"] or "-", p["fact"],
                 shell.in_terminal(p["command"] or "-"))
                for p in proposals], empty="no proposal")

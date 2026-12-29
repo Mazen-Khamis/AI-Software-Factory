@@ -135,8 +135,9 @@ class Answer:
     def next(self):
         lines = [line for line in self.out.splitlines() if line.startswith("Next: ")]
         assert len(lines) == 1, f"exactly one line Next: is expected in\n{self.out}"
-        assert self.out.rstrip().splitlines()[-1] == lines[0], "the line Next: is the last one"
-        return lines[0].removeprefix("Next: ")
+        step, *below = self.out[self.out.index(lines[0]):].rstrip().splitlines()
+        assert all(re.match(r"  (cmd|PowerShell|cmd and PowerShell|bash): ", line) for line in below), "only its commands follow the line Next:"
+        return "\n".join([step.removeprefix("Next: "), *below])
 
     @property
     def json(self):

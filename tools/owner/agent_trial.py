@@ -72,11 +72,12 @@ def dispatching_twice(platform):
 def trial(name, repo_dir, repository, key, task="TASK-0001", wait=30, out=print, sleep=time.sleep, adapter_options=None):
     """Run one trial to the end of its run. Returns the run identifier, or None if nothing was started."""
     from factory.adapters import NotFound, get_adapter
+    from factory.programs import program
     from factory.records_branch import RecordsBranch
     from factory.runs import RunController
     from factory.verification import GhCli
 
-    main = subprocess.run(["git", "-C", str(repo_dir), "rev-parse", "refs/heads/main"],
+    main = subprocess.run([program("git"), "-C", str(repo_dir), "rev-parse", "refs/heads/main"],
                           capture_output=True, text=True, check=True).stdout.strip()
     records, github = RecordsBranch(repo_dir), GhCli(repository)
     options = dict(repo=repository, working_directory=repo_dir, **(adapter_options or {}))

@@ -11,7 +11,7 @@ import {link} from './route'
 import {JobNow,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
-import {Badge,Command,Resource,Value,ready,when} from './shared'
+import {Badge,Command,Resource,Said,Value,ready,when} from './shared'
 
 type Item = InboxData['items'][number]
 const KINDS:Record<Item['kind'],string> = {approve_plan:'▲ Plan to approve', run_plan:'▲ Plan to run', approve_states:'▲ States to approve', approve_change:'▲ Change to approve',
@@ -42,15 +42,15 @@ const keyOf = (item:Item) => item.kind === 'blocker' ? item.record : item.plan ?
 function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData>, row?:RunRow, session?:Session}) {
   const ids = {project:item.project, task:item.task, run:item.run ?? undefined, plan:item.plan ?? undefined, blocker:item.record ?? undefined}
   const facts:[string,ReactNode][] =[['Project', <Value of={item.project}/>], [item.plan ? 'Plan' : 'Task', <Value of={item.plan ?? item.task}/>],
-    ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', item.reason]]
+    ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', <Said text={item.reason}/>]]
   return <article>
     <div className="row"><Badge tone={item.kind === 'blocker' ? 'blocked' : 'attention'}>{KINDS[item.kind]}</Badge>
       {item.plan ? <a href={link({screen:'plans', project:item.project})}>{item.project} · {item.plan} ↗</a> :
         <a href={link({screen:'project', project:item.project, task:item.task, run:item.run ?? undefined})}>{item.project} · {item.task} ↗</a>}</div>
-    <p>{item.reason}</p>
+    <p><Said text={item.reason}/></p>
     <p className="dim">Run <Value of={item.run}/> · Record <Value of={item.record}/> · Since <Value of={item.since} format={when}/> ·
       Decision by <Value of={item.decision_by}/></p>
-    <JobNow of={item.job}/>
+    <JobNow of={item.job} refusal={item.refusal}/>
     <div className="controls">
       {(item.kind === 'approve_change' || item.kind === 'merge') && item.run &&
         <ChangeActions project={item.project} task={item.task} run={item.run} inbox={inbox} row={row} job={item.job} session={session}/>}

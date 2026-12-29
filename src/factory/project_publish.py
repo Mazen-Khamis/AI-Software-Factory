@@ -22,16 +22,18 @@ import os
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
 from typing import Callable
 
 from factory import bounded_run
+from factory.programs import program
 from factory.records_branch import SIGNERS_PATH
 
 OWNER_BRANCH = "owner/factory-init"
 COMMIT_MESSAGE = "Set up the factory"
 REMOTE = "origin"
-PUSH_LIMIT = 120                               # seconds a push of `factory ship` may take, whatever the transport
+PUSH_LIMIT = 80                                # seconds a push of `factory ship` may take, whatever the transport
 PROTOCOLS = "https:ssh"                        # by which `factory ship` reaches origin
 SSH_UNASKED = "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
 # What the configuration of a clone may hold for `factory ship`: what Git, `factory init` and an editor write into it and what
@@ -40,6 +42,9 @@ PLAIN = re.compile(r"core\.(repositoryformatversion|filemode|bare|logallrefupdat
                    r"|autocrlf|eol|safecrlf)|extensions\.(worktreeconfig|objectformat|refstorage|relativeworktrees)"
                    r"|remote\..+\.(url|fetch|pushurl)|branch\..+\.(remote|merge|rebase|vscode-merge-base)|user\.(name|email|signingkey)"
                    r"|gpg\.format|(commit|tag)\.gpgsign|pull\.(rebase|ff)|fetch\.prune|lfs\.repositoryformatversion")
+# Allowed with this value and in the clone's own configuration only (issue #180). Git reads it to show a signature; it names no
+# program, and `factory ship` judges its commit by the list of the head before, never by this file.
+SIGNERS_SETTING = ("local", "gpg.ssh.allowedsignersfile", SIGNERS_PATH)
 # The whole address, so that no part of it is read otherwise than Git reads it: `https://github.com:x@host/…` leads to `host`.
 ON_GITHUB = re.compile(r"(?:https://(?:[\w.:%~+-]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?",
                        re.ASCII | re.IGNORECASE)
@@ -59,7 +64,7 @@ class PushEnded(PublishError):
 
 def _git(repo: Path | str, *args: str, interactive: bool = False) -> subprocess.CompletedProcess:
     # Interactive: ssh-keygen may ask the passphrase and Git the credentials; standard input stays with the terminal.
-    return subprocess.run(["git", "-C", str(repo), *args], stdin=None if interactive else subprocess.DEVNULL,
+    return subprocess.run([program("git"), "-C", str(repo), *args], stdin=None if interactive else subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, LC_ALL="C"))
 
 
@@ -110,21 +115,25 @@ def push(repo: Path | str, branch: str) -> None:
 
 
 def push_commit(repo: Path | str, commit: str, branch: str, name: str, *, rehearse: bool = False,
-                stop: Callable[[], bool] = lambda: False) -> None:
+                stop: Callable[[], bool] = lambda: False, until: float = float("inf")) -> None:
     """Push the commit as the head of the branch of `name` on GitHub, never by force. With `rehearse`, nothing is pushed.
 
     Both run under the same conditions, so that what stops the push is found by the rehearsal: a plain clone, no hook, no
-    question to anybody, at most PUSH_LIMIT seconds. Raises PushEnded at the limit, or when `stop()` holds.
+    question to anybody, at most PUSH_LIMIT seconds and not beyond the moment `until` of `time.monotonic()`. Raises PushEnded when the
+    time is over, or when `stop()` holds.
     """
     settings = require_plain_clone(repo, name)
     command, environment = _draft().git_call(
         repo, "push", "--no-verify", "--quiet", "--no-follow-tags", "--recurse-submodules=no", *(["--dry-run"] if rehearse else []),
         REMOTE, f"{commit}:refs/heads/{branch}", env=origin_protocols(), user_config=True)
+    seconds = min(PUSH_LIMIT, until - time.monotonic())
+    if seconds <= 0:
+        raise PublishError(f"the push of {commit[:7]} to {branch} was not started: no time was left for it")
     try:
-        done = bounded_run.run(command, PUSH_LIMIT, _unasked(environment, settings), stop)
+        done = bounded_run.run(command, seconds, _unasked(environment, settings), stop)
     except bounded_run.Ended:
         raise PushEnded(f"the push of {commit[:7]} to {branch} was ended: "
-                        + ("it was interrupted" if stop() else f"it was not done after {PUSH_LIMIT} seconds")) from None
+                        + ("it was interrupted" if stop() else f"it was not done after {seconds:.0f} seconds")) from None
     except OSError as exc:
         raise PublishError(f"the push of {commit[:7]} to {branch} could not be started: {exc}") from None
     if done.returncode != 0:
@@ -160,7 +169,7 @@ def require_plain_clone(repo: Path | str, name: str) -> list[tuple[str, str, str
 
     def values(wanted: str) -> list[str]:
         return [value for _, key, value in settings if key == wanted]
-    refused = {key for scope, key, _ in settings if scope in ("local", "worktree") and
+    refused = {key for scope, key, value in settings if scope in ("local", "worktree") and (scope, key, value) != SIGNERS_SETTING and
                (not PLAIN.fullmatch(key) or key.endswith(".pushurl") and values(key) != values(key.removesuffix("pushurl") + "url"))}
     if refused:
         shown = ", ".join(sorted(re.sub(r"//[^/]*@", "//…@", key) for key in refused))
@@ -215,5 +224,5 @@ def open_pull_request(github, branch: str, files: list[str]) -> dict:
     """The pull request of the owner branch (ADR-0009): the owner's signed commits are its approval."""
     body = ("The files of the factory, written by `factory init` and signed with the human key (ADR-0009):\n\n"
             + "".join(f"- `{path}`\n" for path in files)
-            + "\nMerge with `factory merge owner NUMBER`; then `git switch main` and `git pull` in the clone (each in cmd and PowerShell).")
+            + "\nMerge it and bring the clone up to date. cmd and PowerShell:\n\n```\nfactory merge owner NUMBER\ngit switch main\ngit pull\n```\n")
     return github.create_pull_request(branch, "main", "Set up the factory", body)

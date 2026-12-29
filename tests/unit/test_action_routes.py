@@ -1,6 +1,6 @@
 """The operations of IR-035 in `factory serve`: each in the pattern of IR-028 (RC-018, RC-019; ADR-0018, ADR-0022).
 
-The process of the core is stood in for at `subprocess.run`: the test sees the words and the environment it would get and
+The process of the core is stood in for at `stopping.CLICKS.run`: the test sees the words and the environment it would get and
 gives the answer of the command line. The words of the session (`approve task --session`, `decide --session`, `plan
 pause --session`, ...) come with the core of another package; the routes build them as the shared contract names them.
 One test starts the real process of the core with a word main's command line knows. Nothing calls GitHub or a model.
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -18,7 +19,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from factory.center import adapters, assistant, jobs, resources, routes
+from factory.center import adapters, assistant, jobs, plans_service, resources, routes
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.plans_service import PlanRefused
 from factory.center.routes import ACTION_BODY, ACTIONS, ACTIONS_PER_MINUTE, TOKEN_HEADER
@@ -27,6 +28,7 @@ from helpers.cli_project import CliProject
 from test_command_center_contract import CONTRACT, OPENAPI
 from test_decision_route import Page
 from test_read_only_boundary import state_of
+from test_session import key_files, opened
 
 TASK, RUN, PLAN, BLOCKER = "TASK-0003", "RUN-20261202T140733Z-a81c27", "PLN-20261213T100000Z-1a2b3c", "BLK-20261220T091500Z-4d2e1f"
 INTENT = 'The forces are summed per node; "--json" and $(rm) are only words here.\nSecond line.'
@@ -55,7 +57,7 @@ EXAMPLES = {
     "pausePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/pause", {"reason": "lunch"},
                   ["plan", "pause", PLAN, "--reason=lunch", "--session"]),
     "resumePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/resume", None, ["plan", "resume", PLAN, "--session"]),
-    "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close"]),
+    "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close", "--session"]),
 }
 OPERATIONS = [action.operation for action in ACTIONS]
 LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
@@ -68,15 +70,13 @@ DONE = {"schema": "factory/cli/1", "command": "x", "outcome": "done", "data": {"
 
 
 class Core:
-    """Stands in for the process of the core at `subprocess.run`: the words, the options and the text files it was started with."""
+    """Stands in for the process of the core at `stopping.CLICKS.run`: the words, the options and the text files it was started with."""
 
     def __init__(self, monkeypatch, answer=DONE):
-        self.calls, self.answer, self.other = [], answer, subprocess.run
-        monkeypatch.setattr(adapters.subprocess, "run", self)
+        self.calls, self.answer = [], answer
+        monkeypatch.setattr(adapters.stopping.CLICKS, "run", self)
 
     def __call__(self, words, **options):
-        if words[1:3] != ["-m", "factory.cli"]:
-            return self.other(words, **options)                     # Git, for a real project: not the core
         files = {word: Path(word).read_text(encoding="utf-8") for word in words if word.endswith("text.md")}
         self.calls.append((words, options, files))
         return subprocess.CompletedProcess(words, 0, stdout=json.dumps(self.answer))
@@ -285,7 +285,7 @@ def test_the_answer_of_the_core_is_returned_unchanged_in_the_envelope_and_a_core
         core.answer = refused
         status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
         assert status == 409 and answer["data"] == {} and (answer["next"], answer["error"]) == (refused["next"], refused["error"])
-        monkeypatch.setattr(adapters.subprocess, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
+        monkeypatch.setattr(adapters.stopping.CLICKS, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
         status, answer = outcome_of(page, "startRun", *post(page, *EXAMPLES["startRun"][:2]))
     assert status == 503 and answer["error"]["code"] == "core_not_answered" and "exit code 2" in answer["error"]["text"]
 
@@ -335,6 +335,27 @@ def test_an_operation_of_the_recording_key_needs_no_session(operation, tmp_path,
         status, answer = outcome_of(page, operation, *post(page, path, body))
     assert status == 200 and answer["outcome"] == "done", answer
     assert len(core.calls) + len(plans.started) == 1
+
+
+@pytest.mark.req("IR-035", "FR-172", "FR-192", "SR-055")
+def test_closing_through_the_route_ends_the_session_in_a_real_process_without_a_terminal(tmp_path, monkeypatch, capsys):
+    """Issue #183: only the check that the checkout of the factory is a clean main is left out of the process of the core."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    opened(made)
+    for name in ("FACTORY_HUMAN_KEY", "FACTORY_RECORDING_KEY"):
+        monkeypatch.delenv(name)
+    unguarded = "import sys; from factory.application import guard; guard.problem = lambda folder=None: None; " \
+                "from factory.cli import app; sys.exit(app.main(sys.argv[1:]))"
+    words = plans_service.core_words
+    monkeypatch.setattr(plans_service, "core_words", lambda project, *given: [sys.executable, "-c", unguarded, *words(project, *given)[3:]])
+    adapter = LiveAdapter(made.project.repo)
+    name = adapter.get("overview")["data"]["projects"][0]["project"]["id"]
+    with page_of(adapter, Plans()) as page:
+        status, answer = post(page, f"/v0/projects/{name}/session/close")
+    assert status == 200 and answer["outcome"] == "done", answer
+    (end,) = made.records("session-end")
+    assert answer["data"]["record"] == end.id and end.data["session"] == made.records("grant")[0].id
+    assert not key_files(made)[0].exists()
 
 
 @pytest.mark.req("FR-192", "IR-035", "IR-025")

@@ -1,6 +1,6 @@
 """Tests of the jobs of the long operations of IR-035 (C.1d): `202 Accepted` as soon as the core is started, the resource
 `job` until the answer is there, one job at a time per run or task, the process without a key, the jobs ending with the
-server, and a browser that leaves being one line in the log. The process of the core is stood in for at `subprocess.run`,
+server, and a browser that leaves being no line in the log. The process of the core is stood in for at `stopping.CLICKS.run`,
 as in test_action_routes.py; one test starts the real `factory serve --mock`. Nothing calls GitHub or a model.
 """
 
@@ -10,6 +10,7 @@ import http.client
 import json
 import os
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -42,9 +43,8 @@ class SlowCore(Core):
         self.started, self.gate = threading.Event(), threading.Event()
 
     def __call__(self, words, **options):
-        if words[1:3] == ["-m", "factory.cli"]:
-            self.started.set()
-            assert self.gate.wait(10), "the test did not let the core answer"
+        self.started.set()
+        assert self.gate.wait(10), "the test did not let the core answer"
         return super().__call__(words, **options)
 
 
@@ -88,14 +88,14 @@ def test_a_job_fails_only_when_the_core_could_not_run_a_refusal_of_the_core_is_a
     with page_of(OneProject(tmp_path)) as page:
         done = finished(page, post(page, path, body)[1])
         assert done["data"]["state"] == "done" and done["data"]["answer"]["error"] == refused["error"]      # refused, yet done
-        monkeypatch.setattr(adapters.subprocess, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
+        monkeypatch.setattr(adapters.stopping.CLICKS, "run", lambda words, **options: subprocess.CompletedProcess(words, 2, stdout=""))
         no_answer = finished(page, post(page, path, body)[1])
         assert no_answer["data"]["state"] == "failed" and no_answer["data"]["answer"]["error"]["code"] == "core_not_answered"
 
         def not_started(words, **options):
             raise FileNotFoundError(2, "No such file or directory", words[0])
 
-        monkeypatch.setattr(adapters.subprocess, "run", not_started)
+        monkeypatch.setattr(adapters.stopping.CLICKS, "run", not_started)
         not_run = finished(page, post(page, path, body)[1])
     for envelope in (done, no_answer, not_run):
         conforms(envelope)
@@ -184,12 +184,12 @@ def test_the_server_stops_without_waiting_for_a_running_job_which_is_then_lost_t
     status, accepted = post(page, EXAMPLES["startRun"][0])
     assert status == 202 and core.started.wait(10)
     before = time.monotonic()
-    server.shutdown()                                                    # as Ctrl+C does: the server does not wait for the job
+    server.shutdown()                                                    # the server alone; what Ctrl+C does with the job is in test_stopping.py
     server.server_close()
     thread.join(timeout=10)
     assert time.monotonic() - before < 5 and not thread.is_alive()
     (job,) = server.jobs.running()
-    assert job.job == accepted["job"] and job.thread.is_alive()           # the process of the core runs on, as from the terminal
+    assert job.job == accepted["job"] and job.thread.is_alive()
     with pytest.raises(OSError):
         http.client.HTTPConnection(HOST, page.port, timeout=2).request("GET", accepted["resource"])
     core.gate.set()                                                      # the core ends; its answer reaches no page any more
@@ -200,36 +200,69 @@ def test_the_server_stops_without_waiting_for_a_running_job_which_is_then_lost_t
 # --------------------------------------------------- a browser that leaves
 
 @pytest.mark.req("IR-025")
-def test_a_client_that_closes_its_connection_while_the_server_writes_is_one_log_line_without_a_traceback(capsys):
+def test_issue_177_a_client_that_closes_its_connection_leaves_no_trace_and_every_other_error_does(capsys):
+    """Issue #177 (V7): Windows raises ConnectionAbortedError whenever the browser closes the event stream."""
     server = make_server(MockAdapter(), port=0, events_interval=0.05)
     try:
         for closed in (ConnectionAbortedError(10053, "An established connection was aborted"), BrokenPipeError(32, "Broken pipe"),
                        ConnectionResetError(104, "Connection reset by peer")):
-            try:
-                raise closed
-            except OSError:
-                server.handle_error(None, ("127.0.0.1", 54321))
-            err = capsys.readouterr().err
-            assert err.count("\n") == 1 and "closed the connection" in err and type(closed).__name__ in err and "Traceback" not in err
-        try:
-            raise RuntimeError("something else")
-        except RuntimeError:
-            server.handle_error(None, ("127.0.0.1", 54321))
-        assert "Traceback" in capsys.readouterr().err                   # any other error keeps its traceback
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        port = server.server_address[1]
-        with socket.create_connection((HOST, port), timeout=5) as client:
-            client.sendall(f"GET /v0/events HTTP/1.1\r\nHost: {HOST}:{port}\r\n\r\n".encode("ascii"))
-            assert b"text/event-stream" in client.recv(4096)
-            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")   # close with a reset
-        time.sleep(0.6)                                                 # several intervals: the server writes into the closed stream
-        err = capsys.readouterr().err
-        assert "closed the event stream" in err and "Traceback" not in err, err
-        assert sum("closed the event stream" in line for line in err.splitlines()) == 1
+            assert logged(server, closed, capsys) == ""
+        for other in (RuntimeError("something else"), FileNotFoundError(2, "No such file or directory", "git"), TimeoutError()):
+            assert type(other).__name__ in logged(server, other, capsys)
     finally:
-        server.shutdown()
         server.server_close()
+
+
+def logged(server, error, capsys):
+    """What the terminal shows of an error of a request."""
+    try:
+        raise error
+    except Exception:
+        server.handle_error(None, ("127.0.0.1", 54321))
+    return capsys.readouterr().err
+
+
+@pytest.fixture
+def streaming():
+    """A server and one client that reads its event stream."""
+    server = make_server(MockAdapter(), port=0, events_interval=0.05)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    with socket.create_connection((HOST, port), timeout=5) as client:
+        client.sendall(f"GET /v0/events HTTP/1.1\r\nHost: {HOST}:{port}\r\n\r\n".encode("ascii"))
+        assert b"text/event-stream" in client.recv(4096)
+        yield server, client
+    server.shutdown()
+    server.server_close()
+
+
+def ended(server):
+    deadline = time.monotonic() + 10
+    while server.listeners:
+        assert time.monotonic() < deadline, "the stream goes on"
+        time.sleep(0.02)
+    time.sleep(0.2)                                                     # the thread of the request logs after the stream
+
+
+@pytest.mark.req("IR-025", "IR-026")
+def test_issue_177_a_closed_event_stream_is_not_logged(streaming, capsys):
+    """Issue #177 (V7): a real connection, closed with a reset while the server writes."""
+    server, client = streaming
+    client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0))
+    client.close()
+    ended(server)
+    err = capsys.readouterr().err
+    assert "Connection" not in err and "closed" not in err and "Traceback" not in err, err
+
+
+@pytest.mark.req("IR-025", "IR-026")
+def test_issue_177_another_error_of_the_event_stream_keeps_its_traceback(streaming, capsys, monkeypatch):
+    """Issue #177 (V7): before, every OSError of the stream was taken for a client that left, also Git that cannot be started."""
+    server, _ = streaming
+    monkeypatch.setattr(server.adapter, "state", lambda: (_ for _ in ()).throw(FileNotFoundError(2, "No such file or directory", "git")))
+    ended(server)
+    err = capsys.readouterr().err
+    assert "Traceback" in err and "FileNotFoundError" in err, err
 
 
 # ----------------------------------------------------------- the real command

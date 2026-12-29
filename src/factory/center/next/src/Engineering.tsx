@@ -8,7 +8,7 @@ import {readOnly,useResource} from './data'
 import {PLAN_STATES} from './Plans'
 import {link,type Route} from './route'
 import {SignerMark,type Signer} from './Signer'
-import {Badge,Resource,Status,Value,short,usd,when} from './shared'
+import {Badge,Resource,Said,Status,Value,short,usd,when} from './shared'
 
 type Task = Lifecycle['tasks'][number]
 type Place = {project:string, task:string, query:string}
@@ -29,7 +29,7 @@ export function Engineering({project,query,revision,task}:{project?:string, quer
   if (!project) return <Card title="Chains"><p>No project is chosen. The chains belong to one project: choose it at the top of the page.</p></Card>
   return <Card title={'Chains of ' + project}>
     <Resource of={loaded} title={'Chains of ' + project}>{data => <>
-      {data.unreadable.map(text => <p key={text} role="alert">▲ {text}</p>)}
+      {data.unreadable.map(text => <p key={text} role="alert">▲ <Said text={text}/></p>)}
       {data.tasks.map((row,index) => <Chain key={row.id} row={row} open={task ? row.id === task : index === 0} place={{project, task:row.id, query}}/>)}
       {!data.tasks.length && <p className="dim">No task yet. The chain of a task appears here once the task or its draft exists.</p>}
     </>}</Resource>
@@ -46,7 +46,7 @@ function Chain({row,open,place}:{row:Task, open:boolean, place:Place}) {
       <tbody>{row.links.filter(one => planned || one.state !== 'planned').map(one => <tr key={one.id}>
         <th scope="row">{one.id}</th>
         <td>{one.state === 'planned' ? <Availability state="planned" text={one.reason ?? 'no source delivers this yet'}/> :
-          <><LinkState of={one.state}/>{one.reason && <p className="dim">{noLongerCounts(one) && 'Does not count: '}{one.reason}</p>}</>}</td>
+          <><LinkState of={one.state}/>{one.reason && <p className="dim">{noLongerCounts(one) && 'Does not count: '}<Said text={one.reason}/></p>}</>}</td>
         <td><Records of={one.current} link={one.id} place={place}/>
           {one.history.length > 0 && <details><summary>Earlier · {one.history.length}</summary><Records of={one.history} link={one.id} place={place}/></details>}
           {one.planned.map(part => <div key={part.id}><Availability state="planned" text={'only a part of this link: ' + part.text}/></div>)}</td>
@@ -64,7 +64,7 @@ function Records({of,link:name,place}:{of:Entry[], link:Link['id'], place:Place}
   return of.map((entry,index) => {
     const to = screenOf(name,entry,place), id = <Value of={entry.id} format={short}/>
     return <p key={index}>{to ? <a href={link(to)}>{id}</a> : id}{entry.result && <> <Result of={entry.result}/></>}
-      {entry.at && <> · {when(entry.at)} UTC</>}{entry.signer && <> · <SignerMark of={SIGNERS[entry.signer.kind]}/></>}
+      {entry.at && <> · {when(entry.at)}</>}{entry.signer && <> · <SignerMark of={SIGNERS[entry.signer.kind]}/></>}
       {entry.approval !== undefined && <Approved by={entry.approval}/>}
       <br/><span className="dim">{FIELDS.filter(([key]) => entry[key] !== undefined).map(([key,label,format],at) => <span key={key}>
         {at > 0 && ' · '}{label} {entry[key] === null ? 'not available' : <Value of={entry[key]} format={format}/>}</span>)}</span></p>
@@ -79,7 +79,7 @@ function Result({of}:{of:string}) {
 
 // The approval of the states of an artifact; null where no approval covers the state.
 function Approved({by}:{by:NonNullable<Entry['approval']>|null}) {
-  return by ? <> · approved <SignerMark of={SIGNERS[by.signer.kind]}/> <Value of={by.id}/> · {when(by.at)} UTC</> : <> · no approval covers it</>
+  return by ? <> · approved <SignerMark of={SIGNERS[by.signer.kind]}/> <Value of={by.id}/> · {when(by.at)}</> : <> · no approval covers it</>
 }
 
 // The screen that shows the record in its place; the public view holds no draft.

@@ -41,18 +41,18 @@ function Group({name,children}:{name:string, children:ReactNode}) {
   return <div className="group"><h2>{name}</h2>{children}</div>
 }
 
-type Bar = Place & {title:string, children?:ReactNode}
+type Bar = {route:Route, projects?:string[], title:string, children?:ReactNode}
 
 // Where one is: the project, which can be changed here, and the screen; `children` are the controls of the page.
-export function TopBar({route,rows,title,children}:Bar) {
-  const projects = new Set([...(rows ?? []).map(row => row.project.id), ...(route.project ? [route.project] : [])])     // the chosen one, also while the portfolio is not read
+export function TopBar({route,projects = [],title,children}:Bar) {
+  const listed = new Set([...projects, ...(route.project ? [route.project] : [])])     // the chosen one, also while no project is read
   return <header className="head">
     <label className="switcher"><Icon of="projects"/><span className="unseen">Project</span>
       <select value={route.project ?? ''} onChange={event => {
         location.hash = event.target.value ? link({screen:'project', project:event.target.value, query:route.query}) : link({screen:'mission', query:route.query})
       }}>
         <option value="">All projects</option>
-        {[...projects].map(id => <option key={id}>{id}</option>)}
+        {[...listed].map(id => <option key={id}>{id}</option>)}
       </select></label>
     <span className="slash" aria-hidden="true">/</span><strong>{title}</strong>
     <div className="controls">{children}</div>
@@ -78,5 +78,5 @@ function Sessions({route,rows}:Place) {
   const open = rows.filter(row => (!route.project || row.project.id === route.project) && row.session.open)
   if (!open.length) return <Availability state="restricted" text="an open session"/>
   return open.map(({project,session}) => <a key={project.id} href={link({screen:'session', project:project.id, query:route.query})}>
-    ◐ {project.id} · session until {session.valid_until ? when(session.valid_until) + ' UTC' : 'not available'} · {session.approvals_left ?? 'not available'} approvals left</a>)
+    ◐ {project.id} · session until {session.valid_until ? when(session.valid_until) : 'not available'} · {session.approvals_left ?? 'not available'} approvals left</a>)
 }

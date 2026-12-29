@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from factory.programs import program
 from factory.records import RecordError, load_record, state_of
 from factory.records_branch import Record
 
@@ -133,7 +134,7 @@ def at_commit(function):
 
 
 def _show(repo: Path | str, commit: str, path: str) -> bytes:
-    result = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:{path}"],
+    result = subprocess.run([program("git"), "-C", str(repo), "show", f"{commit}:{path}"],
                             stdin=subprocess.DEVNULL, capture_output=True)
     if result.returncode != 0:
         raise ArtifactError(path, f"does not exist at commit {commit}")

@@ -10,7 +10,7 @@ from factory import plan as plan_module
 from factory.application import default_branch, stops, views
 from factory.application.context import _task, Context, Result, resolve
 from factory.application.errors import Refused, action, command
-from factory.application.intent import _approve_draft, _from_words
+from factory.application.intent import _alone_with, _approve_draft, _from_words
 from factory.application.keys import _session_for, _with_key
 from factory.application.session import end_if_spent
 from factory.application.recording import (
@@ -128,8 +128,11 @@ def approve_task(context: Context, task: str, note: str | None = None, *, again:
     if session_only:
         typed = f"approve task {task}{typed_from}"
         in_session = _session_for(context, "states", command(context.command(typed)), task=task)
-    result = (_approve_draft(context, key, task, from_draft, draft_head, note, poll, in_session) if from_draft
-              else _approve_states(context, key, task, note, again, in_session))
+    if from_draft:
+        with _alone_with(context, from_draft):
+            result = _approve_draft(context, key, task, from_draft, draft_head, note, poll, in_session)
+    else:
+        result = _approve_states(context, key, task, note, again, in_session)
     if in_session is not None and result.data["written"]:
         end_if_spent(context, in_session)
     return result

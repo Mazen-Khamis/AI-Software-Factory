@@ -31,6 +31,7 @@ from factory.application.context import _time, Context
 from factory.application.default_branch import MAIN, THERE
 from factory.application.recording import _write, REMOTE
 from factory.application.scrub import folders, scrub, scrubbed, without_paths
+from factory.programs import program
 from factory.records import new_record_id
 
 KIND = "stop"
@@ -211,5 +212,5 @@ def _now(context: Context) -> str:
 
 def _git(context: Context, *words: str) -> bytes:
     """What Git says, or nothing if it fails."""
-    done = subprocess.run(["git", "-C", str(context.project), *words], stdin=subprocess.DEVNULL, capture_output=True)
+    done = subprocess.run([program("git"), "-C", str(context.project), *words], stdin=subprocess.DEVNULL, capture_output=True)
     return done.stdout if done.returncode == 0 else b""
