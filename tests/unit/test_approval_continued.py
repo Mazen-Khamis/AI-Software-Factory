@@ -5,14 +5,17 @@ project, GitHub and the drafting agent are those of test_intent.py; every key is
 """
 
 import subprocess
+import time
 
 import pytest
 
-from factory import draft as draft_module, owner_draft
+from factory import draft as draft_module, owner_draft, project_setup, task_branch
 from factory.application import seams
 from factory.records_branch import RecordsBranch
 from helpers.packages import remote_refs
-from test_intent import BRANCH, NEW, git, made, on_branch, signer_of, to_draft  # noqa: F401 (a fixture)
+from helpers.fake_draft import scripted_agent
+from helpers.task_project import SUPPORT_FILE
+from test_intent import BRANCH, NEW, git, made, on_branch, planning_agent, signer_of, to_draft  # noqa: F401 (a fixture)
 from test_plan_draft_approval import approve, draft_of_a_plan  # noqa: F401 (a fixture)
 from test_server_session import signed_by_the_session, signed_in, with_policy, without_the_owner
 
@@ -86,6 +89,7 @@ def test_issue_174_an_approval_interrupted_after_any_step_is_completed_by_the_sa
 @pytest.mark.parametrize("step", ["its branch is pushed", "GitHub has merged", "the draft branch is deleted"])
 def test_issue_174_the_approval_of_a_plan_is_continued_from_the_page_in_the_same_session(draft_of_a_plan, step):  # noqa: F811
     made = draft_of_a_plan()
+    begun(made)
     STEPS[step](made)
     assert approve(made)[1]["outcome"] != "done"
     _, answer = approve(made)
@@ -94,9 +98,20 @@ def test_issue_174_the_approval_of_a_plan_is_continued_from_the_page_in_the_same
     assert signed_in(approval, made.grant) and approval.data["plan"] == made.plan and signed_by_the_session(made, OWNER_BRANCH)
 
 
+def begun(made):
+    """The newest grant, once its second has begun: a record is stamped a second after the one before it, and a commit made
+    earlier than its grant does not count."""
+    grant = made.records("grant")[-1]
+    stamp = int(git(made.project.repo, "log", "-1", "--format=%ct", grant.commit))
+    while time.time() < stamp:
+        time.sleep(0.05)
+    return grant
+
+
 def session_left_a_commit(made, step="the pull request is open"):
     """A draft whose approval in a session was interrupted. Returns the commit it left on the owner branch."""
-    made.grant = with_policy(made)
+    with_policy(made)
+    made.grant = begun(made)
     made.project.git("push", "--quiet", "origin", "refs/heads/main:refs/heads/main")
     to_draft(made)
     STEPS[step](made)
@@ -111,7 +126,7 @@ def test_issue_174_a_commit_of_a_session_that_has_ended_is_withdrawn_and_signed_
     assert made.factory("session", "close").code == 0
     if words:
         assert made.factory("session", "open").code == 0
-        made.grant = made.records("grant")[-1]
+        made.grant = begun(made)
         without_the_owner(made)
     answer = made.factory("approve", "task", NEW, "--from", BRANCH, *words)
     assert answer.code == 0 and f"the commit {left}" in answer.out and f"{ended.id} ended with" in answer.out, answer
@@ -198,6 +213,11 @@ def after_the_merge(made, path):
     to_draft(made)
     STEPS["GitHub has merged"](made)
     made.factory("approve", "task", NEW, "--from", BRANCH)
+    changed_on_main(made, path)
+
+
+def changed_on_main(made, path):
+    """Somebody else changes this file on main of GitHub."""
     other = made.tmp / "other"
     subprocess.run(["git", "clone", "--quiet", "--branch", "main", str(made.remote), str(other)], check=True, capture_output=True)
     (other / path).write_bytes((other / path).read_bytes() + b"\n# more\n" if (other / path).exists() else b"moved\n")
@@ -217,7 +237,7 @@ def test_issue_174_main_that_moved_after_the_merge_does_not_stop_the_second_sign
 def test_issue_174_a_draft_changed_on_main_after_the_merge_is_not_signed_unread(made):  # noqa: F811
     after_the_merge(made, "tests/acceptance/test_report.py")
     refused = made.factory("approve", "task", NEW, "--from", BRANCH)
-    assert refused.code == 1 and "main has changed since in tests/acceptance/test_report.py" in refused.out, refused
+    assert refused.code == 1 and f"not as they were shown: tests {NEW}" in refused.out, refused
     assert refused.next == f"factory approve task {NEW}" and made.records() == []
 
 
@@ -260,3 +280,81 @@ def test_issue_174_a_check_that_failed_is_named_again_and_the_approval_goes_on_o
     for name in ("verify-trusted", "approval-gate"):
         add_check(made.github.pulls[0]["head"]["sha"], name)
     assert made.factory(*typed).code == 0 and in_force(made) and len(made.github.pulls) == 1
+
+
+# ------------------------------------------------- what is signed is what was shown, and what is read is the branch itself
+
+def with_a_support_file_of_main(folder, inputs):
+    """The task of the draft names a support file that main holds already; the draft does not write it."""
+    scripted_agent(folder, inputs)
+    task = folder / "tasks" / f"{inputs['task']}.yaml"
+    if inputs["phase"] == "draft":
+        task.write_text(task.read_text(encoding="utf-8").replace("test_support: []", f"test_support: [{SUPPORT_FILE}]"), encoding="utf-8")
+
+
+def with_a_requirement_of_main(folder, inputs):
+    """The second task of the plan serves a requirement that main holds already."""
+    planning_agent(folder, inputs)
+    if inputs["phase"] == "draft":
+        (folder / "requirements" / "REQ-0003.yaml").unlink()
+        task = folder / "tasks" / "TASK-0004.yaml"
+        task.write_text(task.read_text(encoding="utf-8").replace("REQ-0003", "REQ-0001"), encoding="utf-8")
+
+
+@pytest.mark.req("FR-180", "FR-181", "FR-030")
+@pytest.mark.parametrize("interrupted", [True, False])
+@pytest.mark.parametrize("agent, path, differs", [(with_a_support_file_of_main, SUPPORT_FILE, f"tests {NEW}"),
+                                                  (with_a_requirement_of_main, "requirements/REQ-0001.yaml", "requirement REQ-0001")])
+def test_issue_174_a_state_outside_the_draft_that_changed_between_the_two_signatures_is_not_signed_unread(
+        made, agent, path, differs, interrupted):  # noqa: F811
+    made.drafting.agent = agent
+    to_draft(made)
+    plan = draft_module.read_draft(made.project.repo, NEW)
+    made.project.git("reset", "--quiet", "--hard")                               # the files of main, as in the clone of an owner
+    plain = ("approve", "plan", plan.plan) if plan.has_plan else ("approve", "task", NEW)
+    if interrupted:
+        STEPS["GitHub has merged"](made)
+        assert made.factory(*plain, "--from", BRANCH).code == 130
+        changed_on_main(made, path)
+    else:                                                                       # the change lands while the draft branch is deleted
+        delete = draft_module.delete
+
+        def delete_while_main_moves(*given):
+            delete(*given)
+            changed_on_main(made, path)
+            made.pull_main()
+
+        made.monkeypatch.setattr(draft_module, "delete", delete_while_main_moves)
+    refused = made.factory(*plain, "--from", BRANCH, "--json")
+    assert refused.code == 1 and refused.json["error"]["code"] == "merged_not_signed", refused
+    assert f"not as they were shown: {differs}" in refused.json["error"]["text"] and made.records() == []
+    assert refused.json["next"]["command"] == "factory " + " ".join(plain)
+    assert made.factory(*plain).code == 0 and len(made.records("approval")) == 1                 # shown again, then signed
+
+
+def planted(made, branch):
+    """A branch on the remote whose name ends in the full name of another one, at a commit of its own."""
+    commit = git(made.project.repo, "-c", "user.name=x", "-c", "user.email=x@example.org", "commit-tree", "-m", "planted", "main^{tree}")
+    made.project.git("push", "--quiet", "origin", f"{commit}:refs/heads/a/refs/heads/{branch}")
+
+
+@pytest.mark.req("FR-180", "SR-024")
+def test_issue_174_a_branch_whose_name_ends_in_that_of_another_does_not_stand_for_it(made):  # noqa: F811
+    to_draft(made)
+    task = "factory/TASK-0001/RUN-20261229T000000Z-abcdef"
+    for branch in ("main", OWNER_BRANCH, task):
+        planted(made, branch)
+    repo = made.project.repo
+    assert draft_module._remote_head(repo, "origin", "main") == made.remote_main()
+    assert owner_draft.heads(repo, "origin", NEW) == (None, None)
+    assert project_setup.default_branch_problems(repo, "origin", "main") == []
+    order = {"task": "TASK-0001", "run": task.rsplit("/")[-1]}
+    assert task_branch.task_branch_heads(repo, "origin", order) == (None, None)
+    assert made.factory("approve", "task", NEW, "--from", BRANCH).code == 0 and in_force(made)
+
+
+@pytest.mark.req("SR-047", "SR-056", "FR-180")
+def test_issue_174_a_policy_that_changed_after_the_merge_stops_the_second_signature(made):  # noqa: F811
+    after_the_merge(made, ".factory/policy.yaml")
+    refused = made.factory("approve", "task", NEW, "--from", BRANCH)
+    assert refused.code == 1 and ".factory/policy.yaml on main has changed since" in refused.out and made.records() == [], refused

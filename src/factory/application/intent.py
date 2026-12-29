@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 import factory.adapters
 import factory.records_branch
-from factory import draft as draft_module, merge_rule, owner_draft, shell, status as status_module
+from factory import draft as draft_module, owner_draft, shell, status as status_module
 from factory.application import overview as overview_view
 from factory.application.alone import alone
 from factory.application.context import _epoch, _task, Context, Result
@@ -248,7 +248,8 @@ def _approve_draft(context: Context, key, task: str, from_draft: str, draft_head
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
     approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
     merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task}{_from_words(from_draft, draft_head)}", session)
-    sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session)
+    sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session,
+                             shown=approves)
     return _sign_merged_draft(context, found, merged, data, sign, f"approve task {task}", f"run {task}", {"again": False}, approves)
 
 
@@ -291,7 +292,8 @@ def _landed(context: Context, task: str):
     from factory.application.drafts import merged_drafts          # it reads the team through `plan`, which imports this module
     merged = merged_drafts(context.project, context.head).get(task)
     if merged is None:
-        ahead = draft_module.remote_default(context.project, REMOTE)
+        ahead = context.github.branch("main")["sha"]
+        draft_module.fetch(context.project, REMOTE, ahead)
         merged = merged_drafts(context.project, ahead).get(task)
         if merged is not None:
             draft_module.bring_default(context.project, REMOTE, ahead)
@@ -299,7 +301,8 @@ def _landed(context: Context, task: str):
 
 
 def _landed_draft(context: Context, task: str, found, landed, read_head: str | None, data: dict[str, Any]):
-    """The draft that is merged, if it is the one the human read and main still holds it as it was merged."""
+    """The draft that is merged, if it is the one the human read. Its states are held against main where they are signed; the
+    policy is no state, and a session may sign only under the one its owner commit was merged under."""
     plain = f"approve plan {data['plan']}" if "plan" in data else f"approve task {data['task']}"
     lift = command(context.command(plain))
     read = read_head or (found.head if found else landed.draft_head)
@@ -311,11 +314,9 @@ def _landed_draft(context: Context, task: str, found, landed, read_head: str | N
     files = draft_module.draft_files(context.project, found)
     data["draft"] = {"branch": found.branch, "head": landed.draft_head, "owner_branch": owner_draft.branch_of(task),
                      "pull_request": landed.pull_request, "merge": landed.commit, "files": files}
-    changed = draft_module.changed_between(context.project, landed.owner_commit, context.head,
-                                           [*files, merge_rule.FRAME_PATH, merge_rule.SIGNERS_PATH, POLICY_PATH])
-    if changed:
-        raise Refused("draft_refused", f"nothing signed: the draft is merged with {landed.commit}, and main has changed since in "
-                      + ", ".join(changed), lift, data)
+    if draft_module.differs(context.project, landed.owner_commit, context.head, POLICY_PATH):
+        raise Refused("draft_refused", f"nothing signed: the draft is merged with {landed.commit}, and {POLICY_PATH} on main has "
+                      "changed since", lift, data)
     return found
 
 
@@ -423,7 +424,7 @@ def _sign_merged_draft(context: Context, found, merged: str, data: dict[str, Any
         deleted = ""
     try:
         done = _signed_before(context, found, approves) or sign()
-    except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid) as exc:
+    except (factory.records_branch.WriteRefused, factory.records_branch.RecordsInvalid, status_module.ArtifactError) as exc:
         raise Refused("merged_not_signed", f"{merged_text}, but the approval of its states was not signed: {exc}",
                       command(context.command(finish)), data) from None
     except factory.records_branch.PushFailed as exc:

@@ -15,7 +15,7 @@ from factory.application.errors import Environment, Refused, Usage, action, comm
 from factory.application.intent import _alone_with, _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
 from factory.application.keys import _session_for, _with_key
 from factory.application.recording import (
-    _as, _pushed_or_not, _signer, _write, push_if_ahead, records_of, REMOTE,
+    _as, _pushed_or_not, _signer, _write, push_if_ahead, records_of, refuse_unless_shown, REMOTE,
 )
 from factory.application.session import end_if_spent
 from factory.records import new_record_id
@@ -25,24 +25,26 @@ from factory.application import seams
 
 
 def approve_plan_states(repo_dir, key, plan_id: str, note: str | None = None, show: Callable[[str], None] = print,
-                        session=None) -> dict[str, Any]:
+                        session=None, shown: list[str] | None = None) -> dict[str, Any]:
     """Approve a plan with the human key, or the key of an open `session` (ADR-0022): one approval of states with the field `plan`, covering the frame, the plan and
     every task of the plan with its requirement and tests (FR-181, proposed); the records branch is pushed.
 
     Shows the summary of the plan (its goal, every task with its purpose and allowed paths, the budget) and every state
-    before the record is written. Writes nothing if an approval of exactly these states exists. Raises ArtifactError if
+    before the record is written. Writes nothing if an approval of exactly these states exists. With `shown` only exactly
+    these states are approved (`refuse_unless_shown`). Raises ArtifactError if
     the plan or one of its tasks is missing or does not conform.
     """
     head = views.default_head(repo_dir)
     records = records_of(repo_dir)
     found = records.read_records()
     plan = plan_module.read_plan(repo_dir, head, plan_id)
+    covers = plan_module.plan_covers(repo_dir, head, plan)
+    refuse_unless_shown(covers, shown)
     differs = roles_module.team_problems(plan, {task: read_task(repo_dir, head, task) for task in plan_module.task_ids(plan)})
     if differs:                                        # the factory picks the team, never a person or the drafting agent (FR-185)
         raise Refused("team_differs", f"the team of the plan {plan_id} is not what the rules give: " + "; ".join(differs),
                       action("the core writes the team when it commits a drafted plan; redraft the plan, or correct "
                              "the plan file by an owner change so that it holds the team the rules give"))
-    covers = plan_module.plan_covers(repo_dir, head, plan)
     existing = next((a.id for a in reversed(plan_module.plan_approvals(found, plan_id)) if a.data["covers"] == covers), None)
     result = {"plan": plan_id, "tasks": plan_module.task_ids(plan), "covers": covers}
     if existing:
@@ -86,7 +88,8 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, dr
         _session_for(context, "states", command(context.command(typed)))
     in_session = _plan_session(context, plan, typed) if session_only else None
     merged = _merge_draft(context, key, found, data, approves, poll, typed, in_session)
-    sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session)
+    sign = functools.partial(approve_plan_states, context.project, key, plan_id, note, show=context.report.note, session=in_session,
+                             shown=approves)
     return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
                                                                    f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}, approves))
 

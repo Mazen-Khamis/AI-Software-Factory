@@ -22,10 +22,15 @@
 
 - `src/factory/owner_draft.py` (new) makes, proves, takes up and withdraws the owner commit; `application/intent.py` uses it.
 - `main` moved before the merge: refused as FR-180 asks; the refusal now also names the branch that is left and how to remove it.
-- `main` moved after the merge: the approval is signed if the draft, the frame, the list of signers and the policy are still as merged; else it is refused and names the plain approval.
+- `main` moved after the merge: the approval is signed only if every state it covers is the one the command showed, also a requirement, a test or a support file the draft did not write; else it is refused (`merged_not_signed`), names what differs and the plain approval. A policy that changed since the merge is refused as well.
 - The draft moved on after its merge: with the head that was read, what was merged is signed; the newer commit is kept and never signed.
 - A second approval of the same draft while the first still runs is refused with `at_work`; it would otherwise take up a commit that is being merged.
 - `bring_default` refuses to move a local `main` that holds commits GitHub does not have; before, it could drop them when `main` was not checked out.
+
+### After the security review (second commit of the fix)
+
+- **A branch name could stand for another one.** `git ls-remote` also lists a branch whose name *ends* in the one asked for (`refs/heads/a/refs/heads/main`), and the first line was taken. Only the line with exactly the name counts now: in `draft.py`, and by the same function in `project_setup.py` and `task_branch.py`, which had the defect too. `project_init.py` looks the exact name up already. The head of `main` that is brought here comes from GitHub's API, as after a merge.
+- **The second signature was not bound to what was shown.** `approve_states` and `approve_plan_states` take the states that were shown and refuse any other at the commit they sign. This also closes the moment between a fresh merge and its approval. The plain approvals are as before.
 
 ## 3. Decisions
 
@@ -40,17 +45,19 @@
 
 - If the approval used up the last signature of the session and the command stopped right after it, the next call in that session is refused with "has given its … decisions". The approval stands; only the end record is missing until the session is closed or the server stops.
 - On GitHub, deleting the branch closes its pull request; the core closes it first, so the order does not matter. This was not tried on GitHub.
-- Outside this package's files: small hunks in `application/plan.py` and `application/task.py` (the lock, one argument).
+- Outside this package's files: small hunks in `application/plan.py`, `application/task.py`, `application/recording.py`, `project_setup.py` and `task_branch.py`.
 
 ## 6. Checks
 
 In the container (Python 3.12):
 
-- Whole unit suite: `3122 passed, 17 skipped in 762.34s`.
-- `test_approval_continued.py` (36 tests, new): each of ten points of interruption with the human key; three of them for a plan through the route of the page with a session; a session that ended; an interrupted withdrawal; twelve cases of a foreign branch; `main` and the draft moving; two approvals at once.
+- Whole unit suite: `3128 passed, 17 skipped in 549.76s`.
+- `test_approval_continued.py` (42 tests, new): each of ten points of interruption with the human key; three of them for a plan through the route of the page with a session; a session that ended; an interrupted withdrawal; twelve cases of a foreign branch; `main` and the draft moving; two approvals at once.
 - The same file against the old code, for the 14 tests of interruptions (the names of the new module pointed at `draft.py`): `14 failed`. The case "signed, not yet pushed" fails there only because a third call after success was refused; that interruption itself was no defect.
+- The tests of the two findings of the review were run on the code before their fix: `6 failed` (four of them signed a state that was never shown).
+- CI of the first version failed in `…session_that_has_ended_is_withdrawn…`: a grant is stamped a second after the record before it, and the test signed before that second had begun. The tests of this file that open a session now wait for it; the cause in `session open` is another package's.
 - `-k references`: `6 passed`. `actionlint`, `make_gate_script.py --check`, `check_packages.py`, `ai_use_log.py`: exit 0.
 
-Diff: about 310 lines of code and documents, 262 of tests, besides this report and the log. Over 400 with the tests, because every point of interruption has its own case.
+Diff: about 330 added lines of code and documents, 360 of tests, besides this report and the log. Over 400 with the tests, because every point of interruption has its own case.
 
 Fixes #174

@@ -31,6 +31,7 @@ from factory.application import overview as overview_view
 from factory.records import new_record_id
 from factory.records_branch import _NO_PROGRAMS, Record
 from factory.status import ArtifactError, read_requirement, read_task
+from factory.task_branch import listed_head
 
 INTENTS = ".factory/intents"
 WORKFLOW = "factory-draft.yml"
@@ -391,18 +392,9 @@ def fetch(repo: Path | str, remote: str, commit: str) -> None:
         raise DraftError(f"{commit} could not be fetched from {remote}: {_text(fetched.stderr)}")
 
 
-def remote_default(repo: Path | str, remote: str, default: str = "main") -> str:
-    """The head of the default branch on the remote, fetched; the local branch does not move."""
-    head = _remote_head(repo, remote, default)
-    if head is None:
-        raise DraftError(f"{remote} has no branch {default}")
-    fetch(repo, remote, head)
-    return head
-
-
-def changed_between(repo: Path | str, old: str, new: str, paths: list[str]) -> list[str]:
-    """Which of these files differ between the two commits."""
-    return _out(repo, "diff", "--name-only", "--no-renames", old, new, "--", *paths).splitlines()
+def differs(repo: Path | str, old: str, new: str, path: str) -> bool:
+    """Whether the file is another one at the second commit."""
+    return _out(repo, "diff", "--name-only", "--no-renames", old, new, "--", path) != ""
 
 
 def bring_default(repo: Path | str, remote: str, commit: str, default: str = "main") -> None:
@@ -466,7 +458,7 @@ def _show(repo: Path | str, commit: str, path: str) -> bytes:
 
 def _remote_head(repo: Path | str, remote: str, branch: str) -> str | None:
     listed = _out(repo, "ls-remote", "--heads", remote, f"refs/heads/{branch}", user_config=True)
-    return listed.split()[0] if listed else None
+    return listed_head(listed, f"refs/heads/{branch}")
 
 
 def _tree_with(repo: Path | str, parent: str, files: dict[str, bytes | None]) -> str:
