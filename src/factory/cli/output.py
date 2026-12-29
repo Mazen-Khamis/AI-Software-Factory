@@ -130,7 +130,7 @@ class Output:
             text = "Nothing waits for you."
         else:
             text = shell.in_terminal(step["command"]) if step.get("command") else step.get("action") or ""
-        text = said(f"Next: {text}").removeprefix("Next:")
+        text = said(f"next: {text}").removeprefix("next:")       # small: a line of the text itself that begins with Next: is marked
         if self.fancy:
             from rich.text import Text
             self.console.print(Text.assemble(("Next:", "bold"), (text, "bold cyan" if step and "command" in step else "")),

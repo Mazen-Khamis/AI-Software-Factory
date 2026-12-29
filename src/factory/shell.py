@@ -39,8 +39,10 @@ _KEY = f"mark{secrets.token_hex(16)}"
 _FORM = f"((?:(?!{_KEY}).)*)"
 MARKED = re.compile(rf"{_KEY}\({_FORM}(?:{_KEY}\|{_FORM})?{_KEY}\)", re.DOTALL)      # its command and, if there are two, the form for PowerShell
 _REST_OF_A_MARK = re.compile(_KEY[:12] + "".join(f"(?:{sign}" for sign in _KEY[12:]) + "[(|)]?" + ")?" * len(_KEY[12:]))     # of a text that was cut
-# a line that would read as one of `apart`, in a text that has it already
-_LIKE_A_LABEL = re.compile(rf"^(?=\s*(?:{CMD}|{POWERSHELL}|{BOTH}|{POSIX}):)")
+# a line that would read as one of `apart`, or as the next step of the command, in a text that has it already
+_LIKE_A_LABEL = re.compile(rf"^(?=\s*(?:{CMD}|{POWERSHELL}|{BOTH}|{POSIX}|Next):)")
+# what moves the cursor, hides or turns text in a terminal, so that a line would look like another one than it is
+_MOVES = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]")
 _SENT = re.compile("\ue000([^\ue000-\ue002]*)(?:\ue001([^\ue000-\ue002]*))?\ue002")      # the same in JSON; shared.tsx reads it
 _SIGNS_OF_SENT = re.compile("[\ue000-\ue002]")
 _CMD_WORD = re.compile(r'(?:"[^"]*"|\^%|[^\s"])+')             # one word as `_for_cmd` writes it
@@ -106,7 +108,8 @@ def in_terminal(command: str) -> str:
 def apart(text: str) -> str:
     """The text as a person reads it in the terminal: every sentence without a mark and without the name of a shell, and below it
     each of its commands alone, after the name of its shell. A command that ends its sentence stands below only. A line that only
-    looks like such a command begins with `>`."""
+    looks like such a command begins with `>`, and a control sign is shown as `?`."""
+    text = _MOVES.sub("?", text.replace("\r\n", "\n"))
     return _REST_OF_A_MARK.sub("", "\n".join(_sentence_apart(_LIKE_A_LABEL.sub("> ", line)) for line in text.split("\n")))
 
 
