@@ -133,7 +133,9 @@ def test_stopping_the_server_leaves_a_recorded_pause_from_which_plan_resume_and_
     assert pause.data["action"] == "pause" and pause.data["reason"] == plans_service.PAUSE_REASON
     assert LiveAdapter(made.project.repo).plan(PLAN)[1]["state"]["code"] == "paused"
     live = service.process(PLAN)
-    assert not live["running"] and pause.id in live["stopped_by"] and live["last_record"] == {"id": pause.id, "kind": "plan-control"}
+    assert not live["running"] and pause.id in live["stopped_by"]
+    (stop,) = made.records("stop")                                    # the end of the plan run, which saw the pause (ADR-0024)
+    assert stop.data["code"] == "paused" and live["last_record"] == {"id": stop.id, "kind": "stop"}
     assert made.factory("plan", "resume", PLAN).code == 0
     went_on = made.factory("plan", "run", PLAN, "--json")
     assert went_on.code == 0 and went_on.json["data"]["stopped_by"] is None

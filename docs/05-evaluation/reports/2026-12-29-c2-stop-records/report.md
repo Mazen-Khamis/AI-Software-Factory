@@ -14,6 +14,7 @@ Branch `wp/c2-stop-records`, on `main` at a049a41. For #151. Sources: ADR-0024 (
 
 - **The gate and the rule for a merge** (`merge_rule.py`, and its generated copy): the two entries ADR-0024 names, the kind `stop` for the recording key and its path. Nothing else. The rule reads nothing from the record.
 - **Nothing had to be switched on.** Package C.2-P9 had built the schema, the writing, the look at the gate of the project (in the clone and on `origin`) and the display on page and terminal. No page source, contract form, fixture, mock or generated type changed.
+- **Six tests of other packages expected no record after a stop** and now name it: three of `test_cli.py` (Ctrl+C), one each of `test_plan_state.py`, `test_plans_service.py` and `test_visibility.py`. The newest record a page names for a plan the server ran (`last_record`) is now often its stop; `last_activity` still leaves stops out.
 - **Specification:** the word "proposed" beside ADR-0024 is gone where it was wrong; record-formats.md and github-and-ci.md say what an older core and an older pin do.
 - **SR-052 (RC-022).** The case "plan approved with a session key, `plan` in the policy" existed. The case without `plan` is new: the gate refuses that approval, with this as the only reason. It passed at once; the rule was not changed for it.
 
