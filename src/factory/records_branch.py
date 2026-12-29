@@ -80,8 +80,8 @@ from pathlib import Path
 from typing import Any
 
 from factory import local_cache, records_facts
-from factory.programs import program
 from factory.records import RecordError, load_record, parse_record
+from factory.programs import program
 
 DEFAULT_BRANCH = "main"
 # No hook and no monitor command of the clone runs when the records are read or written (issue #139): a folder that is not there.
