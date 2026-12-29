@@ -57,7 +57,7 @@ In the container, Python 3.12:
 - The two tests of #178 on the old source: `2 failed`, `KeyError: ('chain', None, 'REQ-0001')` and `'old' == 'new'`.
 - `test_stopping.py` and `test_plans_service.py`: `14 passed`. The first presses real signals at the real `serve`, with a stand-in for the core.
 - References: `6 passed`. `actionlint` 0, `make_gate_script.py --check` ok, `check_packages.py` ok, `ai_use_log.py` 0.
-- Whole unit suite: waits for its turn on this machine; its result is added in a later commit.
+- Whole unit suite on 8abc3b2, the last commit that changes code: `3104 passed, 17 skipped in 548.19s`.
 
 On this Windows machine, a hidden console, the real `serve --mock` code, one click with a stand-in for the core that takes 5 seconds, and a real console event:
 
@@ -71,4 +71,4 @@ Not tested: a real approval on GitHub that is interrupted, and a real terminal w
 
 ## Diff size
 
-About 700 lines added and 120 removed, of which about 290 added in tests and 170 in the new module with its texts. Over 400 because several findings are in one package.
+16 files changed, 791 insertions(+), 124 deletions(-), with the tests, this report and the new module `stopping.py` (about 165 lines). Over 400 because several findings are in one package.
