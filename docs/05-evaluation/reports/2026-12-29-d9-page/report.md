@@ -54,7 +54,7 @@ A refusal goes away when a later job for the same run or task begins, when the d
 
 - **#178, the trigger on the owner's machine.** A broken connection leads to exactly what was seen. One place that can break it: `LiveAdapter.get` in `center/adapters.py` is not safe with several requests at once. It empties `_answers` when a branch moves, and a second request can do that between the write and the read of the first, which then ends with a `KeyError` and no answer. This was read in the code, not reproduced, and not changed here. The page now recovers from it.
 - A stop noted on this machine before this change keeps its old text with "(cmd and PowerShell)" until the next stop replaces it.
-- Closed after the review: in the terminal, a control sign or a sign without width in a text is shown as `?`, and a line of a foreign text that begins with `Next:` gets `> ` in front, as a label line does (`shell.apart`; 50 cases in `test_marks.py`). The whole suite with this last change ran on the merge of all packages of the night; the result is in the coordinator report on #194.
+- Closed after the review: in the terminal, a sign that is not printable (control signs, signs without width, signs that turn text) is shown as `?`, and a line of a foreign text that begins with `Next:` gets `> ` in front, as a label line does (`shell.apart`; 70 cases in `test_marks.py`). Letters of other scripts that look like a label cannot be told apart by a rule and stay as they are. The whole suite with this last change ran on the merge of all packages of the night; the result is in the coordinator report on #194.
 - The page was seen in Edge with the mock only. Not seen: the live server on Windows, and the terminal with colours on Windows.
 
 ## 7. Questions for the owner

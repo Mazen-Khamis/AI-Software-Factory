@@ -54,11 +54,11 @@ def served(page, *paths):
     gives_the_trap_as_text(*answers)
 
 
-@pytest.mark.parametrize("before", ["", "\r", "\r\n", "\n", "\n\t", "\x1b[2K\x1b[1G", "\n\u200b", "\n\u202e", "\x9b1G", "\n\ufeff"])
+@pytest.mark.parametrize("before", ["", "\r", "\r\n", "\n", "\n\t", "\x1b[2K\x1b[1G", "\n\u200b", "\n\u202e", "\x9b1G", "\n\ufeff", "\n\u00ad", "\n\u061c", "\n\U000e0041", "\n\ue005"])
 @pytest.mark.parametrize("label", ["bash", "cmd", "PowerShell", "cmd and PowerShell", "Next"])
 def test_no_control_sign_makes_a_line_look_like_a_command_in_the_terminal(before, label):
     shown = said(f"a finding{before}{label}: {TRAP}" if before else f"{label}: {TRAP}")
-    assert TRAP in shown and not re.search("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\ufeff]", shown)
+    assert TRAP in shown and all(sign.isprintable() or sign in "\n\t" for sign in shown)
     assert not re.search(rf"^\s*{label}:", shown, re.MULTILINE), shown
 
 
