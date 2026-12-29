@@ -1,9 +1,7 @@
 // The address of what is shown (FR-167): "#/projects/<id>/<screen>/tasks/<TASK>/runs/<RUN>?case=…". Nothing of the core lives here.
+import {readOnly} from './data'
+import {screens,unbuilt} from './navigation'
 
-export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', workflows:'Workflows',
-  evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
-}
 const PROJECT_SCREENS = ['intent','session']                   // screens that exist for one project only
 const KEYS:Record<string,'task'|'run'|'plan'> = {tasks:'task', runs:'run', plans:'plan'}
 
@@ -20,7 +18,7 @@ export function parse(hash:string):Route {
     at = 2
   }
   if (parts[at] === 'inbox') parts[at] = 'decisions'
-  if (Object.hasOwn(screens,parts[at]) || (route.project && PROJECT_SCREENS.includes(parts[at]))) route.screen = parts[at++]
+  if (Object.hasOwn(screens,parts[at]) || (!readOnly && Object.hasOwn(unbuilt,parts[at])) || (route.project && PROJECT_SCREENS.includes(parts[at]))) route.screen = parts[at++]
   for (; at < parts.length; at += 2) {
     if (!KEYS[parts[at]] || !parts[at + 1]) return {screen:'unknown', query:''}
     route[KEYS[parts[at]]] = parts[at + 1]

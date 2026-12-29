@@ -24,16 +24,30 @@ export const when = (time:string) => time.replace('T',' ').replace(/:\d\dZ$/,'')
 export const short = (text:string) => text.startsWith('sha256:') ? text.slice(0,19) + '…' : /^[0-9a-f]{40}$/.test(text) ? text.slice(0,7) : text
 export const usd = (value:number) => value.toFixed(2)
 
+// A state as a word with its shape and its colour (skill command-center-ui); `tone` is the class of tokens it is drawn in.
+export function Badge({tone,title,children}:{tone?:string, title?:string, children:ReactNode}) {
+  return <strong className={tone} title={title}>{children}</strong>
+}
+
+// A state the records name with a bare word: the word gets the shape of its tone.
+const SHAPES:[string,string[]][] = [['■',['blocked','failed','refused','stale']], ['▲',['attention','waiting','active','paused','implemented','open']],
+  ['●',['ok','completed','verified','merged','done','approved','running','finished']]]
+export function Status({of}:{of:string}) {
+  return <Badge tone={of.replaceAll(' ','-')}>{SHAPES.find(([,words]) => words.includes(of))?.[0] ?? '◇'} {of}</Badge>
+}
+
 const LIGHTS:Record<string,string> = {
   green:'● OK', yellow:'▲ Attention', red:'■ Blocked', grey:'◇ Unknown',
   ok:'● OK', attention:'▲ Attention', blocked:'■ Blocked', unknown:'◇ Unknown'
 }
 
+const COLOURS:Record<string,string> = {green:'ok', yellow:'attention', red:'blocked', grey:'unknown'}
+
 // The traffic light of a project: shape, word and colour together, with the reason of the core (skill command-center-ui).
 export function Light({of}:{of?:{colour?:string, status?:string, text?:string, rule?:string}}) {
   const tone = of?.status ?? of?.colour
   if (!tone) return <span className="dim">{NOT_AVAILABLE}</span>
-  return <strong className={tone} title={of?.rule ? of.rule + ': ' + of.text : of?.text}>{LIGHTS[tone] ?? tone}</strong>
+  return <Badge tone={COLOURS[tone] ?? tone} title={of?.rule ? of.rule + ': ' + of.text : of?.text}>{LIGHTS[tone] ?? tone}</Badge>
 }
 
 // The shell a command with one form is typed in: the server names it in the page it serves (issue #154).
@@ -73,7 +87,7 @@ export function Answer({envelope}:{envelope:Envelope}) {
   const scalars = Object.entries(envelope.data ?? {}).filter(([,value]) => typeof value !== 'object' || value === null)
   const rest = Object.fromEntries(Object.entries(envelope.data ?? {}).filter(([,value]) => typeof value === 'object' && value !== null))
   return <div className={done ? 'answer' : 'answer refused'} role={done ? 'status' : 'alert'}>
-    <p><strong className={done ? 'ok' : 'blocked'}>{done ? '● ' : '■ '}{envelope.outcome}</strong>
+    <p><Badge tone={done ? 'ok' : 'blocked'}>{done ? '● ' : '■ '}{envelope.outcome}</Badge>
       {envelope.error && <> · {envelope.error.text} <code>{envelope.error.code}</code></>}</p>
     {scalars.length > 0 && <Facts rows={scalars.map(([name,value]) => [name, <Value key={name} of={value}/>])}/>}
     {Object.keys(rest).length > 0 && <details><summary>Details</summary><pre>{JSON.stringify(rest,null,2)}</pre></details>}

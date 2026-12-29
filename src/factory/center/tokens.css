@@ -1,19 +1,36 @@
-/* The only colours and fonts of the command center (skill command-center-ui). */
+/* The only colours and fonts of the command center (skill command-center-ui), from docs/design/reference-v4.html: phosphor
+   on slate, dark by default. The copy one folder up is served at /tokens.css; both files hold the same bytes. No web font. */
 :root {
   color-scheme: light dark;
-  --bg:   light-dark(#eef0f3, #0b0d11);
-  --bar:  light-dark(#f4f5f7, #0f1217);
-  --ed:   light-dark(#ffffff, #12151b);   /* panels */
-  --rule: light-dark(#e1e5eb, #222833);   /* borders */
-  --ink:  light-dark(#171b22, #e1e5ec);   /* text */
-  --dim:  light-dark(#687182, #7c8596);   /* secondary text */
-  --fn:   light-dark(#2350c4, #8ab4ff);   /* accent, links, focus */
-  --ok:   light-dark(#2f7d4a, #86d49b);
-  --str:  light-dark(#8f6200, #e8c66f);   /* attention */
-  --warn: light-dark(#b3261e, #ff8a80);   /* blocked, failed */
-  --kw:   light-dark(#c2431c, #ff9e7a);   /* highlights in code */
+  /* surfaces, from the ground up */
+  --bg:     light-dark(#f3f6f7, #0a0c0e);
+  --bar:    light-dark(#eef2f3, #101215);   /* navigation, top bar, status bar */
+  --ed:     light-dark(#ffffff, #111417);   /* cards */
+  --soft:   light-dark(#f4f7f8, #171b20);   /* what lies on a card */
+  --raised: light-dark(#e6ecef, #21272b);   /* hover, counters */
+  --tint:   light-dark(#e1f4c8, #223017);   /* chosen, and behind the accent */
+  /* lines */
+  --rule:   light-dark(#dce3e6, #282e31);
+  --line:   light-dark(#c3ccd2, #364044);
+  --edge:   light-dark(#6d7c86, #7f8c92);   /* the border of a control */
+  --grid:   light-dark(#d3ddd8, #1d2724);   /* the dots of the ground */
+  /* text: at least 4.5:1 on every surface */
+  --ink:    light-dark(#162327, #f1f4f2);
+  --dim:    light-dark(#465560, #b8c2c7);
+  --faint:  light-dark(#53626d, #909da3);
+  --fn:     light-dark(#386b0f, #b6fa49);   /* accent, links, focus */
+  --button: light-dark(#386b0f, #b6fa49);
+  --on:     light-dark(#ffffff, #111c08);   /* text on --button */
+  /* states, each always with a word and a shape */
+  --ok:     light-dark(#1b6b43, #7fe3a6);
+  --info:   light-dark(#1f5796, #69d9f4);   /* at work */
+  --str:    light-dark(#80490c, #f8bf69);   /* attention */
+  --warn:   light-dark(#a2323a, #ff8e88);   /* blocked, failed */
+  --plan:   light-dark(#6a35a3, #b8a6ff);   /* planned: not built yet */
+  --glow:   light-dark(#87b73928, #b6fa4924);
   --m: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
   --s: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --d: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;   /* headings and large figures */
 }
 :root[data-theme="dark"]  { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }

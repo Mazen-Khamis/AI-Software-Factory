@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {View} from './App'
-import {screens} from './route'
+import {screens} from './navigation'
 import {fixture,fixtureFor,render,serve} from './harness'
 
 afterEach(() => vi.unstubAllGlobals())

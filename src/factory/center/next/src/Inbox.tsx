@@ -5,12 +5,13 @@ import type {ReactNode} from 'react'
 import type {Inbox as InboxData} from '../generated/inbox'
 import {Act} from './Act'
 import {ChangeActions} from './Change'
+import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
 import {JobNow,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
-import {Command,Resource,Value,ready,when} from './shared'
+import {Badge,Command,Resource,Value,ready,when} from './shared'
 
 type Item = InboxData['items'][number]
 const KINDS:Record<Item['kind'],string> = {approve_plan:'▲ Plan to approve', run_plan:'▲ Plan to run', approve_states:'▲ States to approve', approve_change:'▲ Change to approve',
@@ -18,14 +19,14 @@ const KINDS:Record<Item['kind'],string> = {approve_plan:'▲ Plan to approve', r
 
 export function Inbox({project,query,revision}:{project?:string, query:string, revision:number}) {
   const loaded = useResource('inbox', 'inbox' + query, revision)
-  return <section><h2>{readOnly ? 'What waits' : 'Needs you'} <small>{ready(loaded)?.count}</small></h2>
+  return <Card title={readOnly ? 'What waits' : 'Needs you'} count={ready(loaded)?.count}>
     <Resource of={loaded} title="Inbox">{inbox => {
       const items = inbox.items.filter(item => !project || item.project === project)
       if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. Plans and states to approve, changes to approve, blockers, changes ready to merge, open runs and plans to run appear here.</p>
       const projects = [...new Set(items.map(item => item.project))]
       return projects.map(id => <ProjectItems key={id} project={id} inbox={loaded} items={items.filter(item => item.project === id)} query={query} revision={revision}/>)
     }}</Resource>
-  </section>
+  </Card>
 }
 
 function ProjectItems({project,inbox,items,query,revision}:{project:string, inbox:Loaded<InboxData>, items:Item[], query:string, revision:number}) {
@@ -43,7 +44,7 @@ function WaitingItem({item,inbox,row,session}:{item:Item, inbox:Loaded<InboxData
   const facts:[string,ReactNode][] =[['Project', <Value of={item.project}/>], [item.plan ? 'Plan' : 'Task', <Value of={item.plan ?? item.task}/>],
     ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', item.reason]]
   return <article>
-    <div className="row"><strong className={item.kind === 'blocker' ? 'blocked' : 'attention'}>{KINDS[item.kind]}</strong>
+    <div className="row"><Badge tone={item.kind === 'blocker' ? 'blocked' : 'attention'}>{KINDS[item.kind]}</Badge>
       {item.plan ? <a href={link({screen:'plans', project:item.project})}>{item.project} · {item.plan} ↗</a> :
         <a href={link({screen:'project', project:item.project, task:item.task, run:item.run ?? undefined})}>{item.project} · {item.task} ↗</a>}</div>
     <p>{item.reason}</p>
