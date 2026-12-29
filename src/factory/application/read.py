@@ -7,7 +7,7 @@ from typing import Any
 
 from factory import code_graph, local_cache, shell, use as use_module
 from factory import roles as roles_module
-from factory.application import overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, stops, views, workflow as workflow_module
+from factory.application import drafts, lifecycle as lifecycle_module, overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, stops, views, workflow as workflow_module
 from factory.application.context import _CODE, _epoch, _first_step, _task, Context, Result
 from factory.application.errors import Refused, Usage, action
 from factory.application.recording import records_of
@@ -81,6 +81,11 @@ def workflow(context: Context, task: str | None = None) -> Result:
         if not tasks:
             raise Usage("unknown_task", f"the project has no task {wanted} at the head of its default branch")
     return Result("done", data, context.next_from_inbox(), shown={"tasks": tasks})
+
+
+def lifecycle(context: Context) -> Result:
+    """The chain of every task in nine links, from its intent to its merge (A-4 of the proposal for vision 1.4)."""
+    return Result("done", lifecycle_module.lifecycle(context.project, context.read(), drafts.draft_list(context).data))
 
 
 def overview(context: Context) -> Result:

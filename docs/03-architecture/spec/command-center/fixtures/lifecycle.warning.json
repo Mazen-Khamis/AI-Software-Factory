@@ -1,0 +1,859 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "lifecycle",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "links": [
+      "intent",
+      "requirement",
+      "plan",
+      "code",
+      "tests",
+      "results",
+      "review",
+      "approval",
+      "merge"
+    ],
+    "tasks": [
+      {
+        "id": "TASK-0001",
+        "requirement": "REQ-0001",
+        "plan": null,
+        "status": "verified",
+        "links": [
+          {
+            "id": "intent",
+            "state": "absent",
+            "reason": "the task came to the default branch without a draft: no intent is kept",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": {
+                  "id": "APR-20261124T201000Z-1a2b3c",
+                  "at": "2026-11-24T20:15:03Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": null
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "absent",
+            "reason": "no plan of the default branch that can be read names the task: it is approved and run on its own",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "RUN-20261213T100001Z-000001",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100001Z-000001",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 1,
+                "commit": "9999999999999999999999999999999999999999",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261124T201000Z-1a2b3c",
+                  "at": "2026-11-24T20:15:03Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": null
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "EV-20261213T101000Z-000001",
+                "at": "2026-11-24T20:30:00Z",
+                "result": "passed",
+                "role": "verifier",
+                "run": "RUN-20261213T100001Z-000001",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "absent",
+            "reason": "no plan with a reviewing role names the task",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "APR-20261124T210000Z-aa11bb",
+                "at": "2026-11-24T20:15:03Z",
+                "result": "approved",
+                "signer": {
+                  "kind": "human_key",
+                  "session": null,
+                  "plan": null
+                },
+                "run": "RUN-20261213T100001Z-000001",
+                "commit": "9999999999999999999999999999999999999999",
+                "evidence": "EV-20261213T101000Z-000001"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "5555555555555555555555555555555555555555",
+                "at": "2026-12-13T14:05:00Z",
+                "result": "merged",
+                "run": "RUN-20261213T100001Z-000001",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0002",
+        "requirement": "REQ-0001",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "status": "stale",
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0003",
+                "at": "2026-12-13T09:00:00Z",
+                "result": "approved",
+                "role": "owner",
+                "pull_request": 41
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "stale",
+            "reason": "APR-20261213T101000Z-2b3c4d approved another state of it; no approval covers the current one",
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": null
+              }
+            ],
+            "history": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "PLN-20261213T100000Z-1a2b3c",
+                "at": null,
+                "result": "in_progress",
+                "state": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "stale",
+            "reason": "the run RUN-20261213T100001Z-000021 started from states that are no longer current",
+            "current": [
+              {
+                "id": "RUN-20261213T100001Z-000021",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100001Z-000021",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 1,
+                "commit": "9999999999999999999999999999999999999999",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0002",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "stale",
+            "reason": "the run RUN-20261213T100001Z-000021 started from states that are no longer current",
+            "current": [
+              {
+                "id": "EV-20261213T101000Z-000021",
+                "at": "2026-11-24T20:30:00Z",
+                "result": "passed",
+                "role": "verifier",
+                "run": "RUN-20261213T100001Z-000021",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "stale",
+            "reason": "the run RUN-20261213T100001Z-000021 started from states that are no longer current",
+            "current": [
+              {
+                "id": "REV-20261124T204452Z-5e6f72",
+                "at": "2026-11-24T20:44:52Z",
+                "result": "ok",
+                "role": "reviewer",
+                "run": "RUN-20261213T100001Z-000021",
+                "commit": "9999999999999999999999999999999999999999",
+                "findings": 1,
+                "blocking": 0,
+                "model": "test-reviewer",
+                "duration_seconds": 42,
+                "estimated_cost_usd": 0.01
+              }
+            ],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "stale",
+            "reason": "the run RUN-20261213T100001Z-000021 started from states that are no longer current",
+            "current": [
+              {
+                "id": "APR-20261124T210000Z-aa11bb",
+                "at": "2026-11-24T20:15:03Z",
+                "result": "approved",
+                "signer": {
+                  "kind": "human_key",
+                  "session": null,
+                  "plan": null
+                },
+                "run": "RUN-20261213T100001Z-000021",
+                "commit": "9999999999999999999999999999999999999999",
+                "evidence": "EV-20261213T101000Z-000021"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "the change is approved and not merged",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0003",
+        "requirement": null,
+        "plan": null,
+        "status": null,
+        "links": [
+          {
+            "id": "intent",
+            "state": "absent",
+            "reason": "the task came to the default branch without a draft: no intent is kept",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "invalid",
+            "reason": "requirements/REQ-0002.yaml: does not exist at commit faf2366",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "absent",
+            "reason": "no plan of the default branch that can be read names the task: it is approved and run on its own",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "not_yet",
+            "reason": "no run was started",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "invalid",
+            "reason": "requirements/REQ-0002.yaml: does not exist at commit faf2366",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "not_yet",
+            "reason": "waits for a completed run",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "absent",
+            "reason": "no plan with a reviewing role names the task",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "not_yet",
+            "reason": "waits for a passed verification",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "waits for the approval of the change",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0004",
+        "requirement": "REQ-0001",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "status": "implemented",
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0003",
+                "at": "2026-12-13T09:00:00Z",
+                "result": "approved",
+                "role": "owner",
+                "pull_request": 41
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "PLN-20261213T100000Z-1a2b3c",
+                "at": null,
+                "result": "in_progress",
+                "state": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "RUN-20261213T100001Z-000041",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100001Z-000041",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 1,
+                "commit": "9999999999999999999999999999999999999999",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0004",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "not_yet",
+            "reason": "stopped by the blocker BLK-20261124T204000Z-4a5b6c (verification_failed), which waits for a decision",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "not_yet",
+            "reason": "no review of the Reviewer for the change 9999999",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "not_yet",
+            "reason": "waits for a passed verification",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "waits for the approval of the change",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "TASK-0005",
+        "requirement": "REQ-0001",
+        "plan": "PLN-20261213T100000Z-1a2b3c",
+        "status": "implemented",
+        "links": [
+          {
+            "id": "intent",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0003",
+                "at": "2026-12-13T09:00:00Z",
+                "result": "approved",
+                "role": "owner",
+                "pull_request": 41
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "requirement",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "REQ-0001",
+                "at": null,
+                "result": null,
+                "state": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "plan",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "PLN-20261213T100000Z-1a2b3c",
+                "at": null,
+                "result": "in_progress",
+                "state": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "code",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "RUN-20261213T100001Z-000051",
+                "at": "2026-11-24T20:21:40Z",
+                "result": "completed",
+                "role": "implementer",
+                "work_order": "WO-20261213T100001Z-000051",
+                "ordered": "2026-11-24T20:15:03Z",
+                "attempt": 1,
+                "commit": "9999999999999999999999999999999999999999",
+                "model": "claude-sonnet-5-5",
+                "duration_seconds": 385,
+                "estimated_cost_usd": 0.0372
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "tests",
+            "state": "recorded",
+            "reason": null,
+            "current": [
+              {
+                "id": "TASK-0005",
+                "at": null,
+                "result": null,
+                "state": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "files": 3,
+                "approval": {
+                  "id": "APR-20261213T101000Z-2b3c4d",
+                  "at": "2026-12-13T10:10:00Z",
+                  "signer": {
+                    "kind": "human_key",
+                    "session": null,
+                    "plan": "PLN-20261213T100000Z-1a2b3c"
+                  }
+                }
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "results",
+            "state": "invalid",
+            "reason": "the attestation of EV-20261213T101000Z-000051 is not verified",
+            "current": [
+              {
+                "id": "EV-20261213T101000Z-000051",
+                "at": "2026-11-24T20:30:00Z",
+                "result": "passed",
+                "role": "verifier",
+                "run": "RUN-20261213T100001Z-000051",
+                "commit": "9999999999999999999999999999999999999999"
+              }
+            ],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "review",
+            "state": "planned",
+            "reason": "the product has no source for this link yet",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "owner_assessment",
+                "text": "the owner's own assessment as a record"
+              }
+            ]
+          },
+          {
+            "id": "approval",
+            "state": "not_yet",
+            "reason": "the change waits for its approval",
+            "current": [],
+            "history": [],
+            "planned": []
+          },
+          {
+            "id": "merge",
+            "state": "not_yet",
+            "reason": "waits for the approval of the change",
+            "current": [],
+            "history": [],
+            "planned": [
+              {
+                "id": "merged_by",
+                "text": "who merged the change"
+              },
+              {
+                "id": "gate_result",
+                "text": "the result of approval-gate at the merge"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "unreadable": [
+      "PLN-20261213T100000Z-9f9f9f cannot be read: plans/PLN-20261213T100000Z-9f9f9f.yaml: does not conform: 'goal' is a required property"
+    ]
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

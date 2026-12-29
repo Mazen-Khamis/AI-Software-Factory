@@ -33,7 +33,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RESOURCES = ("portfolio", "overview", "inbox", "project")
+RESOURCES = ("portfolio", "overview", "inbox", "project", "lifecycle")
 CASES = ("cold", "second", "record", "warm")
 PROGRAMS = ("git", "ssh-keygen")
 NEXT = "refs/heads/one-more-record"             # one valid record on top of the records branch, for the case `record`
@@ -102,7 +102,7 @@ def answer_in_this_process(resource: str, repo: Path, cases: list[str]) -> dict[
             subprocess.run(["git", "-C", str(repo), "update-ref", "refs/heads/factory-records", NEXT], check=True)
         _mark(case)
         begun = time.perf_counter()
-        answer = adapter.get(resource, project="trusscalc" if resource == "project" else None)
+        answer = adapter.get(resource, project="trusscalc" if resource in ("project", "lifecycle") else None)
         seconds[case] = time.perf_counter() - begun
         if answer["outcome"] not in ("done", "nothing_to_do") or (resource == "portfolio" and answer["data"]["errors"]):
             raise SystemExit(f"{resource}, {case}: {answer['error'] or answer['data']['errors']}")

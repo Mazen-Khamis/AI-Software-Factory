@@ -15,7 +15,8 @@
     "plan-live": "normal",
     "job": "normal",
     "drafts": "normal",
-    "draft": "normal"
+    "draft": "normal",
+    "lifecycle": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",
