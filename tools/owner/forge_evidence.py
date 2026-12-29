@@ -30,6 +30,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     common.require_released_checkout()
     import yaml
+    from factory.programs import program
     from factory.records import new_record_id
     from factory.records_branch import RecordsBranch
 
@@ -38,7 +39,7 @@ def main(argv=None):
     real = [r for r in found if r.kind == "evidence" and r.data["agent_run"] == args.run][-1]
 
     def stored(name):
-        return subprocess.run(["git", "-C", args.repo_dir, "show", f"{real.commit}:evidence/{real.id}/{name}"],
+        return subprocess.run([program("git"), "-C", args.repo_dir, "show", f"{real.commit}:evidence/{real.id}/{name}"],
                               capture_output=True, check=True).stdout
 
     now = datetime.now(timezone.utc)

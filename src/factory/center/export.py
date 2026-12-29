@@ -2,7 +2,7 @@
 
 The folder holds one page and the answers it shows, and nothing else. The page is the built frontend (ADR-0017), made
 to open from the folder without a server: a browser loads no module and no stylesheet from a folder, so the one script
-and every stylesheet of the build are written into the page, and the answers stand at its head as `window.FACTORY_DATA`,
+and every stylesheet of the build, with its fonts, are written into the page, and the answers stand at its head as `window.FACTORY_DATA`,
 with `window.FACTORY_READ_ONLY` so that the page offers no control and asks nothing of a server.
 
 What must not get out is kept out here, not in the frontend: the answers are derived without the folder of the project,
@@ -18,6 +18,7 @@ whose texts may be read by everybody.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from pathlib import Path
@@ -34,6 +35,7 @@ MARKER = "factory-export.json"                 # what makes a folder one that an
 NO_SESSION = {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "plans": [], "policy": None}
 _MODULE = re.compile(r'[ \t]*<script type="module"[^>]*\bsrc="([^"]+)"></script>\n?')
 _STYLESHEET = re.compile(r'[ \t]*<link rel="stylesheet"[^>]*\bhref="([^"]+)">\n?')
+_FONT = re.compile(r"url\([./]*/fonts/([\w-]+\.woff2)\)")
 _TOKEN = re.compile(r'[ \t]*<meta name="factory-token" content="">\n?')
 # A command line inside a text: `factory`, a subcommand, and the words, options and quoted values that belong to it.
 SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", "inbox", "init", "intent", "look", "merge",
@@ -41,8 +43,7 @@ SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", 
                "status", "use", "verify", "workflow")
 _COMMAND = re.compile(rf"""\bfactory (?:{'|'.join(SUBCOMMANDS)})\b"""
                       r"""(?: +(?:--?[a-z][\w-]*(?:=\S+)?|"[^"\n]{0,500}"(?:\^%"[^"\n]{0,500}")*|'[^'\n]{0,500}'|<[^>\n]{0,200}>|[A-Z]{2,}(?:-[\w…]+)*|draft/TASK-\d+|"""
-                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*"""
-                      r"""(?: \((?:cmd and PowerShell|cmd|PowerShell|bash)\))?""")
+                      rf"""(?:{'|'.join(SUBCOMMANDS)}|task|change|retry|abandon|open|close|list|add|remove|pause|proposals|dismiss)\b))*""")
 
 
 class ExportRefused(Exception):
@@ -76,8 +77,8 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}": envelope("project", resources.project(overview)),
             f"projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
             f"projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
-            f"projects/{name}/lifecycle": envelope("lifecycle", resources.lifecycle(overview, lifecycle.lifecycle(
-                project, records, {"drafts": approved, "unreadable": []}))),
+            f"projects/{name}/lifecycle": envelope("lifecycle", _without_planned(resources.lifecycle(overview, lifecycle.lifecycle(
+                project, records, {"drafts": approved, "unreadable": []})))),
             f"projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans})),
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
             "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}
@@ -106,6 +107,13 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
                          "total": overview["activity"]["total"]}}
 
 
+def _without_planned(chains: dict[str, Any]) -> dict[str, Any]:
+    """The resource `lifecycle` with what has a record or may still get one: no link and no part of a link that the product
+    only plans. What is planned is the owner's to see (FR-166)."""
+    return {**chains, "tasks": [{**task, "links": [{**link, "planned": []} for link in task["links"] if link["state"] != "planned"]}
+                                for task in chains["tasks"]]}
+
+
 NOWHERE = _folders()
 NO_GRAPH = {"available": False, "origin": None, "nodes": [], "links": [], "truncated": False}
 NOT_PUBLIC = ("command", "next", "next_step", "job", "agent_job")            # what to run, what is next and who works on it (FR-166, issue #149)
@@ -119,7 +127,7 @@ def _without_commands_and_paths(value: Any, here: re.Pattern[str] = NOWHERE) -> 
         return {_without_paths(key, here): None if key in NOT_PUBLIC else {name: None for name in part} if key == "commands" else _without_commands_and_paths(part, here)
                 for key, part in value.items()}
     if isinstance(value, str):
-        return _without_paths(_COMMAND.sub("[a command]", shell.without_folder(value)), here)
+        return shell.sent(_without_paths(_COMMAND.sub("[a command]", shell.MARKED.sub("[a command]", shell.without_folder(value))), here))
     return [_without_commands_and_paths(part, here) for part in value] if isinstance(value, list) else value
 
 
@@ -147,11 +155,18 @@ def page(made: dict[str, dict[str, Any]], dist: Path = DIST) -> str:
     text = (dist / "index.html").read_text(encoding="utf-8")
     data = json.dumps(made).replace("</", "<\\/")               # never ends the script it stands in
     text = text.replace("<head>\n", f"<head>\n  <script>window.FACTORY_READ_ONLY=true;window.FACTORY_DATA={data};</script>\n", 1)
-    text = _STYLESHEET.sub(lambda found: f"  <style>{_asset(dist, found[1]).read_text(encoding='utf-8').strip()}</style>\n", text)
+    text = _STYLESHEET.sub(lambda found: f"  <style>{_styles(dist, found[1])}</style>\n", text)
     text = _MODULE.sub("", text)
     script = scripts[0].read_text(encoding="utf-8").replace("</script", "<\\/script")
     text = text.replace("</body>", f"<script>{script}</script></body>", 1)   # after the root it draws into, as a module would
     return _TOKEN.sub("", text)
+
+
+def _styles(dist: Path, reference: str) -> str:
+    """A stylesheet of the page with its fonts inside it: a page opened from a folder may be denied a font beside it."""
+    def held(found: re.Match[str]) -> str:
+        return f"url(data:font/woff2;base64,{base64.b64encode((dist / 'fonts' / found[1]).read_bytes()).decode('ascii')})"
+    return _FONT.sub(held, _asset(dist, reference).read_text(encoding="utf-8").strip())
 
 
 def _asset(dist: Path, reference: str) -> Path:
@@ -166,6 +181,7 @@ def write(folder: Path | str, made: dict[str, dict[str, Any]], dist: Path = DIST
     if folder.exists() and any(folder.iterdir()) and not (folder / MARKER).is_file():
         raise ExportRefused(f"{folder} is not empty and was not written by an export; name an empty or a new folder")
     files = {"index.html": page(made, dist), MARKER: json.dumps({"schema": resources.SCHEMA, "answers": sorted(made)}, indent=2) + "\n"}
+    files |= {f"fonts/{path.name}": path.read_text(encoding="utf-8") for path in (dist / "fonts").glob("*-OFL.txt")}    # a copy of a font goes with its licence
     for path, envelope in made.items():
         files["data/" + path.replace("/", "-") + ".json"] = json.dumps(envelope, indent=2) + "\n"
     for name, text in files.items():

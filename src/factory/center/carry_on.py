@@ -9,7 +9,9 @@ neither Git nor GitHub for it.
 
 The watcher holds no key, signs nothing and decides nothing: the core checks every step again. It works only while the
 session is open. What was refused is not tried again until the records, the default branch or what keeps it back
-changed; what can pass by itself is tried again after growing pauses, TRIES times at most.
+changed, or a click on the same thing ended; what can pass by itself is tried again after growing pauses, TRIES times at
+most. The result of a drafting job waits for nothing but the server (FR-191, issue #172): its pauses stay short, and it
+is asked for also while the default branch cannot be followed.
 """
 
 from __future__ import annotations
@@ -24,16 +26,20 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import session as session_module
+from factory import session as session_module, shell
 from factory.application import alone, carry_on, default_branch, drafts, views
-from factory.center import adapters, jobs, plans_service, resources, routes
+from factory.center import adapters, jobs, plans_service, resources, routes, stopping
 
 TICK = 5.0                                  # seconds between two looks at the branches of the clone
 PULL = 30.0                                 # seconds between two looks at GitHub, at least
 PAUSES = (30, 60, 120, 240, 480, 600)       # seconds before the next try of what can pass by itself; the last one repeats
 TRIES = 12                                  # then it waits for a change, or for a click
+DRAFT_PAUSES = (30, 60, 120)                # the same for the result of a drafting job: at most two minutes after a failed try
+DRAFT_TRIES = 40                            # while GitHub does not answer for a draft: more than an hour, the longest rate limit
+READ_AGAIN = 60.0                           # seconds before the records are read again after they could not be read
 JOIN = 10.0                                 # seconds the stop waits for the thread of a watcher
-MAY_PASS = (alone.AT_WORK, *default_branch.PASSES, *jobs.NOT_RUN)       # refusals that end by themselves
+NOT_YET = ("no_draft_job", "draft_refused")  # GitHub lists a job seconds after its start; a push of the result was refused
+MAY_PASS = (alone.AT_WORK, *default_branch.PASSES, *jobs.NOT_RUN, *NOT_YET)     # refusals that end by themselves
 WORDS = {carry_on.RUN: ("resumeRun", ("resume",), ()), carry_on.DRAFT: ("continueDraft", ("intent",), ("--collect",))}
 
 
@@ -42,7 +48,7 @@ class Core:
 
     def __init__(self, timeout: float = routes.ACTION_TIMEOUT) -> None:
         self._timeout = timeout                 # seconds one answer may take
-        self._processes: set[subprocess.Popen] = set()
+        self._processes: dict[subprocess.Popen, str] = {}       # each with the name of its operation
         self._lock, self._ended = threading.Lock(), False
 
     def ask(self, project: Path, *words: str) -> dict[str, Any]:
@@ -50,12 +56,13 @@ class Core:
         with self._lock:
             if self._ended:
                 return _no_answer("the server stops")
-            process = subprocess.Popen(plans_service.core_words(project, *words), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            command = plans_service.core_words(project, *words)
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                        stderr=subprocess.DEVNULL, env=adapters.core_environment(), **plans_service.OWN_GROUP)
-            self._processes.add(process)
+            self._processes[process] = stopping.name_of(command)
         try:
             said, _ = process.communicate(timeout=self._timeout)
-            return json.loads(said)
+            return shell.received(json.loads(said))
         except subprocess.TimeoutExpired:
             process.terminate()
             process.communicate()
@@ -64,7 +71,11 @@ class Core:
             return _no_answer(f"exit code {process.returncode} and no answer")
         finally:
             with self._lock:
-                self._processes.discard(process)
+                del self._processes[process]
+
+    def running(self) -> list[str]:
+        with self._lock:
+            return list(self._processes.values())
 
     def end(self) -> None:
         """No process starts after this; those that run are ended. The records keep what they wrote, and the next start of
@@ -79,6 +90,8 @@ class Core:
 class Tried:
     """The last try of one step: for which state, and when it may be tried again (None: not before something changed)."""
     state: str
+    kind: str
+    job: str | None                             # the last job on the same thing that ended before, or the one of this try
     tries: int = 0
     again: float | None = None
 
@@ -94,30 +107,32 @@ class Watcher:
         self._seen: str | None = None               # the branches at the last look
         self._valid_until: str | None = None        # the end of the session, as the core said it
         self._pull_at, self._pull_failures, self._kept_back = 0.0, 0, None      # `_kept_back`: why main is not the one of GitHub
+        self._read_again: float | None = None       # when to read again, after the records could not be read
         self._tried: dict[str, Tried] = {}
         self._working: dict[str, Callable[[], dict | None]] = {}      # by subject, how to ask for its answer
         self._said: deque[str] = deque(maxlen=50)
 
     def look(self) -> None:
         """One look: takes the answers that came, and starts what goes on."""
-        answered = self._take_answers()
+        answered = self._take_answers() or self._forget_what_a_click_worked_on()
         branches = self._branches()
-        if branches == self._seen and self._session_over():
+        unread = self._read_again is not None and self._clock() >= self._read_again
+        if branches == self._seen and self._session_over() and not unread:
             return
         pulled = self._follow_default_branch()
         branches = self._branches()
-        if branches == self._seen and not (answered or pulled or self._due()):
+        if branches == self._seen and not (answered or pulled or unread or self._due()):
             return
         found = self._read(self.project, "carry-on")
-        self._seen = branches
+        self._seen, self._read_again = branches, None
         if found["outcome"] not in resources.ANSWERED:
+            self._read_again = self._clock() + READ_AGAIN
             self._say(f"nothing goes on by itself: {found['error']['text']}")
             return
         self._valid_until = found["data"]["valid_until"]
-        if self._kept_back == default_branch.UNREACHABLE:
-            return                                  # nothing is asked of a GitHub that does not answer
         for step in found["data"]["steps"]:
-            self._begin(step)
+            if step["kind"] == carry_on.DRAFT or self._kept_back != default_branch.UNREACHABLE:
+                self._begin(step)                   # else nothing is asked of a GitHub that does not answer
 
     def _branches(self) -> str:
         return views.snapshot(self.project) + drafts.state(self.project) + session_module.key_state(self.project)
@@ -150,12 +165,18 @@ class Watcher:
         if tried is not None and tried.state == state and (tried.again is None or self._clock() < tried.again):
             return
         if tried is None or tried.state != state:
-            self._tried[subject] = Tried(state)
+            self._tried[subject] = Tried(state, kind, self._last_job(kind, subject))
         try:
             self._working[subject] = self._start_plan(subject) if kind == carry_on.PLAN else self._start_job(kind, subject)
-        except (plans_service.PlanRefused, jobs.Busy):
-            self._try_later(subject)                # a click was first, or another plan of the project runs
+        except jobs.Busy:
+            self._tried[subject].again = None       # a click was first; when its job has ended, this is tried afresh
             return
+        except plans_service.PlanRefused:
+            self._try_later(subject)                # another plan of the project runs
+            return
+        except Exception:
+            self._try_later(subject)                # the process could not be started; `Watchers` says why
+            raise
         self.announce(f"goes on: {kind} {subject}")
 
     def _start_plan(self, plan: str) -> Callable[[], dict | None]:
@@ -165,33 +186,53 @@ class Watcher:
     def _start_job(self, kind: str, subject: str) -> Callable[[], dict | None]:
         operation, before, after = WORDS[kind]
         work = lambda: routes.in_envelope(self._ask(self.project, *before, subject, *after))       # noqa: E731
-        job = self.jobs.start(operation, jobs.subject_of(self.project, run=subject if kind == carry_on.RUN else None, task=subject), work)
+        job = self.jobs.start(operation, self._acts_on(kind, subject), work)
+        self._tried[subject].job = job.job
         return lambda: job.answer
+
+    def _acts_on(self, kind: str, subject: str) -> str:
+        return jobs.subject_of(self.project, run=subject if kind == carry_on.RUN else None, task=subject)
+
+    def _last_job(self, kind: str, subject: str) -> str | None:
+        return None if kind == carry_on.PLAN else self.jobs.last_ended(self._acts_on(kind, subject))
+
+    def _forget_what_a_click_worked_on(self) -> bool:
+        """A job of a click that ended may have left its work undone, whatever was tried before it: then it is tried afresh. True
+        if there was one."""
+        clicked = [subject for subject, tried in self._tried.items()
+                   if subject not in self._working and self._last_job(tried.kind, subject) != tried.job]
+        for subject in clicked:
+            del self._tried[subject]
+        return bool(clicked)
 
     def _take_answers(self) -> bool:
         """Takes the answers of the steps that ended, also of a plan a click started. True if there was one."""
         clicked = self.plans.running(self.project)
         if clicked and clicked not in self._working:
-            self._tried[clicked] = Tried("")
+            self._tried[clicked] = Tried("", carry_on.PLAN, None)
             self._working[clicked] = lambda: self.plans.answer(clicked)
         ended = {subject: answer for subject, ask in self._working.items() if (answer := ask()) is not None}
         for subject, answer in ended.items():
             del self._working[subject]
+            tried = self._tried[subject]
             data, error = answer.get("data") or {}, answer.get("error") or {}
             if "state" in data:                     # what a plan saw last; the owner may have approved since
-                self._tried[subject].state = f"{data['state']} {self._kept_back}"
-            if answer["outcome"] == "platform" or error.get("code") in MAY_PASS:
+                tried.state = f"{data['state']} {self._kept_back}"
+            if answer["outcome"] == "platform":
+                self._try_later(subject, DRAFT_TRIES if tried.kind == carry_on.DRAFT else TRIES)
+            elif error.get("code") in MAY_PASS:
                 self._try_later(subject)
             else:
-                self._tried[subject] = Tried(self._tried[subject].state)
+                tried.tries, tried.again = 0, None
             why = error.get("text") or (data.get("end") or {}).get("text")
             if why:
                 self._say(f"{subject}: {why}")
         return bool(ended)
 
-    def _try_later(self, subject: str) -> None:
+    def _try_later(self, subject: str, tries: int = TRIES) -> None:
         tried = self._tried[subject]
-        tried.again = self._clock() + PAUSES[min(tried.tries, len(PAUSES) - 1)] if tried.tries < TRIES else None
+        pauses = DRAFT_PAUSES if tried.kind == carry_on.DRAFT else PAUSES
+        tried.again = self._clock() + pauses[min(tried.tries, len(pauses) - 1)] if tried.tries < tries else None
         tried.tries += 1
 
     def _say(self, text: str) -> None:
@@ -218,6 +259,10 @@ class Watchers:
             except Exception as exc:                # noqa: BLE001 - one failed look must not end the watcher; it is said, once
                 watcher._say(f"a look failed and is repeated: {type(exc).__name__}: {exc}")
             self._stopping.wait(TICK)
+
+    def followed(self) -> list[str]:
+        """The runs and drafts a process of the watchers follows now."""
+        return [name for name in self._core.running() if name.split()[1] in stopping.FOLLOWS]
 
     def stop(self) -> None:
         """Nothing starts after this. Called before the sessions and the plans of the server end."""

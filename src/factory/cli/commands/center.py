@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 from factory import session as session_module, shell
-from factory.application import plan as planning, registry, session as sessions, start_checks
+from factory.application import alone, plan as planning, registry, session as sessions, start_checks
 from factory.application.config import NO_HUMAN_KEY, OPTION, VARIABLES
 from factory.application.context import names_a_project
 from factory.application.errors import Refused, Usage, action
@@ -46,7 +46,7 @@ def serve(session: Session, args) -> Result:
     if not (args.mock or named):
         session.out.note("name a project with --project to show that one")
     # The order matters: the port, then the checks, then the passphrase (#140, #152). Nothing is left behind by a refusal.
-    with server.bind(args.port) as bound:
+    with server.bind(args.port) as bound, contextlib.nullcontext() if args.mock else alone.serving(bound.server_address[1]):
         folders = _checked_sessions(session, [session.project] if named else registry.read()) if args.session else []
         if not (args.session or args.mock):
             start_checks.note_role_keys(session)

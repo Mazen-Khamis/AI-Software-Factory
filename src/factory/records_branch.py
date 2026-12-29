@@ -79,8 +79,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from factory import local_cache, records_facts
+from factory import local_cache, records_facts, shell
 from factory.records import RecordError, load_record, parse_record
+from factory.programs import program
 
 DEFAULT_BRANCH = "main"
 # No hook and no monitor command of the clone runs when the records are read or written (issue #139): a folder that is not there.
@@ -295,9 +296,9 @@ class RecordsBranch:
         full_env = dict(os.environ, LC_ALL="C", TZ="UTC", **(env or {}))
         if interactive:
             # ssh-keygen may ask for a passphrase on the terminal: do not take stdin away.
-            return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env,
+            return subprocess.run([program("git"), "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return subprocess.run(["git", "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env, input=stdin,
+        return subprocess.run([program("git"), "-C", str(self.repo_dir), *_NO_PROGRAMS, *args], env=full_env, input=stdin,
                               stdin=None if stdin is not None else subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -576,6 +577,7 @@ class RecordsBranch:
         head = self._out("rev-parse", f"refs/heads/{self.branch}")
         trust = with_sessions(self._trust(), existing)
         files, kind, data, record_path = _files_to_write(Path(record), path)
+        files = {target: shell.plain(content.decode('latin-1')).encode('latin-1') for target, content in files.items()}
 
         if data["id"] in {r.id for r in existing}:
             raise WriteRefused(f"the identifier {data['id']} already exists on the branch")
@@ -619,7 +621,7 @@ class RecordsBranch:
             if public_file.is_file():
                 public = public_file.read_text(encoding="utf-8")
             else:
-                done = subprocess.run(["ssh-keygen", "-y", "-f", str(key)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                done = subprocess.run([program("ssh-keygen"), "-y", "-f", str(key)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 if done.returncode != 0:
                     raise WriteRefused(f"the public key of {key} cannot be read: {_text(done.stderr)}")
                 public = done.stdout.decode("utf-8", errors="replace")

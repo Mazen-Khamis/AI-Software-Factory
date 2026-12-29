@@ -1,5 +1,10 @@
 /* The only colours and fonts of the command center (skill command-center-ui), from docs/design/reference-v4.html: phosphor
-   on slate, dark by default. The copy one folder up is served at /tokens.css; both files hold the same bytes. No web font. */
+   on slate, dark by default. The copy one folder up is served at /tokens.css; both files hold the same bytes.
+   The three fonts lie in next/public/fonts with their licences (OFL 1.1): Latin letters, no other site is asked; a sign they
+   lack, such as an arrow or a shape, comes from the fonts of the system behind them. */
+@font-face { font-family: Inter; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url(/fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 400; font-display: swap; src: url(/fonts/dm-mono-latin-400-normal.woff2) format("woff2"); }
 :root {
   color-scheme: light dark;
   /* surfaces, from the ground up */
@@ -28,9 +33,9 @@
   --warn:   light-dark(#a2323a, #ff8e88);   /* blocked, failed */
   --plan:   light-dark(#6a35a3, #b8a6ff);   /* planned: not built yet */
   --glow:   light-dark(#87b73928, #b6fa4924);
-  --m: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
-  --s: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --d: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;   /* headings and large figures */
+  --m: "DM Mono", "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+  --s: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --d: "Space Grotesk", Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;   /* headings and large figures */
 }
 :root[data-theme="dark"]  { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }

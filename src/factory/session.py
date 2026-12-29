@@ -32,6 +32,7 @@ from typing import Any
 import yaml
 
 from factory import local_cache, shell
+from factory.programs import program
 from factory.records import form_problem
 from factory.records_branch import ROLE_HUMAN, Record, role_of, session_principal
 
@@ -55,7 +56,7 @@ class SessionRefused(Exception):
 
 
 def _git(repo_dir: Path | str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo_dir), *args], stdin=subprocess.DEVNULL, capture_output=True)
+    return subprocess.run([program("git"), "-C", str(repo_dir), *args], stdin=subprocess.DEVNULL, capture_output=True)
 
 
 def _show(repo_dir: Path | str, commit: str, path: str) -> bytes | None:
@@ -158,7 +159,7 @@ def _policy_signer(repo_dir: Path | str, commit: str, content: bytes, signature:
         signers_file.write_bytes(signers)
         signature_file.write_bytes(signature)
         for approver in approvers:
-            verified = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(signers_file), "-I", approver,
+            verified = subprocess.run([program("ssh-keygen"), "-Y", "verify", "-f", str(signers_file), "-I", approver,
                                        "-n", NAMESPACE, "-s", str(signature_file)], input=content, capture_output=True)
             if verified.returncode == 0:
                 return approver
@@ -210,7 +211,7 @@ def make_key(repo_dir: Path | str) -> Path:
     """A new ed25519 key pair without passphrase and without comment, in the state folder. Raises OSError."""
     key = key_file(repo_dir)
     key.parent.mkdir(parents=True, exist_ok=True)
-    made = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(key)],
+    made = subprocess.run([program("ssh-keygen"), "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(key)],
                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if made.returncode != 0:
         raise OSError(f"the session key could not be made: {made.stderr.strip()}")
@@ -324,6 +325,14 @@ def find_open(repo_dir: Path | str, records: list[Record]) -> OpenSession | None
         if " ".join(grant.data["session_key"].split()[:2]) == held:
             return OpenSession(grant, key)
     raise SessionRefused(f"a session key lies in {key.parent}, but no grant on the records branch names it")
+
+
+def still_counts(approval: Record, records: list[Record], now: int) -> bool:
+    """Whether the end of its session took the approval of a change with it (ADR-0013, 4.4); one of the human key stays."""
+    if "session" not in approval.data:
+        return True
+    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
+    return not OpenSession(grant, Path()).over(records, now)
 
 
 def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int, plans: list[str] = ()) -> dict[str, Any]:

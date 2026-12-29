@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import subprocess
 
+from factory.programs import program
+
 
 def ask() -> tuple[int, str] | None:
     """The exit code and the output of `ssh-add -l`, or None if it cannot be run."""
     try:
-        done = subprocess.run(["ssh-add", "-l"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        done = subprocess.run([program("ssh-add"), "-l"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.returncode, done.stdout

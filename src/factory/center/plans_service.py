@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import local_cache
+from factory import local_cache, shell
 from factory.application.recording import records_of
 from factory.center import resources
 
@@ -195,7 +195,7 @@ def live(plan: str, row: dict[str, Any] | None, process: dict[str, Any] | None, 
 def _answer_of(path: Path) -> dict[str, Any] | None:
     """The JSON answer the core wrote, or None while there is none."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return shell.received(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return None
 

@@ -612,6 +612,133 @@
       ],
       "x-status": "Implemented",
       "x-source": "issue #149 (W8): what the running server knows of its own jobs and of the plans it runs; no record; absent in an export"
+    },
+    "refusal": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "job": {
+              "type": "string",
+              "pattern": "^JOB-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+            },
+            "operation": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+            },
+            "ended": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "x-status": "Implemented",
+              "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+            },
+            "outcome": {
+              "enum": [
+                "usage",
+                "refused",
+                "environment",
+                "platform",
+                "interrupted"
+              ],
+              "x-status": "Implemented",
+              "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*$",
+                      "x-status": "Implemented",
+                      "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+                    },
+                    "text": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+            },
+            "next": {
+              "anyOf": [
+                {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "command": {
+                          "type": "string",
+                          "x-status": "Implemented",
+                          "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+                        },
+                        "powershell": {
+                          "type": "string",
+                          "x-status": "Implemented",
+                          "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+                        }
+                      },
+                      "required": [
+                        "command"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "x-status": "Implemented",
+                          "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+                        }
+                      },
+                      "required": [
+                        "action"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
+            }
+          },
+          "required": [
+            "job",
+            "operation",
+            "ended",
+            "outcome",
+            "error",
+            "next"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "issue #173 (VR-023, V3): the last job of this server for the run or the task, if it ended without doing its work; the answer of the core unchanged; no record; absent in an export"
     }
   },
   "required": [

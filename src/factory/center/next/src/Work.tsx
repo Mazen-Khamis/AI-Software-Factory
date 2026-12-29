@@ -3,7 +3,7 @@ import {readOnly,useResource} from './data'
 import {Card} from './Card'
 import type {Workflow} from '../generated/workflow'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered} from './Run'
-import {LastStop,Resource,Status,Value,short} from './shared'
+import {LastStop,Resource,Said,Status,Value,short} from './shared'
 
 export function Work({id,agents,query,revision,task}:{id:string, agents:boolean, query:string, revision:number, task?:string}) {
   const loaded = useResource('workflow', 'projects/' + encodeURIComponent(id) + '/workflow' + query, revision)
@@ -16,10 +16,10 @@ export function Work({id,agents,query,revision,task}:{id:string, agents:boolean,
           <b>{req.statement}</b>
           {req.tasks.map(entry => <details key={entry.id} open={entry.id === task || undefined}>
             <summary>{entry.id} · {entry.status}</summary>
-            {!readOnly && <div>Next · <NextStep of={entry.next}/><JobNow of={entry.job}/></div>}
+            {!readOnly && <div>Next · <NextStep of={entry.next}/><JobNow of={entry.job} refusal={entry.refusal}/></div>}
             <LastStop of={entry.last_stop}/>
             {entry.stages.map(stage => <p key={stage.id}>
-              {stage.id.replaceAll('_',' ')} <Status of={stage.state}/> — {stage.text}</p>)}
+              {stage.id.replaceAll('_',' ')} <Status of={stage.state}/> — <Said text={stage.text}/></p>)}
             {entry.runs.map(run => <WorkRun key={run.run} run={run}/>)}
             <details><summary>Runs and records</summary><pre>{JSON.stringify(readOnly ? entry.runs.map(publicRun) : entry.runs,null,2)}</pre></details>
           </details>)}
@@ -34,9 +34,9 @@ type Run = Workflow['requirements'][number]['tasks'][number]['runs'][number]
 
 function WorkRun({run}:{run:Run}) {
   return <section><p><Value of={run.run}/> · <Status of={run.outcome}/></p><Ordered of={run}/>
-    {!readOnly && <><div>Next · <NextStep of={run.next}/><JobNow of={run.job}/></div><div>Agent job · <AgentJob of={run.agent_job}/></div></>}
+    {!readOnly && <><div>Next · <NextStep of={run.next}/><JobNow of={run.job} refusal={run.refusal}/></div><div>Agent job · <AgentJob of={run.agent_job}/></div></>}
     <p>Commit · <Known of={run.implementation_commit} why={run.not_yet?.head} format={short}/></p><OnGitHub of={run.github}/></section>
 }
 
 // The data of a run without what a public view does not say (FR-166); the export leaves it out already.
-const publicRun = ({next:_next, job:_job, agent_job:_agent, github:_github, ...run}:Run) => run
+const publicRun = ({next:_next, job:_job, refusal:_refusal, agent_job:_agent, github:_github, ...run}:Run) => run

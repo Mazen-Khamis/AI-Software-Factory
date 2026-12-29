@@ -35,6 +35,19 @@ def test_the_two_copies_of_the_tokens_are_the_same():
     assert (ROOT / "src/factory/center/tokens.css").read_bytes() == (ROOT / NEXT / "src/tokens.css").read_bytes()
 
 
+@pytest.mark.req("QR-024")
+def test_every_font_of_the_tokens_is_a_file_of_the_repository_with_its_open_licence():
+    """No other site is asked for a font, and each font lies beside its licence, the OFL 1.1 (question 12 of 29 Dec 2026)."""
+    tokens, fonts = (ROOT / "src/factory/center/tokens.css").read_text(encoding="utf-8"), ROOT / NEXT / "public/fonts"
+    named = re.findall(r"url\(/fonts/([\w-]+\.woff2)\)", tokens)
+    assert len(named) == tokens.count("url(") == tokens.count("@font-face") == 3
+    assert sorted(named) == sorted(path.name for path in fonts.glob("*.woff2"))
+    for font in named:
+        assert (fonts / font).read_bytes()[:4] == b"wOF2" == (ROOT / NEXT / "dist/fonts" / font).read_bytes()[:4]
+        (licence,) = [path for path in fonts.glob("*-OFL.txt") if font.startswith(path.name.removesuffix("-OFL.txt"))]
+        assert "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007" in licence.read_text(encoding="utf-8")
+
+
 @pytest.mark.req("FR-164")
 def test_every_screen_without_a_source_quotes_its_row_of_the_function_map():
     """Package D0: what the navigation calls planned, or waiting for a change record, is in the function map word for word."""

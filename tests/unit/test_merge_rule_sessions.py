@@ -20,9 +20,12 @@ from factory import merge_rule
 from factory.session import GATE_KNOWS_SESSIONS
 from helpers import change_project
 from helpers.change_project import PULL, VerifiedChange
+from helpers.cli_project import CliProject
 from helpers.records_project import fixture, keygen, public, signed_policy
-from helpers.task_project import TASK
+from helpers.task_project import OTHER_TASK, TASK
 from test_merge_rule import COPY, ForCopy, gate, new_id
+from test_merge_rule_grades import decide as decide_in_project
+from test_session import change_approvals, on_main
 
 POLICY = b"""schema: factory/policy/1
 project: trusscalc
@@ -357,3 +360,41 @@ def test_never_5_one_approval_decides_one_change_only(rule, change):
            {"kind": "change", "ref": TASK, "commit": "1" * 40, "evidence": change.evidence}]
     approved = session_approval(change, granted, new_id("APR", 141), ses, covers=two)
     refused(rule, change, approved, "must cover exactly one change")
+
+
+# ------------------------------------------------- approved again after the session ended (issue #182)
+
+@pytest.mark.req("FR-033", "FR-173", "SR-047")
+@pytest.mark.parametrize("again_with", ["human key", "new session"])
+@pytest.mark.parametrize("ended_by", ["count", "close"])
+def test_a_change_approved_again_after_its_session_ended_passes_the_gate_and_merges(tmp_path, monkeypatch, capsys, ended_by, again_with):
+    """Issue #182: the first approval alone is refused by module and gate; with the second, written by the core, the change merges."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    on_main(made, POLICY.replace(b"[TASK-0001]", b"all").replace(b"max_approvals: 10", b"max_approvals: 2"))
+    run, other = made.to_evidence(TASK), made.to_evidence(OTHER_TASK)
+    made.head = next(r for r in made.records("run") if r.id == run).data["implementation_commit"]
+    made.pull = next(p["number"] for p in made.github.pulls if p["head"]["sha"] == made.head)
+
+    def gate_now():
+        return decide_in_project(made, made.project.head(), now=int(time.time()))
+
+    assert made.factory("session", "open").code == 0
+    assert made.factory("approve", "change", run).code == 0
+    assert gate_now().passed                                                # while the session is open
+    ending = ("approve", "change", other) if ended_by == "count" else ("session", "close")
+    assert made.factory(*ending).code == 0
+    (end,) = made.records("session-end")
+    alone = gate_now()
+    assert not alone.passed and any(f"ended with {end.id}" in reason for reason in alone.reasons), alone
+    refused_merge = made.factory("merge", run, "--json")
+    assert refused_merge.code == 1 and f"ended with {end.id}" in refused_merge.json["error"]["text"], refused_merge
+
+    if again_with == "new session":
+        assert made.factory("session", "open").code == 0
+    assert made.factory("approve", "change", run).code == 0
+    second = [a for a in change_approvals(made) if a.data["covers"][0]["commit"] == made.head][-1]
+    signer = "owner@role-human" if again_with == "human key" else f"{made.records('grant')[-1].id}@role-session"
+    decision = gate_now()
+    assert second.signer == signer and (decision.passed, decision.approval) == (True, second.id), decision
+    merged = made.factory("merge", run, "--json")
+    assert merged.code == 0 and merged.json["data"]["merged"] is True, merged

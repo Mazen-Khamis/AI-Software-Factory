@@ -28,9 +28,11 @@ import yaml
 from factory import plan as plan_module
 from factory import roles, shell
 from factory.application import overview as overview_view
+from factory.programs import program
 from factory.records import new_record_id
 from factory.records_branch import _NO_PROGRAMS, Record
 from factory.status import ArtifactError, read_requirement, read_task
+from factory.task_branch import listed_head
 
 INTENTS = ".factory/intents"
 WORKFLOW = "factory-draft.yml"
@@ -322,11 +324,17 @@ def _plan_problems(repo: Path | str, tree: str, draft: Draft, present: list[str]
 
 def delete(repo: Path | str, remote: str, draft: Draft) -> None:
     """The branch of the draft is removed, on the remote and here, after it was merged; only if it is still at the merged head."""
-    pushed = _git(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{draft.branch}:{draft.head}", remote,
-                  "--delete", f"refs/heads/{draft.branch}", user_config=True)
-    if pushed.returncode != 0:
-        raise DraftError(f"the branch {draft.branch} could not be deleted on {remote}: {_text(pushed.stderr)}")
-    _git(repo, "update-ref", "-d", f"refs/heads/{draft.branch}", draft.head)
+    remove_branch(repo, remote, draft.branch, draft.head)
+
+
+def remove_branch(repo: Path | str, remote: str, branch: str, head: str) -> None:
+    """Remove a branch on the remote and here, only while it is at `head`; what an interrupted removal left goes as well."""
+    if _remote_head(repo, remote, branch) is not None:
+        pushed = _git(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{branch}:{head}", remote,
+                      "--delete", f"refs/heads/{branch}", user_config=True)
+        if pushed.returncode != 0:
+            raise DraftError(f"the branch {branch} could not be deleted on {remote}: {_text(pushed.stderr)}")
+    _git(repo, "update-ref", "-d", f"refs/heads/{branch}", head)
 
 
 # ---------------------------------------------------------------------- approval
@@ -376,21 +384,25 @@ def approval_problems(repo: Path | str, draft: Draft, default_head: str) -> list
     return problems
 
 
-def owner_commit(repo: Path | str, remote: str, draft: Draft, branch: str, key: Path | str, principal: str) -> str:
-    """The tree of the draft as one commit of the owner on top of the default branch, signed and pushed as `branch`."""
-    if _git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0 or _remote_head(repo, remote, branch):
-        raise DraftError(f"the branch {branch} exists already")
-    tree = _out(repo, "rev-parse", f"{draft.head}^{{tree}}")
-    commit = _sign(repo, tree, draft.base, f"Draft of {draft.task} approved\n\nFrom {draft.branch} at {draft.head}\n", key, principal)
-    _push(repo, remote, branch, commit, "0" * 40)
-    return commit
+def fetch(repo: Path | str, remote: str, commit: str) -> None:
+    """The commit of the remote is in this clone afterwards; no branch moves."""
+    if _git(repo, "cat-file", "-e", f"{commit}^{{commit}}").returncode == 0:
+        return
+    fetched = _git(repo, "fetch", "--quiet", remote, commit, user_config=True)
+    if fetched.returncode != 0:
+        raise DraftError(f"{commit} could not be fetched from {remote}: {_text(fetched.stderr)}")
+
+
+def differs(repo: Path | str, old: str, new: str, path: str) -> bool:
+    """Whether the file is another one at the second commit."""
+    return _out(repo, "diff", "--name-only", "--no-renames", old, new, "--", path) != ""
 
 
 def bring_default(repo: Path | str, remote: str, commit: str, default: str = "main") -> None:
     """The local default branch moves forward to the merge commit, as `git pull --ff-only` would."""
-    fetched = _git(repo, "fetch", "--quiet", remote, commit, user_config=True)
-    if fetched.returncode != 0:
-        raise DraftError(f"{commit} could not be fetched from {remote}: {_text(fetched.stderr)}")
+    fetch(repo, remote, commit)
+    if _git(repo, "merge-base", "--is-ancestor", f"refs/heads/{default}", commit).returncode != 0:
+        raise DraftError(f"the local branch {default} holds commits that {default} of {remote} does not have; bring them together first")
     checked_out = _out(repo, "symbolic-ref", "-q", "HEAD") == f"refs/heads/{default}"
     moved = (_git(repo, "merge", "--ff-only", "--quiet", commit) if checked_out
              else _git(repo, "update-ref", f"refs/heads/{default}", commit))
@@ -415,7 +427,7 @@ def git_call(repo: Path | str, *args: str, env: dict[str, str] | None = None,
     environment.update(LC_ALL="C", TZ="UTC", GIT_TERMINAL_PROMPT="0", **(env or {}))
     if not user_config:                            # the user's configuration is read for the credentials of a remote only
         environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(_scratch() / "gitconfig"))
-    return ["git", "-C", str(repo), *_NO_PROGRAMS, "-c", "core.quotePath=false", *args], environment
+    return [program("git"), "-C", str(repo), *_NO_PROGRAMS, "-c", "core.quotePath=false", *args], environment
 
 
 def _git(repo: Path | str, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None,
@@ -447,7 +459,7 @@ def _show(repo: Path | str, commit: str, path: str) -> bytes:
 
 def _remote_head(repo: Path | str, remote: str, branch: str) -> str | None:
     listed = _out(repo, "ls-remote", "--heads", remote, f"refs/heads/{branch}", user_config=True)
-    return listed.split()[0] if listed else None
+    return listed_head(listed, f"refs/heads/{branch}")
 
 
 def _tree_with(repo: Path | str, parent: str, files: dict[str, bytes | None]) -> str:

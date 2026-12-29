@@ -24,7 +24,7 @@ FR-190 and FR-192 (RC-018, proposed: the flows in the browser, signing outside i
 
 **(d) Every record signed in a session names the session.** The merge rule and the gate (`merge_rule.py`, `approval_gate.py`) accept a session-signed approval of states, of a plan, and a session-signed decision only under a valid grant and the policy. This changes shipped files and needs shipping under ADR-0008.
 
-**(e) The end.** When the session ends (its time, its count, a close, or the server stops), the session key is deleted, and the page disables every action that needs signing and says why.
+**(e) The end.** When the session ends (its time, its count, a close, or the server stops), the session key is deleted, and the page disables every action that needs signing and says why. The end stops the signing, not what was signed (RC-023, 29 Dec 2026): an approval written to the records branch before the end record still counts until the time of the grant, so that a close, a stop of the server or the last signature of the count before the merge loses nothing. To take such an approval back, the owner rejects the change with the human key.
 
 ## Open point: the approval of a draft (`approve task --from draft/…`)
 

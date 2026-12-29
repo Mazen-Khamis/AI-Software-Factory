@@ -294,7 +294,7 @@ def test_the_process_of_the_core_gets_the_run_and_the_folder_without_the_paths_o
         started.append((words, options))
         return subprocess.CompletedProcess(words, 1, stdout='{"outcome": "refused", "data": {}, "next": null, "error": {"code": "no_session"}}\n')
 
-    monkeypatch.setattr(adapters.subprocess, "run", spy)
+    monkeypatch.setattr(adapters.stopping.CLICKS, "run", spy)
     answer = adapters.run_decision(made.project.repo, run, "approve")
     assert answer["error"]["code"] == "no_session"
     ((words, options),) = started
@@ -309,7 +309,7 @@ def test_the_process_of_the_core_gets_the_run_and_the_folder_without_the_paths_o
 @pytest.mark.req("IR-028")
 def test_a_core_that_does_not_answer_is_an_environment_error_with_its_exit_code_and_no_text_of_it(made, monkeypatch):
     run = made.to_evidence()
-    monkeypatch.setattr(adapters.subprocess, "run",
+    monkeypatch.setattr(adapters.stopping.CLICKS, "run",
                         lambda words, **options: subprocess.CompletedProcess(words, 3, stdout="Traceback: secret things\n"))
     answer = LiveAdapter(made.project.repo).decide(run, "approve")
     assert answer["outcome"] == "environment" and answer["error"]["code"] == "core_not_answered"
@@ -318,7 +318,7 @@ def test_a_core_that_does_not_answer_is_an_environment_error_with_its_exit_code_
     def late(words, **options):
         raise subprocess.TimeoutExpired(words, options["timeout"])
 
-    monkeypatch.setattr(adapters.subprocess, "run", late)
+    monkeypatch.setattr(adapters.stopping.CLICKS, "run", late)
     answer = LiveAdapter(made.project.repo).decide(run, "approve")
     assert answer["outcome"] == "environment" and "did not answer within 180 seconds" in answer["error"]["text"]
 

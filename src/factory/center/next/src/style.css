@@ -74,7 +74,7 @@ section .card>h2 {padding:4px 0 8px}
 article,section>details,section>p,section>ul,section>div[role=alert] {margin:0;padding:16px 20px;border-bottom:1px solid var(--rule)}
 section>ul {list-style:none}
 section>:last-child {border-bottom:0}
-article .row a {font:bold 15px var(--m)}
+article .row a {font:15px var(--m)}
 article details {padding:8px 0}
 summary span {display:block;margin:8px 0 0 20px}
 summary::marker {color:var(--fn)}
@@ -101,6 +101,7 @@ summary::marker {color:var(--fn)}
 .command code {min-width:0}
 .command small {flex:none;color:var(--faint)}
 .command button {padding:1px 8px;flex:none;font-size:12px}
+.commands {display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:4px 0}
 .primary,.primary:not(:disabled):hover {background:var(--button);color:var(--on);border:1px solid var(--button);border-radius:6px;padding:8px 16px;font-weight:600;box-shadow:0 0 15px var(--glow)}
 .primary:disabled {background:var(--soft);color:var(--faint);border-color:var(--edge);box-shadow:none}
 

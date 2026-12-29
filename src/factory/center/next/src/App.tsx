@@ -1,7 +1,7 @@
 // The shell: the navigation, the project switcher, the screen the address names (FR-167). The public snapshot (FR-166,
 // FR-194) renders the same screens without the assistant, the stream and every control.
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {readOnly,useResource,watch} from './data'
+import {oneProject,readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,Totals,rowsOf} from './Overview'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
@@ -18,12 +18,12 @@ import {screens,unbuilt} from './navigation'
 import {link,parse,type Route} from './route'
 import {Navigation,StatusBar,TopBar} from './Shell'
 import {UnbuiltScreen} from './Unbuilt'
-import {Refresh,Resource,either,ready} from './shared'
+import {Refresh,Resource,either,ready,when} from './shared'
 
 export function View({route,revision}:{route:Route, revision:number}) {
   const {screen,project,query} = route
   const planned = useShowPlanned()
-  const portfolio = useResource('portfolio', 'portfolio' + query, revision)
+  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + query, revision)
   const overview = useResource('overview', 'overview' + query, revision)
   const proposals = useResource('proposals', 'proposals' + query, revision)
   const rows = rowsOf({portfolio,overview})
@@ -55,7 +55,7 @@ export function View({route,revision}:{route:Route, revision:number}) {
       {['mission','activity'].includes(screen) && <Activity {...{portfolio,overview,project}}/>}
       {['workflows','agents'].includes(screen) && each(id => <Work key={id} id={id} agents={screen === 'agents'} query={query} revision={revision} task={route.task}/>)}
     </div>
-    <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ?? 'not available'}</code></footer>
+    <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ? when(derived.at) : 'not available'}</code></footer>
   </Dialogs>
 }
 
@@ -71,7 +71,9 @@ export function App() {
   const [planned,showPlanned] = useState(!readOnly)
   const main = useRef<HTMLElement>(null)
   const route = parse(hash)
-  const rows = ready(useResource('portfolio', 'portfolio' + route.query, revision))?.projects
+  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + route.query, revision)
+  const overview = useResource('overview', oneProject() ? 'overview' + route.query : undefined, revision)
+  const rows = ready(portfolio)?.projects, projects = rowsOf({portfolio,overview})?.map(row => row.project.id)
   const refresh = () => update(value => value + 1)
   useEffect(() => {
     const changed = () => {navigate(location.hash); window.scrollTo(0,0)}
@@ -84,7 +86,7 @@ export function App() {
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); main.current?.focus() }}>Skip to the content</a>
     <Navigation route={route} rows={rows}/>
     <div className="root">
-      <TopBar route={route} rows={rows} title={title}>{!readOnly && <>
+      <TopBar route={route} projects={projects} title={title}>{!readOnly && <>
         <button type="button" onClick={refresh}>Refresh</button>
         <button type="button" onClick={() => {document.documentElement.dataset.theme = light ? 'dark' : 'light'; theme(!light)}}>{light ? 'Dark' : 'Light'} theme</button>
         <button type="button" aria-expanded={asking} aria-controls="assistant" onClick={() => ask(!asking)}>Ask the assistant</button></>}

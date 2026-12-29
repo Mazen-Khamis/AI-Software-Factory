@@ -7,7 +7,7 @@ import {FIELD_LABEL,LONGEST,operations,type Operation} from './actions'
 import {followJob,isStarted,post,type Followed} from './data'
 import type {Shown} from './Dialogs'
 import {SignerMark} from './Signer'
-import {Answer,Facts,Value,shell,when} from './shared'
+import {Answer,Facts,Value,shell,useRefresh,when} from './shared'
 
 type Phase = 'ask'|'sending'|'job'|'answered'
 type Seen = [string,string][]                                // the facts as the dialog showed them: name and text
@@ -21,6 +21,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
   const [answer,hold] = useState<Envelope>()
   const [job,track] = useState<Followed>()
   const [sent,keep] = useState<Shown>()                      // the answer belongs to what was sent, whatever changes after it
+  const refresh = useRefresh()
   const box = useRef<HTMLDivElement>(null)
   const stop = useRef<() => void>(undefined)
   const title = useId()
@@ -36,6 +37,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
     const result = await post(operation.path(ids), field ? {[field]:(text ?? typed).trim()} : undefined)
     if (!isStarted(result)) { hold(result); set('answered'); return }
     set('job')
+    refresh()                                                // the page behind the dialog shows the job, and follows it on
     stop.current = followJob(result.resource, state => { track(state); if (state.state !== 'running') set('answered') })
   }
   const composed:[string,ReactNode][] = field && text !== undefined ? [[FIELD_LABEL[field] + ' that is sent', <pre key="text">{text}</pre>]] : []

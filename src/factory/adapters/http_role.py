@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable
 
-from factory import role_output, use
+from factory import role_output, shell, use
 from factory.role_runs import NO_PATH, NOT_REPORTED, Access, Answer, Finding, Ranking, Request, RoleAdapter, RoleRefused, \
     credential_problem, read_credential
 
@@ -72,7 +72,7 @@ def _message(access: Access, request: Request, key: str, form: str, max_tokens: 
         body = {"model": access.model, "max_completion_tokens": max_tokens, "response_format": {"type": "json_object"},
                 "messages": [{"role": "system", "content": instruction}, *messages]}
         headers = {"Authorization": f"Bearer {key}"}
-    return json.dumps(body).encode("utf-8"), {**headers, "content-type": "application/json"}
+    return shell.plain(json.dumps(body)).encode("utf-8"), {**headers, "content-type": "application/json"}
 
 
 def _reply(provider: str, reply: dict[str, Any], required: str) -> tuple[dict[str, Any], str, str, dict[str, Any]]:

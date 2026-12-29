@@ -5,6 +5,8 @@ session, and the real rule of the gate for the owner commit. The process of the 
 temporary project of tests/unit/test_intent.py; every key is a throwaway key.
 """
 
+import json
+
 import pytest
 import yaml
 from jsonschema import Draft202012Validator
@@ -108,6 +110,20 @@ def test_issue_150_a_plan_the_draft_does_not_hold_is_refused_and_the_draft_waits
     _, answer = approve(made, "PLN-20261213T100000Z-000000")
     assert answer["error"]["code"] == "draft_refused" and f"it is the plan {made.plan}" in answer["error"]["text"], answer
     assert nothing_done(made)
+
+
+@pytest.mark.req("IR-035", "FR-190")
+def test_issue_173_a_refused_approval_of_a_plan_draft_stays_on_the_draft_of_the_page_with_its_reason(draft_of_a_plan):
+    """VR-023, V3: the page is read again, as after a reload, and says why; it stayed at "works here now"."""
+    made = draft_of_a_plan()
+    with page_of(LiveAdapter(made.project.repo)) as page:
+        path = f"/v0/projects/trusscalc/drafts/{NEW}"
+        _, accepted = post(page, f"{path}/heads/{made.read}/plans/PLN-20261213T100000Z-000000/approve")
+        answer = finished(page, accepted, within=60)["data"]["answer"]
+        shown = json.loads(page.request("GET", path)[1])["data"]
+    assert shown["state"] == "ready" and shown["job"] is None and shown["refusal"]["job"] == accepted["job"]
+    assert shown["refusal"]["error"] == answer["error"] and answer["error"]["code"] == "draft_refused" and shown["refusal"]["next"] == answer["next"]
+    assert list(Draft202012Validator(SCHEMAS["draft"]).iter_errors(shown)) == []
 
 
 @pytest.mark.req("FR-181", "FR-190")

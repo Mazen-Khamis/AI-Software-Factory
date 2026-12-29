@@ -21,6 +21,7 @@ from factory.center.adapters import LiveAdapter, MockAdapter, RegistryAdapter
 from factory.center.server import DIST, HOST, REGISTRY_ROUTES, ROUTES, TOKENS, make_server
 from factory.cli import app
 from helpers.cli_project import CliProject
+from test_action_routes import page_of
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
@@ -338,12 +339,13 @@ def test_server_serves_the_built_frontend_at_the_root_with_the_token_and_nothing
         assert f'<meta name="factory-shell" content="{shell.name()}">'.encode() in body, path       # the page names it (issue #154)
     status, content_type, body = served("GET", "/tokens.css")
     assert status == 200 and content_type.startswith("text/css") and body == TOKENS.read_bytes()
-    assets = sorted((DIST / "assets").iterdir())
-    assert assets
+    assets = sorted([*(DIST / "assets").iterdir(), *(DIST / "fonts").iterdir()])
+    assert {asset.suffix for asset in assets} == {".js", ".css", ".woff2", ".txt"}
+    kinds = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".txt": "text/plain"}
     for asset in assets:                                        # built before or after the move to /: both addresses answer
-        for prefix in ("/assets/", "/next/assets/"):
-            status, content_type, body = served("GET", prefix + asset.name)
-            assert status == 200 and body == asset.read_bytes() and content_type.startswith(("text/javascript", "text/css")), prefix
+        for prefix in ("/", "/next/"):
+            status, content_type, body = served("GET", f"{prefix}{asset.parent.name}/{asset.name}")
+            assert status == 200 and body == asset.read_bytes() and content_type.split(";")[0] == kinds[asset.suffix], (prefix, asset.name)
     for path in ("/../adapters.py", "/server.py", "/%2e%2e/adapters.py", "/next/package.json", "/next/index.html",
                  "/screens/chain.js", "/app.js", "/v0/projects/trusscalc/chains/REQ-1"):
         assert served("GET", path)[0] == 404, path
@@ -538,6 +540,27 @@ def test_the_routes_of_the_registry_take_get_only_and_the_one_project_server_ans
         answer = json.loads(body)
         assert status == 200 and conforms(answer), path
     assert len(REGISTRY_PATHS) == len(REGISTRY_ROUTES)
+
+
+@pytest.mark.req("IR-030")
+def test_the_page_of_a_server_with_one_project_is_told_so_and_no_request_of_it_is_refused(tmp_path, monkeypatch, capsys):
+    """Issue #176 (VR-023, V6): a page that asks for the portfolio of such a server gets 400 at every refresh."""
+    made = CliProject(tmp_path, monkeypatch, capsys)
+    told = '<meta name="factory-one-project" content="yes">'
+    with page_of(LiveAdapter(made.project.repo)) as page:
+        assert told in page.request("GET", "/")[1]
+        for path in ("overview", "inbox", "proposals", "projects", *(f"projects/trusscalc{part}" for part in ("", "/workflow", "/plans", "/session", "/drafts"))):
+            assert page.request("GET", f"/v0/{path}")[0] == 200, path          # every resource the screens read
+    with page_of(MockAdapter()) as page:
+        assert told not in page.request("GET", "/")[1]
+
+
+@pytest.mark.req("IR-025")
+def test_a_line_of_the_log_of_the_server_names_the_zone_of_its_time(capsys):
+    """Issue #179 (VR-023, V9): the terminal of `factory serve`."""
+    with page_of(MockAdapter()):                             # it asks for the page once
+        pass
+    assert re.search(r"\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\] \"GET / ", capsys.readouterr().err)
 
 
 @pytest.mark.req("IR-030")

@@ -5,6 +5,7 @@ changed. Every test uses throwaway keys in the temporary folder of the test.
 """
 
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -131,6 +132,57 @@ def test_server_keeps_an_answer_until_a_branch_moves(monkeypatch):
     state[0] = "refs after a fetch"
     adapter.get("inbox")
     assert len(asked) == 2
+
+
+@pytest.fixture
+def moving(monkeypatch):
+    """An adapter whose answers name the state they were derived from, the list that holds this state, and what a test does
+    while an answer is derived."""
+    state, meanwhile = ["old"], []
+
+    def run(project, *words):
+        derived_from = state[0]
+        for act in list(meanwhile):
+            act()
+        return {"outcome": "environment", "data": {}, "next": None, "error": {"code": "project_not_set_up", "text": derived_from}}
+
+    monkeypatch.setattr(views, "snapshot", lambda project: state[0])
+    return LiveAdapter(Path("project"), run), state, meanwhile
+
+
+@pytest.mark.req("IR-025", "IR-026")
+def test_issue_178_an_answer_derived_from_the_old_state_never_replaces_the_one_of_the_new_state(moving):
+    """Issue #178 (V8), a likely trigger: a slow request that began before a branch moved ended after a newer one."""
+    adapter, state, meanwhile = moving
+    derives, go_on = threading.Event(), threading.Event()
+    meanwhile.append(lambda: (derives.set(), go_on.wait(10)))
+    slow = threading.Thread(target=adapter.get, args=("plans",), daemon=True)
+    slow.start()
+    assert derives.wait(10)
+    meanwhile.clear()
+    state[0] = "new"
+    assert adapter.get("plans")["error"]["text"] == "new"
+    go_on.set()
+    slow.join(10)
+    assert adapter.get("plans")["error"]["text"] == "new"
+
+
+@pytest.mark.req("IR-025", "IR-026")
+def test_issue_178_a_branch_that_moves_while_an_answer_is_kept_breaks_no_request(moving):
+    """Issue #178 (V8), a likely trigger: before, the answer was read back from the dictionary of the newer state, a KeyError.
+    The other request comes when the answer is written: Python asks for the hash of its key then."""
+    adapter, state, _ = moving
+    hashed = []
+
+    class Requirement(str):
+        def __hash__(self):
+            hashed.append(self)
+            if len(hashed) == 2:                                     # the first is the look whether the answer is there
+                state[0] = "new"
+                adapter.get("plans")
+            return super().__hash__()
+
+    assert adapter.get("chain", requirement=Requirement("REQ-0001"))["error"]["text"] == "old" and len(hashed) >= 2
 
 
 def test_what_is_read_at_a_commit_is_read_once_and_a_branch_name_every_time():
