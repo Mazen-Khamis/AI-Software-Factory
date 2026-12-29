@@ -47,7 +47,7 @@
 In the container (Python 3.12):
 
 - Whole unit suite: `3122 passed, 17 skipped in 762.34s`.
-- `test_approval_continued.py` (31 tests, new): each of ten points of interruption with the human key; three of them for a plan through the route of the page with a session; a session that ended; an interrupted withdrawal; twelve cases of a foreign branch; `main` and the draft moving; two approvals at once.
+- `test_approval_continued.py` (36 tests, new): each of ten points of interruption with the human key; three of them for a plan through the route of the page with a session; a session that ended; an interrupted withdrawal; twelve cases of a foreign branch; `main` and the draft moving; two approvals at once.
 - The same file against the old code, for the 14 tests of interruptions (the names of the new module pointed at `draft.py`): `14 failed`. The case "signed, not yet pushed" fails there only because a third call after success was refused; that interruption itself was no defect.
 - `-k references`: `6 passed`. `actionlint`, `make_gate_script.py --check`, `check_packages.py`, `ai_use_log.py`: exit 0.
 
