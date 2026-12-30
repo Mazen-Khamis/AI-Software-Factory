@@ -29,8 +29,7 @@ EXAMPLES = {"project": "trusscalc", "task": "TASK-0004", "run": f"RUN-{ID}", "pl
 SHARED = {"--help", "-h", "--project", "--repo", "--human-key", "--recording-key", "--gh", "--json", "--plain"}
 # The routes whose control on the page comes with the pages of the managers (packages 6 to 8 of the SYNAPT run). Whoever builds one
 # takes it out: the test of the page fails while a name stands here that the page offers, or that the list of the page has not.
-WAITS_FOR_ITS_PAGE = {"askGeneralManager", "askOperationsManager", "newGeneralConversation", "newOperationsConversation",
-                      "dismissGeneralAction", "dismissOperationsAction"}
+WAITS_FOR_ITS_PAGE: set[str] = set()
 by_id = pytest.mark.parametrize("action", CATALOG, ids=lambda action: action.id)
 
 
@@ -161,8 +160,10 @@ def test_the_page_starts_only_actions_of_the_catalog_and_offers_each_of_them():
     listed = set(re.findall(r'^  "([\w-]+)": \{"label"', sources.pop("actions.ts"), flags=re.M))
     used = set(re.findall(r'\bop="([\w-]+)"', "".join(sources.values())))
     used |= set(re.findall(r"'(\w+Plan)'", sources["Plans.tsx"]))                # the controls of a plan come from one list
+    used |= set(re.findall(r"(?:ask|renew|dismiss):'(\w+)'", sources["Conversation.tsx"]))      # the three operations of each manager
     assert used | WAITS_FOR_ITS_PAGE == listed and not used & WAITS_FOR_ITS_PAGE
-    # one place sends, with the route of the list; the question of the assistant has its own entry and sends no action
-    assert {name for name, text in sources.items() if re.search(r"\bpost\(", text)} == {"Confirm.tsx", "data.ts"}
+    # one place sends, with the route of the list; a question to a manager needs no dialog and is sent by exchange.ts;
+    # the question of the assistant has its own entry and sends no action
+    assert {name for name, text in sources.items() if re.search(r"\bpost\(", text)} == {"Confirm.tsx", "exchange.ts", "data.ts"}
     assert "post(operation.path(ids)" in sources["Confirm.tsx"]
     assert {name for name, text in sources.items() if "method:'POST'" in text} == {"Assistant.tsx", "data.ts"}

@@ -4,7 +4,7 @@
 import type {Drawing} from './Icon'
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', 'new-project':'New project', 'general-manager':'General Manager', registry:'Agent Registry', connections:'Settings', network:'Network', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', traceability:'Traceability', graph:'Graph', operations:'Live Operations', releases:'Tasks & Releases', workflows:'Workflows',
+  mission:'Overview', projects:'Projects', 'new-project':'New project', 'general-manager':'General Manager', registry:'Agent Registry', connections:'Settings', network:'Engineering', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Chains', operations:'Live Operations', releases:'Tasks & Releases', workflows:'Workflows',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 // The owner's own screens: a public export has no address of one (FR-166).
@@ -39,7 +39,7 @@ export const WORKSPACE:Section[] = [
 ]
 export const PROJECT:Section[] = [
   {name:'Overview', icon:'overview', screens:['project','session','settings']},
-  {name:'Engineering', icon:'engineering', screens:['engineering','network','traceability','graph','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
+  {name:'Engineering', icon:'engineering', screens:['network','engineering','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
   {name:'Operations', icon:'activity', screens:[...OPERATIONS,'releases','agents','team','flow']},
   {name:'Decisions', icon:'decisions', screens:['decisions']}
 ]
@@ -48,7 +48,6 @@ const NAMES:Record<string,string> = {project:'Overview', session:'Session', inte
 export const nameOf = (screen:string, project?:string):string|undefined =>
   screen === 'decisions' && !project ? 'Inbox' : NAMES[screen] ?? screens[screen] ?? unbuilt[screen]?.name
 
-// The factory as a project of its own (FR-160). No field of the core says which project that is, so it is known by the name of its
-// repository; its address keeps the identifier.
-export const FACTORY_CORE = 'Factory Core'
-export const projectName = ({id,repository}:{id:string, repository?:string|null}) => repository?.split('/').at(-1) === 'AI-Software-Factory' ? FACTORY_CORE : id
+// The factory as a project of its own (FR-160) is planned: the core refuses the clone it runs from (`factory_itself`), and the owner
+// keeps that (30 Dec 2026). It has no address, so it is never a link.
+export const FACTORY_CORE = {name:'Factory Core', waits:'needs an owner decision to develop the factory with itself'}

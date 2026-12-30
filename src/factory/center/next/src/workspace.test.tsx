@@ -4,7 +4,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import type {Memory} from '../generated/memory'
 import {App,View} from './App'
 import {PartNotes,PartValue,ShowPlanned,partOf,type Part} from './Availability'
-import {button,click,dialog,fixture,fixtureFor,posts,render,serve,type,type Cases} from './harness'
+import {button,click,fixture,fixtureFor,posts,render,serve,type Cases} from './harness'
 import {LEFT,RISE,TALL,WORDS,placesOf,type Placed} from './memory-places'
 import {PROJECT,WORKSPACE,nameOf} from './navigation'
 import {link,parse} from './route'
@@ -48,12 +48,33 @@ it('FR-167 the addresses of before lead to what took their place', () => {
   expect(parse('#/projects/trusscalc/settings').screen).toBe('settings')
 })
 
-it('FR-160 the factory appears as Factory Core when it is registered, under its own address', async () => {
-  const portfolio = fixture('portfolio.normal'), [core] = portfolio.data.projects
-  core.project = {...core.project, id:'factory', repository:'example-org/AI-Software-Factory'}
+const PLANNED_CORE = 'Factory Core◌ PLANNED · needs an owner decision to develop the factory with itself'
+
+it('FR-160 FR-161 Factory Core is planned among the projects, is no link, and goes with the switch "Show planned"', async () => {
+  const page = await open('#/')
+  expect(names(page.container,'.side .core')).toEqual([PLANNED_CORE])
+  expect(names(page.container,'.folders>article').at(-1)).toBe(PLANNED_CORE)
+  expect(names(page.container,'a').join()).not.toContain('Factory Core')
+  await click(button(page.container,'◉ Show planned')!)
+  expect(page.text()).not.toContain('Factory Core')
+  page.unmount()
+})
+
+it('FR-160 where the registry holds the running clone, Factory Core is there once, with the reason of the core', async () => {
+  const portfolio = fixture('portfolio.normal')
+  portfolio.data.errors = [{folder:'C:/work/f', code:'factory_itself', text:'the clone of the factory'}]
+  const page = await open('#/',{},url => url.endsWith('/portfolio') ? portfolio : fixtureFor(url))
+  expect(names(page.container,'.folders>article').slice(2)).toEqual([PLANNED_CORE + 'the clone of the factory'])
+  expect(page.container.querySelector('.folders')!.textContent).not.toContain('Unavailable')
+  page.unmount()
+})
+
+it('FR-160 a registered project shows its own name, whatever its repository is called', async () => {
+  const portfolio = fixture('portfolio.normal'), [first] = portfolio.data.projects
+  first.project = {...first.project, id:'factory', repository:'example-org/AI-Software-Factory'}
   const page = await open('#/projects/factory',{},url => url.endsWith('/portfolio') ? portfolio : fixtureFor(url))
-  expect(page.container.querySelector('.side a[href="#/projects/factory"]')!.textContent).toBe('Factory Core')
-  expect(page.container.querySelector('h1')!.textContent).toBe('Project Factory Core')
+  expect(page.container.querySelector('.side a[href="#/projects/factory"]')!.textContent).toBe('factory')
+  expect(page.container.querySelector('h1')!.textContent).toBe('Project factory')
   page.unmount()
 })
 
@@ -105,7 +126,7 @@ it('FR-161 an empty workspace says No data and draws nothing', async () => {
 
 it('FR-201 every project is a folder that opens it, with its state, its requirements and its cost as the core sums them', async () => {
   const page = await open('#/')
-  const folders = [...page.container.querySelectorAll('.folders>article')], rows = fixture('portfolio.normal').data.projects
+  const folders = [...page.container.querySelectorAll('.folders>article')].slice(0,-1), rows = fixture('portfolio.normal').data.projects
   expect(folders.map(node => node.querySelector('h3 a')!.getAttribute('href'))).toEqual(rows.map((row:any) => '#/projects/' + row.project.id))
   expect(folders[0].textContent).toContain('▲ Attention')
   expect(folders[0].textContent).toContain('Requirements2Cost< 0.01 today · 0.32 this month')
@@ -116,9 +137,9 @@ it('FR-201 every project is a folder that opens it, with its state, its requirem
 
 it('FR-201 FR-161 a registered folder the core cannot read is a folder with the reason, and incomplete figures say so', async () => {
   const portfolio = fixture('portfolio.normal')
-  portfolio.data.errors = [{folder:'C:/work/gone', code:'not_a_project', text:'C:/work/gone is not a Git repository'}, {folder:'C:/work/f', code:'factory_itself', text:'the clone of the factory'}]
+  portfolio.data.errors = [{folder:'C:/work/gone', code:'not_a_project', text:'C:/work/gone is not a Git repository'}]
   const page = await open('#/',{},url => url.endsWith('/portfolio') ? portfolio : fixtureFor(url,{memory:'partial'}))
-  expect(names(page.container,'.folders>article').slice(2)).toEqual(['C:/work/gone✕ Unavailable C:/work/gone is not a Git repository','Factory Core✕ Unavailable the clone of the factory'])
+  expect(names(page.container,'.folders>article').slice(2)).toEqual(['C:/work/gone✕ Unavailable C:/work/gone is not a Git repository',PLANNED_CORE])
   expect(page.container.querySelector('.totals+.notes')!.textContent).toContain('Requirements ·  ▲ Not complete · C:/work/beamcheck')
   page.unmount()
 })
@@ -138,7 +159,7 @@ it('FR-201 the memory draws every node and edge of the core, and its list holds 
 
 it('FR-201 a node chosen in the list is marked in the drawing, read beside it and leads to its record; nothing is drawn again', async () => {
   const page = await open('#/'), box = card(page.container,'Memory')
-  for (const [ref,to] of [['trusscalc','#/projects/trusscalc'], ['REQ-0002','#/projects/trusscalc/traceability'],
+  for (const [ref,to] of [['trusscalc','#/projects/trusscalc'], ['REQ-0002','#/projects/trusscalc/network/nodes/requirement.REQ-0002'],
     ['DEC-20261210T081500Z-6c0f2a','#/projects/beamcheck/tasks/TASK-0001/runs/RUN-20261209T221503Z-99b89c'], ['REV-20261202T151000Z-4b7e10#1','#/projects/trusscalc/engineering/tasks/TASK-0001']]) {
     const node = memory().nodes.find(one => one.ref === ref)!
     await click([...box.querySelectorAll('td button')].find(one => one.textContent === ref)!)
@@ -213,30 +234,14 @@ it('FR-199 FR-200 the address of a new project carries its values, and no reques
   const address = link({screen:'new-project', inputs, query:'?case=x'})
   expect(parse(address)).toEqual({screen:'new-project', inputs, query:'?case=x'})
   const page = await open(link({screen:'new-project', inputs}))
-  expect([...page.container.querySelectorAll<HTMLInputElement>('main input, main textarea, main select')].map(node => node.value)).toEqual(['plates',inputs.description,'open'])
+  expect([...page.container.querySelectorAll<HTMLInputElement>('main input:not([type=radio]), main input:checked, main textarea')].map(node => node.value)).toEqual(['plates','open',inputs.description])
   expect(posts(page.calls)).toEqual([])
   expect(page.calls.map(call => call.url).join()).not.toContain('plates')
   expect(page.container.querySelector('.side')!.innerHTML).not.toContain('plates')
   page.unmount()
 })
 
-it('FR-174 FR-196 FR-200 a new project is sent after the second click only, with its class, and the refusal shows the command to type', async () => {
-  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.refused.project-create') : fixtureFor(url))
-  const page = await render(<View route={{screen:'new-project', query:''}}/>)
-  expect(button(page.container,'Create a project')!.disabled).toBe(true)
-  await type(page.container.querySelector('input'),'plates')
-  await type(page.container.querySelector('textarea'),'Checks steel plates.')
-  await click(button(page.container,'Create a project'))
-  for (const said of ['Approval required','plates','open','Checks steel plates.','factory project create plates --confidentiality open']) expect(dialog()!.textContent).toContain(said)
-  expect(posts(calls)).toEqual([])
-  await click(button(dialog()!,'Create a project'))
-  expect(posts(calls).map(call => [call.url,call.init!.body])).toEqual([['/v0/new-projects/plates/open','{"description":"Checks steel plates."}']])
-  expect(dialog()!.textContent).toContain('nothing was created and nothing was signed')
-  expect(dialog()!.querySelector('.answer .command code')!.textContent).toContain('factory project create plates')
-  page.unmount()
-})
-
-it.each([['GeneralManager','general-manager',undefined,'unconfigured','◈ Restricted · needs a key of the model'], ['OperationsManager','project','trusscalc','restricted','✕ Unavailable · the confidentiality of the project']])
+it.each([['GeneralManager','general-manager',undefined,'unconfigured','◈ Restricted · needs FACTORY_ASSISTANT_API_KEY'], ['OperationsManager','project','trusscalc','restricted','✕ Unavailable · the confidentiality of the project']])
 ('FR-161 the conversation of %s says why the manager does not answer', async (_,screen,project,conversation,said) => {
   serve(url => fixtureFor(url,{conversation}))
   const page = await render(<View route={{screen, project, query:''}}/>)

@@ -33,7 +33,8 @@ it.each(['#/', '#/decisions?case=normal', '#/projects/trusscalc', '#/projects/tr
   expect(page.text().length).toBeGreaterThan(100)
   expect(page.container.querySelectorAll('button, form, textarea, input')).toHaveLength(0)
   expect(page.container.innerHTML).not.toContain('factory-token')
-  expect(page.text()).not.toContain('Ask the assistant')
+  expect(page.container.querySelector('.dock, .help')).toBeNull()
+  expect(page.text()).not.toContain('Factory Core')
   expect(page.text()).not.toContain('Copy')
   expect(vi.mocked(fetch)).not.toHaveBeenCalled()
   expect(vi.mocked(EventSource)).not.toHaveBeenCalled()
@@ -80,7 +81,8 @@ const HINTS = [/PLANNED|pending decision|show planned|RC-P\d/i, /[\ue000-\ue002]
   /[A-Z]:\\|\/(home|Users)\//, /\byour?\b/i, /\b(Act|Refresh|Register)\b/, /Write an intent|Answer every|read it$/]
 const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/workflows', '#/evidence', '#/activity', '#/agents', '#/costs',
   '#/projects/trusscalc', '#/projects/trusscalc/session', '#/projects/trusscalc/intent', '#/projects/trusscalc/plans', '#/projects/trusscalc/workflows',
-  '#/engineering', '#/projects/trusscalc/engineering', '#/projects/trusscalc/network',
+  '#/engineering', '#/projects/trusscalc/engineering', '#/projects/trusscalc/network', '#/projects/trusscalc/network/nodes/task.TASK-0001/views/impact',
+  '#/decisions/views/history', '#/operations', '#/projects/trusscalc/operations',
   '#/projects/trusscalc/drafts', '#/projects/trusscalc/drafts/tasks/TASK-0003', '#/projects/trusscalc/drafts/tasks/TASK-0004',
   '#/projects/trusscalc/drafts/tasks/TASK-0008', '#/projects/trusscalc/drafts/tasks/TASK-0007', '#/unknown']
 const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries({...snapshot,
@@ -142,6 +144,18 @@ it('FR-160 FR-166 the owner\'s own screens do not exist in the public view: no a
     expect(page.text()).not.toMatch(/Memory|Manager|New project|Cost today|Requirementsnot/)
     page.unmount()
   }
+})
+
+it('FR-202 FR-166 the inspector of the public view shows what the network holds, draws nothing and asks for nothing', async () => {
+  const page = await open('#/projects/trusscalc/network/nodes/task.TASK-0001/views/focus')
+  const inspector = page.container.querySelector('.inspector')!.textContent!, node = fixture('network.normal').data.nodes.find((one:{id:string}) => one.id === 'task.TASK-0001')
+  expect(inspector).toContain(node.title)
+  expect(inspector).toContain('What it holds is not part of the public view.')
+  expect(inspector).toContain('asks for REQ-0001')
+  expect(page.container.querySelectorAll('.layers tr:has(td)')).toHaveLength(node.focus.length)
+  expect(page.container.querySelectorAll('.drawing, main button')).toHaveLength(0)
+  expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+  page.unmount()
 })
 
 it('FR-166 the public view says that it is restricted, naming only the missing authorisation', async () => {

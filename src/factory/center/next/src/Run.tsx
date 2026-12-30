@@ -12,7 +12,7 @@ export type ServerJob = RunRow['job']
 
 const WHO = {owner:'▲ The owner', agent:'● The agent', github:'● GitHub', factory:'● The factory'}
 const AGENT = {queued:['◇ Queued','attention'], running:['● Running','running'], finished:['● Finished','finished'], failed:['■ Failed','failed'], unknown:['◇ Unknown','dim']}
-const PHASES:Record<NonNullable<RunRow['phase']>,[string,string]> = {agent:['● At the agent','running'], verification:['● In verification','running'],
+export const PHASES:Record<NonNullable<RunRow['phase']>,[string,string]> = {agent:['● At the agent','running'], verification:['● In verification','running'],
   ready_for_review:['▲ Change to approve','attention'], needs_decision:['■ Needs a decision','blocked'], ready_to_merge:['▲ Ready to merge','attention'],
   merged:['● Merged','ok'], rejected:['■ Rejected','blocked'], ended:['■ Ended','blocked'], closed:['◇ Closed','dim']}
 

@@ -61,7 +61,7 @@ it('IR-032 the attempts of a plan show who signed the approval of each change, a
   page.unmount()
 })
 
-it.each([['verified','● verified'], ['implemented','▲ implemented'], ['stale','■ stale'], ['not approved','◇ not approved']])
+it.each([['verified','● verified'], ['implemented','▲ implemented'], ['stale','■ stale'], ['not approved','▲ not approved']])
 ('QR-024 the bare word %s of a record gets a shape', async (word,said) => {
   const page = await render(<Status of={word}/>)
   expect(page.text()).toBe(said)
@@ -116,7 +116,7 @@ it('FR-167 a link changes the screen without a new page, and back leads to the o
   const page = await open('#/projects/trusscalc/plans')
   const go = async (move:() => void) => { await act(async () => { move(); window.dispatchEvent(new PopStateEvent('popstate')) }) }
   await go(() => { location.hash = '#/projects/trusscalc/engineering' })
-  expect(page.container.querySelector('h1')!.textContent).toBe('Engineering')
+  expect(page.container.querySelector('h1')!.textContent).toBe('Chains')
   await go(() => { location.hash = '#/projects/trusscalc/plans' })
   expect(page.container.querySelector('h1')!.textContent).toBe('Plans')
   page.unmount()
@@ -197,17 +197,13 @@ it('FR-192 IR-026 the status bar says the connection and the open session until 
   closed.unmount()
 })
 
-it('QR-024 dark is the default, light is offered; the assistant opens beside the screen and keeps its question', async () => {
+it('QR-024 dark is the default, light is offered', async () => {
   const page = await open('#/')
   expect(document.documentElement.dataset.theme).toBeUndefined()              // index.html says dark
   await click(button(page.container,'Light theme'))
   expect(document.documentElement.dataset.theme).toBe('light')
   await click(button(page.container,'Dark theme'))
   expect(document.documentElement.dataset.theme).toBe('dark')
-  const dock = page.container.querySelector('aside.dock')!, toggle = button(page.container,'Ask the assistant')!
-  expect([dock.hasAttribute('hidden'),toggle.getAttribute('aria-expanded'),toggle.getAttribute('aria-controls')]).toEqual([true,'false',dock.id])
-  await click(toggle)
-  expect([dock.hasAttribute('hidden'),toggle.getAttribute('aria-expanded')]).toEqual([false,'true'])
   page.unmount()
 })
 

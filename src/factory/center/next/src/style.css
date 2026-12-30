@@ -10,7 +10,7 @@ button,input,textarea,select {background:var(--soft);color:var(--ink);font:inher
 button:not(:disabled):hover,select:hover {background:var(--raised);border-color:var(--fn)}
 summary:hover {color:var(--fn)}
 :focus-visible {outline:2px solid var(--fn);outline-offset:2px}
-button:disabled {color:var(--faint);border-style:dashed;cursor:default}
+button:disabled,textarea:disabled {color:var(--faint);border-style:dashed;cursor:default}
 input,textarea,select {display:block;width:100%;margin:8px 0 20px}
 textarea {min-height:100px}
 h1,h2,h3,h4 {font-family:var(--d);letter-spacing:-.01em}
@@ -25,7 +25,7 @@ th strong[class] {text-transform:none;letter-spacing:0}
 tbody tr:hover {background:var(--soft)}
 tr[aria-selected] {outline:2px solid var(--fn);outline-offset:-2px}
 
-/* The shell: navigation, bar at the top, content with the assistant beside it, status bar. */
+/* The shell: navigation, bar at the top, content with the help beside it, status bar. */
 .shell {display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 .skip {position:absolute;left:-999px;z-index:20;padding:8px 16px;background:var(--button);color:var(--on)}
 .skip:focus {left:8px;top:8px}
@@ -43,6 +43,8 @@ tr[aria-selected] {outline:2px solid var(--fn);outline-offset:-2px}
 .side nav .project[aria-current] {color:var(--ink);font-weight:600}
 .tree>a:not(.project) {margin-left:16px}
 .group>.availability {margin:4px 8px}
+.core {display:flex;gap:10px;padding:6px 8px;color:var(--dim)}
+.core .availability,.folders h3+.availability {margin-top:6px}
 .screens {display:flex;align-items:flex-start;flex-wrap:wrap;gap:0 4px;margin:-8px 0 20px;border-bottom:1px solid var(--rule)}
 .screens a,.screens summary {display:inline-block;padding:8px 12px;color:var(--dim)}
 .screens [aria-current] {color:var(--ink);box-shadow:inset 0 -2px var(--fn)}
@@ -52,7 +54,7 @@ tr[aria-selected] {outline:2px solid var(--fn);outline-offset:-2px}
 .head {position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:0 24px;background:var(--bar)}
 .head .controls {margin:0 0 0 auto;flex-wrap:nowrap}
 .head button,.head .controls a {padding:5px 10px;font-size:13px;white-space:nowrap}
-.head [aria-expanded=true] {background:var(--tint);color:var(--fn);border-color:var(--fn)}
+.help[aria-expanded=true] {background:var(--tint);color:var(--fn);border-color:var(--fn)}
 .crumb {color:var(--dim)}
 .slash {color:var(--faint)}
 .canvas {flex:1;display:flex;min-width:0}
@@ -61,6 +63,8 @@ main:focus {outline:none}
 .title {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
 .dock {position:sticky;top:56px;align-self:flex-start;width:320px;height:calc(100vh - 86px);overflow:auto;flex:none;padding:20px 18px;background:var(--bar);border-left:1px solid var(--rule)}
 .dock[hidden] {display:none}
+.help {margin-right:auto;padding:2px 9px;color:var(--dim)}
+.about {margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
 .status {position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap;min-height:30px;padding:2px 24px;background:var(--bar);border-top:1px solid var(--rule);font:11.5px var(--m)}
 .status button {margin-left:auto;padding:3px 8px;border:0;background:none;color:var(--dim)}
 .status [aria-checked=true] {color:var(--plan)}
@@ -88,7 +92,7 @@ summary::marker {color:var(--fn)}
 .signatures li:first-child {border-top:0;padding-top:0}
 .brief .facts {margin:12px 0 0}
 .brief dd p:first-child {margin-top:0}
-.totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 16px;padding:16px 0;background:var(--ed);border:1px solid var(--rule);border-radius:8px}
+.totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));row-gap:16px;margin:0 0 16px;padding:16px 0;background:var(--ed);border:1px solid var(--rule);border-radius:8px}
 .totals div {padding:0 20px;border-left:1px solid var(--rule)}
 .totals div:first-child {border-left:0}
 .totals dt {color:var(--dim);font-size:13px}
@@ -112,6 +116,30 @@ summary::marker {color:var(--fn)}
 .explorer {display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:20px}
 .explorer h3 {margin-top:0}
 .legend {margin:16px 0;padding:0;list-style:none;color:var(--dim)}
+.explorer.network {margin-top:16px;align-items:start}
+.network .movable .drawing {height:min(780px,calc(100vh - 170px));min-height:460px}
+.inspector {position:sticky;top:72px;max-height:calc(100vh - 118px);overflow:auto;padding:4px 16px 16px;border-left:1px solid var(--rule)}
+.inspector h3 {overflow-wrap:anywhere}
+.inspector h4 {margin:16px 0 4px;font-size:13px}
+.inspector ol {margin:4px 0;padding-left:20px}
+.inspector li+li {margin-top:6px}
+.inspector pre {max-height:320px}
+.inspector .facts {margin:12px 0}
+.ways {display:flex;gap:4px 16px;flex-wrap:wrap}
+.number {text-align:right}
+td.number {font:12.5px/1.6 var(--m)}
+.layers th[scope=rowgroup] {background:var(--soft)}
+.trace {table-layout:fixed;font-size:12.5px}
+.trace td,.trace th {padding:8px 10px;overflow-wrap:anywhere}
+.trace tbody th {font:12.5px/1.5 var(--s);text-transform:none;letter-spacing:0;color:var(--ink)}
+.trace td>div+div {margin-top:8px}
+[aria-current=true].button {background:var(--tint);color:var(--fn);border-color:var(--fn)}
+.group-of {border-bottom:1px solid var(--rule)}
+.group-of>h3,.group-of>p {margin:0;padding:16px 20px 0}
+.group-of>p {padding-top:2px}
+.card>.drafts {padding:8px 20px}
+.planned-list {margin:0 0 16px;padding:0 4px}
+.planned-list summary {color:var(--plan)}
 .movable {position:relative}
 .movable .drawing {height:540px}
 .agents {table-layout:fixed}
@@ -146,10 +174,38 @@ summary::marker {color:var(--fn)}
 .primary,.primary:not(:disabled):hover {background:var(--button);color:var(--on);border:1px solid var(--button);border-radius:6px;padding:8px 16px;font-weight:600}
 .primary:disabled {background:var(--soft);color:var(--faint);border-color:var(--edge)}
 
+/* The conversation with a manager: beside it, where there is room, what it prepared. */
+.conversation {container-type:inline-size;padding:16px 20px}
+.talk {display:grid;gap:24px}
+.talk>* {min-width:0}
+.log {max-height:62vh;overflow:auto;margin-bottom:16px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.log article:last-child {border-bottom:0}
+.log>p {padding:12px 20px;margin:0}
+.words {white-space:pre-wrap;overflow-wrap:anywhere}
+.sources a {margin-right:12px}
+.suggestions {display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.suggestions button {white-space:normal;text-align:left}
+.meter th[scope=row] {text-transform:none;letter-spacing:0;color:var(--dim)}
+.meter td,.meter thead th:not(:first-child) {text-align:right;font-variant-numeric:tabular-nums}
+.prepared h3,.prepared h4 {margin:0}
+.prepared article {margin-top:12px;padding:12px 16px;background:var(--soft);border:1px solid var(--rule);border-radius:6px}
+.prepared pre {margin:0}
+.prepared details {margin-top:12px}
+.prepared .facts {grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:6px 12px}
+@container(min-width:900px) {.talk {grid-template-columns:minmax(0,7fr) minmax(0,4fr)}}
+
+/* A new project */
+.form {max-width:860px}
+.form input:not([type=radio]),.form textarea {margin-bottom:8px}
+.form p {margin:0 0 20px}
+fieldset {margin:0 0 20px;padding:8px 16px;border:1px solid var(--rule);border-radius:6px}
+fieldset label {display:flex;align-items:flex-start;gap:12px;padding:8px 0}
+[type=radio] {flex:none;width:auto;margin:4px 0;accent-color:var(--fn)}
+
 /* States: the colour of a word that has its shape beside it; a badge draws the border in the colour of its text. */
 .ok,.recorded,.completed,.verified,.merged,.done,.approved,.finished,.passed {color:var(--ok)}
 .running,.not_yet {color:var(--info)}
-.attention,.waiting,.active,.paused,.implemented,.open,.changes-requested {color:var(--str)}
+.attention,.waiting,.active,.paused,.implemented,.not-approved,.open,.changes-requested {color:var(--str)}
 .blocked,.failed,.refused,.rejected,.stale,.invalid {color:var(--warn)}
 .dim,.absent,.not-available,.unknown {color:var(--dim)}
 strong[class],.mark,.signer-mark {display:inline-block;padding:1px 8px;border:1px solid currentColor;border-radius:4px;font:12px/1.6 var(--m)}

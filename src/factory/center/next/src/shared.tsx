@@ -37,10 +37,11 @@ export function Badge({tone,title,children}:{tone?:string, title?:string, childr
 }
 
 // A state the records name with a bare word: the word gets the shape of its tone.
-const SHAPES:[string,string[]][] = [['■',['blocked','failed','refused','rejected','stale']], ['▲',['attention','waiting','active','paused','implemented','open','changes requested']],
+const SHAPES:[string,string[]][] = [['■',['blocked','failed','refused','rejected','stale']], ['▲',['attention','waiting','not approved','active','paused','implemented','open','changes requested']],
   ['●',['ok','completed','verified','merged','done','approved','running','finished','passed']]]
+export const shapeOf = (word:string) => SHAPES.find(([,words]) => words.includes(word))?.[0] ?? '◇'
 export function Status({of}:{of:string}) {
-  return <Badge tone={of.replaceAll(' ','-')}>{SHAPES.find(([,words]) => words.includes(of))?.[0] ?? '◇'} {of}</Badge>
+  return <Badge tone={of.replaceAll(' ','-')}>{shapeOf(of)} {of}</Badge>
 }
 
 const LIGHTS:Record<string,string> = {

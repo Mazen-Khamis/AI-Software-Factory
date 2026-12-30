@@ -8,7 +8,8 @@ const at = (prefix:string, first:string) => (screen:string) => prefix + (screen 
 const routes = [...new Set([
   '/', ...WORKSPACE.flatMap(section => section.screens).filter(screen => screen !== 'mission').map(at('','')),
   ...PROJECT.flatMap(section => section.screens).map(at('/projects/trusscalc','project')),
-  '/settings', '/registry/agents/reviewer', '/inbox', '/projects/trusscalc/tasks/TASK-0002', '/projects/trusscalc/drafts/tasks/TASK-0003', '/projects/trusscalc/engineering/tasks/TASK-0002'
+  '/settings', '/registry/agents/reviewer', '/inbox', '/projects/trusscalc/tasks/TASK-0002', '/projects/trusscalc/drafts/tasks/TASK-0003', '/projects/trusscalc/engineering/tasks/TASK-0002',
+  '/projects/trusscalc/graph', '/projects/trusscalc/traceability', '/decisions/views/history'
 ])]
 
 function heard(page:Page) {
@@ -70,23 +71,98 @@ test('FR-174 QR-024 the dialog and a tooltip open under the policy of the server
   expect(problems).toEqual([])
 })
 
-test('ADR-0028 the graph is drawn under the policy of the server, by a script that no other screen loads', async ({page}) => {
+const NETWORK = '/#/projects/trusscalc/network', RUN = 'run.RUN-20261201T091502Z-3f9a0c'
+const FIXTURES = '../../../../docs/03-architecture/spec/command-center/fixtures/'
+
+test('ADR-0028 FR-202 the network is drawn under the policy of the server, by a script that no other screen loads', async ({page}) => {
   const problems = heard(page), scripts = new Set<string>()
   page.on('request',request => { if (request.resourceType() === 'script') scripts.add(request.url().split('/').at(-1)!.replace(/-[\w-]{8}\.js$/,'')) })
   await page.goto('/#/projects/trusscalc/engineering')
   await expect(page.locator('.chain').first()).toBeVisible()
   expect([...scripts]).toEqual(['index'])
-  await page.goto('/#/projects/trusscalc/graph')
+  await page.goto(NETWORK)
   await expect(page.locator('.drawing canvas').first()).toBeVisible()
   expect([...scripts]).toEqual(['index','graph-drawing'])
-  for (const name of ['Focus','Impact']) {
-    await page.getByRole('row').filter({hasText:'code'}).first().getByRole('button').click()
-    await page.getByRole('button',{name}).click()
-    await expect(page.locator('.drawing canvas').first()).toBeVisible()
+  expect(problems).toEqual([])
+})
+
+test('FR-202 FR-167 a click in the drawing opens its node; the views, a reload and back keep the choice; the buttons move it', async ({page}) => {
+  const problems = heard(page), drawing = page.locator('.drawing'), title = page.locator('.inspector h3')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:1440, height:1400})
+  await page.goto(NETWORK)
+  await expect(drawing.locator('canvas').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const first = await drawing.screenshot()
+  await page.reload()
+  await expect(drawing.locator('canvas').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(first.equals(await drawing.screenshot())).toBe(true)
+  await page.getByRole('button',{name:'Zoom in'}).press('Enter')
+  expect(first.equals(await drawing.screenshot())).toBe(false)
+  await page.getByText('The same as a list').click()
+  await page.locator('.layers').getByRole('link',{name:'Run 3f9a0c'}).first().press('Enter')
+  await expect(title).toContainText('Run')
+  await page.locator('nav').getByRole('link',{name:'Impact'}).click()
+  await page.reload()
+  await expect(title).toContainText('RUN-20261201T091502Z-3f9a0c')
+  await expect(page.locator('nav [aria-current=true].button')).toHaveText('Impact')
+  await page.goBack()
+  await expect(page.locator('nav [aria-current=true].button')).toHaveText('Overview')
+  const box = (await drawing.boundingBox())!
+  await expect(async () => {                                 // the second requirement stands in the middle of the first row
+    await page.mouse.click(box.x + box.width / 2,box.y + 52)
+    await expect(title).toContainText('REQ-0002',{timeout:500})
+  }).toPass()
+  expect(problems).toEqual([])
+})
+
+test('FR-202 pictures of the views, the inspector and a network of many records', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const many = JSON.parse(readFileSync(FIXTURES + 'network.normal.json','utf-8')), run = many.data.nodes.find((node:{id:string}) => node.id === RUN)
+  for (let index = 0; index < 120; index++) {
+    const id = 'run.RUN-20261203T080000Z-' + String(index).padStart(6,'0')
+    many.data.nodes.push({...run, id, ref:id.slice(4), focus:[id,'task.TASK-0002'], impact:[id]})
+    many.data.edges.push({...many.data.edges[0], from:'task.TASK-0002', to:id, kind:'worked_on_by'})
+  }
+  for (const [name,address,answer] of [['network','',undefined], ['network-impact','/nodes/' + RUN + '/views/impact',undefined], ['network-change','/nodes/change.bddba521e41ade26bd019afe1ad48f194d6a66cf/views/focus',undefined],
+    ['network-many','',many], ['network-empty','',JSON.parse(readFileSync(FIXTURES + 'network.empty.json','utf-8'))]] as const) {
+    await page.unrouteAll()
+    if (answer) await page.route('**/v0/projects/trusscalc/network',route => route.fulfill({contentType:'application/json', body:JSON.stringify(answer)}))
+    await page.setViewportSize({width:1440, height:1000})
+    await page.goto('/?' + name + NETWORK.slice(1) + address)
+    await expect(page.locator('main')).not.toContainText('Loading')
+    if (name !== 'network-empty') await expect(page.locator('.drawing canvas').first()).toBeVisible()
     if (process.env.SHOTS) for (const theme of ['dark','light']) {
-      await page.locator('.drawing').screenshot({path:`${process.env.SHOTS}/graph-${name.toLowerCase()}-${theme}.png`})
-      await page.getByRole('button',{name:theme === 'dark' ? 'Light theme' : 'Dark theme'}).click()
+      if (theme === 'light') await page.getByRole('button',{name:'Light theme'}).click()
+      await page.screenshot({path:`${process.env.SHOTS}/${name}-${theme}.png`})
     }
+  }
+})
+
+for (const [width,height] of [[1366,768],[1920,1080]]) test(`FR-202 the network with a chosen node fits ${width}x${height}`, async ({page}) => {
+  await page.setViewportSize({width,height})
+  await page.goto(NETWORK + '/nodes/review.REV-20261201T095200Z-5e6f7a')
+  await expect(page.locator('.drawing canvas').first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/network-${width}-dark.png`})
+})
+
+test('FR-160 the help of a screen opens beside it, follows it and closes with Escape', async ({page}) => {
+  const problems = heard(page), help = page.getByRole('button',{name:'Help for this screen'}), dock = page.getByRole('complementary',{name:'Help'})
+  for (const [width,height] of [[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width,height})
+    await page.goto('/#/')
+    await help.press('Enter')
+    await expect(dock).toBeFocused()
+    await expect(page.locator('main')).not.toContainText('Loading')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/help-${width}-dark.png`})
+    await page.locator('.side nav').getByRole('link',{name:'Inbox'}).click()
+    await expect(dock.getByRole('heading',{level:2}).first()).toHaveText('Inbox')
+    await dock.getByLabel('Question').press('Escape')
+    await expect(dock).toBeHidden()
+    await expect(help).toBeFocused()
   }
   expect(problems).toEqual([])
 })
@@ -193,4 +269,89 @@ test('#149 the open runs, with the answers of the live fixtures in place of the 
     await page.screenshot({path:process.env.SHOTS + `/operations-live-${theme}.png`})
   }
   expect(problems).toEqual([])
+})
+
+// The answers of the mock with another case of the conversation; `case` as in the fixtures of the contract.
+const conversationOf = (page:Page, name:string) => page.route('**/v0/**/manager',route => route.fulfill({contentType:'application/json',
+  body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/conversation.' + name + '.json','utf-8')}))
+async function picture(page:Page, name:string) {
+  if (!process.env.SHOTS) return
+  await page.setViewportSize({width:1440, height:Math.max(900,await page.evaluate(() => document.documentElement.scrollHeight))})
+  await page.screenshot({path:`${process.env.SHOTS}/${name}.png`, animations:'disabled'})
+}
+
+test('FR-197 the four suggested questions of the General Manager are answered in the browser', async ({page}) => {
+  const problems = heard(page)
+  await page.route('**/v0/manager',route => route.fulfill({contentType:'application/json',
+    body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/conversation.empty.json','utf-8')}))
+  await page.goto('/#/')
+  await page.getByRole('link',{name:'Ask General Manager'}).click()
+  const log = page.getByRole('log')
+  for (const [question,answer] of [['What waits for me?','Two things wait for you'],['What should we focus on?','First the change of'],
+    ['Give me an overview of the workspace.','beamcheck is restricted'],['I want to create a project.','I prepared an open project']]) {
+    await page.getByRole('button',{name:question}).click()
+    await expect(log).toContainText(answer)
+    await expect(page.getByRole('textbox',{name:'Question to the General Manager'})).toBeFocused()
+  }
+  expect(problems).toEqual([])
+})
+
+test('FR-198 FR-199 a prepared intent opens the ordinary dialog; one that is over offers none', async ({page}) => {
+  const problems = heard(page)
+  await page.goto('/#/projects/trusscalc')
+  await page.getByRole('button',{name:'Open: Submit intent'}).click()
+  await expect(page.getByRole('dialog')).toContainText('Print the member forces as a table')
+  if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/prepared-dialog-dark.png'})
+  await page.keyboard.press('Escape')
+  await conversationOf(page,'prepared')
+  await page.goto('/?prepared#/general-manager')
+  await page.getByText('No longer open · 3').click()
+  await expect(page.getByRole('article',{name:'Start the plan'}).getByRole('button')).toHaveCount(0)
+  await picture(page,'general-manager-prepared-dark')
+  expect(problems).toEqual([])
+})
+
+test('FR-161 SR-060 a manager that does not answer says why', async ({page}) => {
+  const problems = heard(page)
+  await conversationOf(page,'unconfigured')
+  await page.goto('/#/general-manager')
+  await expect(page.locator('main')).toContainText('FACTORY_ASSISTANT_API_KEY')
+  await picture(page,'general-manager-no-key-dark')
+  await page.unrouteAll()
+  await conversationOf(page,'failed')
+  await page.goto('/?failed#/general-manager')
+  await expect(page.getByRole('button',{name:'Ask again'})).toBeVisible()
+  await picture(page,'general-manager-failed-dark')
+  await page.unrouteAll()
+  await page.goto('/?closed#/projects/beamcheck')
+  await expect(page.locator('.conversation')).toContainText('it reads only a project that is')
+  await page.locator('.conversation').screenshot(process.env.SHOTS ? {path:process.env.SHOTS + '/operations-manager-refused-dark.png'} : {})
+  expect(problems).toEqual([])
+})
+
+test('FR-200 SR-058 a prepared project opens its form, and the answer is the command for the terminal', async ({page}) => {
+  const problems = heard(page)
+  await page.goto('/#/general-manager')
+  await page.getByRole('link',{name:'Open: Create a project'}).click()
+  await expect(page.getByRole('textbox',{name:'Name'})).toHaveValue('plates')
+  await picture(page,'new-project-prepared-dark')
+  const create = page.getByRole('button',{name:'Create a project'}), dialog = page.getByRole('dialog')
+  await create.click()
+  if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/new-project-dialog-dark.png'})
+  await dialog.getByRole('button',{name:'Create a project'}).click()
+  await expect(dialog).toContainText('Run this in your terminal')
+  if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/new-project-terminal-dark.png'})
+  await dialog.getByRole('button',{name:'Close'}).click()
+  await page.getByRole('button',{name:'Light theme'}).click()
+  await picture(page,'new-project-terminal-light')
+  for (const name of ['failed','normal']) {
+    await page.route('**/v0/new-projects/**',route => route.fulfill({contentType:'application/json',
+      body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/action.' + name + '.project-create.json','utf-8')}))
+    await create.click()
+    await dialog.getByRole('button',{name:'Create a project'}).click()
+    await expect(dialog).toContainText(name === 'failed' ? 'A step did not finish' : 'Created')
+    if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/new-project-${name}-light.png`})
+    await dialog.getByRole('button',{name:'Close'}).click()
+  }
+  expect(problems.filter(text => !text.includes('409')), 'the browser names the refusal of the core, and nothing else').toEqual([])
 })

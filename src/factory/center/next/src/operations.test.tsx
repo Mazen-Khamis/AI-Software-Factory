@@ -87,3 +87,14 @@ it('FR-167 the address of a plan shows that plan alone, with the way back to all
   expect(page.text()).toContain('← All plans of trusscalc')
   page.unmount()
 })
+
+it('FR-161 FR-191 the live operations of the workspace show each project as the core counts it, and what no record measures as planned', async () => {
+  serve(url => fixtureFor(url))
+  const page = await view('operations',{project:undefined}), rows = fixture('portfolio.normal').data.projects
+  const lines = [...card(page.container,'At a glance').querySelectorAll('tbody tr')].map(row => [...row.children].map(cell => cell.textContent))
+  expect(lines.map(line => [line[0],line[2],line[3],line[4]])).toEqual(rows.map((row:any) => [row.project.id, ...[row.runs.open,row.runs.merged,row.waiting.length].map(String)]))
+  expect(lines[0][6]).toContain('◐ until 2026-12-10 02:19:00 UTC')
+  expect([...page.container.querySelectorAll('nav[aria-label="Projects shown"] a')].map(node => node.getAttribute('href'))).toEqual(['#/operations', ...rows.map((row:any) => '#/projects/' + row.project.id + '/operations')])
+  expect(page.container.querySelector('.planned-list')!.textContent).toContain('◌ PLANNED · no record measures these yet')
+  page.unmount()
+})

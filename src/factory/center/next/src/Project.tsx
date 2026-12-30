@@ -29,7 +29,8 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
   return <>
     <Figures of={[['Changes merged',summary?.changes_merged], ['Changes verified',summary?.changes_verified], ['Approvals',summary?.approvals],
       ['Rejections',summary?.rejections], ['Blocker decisions',summary?.blocker_decisions], ['Steps done by the factory',summary?.steps_by_factory]]}/>
-    <div className="overview"><Inbox project={id} query={query} overview/><div><OperationsManager project={id} query={query}/><Signatures projects={[id]} query={query}/></div></div>
+    <div className="overview"><Inbox project={id} query={query} overview/><Signatures projects={[id]} query={query}/></div>
+    <OperationsManager project={id} query={query}/>
     <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
         <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],

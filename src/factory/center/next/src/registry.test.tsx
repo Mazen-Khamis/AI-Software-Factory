@@ -141,7 +141,7 @@ it('FR-204 FR-161 a part nobody looked at yet is Unavailable with its reason, ne
 it('FR-204 SR-055 what this server may not see is explained as neither missing nor OK; no key and no control but the check', async () => {
   const page = await open('#/settings')
   expect(card(page.main,'Connections').textContent).toContain('◇ Not visible This server may not look there, so it does not know. It means neither missing nor OK')
-  expect(texts(page.main,'button').filter(text => text !== 'Copy')).toEqual(['Check again'])
+  expect(texts(page.main,'button').filter(text => text !== 'Copy')).toEqual(['?','Check again'])                   // the help of the page, and the check
   expect(page.main.querySelector('input,select,textarea')).toBeNull()
   page.unmount()
 })

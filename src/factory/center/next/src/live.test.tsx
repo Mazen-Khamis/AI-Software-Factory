@@ -140,7 +140,7 @@ it('#149 FR-164 a server that does not answer leaves what was read before, with 
 it.each<string>(runs.map((run:{run:string}) => run.run))('#149 W4 W5 W7 FR-164 the row of %s says what is known, its next step and the job of its agent', async id => {
   serve(url => fixtureFor(url,live))
   const page = await open('project','trusscalc')
-  const row = rowOf([...page.container.querySelectorAll('table')][1],id), run = runs.find((entry:{run:string}) => entry.run === id)
+  const row = rowOf([...page.container.querySelectorAll('table:not(.meter)')][1],id), run = runs.find((entry:{run:string}) => entry.run === id)
   const text = row.textContent!
   const words:Record<string,string> = {queued:'◇ Queued', running:'● Running', finished:'● Finished', failed:'■ Failed', unknown:'◇ Unknown'}
   for (const said of [run.task, 'Attempt ' + run.attempt, run.branch, '30 minutes · 40 turns', words[run.agent_job.state], run.next.text]) expect(text).toContain(said)
@@ -158,7 +158,7 @@ it.each<string>(runs.map((run:{run:string}) => run.run))('#149 W4 W5 W7 FR-164 t
 it('#149 W8 FR-174 what the server would refuse while a job runs is disabled and says which job, on every screen', async () => {
   serve(url => fixtureFor(url,live))
   const page = await open('project','trusscalc')
-  const [tasks,table] = [...page.container.querySelectorAll('table')]
+  const [tasks,table] = [...page.container.querySelectorAll('table:not(.meter)')]
   const [,planned,clicked] = runs
   const resume = button(rowOf(table,clicked.run),'Resume the run')!
   expect(resume.disabled).toBe(true)
@@ -178,7 +178,7 @@ it('#149 W8 FR-174 what the server would refuse while a job runs is disabled and
 it('#149 #151 a task that stopped says why beside its next step', async () => {
   serve(url => fixtureFor(url,live))
   const page = await open('project','trusscalc')
-  const row = rowOf(page.container.querySelectorAll('table')[0],'TASK-0008')
+  const row = rowOf(page.container.querySelectorAll('table:not(.meter)')[0],'TASK-0008')
   for (const said of ['the states are approved and no run is open', 'Stopped last', 'not_approved', 'Known on this machine only']) expect(row.textContent).toContain(said)
   page.unmount()
 })
