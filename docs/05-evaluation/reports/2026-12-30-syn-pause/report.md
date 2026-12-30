@@ -4,8 +4,8 @@ Small package of the SYNAPT run, 30 Dec 2026, branch `wp/syn-pause`, started fro
 
 ## 1. Read first
 
-1. **Do not merge this before ADR-0019, point 3, has its addition.** Only the owner writes it. Proposed sentence, for the Status line after the addition of RC-019: "Added to on 30 Dec 2026 (ADR-0025, open point 2): a confirmed click in the command center with a reason counts as the owner's word for `plan pause` also while no session is open, because a pause only stops work; while a session is open, (b) holds for it as before, and a resumption keeps the rule of this point."
-2. The branch contains `wp/syn-catalog`. Merge that one first.
+1. **The condition for the merge is met:** ADR-0019, point 3, has its addition on `main` since RC-026 (#247), in the words this report had proposed.
+2. `main` with the merged SYNAPT packages (#231, #233 to #236) and RC-026 is merged into this branch. Section 8 says what conflicted and how it was resolved.
 3. The button "Pause the plan" now works without a session. The resumption is unchanged: without a session it is refused.
 4. No requirement forbids this. Two sentences could be read against it (section 3).
 5. One oddity stays: an open session whose policy does not list the plan still refuses the pause (section 4, number 1).
@@ -43,12 +43,12 @@ A program with access to the recording key can now pause a plan with `--session`
 
 ## 6. Checks
 
-In the agent's own container.
+In the agent's own container, on the merge with `main` (3026280).
 
 | Check | Result |
 | --- | --- |
-| whole unit suite | 3590 passed, 18 skipped, in 10 min 6 s |
-| page tests (`npx vitest run`) | 339 passed, 9 files |
+| whole unit suite | 3914 passed, 18 skipped, in 10 min 40 s |
+| page tests (`npx vitest run`) | 340 passed, 9 files |
 | `tsc --noEmit`, `npm run build` | no error |
 | `make_page_actions.py --check` | ok |
 | `make_gate_script.py --check` | ok |
@@ -61,3 +61,16 @@ Tests: two new ones in `test_server_session.py` (the pause without a session is 
 ## 7. Size
 
 20 files, about 150 lines added and 30 removed, report and log included.
+
+## 8. The merge with `main` (30 Dec 2026, evening)
+
+`origin/main` at 921ef8b was merged into the branch (merge, not rebase). The rule in every conflict: the side of `main` stays, and the pause without a session is added to it.
+
+| Conflict | Resolution |
+| --- | --- |
+| `contract.md`, row `action` | the row of `main` (with `states_moved` of SR-059) and its new rows (`conversation`, `memory`, `agent-registry`, `settings`, the new project), plus the clause that `pausePlan` needs no session |
+| `actions.ts` | not merged by hand: written again by `tools/make_page_actions.py` from the catalog of `main`, in which `pausePlan` alone loses `owner=True` |
+| `tests/unit/test_action_routes.py` | the lists of `main` (`OF_THE_WORKSPACE`, `OF_A_MANAGER`), plus the comment on the pause |
+| `dist/` | both old builds dropped; built again with `npm ci --ignore-scripts && npm run build` |
+
+`actions.py`, `openapi.json`, `plan.py`, `app.py` and `flows.test.tsx` merged without a conflict. Against `main` the branch changes the same 20 files as before. A pause prepared by a manager (FR-199) uses the same entry of the catalog, so its dialog needs no session either; the managers' code needed no change.
