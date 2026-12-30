@@ -1,6 +1,6 @@
 # ADR-0029: Creating a Project From the Command Center, and the Operations Manager
 
-Status: accepted, 30 Dec 2026, Mazen Khamis, with RC-025 and vision 1.4. Builds on [ADR-0025](ADR-0025-action-catalog.md) (the catalog), [ADR-0027](ADR-0027-prepared-actions.md) (prepared actions) and [ADR-0022](ADR-0022-session-at-server-start.md) (the session). Follows the [architecture principles](../principles.md).
+Status: accepted, 30 Dec 2026, Mazen Khamis, with RC-025 and vision 1.4. Builds on [ADR-0025](ADR-0025-action-catalog.md) (the catalog), [ADR-0027](ADR-0027-prepared-actions.md) (prepared actions) and [ADR-0022](ADR-0022-session-at-server-start.md) (the session). Follows the [architecture principles](../principles.md). Point 2 replaced on 30 Dec 2026 by [ADR-0030](ADR-0030-project-grant-at-server-start.md) with RC-026: the session key cannot sign a frame; a project is created in the browser under a project grant signed with the human key at the start of the session, otherwise in the terminal.
 
 ## Requirements served
 
