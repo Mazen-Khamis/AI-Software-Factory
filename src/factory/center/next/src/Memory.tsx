@@ -31,11 +31,12 @@ export function Memory({project,query}:{project?:string, query:string}) {
 type Graph = Pick<MemoryData,'nodes'|'edges'>
 const nameOf = (node:Node) => node.kind === 'project' ? projectName({id:node.ref, repository:node.text}) : node.ref
 
-// What stands below a node: its identifier where that is short, and the beginning of its words.
+// What stands beside a node: its identifier where that is short, and the beginning of its words. A long name may wrap at the same
+// signs as elsewhere on the page, here by a space without width.
 function labelOf(node:Node) {
   if (node.kind === 'project') return nameOf(node)
   const title = node.kind === 'requirement' ? node.ref : node.kind + (node.severity ? ' · ' + node.severity : '')
-  return title + '\n' + (node.text.length > 42 ? node.text.slice(0,40).trimEnd() + '…' : node.text)
+  return title + '\n' + (node.text.length > 40 ? node.text.slice(0,39).replace(/\s+\S*$/,'') + '…' : node.text).replace(/[-/\\_:](?=\S)/g,'$&\u200b')
 }
 
 function Explorer({nodes,edges,query}:Graph & {query:string}) {

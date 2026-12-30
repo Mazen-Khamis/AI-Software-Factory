@@ -8,7 +8,7 @@ const at = (prefix:string, first:string) => (screen:string) => prefix + (screen 
 const routes = [...new Set([
   '/', ...WORKSPACE.flatMap(section => section.screens).filter(screen => screen !== 'mission').map(at('','')),
   ...PROJECT.flatMap(section => section.screens).map(at('/projects/trusscalc','project')),
-  '/settings', '/inbox', '/projects/trusscalc/tasks/TASK-0002', '/projects/trusscalc/drafts/tasks/TASK-0003', '/projects/trusscalc/engineering/tasks/TASK-0002'
+  '/settings', '/registry/agents/reviewer', '/inbox', '/projects/trusscalc/tasks/TASK-0002', '/projects/trusscalc/drafts/tasks/TASK-0003', '/projects/trusscalc/engineering/tasks/TASK-0002'
 ])]
 
 function heard(page:Page) {
@@ -130,6 +130,32 @@ test('FR-161 a workspace the core cannot answer for says Unavailable, and one th
     if (process.env.SHOTS) {
       await page.setViewportSize({width:1440, height:Math.max(900,await page.evaluate(() => document.documentElement.scrollHeight))})
       await page.screenshot({path:`${process.env.SHOTS}/overview-${name}-dark.png`})
+    }
+  }
+})
+
+test('FR-203 the page of an agent survives a reload and back; the keyboard reaches it from the list', async ({page}) => {
+  const problems = heard(page)
+  await page.goto('/#/registry')
+  await page.locator('main').getByRole('link',{name:'General Manager',exact:true}).press('Enter')
+  await expect(page.locator('h1')).toHaveText('Agent general-manager')
+  await page.reload()
+  await expect(page.getByText('Use per model')).toBeVisible()
+  await expect(page.getByRole('button',{name:'Propose a change'})).toBeDisabled()
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Agent Registry')
+  expect(problems).toEqual([])
+})
+
+test('FR-204 FR-161 the settings with problems, and an agent that is not built', async ({page}) => {
+  for (const [name,address] of [['settings-partial','/settings?case=partial'],['settings-checking','/settings?case=checking'],['agent-planned','/registry/agents/architect']]) {
+    await page.setViewportSize({width:1366, height:768})
+    await page.goto('/#' + address)
+    await expect(page.locator('main')).toContainText(name === 'settings-partial' ? 'Failed' : name === 'settings-checking' ? 'A check runs now' : 'PLANNED')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.SHOTS) {
+      await page.setViewportSize({width:1366, height:Math.max(768,await page.evaluate(() => document.documentElement.scrollHeight))})
+      await page.screenshot({path:`${process.env.SHOTS}/${name}-dark.png`})
     }
   }
 })

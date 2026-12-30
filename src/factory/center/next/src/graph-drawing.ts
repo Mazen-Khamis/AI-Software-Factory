@@ -4,7 +4,7 @@ import cytoscape,{type CytoscapeOptions,type StylesheetJson} from 'cytoscape'
 import type {Colours} from './colours'
 import type {Move,Paint} from './Drawing'
 import type {Arrow,Node} from './graph'
-import type {Placed} from './memory-places'
+import {RISE,WORDS,type Placed} from './memory-places'
 
 export type Drawn = {nodes:(Node & {label:string, size:number})[], arrows:Arrow[]}
 
@@ -44,13 +44,14 @@ const SIZE = {project:40, requirement:28, decision:24, finding:22}
 
 function memoryStyle({ground,text,dim,line,panel,chosen,mono,tone}:Colours):StylesheetJson {
   return [
-    {selector:'node', style:{'background-color':panel, 'border-width':2, 'border-color':dim, color:text, label:'data(label)', 'text-wrap':'wrap', 'text-max-width':'132px',
-      'text-valign':'bottom', 'text-margin-y':5, 'font-family':mono, 'font-size':13, 'line-height':1.25, 'min-zoomed-font-size':7,
+    {selector:'node', style:{'background-color':panel, 'border-width':2, 'border-color':dim, color:text, label:'data(label)', 'text-wrap':'wrap', 'text-max-width':WORDS + 'px',
+      'text-justification':'left', 'text-halign':'right', 'text-valign':'center', 'text-margin-x':6, 'font-family':mono, 'font-size':14, 'line-height':1.25, 'min-zoomed-font-size':7,
       'text-background-color':ground, 'text-background-opacity':.8}},
     ...Object.entries(SHAPE).map(([kind,shape]) => ({selector:`node[kind="${kind}"]`, style:{shape, width:SIZE[kind as keyof typeof SIZE], height:SIZE[kind as keyof typeof SIZE]}})),
     {selector:'node[kind="project"]', style:{'background-color':chosen, 'border-color':chosen, 'font-size':17}},
     {selector:'node[severity="blocking"]', style:{'border-color':tone.invalid}},
-    {selector:'edge', style:{width:1.5, 'line-color':line, 'curve-style':'straight'}},
+    // From what a record belongs to down, along the space above its row, down to it.
+    {selector:'edge', style:{width:1.5, 'line-color':line, 'curve-style':'taxi', 'taxi-direction':'downward', 'taxi-turn':-RISE, 'taxi-turn-min-distance':1, 'edge-distances':'node-position'}},
     {selector:'edge.near', style:{width:2.5, 'line-color':chosen}},
     {selector:'node.chosen', style:{'border-width':5, 'border-color':chosen, 'background-color':text}}
   ]
@@ -64,7 +65,7 @@ const WAYS:Partial<Record<Move,{x:number, y:number}>> = {left:{x:PAN, y:0}, righ
 export const paintMemory = (nodes:(Placed & {label:string})[], edges:Arrow[], choose:(id:string) => void, held:Held):Paint => (container,colours) => {
   const view = open({container, style:memoryStyle(colours), minZoom:.05, elements:[
     ...nodes.map(({id,label,kind,severity,x,y}) => ({data:{id,label,kind,severity}, position:{x,y}})),
-    ...edges.map(({from,to}) => ({data:{source:from, target:to}}))
+    ...edges.map(({from,to}) => ({data:{source:to, target:from}}))
   ]})
   if (held.current) view.viewport(held.current)
   view.on('tap','node',event => choose(event.target.id()))
