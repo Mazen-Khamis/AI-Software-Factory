@@ -4,7 +4,7 @@ import type {Portfolio} from '../generated/portfolio'
 import {Availability,useShowPlanned,type Part} from './Availability'
 import {readOnly} from './data'
 import {Icon} from './Icon'
-import {OWN,WORKSPACE,nameOf,sectionsOf,unbuilt,type Section} from './navigation'
+import {FACTORY_CORE,OWN,WORKSPACE,nameOf,sectionsOf,unbuilt,type Section} from './navigation'
 import {link,type Route} from './route'
 import {when} from './shared'
 
@@ -14,8 +14,9 @@ type Place = {route:Route, rows?:Row[]}
 const PLAN_ONLY = (screen:string) => Object.hasOwn(unbuilt,screen)
 const HIDDEN = (screen:string) => readOnly && (screen === 'intent' || OWN.includes(screen))       // the public view writes nothing (FR-194)
 
-// `named`: what a project is called; its address keeps the identifier. `source`: whether the projects could be read.
-export function Navigation({route,rows,projects = [],named,source}:Place & {projects?:string[], named:(id:string) => string, source?:Part}) {
+// `source`: whether the projects could be read.
+export function Navigation({route,rows,projects = [],source}:Place & {projects?:string[], source?:Part}) {
+  const planned = useShowPlanned()
   const waiting = (project?:string) => rows?.filter(row => !project || row.project.id === project).reduce((sum,row) => sum + row.waiting.length, 0)
   const listed = new Set([...projects, ...(route.project ? [route.project] : [])])     // the chosen one, also while no project is read
   const entries = (sections:Section[], project?:string) => sections.map(({name,icon,screens}) => {
@@ -30,9 +31,10 @@ export function Navigation({route,rows,projects = [],named,source}:Place & {proj
       <Group name="Workspace">{entries(WORKSPACE)}</Group>
       <Group name="Projects">{[...listed].map(id => <div key={id} className="tree">
         <a className="project" href={link({screen:'project', project:id, query:route.query})} aria-current={id === route.project ? 'true' : undefined}>
-          <Icon of="projects"/><span>{named(id)}</span></a>
+          <Icon of="projects"/><span>{id}</span></a>
         {id === route.project && entries(sectionsOf(id),id)}</div>)}
-        {source?.state === 'unavailable' ? <Availability state="unavailable"/> : source && !projects.length && <Availability state="no_data"/>}</Group>
+        {source?.state === 'unavailable' ? <Availability state="unavailable"/> : source && !projects.length && <Availability state="no_data"/>}
+        {planned && <div className="core"><Icon of="projects"/><span>{FACTORY_CORE.name}<br/><Availability state="planned" text={FACTORY_CORE.waits}/></span></div>}</Group>
     </nav>
   </aside>
 }
@@ -53,10 +55,10 @@ export function Screens({route}:{route:Route}) {
 }
 
 // Where one is: the workspace or the project, and the screen; `children` are the controls of the page.
-export function TopBar({route,title,named,children}:{route:Route, title:string, named:(id:string) => string, children?:ReactNode}) {
+export function TopBar({route,title,children}:{route:Route, title:string, children?:ReactNode}) {
   const {project,query} = route
   return <header className="head">
-    <a className="crumb" href={link(project ? {screen:'project', project, query} : {query})}>{project ? named(project) : 'Workspace'}</a>
+    <a className="crumb" href={link(project ? {screen:'project', project, query} : {query})}>{project ?? 'Workspace'}</a>
     <span className="slash" aria-hidden="true">/</span><strong>{title}</strong>
     <div className="controls">{children}</div>
   </header>

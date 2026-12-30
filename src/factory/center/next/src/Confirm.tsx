@@ -54,7 +54,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
     {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
     {phase === 'ask' && <p className="dim">Nothing is sent until you confirm. The page sends the identifiers{field && ' and the ' + FIELD_LABEL[field].toLowerCase()} and
-      nothing else; the core checks everything again and {signs(operation) ? 'signs with the key of the session, or refuses' : 'acts with the recording key, or refuses'}.</p>}
+      nothing else; the core checks everything again and {does(operation)}.</p>}
     {phase === 'ask' && now.blocked && <p role="alert">■ Not possible now: {now.blocked}.</p>}
     {phase === 'ask' && !now.blocked && changed.length > 0 && <div role="alert"><p>▲ Changed since you opened this dialog:</p>
       <ul>{changed.map(([name,before]) => <li key={name}>{name}, before: <code>{before || 'not shown'}</code></li>)}</ul>
@@ -62,7 +62,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
     {phase === 'sending' && <p role="status">Sending…</p>}
     {job && <p role="status" className={job.state}>Job <Value of={job.job}/> · <strong>{job.state}</strong> · started <Value of={job.started} format={when}/>
       {job.ended && <> · ended <Value of={job.ended} format={when}/></>}</p>}
-    {final && <Answer envelope={final}/>}
+    {final && (now.answer?.(final) ?? <Answer envelope={final}/>)}
     {phase === 'answered' && !final && <p role="alert">The job ended without an answer.</p>}
     <div className="actions">
       {phase === 'ask' && <><button type="button" onClick={() => onClose()}>Cancel</button>
@@ -77,10 +77,15 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
 // and only counts toward the session (ADR-0022).
 const signs = ({owner,kinds}:Operation) => !!owner && !kinds?.includes('plan-control')
 
+const does = (operation:Operation) => signs(operation) ? 'signs with the key of the session, or refuses' : operation.signed_by === 'nobody' ? 'changes its files on this machine, or refuses' :
+  operation.signed_by === 'human key' ? 'answers with the command for the terminal' : 'acts with the recording key, or refuses'
+
 function WhoSigns({operation}:{operation:Operation}) {
   const {owner,kinds} = operation
   return <div className="signer"><h3>Who signs</h3>
     <p>{signs(operation) ? <><SignerMark of="session"/> with the key of the open session, never with the human key</> :
+      operation.signed_by === 'nobody' ? '◇ Nobody: nothing is signed and nothing is recorded in a project' :
+      operation.signed_by === 'human key' ? '◇ You, with the human key, in the terminal: the command center never has this key' :
       <>◇ No approval is signed: the factory records it with the recording key{owner && ', and it counts toward the session'}</>}</p>
     <p>{kinds?.length ? <>Allowed only if the policy lists <code>{kinds.join(', ')}</code></> : 'No clause of the policy is needed'}</p>
   </div>
