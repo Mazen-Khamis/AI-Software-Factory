@@ -68,8 +68,8 @@ class MockAdapter:
 
     def act(self, operation: str, case: str | None = None, question: str | None = None) -> dict[str, Any]:
         """The fixture of an operation of IR-035, `action.<case>.<operation>.json`: nothing is started, the mock has no project.
-        A suggested question of a manager has a fixture of its own."""
-        case = case or self.cases["by_question"].get(operation, {}).get(question, "normal")
+        A suggested question of a manager has a fixture of its own; `by_operation` names what the core always answers otherwise."""
+        case = case or self.cases["by_question"].get(operation, {}).get(question) or self.cases["by_operation"].get(operation, "normal")
         path = self.fixtures / f"action.{case}.{operation}.json"
         if not CASE.fullmatch(case) or not path.is_file():
             return resources.failure("action", "usage", "fixture_unknown", f"the contract has no fixture action.{case}.{operation}.json",

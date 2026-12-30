@@ -69,6 +69,9 @@
       "trusscalc": "project"
     }
   },
+  "by_operation": {
+    "project-create": "refused"
+  },
   "by_question": {
     "askGeneralManager": {
       "What waits for me?": "waiting",

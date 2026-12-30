@@ -13,6 +13,7 @@ import pytest
 import factory.verification
 from factory import project_publish, project_setup
 from factory.application import guard, new_project, project_create, registry, seams
+from factory.center.adapters import MockAdapter
 from factory.cli import app, commands
 from factory.verification import GitHubError
 from helpers.cli_project import Answer, CliProject
@@ -455,3 +456,9 @@ def test_with_an_open_session_the_reason_is_the_key_that_signs_the_frame(tmp_pat
 def test_the_command_for_the_terminal_of_windows_holds_no_quote_inside_the_description(monkeypatch):
     monkeypatch.setattr(new_project.shell, "WINDOWS", True)
     assert new_project.Wish("plates", 'Checks "steel" plates.', "open").command.endswith("""--description="Checks 'steel' plates.\"""")
+
+
+@pytest.mark.req("SR-058")
+def test_the_mock_refuses_a_creation_from_the_page_as_the_core_does():
+    answer = MockAdapter().act("project-create")
+    assert (answer["outcome"], answer["error"]["code"]) == ("refused", "frame_needs_human_key")
