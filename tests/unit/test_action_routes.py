@@ -61,7 +61,7 @@ EXAMPLES = {
 }
 OPERATIONS = [action.operation for action in ACTIONS]
 LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
-OWNER = [action.operation for action in ACTIONS if action.owner]
+OWNER = [action.operation for action in ACTIONS if action.owner]          # the pause of a plan is none of them (ADR-0025, open point 2)
 BY_CORE = [operation for operation in OPERATIONS if EXAMPLES[operation][2] is not None]
 WITH_BODY = [action.operation for action in ACTIONS if action.fields]
 WITHOUT_BODY = [action.operation for action in ACTIONS if not action.fields]

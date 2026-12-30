@@ -70,6 +70,9 @@ IN_A_SESSION = ("sign with the key of an open session only, never with the human
 A_CLICK_IN_A_SESSION = ("the owner's word as a confirmed click of the command center, inside an open session whose policy lists the "
                         "plan: no terminal is needed, the record names the session and counts toward its count; refused without "
                         "a session and outside its policy (RC-019)")
+A_CLICK_THAT_PAUSES = ("the owner's word as a confirmed click of the command center: no terminal and no open session is needed. "
+                       "While a session is open its policy must list the plan, the record names the session and counts toward "
+                       "its count (ADR-0025, open point 2)")
 
 
 def _session_option(parser, text: str = IN_A_SESSION) -> None:
@@ -222,7 +225,7 @@ def build_parser() -> Parser:
                                              "the recording key, at the word of a person at the terminal.", into=kinds, label="plan pause")
     made.add_argument("plan", metavar="PLN-…", help="the plan")
     made.add_argument("--reason", required=True, help="why the plan pauses; it is written into the record")
-    _session_option(made, A_CLICK_IN_A_SESSION)
+    _session_option(made, A_CLICK_THAT_PAUSES)
     made = add("resume", commands.plan_resume, "Resume a paused plan: its tasks may start and merge again. A record with the "
                                                "recording key, at the word of a person at the terminal.", into=kinds, label="plan resume")
     made.add_argument("plan", metavar="PLN-…", help="the plan")

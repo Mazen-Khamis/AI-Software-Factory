@@ -19,7 +19,7 @@ export function Act({op,ids,facts = [],session,text,blocked,job,onAnswer}:Props)
   const operation = operations[op]
   const why = blockedBy(job,op) ?? blocked
   const closed = operation.owner && !session?.open
-  const signed:[string,ReactNode][] = operation.owner && session ? [
+  const signed:[string,ReactNode][] = session && (operation.owner || session.open) ? [   // a pause needs no session, but an open one counts it
     ['Session', <Value of={session.session}/>], ['Valid until', <Value of={session.valid_until} format={when}/>],
     ['Policy', <Value of={session.policy?.hash}/>],
     ['Policy clause', operation.kinds?.length ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']

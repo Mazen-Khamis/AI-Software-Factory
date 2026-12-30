@@ -248,6 +248,33 @@ def test_plan_pause_and_resume_with_session_need_no_terminal_name_the_session_an
     assert no_terminal.json["error"]["code"] == "no_terminal"
 
 
+@pytest.mark.req("IR-032", "FR-182")
+def test_a_click_pauses_a_plan_without_a_session_and_resumes_it_only_in_one(tmp_path, monkeypatch, capsys):
+    """ADR-0025, open point 2: a pause only stops work; the resumption keeps its rule."""
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+    without_the_owner(made)
+    assert made.factory("plan", "pause", PLAN, "--reason", "Read first.", "--session").code == 0
+    (pause,) = made.records("plan-control")
+    assert pause.signer == "factory@role-factory" and (pause.data["action"], pause.data["reason"]) == ("pause", "Read first.")
+    assert not {"session", "policy"} & set(pause.data)
+    refused = made.factory("plan", "resume", PLAN, "--session", "--json")
+    assert refused.json["error"]["code"] == "no_session" and refused.json["next"]["command"] == f"factory plan resume {PLAN}"
+    assert made.records("plan-control") == [pause]
+
+
+@pytest.mark.req("IR-032", "FR-182")
+def test_a_session_whose_time_has_passed_holds_no_pause_back(tmp_path, monkeypatch, capsys):
+    """A server that was killed leaves the key of its session behind; after its time that session is not open."""
+    made = project_with_plan(tmp_path, monkeypatch, capsys)
+    with_policy(made)
+    made.clock.advance(12 * 60 + 1)
+    without_the_owner(made)
+    assert made.factory("plan", "pause", PLAN, "--reason", "x", "--session").code == 0
+    assert made.factory("plan", "resume", PLAN, "--session", "--json").json["error"]["code"] == "outside_policy"
+    (pause,) = made.records("plan-control")
+    assert "session" not in pause.data
+
+
 @pytest.mark.req("FR-191", "SR-056")
 def test_plan_pause_with_session_for_a_plan_the_policy_does_not_list_is_refused(tmp_path, monkeypatch, capsys):
     made = project_with_plan(tmp_path, monkeypatch, capsys)

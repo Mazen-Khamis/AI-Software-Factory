@@ -4,11 +4,11 @@
   "outcome": "refused",
   "data": {},
   "next": {
-    "command": "factory plan pause PLN-20261213T100000Z-1a2b3c --reason=\"<reason>\" --project \"C:/work/trusscalc\""
+    "command": "factory plan pause PLN-20261213T100000Z-1a2b3c --project \"C:/work/trusscalc\""
   },
   "error": {
-    "code": "no_session",
-    "text": "no session is open for this project: this operation needs the owner's authority, signed with the key of a session opened when factory serve --session started, or with the human key in the terminal; nothing was handed to the core"
+    "code": "outside_policy",
+    "text": "the policy does not list the plan PLN-20261213T100000Z-1a2b3c in plans; nothing was signed"
   },
   "derived": {
     "source": "mock",

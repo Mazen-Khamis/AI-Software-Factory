@@ -175,7 +175,7 @@ it('FR-190 F2 a job that failed is shown as failed with the answer of the core',
   page.unmount()
 })
 
-it('FR-190 F3 a plan shows its budget used, its state from the records and beside it the process of this server, read again every few seconds; pause needs a session and a reason', async () => {
+it('FR-190 F3 a plan shows its budget used, its state from the records and beside it the process of this server, read again every few seconds; pause needs a reason and names the open session', async () => {
   const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.pausePlan') : fixtureFor(url,sessions))
   const page = await view('plans','trusscalc')
   expect(page.text()).toContain('31 of 80 minutes · 0.17 of 0.42 USD')
@@ -189,6 +189,7 @@ it('FR-190 F3 a plan shows its budget used, its state from the records and besid
   expect(button(page.container,'Start the plan')!.disabled).toBe(true)     // this server runs it already
   await click(button(page.container,'Pause the plan'))
   expect(dialog()!.textContent).toContain('80 minutes · 0.42 USD')
+  expect(dialog()!.textContent).toContain('SES-20261220T070000Z-7a8b9c')
   await type(dialog()!.querySelector('textarea'),'budget review')
   await click(button(dialog()!,'Pause the plan'))
   await flush()
@@ -197,14 +198,25 @@ it('FR-190 F3 a plan shows its budget used, its state from the records and besid
   page.unmount()
 })
 
-it('FR-192 F3 without a session the controls of the owner\'s authority are disabled and the commands shown; starting a plan stays live', async () => {
-  serve(url => fixtureFor(url, {session:'empty', 'plan-live':'elsewhere'}))
+it('FR-192 F3 without a session the controls of the owner\'s authority are disabled and the commands shown; starting and pausing a plan stay live', async () => {
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.pausePlan') : fixtureFor(url, {session:'empty', 'plan-live':'elsewhere'}))
   const page = await view('plans','trusscalc')
-  for (const label of ['Approve the plan','Pause the plan','Resume the plan']) expect(button(page.container,label)!.disabled).toBe(true)
+  for (const label of ['Approve the plan','Resume the plan']) expect(button(page.container,label)!.disabled).toBe(true)
   expect(button(page.container,'Start the plan')!.disabled).toBe(false)
-  expect(page.text()).toContain('factory plan pause PLN-20261213T100000Z-1a2b3c --reason "<reason>"')
-  expect(page.text()).toContain('factory serve --session')
+  await click(button(page.container,'Pause the plan'))
+  expect(dialog()!.textContent).toContain('factory plan pause PLN-20261213T100000Z-1a2b3c --reason "<reason>"')
+  expect(dialog()!.textContent).not.toContain('Valid until')
+  expect(button(dialog()!,'Pause the plan')!.disabled).toBe(true)          // no reason yet
+  await type(dialog()!.querySelector('textarea'),'budget review')
+  await click(button(dialog()!,'Pause the plan'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/plans/PLN-20261213T100000Z-1a2b3c/pause'])
   page.unmount()
+  serve(url => fixtureFor(url, {session:'empty', plans:'states', 'plan-live':'empty'}))
+  const states = await view('plans','trusscalc')
+  expect([...states.container.querySelectorAll('button')].some(found => found.textContent === 'Resume the plan' && !found.disabled)).toBe(false)
+  expect(states.text()).toContain('factory serve --session')               // the resumption of the paused plan keeps its rule
+  states.unmount()
 })
 
 it('FR-190 F4 a blocker is decided with a note, the note and the identifiers sent and nothing else', async () => {

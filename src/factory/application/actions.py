@@ -218,7 +218,7 @@ CATALOG = (
     _approval("pausePlan", "Pause the plan", command="plan pause", typed='plan pause {plan} --reason "<reason>"',
               effect="Records a pause: nothing of the plan starts or merges until it is resumed.", inputs=(PROJECT, PLAN, REASON),
               function="factory.application.plan.plan_pause", bound_to="the state of the plan", policy_kinds=("plan-control",),
-              signed_by=RECORDING_AT_WORD, reason_required=True, owner=True, prepared_by=MANAGERS, route=_PLAN + "/pause",
+              signed_by=RECORDING_AT_WORD, reason_required=True, prepared_by=MANAGERS, route=_PLAN + "/pause",
               words=("plan", "pause", "{plan}", "--reason={reason}", "--session")),
     _approval("resumePlan", "Resume the plan", command="plan resume", typed="plan resume {plan}", inputs=(PROJECT, PLAN),
               effect="Records the end of the pause; the tasks of the plan may start and merge again.",
