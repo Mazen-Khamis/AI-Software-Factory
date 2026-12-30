@@ -1,0 +1,130 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "conversation",
+  "outcome": "done",
+  "data": {
+    "manager": "operations-manager",
+    "name": "Operations Manager",
+    "project": "trusscalc",
+    "configured": true,
+    "refused": null,
+    "suggestions": [
+      {
+        "id": "waiting",
+        "text": "What waits for me in this project?"
+      },
+      {
+        "id": "plan",
+        "text": "Where does the plan stand?"
+      },
+      {
+        "id": "team",
+        "text": "What are the roles doing?"
+      },
+      {
+        "id": "intent",
+        "text": "I want to describe a new task."
+      }
+    ],
+    "turns": [
+      {
+        "id": "ANS-20261230T092100Z-0000c1",
+        "at": "2026-12-30T09:21:00Z",
+        "question": "Where does the plan stand?",
+        "answer": "PLN-20261213T100000Z-1a2b3c waits for you: its first task is merged, TASK-0002 waits for your approval of its change.",
+        "error": null,
+        "sources": [
+          {
+            "kind": "plan",
+            "ref": "PLN-20261213T100000Z-1a2b3c",
+            "project": "trusscalc"
+          },
+          {
+            "kind": "task",
+            "ref": "TASK-0002",
+            "project": "trusscalc"
+          }
+        ],
+        "prepared": [],
+        "usage": {
+          "model": "claude-haiku-5-5",
+          "input_tokens": 6200,
+          "output_tokens": 240,
+          "rounds": 2,
+          "estimated_cost_usd": 0.00074
+        }
+      },
+      {
+        "id": "ANS-20261230T092200Z-0000c2",
+        "at": "2026-12-30T09:22:00Z",
+        "question": "Print the member forces as a table, sorted by the number of the member.",
+        "answer": "I prepared this as an intent. Read it, change what you like and submit it; the drafting agent then asks its questions.",
+        "error": null,
+        "sources": [],
+        "prepared": [
+          "PRA-20261230T092200Z-0000c2"
+        ],
+        "usage": {
+          "model": "claude-haiku-5-5",
+          "input_tokens": 5400,
+          "output_tokens": 180,
+          "rounds": 1,
+          "estimated_cost_usd": 0.00063
+        }
+      }
+    ],
+    "meter": {
+      "conversation": {
+        "questions": 2,
+        "input_tokens": 11600,
+        "output_tokens": 420,
+        "estimated_cost_usd": 0.00137,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 3,
+        "input_tokens": 16600,
+        "output_tokens": 620,
+        "estimated_cost_usd": 0.00197,
+        "without_estimate": 0
+      }
+    },
+    "prepared": [
+      {
+        "id": "PRA-20261230T092200Z-0000c2",
+        "created": "2026-12-30T09:22:00Z",
+        "expires": "2026-12-31T09:22:00Z",
+        "answer": "ANS-20261230T092200Z-0000c2",
+        "action": "submitIntent",
+        "project": "trusscalc",
+        "subject": "TASK-0012",
+        "inputs": {
+          "task": "TASK-0012",
+          "text": "Print the member forces as a table, sorted by the number of the member."
+        },
+        "reason": "The human described the task in this conversation.",
+        "links": [
+          {
+            "kind": "task",
+            "ref": "TASK-0012",
+            "project": "trusscalc"
+          }
+        ],
+        "title": "Submit intent",
+        "action_class": "pre_authorised",
+        "effect": "Writes the intent to a draft branch and starts the drafting agent; nothing is in force before an approval.",
+        "signed_by": "recording key",
+        "state": "open",
+        "why": null,
+        "is_approval_evidence": false
+      }
+    ]
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

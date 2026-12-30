@@ -1,0 +1,55 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "registry": "C:/Users/owner/.factory/projects.toml"
+    },
+    "manager": "general-manager",
+    "turn": {
+      "id": "ANS-20261230T092600Z-0000c6",
+      "at": "2026-12-30T09:26:00Z",
+      "question": "Give me an overview of the workspace.",
+      "answer": "trusscalc is open; its plan PLN-20261213T100000Z-1a2b3c waits for your approval of one change. beamcheck is restricted and blocked, with one item that waits.",
+      "error": null,
+      "sources": [
+        {
+          "kind": "plan",
+          "ref": "PLN-20261213T100000Z-1a2b3c",
+          "project": "trusscalc"
+        }
+      ],
+      "prepared": [],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "input_tokens": 6200,
+        "output_tokens": 240,
+        "rounds": 2,
+        "estimated_cost_usd": 0.00074
+      }
+    },
+    "meter": {
+      "conversation": {
+        "questions": 1,
+        "input_tokens": 6200,
+        "output_tokens": 240,
+        "estimated_cost_usd": 0.00074,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 2,
+        "input_tokens": 11200,
+        "output_tokens": 440,
+        "estimated_cost_usd": 0.00134,
+        "without_estimate": 0
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

@@ -112,6 +112,8 @@ REGISTRY_ROUTES = (
     (re.compile(r"/v0/portfolio"), "portfolio"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/session"), "session"),
     (re.compile(r"/v0/proposals"), "proposals"),       # the General Manager's, across the registry (RC-017, IR-034); GET only
+    (re.compile(r"/v0/manager"), "conversation"),      # with the General Manager (FR-197)
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/manager"), "conversation"),              # with the Operations Manager (FR-198)
 )
 
 
@@ -363,7 +365,7 @@ def _equip(server: Server, adapter, events_interval: float, access: assistant.Ac
     server.live, server.listeners = live_rows.LiveRows(server.jobs, plans, None), 0        # beside the records: jobs, plans, GitHub
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
     server.access, server.asks, server.rate_lock = access, collections.deque(), threading.Lock()
-    server.decisions, server.actions = collections.deque(), collections.deque()     # taken in the last minute (IR-028, IR-035)
+    server.decisions, server.actions, server.questions = (collections.deque() for _ in range(3))    # taken in the last minute (IR-028, IR-035)
     server.token = secrets.token_urlsafe(32)        # one per start; the page gets it, nobody else
     return server
 

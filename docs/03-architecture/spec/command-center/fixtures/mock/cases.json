@@ -15,7 +15,8 @@
     "plan-live": "normal",
     "job": "normal",
     "drafts": "normal",
-    "draft": "normal"
+    "draft": "normal",
+    "conversation": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",
@@ -28,5 +29,25 @@
     "TASK-0009": "error",
     "TASK-0010": "drafting",
     "TASK-0011": "planned"
+  },
+  "by_resource": {
+    "conversation": {
+      "trusscalc": "operations",
+      "beamcheck": "restricted"
+    }
+  },
+  "by_question": {
+    "askGeneralManager": {
+      "What waits for me?": "waiting",
+      "What should we focus on?": "focus",
+      "Give me an overview of the workspace.": "overview",
+      "I want to create a project.": "create"
+    },
+    "askOperationsManager": {
+      "What waits for me in this project?": "waiting",
+      "Where does the plan stand?": "plan",
+      "What are the roles doing?": "team",
+      "I want to describe a new task.": "intent"
+    }
   }
 }

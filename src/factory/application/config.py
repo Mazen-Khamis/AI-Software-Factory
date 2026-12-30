@@ -5,7 +5,7 @@ found wins: an option of the command, then an environment variable, then the
 file `.factory/config.toml` in the home folder of the user (paths only, and
 the list `assistant_projects`, proposed with RC-009, and the tables
 `[roles.<role>]` with the model, the provider and the credential name of a
-role, proposed with RC-016; the name of a credential is a variable or a path,
+role, proposed with RC-016, and `manager_model`, the model of the two managers, ADR-0029; the name of a credential is a variable or a path,
 never the key itself).
 
 The project has one source more, between the variable and the file: the
@@ -38,6 +38,8 @@ NO_HUMAN_KEY = "FACTORY_NO_HUMAN_KEY"
 # The projects that are not open and that the owner lets the assistant of the command center answer for (SR-046, proposed).
 ASSISTANT_PROJECTS = "assistant_projects"
 # The model access of a role of the team (ADR-0020, point 5, proposed): one table per role, names only.
+# The model of the two managers (ADR-0029, point 6); without it the model of the assistant.
+MANAGER_MODEL = "manager_model"
 ROLES = "roles"
 ROLE_SETTINGS = ("model", "provider", "credential")
 LIMIT, LIMIT_SETTINGS = "limit", ("input_tokens", "output_tokens", "cost_usd")     # of the General Manager (RC-017, ADR-0021, point 6)
@@ -65,12 +67,12 @@ def read_file(path: Path | None = None) -> dict[str, Any]:
     for name, value in found.items():
         if name == ASSISTANT_PROJECTS and isinstance(value, list) and all(isinstance(one, str) for one in value):
             continue
-        if name == ROLES and _roles_tables(value):
+        if name == ROLES and _roles_tables(value) or name == MANAGER_MODEL and isinstance(value, str) and value.strip():
             continue
         if name not in VARIABLES or not isinstance(value, str):
             raise Environment("config_unreadable",
                               f"the configuration file {path} holds {name!r}; it holds only the paths "
-                              f"{', '.join(VARIABLES)}, each as text, the list {ASSISTANT_PROJECTS} of project identifiers, "
+                              f"{', '.join(VARIABLES)}, each as text, the list {ASSISTANT_PROJECTS} of project identifiers, {MANAGER_MODEL} as text, "
                               f"and the tables [{ROLES}.<role>] with {', '.join(ROLE_SETTINGS)}, each as text, and {LIMIT} as a table "
                               f"of the numbers {', '.join(LIMIT_SETTINGS)}",
                               action(f"correct or remove {path}"))
@@ -200,6 +202,8 @@ def load(options) -> Config:
             project, source = Path("."), WORKING_DIRECTORY
     if from_file is None:
         from_file = read_file()
+    if getattr(options, "without_keys", False):          # the managers hold no path of a key and no GitHub login (SR-054, SR-060)
+        return Config(project, source, option, human_key=None, recording_key=None, gh=None, repo=repo)
     human_key = None if os.environ.get(NO_HUMAN_KEY) == "1" else value("human_key")     # SR-055: none under factory serve
     return Config(project=project, project_source=source, project_option=option,
                   human_key=human_key, recording_key=value("recording_key"), gh=value("gh"), repo=repo,

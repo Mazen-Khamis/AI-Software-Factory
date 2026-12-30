@@ -14,7 +14,8 @@ STATE_TEXT = {"finished": "finished", "paused": "paused", "budget_exceeded": "ov
 
 def approve_plan(session: Session, args) -> Result:
     """Approves a plan: one signature for the frame, the plan and every task with its requirement and tests (FR-181)."""
-    return planning.approve_plan(session, args.plan, args.note, args.from_draft, args.poll, args.session, args.draft_head)
+    return planning.approve_plan(session, args.plan, args.note, args.from_draft, args.poll, args.session, args.draft_head,
+                                 args.shown)
 
 
 def plan_status(session: Session, args) -> Result:

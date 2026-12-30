@@ -14,7 +14,8 @@ from factory.application.intent import _alone_with, _approve_draft, _from_words
 from factory.application.keys import _session_for, _with_key
 from factory.application.session import end_if_spent
 from factory.application.recording import (
-    _decide_command, _pushed_or_not, adapter_name as _adapter_name, approve_states, NO_ANSWER, REMOTE, STILL_OPEN,
+    _decide_command, _pushed_or_not, adapter_name as _adapter_name, approve_states, NO_ANSWER, not_with_a_draft, REMOTE, state_lines,
+    states_shown, STILL_OPEN,
 )
 from factory.runs import RunController, StartedRun
 from factory.runs import Refused as StartRefused
@@ -119,8 +120,8 @@ def _next_of_phase(context: Context, view: views.RunView, phase: str) -> dict[st
 
 
 def approve_task(context: Context, task: str, note: str | None = None, *, again: bool = False, from_draft: str | None = None,
-                 poll: float = 30, session_only: bool = False, draft_head: str | None = None) -> Result:
-    """Approves the states of a task (FR-030), also again with `--again`; with --session in a session (ADR-0022)."""
+                 poll: float = 30, session_only: bool = False, draft_head: str | None = None, shown: str | None = None) -> Result:
+    """Approves the states of a task (FR-030), also again with `--again`; with --session in a session (ADR-0022); `shown`: `states_shown`."""
     key = None if session_only else _with_key(context, "human")
     typed_from = _from_words(from_draft, draft_head)
     task = _task(task)
@@ -129,20 +130,23 @@ def approve_task(context: Context, task: str, note: str | None = None, *, again:
         typed = f"approve task {task}{typed_from}"
         in_session = _session_for(context, "states", command(context.command(typed)), task=task)
     if from_draft:
+        not_with_a_draft(shown)
         with _alone_with(context, from_draft):
             result = _approve_draft(context, key, task, from_draft, draft_head, note, poll, in_session)
     else:
-        result = _approve_states(context, key, task, note, again, in_session)
+        result = _approve_states(context, key, task, note, again, in_session, shown)
     if in_session is not None and result.data["written"]:
         end_if_spent(context, in_session)
     return result
 
 
-def _approve_states(context: Context, key, task: str, note: str | None, again: bool, in_session) -> Result:
+def _approve_states(context: Context, key, task: str, note: str | None, again: bool, in_session,
+                    shown: str | None) -> Result:
     # `--again` is the owner's explicit decision for another attempt of the task: `run` starts a new attempt
     # once the newest approval of the current states is another one than the one the latest run started from.
     # What is signed is shown as for every signature.
-    done = approve_states(context.project, key, task, note, show=context.report.note, again=again, session=in_session)
+    done = approve_states(context.project, key, task, note, show=context.report.note, again=again, session=in_session,
+                          shown=states_shown(shown, context.head, lambda commit: state_lines(context.project, commit, task)))
     data = {**{key_: done[key_] for key_ in ("task", "approval", "written", "covers")}, "again": again}
     go_on = command(context.command(f"run {task}"))
     if not done["written"]:

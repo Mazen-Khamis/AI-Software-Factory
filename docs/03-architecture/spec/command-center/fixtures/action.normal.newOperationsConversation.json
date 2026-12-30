@@ -1,0 +1,19 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "folder": "C:/work/trusscalc",
+      "source": "--project"
+    },
+    "manager": "operations-manager",
+    "deleted": 2
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

@@ -33,7 +33,7 @@ from test_session import key_files, opened
 TASK, RUN, PLAN, BLOCKER = "TASK-0003", "RUN-20261202T140733Z-a81c27", "PLN-20261213T100000Z-1a2b3c", "BLK-20261220T091500Z-4d2e1f"
 INTENT = 'The forces are summed per node; "--json" and $(rm) are only words here.\nSecond line.'
 HEAD = "7a9e1d2c4b6a79881726354a5b6c7d8e9f0a1b2c"
-FILE = "<the temporary file>"
+FILE, PREPARED = "<the temporary file>", "PRA-20261230T092100Z-0000c1"
 # Per operation: its path, its body, and the words of the core after `python -m factory.cli` (the shared contract of C.1c).
 EXAMPLES = {
     "submitIntent": (f"/v0/projects/trusscalc/intents/{TASK}", {"text": INTENT}, ["intent", TASK, "--file", FILE]),
@@ -45,12 +45,12 @@ EXAMPLES = {
     "mergeChange": (f"/v0/changes/{RUN}/merge", None, ["merge", RUN]),
     "resumeRun": (f"/v0/runs/{RUN}/resume", None, ["resume", RUN]),
     "verifyRun": (f"/v0/runs/{RUN}/verify", None, ["verify", RUN]),
-    "approveStates": (f"/v0/projects/trusscalc/tasks/{TASK}/approve", None, ["approve", "task", TASK, "--session"]),
+    "approveStates": (f"/v0/projects/trusscalc/tasks/{TASK}/heads/{HEAD}/approve", None, ["approve", "task", TASK, "--shown", HEAD, "--session"]),
     "approveDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/heads/{HEAD}/approve", None,
                      ["approve", "task", TASK, "--from", f"draft/{TASK}", "--draft-head", HEAD, "--session"]),
     "approvePlanDraft": (f"/v0/projects/trusscalc/drafts/{TASK}/heads/{HEAD}/plans/{PLAN}/approve", None,
                          ["approve", "plan", PLAN, "--from", f"draft/{TASK}", "--draft-head", HEAD, "--session"]),
-    "approvePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/approve", None, ["approve", "plan", PLAN, "--session"]),
+    "approvePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/heads/{HEAD}/approve", None, ["approve", "plan", PLAN, "--shown", HEAD, "--session"]),
     "decideBlocker": (f"/v0/projects/trusscalc/blockers/{BLOCKER}/retry", {"note": "the agent may try once more"},
                       ["decide", BLOCKER, "retry", "--note=the agent may try once more", "--session"]),
     "startPlan": (f"/v0/projects/trusscalc/plans/{PLAN}/start", None, None),             # the service of plans, no core of its own
@@ -58,10 +58,18 @@ EXAMPLES = {
                   ["plan", "pause", PLAN, "--reason=lunch", "--session"]),
     "resumePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/resume", None, ["plan", "resume", PLAN, "--session"]),
     "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close", "--session"]),
+    "askGeneralManager": ("/v0/manager/questions", {"question": INTENT}, ["gm", "ask", "--file", FILE]),
+    "askOperationsManager": ("/v0/projects/trusscalc/manager/questions", {"question": INTENT}, ["ops", "ask", "--file", FILE]),
+    "newGeneralConversation": ("/v0/manager/conversations", None, ["gm", "new"]),
+    "newOperationsConversation": ("/v0/projects/trusscalc/manager/conversations", None, ["ops", "new"]),
+    "dismissGeneralAction": (f"/v0/manager/prepared/{PREPARED}/dismiss", None, ["gm", "dismiss", PREPARED]),
+    "dismissOperationsAction": (f"/v0/projects/trusscalc/manager/prepared/{PREPARED}/dismiss", None, ["ops", "dismiss", PREPARED]),
 }
 OPERATIONS = [action.operation for action in ACTIONS]
 LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
 OWNER = [action.operation for action in ACTIONS if action.owner]
+OF_THE_WORKSPACE = [operation for operation in OPERATIONS if EXAMPLES[operation][0].startswith("/v0/manager/")]     # they name no project
+OF_A_MANAGER = [action.operation for action in ACTIONS if action.manager]
 BY_CORE = [operation for operation in OPERATIONS if EXAMPLES[operation][2] is not None]
 WITH_BODY = [action.operation for action in ACTIONS if action.fields]
 WITHOUT_BODY = [action.operation for action in ACTIONS if not action.fields]
@@ -139,7 +147,7 @@ def post(page, path, body=None, **headers):
 
 
 def expected_line(folder, words):
-    return [*words, "--project", str(folder), "--json", "--plain"]
+    return [*words, *(["--project", str(folder)] if folder else []), "--json", "--plain"]
 
 
 def finished(page, accepted, within=10.0):
@@ -214,7 +222,7 @@ def test_a_body_the_route_does_not_take_is_refused_and_reaches_no_core(operation
                  "too long": ({field: "x" * (routes.LONGEST[field] + 1)}, "action_text_too_long")}
     with page_of(OneProject(tmp_path), plans) as page:
         for name, (sent, code) in wrong.items():
-            page.server.actions.clear()                                  # a body of the right size counts against the rate
+            page.server.actions.clear(), page.server.questions.clear()   # a body of the right size counts against the rate
             status, answer = post(page, path, sent)
             assert status == 400 and answer["error"]["code"] == code, (name, answer)
     assert core.calls == [] and plans.started == []
@@ -267,8 +275,9 @@ def test_the_core_gets_the_identifiers_and_the_typed_fields_only_without_a_key_a
         (file,) = files
         assert files[file] == INTENT and not Path(file).exists() and INTENT not in " ".join(line)   # the text in a file, then gone
         words = [file if word == FILE else word for word in words]
-    assert line[1:3] == ["-m", "factory.cli"] and line[3:] == expected_line(tmp_path, words)
-    assert not set(adapters.KEY_VARIABLES) & set(options["env"]) and options["env"]["FACTORY_NO_HUMAN_KEY"] == "1"
+    assert line[1:3] == ["-m", "factory.cli"] and line[3:] == expected_line(None if operation in OF_THE_WORKSPACE else tmp_path, words)
+    held = set(adapters.KEY_VARIABLES) - ({"FACTORY_ASSISTANT_API_KEY"} if operation in OF_A_MANAGER else set())   # its one secret (SR-060)
+    assert not held & set(options["env"]) and options["env"]["FACTORY_NO_HUMAN_KEY"] == "1"
     assert options["stdin"] is subprocess.DEVNULL and options["timeout"] == routes.ACTION_TIMEOUT
     assert str(tmp_path / "throwaway") not in json.dumps(answer)
 
@@ -431,7 +440,7 @@ def test_the_mock_answers_every_route_with_the_fixtures_of_the_contract(operatio
     assert ("200" in entry["responses"]) is (operation not in LONG) and ("202" in entry["responses"]) is (operation in LONG)
     with page_of(MockAdapter()) as page:
         for case, status in (("normal", 200), ("refused", 409), ("error", 503)):
-            page.server.actions.clear()
+            page.server.actions.clear(), page.server.questions.clear()
             answer_status, answer = outcome_of(page, operation, *post(page, f"{path}?case={case}", body))
             assert answer_status == status and answer["resource"] == "action" and answer["derived"]["source"] == "mock", (case, answer)
             assert answer == json.loads((CONTRACT / "fixtures" / f"action.{case}.{operation}.json").read_text(encoding="utf-8"))
@@ -446,6 +455,6 @@ def test_the_mock_answers_every_route_with_the_fixtures_of_the_contract(operatio
 def test_the_server_signs_nothing_and_the_assistant_starts_no_operation():
     routes_text = Path(routes.__file__).read_text(encoding="utf-8")
     assert "ssh-keygen" not in routes_text and "human_key" not in routes_text and "passphrase" not in routes_text
-    assert "from factory.center import adapters, jobs, plans_service, resources" in routes_text   # no module of the core that signs
+    assert "from factory.center import adapters, conversations, jobs, plans_service, resources" in routes_text   # no module of the core that signs
     assistant_text = Path(assistant.__file__).read_text(encoding="utf-8")
     assert "routes" not in assistant_text and "--session" not in assistant_text and "/intents/" not in assistant_text

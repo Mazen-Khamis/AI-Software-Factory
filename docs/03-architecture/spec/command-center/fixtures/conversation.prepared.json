@@ -1,0 +1,213 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "conversation",
+  "outcome": "done",
+  "data": {
+    "manager": "general-manager",
+    "name": "General Manager",
+    "project": null,
+    "configured": true,
+    "refused": null,
+    "suggestions": [
+      {
+        "id": "waiting",
+        "text": "What waits for me?"
+      },
+      {
+        "id": "focus",
+        "text": "What should we focus on?"
+      },
+      {
+        "id": "overview",
+        "text": "Give me an overview of the workspace."
+      },
+      {
+        "id": "create",
+        "text": "I want to create a project."
+      }
+    ],
+    "turns": [
+      {
+        "id": "ANS-20261230T092000Z-0000c0",
+        "at": "2026-12-30T09:20:00Z",
+        "question": "What waits for me?",
+        "answer": "Two things wait for you. In trusscalc the change of RUN-20261202T140733Z-a81c27 passed its verification and waits for your approval. In beamcheck one blocker waits; the project is restricted, so I know its count only.",
+        "error": null,
+        "sources": [
+          {
+            "kind": "run",
+            "ref": "RUN-20261202T140733Z-a81c27",
+            "project": "trusscalc"
+          }
+        ],
+        "prepared": [],
+        "usage": {
+          "model": "claude-haiku-5-5",
+          "input_tokens": 6200,
+          "output_tokens": 240,
+          "rounds": 2,
+          "estimated_cost_usd": 0.00074
+        }
+      },
+      {
+        "id": "ANS-20261230T092100Z-0000c1",
+        "at": "2026-12-30T09:21:00Z",
+        "question": "Hold the plan of trusscalc while we talk about its budget.",
+        "answer": "I prepared the pause of PLN-20261213T100000Z-1a2b3c. Nothing is paused yet: open it, read it and confirm it.",
+        "error": null,
+        "sources": [
+          {
+            "kind": "plan",
+            "ref": "PLN-20261213T100000Z-1a2b3c",
+            "project": "trusscalc"
+          }
+        ],
+        "prepared": [
+          "PRA-20261230T092100Z-0000c1"
+        ],
+        "usage": {
+          "model": "claude-haiku-5-5",
+          "input_tokens": 7100,
+          "output_tokens": 310,
+          "rounds": 3,
+          "estimated_cost_usd": 0.000865
+        }
+      }
+    ],
+    "meter": {
+      "conversation": {
+        "questions": 2,
+        "input_tokens": 13300,
+        "output_tokens": 550,
+        "estimated_cost_usd": 0.001605,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 3,
+        "input_tokens": 18300,
+        "output_tokens": 750,
+        "estimated_cost_usd": 0.002205,
+        "without_estimate": 0
+      }
+    },
+    "prepared": [
+      {
+        "id": "PRA-20261230T092100Z-0000c1",
+        "created": "2026-12-30T09:21:00Z",
+        "expires": "2026-12-31T09:21:00Z",
+        "answer": "ANS-20261230T092100Z-0000c1",
+        "action": "pausePlan",
+        "project": "trusscalc",
+        "subject": "PLN-20261213T100000Z-1a2b3c",
+        "inputs": {
+          "plan": "PLN-20261213T100000Z-1a2b3c",
+          "reason": "The budget is discussed first."
+        },
+        "reason": "The human asked to hold the plan while the budget is discussed.",
+        "links": [
+          {
+            "kind": "plan",
+            "ref": "PLN-20261213T100000Z-1a2b3c",
+            "project": "trusscalc"
+          }
+        ],
+        "title": "Pause the plan",
+        "action_class": "approval_required",
+        "effect": "Records a pause: nothing of the plan starts or merges until it is resumed.",
+        "signed_by": "recording key, at the person's word",
+        "state": "open",
+        "why": null,
+        "is_approval_evidence": false
+      },
+      {
+        "id": "PRA-20261230T081000Z-0000b1",
+        "created": "2026-12-30T08:10:00Z",
+        "expires": "2026-12-31T08:10:00Z",
+        "answer": "ANS-20261230T081000Z-0000b1",
+        "action": "startPlan",
+        "project": "trusscalc",
+        "subject": "PLN-20261213T100000Z-1a2b3c",
+        "inputs": {
+          "plan": "PLN-20261213T100000Z-1a2b3c"
+        },
+        "reason": "The plan is approved and nothing holds it.",
+        "links": [
+          {
+            "kind": "plan",
+            "ref": "PLN-20261213T100000Z-1a2b3c",
+            "project": "trusscalc"
+          }
+        ],
+        "title": "Start the plan",
+        "action_class": "pre_authorised",
+        "effect": "Starts the tasks of the approved plan in order, within its budget, and merges what is approved.",
+        "signed_by": "recording key; session key for an approval of grade 1",
+        "state": "out_of_date",
+        "why": "PLN-20261213T100000Z-1a2b3c has moved since this was prepared",
+        "is_approval_evidence": false
+      },
+      {
+        "id": "PRA-20261229T080000Z-0000a1",
+        "created": "2026-12-29T08:00:00Z",
+        "expires": "2026-12-30T08:00:00Z",
+        "answer": "ANS-20261229T080000Z-0000a1",
+        "action": "answerQuestions",
+        "project": "trusscalc",
+        "subject": "TASK-0004",
+        "inputs": {
+          "task": "TASK-0004",
+          "text": "1. Every member.\n2. A return value."
+        },
+        "reason": "These are the answers the human gave in this conversation.",
+        "links": [
+          {
+            "kind": "task",
+            "ref": "TASK-0004",
+            "project": "trusscalc"
+          }
+        ],
+        "title": "Answer the questions",
+        "action_class": "pre_authorised",
+        "effect": "Writes the answers to the draft branch and lets the drafting agent go on.",
+        "signed_by": "recording key",
+        "state": "expired",
+        "why": "prepared more than 24 hours ago",
+        "is_approval_evidence": false
+      },
+      {
+        "id": "PRA-20261230T070000Z-0000a2",
+        "created": "2026-12-30T07:00:00Z",
+        "expires": "2026-12-31T07:00:00Z",
+        "answer": "ANS-20261230T070000Z-0000a2",
+        "action": "resumePlan",
+        "project": "trusscalc",
+        "subject": "PLN-20261213T100000Z-1a2b3c",
+        "inputs": {
+          "plan": "PLN-20261213T100000Z-1a2b3c"
+        },
+        "reason": "The budget was raised.",
+        "links": [
+          {
+            "kind": "plan",
+            "ref": "PLN-20261213T100000Z-1a2b3c",
+            "project": "trusscalc"
+          }
+        ],
+        "title": "Resume the plan",
+        "action_class": "approval_required",
+        "effect": "Records the end of the pause; the tasks of the plan may start and merge again.",
+        "signed_by": "recording key, at the person's word",
+        "state": "dismissed",
+        "why": null,
+        "is_approval_evidence": false
+      }
+    ]
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

@@ -29,7 +29,7 @@ def schema(kind, props, req=None, by=None, record=True, extra_rules=None):
     if record:
         p.update({"id": rid({"approval":"APR","rejection":"REJ","workorder":"WO","run":"RUN","evidence":"EV","blocker":"BLK","decision":"DEC",
                              "grant":"SES","session-end":"END","plan-control":"PLC","role-run":"RR","review":"REV",
-                             "gm-run":"GMR","proposal":"PRP","stop":"STP"}[kind]),
+                             "gm-run":"GMR","proposal":"PRP","stop":"STP","prepared-action":"PRA"}[kind]),
                   "created": s(T), "by": by})
     p.update(props)
     r = list(p) if req is None else (["schema","id","created","by"] if record else ["schema"]) + req
@@ -285,6 +285,17 @@ schema("proposal", {"run": rid("GMR"), "project": {"oneOf": [s(r"^[a-z0-9][a-z0-
         "evidence": {"type": "array", "items": obj({"kind": txt, "ref": txt, "project": {"oneOf": [s(r"^[a-z0-9][a-z0-9-]*$"), {"type": "null"}]}})},
         "command": {"oneOf": [txt, {"type": "null"}]}, "state": {"enum": ["open", "dismissed"]}, "dismissed": s(T)},
        req=["run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state"], by=factory,
+       extra_rules=[{"if": {"properties": {"state": {"const": "dismissed"}}}, "then": {"required": ["dismissed"]}}])
+# An action a manager prepared (RC-025, ADR-0027, point 3): a file of the human's state as well, unsigned, read by no check and no gate.
+# `expired` and `out_of_date` are derived at every look and never written, so the file knows two states.
+or_null = lambda one: {"oneOf": [one, {"type": "null"}]}
+schema("prepared-action", {"answer": rid("ANS"), "manager": {"enum": ["general-manager", "operations-manager"]}, "action": txt,
+        "project": or_null(project), "subject": txt, "inputs": {"type": "object", "additionalProperties": txt}, "reason": txt,
+        "links": {"type": "array", "items": obj({"kind": txt, "ref": txt, "project": or_null(project)})},
+        "prepared_at": or_null(obj({"default": s(C), "records": s(C)})), "subject_state": txt, "expires": s(T),
+        "state": {"enum": ["open", "dismissed"]}, "dismissed": s(T), "is_approval_evidence": {"const": False}},
+       req=["answer", "manager", "action", "project", "subject", "inputs", "reason", "links", "prepared_at", "subject_state", "expires", "state",
+            "is_approval_evidence"], by=factory,
        extra_rules=[{"if": {"properties": {"state": {"const": "dismissed"}}}, "then": {"required": ["dismissed"]}}])
 # Result file of the verification run (github-and-ci.md, section 4.3). JSON, so it
 # is written by the workflow without the factory; read with the same loader.

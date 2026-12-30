@@ -1058,7 +1058,8 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
                      "plan list", "plan status", "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change",
                      "reject", "decide", "merge", "merge owner", "ship", "pull", "look", "shipped", "use", "roles", "serve", "export",
                      "session open", "session status", "session close", "projects add", "projects list", "projects remove",
-                     "gm run", "gm proposals", "gm dismiss"]
+                     "gm run", "gm proposals", "gm dismiss",
+                     "gm ask", "gm show", "gm new", "ops ask", "ops show", "ops new", "ops dismiss"]
     for name in named:
         words = name.split() if name != "merge owner" else ["merge"]
         with pytest.raises(SystemExit) as stopped:
