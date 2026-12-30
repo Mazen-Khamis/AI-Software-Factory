@@ -1,4 +1,4 @@
-// The foundation of the V4 command center: the four states of availability, the marks of a signer, the shell and what the
+// The foundation of the V4 command center: the six states of availability, the marks of a signer, the shell and what the
 // signing dialog says. Each word with a shape, never a colour alone (QR-024, FR-164, FR-167, FR-174).
 import {act} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
@@ -22,7 +22,8 @@ async function open(hash:string, cases:Cases = {}) {
 const planned = (container:Element) => button(container,'◉ Show planned') ?? button(container,'○ Show planned')
 
 it.each<[State,string]>([['available','● Available · it works'], ['planned','◌ PLANNED · it works'], ['decision','◆ Pending decision · it works'],
-  ['restricted','◈ Restricted · needs it works']])('QR-024 FR-164 the state %s is said with a word and a shape, and its disabled action names it as the reason', async (state,said) => {
+  ['restricted','◈ Restricted · needs it works'],
+  ['no_data','○ No data · it works'], ['unavailable','✕ Unavailable · it works']])('QR-024 FR-161 FR-164 the state %s is said with a word and a shape, and its disabled action names it as the reason', async (state,said) => {
   const page = await render(<Availability state={state} text="it works" action="Do it"/>)
   const control = button(page.container,'Do it')!
   expect(control.disabled).toBe(true)
@@ -31,10 +32,10 @@ it.each<[State,string]>([['available','● Available · it works'], ['planned','
   page.unmount()
 })
 
-it('FR-164 with "Show planned" off, what is planned or waits for a decision is gone and the other two states stay', async () => {
-  const states:State[] = ['available','planned','decision','restricted']
+it('FR-161 FR-164 with "Show planned" off, what is planned or waits for a decision is gone and the other four states stay', async () => {
+  const states:State[] = ['available','planned','decision','restricted','no_data','unavailable']
   const page = await render(<ShowPlanned value={false}>{states.map(state => <Availability key={state} state={state} text="x"/>)}</ShowPlanned>)
-  expect(page.text()).toBe('● Available · x◈ Restricted · needs x')
+  expect(page.text()).toBe('● Available · x◈ Restricted · needs x○ No data · x✕ Unavailable · x')
   page.unmount()
 })
 
@@ -127,12 +128,11 @@ it('FR-164 what is only planned is said as planned, and the switch takes it away
   const names = PROJECT[1].screens.filter(screen => unbuilt[screen]).map(screen => nameOf(screen))
   expect(later.querySelector('summary')!.textContent).toBe('◌ Planned · ' + names.length)
   expect([...later.querySelectorAll('a')].map(node => node.textContent)).toEqual(names)
-  expect([...page.container.querySelectorAll('.later')].map(node => node.parentElement!.textContent)).toEqual(['General ManagerRC-P1','SettingsPlanned','SettingsPlanned'])
   const toggle = planned(page.container)!
   expect([toggle.getAttribute('role'),toggle.getAttribute('aria-checked')]).toEqual(['switch','true'])
   await click(toggle)
   expect(toggle.getAttribute('aria-checked')).toBe('false')
-  expect(page.container.querySelectorAll('.later,.screens details')).toHaveLength(0)
+  expect(page.container.querySelectorAll('.screens details')).toHaveLength(0)
   expect(page.text()).not.toMatch(/PLANNED|Planned ·|pending decision/)
   page.unmount()
 })
@@ -213,7 +213,7 @@ it('QR-024 dark is the default, light is offered; the assistant opens beside the
 
 it('QR-024 the page is one header, one navigation, one main and one status bar, every control has a name, and the first link skips to the content', async () => {
   const page = await open('#/')
-  for (const part of ['header.head','nav[aria-label=Factory]','main','footer.status','h1']) expect(page.container.querySelectorAll(part), part).toHaveLength(1)
+  for (const part of ['header.head','.side nav','main','footer.status','h1']) expect(page.container.querySelectorAll(part), part).toHaveLength(1)
   for (const control of page.container.querySelectorAll('button,a')) expect(control.textContent!.trim()).not.toBe('')
   for (const icon of page.container.querySelectorAll('svg')) expect(icon.getAttribute('aria-hidden')).toBe('true')
   await click(page.container.querySelector('a'))
@@ -222,11 +222,11 @@ it('QR-024 the page is one header, one navigation, one main and one status bar, 
   page.unmount()
 })
 
-it('FR-164 the overview shows the totals of the portfolio as the core counts them', async () => {
+it('FR-201 FR-164 the overview shows the totals of the portfolio as the core counts them', async () => {
   const page = await open('#/')
-  const {totals} = fixture('portfolio.normal').data
-  expect([...page.container.querySelectorAll('.totals dd')].map(node => node.textContent)).toEqual(
-    [totals.projects,totals.waiting,totals.blockers,totals.by_status.blocked,totals.by_status.attention].map(String))
+  const {totals} = fixture('portfolio.normal').data, sums = fixture('memory.normal').data.totals
+  expect([...page.container.querySelectorAll('.totals dd')].map(node => node.firstChild!.textContent)).toEqual(
+    [totals.projects,totals.waiting,totals.blockers,sums.requirements,sums.cost.day.estimated_cost_usd.toFixed(2),sums.cost.month.estimated_cost_usd.toFixed(2)].map(String))
   page.unmount()
 })
 

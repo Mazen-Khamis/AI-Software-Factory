@@ -10,6 +10,8 @@ import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {Inbox} from './Inbox'
 import {Figures} from './Overview'
+import {Memory} from './Memory'
+import {OperationsManager} from './OperationsManager'
 import {link} from './route'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered,State,type RunRow} from './Run'
 import type {Session} from '../generated/session'
@@ -27,7 +29,7 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
   return <>
     <Figures of={[['Changes merged',summary?.changes_merged], ['Changes verified',summary?.changes_verified], ['Approvals',summary?.approvals],
       ['Rejections',summary?.rejections], ['Blocker decisions',summary?.blocker_decisions], ['Steps done by the factory',summary?.steps_by_factory]]}/>
-    <div className="overview"><Inbox project={id} query={query} overview/><Signatures projects={[id]} query={query}/></div>
+    <div className="overview"><Inbox project={id} query={query} overview/><div><OperationsManager project={id} query={query}/><Signatures projects={[id]} query={query}/></div></div>
     <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
         <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],
@@ -43,6 +45,7 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
       <Card title="Requirements and tasks"><Tasks data={data} read={loaded} project={id} session={ready(session)} chosen={task}/></Card>
       <Card title="Latest runs and their verification"><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></Card>
     </>}</Resource>
+    <Memory project={id} query={query}/>
   </>
 }
 

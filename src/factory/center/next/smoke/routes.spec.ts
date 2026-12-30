@@ -24,7 +24,7 @@ for (const route of routes) test('FR-167 ' + route, async ({page}) => {
   await expect(page.locator('h1')).not.toHaveText('Page not available')
   await expect(page.locator('main')).not.toContainText('Loading')
   await expect(page.locator('.side nav [aria-current=page]')).toHaveCount(1)
-  const last = route.split('/').at(-1)!
+  const last = route === '/settings' ? 'connections' : route.split('/').at(-1)!
   if (unbuilt[last]) await expect(page.locator('main')).toContainText(unbuilt[last].decision ? 'Pending decision' : 'PLANNED')
   else if (screens[last]) await expect(page.locator('h1')).toHaveText(nameOf(last,route.startsWith('/projects/') ? 'trusscalc' : undefined)!)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing is wider than the window').toBe(true)
@@ -63,7 +63,7 @@ test('FR-174 QR-024 the dialog and a tooltip open under the policy of the server
   if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/dialog-dark.png'})
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await page.goto('/#/general-manager')
+  await page.goto('/#/quick-tasks')
   await page.locator('main .availability .mark').hover()
   await expect(page.getByRole('tooltip')).toBeVisible()
   if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/tooltip-dark.png'})
@@ -89,6 +89,57 @@ test('ADR-0028 the graph is drawn under the policy of the server, by a script th
     }
   }
   expect(problems).toEqual([])
+})
+
+test('FR-201 the memory is drawn at the same place at every load; the buttons move in it and a choice is read beside it', async ({page}) => {
+  const problems = heard(page)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const drawing = page.locator('.explorer .drawing'), open = async () => {
+    await page.goto('/#/')
+    await expect(drawing.locator('canvas').first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+  }
+  await page.setViewportSize({width:1440, height:3600})                 // no bar over the picture
+  await open()
+  const first = await drawing.screenshot()
+  await page.reload()
+  await open()
+  expect(first.equals(await drawing.screenshot())).toBe(true)
+  await page.getByRole('button',{name:'Zoom in'}).press('Enter')
+  await page.getByRole('button',{name:'Move up'}).click()
+  expect(first.equals(await drawing.screenshot())).toBe(false)
+  await page.getByText('The same as a list').click()
+  await page.getByRole('button',{name:'REQ-0002'}).press('Enter')
+  await expect(page.locator('.explorer h3')).toHaveText('○ Requirement')
+  if (process.env.SHOTS) for (const theme of ['dark','light']) {
+    if (theme === 'light') await page.getByRole('button',{name:'Light theme'}).click()
+    await page.locator('section').filter({has:page.locator('.explorer')}).screenshot({path:`${process.env.SHOTS}/memory-chosen-${theme}.png`})
+  }
+  expect(problems).toEqual([])
+})
+
+test('FR-161 a workspace the core cannot answer for says Unavailable, and one that is not complete says what is missing', async ({page}) => {
+  const answers = '../../../../docs/03-architecture/spec/command-center/fixtures/'
+  for (const [name,body] of [['partial',readFileSync(answers + 'memory.partial.json','utf-8')],['stopped',undefined]] as const) {
+    await page.unrouteAll()
+    await page.setViewportSize({width:1440, height:900})
+    await page.route(name === 'partial' ? '**/v0/memory' : /\/v0\/(?!events)/,route => body ? route.fulfill({contentType:'application/json', body}) : route.abort())
+    await page.goto('/?' + name + '#/')
+    await expect(page.locator('main')).toContainText(name === 'partial' ? 'Not complete' : 'Unavailable')
+    await expect(page.locator('main')).not.toContainText('Loading')
+    if (process.env.SHOTS) {
+      await page.setViewportSize({width:1440, height:Math.max(900,await page.evaluate(() => document.documentElement.scrollHeight))})
+      await page.screenshot({path:`${process.env.SHOTS}/overview-${name}-dark.png`})
+    }
+  }
+})
+
+for (const [width,height] of [[1366,768],[1920,1080]]) test(`FR-167 the overview fits ${width}x${height}`, async ({page}) => {
+  await page.setViewportSize({width,height})
+  await page.goto('/#/')
+  await expect(page.locator('.explorer canvas').first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/window-${width}-dark.png`})
 })
 
 test('ADR-0028 the chart of the runs is drawn under the policy of the server, and its tooltip too', async ({page}) => {

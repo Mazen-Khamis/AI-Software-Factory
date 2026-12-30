@@ -1,6 +1,7 @@
 // The latest signatures of a project (vision, section 9): which record, what it covers, and who signed it, read from the chains
 // of its tasks. Approvals and rejections only; a signature whose state has changed since is in no chain and not listed.
 import type {Entry,Lifecycle} from '../generated/lifecycle'
+import {PartValue,type Part} from './Availability'
 import {Card} from './Card'
 import {useResource} from './data'
 import {SIGNERS} from './Engineering'
@@ -25,9 +26,10 @@ export function signaturesOf(chains:Lifecycle):Signature[] {
   return [...found.values()].sort((a,b) => b.at.localeCompare(a.at))
 }
 
-export function Signatures({projects,query}:{projects:string[], query:string}) {
+// `source`: whether the list of the projects could be read.
+export function Signatures({projects,query,source = {state:'available', reason:null}}:{projects:string[], query:string, source?:Part}) {
   return <Card title="Recent signatures">{projects.map(id => <OfProject key={id} id={id} query={query} named={projects.length > 1}/>)}
-    {!projects.length && <p className="dim">No project to show.</p>}</Card>
+    {!projects.length && <p className="dim"><PartValue of={source}>No project to show.</PartValue></p>}</Card>
 }
 
 function OfProject({id,query,named}:{id:string, query:string, named:boolean}) {

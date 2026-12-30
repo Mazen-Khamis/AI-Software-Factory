@@ -30,7 +30,7 @@ SHARED = {"--help", "-h", "--project", "--repo", "--human-key", "--recording-key
 # The routes whose control on the page comes with the pages of the managers (packages 6 to 8 of the SYNAPT run). Whoever builds one
 # takes it out: the test of the page fails while a name stands here that the page offers, or that the list of the page has not.
 WAITS_FOR_ITS_PAGE = {"askGeneralManager", "askOperationsManager", "newGeneralConversation", "newOperationsConversation",
-                      "dismissGeneralAction", "dismissOperationsAction", "project-create"}
+                      "dismissGeneralAction", "dismissOperationsAction"}
 by_id = pytest.mark.parametrize("action", CATALOG, ids=lambda action: action.id)
 
 

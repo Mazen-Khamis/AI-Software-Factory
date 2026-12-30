@@ -15,10 +15,17 @@ import type {PlanLive} from '../generated/plan-live'
 import type {Proposals} from '../generated/proposals'
 import type {Ask} from '../generated/ask'
 import type {Job} from '../generated/job'
+import type {Memory} from '../generated/memory'
+import type {Conversation} from '../generated/conversation'
+import type {Network} from '../generated/network'
+import type {NetworkNode} from '../generated/network-node'
+import type {Settings} from '../generated/settings'
+import type {AgentRegistry} from '../generated/agent-registry'
 import type {Draft,DraftList} from './drafts'
 
 type Resources = {overview:Overview, inbox:Inbox, portfolio:Portfolio, workflow:Workflow, session:Session, plans:Plans,
-  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft, lifecycle:Lifecycle, chain:Chain}
+  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft, lifecycle:Lifecycle, chain:Chain,
+  memory:Memory, conversation:Conversation, network:Network, 'network-node':NetworkNode, settings:Settings, 'agent-registry':AgentRegistry}
 type Snapshot = Record<string,Envelope>
 declare global { interface Window { FACTORY_READ_ONLY?:unknown, FACTORY_DATA?:Snapshot } }
 
@@ -69,6 +76,10 @@ async function read<K extends keyof Resources>(resource:K, path:string, signal:A
   return {state:'error', text, next:envelope.next}
 }
 
+// Why nothing was read: what the core said, or that nobody answered (FR-161: with the core stopped, "Unavailable" and never a zero).
+const failure = (error:Error) => error instanceof NotRead ? {text:error.message, next:error.next} :
+  {text:'the local server does not answer (' + error.message + ')', next:null}
+
 // One resource of the contract; what was read stays until the new answer is there, so that a refresh closes nothing and loses
 // no typed text (issue #149). Without a path nothing is read (`absent`). A snapshot without it gives `missing` (FR-194); a server
 // without its route (404 route_unknown, as before the drafts of C.1e) gives `absent`.
@@ -76,7 +87,7 @@ export function useResource<K extends keyof Resources>(resource:K, path:string|u
   const {data,error} = useQuery({queryKey:[resource,path], queryFn:({signal}) => read(resource,path!,signal), enabled:path !== undefined})
   if (path === undefined) return {state:'absent'}
   if (!error) return data ?? {state:'loading'}
-  return data?.state === 'ready' ? {...data, late:error.message} : {state:'error', text:error.message, next:error instanceof NotRead ? error.next : null}
+  return data?.state === 'ready' ? {...data, late:failure(error).text} : {state:'error', ...failure(error)}
 }
 
 export function watch(refresh:() => void, connection:(message:string) => void) {
