@@ -122,11 +122,11 @@
       },
       "architecture": {
         "state": "unavailable",
-        "reason": "the core reads no architecture of a project yet; the files its changes touch are shown"
+        "reason": "planned: the core reads no architecture of a project yet; the files its changes touch are shown"
       },
       "release": {
         "state": "unavailable",
-        "reason": "the core records no release yet; the merges of the changes are shown"
+        "reason": "planned: the core records no release yet; the merges of the changes are shown"
       }
     },
     "cut": {}

@@ -89,7 +89,7 @@ _FROM_DRAFT = ("--from", "draft/{task}", "--draft-head", "{head}", "--session")
 
 CATALOG = (
     # ---------------------------------------------------------------- read only
-    _read("doctor", "Check the environment", "setup.doctor", "Shows what is missing on this machine and in the project."),
+    _read("doctor", "Check the environment", "setup.doctor", "Shows what is missing on this machine and in the project.", options=("--local",)),
     _read("inbox", "Show what waits", "read.inbox", "Shows everything that waits for the person."),
     _read("status", "Show the runs", "read.status", "Shows the runs with what the records and GitHub say about each.", options=("--all",)),
     _read("chain", "Show a chain", "read.chain", "Shows the chain of a requirement from its text to its merge.",

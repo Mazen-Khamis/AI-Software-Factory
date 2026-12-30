@@ -1,0 +1,89 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "settings",
+  "outcome": "done",
+  "data": {
+    "connections": [
+      {
+        "part": "projects",
+        "project": null,
+        "name": "folder for new projects",
+        "state": "ok",
+        "detail": "C:/work",
+        "fix": null
+      },
+      {
+        "part": "registry",
+        "project": "trusscalc",
+        "name": "registered project",
+        "state": "ok",
+        "detail": "C:/work/trusscalc",
+        "fix": null
+      },
+      {
+        "part": "models",
+        "project": "trusscalc",
+        "name": "coding agent",
+        "state": "not_visible",
+        "detail": "claude-code; its key is a secret of the repository on GitHub, and no check reads it",
+        "fix": null
+      },
+      {
+        "part": "sessions",
+        "project": "trusscalc",
+        "name": "session",
+        "state": "off",
+        "detail": "no session is open: an approval is given in the terminal",
+        "fix": {
+          "command": "factory serve --session"
+        }
+      }
+    ],
+    "parts": {
+      "machine": {
+        "state": "unavailable",
+        "reason": "the first look at the environment runs now; the answer appears here"
+      },
+      "github": {
+        "state": "unavailable",
+        "reason": "the first look at the environment runs now; the answer appears here"
+      },
+      "keys": {
+        "state": "unavailable",
+        "reason": "the first look at the environment runs now; the answer appears here"
+      },
+      "models": {
+        "state": "unavailable",
+        "reason": "the first look at the environment runs now; the answer appears here"
+      },
+      "projects": {
+        "state": "available",
+        "reason": "not complete: the first look at the environment runs now; the answer appears here"
+      },
+      "verification": {
+        "state": "unavailable",
+        "reason": "the first look at the environment runs now; the answer appears here"
+      },
+      "registry": {
+        "state": "available",
+        "reason": null
+      },
+      "sessions": {
+        "state": "available",
+        "reason": null
+      }
+    },
+    "checked": {
+      "at": null,
+      "running": true,
+      "kept_for_seconds": 300
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

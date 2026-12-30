@@ -89,7 +89,7 @@
       },
       "diff_text": {
         "state": "unavailable",
-        "reason": "the core does not deliver the lines of a diff yet; the address of the diff shows them on GitHub"
+        "reason": "planned: the core does not deliver the lines of a diff yet; the address of the diff shows them on GitHub"
       }
     },
     "cut": {}

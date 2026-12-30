@@ -1,0 +1,66 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "memory",
+  "outcome": "done",
+  "data": {
+    "nodes": [],
+    "edges": [],
+    "left_out": {
+      "requirement": 0,
+      "decision": 0,
+      "finding": 0
+    },
+    "totals": {
+      "requirements": 0,
+      "cost": {
+        "day": {
+          "runs": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "without_tokens": 0,
+          "estimated_cost_usd": 0,
+          "without_estimate": 0
+        },
+        "month": {
+          "runs": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "without_tokens": 0,
+          "estimated_cost_usd": 0,
+          "without_estimate": 0
+        }
+      }
+    },
+    "errors": [],
+    "projects": [],
+    "parts": {
+      "projects": {
+        "state": "no_data",
+        "reason": "no project is registered yet"
+      },
+      "requirements": {
+        "state": "no_data",
+        "reason": "no project has a requirement yet"
+      },
+      "decisions": {
+        "state": "no_data",
+        "reason": "no decision on a blocker is recorded yet"
+      },
+      "findings": {
+        "state": "no_data",
+        "reason": "no review has recorded a finding yet"
+      },
+      "cost": {
+        "state": "no_data",
+        "reason": "no project is registered"
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

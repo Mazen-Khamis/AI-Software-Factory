@@ -8,24 +8,28 @@ from pathlib import Path
 from typing import Any, Callable
 
 from factory import project_init, project_setup
-from factory import role_runs
-from factory import roles as roles_module
+from factory import role_runs, roles as roles_module, shell
 from factory.application import guard, init_run, key_agent, portfolio as portfolio_module
+from factory.application.config import NO_HUMAN_KEY
 from factory.application.context import _time, Context, Result
 from factory.application.errors import Environment, action, command
 from factory.application.keys import _forbidden_credentials
 from factory.application.recording import REMOTE
-from factory.verification import GH_MINIMUM
+from factory.verification import GH_MINIMUM, GitHubError
 
 from factory.application import seams
 
 # The key of the assistant of the command center (SR-046, proposed), and the variable with which the coding agent on
 # this machine bills the API when it is set (draft ADR-0012). `factory doctor` says whether each is set, nothing else.
 ASSISTANT_KEY_VARIABLE, API_BILLING_KEY_VARIABLE = "FACTORY_ASSISTANT_API_KEY", "ANTHROPIC_API_KEY"
-
-
 # A check of `doctor` whose detail starts so is a warning: it does not fail the command (decided on 5 Dec 2026).
 WARNING = "warning: "
+# The state of a check (FR-204). `off`: nothing is set and nothing needs it; `not_visible`: this call cannot look, which is no failure.
+OK, FAILED, WARNED, OFF, NOT_VISIBLE = "ok", "failed", "warning", "off", "not_visible"
+LOCAL_ONLY = "not asked: this check needs GitHub, and doctor ran with --local"
+# The names of the checks that ask GitHub, or a remote.
+GITHUB_LOGIN = "login of gh on GitHub"
+RULES, LOCAL_MAIN = "rules of the project (github-and-ci.md, 8.3)", "local main is the one of origin (github-and-ci.md, 8.5)"
 
 
 def key_variable_checks() -> list[tuple[str, bool, str]]:
@@ -53,12 +57,20 @@ def shipped_checks(repo_dir, github, before: str, factory_repo, factory_commit: 
     return project_setup.replacement_checks(repo_dir, github, before, factory_repo, factory_commit)
 
 
-def doctor(context: Context) -> Result:
-    """Checks the environment and the project, one line per check."""
-    config, checks = context.config, []
+def doctor(context: Context, local: bool = False) -> Result:
+    """Checks the environment and the project, one line per check. With `local` nothing is asked of GitHub.
 
-    def check(name: str, ok: bool, detail: str = "") -> None:
-        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+    Every check says what it is about, its state and, unless it is `ok`, the step that fixes it (FR-204). Under `factory serve`
+    no human key is visible (SR-055) and the path of no key is told; what such a call or a local one finds is not kept for the
+    portfolio, because it is not the whole answer."""
+    config, checks, served = context.config, [], os.environ.get(NO_HUMAN_KEY) == "1"
+
+    def check(name: str, ok: bool, detail: str = "", about: str = "machine", fix: dict[str, str] | None = None, state: str | None = None) -> None:
+        state = state or (FAILED if not ok else WARNED if detail.startswith(WARNING) else OK)
+        checks.append({"name": name, "ok": bool(ok), "detail": detail, "about": about, "state": state, "fix": None if state == OK else fix})
+
+    def not_asked(name: str, about: str) -> None:
+        check(name, True, LOCAL_ONLY, about, command(context.command("doctor")), NOT_VISIBLE)
 
     for tool, executable, arguments in (("git", "git", ("--version",)), ("gh", config.gh or "gh", ("--version",)),
                                         ("gitleaks", "gitleaks", ("version",))):
@@ -68,43 +80,61 @@ def doctor(context: Context) -> Result:
             numbers = re.search(r"(\d+)\.(\d+)\.(\d+)", found)
             if not numbers or tuple(int(n) for n in numbers.groups()) < GH_MINIMUM:
                 found, detail = None, f"{detail}; attestations need {'.'.join(map(str, GH_MINIMUM))} or later"
-        check(tool, found is not None, detail)
+        check(tool, found is not None, detail, fix=action(f"install {tool}" + (f" {'.'.join(map(str, GH_MINIMUM))} or later" if tool == "gh" else "")))
     try:
         refused = guard.problem()
     except Environment as exc:
         refused = exc.text
-    check("factory checkout clean on main", refused is None, refused or str(guard.FACTORY))
+    check("factory checkout clean on main", refused is None, refused or str(guard.FACTORY),
+          fix=action(f"bring the factory checkout to a clean main, in its folder: {shell.in_words('git switch main')}, then {shell.in_words('git status')}"))
     for role, path in (("human", config.human_key), ("recording", config.recording_key)):
-        present = bool(path) and Path(path).is_file()
-        check(f"{role} key present (not read)", present, path if present else f"{path or 'no path configured'}: no such file")
+        name, present = f"{role} key present (not read)", bool(path) and Path(path).is_file()
+        if served and role == "human":
+            check(name, True, "not visible here: factory serve never holds the human key", "key", command(context.command("doctor")), NOT_VISIBLE)
+            continue
+        shown = "the configured path" if served and path else path
+        check(name, present, shown if present else f"{shown or 'no path configured'}: no such file", "key",
+              action(f"set FACTORY_{role.upper()}_KEY to the path of the {role} key"))
     for name, ok, detail in key_variable_checks():
-        check(name, ok, detail)
-    for name, ok, detail in _role_credential_checks(context):
-        check(name, ok, detail)
+        off = name.startswith(ASSISTANT_KEY_VARIABLE) and detail.startswith("not set")
+        check(name, ok, detail, "model", action(f"set {ASSISTANT_KEY_VARIABLE} to an API key that has a spending limit, then start factory serve again"
+                                               if off else f"remove the variable {API_BILLING_KEY_VARIABLE}"), OFF if off else None)
+    for name, ok, detail in _role_credential_checks(context, hide_files=served):
+        check(name, ok, detail, "model", action("set the variable the configuration names, or name another, then open a new terminal"))
     no_key_held, detail = key_agent.check(key_agent.ask())
-    check("no key in an ssh-agent", True, detail if no_key_held else WARNING + detail)
+    check("no key in an ssh-agent", True, detail if no_key_held else WARNING + detail, "key", action("take the keys out of the ssh-agent"))
+    if local:
+        not_asked(GITHUB_LOGIN, "github")
+    else:
+        ok, detail = _login_check(context)
+        check(GITHUB_LOGIN, ok, detail, "github", command("gh auth login"))
     try:
         head = context.head
-        check("project", True, f"{context.project.resolve()} at {head[:7]}")
+        check("project", True, f"{context.project.resolve()} at {head[:7]}", "project")
     except Environment as exc:
         head = None
-        check("project", False, exc.text)
+        check("project", False, exc.text, "project", exc.next)
     if head is not None:
         shipped = project_setup.shipped_problems(context.project, "main", head)
-        check("shipped files", not shipped, "; ".join(shipped))
+        check("shipped files", not shipped, "; ".join(shipped), "shipped", command(context.command("ship")))
+    if head is not None and local:
+        not_asked(RULES, "verification")
+        not_asked(LOCAL_MAIN, "project")
+    elif head is not None:
         try:
             problems = [p for p in project_setup.check_project(context.project, context.github, head, context.clock).problems
                         if p not in shipped]
         except Environment as exc:
             problems = [exc.text]
-        check("rules of the project (github-and-ci.md, 8.3)", not problems, "; ".join(problems))
+        check(RULES, not problems, "; ".join(problems), "verification", command(context.command("init")))
         behind = project_setup.default_branch_problems(context.project, REMOTE, "main")
-        check("local main is the one of origin (github-and-ci.md, 8.5)", not behind, "; ".join(behind) or f"main at {head[:7]}")
+        check(LOCAL_MAIN, not behind, "; ".join(behind) or f"main at {head[:7]}", "project", command(context.command("pull")))
 
     failed = [c for c in checks if not c["ok"]]
     data = {"checks": checks, "failed": len(failed)}
-    portfolio_module.store_result(context.project, "doctor", "failed" if failed else "passed", _time(context.clock.now()),
-                                  failed=[c["name"] for c in failed])
+    if not (local or served):
+        portfolio_module.store_result(context.project, "doctor", "failed" if failed else "passed", _time(context.clock.now()),
+                                      failed=[c["name"] for c in failed])
     if failed:
         text = f"{len(failed)} of {len(checks)} checks failed: {', '.join(c['name'] for c in failed)}"
         return Result("environment", data, action(f"repair: {failed[0]['name']} ({failed[0]['detail']})"),
@@ -112,10 +142,21 @@ def doctor(context: Context) -> Result:
     return Result("done", data, context.next_from_inbox())
 
 
-def _role_credential_checks(context: Context, among: tuple[str, ...] | None = None) -> list[tuple[str, bool, str]]:
+def _login_check(context: Context) -> tuple[bool, str]:
+    """Whether the login of `gh` answers, and the names of its scopes; never the login's token."""
+    try:
+        scopes = context.github.token_scopes()
+    except Environment as exc:
+        return False, exc.text
+    except GitHubError as exc:
+        return False, str(exc)
+    return True, "answers; GitHub names no scopes for it" if scopes is None else f"answers; scopes: {', '.join(sorted(scopes)) or 'none'}"
+
+
+def _role_credential_checks(context: Context, among: tuple[str, ...] | None = None, hide_files: bool = False) -> list[tuple[str, bool, str]]:
     """Whether the credential of every configured role, or of those `among` them, gives this process a key, as (name of the
     check, ok, detail); the value is read and never shown (SR-053; the acceptance of 15 Dec 2026, in which a window opened
-    before the variable did not see it)."""
+    before the variable did not see it). With `hide_files` a credential that is the path of a file is not named."""
     checks = []
     for role_key, table in context.config.roles.items():
         credential = table.get("credential")
@@ -126,7 +167,9 @@ def _role_credential_checks(context: Context, among: tuple[str, ...] | None = No
             problem = "names the owner's own key or login; a role never uses it"
         else:
             problem = role_runs.credential_problem(credential)
-        checks.append((f"credential of the {role} ({credential}, value not shown)", problem is None, problem or "gives this process a key"))
+        named = "a key file" if hide_files and re.search(r"[\\/.]", credential) else credential
+        checks.append((f"credential of the {role} ({named}, value not shown)", problem is None,
+                       problem.replace(credential, named) if problem else "gives this process a key"))
     return checks
 
 

@@ -133,7 +133,7 @@ def test_an_empty_project_has_no_data_and_what_cannot_be_read_is_unavailable_wit
     made.project.commit("main", {f"tasks/{OTHER_TASK}.yaml": b"no: task\n"})
     data = network_of(made)
     assert data["parts"]["file"] == {"state": "unavailable", "reason": "this clone does not hold the commits of 1 of 1 changes"}
-    assert data["parts"]["task"]["state"] == "unavailable" and OTHER_TASK in data["parts"]["task"]["reason"] and nodes_of(data, "task")
+    assert data["parts"]["task"]["state"] == "available" and data["parts"]["task"]["reason"].startswith("not complete: ") and OTHER_TASK in data["parts"]["task"]["reason"] and nodes_of(data, "task")
 
 
 @pytest.mark.req("FR-202")

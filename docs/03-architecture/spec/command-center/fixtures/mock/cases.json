@@ -18,7 +18,10 @@
     "draft": "normal",
     "conversation": "normal",
     "network": "normal",
-    "network-node": "error"
+    "network-node": "error",
+    "memory": "normal",
+    "agent-registry": "normal",
+    "settings": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",
@@ -61,6 +64,9 @@
       "decision.REJ-20261201T090540Z-ab12cd": "decision",
       "decision.APR-20261201T103344Z-c07e55": "decision",
       "merge.554b3e0e4c818151d99f64e44acad50bdf80a945": "merge"
+    },
+    "memory": {
+      "trusscalc": "project"
     }
   },
   "by_question": {

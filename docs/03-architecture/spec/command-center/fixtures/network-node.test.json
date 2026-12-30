@@ -77,7 +77,7 @@
       },
       "single_results": {
         "state": "unavailable",
-        "reason": "a verification records one result for all tests of a task, and the names of those that failed"
+        "reason": "planned: a verification records one result for all tests of a task, and the names of those that failed"
       }
     },
     "cut": {}

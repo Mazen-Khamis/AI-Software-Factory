@@ -314,8 +314,8 @@
         "reason": null
       },
       "task": {
-        "state": "unavailable",
-        "reason": "TASK-0002 cannot be read: tasks/TASK-0002.yaml is not valid YAML"
+        "state": "available",
+        "reason": "not complete: TASK-0002 cannot be read: tasks/TASK-0002.yaml is not valid YAML"
       },
       "plan": {
         "state": "no_data",
@@ -359,11 +359,11 @@
       },
       "architecture": {
         "state": "unavailable",
-        "reason": "the core reads no architecture of a project yet; the files its changes touch are shown"
+        "reason": "planned: the core reads no architecture of a project yet; the files its changes touch are shown"
       },
       "release": {
         "state": "unavailable",
-        "reason": "the core records no release yet; the merges of the changes are shown"
+        "reason": "planned: the core records no release yet; the merges of the changes are shown"
       }
     },
     "cut": {

@@ -138,7 +138,7 @@ def _change(project: Project, ref: str) -> Content:
             {"commits": parts.part_of(commits, "the change holds no commit of its own", absent if commits is None else None),
              "files": parts.part_of(files, "the change touches no file", absent if files is None else None),
              "diff": parts.available() if address else parts.unavailable(NO_REPOSITORY),
-             "diff_text": parts.unavailable("the core does not deliver the lines of a diff yet; the address of the diff shows them on GitHub")})
+             "diff_text": parts.unavailable("planned: the core does not deliver the lines of a diff yet; the address of the diff shows them on GitHub")})
 
 
 def _file(project: Project, ref: str) -> Content:
@@ -166,7 +166,7 @@ def _test(project: Project, ref: str) -> Content:
              "url": _file_address(project, ref) if text is not None else None},
             {"text": parts.available() if text is not None else parts.unavailable("the file is not on the default branch"),
              "results": parts.part_of(results, "no verification has run it yet"),
-             "single_results": parts.unavailable("a verification records one result for all tests of a task, and the names of those that failed")})
+             "single_results": parts.unavailable("planned: a verification records one result for all tests of a task, and the names of those that failed")})
 
 
 def _states_of_tests(project: Project, test: str) -> dict[str, str | None]:

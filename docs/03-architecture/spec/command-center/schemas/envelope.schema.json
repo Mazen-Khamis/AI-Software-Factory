@@ -41,7 +41,10 @@
         "",
         "conversation",
         "network",
-        "network-node"
+        "network-node",
+        "memory",
+        "agent-registry",
+        "settings"
       ],
       "x-status": "Implemented",
       "x-source": "sent by the server of `factory serve` on every answer; takes the place of `command` in the envelope of the command line"

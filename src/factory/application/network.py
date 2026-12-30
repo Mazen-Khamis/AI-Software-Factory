@@ -30,8 +30,8 @@ EMPTY = {"requirement": "no requirement is on the default branch yet", "task": "
          "test": "no task names an acceptance test yet", "run": "no run was started yet", "evidence": "no verification is recorded yet",
          "review": "no role has reviewed a change yet", "decision": "no change was approved or rejected yet", "merge": "no change is merged yet"}
 # What FR-202 names and the core has no source for yet; the public view leaves both out (FR-166)
-NO_SOURCE = {"architecture": "the core reads no architecture of a project yet; the files its changes touch are shown",
-             "release": "the core records no release yet; the merges of the changes are shown"}
+NO_SOURCE = {"architecture": "planned: the core reads no architecture of a project yet; the files its changes touch are shown",
+             "release": "planned: the core records no release yet; the merges of the changes are shown"}
 RUNS_AT_MOST, FILES_AT_MOST = 300, 500                                 # the newest runs, and the files of the newest changes
 TITLE_AT_MOST = 120
 

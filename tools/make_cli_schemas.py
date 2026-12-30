@@ -191,7 +191,10 @@ proposal_row = obj({"schema": {"const": "factory/proposal/1"}, "id": rid("PRP"),
                    required=["schema", "id", "created", "by", "run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state"])
 
 DATA = {
-    "doctor": obj({"checks": many(check), "failed": number}),
+    "doctor": obj({"checks": many(obj({"name": text, "ok": flag, "detail": text,
+        "about": {"enum": ["machine", "github", "key", "model", "project", "shipped", "verification"]},      # FR-204
+        "state": {"enum": ["ok", "failed", "warning", "off", "not_visible"]},
+        "fix": maybe({"anyOf": [with_command({"command": text}), obj({"action": text})]})})), "failed": number}),
     # RC-010 (FR-175, FR-176): the plan of `factory init`, and what a run wrote
     "init": obj({"dry_run": flag, "repository": maybe(text), "result": {"enum": INIT_RESULTS},
                  "plan": many(step), "written": many(text)}),
