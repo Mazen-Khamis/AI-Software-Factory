@@ -51,6 +51,7 @@ it.each(['project_not_open','not_in_configuration','no_session','frame_needs_hum
     expect([...box.querySelectorAll('.command button')].map(node => node.textContent)).toEqual(['Copy','Copy'])
     expect([...box.querySelectorAll('ol li')].map(node => node.textContent)).toEqual(Object.values(CREATE_STEPS))
     expect(box.textContent).toContain('the project is in the workspace')
+    expect(box.textContent).toContain('sign its policy, before the first intent and before factory serve --session')
     expect(box.querySelector('[role=alert],.refused'), place).toBeNull()
   }
   page.unmount()

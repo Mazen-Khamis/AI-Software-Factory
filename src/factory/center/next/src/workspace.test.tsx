@@ -131,7 +131,7 @@ it('FR-201 every project is a folder that opens it, with its state, its requirem
   expect(folders[0].textContent).toContain('▲ Attention')
   expect(folders[0].textContent).toContain('Requirements2Cost< 0.01 today · 0.32 this month')
   expect(folders[1].textContent).toContain('Cost0.00 today · no estimate this month')                    // no run today; no run of the month has an estimate
-  expect(names(page.container,'.totals small')[1]).toBe('USD, estimated · 5 runs, 2 without an estimate')
+  expect(names(page.container,'.totals small')[1]).toBe('USD, estimated · 5 uses of a model, 2 without an estimate')
   page.unmount()
 })
 

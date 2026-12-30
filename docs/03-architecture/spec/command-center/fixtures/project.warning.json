@@ -85,7 +85,7 @@
       "approvals": 3,
       "rejections": 0,
       "blocker_decisions": 0,
-      "steps_by_factory": 14
+      "steps_by_factory": 6
     },
     "graph": {
       "tool": "graphify",

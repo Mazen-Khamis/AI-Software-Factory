@@ -23,13 +23,17 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
   const [sent,keep] = useState<Shown>()                      // the answer belongs to what was sent, whatever changes after it
   const refresh = useRefresh()
   const box = useRef<HTMLDivElement>(null)
+  const told = useRef<HTMLDivElement>(null)
   const stop = useRef<() => void>(undefined)
   const {ids,facts,text} = sent ?? now
   const {changed,look} = useChanges(box)
   const final = answer ?? (job?.answer as Envelope|null) ?? undefined
   useEffect(() => () => stop.current?.(),[])
   const opener = useRef(document.activeElement)
-  useEffect(() => { box.current!.querySelector<HTMLElement>('textarea,button')?.focus() },[phase])       // a refresh moves the focus nowhere
+  useEffect(() => {
+    box.current!.querySelector<HTMLElement>('textarea,button')?.focus()
+    told.current?.scrollIntoView?.()                         // the answer from its beginning, in a dialog that is longer than the window
+  },[phase])                                                 // a refresh moves the focus nowhere
 
   async function send() {
     keep(now)
@@ -62,7 +66,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
     {phase === 'sending' && <p role="status">Sending…</p>}
     {job && <p role="status" className={job.state}>Job <Value of={job.job}/> · <strong>{job.state}</strong> · started <Value of={job.started} format={when}/>
       {job.ended && <> · ended <Value of={job.ended} format={when}/></>}</p>}
-    {final && (now.answer?.(final) ?? <Answer envelope={final}/>)}
+    {final && <div ref={told}>{now.answer?.(final) ?? <Answer envelope={final}/>}</div>}
     {phase === 'answered' && !final && <p role="alert">The job ended without an answer.</p>}
     <div className="actions">
       {phase === 'ask' && <><button type="button" onClick={() => onClose()}>Cancel</button>

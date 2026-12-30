@@ -63,7 +63,17 @@ def overview(overview_data: dict[str, Any]) -> dict[str, Any]:
 def project(overview_data: dict[str, Any]) -> dict[str, Any]:
     """The resource `project`."""
     return {"project": project_of(overview_data), "light": light_of(overview_data), "frame": overview_data["frame"],
-            "requirements": overview_data["requirements"], "runs": [run_row(run) for run in overview_data["runs"]]}
+            "requirements": overview_data["requirements"], "runs": [run_row(run) for run in overview_data["runs"]],
+            "summary": _summary(overview_data)}
+
+
+def _summary(overview_data: dict[str, Any]) -> dict[str, int]:
+    """What was done in the project, from the counts of the core. A step of the factory is a record it wrote on its own: a work
+    order, a run, an evidence or a blocker."""
+    records = overview_data["summary"]["records"]
+    return {"changes_merged": overview_data["run_counts"]["merged"], "changes_verified": overview_data["summary"]["evidence"]["passed"],
+            "approvals": records["approval"], "rejections": records["rejection"], "blocker_decisions": records["decision"],
+            "steps_by_factory": sum(records[kind] for kind in ("workorder", "run", "evidence", "blocker"))}
 
 
 def inbox(overview_data: dict[str, Any]) -> dict[str, Any]:

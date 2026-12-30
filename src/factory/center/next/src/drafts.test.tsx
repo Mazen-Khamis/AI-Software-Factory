@@ -185,6 +185,19 @@ it('#150 W12 SR-056 a plan outside the policy: the refusal of the core is shown 
   page.unmount()
 })
 
+it.each([[null,'the plan has no cost estimate'],[25.5,'the plan costs more than a session may approve, 25.00 USD per plan']])
+('SR-056 FR-181 a plan of %s USD that no session can approve says so before a click, with the command for the terminal', async (cost,why) => {
+  const plan = fixture('draft.plan')
+  plan.data.plan.budget.cost_usd = cost
+  serve(url => url.endsWith('/drafts/TASK-0008') ? plan : answer(url))
+  const page = await view('trusscalc','TASK-0008')
+  expect(button(page.container,'Approve the plan')).toBeNull()
+  expect(page.text()).toContain('A session cannot approve this plan: ' + why)
+  expect(page.text()).toContain('factory approve plan ' + PLAN + ' --from draft/TASK-0008 --draft-head ')
+  expect(button(page.container,'Reject the draft')).not.toBeNull()
+  page.unmount()
+})
+
 it('#150 W12 FR-192 without a session the plan of a draft is shown and its approval is disabled with the command', async () => {
   serve(url => url.endsWith('/session') ? fixture('session.empty') : planDraft(url))
   const page = await view('trusscalc','TASK-0008')

@@ -28,6 +28,13 @@ it('FR-141 an overview where nothing waits says so and names what would appear',
   page.unmount()
 })
 
+it('FR-160 the six figures of a project are those of the answer', async () => {
+  serve(url => fixtureFor(url,{project:'live'}))
+  const page = await view('project','trusscalc'), given = Object.values(fixture('project.live').data.summary as Record<string,number>).map(String)
+  expect([...page.container.querySelectorAll('.totals dd')].map(node => node.textContent).sort()).toEqual(given.sort())
+  page.unmount()
+})
+
 it('FR-164 a figure the core does not deliver is a dash, never a zero', async () => {
   const project = fixture('project.live')
   delete project.data.summary
@@ -109,10 +116,16 @@ it('FR-161 the inbox is grouped by what an item needs, as the action catalog of 
   plans.unmount()
 })
 
-it('FR-161 FR-190 a draft whose next step is the owner\'s stands in the inbox, no other one does; the history holds every signature', async () => {
+it('FR-161 FR-190 a draft whose next step is the owner\'s stands in the inbox and leads to its page; the history holds every signature', async () => {
   serve(url => fixtureFor(url))
-  const page = await view('decisions','trusscalc'), drafts = fixture('drafts.normal').data.drafts as {task:string, waits_for:string|null}[]
-  expect([...card(page.container,'Drafts that wait').querySelectorAll('li a')].map(node => node.textContent)).toEqual(drafts.filter(draft => draft.waits_for === 'owner').map(draft => draft.task))
+  serve(url => fixtureFor(url,{inbox:'drafts'}))
+  const page = await view('decisions','trusscalc'), waiting = fixture('inbox.drafts').data.items as {task:string, plan:string|null, command:string}[]
+  const items = [...page.container.querySelectorAll('.group-of article')]
+  expect(items.map(item => item.querySelector('.row a')!.getAttribute('href')).sort()).toEqual(waiting.map(item => '#/projects/trusscalc/drafts/tasks/' + item.task).sort())
+  for (const {command} of waiting) expect(page.text()).toContain(command)
+  expect(page.text()).toContain('Approve the plan · ')           // the draft with a plan is approved as a plan
+  expect(page.text()).not.toContain('In the network')            // the network holds no draft
+  expect(page.text()).not.toContain('Nothing waits')
   page.unmount()
   const history = await view('decisions','trusscalc','history')
   expect(card(history.container,'Decision history').querySelectorAll('.signatures > li')).toHaveLength(signaturesOf(fixture('lifecycle.normal').data).length)

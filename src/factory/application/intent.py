@@ -74,8 +74,10 @@ def _drafted(context: Context, key, task: str, text: str | None, answers: str | 
         if phase is not None:
             if context.head != found.base:
                 raise Refused("base_moved", f"the default branch moved from {found.base[:7]} to {context.head[:7]} since the intent; "
-                                            f"delete {found.branch} and write the intent again",
-                              command(context.git_command(f"push origin --delete {found.branch}")))
+                                            f"delete {found.branch} on GitHub and here, and write the intent again",
+                              action("run in this order: " + ", then ".join(shell.in_words(line) for line in (
+                                  context.git_command(f"push origin --delete {found.branch}"), context.git_command(f"branch -D {found.branch}"),
+                                  context.command(f'intent {task} "…"')))))
             found = _run_draft_job(context, found, phase, key, principal, poll, collect)
     except draft_module.DraftError as exc:
         raise Refused("draft_refused", str(exc), command(context.command(f"intent {task}"))) from None

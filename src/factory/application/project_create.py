@@ -17,7 +17,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Callable, NoReturn
 
-from factory import project_init, project_publish, project_setup
+from factory import project_init, project_publish, project_setup, shell
 from factory.application import actions, answer, new_project, projects, registry, setup
 from factory.application.config import PROJECT_CREATE, SESSION_ACTIONS, config_file
 from factory.application.context import Context, Result, _epoch
@@ -26,12 +26,15 @@ from factory.application.keys import _held_session, _person_present
 from factory.application.new_project import OPEN, Making, Wish
 from factory.records_branch import RecordsInvalid
 from factory.secret_forms import SECRETS
+from factory.session import NAMESPACE, POLICY_PATH, SIGNATURE_PATH
 
 STEPS = {"repository": "create the repository on GitHub", "clone": "clone it into the projects folder",
          "init": "write the files and the frame of the factory and commit them, signed with the human key",
          "push": "push main and the records branch and set the rules of the repository",
          "register": "register the project on this machine"}
 LOCAL = "local"
+NEEDS_THE_HUMAN_KEY = ("the first commit of a project holds its frame, and the factory takes only one signed with the human key, which the "
+                       "command center never has")
 STUCK = (project_init.BLOCKED, "to do", "owner")        # the states of a step of `init` that keep the project from being set up
 
 
@@ -88,12 +91,11 @@ def _refuse_the_page(context: Context, wish: Wish) -> NoReturn:
     if wish.confidentiality != OPEN:
         code, why = "project_not_open", f"a project that is {wish.confidentiality} is created from the terminal only (ADR-0029)"
     elif PROJECT_CREATE not in context.config.session_actions:
-        code, why = "not_in_configuration", f"{config_file()} does not list {PROJECT_CREATE} in {SESSION_ACTIONS}"
+        code, why = "not_in_configuration", f"{NEEDS_THE_HUMAN_KEY}; {config_file()} does not list {PROJECT_CREATE} in {SESSION_ACTIONS} either, and that alone would open no way"
     elif not any(_has_a_session(context, folder) for folder in registry.read()):
-        code, why = "no_session", "no session is open"
+        code, why = "no_session", f"{NEEDS_THE_HUMAN_KEY}; no session is open either, and that alone would open no way"
     else:
-        code, why = "frame_needs_human_key", ("the first commit of a project holds its frame, and the factory takes only one signed with the "
-                                              "human key, which the command center never has")
+        code, why = "frame_needs_human_key", NEEDS_THE_HUMAN_KEY
     raise Refused(code, f"{why}; nothing was created and nothing was signed", command(wish.command))
 
 
@@ -123,9 +125,19 @@ def _made(making: Making, confirm: Callable[[str], bool], present: Callable[...,
     except (Exception, KeyboardInterrupt) as exc:
         return _stopped(making, "push" if step == "init" and _frame_is_on_main(making) else step, exc)
     waiting = [{"step": one["id"], "why": one["diagnosis"]} for one in done.data["plan"] if one["state"] == "waiting" and one["work"]]
+    if project_setup._show(making.folder, "main", SIGNATURE_PATH) is None:
+        waiting.insert(0, {"step": "policy", "why": _policy_first()})
     making.context.report.show(f"created {making.wish.name}: {making.repository['html_url']}, {making.folder}", "green")
     next_step = action(f"in the folder {making.folder}: {waiting[0]['step']}: {waiting[0]['why']}") if waiting else command("factory portfolio")
     return Result("done", {**_data(making, "done"), "exists": _exists(making), "setup": done.data["result"], "waiting": waiting}, next_step)
+
+
+def _policy_first() -> str:
+    """The step a new project needs next. After the first intent it would move the default branch under the draft."""
+    sign = shell.in_words(shell.line(f'ssh-keygen -Y sign -f "<human key>" -n {NAMESPACE} {POLICY_PATH}'))
+    return (f"sign it before the first intent and before factory serve --session, which starts for none of your projects without it: "
+            f"on a new branch owner/policy, write in {POLICY_PATH} what a session may approve, run {sign}, commit both files with your signature, "
+            "push the branch and open its pull request, which is also the first one the checks need")
 
 
 def _repository(making: Making) -> None:
