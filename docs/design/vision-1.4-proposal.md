@@ -2,7 +2,7 @@
 
 Status: proposal of 27 Dec 2026, written with Claude for the owner's review. Nothing here changes an accepted requirement, record, policy or the vision. The owner decides each point. Accepted points then go through a change record (RC) as usual.
 
-Sources compared: `docs/01-vision/vision.md` version 1.3 (26 Dec 2026); `docs/design/reference-v4.html` and `docs/design/function-map.md`; the owner's statement of 27 Dec 2026 (Observability, Control, Intelligence; the General Manager as central control interface; extensible agents and models); ADR-0001 to ADR-0024.
+Sources compared: `docs/01-vision/vision.md` version 1.3 (26 Dec 2026); `docs/design/concept-v7.html` and `docs/design/function-map.md`; the owner's statement of 27 Dec 2026 (Observability, Control, Intelligence; the General Manager as central control interface; extensible agents and models); ADR-0001 to ADR-0024.
 
 ## 0. Summary
 
