@@ -53,6 +53,21 @@ it.each([['general-manager','normal',undefined,'/v0/manager/questions'], ['opera
   page.unmount()
 })
 
+it('FR-197 an answer that the conversation holds before the job has ended stands there once, and no question waits beside it', async () => {
+  let turns = data('normal').turns
+  const calls = serve((url,init) => init?.method === 'POST' ? {job:'JOB', resource:JOB} : url === JOB ? running :
+    url === '/v0/manager' ? {...fixture('conversation.normal'), data:{...data('normal'), turns}} : fixtureFor(url))
+  const page = await render(<View route={{screen:'general-manager', query:''}}/>), log = () => page.container.querySelector('.conversation [role=log]')!
+  await click(page.container.querySelector('.suggestions button')!)
+  expect(posts(calls)).toHaveLength(1)
+  expect(log().textContent).toContain('reads and answers')
+  turns = [...turns, {...turns[0], id:'ANS-20261230T093001Z-00000f', at:'2026-12-30T09:30:01Z', question:data('normal').suggestions[0].text, answer:'Nothing waits.'}]
+  await again()
+  expect(log().textContent).toContain('Nothing waits.')
+  expect(log().textContent).not.toContain('reads and answers')
+  page.unmount()
+})
+
 it('FR-197 Ctrl and Enter send a typed question; the field is empty once the server took it, and holds at most 2,000 characters', async () => {
   const page = await open({conversation:'empty'})
   expect(field(page.box).maxLength).toBe(2000)

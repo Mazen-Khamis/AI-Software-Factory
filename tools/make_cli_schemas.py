@@ -93,9 +93,10 @@ LIGHT_STATUS = ["blocked", "attention", "ok", "unknown"]
 INIT_RESULTS = ["READY", "SETUP INCOMPLETE", "BLOCKED"]
 TASK_STATUS = {"enum": ["not approved", "approved", "implemented", "verified", "stale"]}
 inbox_item = with_command({
-    "kind": {"enum": ["approve_plan", "approve_states", "approve_change", "blocker", "merge", "open_run", "run_plan"]}, "task": task,
+    "kind": {"enum": ["approve_plan", "approve_states", "approve_change", "blocker", "merge", "open_run", "run_plan",
+                      "answer_draft", "approve_draft", "renew_draft"]}, "task": task,
     "run": maybe(s(RUN)), "record": maybe(text), "reason": text, "command": maybe(text),
-    "plan": maybe(plan)})                                      # of approve_plan and run_plan (issue #148)
+    "plan": maybe(plan)})                                      # of approve_plan and run_plan (issue #148), and of a draft that is a plan
 cost = {"type": "number", "minimum": 0}
 use_row = obj({
     "access": text, "model": text, "runs": number, "unknown_runs": number,

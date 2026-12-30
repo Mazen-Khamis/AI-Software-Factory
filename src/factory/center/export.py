@@ -53,7 +53,7 @@ class ExportRefused(Exception):
 def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Every answer the page asks for, by the path after `/v0/`; `plans` as `factory plan list` delivers them.
     Raises ExportRefused for a project that is not open."""
-    overview = overview_view.overview(project, records)
+    overview = overview_view.overview(project, records, public=True)
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")

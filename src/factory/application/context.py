@@ -34,7 +34,8 @@ READING = ("inbox", "status", "chain", "overview", "workflow", "network", "netwo
            "look", "lifecycle", "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss", "gm ask", "gm show", "gm new",
            "ops ask", "ops show", "ops new", "ops dismiss", "carry-on")
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
-NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "run_plan", "approve_plan", "approve_states")
+NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "run_plan", "approve_plan", "approve_states",
+              "approve_draft", "answer_draft", "renew_draft")
 
 
 def _now() -> datetime:

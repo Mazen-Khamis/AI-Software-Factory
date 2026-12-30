@@ -65,12 +65,12 @@ def default_head(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
 def snapshot(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
     """What a view of a project is derived from, as one text: it changes when a view could change.
 
-    The commits of the local default branch, of the records branch and of
+    The commits of the local default branch, of the records branch, of the drafts and of
     `origin/<default branch>` as it was fetched last, and the configuration of
     the clone, which holds the address of the remote. One call of Git.
     """
     refs = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", f"refs/heads/{branch}",
-                f"refs/heads/{RECORDS_BRANCH}", f"refs/remotes/origin/{branch}").stdout
+                f"refs/heads/{RECORDS_BRANCH}", f"refs/remotes/origin/{branch}", "refs/heads/draft/").stdout
     try:
         configuration = (Path(repo) / ".git" / "config").read_text(encoding="utf-8", errors="replace")
     except OSError:

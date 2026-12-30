@@ -53,8 +53,8 @@ function Counts({portfolio,overview,memory,query}:Sources) {
 }
 
 const Cost = ({of}:{of?:Sum}) => of?.estimated_cost_usd == null ? <small className="dim">no estimate</small> : <>{usd(of.estimated_cost_usd)}</>
-// An estimate, and only of the runs that have one: the sum is then a lower bound.
-const underOf = (of?:Sum) => of && 'USD, estimated · ' + of.runs + ' runs' + (of.without_estimate ? ', ' + of.without_estimate + ' without an estimate' : '')
+// An estimate, and only of the uses, runs and answers of a manager alike, that have one: the sum is then a lower bound.
+const underOf = (of?:Sum) => of && 'USD, estimated · ' + of.runs + (of.runs === 1 ? ' use' : ' uses') + ' of a model' + (of.without_estimate ? ', ' + of.without_estimate + ' without an estimate' : '')
 
 // Every project as a folder that opens it, and every registered folder that is no project the core can read, with its reason. The
 // factory itself is planned: once, with the reason of the core where the registry holds its clone.

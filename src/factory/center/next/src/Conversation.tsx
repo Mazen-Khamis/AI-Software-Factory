@@ -21,7 +21,7 @@ export function Conversation({of,query}:{of:Data, query:string}) {
   const {now,ask,forget} = useExchange(ops.ask,project)
   const [typed,edit] = useState('')
   const field = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null), reason = useId()
-  const asking = now?.state === 'asking', closed = !!refused || !of.configured
+  const asking = now?.state === 'asking' && !isHeld(now,of.turns), closed = !!refused || !of.configured
   // The answer that just came stands here until the conversation is read again and holds it.
   const turns = now?.state === 'answered' && !of.turns.some(turn => turn.id === now.turn.id) ? [...of.turns,now.turn] : of.turns
   useEffect(() => { log.current!.scrollTop = log.current!.scrollHeight },[turns.length,now?.state])
@@ -55,6 +55,12 @@ export function Conversation({of,query}:{of:Data, query:string}) {
     </div>
     <Prepared of={prepared} name={name} dismiss={ops.dismiss} project={project} query={query}/>
   </div></div>
+}
+
+// The conversation is sometimes read again before the job says that it ended. A time of the core has whole seconds.
+function isHeld({question,since}:Exchange & {state:'asking'}, turns:Turn[]) {
+  const last = turns.at(-1)
+  return !!last && since !== undefined && (question ?? last.question) === last.question && Date.parse(last.at) + 1000 > since
 }
 
 // A question the core kept with its error is read in the conversation; it is not said twice.

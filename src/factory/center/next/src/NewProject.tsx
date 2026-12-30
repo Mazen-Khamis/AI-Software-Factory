@@ -62,7 +62,7 @@ function Created({of,name}:{of:Envelope, name:string}) {
     {typed}
     <p className="dim">Why not here: <Said text={error.text}/>.</p>
     <p>The command shows what it will do and asks you first. Then it takes five steps:</p><Steps/>
-    <p>After the last step the project is in the workspace.</p></div>
+    <p>After the last step the project is in the workspace. Then sign its policy, before the first intent and before <code>factory serve --session</code>: the command says how at its end.</p></div>
   if (error?.code === 'project_step_failed') return <div role="alert">
     <p><Badge tone="failed">■ A step did not finish</Badge></p><p><Said text={error.text}/>.</p>
     <Steps failed={/^the step (\w+) /.exec(error.text)?.[1]}/>

@@ -17,7 +17,9 @@ import {Badge,Command,Resource,Said,Value,ready,when} from './shared'
 
 type Item = InboxData['items'][number]
 const KINDS:Record<Item['kind'],string> = {approve_plan:'▲ Plan to approve', run_plan:'▲ Plan to run', approve_states:'▲ States to approve', approve_change:'▲ Change to approve',
-  blocker:'■ Blocker to decide', merge:'▲ Ready to merge', open_run:'▲ Open run'}
+  blocker:'■ Blocker to decide', merge:'▲ Ready to merge', open_run:'▲ Open run',
+  answer_draft:'▲ Questions to answer', approve_draft:'▲ Draft to approve', renew_draft:'■ No draft follows'}
+const ofDraft = (item:Item) => item.kind.endsWith('_draft')
 
 // Every item with its controls and its brief; on an overview the first one so, as the next step, and a line for each other.
 export function Inbox({project,query,overview}:{project?:string, query:string, overview?:boolean}) {
@@ -27,7 +29,7 @@ export function Inbox({project,query,overview}:{project?:string, query:string, o
   return <Card title={title} count={overview || loaded.state !== 'ready' ? undefined : ofScope(loaded.data).length}>
     <Resource of={loaded} title="Inbox">{inbox => {
       const items = ofScope(inbox)
-      if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. Plans and states to approve, changes to approve, blockers, changes ready to merge, open runs and plans to run appear here.</p>
+      if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. Plans and states to approve, changes to approve, blockers, changes ready to merge, open runs, plans to run and drafts appear here.</p>
       const full = overview ? items.slice(0,1) : items, rest = overview ? items.slice(1) : []
       const listed = (some:Item[]) => [...new Set(some.map(item => item.project))].map(id =>
         <ProjectItems key={id} project={id} inbox={loaded} items={some.filter(item => item.project === id)} query={query} opened={overview ? undefined : first}/>)
@@ -43,7 +45,7 @@ export function Inbox({project,query,overview}:{project?:string, query:string, o
 
 // What the first way out of an item needs, as the action catalog of the core says it: the two groups of the inbox.
 const CLASSES = [['approval_required','Needs your signature: with the key of an open session, or with your own key in the terminal.'],
-  ['pre_authorised','Needs no new signature: what it rests on is approved. It only has to be started.']] as const
+  ['pre_authorised','Needs no signature of yours: it only has to be started or answered.']] as const
 const classOf = (item:Item) => operations[OPTIONS[item.kind][0]].class
 
 // `opened`: the item whose brief stands open.
@@ -70,11 +72,12 @@ function WaitingItem({item,inbox,query,open,row,session}:{item:Item, query:strin
     ['Run', <Value of={item.run}/>], ['Evidence or record', <Value of={item.record}/>], ['Reason', <Said text={item.reason}/>]]
   return <article>
     <div className="row"><Badge tone={toneOf(item)}>{KINDS[item.kind]}</Badge>
-      {item.plan ? <a href={link({screen:'plans', project:item.project})}>{item.project} · {item.plan} ↗</a> :
+      {ofDraft(item) ? <a href={link({screen:'drafts', project:item.project, task:item.task, query})}>{item.project} · {item.plan ?? item.task} ↗</a> :
+        item.plan ? <a href={link({screen:'plans', project:item.project})}>{item.project} · {item.plan} ↗</a> :
         <a href={link({screen:'project', project:item.project, task:item.task, run:item.run ?? undefined})}>{item.project} · {item.task} ↗</a>}</div>
     <p><Said text={item.reason}/></p>
     <p className="dim">Run <Value of={item.run}/> · Record <Value of={item.record}/> · Since <Value of={item.since} format={when}/> ·
-      Decision by <Value of={item.decision_by}/> · <a href={link({screen:'network', project:item.project, query, node:nodeOf(item), view:'focus'})}>In the network →</a></p>
+      Decision by <Value of={item.decision_by}/>{!ofDraft(item) && <> · <a href={link({screen:'network', project:item.project, query, node:nodeOf(item), view:'focus'})}>In the network →</a></>}</p>
     <JobNow of={item.job} refusal={item.refusal}/>
     <Brief item={item} query={query} open={open}/>
     <div className="controls">
@@ -86,6 +89,7 @@ function WaitingItem({item,inbox,query,open,row,session}:{item:Item, query:strin
       {item.kind === 'blocker' && item.record && <><Act op="decideBlockerRetry" ids={ids} facts={facts} session={session}/>
         <Act op="decideBlockerAbandon" ids={ids} facts={facts} session={session}/></>}
       {item.kind === 'open_run' && item.run && <><Act op="resumeRun" ids={ids} facts={facts} job={item.job}/><Act op="verifyRun" ids={ids} facts={facts} job={item.job}/></>}
+      {ofDraft(item) && <a className="button" href={link({screen:'drafts', project:item.project, task:item.task, query})}>Open the draft</a>}
       {item.command && <Command text={item.command} powershell={item.powershell}/>}
     </div>
   </article>

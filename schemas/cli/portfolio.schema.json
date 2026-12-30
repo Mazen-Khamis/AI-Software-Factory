@@ -135,7 +135,10 @@
                         "blocker",
                         "merge",
                         "open_run",
-                        "run_plan"
+                        "run_plan",
+                        "answer_draft",
+                        "approve_draft",
+                        "renew_draft"
                       ]
                     },
                     "task": {
@@ -216,7 +219,10 @@
                         "blocker",
                         "merge",
                         "open_run",
-                        "run_plan"
+                        "run_plan",
+                        "answer_draft",
+                        "approve_draft",
+                        "renew_draft"
                       ]
                     },
                     "task": {
@@ -513,7 +519,10 @@
                   "blocker",
                   "merge",
                   "open_run",
-                  "run_plan"
+                  "run_plan",
+                  "answer_draft",
+                  "approve_draft",
+                  "renew_draft"
                 ]
               },
               "task": {

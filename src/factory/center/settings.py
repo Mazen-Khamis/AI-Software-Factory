@@ -190,7 +190,7 @@ def _projects_folder() -> list[dict[str, Any]]:
         return [_row("projects", name, "off", "not set", {"action": f"set {PROJECTS_FOLDER} in config.toml"})]
     there = Path(folder).is_dir()
     return [_row("projects", name, "ok" if there else "failed", folder if there else f"{folder}: no such folder",
-                 {"action": f"create it, or correct {PROJECTS_FOLDER} in config.toml"})]
+                 None if there else {"action": f"create it, or correct {PROJECTS_FOLDER} in config.toml"})]
 
 
 def _coding_agent(folder: Path) -> dict[str, Any]:

@@ -202,13 +202,13 @@ One row per field of every schema. `[]` marks the items of a list.
 | `project.runs[].blocker` | Implemented | `data.runs[]` of `factory status --json` (`schemas/cli/status.schema.json`) |
 | `project.runs[].verify-trusted` | Implemented | `data.runs[]` of `factory status --json` (`schemas/cli/status.schema.json`) |
 | `project.runs[].approval-gate` | Implemented | `data.runs[]` of `factory status --json` (`schemas/cli/status.schema.json`) |
-| `project.summary` | Proposed | draft of RC-003, outcome 4 (`factory overview`); not built, acceptance criterion AC-5 |
-| `project.summary.changes_merged` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
-| `project.summary.changes_verified` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
-| `project.summary.approvals` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
-| `project.summary.rejections` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
-| `project.summary.blocker_decisions` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
-| `project.summary.steps_by_factory` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
+| `project.summary` | Implemented | counted from `data.summary` and `data.run_counts` of `factory overview --json` (FR-160) |
+| `project.summary.changes_merged` | Implemented | `data.run_counts.merged` of `factory overview --json` |
+| `project.summary.changes_verified` | Implemented | `data.summary.evidence.passed` of `factory overview --json`: the evidence records that passed |
+| `project.summary.approvals` | Implemented | `data.summary.records.approval` of `factory overview --json` |
+| `project.summary.rejections` | Implemented | `data.summary.records.rejection` of `factory overview --json` |
+| `project.summary.blocker_decisions` | Implemented | `data.summary.records.decision` of `factory overview --json` |
+| `project.summary.steps_by_factory` | Implemented | `data.summary.records` of `factory overview --json`: the work orders, runs, evidences and blockers, which the factory writes on its own |
 | `project.graph` | Proposed | this proposal; research: Graphify behind an adapter (C-product-ideas.md, idea 4) |
 | `project.graph.tool` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
 | `project.graph.version` | Proposed | this proposal; FR-160 (workflow of a project, stage C) |
