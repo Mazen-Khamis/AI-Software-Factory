@@ -118,7 +118,7 @@ Steps 1 to 3 create nothing.
 - The answer comes at once. It is not a job.
 - No extra read is needed: the route changes nothing, so the page can ask it. It counts with the five operations per minute. The projects folder is a path of the owner; the page does not get it.
 - The dialog must say before the confirmation that an open project shows its description to everybody.
-- Mock cases: `normal`, `refused`, `failed`, `error`.
+- Mock cases: `normal`, `refused`, `failed`, `error`. Without `?case=` the mock refuses with `frame_needs_human_key`, as the core does; `normal` is the answer of the terminal.
 
 ## 8. Decisions
 
