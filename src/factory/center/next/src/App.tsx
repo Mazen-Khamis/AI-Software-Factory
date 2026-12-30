@@ -1,5 +1,5 @@
 // The shell: the navigation, the strip of the section, the screen the address names (FR-167). The public snapshot (FR-166,
-// FR-194) renders the same screens without the assistant, the stream and every control.
+// FR-194) renders the same screens without the help, the stream and every control.
 import {QueryClientProvider} from '@tanstack/react-query'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {HashRouter,useLocation} from 'react-router'
@@ -25,9 +25,9 @@ import {Signatures} from './Signatures'
 import {Traceability} from './Traceability'
 import {Work} from './Work'
 import {Workspace} from './Workspace'
-import {Assistant} from './Assistant'
 import {Availability,ShowPlanned,sourceOf,useShowPlanned} from './Availability'
-import {nameOf,projectName,screens,unbuilt} from './navigation'
+import {useHelp} from './Help'
+import {nameOf,screens,unbuilt} from './navigation'
 import {link,parse,type Route} from './route'
 import {Navigation,Screens,StatusBar,TopBar} from './Shell'
 import {UnbuiltScreen} from './Unbuilt'
@@ -81,7 +81,7 @@ export function View({route}:{route:Route}) {
   </Dialogs>
 }
 
-const titleOf = ({screen,project,task}:Route, named:(id:string) => string) => screen === 'project' ? 'Project ' + named(project!) :
+const titleOf = ({screen,project,task}:Route) => screen === 'project' ? 'Project ' + project :
   screen === 'drafts' && task ? 'Draft ' + task : nameOf(screen,project) ?? 'Page not available'
 
 // The address is a hash (FR-167): the same page opens from this server and, as the public export, from a folder.
@@ -95,36 +95,33 @@ function Shell() {
   const refresh = useRefresh()
   const [connection,status] = useState(readOnly ? 'Public snapshot · read-only' : 'Connecting…')
   const [light,theme] = useState(false)
-  const [asking,ask] = useState(false)
   const [planned,showPlanned] = useState(!readOnly)
   const main = useRef<HTMLElement>(null)
   const route = parse(pathname + search)
   const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + route.query)
   const overview = useResource('overview', oneProject() ? 'overview' + route.query : undefined)
   const rows = ready(portfolio)?.projects, listed = rowsOf({portfolio,overview})
-  const named = (id:string) => projectName(listed?.find(row => row.project.id === id)?.project ?? {id})
   useEffect(() => { window.scrollTo(0,0) },[pathname])       // a browser may answer with a promise, which is no clean-up
   useEffect(() => readOnly ? undefined : watch(refresh,status),[refresh])
-  const title = titleOf(route,named)
+  const title = titleOf(route), help = useHelp(route.screen,title)
   return <ShowPlanned value={planned}><div className="shell">
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); main.current?.focus() }}>Skip to the content</a>
-    <Navigation {...{route,rows,named}} projects={listed?.map(row => row.project.id)} source={sourceOf(oneProject() ? overview : portfolio)}/>
+    <Navigation {...{route,rows}} projects={listed?.map(row => row.project.id)} source={sourceOf(oneProject() ? overview : portfolio)}/>
     <div className="root">
-      <TopBar {...{route,title,named}}>{!readOnly && <>
+      <TopBar {...{route,title}}>{!readOnly && <>
         <button type="button" onClick={refresh}>Refresh</button>
         <button type="button" onClick={() => {document.documentElement.dataset.theme = light ? 'dark' : 'light'; theme(!light)}}>{light ? 'Dark' : 'Light'} theme</button>
-        <button type="button" aria-expanded={asking} aria-controls="assistant" onClick={() => ask(!asking)}>Ask the assistant</button>
         <a className="button" href={link({screen:'general-manager', query:route.query})}>Ask General Manager</a>
         <a className="primary" href={link({screen:'new-project', query:route.query})}>+ New project</a></>}
       </TopBar>
       <div className="canvas">
         <main ref={main} tabIndex={-1}>
-          <div className="title"><h1>{title}</h1>
+          <div className="title"><h1>{title}</h1>{help.button}
             {route.project && !readOnly && <a className="button" href={link({screen:'intent', project:route.project, query:route.query})}>＋ New intent</a>}</div>
           <Screens route={route}/>
           <View route={route}/>
         </main>
-        {!readOnly && <aside id="assistant" className="dock" aria-label="Assistant" hidden={!asking}><Assistant/></aside>}
+        {help.dock}
       </div>
       <StatusBar {...{route,rows,connection,planned,showPlanned}}/>
     </div>

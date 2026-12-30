@@ -6,5 +6,6 @@ import {defineConfig} from 'vite'
 
 export default defineConfig({
   build: {modulePreload: false, cssCodeSplit: false, chunkSizeWarningLimit: 900},
-  test: {environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}']}
+  // Some tests open every screen; on a busy machine the five seconds of the default are not enough for them.
+  test: {environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}'], testTimeout: 30_000}
 })

@@ -48,12 +48,33 @@ it('FR-167 the addresses of before lead to what took their place', () => {
   expect(parse('#/projects/trusscalc/settings').screen).toBe('settings')
 })
 
-it('FR-160 the factory appears as Factory Core when it is registered, under its own address', async () => {
-  const portfolio = fixture('portfolio.normal'), [core] = portfolio.data.projects
-  core.project = {...core.project, id:'factory', repository:'example-org/AI-Software-Factory'}
+const PLANNED_CORE = 'Factory Core◌ PLANNED · needs an owner decision to develop the factory with itself'
+
+it('FR-160 FR-161 Factory Core is planned among the projects, is no link, and goes with the switch "Show planned"', async () => {
+  const page = await open('#/')
+  expect(names(page.container,'.side .core')).toEqual([PLANNED_CORE])
+  expect(names(page.container,'.folders>article').at(-1)).toBe(PLANNED_CORE)
+  expect(names(page.container,'a').join()).not.toContain('Factory Core')
+  await click(button(page.container,'◉ Show planned')!)
+  expect(page.text()).not.toContain('Factory Core')
+  page.unmount()
+})
+
+it('FR-160 where the registry holds the running clone, Factory Core is there once, with the reason of the core', async () => {
+  const portfolio = fixture('portfolio.normal')
+  portfolio.data.errors = [{folder:'C:/work/f', code:'factory_itself', text:'the clone of the factory'}]
+  const page = await open('#/',{},url => url.endsWith('/portfolio') ? portfolio : fixtureFor(url))
+  expect(names(page.container,'.folders>article').slice(2)).toEqual([PLANNED_CORE + 'the clone of the factory'])
+  expect(page.container.querySelector('.folders')!.textContent).not.toContain('Unavailable')
+  page.unmount()
+})
+
+it('FR-160 a registered project shows its own name, whatever its repository is called', async () => {
+  const portfolio = fixture('portfolio.normal'), [first] = portfolio.data.projects
+  first.project = {...first.project, id:'factory', repository:'example-org/AI-Software-Factory'}
   const page = await open('#/projects/factory',{},url => url.endsWith('/portfolio') ? portfolio : fixtureFor(url))
-  expect(page.container.querySelector('.side a[href="#/projects/factory"]')!.textContent).toBe('Factory Core')
-  expect(page.container.querySelector('h1')!.textContent).toBe('Project Factory Core')
+  expect(page.container.querySelector('.side a[href="#/projects/factory"]')!.textContent).toBe('factory')
+  expect(page.container.querySelector('h1')!.textContent).toBe('Project factory')
   page.unmount()
 })
 
@@ -105,7 +126,7 @@ it('FR-161 an empty workspace says No data and draws nothing', async () => {
 
 it('FR-201 every project is a folder that opens it, with its state, its requirements and its cost as the core sums them', async () => {
   const page = await open('#/')
-  const folders = [...page.container.querySelectorAll('.folders>article')], rows = fixture('portfolio.normal').data.projects
+  const folders = [...page.container.querySelectorAll('.folders>article')].slice(0,-1), rows = fixture('portfolio.normal').data.projects
   expect(folders.map(node => node.querySelector('h3 a')!.getAttribute('href'))).toEqual(rows.map((row:any) => '#/projects/' + row.project.id))
   expect(folders[0].textContent).toContain('▲ Attention')
   expect(folders[0].textContent).toContain('Requirements2Cost< 0.01 today · 0.32 this month')
@@ -116,9 +137,9 @@ it('FR-201 every project is a folder that opens it, with its state, its requirem
 
 it('FR-201 FR-161 a registered folder the core cannot read is a folder with the reason, and incomplete figures say so', async () => {
   const portfolio = fixture('portfolio.normal')
-  portfolio.data.errors = [{folder:'C:/work/gone', code:'not_a_project', text:'C:/work/gone is not a Git repository'}, {folder:'C:/work/f', code:'factory_itself', text:'the clone of the factory'}]
+  portfolio.data.errors = [{folder:'C:/work/gone', code:'not_a_project', text:'C:/work/gone is not a Git repository'}]
   const page = await open('#/',{},url => url.endsWith('/portfolio') ? portfolio : fixtureFor(url,{memory:'partial'}))
-  expect(names(page.container,'.folders>article').slice(2)).toEqual(['C:/work/gone✕ Unavailable C:/work/gone is not a Git repository','Factory Core✕ Unavailable the clone of the factory'])
+  expect(names(page.container,'.folders>article').slice(2)).toEqual(['C:/work/gone✕ Unavailable C:/work/gone is not a Git repository',PLANNED_CORE])
   expect(page.container.querySelector('.totals+.notes')!.textContent).toContain('Requirements ·  ▲ Not complete · C:/work/beamcheck')
   page.unmount()
 })

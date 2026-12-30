@@ -4,13 +4,13 @@ import type {ReactNode} from 'react'
 import type {Memory as MemoryData} from '../generated/memory'
 import type {Portfolio} from '../generated/portfolio'
 import type {Proposals as ProposalsData} from '../generated/proposals'
-import {Availability,PartNotes,partOf,sourceOf,stateOf,type Part} from './Availability'
+import {Availability,PartNotes,partOf,sourceOf,stateOf,useShowPlanned,type Part} from './Availability'
 import {Card} from './Card'
 import {oneProject,readOnly,useResource,type Loaded} from './data'
 import {Icon} from './Icon'
 import {Inbox} from './Inbox'
 import {Memory} from './Memory'
-import {FACTORY_CORE,projectName} from './navigation'
+import {FACTORY_CORE} from './navigation'
 import {Activity,Proposals,rowsOf,type Rows} from './Overview'
 import {link} from './route'
 import {SessionLine} from './Session'
@@ -56,15 +56,19 @@ const Cost = ({of}:{of?:Sum}) => of?.estimated_cost_usd == null ? <small classNa
 // An estimate, and only of the runs that have one: the sum is then a lower bound.
 const underOf = (of?:Sum) => of && 'USD, estimated · ' + of.runs + ' runs' + (of.without_estimate ? ', ' + of.without_estimate + ' without an estimate' : '')
 
-// Every project as a folder that opens it, and every registered folder that is no project the core can read, with its reason.
+// Every project as a folder that opens it, and every registered folder that is no project the core can read, with its reason. The
+// factory itself is planned: once, with the reason of the core where the registry holds its clone.
 function Folders({portfolio,overview,memory,query}:Sources) {
-  const rows = rowsOf({portfolio,overview}), errors = readOnly ? [] : ready(portfolio)?.errors ?? []
+  const rows = rowsOf({portfolio,overview}), listed = readOnly ? [] : ready(portfolio)?.errors ?? []
+  const planned = useShowPlanned(), core = listed.find(one => one.code === 'factory_itself'), errors = listed.filter(one => one.code !== 'factory_itself')
   return <Card title="Projects"><Resource of={either(portfolio,overview)} title="Projects">{() => <>
     {!rows?.length && !errors.length && <p><Availability state="no_data" text="no project is registered yet"/>{!readOnly && <> <a href={link({screen:'projects', query})}>How to register one →</a></>}</p>}
     <div className="folders">
       {rows?.map(row => <Folder key={row.project.id} row={row} memory={memory} query={query}/>)}
-      {errors.map(({folder,code,text}) => <article key={folder}><h3><Icon of="projects"/>{code === 'factory_itself' ? FACTORY_CORE : folder}</h3>
+      {errors.map(({folder,text}) => <article key={folder}><h3><Icon of="projects"/>{folder}</h3>
         <Availability state="unavailable"/> <Said text={text}/></article>)}
+      {planned && <article><h3><Icon of="projects"/>{FACTORY_CORE.name}</h3>
+        <Availability state="planned" text={FACTORY_CORE.waits}/>{core && <p><Said text={core.text}/></p>}</article>}
     </div></>}</Resource></Card>
 }
 
@@ -74,7 +78,7 @@ function Folder({row,memory,query}:{row:Row, memory:Loaded<MemoryData>, query:st
   const {id} = row.project, own = ready(memory)?.projects.find(one => one.project === id)
   // Why the memory lacks this project stands once, above the folders.
   const held = (value:ReactNode) => own ? value : memory.state === 'loading' ? 'Loading…' : <Availability state="unavailable"/>
-  return <article><div className="row"><h3><Icon of="projects"/><a href={link({screen:'project', project:id, query})}>{projectName(row.project)}</a></h3><Light of={row.light}/></div>
+  return <article><div className="row"><h3><Icon of="projects"/><a href={link({screen:'project', project:id, query})}>{id}</a></h3><Light of={row.light}/></div>
     <p><Said text={row.light?.text ?? 'Reason not available'}/></p>
     <Facts rows={[
       ...('waiting' in row ? [['Decisions due', <Value of={(row as Portfolio['projects'][number]).waiting.length}/>]] as [string,ReactNode][] : []),
