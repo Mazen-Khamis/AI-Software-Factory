@@ -10,6 +10,7 @@ import {Act} from './Act'
 import type {Op} from './actions'
 import {Card} from './Card'
 import {answered,fetchEnvelope,readOnly,useResource} from './data'
+import {link} from './route'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
 import {SignerMark,signerOf} from './Signer'
@@ -23,6 +24,15 @@ export const LIVE_PATIENCE = 10000                           // ms without an an
 function budgetText(plan:Plan) {
   const cost = plan.used.cost_usd !== null && plan.budget.cost_usd !== null ? ' · ' + usd(plan.used.cost_usd) + ' of ' + usd(plan.budget.cost_usd) + ' USD' : ''
   return plan.used.minutes + ' of ' + plan.budget.minutes + ' minutes' + cost + ' · ' + plan.used.runs + ' runs · ' + plan.used.role_runs + ' role runs'
+}
+
+// The budget as two bars, each with its numbers in words: a bar that is full or over is the core's to judge, not the page's.
+export function Budget({of:{used,budget}}:{of:Plan}) {
+  const known = used.cost_usd !== null && budget.cost_usd !== null
+  return <dl className="budget">
+    <div><dt>Time</dt><dd><meter min={0} max={budget.minutes} value={used.minutes} aria-label="Time"/> {used.minutes} of {budget.minutes} minutes</dd></div>
+    <div><dt>Estimated cost</dt><dd>{known ? <><meter min={0} max={budget.cost_usd!} value={used.cost_usd!} aria-label="Estimated cost"/> {usd(used.cost_usd!)} of {usd(budget.cost_usd!)} USD</> :
+      <span className="dim">not available</span>}</dd></div></dl>
 }
 
 // Each state of a plan as shape, word and colour together (skill command-center-ui).
@@ -128,11 +138,12 @@ function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query
   const facts:[string,ReactNode][] = [['Plan', <Value of={plan.plan}/>], ['Goal', plan.goal], ['Budget', <Value of={plan.budget.minutes + ' minutes' + (plan.budget.cost_usd === null ? '' : ' · ' + usd(plan.budget.cost_usd) + ' USD')}/>],
     ['Budget basis', plan.budget.basis], ['Used', <Value of={budgetText(plan)}/>], ['Tasks', <Value of={plan.tasks.map(task => task.id).join(', ')}/>], ['Approval', <Value of={plan.approval}/>]]
   return <article>
-    <h3><code>{plan.plan}</code></h3>
+    <h3><a href={link({screen:'plans', project, plan:plan.plan, query})}><code>{plan.plan}</code></a></h3>
     <p><b>{plan.goal}</b></p>
     <State plan={plan}/>
     <LastStop of={plan.last_stop}/>
-    <p>Approval · <Value of={plan.approval}/><br/>Budget used · {budgetText(plan)}<br/>Attempts allowed per task · {plan.attempts_max}</p>
+    <p>Approval · <Value of={plan.approval}/><br/>Runs · {plan.used.runs} · role runs {plan.used.role_runs} · attempts allowed per task {plan.attempts_max}</p>
+    <Budget of={plan}/>
     <Process read={read}/>
     <div className="controls">
       {(['approvePlan','startPlan','pausePlan','resumePlan'] as const).map(op =>
@@ -160,12 +171,14 @@ export function Audit({rows}:{rows:Plan['approved_by_plan']}) {
     <code>{when(row.created)}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code> <SignerMark of="plan"/></li>)}</ul>
 }
 
-export function Plans({id,query,audit}:{id:string, query:string, audit?:boolean}) {
+// All plans of a project, or the one its address names; `audit`: only what they approved by themselves.
+export function Plans({id,query,audit,plan:chosen}:{id:string, query:string, audit?:boolean, plan?:string}) {
   const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query)
   const session = useSession(id,query)
   return <Card title={audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}>
     <Resource of={loaded} title={'Plans of ' + id}>{data => audit ? <Audit rows={data.plans.flatMap(plan => plan.approved_by_plan)}/> : <>
-      {data.plans.map(plan => <PlanCard key={plan.plan} plan={plan} project={id} query={query} session={ready(session)}/>)}
+      {chosen && <p><a href={link({screen:'plans', project:id, query})}>← All plans of {id}</a></p>}
+      {data.plans.filter(plan => !chosen || plan.plan === chosen).map(plan => <PlanCard key={plan.plan} plan={plan} project={id} query={query} session={ready(session)}/>)}
       {!data.plans.length && <p className="dim">No plan yet. A plan appears here once it is on the default branch and approved.</p>}
     </>}</Resource>
   </Card>

@@ -1,5 +1,6 @@
 // One smoke test per route (FR-167, ADR-0028): the address opens, says where one is, and the browser reports nothing, above all
 // no refusal of the Content-Security-Policy.
+import {readFileSync} from 'node:fs'
 import {expect,test,type Page} from '@playwright/test'
 import {PROJECT,WORKSPACE,nameOf,screens,unbuilt} from '../src/navigation'
 
@@ -71,13 +72,13 @@ test('FR-174 QR-024 the dialog and a tooltip open under the policy of the server
 
 test('ADR-0028 the graph is drawn under the policy of the server, by a script that no other screen loads', async ({page}) => {
   const problems = heard(page), scripts = new Set<string>()
-  page.on('request',request => { if (request.resourceType() === 'script') scripts.add(request.url().split('/').at(-1)!.split('-')[0]) })
+  page.on('request',request => { if (request.resourceType() === 'script') scripts.add(request.url().split('/').at(-1)!.replace(/-[\w-]{8}\.js$/,'')) })
   await page.goto('/#/projects/trusscalc/engineering')
   await expect(page.locator('.chain').first()).toBeVisible()
   expect([...scripts]).toEqual(['index'])
   await page.goto('/#/projects/trusscalc/graph')
   await expect(page.locator('.drawing canvas').first()).toBeVisible()
-  expect([...scripts]).toEqual(['index','drawing'])
+  expect([...scripts]).toEqual(['index','graph-drawing'])
   for (const name of ['Focus','Impact']) {
     await page.getByRole('row').filter({hasText:'code'}).first().getByRole('button').click()
     await page.getByRole('button',{name}).click()
@@ -86,6 +87,33 @@ test('ADR-0028 the graph is drawn under the policy of the server, by a script th
       await page.locator('.drawing').screenshot({path:`${process.env.SHOTS}/graph-${name.toLowerCase()}-${theme}.png`})
       await page.getByRole('button',{name:theme === 'dark' ? 'Light theme' : 'Dark theme'}).click()
     }
+  }
+  expect(problems).toEqual([])
+})
+
+test('ADR-0028 the chart of the runs is drawn under the policy of the server, and its tooltip too', async ({page}) => {
+  const problems = heard(page)
+  await page.goto('/#/projects/trusscalc/operations')
+  const chart = page.locator('.drawing canvas')
+  await expect(chart.first()).toBeVisible()
+  await chart.first().scrollIntoViewIfNeeded()
+  await chart.first().hover()
+  if (process.env.SHOTS) await page.locator('.drawing').screenshot({path:process.env.SHOTS + '/chart-tooltip-dark.png'})
+  expect(problems).toEqual([])
+})
+
+test('#149 the open runs, with the answers of the live fixtures in place of the mock\'s', async ({page}) => {
+  const problems = heard(page)
+  for (const [address,fixture] of [['projects/trusscalc','project.live'],['projects/trusscalc/workflow','workflow.live'],['jobs/*','job.running']])
+    await page.route('**/v0/' + address,route => route.fulfill({contentType:'application/json',
+      body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/' + fixture + '.json','utf-8')}))
+  await page.setViewportSize({width:1440,height:2000})
+  await page.emulateMedia({reducedMotion:'reduce'})                    // no picture in the middle of a change of colour
+  await page.goto('/#/projects/trusscalc/operations')
+  await expect(page.getByText('◇ Queued').first()).toBeVisible()
+  if (process.env.SHOTS) for (const theme of ['dark','light']) {
+    if (theme === 'light') await page.getByRole('button',{name:'Light theme'}).click()
+    await page.screenshot({path:process.env.SHOTS + `/operations-live-${theme}.png`})
   }
   expect(problems).toEqual([])
 })
