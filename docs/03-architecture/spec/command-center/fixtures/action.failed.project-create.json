@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "platform",
+  "data": {},
+  "next": {
+    "command": "factory project create plates --confidentiality open --description=\"Checks steel plates under a load on their surface.\""
+  },
+  "error": {
+    "code": "project_step_failed",
+    "text": "the step push (push main and the records branch and set the rules of the repository) did not finish: default-branch: the push of main was refused: the connection was reset. What exists: the public repository https://github.com/owner/plates; the clone C:/work/plates; the frame on main, at 4c1d9e2. Nothing was deleted; the same command goes on from here"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

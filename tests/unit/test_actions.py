@@ -24,12 +24,13 @@ POLICY = json.loads((ROOT / "schemas" / "factory-policy-1.schema.json").read_tex
 ID = "20261213T100000Z-1a2b3c"
 EXAMPLES = {"project": "trusscalc", "task": "TASK-0004", "run": f"RUN-{ID}", "plan": f"PLN-{ID}", "blocker": f"BLK-{ID}",
             "proposal": f"PRP-{ID}", "head": "a" * 40, "before": "b" * 40, "factory": "c" * 40, "requirement": "REQ-0001",
-            "branch": "owner/topic", "decision": "retry", "folder": "a folder", "text": "a text", "question": "a question", "prepared": f"PRA-{ID}", "reason": "why", "note": "why"}
+            "branch": "owner/topic", "decision": "retry", "folder": "a folder", "text": "a text", "question": "a question", "prepared": f"PRA-{ID}",
+            "name": "plates", "confidentiality": "open", "description": "Checks plates.", "reason": "why", "note": "why"}
 SHARED = {"--help", "-h", "--project", "--repo", "--human-key", "--recording-key", "--gh", "--json", "--plain"}
 # The routes whose control on the page comes with the pages of the managers (packages 6 to 8 of the SYNAPT run). Whoever builds one
 # takes it out: the test of the page fails while a name stands here that the page offers, or that the list of the page has not.
 WAITS_FOR_ITS_PAGE = {"askGeneralManager", "askOperationsManager", "newGeneralConversation", "newOperationsConversation",
-                      "dismissGeneralAction", "dismissOperationsAction"}
+                      "dismissGeneralAction", "dismissOperationsAction", "project-create"}
 by_id = pytest.mark.parametrize("action", CATALOG, ids=lambda action: action.id)
 
 
@@ -72,13 +73,15 @@ def test_the_class_agrees_with_who_signs_and_who_may_prepare(action):
     if action.action_class == actions.APPROVAL_REQUIRED:
         assert action.signed_by in (actions.HUMAN, actions.HUMAN_OR_SESSION, actions.RECORDING_AT_WORD)
         assert not action.without_click
-    assert (action.signed_by == actions.HUMAN) <= (not action.route and not action.policy_kinds)     # never handed to a session
+    # never handed to a session: the one with a route names the command for the terminal and signs nothing (test_project_create.py)
+    assert (action.signed_by == actions.HUMAN) <= ((not action.route or action.id == "project-create") and not action.policy_kinds)
 
 
 @pytest.mark.req("FR-196", "FR-199")
 def test_the_actions_open_to_a_manager_are_the_first_scope():
-    """To create a project and to ask for a plan draft are no operations of the core yet: they have no entry."""
-    assert {action.id for action in CATALOG if action.prepared_by} == {"submitIntent", "answerQuestions", "startPlan", "pausePlan", "resumePlan"}
+    """To ask for a plan draft is no operation of the core yet: it has no entry. A project is prepared for the workspace only."""
+    assert actions.BY_ID["project-create"].prepared_by == (actions.GENERAL_MANAGER,)
+    assert {action.id for action in CATALOG if action.prepared_by} == {"project-create", "submitIntent", "answerQuestions", "startPlan", "pausePlan", "resumePlan"}
 
 
 @pytest.mark.req("FR-196", "FR-191")
@@ -155,8 +158,8 @@ def test_the_list_of_the_page_is_the_output_of_its_generator():
 @pytest.mark.req("FR-196")
 def test_the_page_starts_only_actions_of_the_catalog_and_offers_each_of_them():
     sources = {path.name: path.read_text(encoding="utf-8") for path in PAGE.glob("*.ts*") if ".test." not in path.name and path.name != "harness.tsx"}
-    listed = set(re.findall(r'^  "(\w+)": \{"label"', sources.pop("actions.ts"), flags=re.M))
-    used = set(re.findall(r'\bop="(\w+)"', "".join(sources.values())))
+    listed = set(re.findall(r'^  "([\w-]+)": \{"label"', sources.pop("actions.ts"), flags=re.M))
+    used = set(re.findall(r'\bop="([\w-]+)"', "".join(sources.values())))
     used |= set(re.findall(r"'(\w+Plan)'", sources["Plans.tsx"]))                # the controls of a plan come from one list
     assert used | WAITS_FOR_ITS_PAGE == listed and not used & WAITS_FOR_ITS_PAGE
     # one place sends, with the route of the list; the question of the assistant has its own entry and sends no action

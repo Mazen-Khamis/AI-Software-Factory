@@ -146,7 +146,8 @@ def _github_or_none(context: Context):
 
 
 def init(context: Context, *, dry_run: bool, agent: str | None, confidentiality: str | None,
-         confirm: Callable[[str], bool], present: Callable[[project_init.Plan, list[str], bool], None]) -> Result:
+         confirm: Callable[[str], bool], present: Callable[[project_init.Plan, list[str], bool], None],
+         readme: bytes | None = None) -> Result:
     """Set up a clone as a project: the plan, then every open step, each after a confirmation (FR-175, FR-176).
 
     Without --dry-run the guard comes first (ADR-0014, SR-048): nothing is read
@@ -157,12 +158,13 @@ def init(context: Context, *, dry_run: bool, agent: str | None, confidentiality:
     pull request (ADR-0009). A file that exists is never replaced. The plan is
     made again after every step, so a repeated run finds what the run before
     it left and goes on from there. `confirm` asks the person a question; `present` shows the plan with the files written.
+    `readme` is the README of a project that `factory project create` makes; one that exists stays.
     """
     if not dry_run:
         guard.require()
     inputs = project_init.Inputs(agent=agent, confidentiality=confidentiality,
                                  human_public_key=_public_key(context.config.human_key),
-                                 recording_public_key=_public_key(context.config.recording_key), human_key=context.config.human_key)
+                                 recording_public_key=_public_key(context.config.recording_key), human_key=context.config.human_key, readme=readme)
     github = _github_or_none(context)
     made = project_init.plan(context.project, github, inputs, context.clock, context.config.repo)
     written: list[str] = []

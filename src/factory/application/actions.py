@@ -44,6 +44,10 @@ DECISION = Input("decision", "retry|abandon", choices=("retry", "abandon"))
 TEXT, REASON, NOTE = Input("text", longest=4000), Input("reason", longest=500), Input("note", longest=500)
 QUESTION, PREPARED = Input("question", longest=2000), Input("prepared", rf"PRA-{_ID}")
 FOLDER, COMMIT = Input("folder"), r"[0-9a-f]{40}"
+# the name of a new project: of a repository, a folder and a frame at once, so none that Windows keeps for a device
+NEW_PROJECT = Input("name", r"(?!(?:con|prn|aux|nul|com\d|lpt\d)(?![a-z0-9-]))[a-z0-9][a-z0-9-]{0,99}")
+CONFIDENTIALITY = Input("confidentiality", "open|restricted|local", choices=("open", "restricted", "local"))
+DESCRIPTION = Input("description", longest=2000)
 
 
 @dataclass(frozen=True)
@@ -259,6 +263,14 @@ CATALOG = (
               function="factory.application.plan.plan_resume", options=("--reason",), bound_to="the state of the plan",
               policy_kinds=("plan-control",), signed_by=RECORDING_AT_WORD, owner=True, prepared_by=MANAGERS, route=_PLAN + "/resume",
               words=("plan", "resume", "{plan}", "--session")),
+    _approval("project-create", "Create a project", command="project create",
+              typed='project create {name} --confidentiality {confidentiality} --description "<description>"',
+              effect="Creates the repository on GitHub with your login, clones it, sets it up as a project, pushes it and registers it; "
+                     "the command center gives the command for the terminal and creates nothing.",
+              inputs=(NEW_PROJECT, CONFIDENTIALITY, DESCRIPTION), function="factory.application.project_create.project_create",
+              options=("--agent",), bound_to="a name that no registered project has", signed_by=HUMAN, prepared_by=(GENERAL_MANAGER,),
+              route="/v0/new-projects/{name}/{confidentiality}",
+              words=("project", "create", "{name}", "--confidentiality", "{confidentiality}", "--description={description}", "--session")),
     _approval("session-open", "Open a session", command="session open", typed="session open", options=("--plan",),
               effect="Makes a key that signs for the person under the policy for a limited time.", signed_by=HUMAN,
               function="factory.application.session.session_open"),

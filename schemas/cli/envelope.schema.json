@@ -43,6 +43,7 @@
         "session open",
         "session status",
         "session close",
+        "project create",
         "projects add",
         "projects list",
         "projects remove",

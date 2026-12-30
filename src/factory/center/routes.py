@@ -146,7 +146,7 @@ def perform(adapter, plans: plans_service.PlanService | None, running: jobs.Jobs
             given: dict[str, str]) -> tuple[int, dict[str, Any]]:
     """The operation for the project it names, or the project of its run, as status and answer: refused without a session if
     it needs one; a job for a long operation."""
-    if action.manager and "project" not in given:
+    if "project" not in given and "run" not in given:      # of the workspace: a conversation, or a project that is not there yet
         return _of_a_manager(None, running, action, given)
     located = adapter.locate("action", project=given.get("project"), run=given.get("run"))
     if isinstance(located, dict):

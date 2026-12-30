@@ -11,10 +11,12 @@
       "id": "ANS-20261230T092700Z-0000c7",
       "at": "2026-12-30T09:27:00Z",
       "question": "I want to create a project.",
-      "answer": "Tell me its name, what it is for and whether its content may go to a model provider. I cannot prepare the creation of a project yet; a clone that is set up already is registered with `factory projects add \"<folder>\"`.",
+      "answer": "I prepared an open project with the name plates, as you described it to me before. Open means that everybody can read the repository. Open the prepared action to read and correct it; nothing is created before you confirm it.",
       "error": null,
       "sources": [],
-      "prepared": [],
+      "prepared": [
+        "PRA-20261230T092700Z-0000c7"
+      ],
       "usage": {
         "model": "claude-haiku-5-5",
         "input_tokens": 6200,
