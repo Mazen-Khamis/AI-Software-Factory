@@ -1,6 +1,6 @@
 # ADR-0025: Every Action Is Defined Once, With One of Three Classes
 
-Status: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #186). Decision A-1, gaps G-02 and G-04 and RC-P3 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Builds on [ADR-0018](ADR-0018-actions-from-the-browser.md) and [ADR-0022](ADR-0022-session-at-server-start.md); the text of no accepted record changes. [ADR-0026](ADR-0026-role-registry.md) and [ADR-0027](ADR-0027-prepared-actions.md) belong to it. No shipped file changes. Follows the [architecture principles](../principles.md).
+Status: accepted, 30 Dec 2026, Mazen Khamis, with RC-025, option B as proposed; open point 1: no, a pre-authorised action needs no open session; open point 2: yes, the pause works without a session, in a change of its own. The changes named under "What would have to change first" are made by RC-025 and vision 1.4. Before: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #186). Decision A-1, gaps G-02 and G-04 and RC-P3 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Builds on [ADR-0018](ADR-0018-actions-from-the-browser.md) and [ADR-0022](ADR-0022-session-at-server-start.md); the text of no accepted record changes. [ADR-0026](ADR-0026-role-registry.md) and [ADR-0027](ADR-0027-prepared-actions.md) belong to it. No shipped file changes. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -32,7 +32,7 @@ FR-195 (command line and server reach the same operations), IR-021 (every action
 | C. The classes as words of the signed policy | the owner could move an action from one class to another | every policy is signed again, core and gate change and are shipped (ADR-0008); a policy could turn an approval into a routine step |
 | D. A policy engine, for example Open Policy Agent | made for such rules | a second language and a new dependency for about forty fixed rows; the gate runs with the standard library only |
 
-## Decision (proposed)
+## Decision
 
 Option B.
 
@@ -124,4 +124,4 @@ None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b)
 
 ## Accepted by
 
-Open
+Mazen Khamis, 30 Dec 2026, with RC-025

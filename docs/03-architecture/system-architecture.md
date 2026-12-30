@@ -18,10 +18,11 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0008](adr/ADR-0008-key-retirement-and-shipped-files.md) | How a key leaves the list of signers, the committer times of the records branch, and how the shipped files of a project are replaced in stage A; changes ADR-0006, point 3, and adds to ADR-0005, point 7 (accepted) |
 | [ADR-0023](adr/ADR-0023-ship-command.md) | The exception of ADR-0008 for the shipped files as one command, `factory ship` (accepted) |
 | [ADR-0024](adr/ADR-0024-recorded-reason-of-a-stop.md) | A signed record of why a plan or a run stopped (accepted) |
-| [ADR-0025](adr/ADR-0025-action-catalog.md) | One catalog of all actions with three classes: read-only, pre-authorised, approval required (proposed) |
-| [ADR-0026](adr/ADR-0026-role-registry.md) | The roles in one registry, as data that grants no right (proposed) |
-| [ADR-0027](adr/ADR-0027-prepared-actions.md) | The General Manager prepares actions; the person confirms, the core acts (proposed) |
+| [ADR-0025](adr/ADR-0025-action-catalog.md) | One catalog of all actions with three classes: read-only, pre-authorised, approval required (accepted) |
+| [ADR-0026](adr/ADR-0026-role-registry.md) | The roles in one registry, as data that grants no right (accepted) |
+| [ADR-0027](adr/ADR-0027-prepared-actions.md) | The General Manager prepares actions; the person confirms, the core acts (accepted) |
 | [ADR-0028](adr/ADR-0028-frontend-libraries-of-the-v7-concept.md) | The libraries of the frontend for the V7 concept: React Router, TanStack Query, Radix UI, Playwright, Cytoscape.js, ECharts; no Monaco, Storybook or Tailwind yet; the backend unchanged (accepted) |
+| [ADR-0029](adr/ADR-0029-project-creation-and-operations-manager.md) | A project is created from the command center with its repository, by the core with the owner's GitHub login; every project has an Operations Manager (accepted) |
 
 The other decisions are listed in section 7.
 
