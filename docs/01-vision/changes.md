@@ -2,6 +2,23 @@
 
 Changes to [vision.md](vision.md), newest first. Before draft 7, changes were not recorded here.
 
+## Version 1.4 – SYNAPT: workspace, managers, registry, graphs – 30 Dec 2026
+
+Decided by the owner on 30 Dec 2026 after using the first screens of the new frontend and the concept SYNAPT V7 (PR #216, ADR-0028).
+
+- Product name SYNAPT; the repository keeps its name for now (section 18).
+- Section 2: workspace and project levels of the command center, Factory Core as a project, settings that show every connection.
+- Section 3: a General Manager for the workspace and an Operations Manager per project as partners in conversation; R1 allows adjusting agents and skills through approved revisions; new rule R9: a manager's answer is not a source of state, and a conversation never approves by itself.
+- Section 4: the engineering network from top to bottom, zoomable and focusable; the memory as a graph with provenance.
+- Section 5: an identity of its own, dark and light; function before polish; the concept is not a template.
+- Section 8: J1 starts with the General Manager and creates the repository on GitHub.
+- Section 9: three classes of action from one catalog; the two managers in the table of roles.
+- Section 11: the command center of the MVP follows section 2; new stage C.2 part 3 SYNAPT before C.3; "not in the MVP" narrowed (the managers and the agent team graph are in, learning stays out).
+- Section 16: N6 narrowed to free conversation among agents and self-changing agents.
+- Section 18: open questions on the name of the repository, the symbol and the managers' provider.
+
+Requirements follow with RC-025; ADR-0025 to ADR-0027 are decided with it.
+
 ## Version 1.3 – C.2 is the user experience, hosting moves to C.3 (RC-021) – 26 Dec 2026
 
 Approved by the owner, Mazen Khamis, with RC-021, 26 Dec 2026.
