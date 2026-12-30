@@ -26,7 +26,7 @@ from factory import roles
 from factory.programs import program
 from factory.records import state_of
 from factory.records_branch import Record
-from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, at_commit, current_states, read_task
+from factory.status import FRAME_PATH, SIGNERS_PATH, ArtifactError, _artifact, at_commit, current_states, read_task, role_refusal
 from factory.task_branch import branch_name
 
 MAX_ATTEMPTS = 3                 # correction attempts a plan may allow at most (the owner's decision 3 of 13 Dec 2026)
@@ -97,7 +97,14 @@ def summary_lines(repo, commit: str, plan: dict[str, Any]) -> list[str]:
     lines.append(f"  budget: {budget['minutes']} minutes of runs, {money(budget['cost_usd'])}; up to {plan['attempts']['max']} "
                  f"correction attempts per task ({plain(budget['basis'])})")
     lines += [plain(line) for line in roles.team_lines(plan.get("team", []))]          # the roles the rules chose (FR-185)
-    return lines
+    refusal = review_refusal(repo, commit, plan)
+    return [*lines, f"  {refusal}"] if refusal else lines
+
+
+def review_refusal(repo, commit: str, plan: dict[str, Any]) -> str | None:
+    """Why the plan cannot be worked off: its team reviews every change, and no role may read this project (issue #195)."""
+    refusal = role_refusal(repo, commit) if roles.reviewing(plan.get("team", [])) else None
+    return refusal and f"the plan {plan['id']} does not run, because its team reviews every change: {refusal}"
 
 
 def plain(text: str) -> str:

@@ -109,7 +109,7 @@ ROLES_OF_KIND = {
     "plan-control": (ROLE_FACTORY,),                 # pause and resumption of a plan (RC-015, proposed)
     "role-run": (ROLE_FACTORY,),                     # a run of a role of the team, and its review (RC-016, proposed): the core
     "review": (ROLE_FACTORY,),                       # writes them with the recording key; a role holds no key
-    "stop": (ROLE_FACTORY,),                         # why a plan or a run stopped (ADR-0024, proposed; application.stops)
+    "stop": (ROLE_FACTORY,),                         # why a plan or a run stopped (ADR-0024; application.stops)
 }
 
 EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")

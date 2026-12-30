@@ -21,6 +21,7 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0025](adr/ADR-0025-action-catalog.md) | One catalog of all actions with three classes: read-only, pre-authorised, approval required (proposed) |
 | [ADR-0026](adr/ADR-0026-role-registry.md) | The roles in one registry, as data that grants no right (proposed) |
 | [ADR-0027](adr/ADR-0027-prepared-actions.md) | The General Manager prepares actions; the person confirms, the core acts (proposed) |
+| [ADR-0028](adr/ADR-0028-frontend-libraries-of-the-v7-concept.md) | The libraries of the frontend for the V7 concept: React Router, TanStack Query, Radix UI, Playwright, Cytoscape.js, ECharts; no Monaco, Storybook or Tailwind yet; the backend unchanged (accepted) |
 
 The other decisions are listed in section 7.
 

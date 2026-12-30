@@ -27,10 +27,10 @@ from factory import role_output
 from factory import roles
 from factory.programs import program
 from factory.records import form_problem, new_record_id
-from factory.records_branch import Record
+from factory.records_branch import DEFAULT_BRANCH, Record
 from factory.role_output import CHANGES_REQUESTED, NO_PATH, NOT_REPORTED, OK
 from factory.secret_forms import SECRETS
-from factory.status import read_task
+from factory.status import read_task, role_refusal
 
 SEVERITIES = ("blocking", "should", "note")
 VERDICTS = (OK, CHANGES_REQUESTED)
@@ -219,6 +219,9 @@ class RoleRunner:
             raise RoleRefused(f"the {role.name} is selected and shown, but not built yet: it runs nothing")
         if names_the_owner(access.credential, self.forbidden):
             raise RoleRefused(f"the credential of the {role.name} names the owner's own key or login; a role never uses it")
+        refusal = role_refusal(self.repo, self._git("rev-parse", "--verify", f"refs/heads/{DEFAULT_BRANCH}").strip())
+        if refusal:
+            raise RoleRefused(refusal)
         found = self.records.read_records()
         order, run, evidence, plan = self._change(found, run_id)
         if run["provenance"]["model_reported"] == access.model:

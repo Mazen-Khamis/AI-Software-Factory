@@ -25,6 +25,7 @@ from typing import Any
 
 import yaml
 
+from factory import bounded_run
 from factory import plan as plan_module
 from factory import roles, shell
 from factory.application import overview as overview_view
@@ -39,6 +40,7 @@ WORKFLOW = "factory-draft.yml"
 RUN_TITLE = "draft {}"
 MAX_DRAFTS = 3                                   # rejected drafts after which the branch is left to the human
 LIMITS = {"turns": 40, "time_minutes": 20}       # of one phase of the drafting job
+ANSWER_WITHIN = 60                               # seconds one call of the remote may take
 COMMIT = re.compile(r"[0-9a-f]{40}")
 _UNSET = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
 
@@ -330,8 +332,8 @@ def delete(repo: Path | str, remote: str, draft: Draft) -> None:
 def remove_branch(repo: Path | str, remote: str, branch: str, head: str) -> None:
     """Remove a branch on the remote and here, only while it is at `head`; what an interrupted removal left goes as well."""
     if _remote_head(repo, remote, branch) is not None:
-        pushed = _git(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{branch}:{head}", remote,
-                      "--delete", f"refs/heads/{branch}", user_config=True)
+        pushed = _ask_remote(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{branch}:{head}", remote,
+                             "--delete", f"refs/heads/{branch}")
         if pushed.returncode != 0:
             raise DraftError(f"the branch {branch} could not be deleted on {remote}: {_text(pushed.stderr)}")
     _git(repo, "update-ref", "-d", f"refs/heads/{branch}", head)
@@ -388,7 +390,7 @@ def fetch(repo: Path | str, remote: str, commit: str) -> None:
     """The commit of the remote is in this clone afterwards; no branch moves."""
     if _git(repo, "cat-file", "-e", f"{commit}^{{commit}}").returncode == 0:
         return
-    fetched = _git(repo, "fetch", "--quiet", remote, commit, user_config=True)
+    fetched = _ask_remote(repo, "fetch", "--quiet", remote, commit)
     if fetched.returncode != 0:
         raise DraftError(f"{commit} could not be fetched from {remote}: {_text(fetched.stderr)}")
 
@@ -439,6 +441,16 @@ def _git(repo: Path | str, *args: str, env: dict[str, str] | None = None, stdin:
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
+def _ask_remote(repo: Path | str, *args: str) -> subprocess.CompletedProcess:
+    """A call that speaks to the remote, ended with all it started after ANSWER_WITHIN seconds; it can ask nothing at the terminal."""
+    command, environment = git_call(repo, *args, user_config=True)
+    try:
+        return bounded_run.run(command, ANSWER_WITHIN, environment)
+    except bounded_run.Ended:
+        unsure = "; it may have arrived all the same" if args[0] == "push" else ""
+        return subprocess.CompletedProcess(command, 1, b"", f"no answer within {ANSWER_WITHIN} seconds{unsure}".encode())
+
+
 def _out(repo: Path | str, *args: str, **options: Any) -> str:
     done = _git(repo, *args, **options)
     if done.returncode != 0:
@@ -458,8 +470,10 @@ def _show(repo: Path | str, commit: str, path: str) -> bytes:
 
 
 def _remote_head(repo: Path | str, remote: str, branch: str) -> str | None:
-    listed = _out(repo, "ls-remote", "--heads", remote, f"refs/heads/{branch}", user_config=True)
-    return listed_head(listed, f"refs/heads/{branch}")
+    listed = _ask_remote(repo, "ls-remote", "--heads", remote, f"refs/heads/{branch}")
+    if listed.returncode != 0:
+        raise DraftError(f"git ls-remote: {_text(listed.stderr) or 'failed'}")
+    return listed_head(_text(listed.stdout), f"refs/heads/{branch}")
 
 
 def _tree_with(repo: Path | str, parent: str, files: dict[str, bytes | None]) -> str:
@@ -487,8 +501,8 @@ def _sign(repo: Path | str, tree: str, parent: str, message: str, key: Path | st
 
 def _push(repo: Path | str, remote: str, branch: str, commit: str, old: str) -> None:
     """Push the commit as the branch, only if the remote still has `old` there; then move the local branch."""
-    pushed = _git(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{branch}:{old}", remote,
-                  f"{commit}:refs/heads/{branch}", user_config=True)
+    pushed = _ask_remote(repo, "push", "--no-verify", "--quiet", f"--force-with-lease=refs/heads/{branch}:{old}", remote,
+                         f"{commit}:refs/heads/{branch}")
     if pushed.returncode != 0:
-        raise DraftError(f"the push of {branch} to {remote} was refused: {_text(pushed.stderr)}")
+        raise DraftError(f"the push of {branch} to {remote} did not succeed: {_text(pushed.stderr)}")
     _out(repo, "update-ref", f"refs/heads/{branch}", commit, old)

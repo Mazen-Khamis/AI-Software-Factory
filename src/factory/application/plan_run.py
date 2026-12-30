@@ -11,8 +11,8 @@ overlap, which the controller enforces (FR-184). A failed verification is
 followed by a correction attempt, a passed change whose base the default branch
 has left by a restart (FR-182, FR-184): the controller finds both from the
 records (plan.follow_up).
-The plan stops at a pause, at its budget and at every blocker. Every end of `plan run` is an `End`: a code, the text and
-the next step. None is silent (issue #139).
+The plan stops at a pause, at its budget, at every blocker, and where no role may read the project (issue #195). Every end
+of `plan run` is an `End`: a code, the text and the next step. None is silent (issue #139).
 """
 
 from __future__ import annotations
@@ -52,9 +52,9 @@ class Look:
     reviews: list[str] = field(default_factory=list)          # passed changes without an approval: grade them in a session
     merges: list[str] = field(default_factory=list)           # approved changes on the current base: merge them
     starts: list[str] = field(default_factory=list)           # tasks that may start now, in the order of the plan
-    stop: str | None = None                                   # why the plan stops: a pause, its budget, a blocker
-    stop_code: str | None = None                              # PAUSED, BUDGET or BLOCKED
-    stop_record: str | None = None                            # the pause or the blocker
+    stop: str | None = None                                   # why the plan stops: a pause, its budget, a blocker, the level
+    stop_code: str | None = None                              # NOT_OPEN, PAUSED, BUDGET or BLOCKED
+    stop_record: str | None = None                            # the pause or the blocker; none for NOT_OPEN
     others: list[str] = field(default_factory=list)           # open runs of other work: only one run executes at a time
 
     @property
@@ -71,7 +71,7 @@ class Look:
         """Whether `plan run` has something to do or to try; what it cannot do ends it with the reason."""
         return self.stop is None and bool(self.in_flight or self.reviews or self.merges or self.starts)
 
-    def stopped_by(self, code: str, record: str, text: str) -> None:
+    def stopped_by(self, code: str, record: str | None, text: str) -> None:
         """The first stop found is the one that is named."""
         if self.stop is None:
             self.stop_code, self.stop_record, self.stop = code, record, text
@@ -94,6 +94,7 @@ class End:
 FINISHED, PAUSED, BLOCKED, BUDGET = "finished", "paused", "blocked", "budget_exceeded"
 APPROVAL, WAITS, REVIEW_FAILED = "waits_for_approval", "waits", "review_failed"
 START_REFUSED, MERGE_REFUSED, NO_GITHUB = "start_refused", "merge_refused", "github_unreachable"
+NOT_OPEN = "project_not_open"           # the team reviews, and no role may read a project of this confidentiality (issue #195)
 
 
 def finished_text(plan_id: str, seen: Look) -> str:
@@ -110,6 +111,9 @@ def look(repo: Path | str, records: list, head: str, plan: dict[str, Any], every
     the runs and `known`, the merge commits it asked Git for already."""
     plan_id = plan["id"]
     found = Look()
+    refusal = plan_module.review_refusal(repo, head, plan)
+    if refusal:
+        found.stopped_by(NOT_OPEN, None, refusal)
     paused = plan_module.paused_by(records, plan_id)
     if paused is not None:
         found.stopped_by(PAUSED, paused.id, f"the plan {plan_id} is paused by {paused.id} ({paused.data['reason']}); nothing of it "

@@ -89,7 +89,9 @@ def test_issue_148_a_stopped_plan_with_tasks_left_is_never_finished_and_a_new_se
     until(lambda: not service.process(PLAN)["running"])
     seen, restarted = live_of(made, service), live_of(made)
     assert seen["state"]["code"] == restarted["state"]["code"] == "waits_for_approval"
-    assert seen["last_activity"] == restarted["last_activity"] == {"at": made.records()[-1].data["created"], "record": made.records()[-1].id}
+    *_, activity, stop = made.records()                                          # a stop is no activity (ADR-0024)
+    assert stop.kind == "stop" and activity.kind != "stop"
+    assert seen["last_activity"] == restarted["last_activity"] == {"at": activity.data["created"], "record": activity.id}
     assert seen["process"]["running"] is False and seen["process"]["ended"] and restarted["process"] is None
     assert restarted["folder"] == str(made.project.repo)
 

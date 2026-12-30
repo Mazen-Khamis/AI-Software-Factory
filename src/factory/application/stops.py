@@ -1,4 +1,4 @@
-"""Why a plan, or the run of a single task, stopped (issue #151): no end is silent. ADR-0024, proposed.
+"""Why a plan, or the run of a single task, stopped (issue #151): no end is silent. ADR-0024.
 
 Every stop of `plan run`, and every refusal or error of `run`, `resume` and `verify` that wrote no blocker, is kept twice:
 
@@ -6,7 +6,7 @@ Every stop of `plan run`, and every refusal or error of `run`, `resume` and `ver
 - as a record `stop` on the records branch, signed with the recording key, once for the same reason in the same state of the
   project, so that the watcher of the server, which tries again, fills nothing. An older gate refuses every merge of a branch
   that holds a kind it does not know (ADR-0006, point 3). So the record is written only where the gate of the project, here
-  and on origin, and the rule of this core know the kind; until then the note is all there is.
+  and on origin, and the rule of this core know the kind; until the gate is shipped the note is all there is.
 
 A process that was killed says nothing. What it began stays noted, and its lock (`application.alone`) is free: whoever reads
 says so, and the next process that takes the lock writes it down.

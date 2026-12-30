@@ -12,11 +12,25 @@ import pytest
 
 from factory import merge_rule, programs, records
 from factory.application.answer import translate
-from factory.programs import program
+from test_merge_rule import COPY, gate
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "src" / "factory"
 pytestmark = pytest.mark.req("SR-007")
+
+
+# The lookup of the factory, the one `merge_rule.py` holds, and the one of the shipped gate script: one rule, the same cases.
+LOOKUPS = {"factory.programs": (programs, "program"), "merge_rule": (merge_rule, "_program"), "gate script": (gate, "_program")}
+
+
+@pytest.fixture(params=LOOKUPS)
+def program(request, monkeypatch):
+    """Each lookup in turn, as on Windows."""
+    module, name = LOOKUPS[request.param]
+    monkeypatch.setattr(module, "WINDOWS", True)
+    module._find.cache_clear()
+    yield getattr(module, name)
+    module._find.cache_clear()
 
 
 @pytest.fixture
@@ -42,7 +56,7 @@ def search(monkeypatch, *entries):
 
 
 @pytest.mark.parametrize("name", ["git", "gh"])
-def test_a_program_in_the_current_folder_is_never_taken(folders, monkeypatch, name):
+def test_a_program_in_the_current_folder_is_never_taken(program, folders, monkeypatch, name):
     project, installed = folders
     for here in ("", ".", os.path.join("..", "project"), project, f"{project}{os.sep}"):
         search(monkeypatch, here, installed)
@@ -59,7 +73,7 @@ def test_with_none_on_path_nothing_is_started_and_the_answer_names_the_missing_t
     assert "git.exe is in no folder of PATH; the current folder" in answer.text
 
 
-def test_a_changed_path_is_searched_again_and_a_changed_folder_is_not(folders, monkeypatch, tmp_path):
+def test_a_changed_path_is_searched_again_and_a_changed_folder_is_not(program, folders, monkeypatch, tmp_path):
     project, installed = folders
     search(monkeypatch, installed)
     first = program("git")
@@ -73,7 +87,7 @@ def test_a_changed_path_is_searched_again_and_a_changed_folder_is_not(folders, m
     assert program("git") == str(other / "git.exe")
 
 
-def test_a_batch_file_is_not_taken_for_the_program_unless_somebody_names_it(folders, monkeypatch, tmp_path):
+def test_a_batch_file_is_not_taken_for_the_program_unless_somebody_names_it(program, folders, monkeypatch, tmp_path):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     plant(scripts / "gh.cmd")
@@ -86,13 +100,61 @@ def test_a_batch_file_is_not_taken_for_the_program_unless_somebody_names_it(fold
 
 @pytest.mark.skipif(sys.platform != "win32", reason="how Windows itself looks for a program")
 def test_on_windows_a_bare_name_in_a_process_of_the_factory_does_not_run_the_planted_program(tmp_path, monkeypatch):
-    """`merge_rule.py` starts `git` by its bare name; whoami.exe, planted as git.exe, answers with another text."""
+    """whoami.exe, planted as git.exe, answers with another text; also without the variable, and with the folder in PATH."""
     shutil.copy(Path(os.environ["SYSTEMROOT"]) / "System32" / "whoami.exe", tmp_path / "git.exe")
     monkeypatch.chdir(tmp_path)
     assert merge_rule._git(tmp_path, "--version").stdout.startswith(b"git version")
-    assert subprocess.run([program("git"), "--version"], capture_output=True).stdout.startswith(b"git version")
-    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath")                        # the defect: what Windows does without it
-    assert not merge_rule._git(tmp_path, "--version").stdout.startswith(b"git version")
+    assert subprocess.run([programs.program("git"), "--version"], capture_output=True).stdout.startswith(b"git version")
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath")
+    monkeypatch.setenv("PATH", os.pathsep.join(["", ".", str(tmp_path), os.environ["PATH"]]))
+    assert merge_rule._git(tmp_path, "--version").stdout.startswith(b"git version")
+    assert not subprocess.run(["git", "--version"], capture_output=True).stdout.startswith(b"git version")     # the defect
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    """The workspace of the job with planted programs, and the environment `approval-gate` gives the shipped script."""
+    for name in ("git", "gh", "ssh-keygen"):
+        (tmp_path / name).write_text('#!/bin/sh\necho planted >> "$PLANTED"\n', encoding="utf-8")
+        (tmp_path / name).chmod(0o755)
+    env = {**os.environ, "PLANTED": str(tmp_path / "planted.log"), "HEAD_SHA": "4" * 40, "PULL_REQUEST": "7", "DEFAULT_BRANCH": "main",
+           "GITHUB_REPOSITORY": "owner/trusscalc", "GITHUB_REPOSITORY_ID": "1", "GITHUB_OUTPUT": "",
+           "DEFINITION_SHA": "5" * 40, "REPOSITORY_ID": "1", "RUN_ID": "2", "RUN_ATTEMPT": "1"}
+
+    def job(path, *arguments):
+        branch = "owner/topic" if arguments else "task/TASK-0001/RUN"
+        done = subprocess.run([sys.executable, str(COPY), *arguments], cwd=tmp_path, env={**env, "PATH": path, "HEAD_REF": branch},
+                              capture_output=True, text=True)
+        assert not (tmp_path / "planted.log").exists() and "passed for" not in done.stdout, done
+        return done
+    return job
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the gate runs on Linux; the planted programs are scripts")
+def test_the_shipped_gate_script_runs_its_programs_from_path_and_none_of_its_workspace(workspace):
+    """As in GitHub Actions: a process of its own, an absolute PATH, here with the workspace before it."""
+    done = workspace(os.pathsep.join(["", ".", os.environ["PATH"]]))
+    assert done.returncode == 1 and "the default branch cannot be read at HEAD" in done.stdout, done     # the real git answered
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the gate runs on Linux; the planted programs are scripts")
+@pytest.mark.parametrize("path", ["", ".", "/nowhere"])
+@pytest.mark.parametrize("arguments", [(), ("--owner-verify", "result.json")])
+def test_a_missing_program_makes_the_gate_refuse(workspace, tmp_path, path, arguments):
+    done = workspace(path, *arguments)
+    assert done.returncode == 1 and "git is in no folder of PATH" in done.stderr, done
+    assert not (tmp_path / "result.json").exists()
+
+
+@pytest.mark.parametrize("module", [merge_rule, gate], ids=lambda module: module.__name__)
+def test_a_missing_gh_is_an_answer_github_did_not_give_and_a_missing_ssh_keygen_ends_the_check(module, tmp_path, monkeypatch):
+    """Without ssh-keygen no policy verifies. Were that a problem of the policy, a rejection of a session would no longer count."""
+    monkeypatch.setattr(module, "_show", lambda *a: b"schema: factory/policy/1\nsession: {approves: [change], tasks: all}\n")
+    search(monkeypatch, tmp_path)
+    with pytest.raises(module.GitHubError, match="could not be run"):
+        module.GhCommand("owner/trusscalc", 1, "main").gh_version()
+    with pytest.raises(FileNotFoundError, match="ssh-keygen"):
+        module._policy(tmp_path, "0" * 40, tmp_path / "signers", ("owner@role-human",))
 
 
 def test_every_process_of_the_factory_keeps_the_current_folder_out_of_what_it_starts():
@@ -106,8 +168,7 @@ def test_every_process_of_the_factory_keeps_the_current_folder_out_of_what_it_st
 
 BY_NAME = {"git", "gh", "ssh-keygen", "ssh-add", "ssh", "gitleaks", "docker", "claude", "cmd", "powershell", "taskkill", "netstat"}
 # These import nothing of the factory where they start Git; on Windows the variable keeps the current folder out.
-ALONE = {"src/factory/merge_rule.py": "shipped to projects (ADR-0008)",
-         "tools/check_protected_files.py": "standard library only, runs in the workflow",
+ALONE = {"tools/check_protected_files.py": "standard library only, runs in the workflow",
          "tools/owner/common.py": "checks the checkout before anything of the package is imported",
          "tools/measure_load.py": "imports the factory first, and counts programs through PATH"}
 
@@ -124,5 +185,5 @@ def test_no_file_starts_a_program_by_its_bare_name():
     files = [file for file in [*PACKAGE.rglob("*.py"), *(ROOT / "tools").rglob("*.py")] if "project_files" not in file.parts]
     found = {file.relative_to(ROOT).as_posix(): bare_starts(file.read_text(encoding="utf-8")) for file in files}
     assert {name for name, starts in found.items() if starts} == set(ALONE)
-    for name in set(ALONE) - {"src/factory/merge_rule.py", "tools/measure_load.py"}:
+    for name in set(ALONE) - {"tools/measure_load.py"}:
         assert re.search(r'^os\.environ\["NoDefaultCurrentDirectoryInExePath"\] = "1"$', (ROOT / name).read_text(encoding="utf-8"), re.M), name

@@ -14,6 +14,7 @@ from factory.application.views import (
     AGENT, MERGED, REVIEW, TO_MERGE, VERIFICATION, _git, abandoned_tasks, brief, default_head, merge_commit, phase_of,
     recorded_stop, run_summary, run_views,
 )
+from factory.session import counts_until
 from factory.status import (
     ArtifactError, ProjectRefused, Waiting, at_commit, current_states, derived_status, read_frame, read_requirement,
     read_task, start_permission,
@@ -107,8 +108,10 @@ def waits(repo: Path | str, records, command: Callable[[str], str], known: dict 
              f'decide {blocker.id} retry --note "<why>"')
     for view in views:
         if phases[view.run] == TO_MERGE and not overdue(view):
+            until = counts_until(view.approvals, records)
             item("merge", view.task, view.run, view.approvals[-1].id,
-                 f"the change {view.head} of {view.task} is approved with {view.approvals[-1].id} and not merged",
+                 f"the change {view.head} of {view.task} is approved with {view.approvals[-1].id} and not merged"
+                 + (f"; an approval of a session, it counts until {until}" if until else ""),
                  f"merge {view.run}")
     for view in views:
         if phases[view.run] in (AGENT, VERIFICATION) and not overdue(view):

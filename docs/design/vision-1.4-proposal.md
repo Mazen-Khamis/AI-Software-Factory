@@ -110,7 +110,7 @@ Records this needs: ADR-0025 action catalog and action classes (A-1, G-04); ADR-
 
 | Window | Content |
 | --- | --- |
-| 27 Dec – 5 Jan | Owner: decide this proposal; vision 1.4 (RC-022); ADR-0025 to ADR-0027 as proposals by the agent, accepted by the owner |
+| 27 Dec – 5 Jan | Owner: decide this proposal; vision 1.4, RC-P (proposal); ADR-0025 to ADR-0027 as proposals by the agent, accepted by the owner |
 | 6 Jan – 25 Jan | C.2 part 3: packages D0 to D9 below, in waves; VR-024 |
 | From 19 Jan, in parallel | Stage D preparation: the four prepared changes, the hidden test set by someone else (task for the group), the measurement protocol |
 | 26 Jan – 8 Feb | D10 (General Manager v1), D11 (animations, if time is left); S07 architecture sketch updated on 29 Jan; S08 on 12 Feb |

@@ -1,8 +1,7 @@
-"""Tests of the recorded reason of every stop of a plan or a run (issue #151; ADR-0024, proposed).
+"""Tests of the recorded reason of every stop of a plan or a run (issue #151; ADR-0024).
 
-A project here is the temporary one of the command line tests. `accepted` is one whose gate knows the record `stop`, as it
-will be after the owner accepted ADR-0024 and shipped the gate; every other project has the gate of v0.4.0. Nothing here
-calls GitHub or a model.
+A project here is the temporary one of the command line tests. `accepted` is one to which the gate that knows the record
+`stop` was shipped; `made` has the gate of v0.4.0 still. Nothing here calls GitHub or a model.
 """
 
 import os
@@ -13,7 +12,7 @@ import time
 import pytest
 import yaml
 
-from factory import local_cache, merge_rule, shell
+from factory import local_cache, shell
 from factory.application import alone, config, default_branch, plan as planning, plan_run as looks, plan_work, stops
 from factory.application.context import Context
 from factory.center import export
@@ -37,13 +36,13 @@ TOKEN = "ghp_" + "a1B2c3D4" * 4
 
 @pytest.fixture
 def made(tmp_path, monkeypatch, capsys):
+    stop_gate.before(monkeypatch)
     return project_with_plan(tmp_path, monkeypatch, capsys)
 
 
 @pytest.fixture
-def accepted(made, monkeypatch):
-    stop_gate.accept(monkeypatch, made)
-    return made
+def accepted(tmp_path, monkeypatch, capsys):
+    return project_with_plan(tmp_path, monkeypatch, capsys)
 
 
 def context_of(made):
@@ -112,6 +111,10 @@ def recording_key_missing(made):
     made.monkeypatch.delenv("FACTORY_RECORDING_KEY")
 
 
+def main_behind(made):
+    merged_on_github(made)                                # `plan run` follows it, and goes on to its end
+
+
 def main_ahead(made):
     made.project.commit("main", {"notes.md": b"only here\n"})
 
@@ -167,13 +170,13 @@ def interrupted(made):
 
 ENDS = [(finished, looks.FINISHED), (lambda made: None, looks.APPROVAL), (paused, looks.PAUSED), (blocked, looks.BLOCKED),
         (over_budget, looks.BUDGET), (start_refused, looks.START_REFUSED), (role_key_missing, "role_credential_missing"),
-        (main_ahead, default_branch.AHEAD), (main_diverged, default_branch.DIVERGED), (main_dirty, default_branch.DIRTY),
-        (main_held, default_branch.HELD), (origin_unreachable, default_branch.UNREACHABLE), (github_unreachable, "github_unreachable"),
+        (main_behind, looks.APPROVAL), (main_ahead, default_branch.AHEAD), (main_diverged, default_branch.DIVERGED),
+        (main_dirty, default_branch.DIRTY), (main_held, default_branch.HELD), (origin_unreachable, default_branch.UNREACHABLE), (github_unreachable, "github_unreachable"),
         (unexpected, "unexpected_error"), (interrupted, stops.INTERRUPTED)]
 
 
 @pytest.mark.req("FR-182", "SR-024")
-@pytest.mark.parametrize("prepare, code", ENDS, ids=[code for _, code in ENDS])
+@pytest.mark.parametrize("prepare, code", ENDS, ids=[f"{prepare.__name__}-{code}" for prepare, code in ENDS])
 def test_every_way_a_plan_run_ends_leaves_a_signed_record_with_the_reason_and_the_next_step(accepted, prepare, code):
     """Issue #151: before, only the terminal or the job of the server knew the reason."""
     prepare(accepted)
@@ -189,7 +192,7 @@ def test_every_way_a_plan_run_ends_leaves_a_signed_record_with_the_reason_and_th
 
 
 @pytest.mark.req("FR-182")
-@pytest.mark.parametrize("prepare, code", ENDS, ids=[code for _, code in ENDS])
+@pytest.mark.parametrize("prepare, code", ENDS, ids=[f"{prepare.__name__}-{code}" for prepare, code in ENDS])
 def test_a_project_with_the_gate_of_before_keeps_the_reason_as_a_note_and_gets_no_record(made, prepare, code):
     """Issue #151: that gate refuses every merge of a branch that holds a kind it does not know."""
     prepare(made)
@@ -362,11 +365,15 @@ def test_a_record_that_could_not_be_pushed_stays_and_goes_out_with_the_next(acce
 
 
 @pytest.mark.req("FR-182")
-def test_a_stop_that_cannot_be_recorded_hides_no_other_error(accepted, monkeypatch):
-    """Issue #151: the note stays, and the reason of the command is the one that is answered."""
-    unexpected(accepted)
-    monkeypatch.setattr(stops, "_write", lambda *arguments: (_ for _ in ()).throw(WriteRefused("the branch changed")))
-    assert shown_code(plan_run(accepted)) == "unexpected_error" == last(accepted)["code"]
+@pytest.mark.parametrize("prepare, code, outcome", [(unexpected, "unexpected_error", 3), (lambda made: None, looks.APPROVAL, 0)])
+def test_a_stop_that_cannot_be_recorded_changes_no_end_and_is_said(accepted, monkeypatch, prepare, code, outcome):
+    """Issue #151: the note stays, and the command answers with its own end."""
+    prepare(accepted)
+    monkeypatch.setattr(stops, "_write", lambda *arguments: (_ for _ in ()).throw(WriteRefused(f"the branch changed {TOKEN}")))
+    answer = accepted.factory("plan", "run", PLAN, "--json")
+    assert shown_code(answer.json) == code == last(accepted)["code"] and answer.code == outcome, answer
+    assert "the reason of the stop is kept on this machine only for now: the branch changed" in answer.err and TOKEN not in answer.err
+    assert accepted.records("stop") == [] and last(accepted)["record"] is None
 
 
 @pytest.mark.req("FR-182")
@@ -383,9 +390,7 @@ def test_a_state_folder_that_windows_holds_hides_no_reason(accepted, monkeypatch
 
 @pytest.fixture
 def single(tmp_path, monkeypatch, capsys):
-    made = CliProject(tmp_path, monkeypatch, capsys)
-    stop_gate.accept(monkeypatch, made)
-    return made
+    return CliProject(tmp_path, monkeypatch, capsys)
 
 
 @pytest.mark.req("FR-060")
@@ -509,11 +514,18 @@ def test_the_gate_that_knows_the_kind_decides_the_same_with_and_without_a_stop(t
 
 
 @pytest.mark.req("SR-052")
+def test_the_gate_lets_the_change_pass_with_the_stops_the_core_wrote_itself(tmp_path, monkeypatch, capsys):
+    """Issue #151: the shipped gate and the rule of the core, on a branch with the stop of the plan of the change."""
+    made = graded_project(tmp_path, monkeypatch, capsys)
+    assert made.records("stop") and decide(made, made.project.head("factory-records")).passed
+
+
+@pytest.mark.req("SR-052")
 def test_after_the_stops_of_a_project_with_the_gate_of_before_that_gate_still_lets_the_change_pass(tmp_path, monkeypatch, capsys):
     """Issue #151: the gate of v0.4.0 on the records branch the core of this version wrote."""
+    stop_gate.before(monkeypatch)
     made = graded_project(tmp_path, monkeypatch, capsys)
     decide(made, made.approval.commit)
-    monkeypatch.undo()
     head = made.project.head("factory-records")
     assert last_code_of(made) and judged(made, stop_gate.module(stop_gate.OLD), head)[0]
 
@@ -524,17 +536,30 @@ def last_code_of(made):
 
 
 @pytest.mark.req("SR-024")
-def test_no_record_is_written_while_the_gate_on_origin_is_the_one_of_before(made, monkeypatch):
+def test_no_record_is_written_while_the_gate_on_origin_is_the_one_of_before(accepted):
     """Issue #151: a shipping that is only committed here changes nothing on GitHub yet."""
-    before = made.project.git("rev-parse", "refs/remotes/origin/main")
-    stop_gate.accept(monkeypatch, made)
-    context = context_of(made)
-    assert stops.gate_takes_stops(context)
-    made.project.git("update-ref", "refs/remotes/origin/main", before)
-    assert not stops.gate_takes_stops(context)
-    made.project.git("update-ref", "refs/remotes/origin/main", "refs/heads/main")
-    monkeypatch.undo()
-    assert "stop" in merge_rule.ROLES_OF_KIND or not stops.gate_takes_stops(context), "the rule of the core has to know it as well"
+    context, new = context_of(accepted), accepted.project.git("rev-parse", "main").strip()
+    accepted.project.commit("main", {stop_gate.GATE: stop_gate.OLD.encode()})
+    old = accepted.project.git("rev-parse", "main").strip()
+    for here, there, takes in ((new, new, True), (new, old, False), (old, new, False)):
+        accepted.project.git("update-ref", "refs/heads/main", here)
+        accepted.project.git("update-ref", "refs/remotes/origin/main", there)
+        assert stops.gate_takes_stops(context) is takes, (here, there)
+
+
+@pytest.mark.req("SR-024", "SR-052")
+def test_before_the_gate_is_shipped_a_refused_start_leaves_nothing_that_gate_does_not_know(accepted):
+    """Issue #151: this core and a project with the gate of v0.4.0, between the merge and `factory ship`."""
+    accepted.project.commit("main", {stop_gate.GATE: stop_gate.OLD.encode()})
+    accepted.project.git("push", "--quiet", "origin", "main")
+    assert shown_code(plan_run(accepted)) == looks.BLOCKED == last(accepted)["code"] and last(accepted)["record"] is None
+    (blocker,) = accepted.records("blocker")
+    assert f"{stop_gate.GATE} on main is not the version the factory ships" in blocker.data["reason"]["text"]
+    signers = accepted.tmp / "signers-of-the-old-gate"
+    signers.write_text(accepted.project.git("show", "main:.factory/allowed_signers"), encoding="utf-8", newline="\n")
+    known = stop_gate.module(stop_gate.OLD).read_records(accepted.project.repo, accepted.project.head("factory-records"), signers,
+                                                         ("owner@role-human",), int(time.time()))
+    assert blocker.id in [record.id for record in known] and accepted.records("stop") == []
 
 
 @pytest.mark.req("SR-024")

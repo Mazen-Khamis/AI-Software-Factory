@@ -313,7 +313,7 @@ def test_cl05_run_interrupted_while_the_run_is_open_is_followed_by_resume_and_no
     resumed = made.factory("resume", run)
     assert resumed.code == 0 and resumed.next == f"factory approve change {run}", resumed
     kinds = [r.kind for r in made.records()]
-    assert kinds == ["approval", "workorder", "run", "evidence"]                   # each record once
+    assert kinds == ["approval", "workorder", "stop", "run", "evidence"]           # each record once; the interruption (ADR-0024)
     assert made.records("run")[0].id == run and made.adapter.executions(run) == 1  # the agent ran once
     assert f"work order {made.records('workorder')[0].id} written" not in resumed.out
 
@@ -763,7 +763,7 @@ def test_cl11_run_interrupted_right_after_the_dispatch_is_found_by_resume_which_
     assert resumed.code == 0 and resumed.next == f"factory approve change {run}", resumed
     assert len(made.platform.dispatches) == 1                                   # found by its name, not dispatched again
     assert len(made.platform.platform_runs(run)) == 1 and made.platform.executions(run) == 1
-    assert [r.kind for r in made.records()] == ["approval", "workorder", "run", "evidence"]
+    assert [r.kind for r in made.records()] == ["approval", "workorder", "stop", "run", "evidence"]
     assert made.records("run")[0].data["provenance"]["credential"] == "CRED-trusscalc-1"
 
 
@@ -855,7 +855,7 @@ def test_cl13_resume_of_a_run_whose_verification_is_running_follows_it_to_its_ev
     assert made.github.verifications == [7] and len(made.github.runs) == 1               # no second verification run
     assert made.github.calls.count("create_pull_request") == 1 and len(made.github.pulls) == 1
     assert made.adapter.executions(run) == executions == 1                               # and no second agent
-    assert [r.kind for r in made.records()] == ["approval", "workorder", "run", "evidence"]
+    assert [r.kind for r in made.records()] == ["approval", "workorder", "run", "stop", "evidence"]
 
     # `verify` is `resume` limited to the verification phase
     made.factory("approve", "task", OTHER_TASK)
