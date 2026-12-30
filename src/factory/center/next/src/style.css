@@ -135,6 +135,21 @@ blockquote {margin:8px 0;padding:2px 12px;border-left:2px solid var(--edge);whit
 .content {margin:8px 0}
 .files {margin:0;padding:0;list-style:none}
 .drawing {position:relative;height:460px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.drawing.low {height:240px}
+.live td:nth-child(2) {white-space:nowrap}
+.board {padding:16px 20px;display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:12px;overflow-x:auto;align-items:start}
+.board section {margin:0;padding:12px}
+.board section>p {padding:0;border:0}
+.board h3 {margin:0 0 4px}
+.board article {margin-top:8px;padding:10px 12px;background:var(--ed);border:1px solid var(--rule);border-radius:6px}
+.budget {margin:8px 0}
+.budget div {display:flex;gap:12px}
+.budget dt {width:110px;color:var(--faint)}
+.budget dd {margin:0;font:12.5px/1.8 var(--m)}
+meter {width:160px;height:8px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);vertical-align:middle;appearance:none}
+meter::-webkit-meter-bar {height:8px;border:0;border-radius:4px;background:var(--bg)}
+meter::-webkit-meter-optimum-value {border-radius:4px;background:var(--fn)}
+meter::-moz-meter-bar {border-radius:4px;background:var(--fn)}
 [aria-pressed=true] {background:var(--tint);color:var(--fn);border-color:var(--fn)}
 .plain {padding:0;border:0;background:none;color:var(--fn);white-space:normal;text-align:left}
 

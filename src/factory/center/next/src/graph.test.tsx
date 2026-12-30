@@ -5,8 +5,8 @@ import {View} from './App'
 import {graphOf,impactOf,shownIn} from './graph'
 import {button,click,fixture,fixtureFor,flush,render,serve} from './harness'
 
-const draw = vi.hoisted(() => vi.fn((..._:unknown[]) => () => {}))
-vi.mock('./drawing',() => ({draw}))
+const draw = vi.hoisted(() => vi.fn((..._:unknown[]) => () => () => {}))
+vi.mock('./graph-drawing',() => ({paint:draw}))
 const data = fixture('lifecycle.normal').data as Lifecycle, graph = graphOf(data)
 const view = (screen:string, more = {}) => render(<View route={{screen, project:'trusscalc', query:'', ...more}}/>)
 const RUN = 'code:RUN-20261213T100002Z-000002', RESULT = 'results:EV-20261213T101000Z-000002'
@@ -42,12 +42,12 @@ it('the table below the drawing holds the same records in each view, and a recor
   serve(url => fixtureFor(url))
   const page = await view('graph')
   await flush()
-  const rows = () => [...page.container.querySelectorAll('tbody tr')], drawn = () => (draw.mock.lastCall![1] as {nodes:unknown[]}).nodes.length
+  const rows = () => [...page.container.querySelectorAll('tbody tr')], drawn = () => (draw.mock.lastCall![0] as {nodes:unknown[]}).nodes.length
   expect([rows().length,drawn()]).toEqual([graph.nodes.length,graph.nodes.length])
   await click([...page.container.querySelectorAll('td button')].find(node => node.textContent === 'RUN-20261213T100002Z-000002')!)
   await click(button(page.container,'Impact'))
   await flush()
-  expect([rows().length,drawn(),draw.mock.lastCall![2]]).toEqual([5,5,RUN])
+  expect([rows().length,drawn(),draw.mock.lastCall![1]]).toEqual([5,5,RUN])
   expect(page.container.querySelector('tr[aria-selected]')!.textContent).toContain('RUN-20261213T100002Z-000002')
   page.unmount()
 })

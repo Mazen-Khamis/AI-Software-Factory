@@ -6,7 +6,7 @@
     "inbox": "normal",
     "chain": "normal",
     "graph": "normal",
-    "workflow": "normal",
+    "workflow": "warning",
     "session": "normal",
     "projects": "normal",
     "portfolio": "normal",

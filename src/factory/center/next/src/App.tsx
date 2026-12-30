@@ -5,12 +5,14 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {HashRouter,useLocation} from 'react-router'
 import {newCache,oneProject,readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,Totals,rowsOf} from './Overview'
+import {Board} from './Board'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
 import {Engineering} from './Engineering'
 import {GraphScreen} from './Graph'
 import {Inbox} from './Inbox'
 import {Intent} from './Intent'
+import {Operations} from './Operations'
 import {Plans} from './Plans'
 import {Project,Projects} from './Project'
 import {SessionPanel} from './Session'
@@ -57,7 +59,9 @@ export function View({route}:{route:Route}) {
       {screen === 'decisions' && each(id => <Plans key={id} id={id} query={query} audit/>)}
       {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query}/> :
         each(id => <DraftList key={id} project={id} query={query}/>))}
-      {screen === 'plans' && each(id => <Plans key={id} id={id} query={query}/>)}
+      {screen === 'plans' && each(id => <Plans key={id} id={id} query={query} plan={route.plan}/>)}
+      {screen === 'operations' && each(id => <Operations key={id} project={id} query={query} named={inScope.length > 1}/>)}
+      {screen === 'releases' && <Board project={project} query={query}/>}
       {screen === 'engineering' && <Engineering project={project} query={query} task={route.task}/>}
       {screen === 'traceability' && <Traceability project={project} query={query}/>}
       {screen === 'graph' && <GraphScreen project={project} query={query} task={route.task}/>}

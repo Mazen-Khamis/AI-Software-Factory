@@ -1,7 +1,8 @@
 // The engineering graph of a project in three views: overview (everything), focus (a record and what it touches) and impact (a
 // record and everything that rests on it). The table below the drawing holds the same records and leads the same way.
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useCallback,useState} from 'react'
 import {Card} from './Card'
+import {Drawing} from './Drawing'
 import {readOnly,useResource} from './data'
 import {LINK_STATES,NoProject} from './Engineering'
 import {graphOf,shownIn,type Graph,type Mode} from './graph'
@@ -29,26 +30,19 @@ function Explorer({graph}:{graph:Graph}) {
     <div className="controls" role="group" aria-label="View of the graph">{MODES.map(([id,name]) =>
       <button key={id} type="button" aria-pressed={mode === id} onClick={() => view(id)}>{name}</button>)}
       <span className="dim">{MODES.find(([id]) => id === mode)![2]}</span></div>
-    <Drawing graph={shown} chosen={chosen} choose={choose} named={mode !== 'overview'}/>
+    <Drawn graph={shown} chosen={chosen} choose={choose} named={mode !== 'overview'}/>
   </article><Listed graph={shown} chosen={chosen} choose={choose}/></>
 }
 
 type Props = {graph:Graph, chosen:string, choose:(id:string) => void}
 
 // The overview names link and result in large letters, since all of it is on one screen; the closer views name the record too.
-function Drawing({graph,chosen,choose,named}:Props & {named:boolean}) {
-  const container = useRef<HTMLDivElement>(null)
-  const [failed,fail] = useState(false)
+function Drawn({graph,chosen,choose,named}:Props & {named:boolean}) {
   const key = JSON.stringify(graph)                          // the same records after a refresh are not drawn again
-  const drawn = useMemo(() => ({arrows:graph.arrows, nodes:graph.nodes.map(node =>
-    ({...node, size:named ? 12 : 16, label:[node.kind, ...(named ? [short(node.record).replace(/(Z-)/,'$1\n')] : []), (node.result ?? node.state).replaceAll('_',' ')].join('\n')}))}),[key,named])
-  useEffect(() => {
-    let gone = false, stop:(() => void)|undefined
-    import('./drawing').then(({draw}) => { if (!gone) stop = draw(container.current!,drawn,chosen,choose) }).catch(() => fail(true))
-    return () => { gone = true; stop?.() }
-  },[drawn,chosen,choose])
-  if (failed) return <p role="alert">The graph could not be drawn. The table holds the same records.</p>
-  return <div className="drawing" ref={container} role="img" aria-label="Drawing of the graph; the table below holds the same records"/>
+  const load = useCallback(async () => (await import('./graph-drawing')).paint({arrows:graph.arrows, nodes:graph.nodes.map(node =>
+    ({...node, size:named ? 12 : 16, label:[node.kind, ...(named ? [short(node.record).replace(/(Z-)/,'$1\n')] : []), (node.result ?? node.state).replaceAll('_',' ')].join('\n')}))},
+    chosen,choose),[key,chosen,choose,named])
+  return <Drawing load={load} label="The graph"/>
 }
 
 // The same graph as a table: every record with what leads to it and what it leads to. The public view has only this, and chooses nothing.

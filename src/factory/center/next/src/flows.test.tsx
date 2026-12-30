@@ -158,7 +158,7 @@ it('FR-190 F2 a job that failed is shown as failed with the answer of the core',
 it('FR-190 F3 a plan shows its budget used, its state from the records and beside it the process of this server, read again every few seconds; pause needs a session and a reason', async () => {
   const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.pausePlan') : fixtureFor(url,sessions))
   const page = await view('plans','trusscalc')
-  expect(page.text()).toContain('31 of 80 minutes · 0.17 of 0.42 USD')
+  expect(page.text()).toMatch(/31 of 80 minutes.*0\.17 of 0\.42 USD/)
   expect(page.text()).toContain('▲ Waits for the approval of a change · waits for the owner')
   expect(page.text()).toContain('A process of this server runs the plan now')
   const live = () => calls.filter(call => call.url.startsWith('/v0/plans/PLN-20261213T100000Z-1a2b3c/live')).length

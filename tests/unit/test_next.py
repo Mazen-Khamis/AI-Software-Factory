@@ -53,7 +53,7 @@ def test_every_screen_without_a_source_quotes_its_row_of_the_function_map():
     """Package D0: what the navigation calls planned, or waiting for a change record, is in the function map word for word."""
     table = (ROOT / NEXT / "src/navigation.ts").read_text(encoding="utf-8").split("unbuilt:Record", 1)[1].split("\n}\n", 1)[0]
     entries = re.findall(r"\{name:'([^']+)', icon:'\w+',(?: decision:'(RC-P\d)',)?(?: adr:'ADR-\d{4}',)?(?: builtBy:'D\d+',)?\s+source:\['([\d.]+)', '([^']+)', '([^']+)'\]\}", table)
-    assert len(entries) == table.count("source:[") == 17
+    assert len(entries) == table.count("source:[") == 15
     sections = dict(re.findall(r"^### ([\d.]+) [^\n]*\n(.*?)(?=^##|\Z)", (ROOT / "docs/design/function-map.md").read_text(encoding="utf-8"), re.S | re.M))
     for name, decision, section, screen, shows in entries:
         rows = [row for row in sections[section].splitlines() if row.startswith(f"| {screen} | {shows} |")]

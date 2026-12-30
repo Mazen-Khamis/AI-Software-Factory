@@ -4,7 +4,7 @@
 import type {Drawing} from './Icon'
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', traceability:'Traceability', graph:'Graph', workflows:'Workflows',
+  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', traceability:'Traceability', graph:'Graph', operations:'Live Operations', releases:'Tasks & Releases', workflows:'Workflows',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 
@@ -13,12 +13,9 @@ export const unbuilt:Record<string,Unbuilt> = {
   'general-manager':{name:'General Manager', icon:'chat', decision:'RC-P1', adr:'ADR-0027', builtBy:'D10',
     source:['3.2', 'General Manager', 'Prepares actions (start a plan, raise a budget, create a project, add a role); you authorize them in the signing dialog']},
   'quick-tasks':{name:'Quick Tasks', icon:'quick', source:['3.2', 'Quick Tasks', 'Capture without a project, promote to a project']},
-  operations:{name:'Live Operations', icon:'activity', builtBy:'D5',
-    source:['3.2', 'Live Operations', 'Jobs at work, what waits, plans with budget bars, recent stops with reason, CI activity']},
   verification:{name:'Verification Center', icon:'evidence', builtBy:'D6',
     source:['3.3', 'Verification Center', 'Release gates per requirement from the records; evidence list; check it yourself']},
   're-verify':{name:'Re-verify in CI', icon:'repeat', decision:'RC-P4', builtBy:'D6', source:['3.3', 'Verification Center', 'Re-verify in CI from the browser']},
-  releases:{name:'Tasks & Releases', icon:'board', builtBy:'D5', source:['3.3', 'Tasks & Releases', 'Board with columns = record states, no drag and drop']},
   team:{name:'Team & Agents', icon:'registry', builtBy:'D8', source:['3.3', 'Team & Agents', 'The roles of this project with runs and cost']},
   flow:{name:'Execution Flow', icon:'workflows', builtBy:'D8', source:['3.3', 'Execution Flow', 'Handoffs read from the records, with time and cost']},
   'manager-chat':{name:'Manager Chat', icon:'chat', decision:'RC-P1', adr:'ADR-0027', builtBy:'D10', source:['3.3', 'Manager Chat', 'Full conversation with the General Manager in a project']},
@@ -47,7 +44,7 @@ export const WORKSPACE:Section[] = [
 export const PROJECT:Section[] = [
   {name:'Overview', icon:'overview', screens:['project','session','manager-chat']},
   {name:'Engineering', icon:'engineering', screens:['engineering','traceability','graph','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
-  {name:'Operations', icon:'activity', screens:[...OPERATIONS,'agents','team','flow','releases']},
+  {name:'Operations', icon:'activity', screens:[...OPERATIONS,'releases','agents','team','flow']},
   {name:'Decisions', icon:'decisions', screens:['decisions']},
   {name:'Settings', icon:'settings', screens:['settings']}
 ]
