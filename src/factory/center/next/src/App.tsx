@@ -8,12 +8,14 @@ import {Activity,Lines,Proposals,Totals,rowsOf} from './Overview'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
 import {Engineering} from './Engineering'
+import {GraphScreen} from './Graph'
 import {Inbox} from './Inbox'
 import {Intent} from './Intent'
 import {Plans} from './Plans'
 import {Project,Projects} from './Project'
 import {SessionPanel} from './Session'
 import {Signatures} from './Signatures'
+import {Traceability} from './Traceability'
 import {Work} from './Work'
 import {Assistant} from './Assistant'
 import {Availability,ShowPlanned,useShowPlanned} from './Availability'
@@ -57,6 +59,8 @@ export function View({route}:{route:Route}) {
         each(id => <DraftList key={id} project={id} query={query}/>))}
       {screen === 'plans' && each(id => <Plans key={id} id={id} query={query}/>)}
       {screen === 'engineering' && <Engineering project={project} query={query} task={route.task}/>}
+      {screen === 'traceability' && <Traceability project={project} query={query}/>}
+      {screen === 'graph' && <GraphScreen project={project} query={query} task={route.task}/>}
       {['costs','evidence'].includes(screen) && <Lines {...{portfolio,overview,screen,project,query}}/>}
       {screen === 'projects' && <Projects query={query}/>}
       {screen === 'project' && project && <Project id={project} query={query} task={route.task} run={route.run}/>}

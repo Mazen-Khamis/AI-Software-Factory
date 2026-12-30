@@ -112,8 +112,10 @@ def test_export_opens_from_the_folder_without_a_server_read_only_and_without_a_t
     assert not re.search(r"planned|pending decision|RC-P\d", rest, re.I)                         # planned screens are the owner's alone
     assert 'type="module"' not in rest and "<link" not in rest and 'src="' not in rest and "crossorigin" not in rest
     assert "factory-token" not in rest and 'name="factory-token" content=""' in built            # the token belongs to a start of the server
-    for script in export.DIST.glob("assets/*.js"):
-        assert script.read_text(encoding="utf-8").strip()[:200] in page                          # the script is written into the page
+    [entry] = export._MODULE.findall(built)
+    for script in export.DIST.glob("assets/*.js"):                                              # the script of the page is written into it, no other
+        assert (script.read_text(encoding="utf-8").strip()[:200] in page) == (script == export._asset(export.DIST, entry))
+    assert "import.meta" not in page                                                            # which only a module may say
     linked = [export._asset(export.DIST, reference) for reference in export._STYLESHEET.findall(built)]
     assert linked and page.count("<style>") == len(linked)                                     # every stylesheet the page links, no other
     for sheet in linked:
@@ -169,10 +171,11 @@ def test_a_link_planned_as_a_whole_leaves_the_export_and_the_rest_still_conforms
     assert errors(schema("lifecycle"), left) == []
 
 
-def test_export_refuses_a_build_of_more_than_one_script(made, tmp_path):
+def test_export_refuses_a_page_of_more_than_one_script(made, tmp_path):
     dist = tmp_path / "dist"
     shutil.copytree(export.DIST, dist)
-    (dist / "assets" / "second.js").write_text("// a second chunk", encoding="utf-8")
+    page = (dist / "index.html").read_text(encoding="utf-8")
+    (dist / "index.html").write_text(page.replace("</head>", '<script type="module" src="/assets/second.js"></script>\n</head>'), encoding="utf-8")
     with pytest.raises(export.ExportRefused, match="2 scripts"):
         export.write(tmp_path / "public", {}, dist)
     assert not (tmp_path / "public").exists()

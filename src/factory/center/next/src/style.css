@@ -21,6 +21,7 @@ pre,.command {padding:12px;background:var(--bg);border:1px solid var(--rule);bor
 table {width:100%;border-collapse:collapse;margin:0;font-size:13px}
 th,td {text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
 th {color:var(--faint);font:normal 11.5px/1.5 var(--m);text-transform:uppercase;letter-spacing:.06em}
+th strong[class] {text-transform:none;letter-spacing:0}
 tbody tr:hover {background:var(--soft)}
 tr[aria-selected] {outline:2px solid var(--fn);outline-offset:-2px}
 
@@ -126,9 +127,16 @@ strong[class],.mark,.signer-mark {display:inline-block;padding:1px 8px;border:1p
 /* The nine links of a task */
 .chain table {table-layout:fixed}
 .chain thead th:nth-child(1) {width:130px}
-.chain thead th:nth-child(2) {width:32%}
+.chain thead th:nth-child(2) {width:22%}
 .chain td>p:first-child {margin-top:0}
 .chain td .availability {margin:2px 0}
+
+blockquote {margin:8px 0;padding:2px 12px;border-left:2px solid var(--edge);white-space:pre-line}
+.content {margin:8px 0}
+.files {margin:0;padding:0;list-style:none}
+.drawing {position:relative;height:460px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+[aria-pressed=true] {background:var(--tint);color:var(--fn);border-color:var(--fn)}
+.plain {padding:0;border:0;background:none;color:var(--fn);white-space:normal;text-align:left}
 
 /* Availability: available, planned (stripes, dashes, its own colour), pending decision, restricted. */
 .availability.available {color:var(--ok)}

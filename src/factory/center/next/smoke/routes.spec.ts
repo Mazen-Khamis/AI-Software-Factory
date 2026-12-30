@@ -68,3 +68,24 @@ test('FR-174 QR-024 the dialog and a tooltip open under the policy of the server
   if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/tooltip-dark.png'})
   expect(problems).toEqual([])
 })
+
+test('ADR-0028 the graph is drawn under the policy of the server, by a script that no other screen loads', async ({page}) => {
+  const problems = heard(page), scripts = new Set<string>()
+  page.on('request',request => { if (request.resourceType() === 'script') scripts.add(request.url().split('/').at(-1)!.split('-')[0]) })
+  await page.goto('/#/projects/trusscalc/engineering')
+  await expect(page.locator('.chain').first()).toBeVisible()
+  expect([...scripts]).toEqual(['index'])
+  await page.goto('/#/projects/trusscalc/graph')
+  await expect(page.locator('.drawing canvas').first()).toBeVisible()
+  expect([...scripts]).toEqual(['index','drawing'])
+  for (const name of ['Focus','Impact']) {
+    await page.getByRole('row').filter({hasText:'code'}).first().getByRole('button').click()
+    await page.getByRole('button',{name}).click()
+    await expect(page.locator('.drawing canvas').first()).toBeVisible()
+    if (process.env.SHOTS) for (const theme of ['dark','light']) {
+      await page.locator('.drawing').screenshot({path:`${process.env.SHOTS}/graph-${name.toLowerCase()}-${theme}.png`})
+      await page.getByRole('button',{name:theme === 'dark' ? 'Light theme' : 'Dark theme'}).click()
+    }
+  }
+  expect(problems).toEqual([])
+})
