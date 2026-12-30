@@ -29,7 +29,7 @@ In the agent's own container, on the merged state.
 
 | Check | Result |
 | --- | --- |
-| whole unit suite | @@SUITE@@ |
+| whole unit suite | 3911 passed, 18 skipped, in 9 min 58 s. After it one commit of `wp/syn-project-create` was merged in (the mock refuses a creation from the page); the core check ran the whole suite again on that |
 | `make_page_actions.py --check`, `make_gate_script.py --check`, `check_packages.py` | ok |
 | `check_protected_files.py origin/main HEAD` | no finding |
 | `actionlint` | not run; no workflow changed |
