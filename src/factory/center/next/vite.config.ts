@@ -1,9 +1,10 @@
 /// <reference types="vitest/config" />
-// One JS file and one CSS file under dist/assets, with relative paths, so that the same dist is served at / and inlined
-// as a classic script by the public export (FR-166): no code splitting, no module preload, no dynamic import.
+// One script and one stylesheet for the whole page, and a script of its own for each library that only some screens draw with
+// (ADR-0028), loaded when such a screen opens. The public export writes the first one into its page (FR-166) and shows the tables
+// instead of the drawings: a page opened from a folder can load no second script.
 import {defineConfig} from 'vite'
 
 export default defineConfig({
-  build: {modulePreload: false, cssCodeSplit: false, rollupOptions: {output: {manualChunks: undefined, inlineDynamicImports: true}}},
+  build: {modulePreload: false, cssCodeSplit: false, chunkSizeWarningLimit: 900},
   test: {environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}']}
 })

@@ -4,7 +4,7 @@
 import type {Drawing} from './Icon'
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', workflows:'Workflows',
+  mission:'Overview', projects:'Projects', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', traceability:'Traceability', graph:'Graph', workflows:'Workflows',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 
@@ -46,7 +46,7 @@ export const WORKSPACE:Section[] = [
 ]
 export const PROJECT:Section[] = [
   {name:'Overview', icon:'overview', screens:['project','session','manager-chat']},
-  {name:'Engineering', icon:'engineering', screens:['engineering','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
+  {name:'Engineering', icon:'engineering', screens:['engineering','traceability','graph','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
   {name:'Operations', icon:'activity', screens:[...OPERATIONS,'agents','team','flow','releases']},
   {name:'Decisions', icon:'decisions', screens:['decisions']},
   {name:'Settings', icon:'settings', screens:['settings']}

@@ -147,17 +147,18 @@ def _graph(project: Path | str) -> dict[str, Any]:
 
 def page(made: dict[str, dict[str, Any]], dist: Path = DIST) -> str:
     """The built page as one file: the answers at the head, the script and the stylesheets inside it, no token and
-    nothing that names a server. Raises ExportRefused when the build holds more than one script."""
-    scripts = sorted((dist / "assets").glob("*.js"))
-    if len(scripts) != 1:
-        raise ExportRefused(f"the built frontend holds {len(scripts)} scripts under {dist / 'assets'}; a page that opens from a "
-                            "folder can hold one, and the export writes nothing")
+    nothing that names a server. A script the page loads later (a drawing, ADR-0028) stays out: a page opened from a folder can
+    load none, and shows the table instead. Raises ExportRefused when the page itself names more or less than one script."""
     text = (dist / "index.html").read_text(encoding="utf-8")
+    scripts = _MODULE.findall(text)
+    if len(scripts) != 1:
+        raise ExportRefused(f"the built page {dist / 'index.html'} names {len(scripts)} scripts; a page that opens from a "
+                            "folder can hold one, and the export writes nothing")
     data = json.dumps(made).replace("</", "<\\/")               # never ends the script it stands in
     text = text.replace("<head>\n", f"<head>\n  <script>window.FACTORY_READ_ONLY=true;window.FACTORY_DATA={data};</script>\n", 1)
     text = _STYLESHEET.sub(lambda found: f"  <style>{_styles(dist, found[1])}</style>\n", text)
     text = _MODULE.sub("", text)
-    script = scripts[0].read_text(encoding="utf-8").replace("</script", "<\\/script")
+    script = _asset(dist, scripts[0]).read_text(encoding="utf-8").replace("</script", "<\\/script")
     text = text.replace("</body>", f"<script>{script}</script></body>", 1)   # after the root it draws into, as a module would
     return _TOKEN.sub("", text)
 

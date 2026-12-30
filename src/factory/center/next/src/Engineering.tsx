@@ -1,17 +1,18 @@
 // The chain of every task of a project in nine links, from its intent to its merge (function map 3.3; FR-120, FR-161), as the
 // resource `lifecycle` gives it: whether the record of a link is there, the record itself, who signed, and the earlier ones.
-import {Fragment} from 'react'
+import {Fragment,useState} from 'react'
 import type {Entry,Lifecycle,Link} from '../generated/lifecycle'
 import {Availability,useShowPlanned} from './Availability'
 import {Card} from './Card'
+import {LinkContent} from './LinkContent'
 import {readOnly,useResource} from './data'
 import {PLAN_STATES} from './Plans'
 import {link,type Route} from './route'
 import {SignerMark,type Signer} from './Signer'
 import {Badge,Resource,Said,Status,Value,short,usd,when} from './shared'
 
-type Task = Lifecycle['tasks'][number]
-type Place = {project:string, task:string, query:string}
+export type Task = Lifecycle['tasks'][number]
+export type Place = {project:string, task:string, query:string}
 
 // A link that is planned as a whole is not here: `Availability` draws it.
 export const LINK_STATES:Record<Exclude<Link['state'],'planned'>,string> = {
@@ -26,7 +27,7 @@ const FIELDS:[keyof Entry, string, ((value:never) => string)?][] = [['role','by 
 
 export function Engineering({project,query,task}:{project?:string, query:string, task?:string}) {
   const loaded = useResource('lifecycle', project && 'projects/' + encodeURIComponent(project) + '/lifecycle' + query)
-  if (!project) return <Card title="Chains"><p>No project is chosen. The chains belong to one project: choose it in the navigation.</p></Card>
+  if (!project) return <NoProject title="Chains"/>
   return <Card title={'Chains of ' + project}>
     <Resource of={loaded} title={'Chains of ' + project}>{data => <>
       {data.unreadable.map(text => <p key={text} role="alert">▲ <Said text={text}/></p>)}
@@ -39,7 +40,8 @@ export function Engineering({project,query,task}:{project?:string, query:string,
 // One task; closed, it still names the links that no longer count.
 function Chain({row,open,place}:{row:Task, open:boolean, place:Place}) {
   const planned = useShowPlanned()
-  return <details className="chain" open={open || undefined}>
+  const [opened,opens] = useState(open)                    // what a link holds is read once its task is open
+  return <details className="chain" open={open || undefined} onToggle={event => { if (event.currentTarget.open) opens(true) }}>
     <summary>{row.id} · {row.requirement ?? 'no requirement'} · {row.status ? <Status of={row.status}/> : 'no status'}
       {row.links.map(one => noLongerCounts(one) && <Fragment key={one.id}> · {one.id} <LinkState of={one.state}/></Fragment>)}</summary>
     <table><thead><tr>{['Link','State','Record'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
@@ -48,15 +50,18 @@ function Chain({row,open,place}:{row:Task, open:boolean, place:Place}) {
         <td>{one.state === 'planned' ? <Availability state="planned" text={one.reason ?? 'no source delivers this yet'}/> :
           <><LinkState of={one.state}/>{one.reason && <p className="dim">{noLongerCounts(one) && 'Does not count: '}<Said text={one.reason}/></p>}</>}</td>
         <td><Records of={one.current} link={one.id} place={place}/>
+          {opened && <LinkContent link={one} row={row} place={place}/>}
           {one.history.length > 0 && <details><summary>Earlier · {one.history.length}</summary><Records of={one.history} link={one.id} place={place}/></details>}
           {one.planned.map(part => <div key={part.id}><Availability state="planned" text={'only a part of this link: ' + part.text}/></div>)}</td>
       </tr>)}</tbody></table>
   </details>
 }
 
+export const NoProject = ({title}:{title:string}) => <Card title={title}><p>No project is chosen. The chains belong to one project: choose it in the navigation.</p></Card>
+
 const noLongerCounts = (one:Link):one is Link & {state:'stale'|'invalid'} => one.state === 'stale' || one.state === 'invalid'
 
-function LinkState({of}:{of:keyof typeof LINK_STATES}) {
+export function LinkState({of}:{of:keyof typeof LINK_STATES}) {
   return <Badge tone={of}>{LINK_STATES[of]}</Badge>
 }
 

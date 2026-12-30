@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "generate": "node generate.mjs",
-    "build": "npm run generate && tsc && vite build --base=./",
+    "build": "npm run generate && tsc && vite build",
     "test": "vitest run",
     "smoke": "playwright test"
   },
@@ -12,6 +12,7 @@
     "@radix-ui/react-dialog": "1.3.6",
     "@radix-ui/react-tooltip": "1.5.1",
     "@tanstack/react-query": "5.108.9",
+    "cytoscape": "3.35.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-router": "7.18.8"

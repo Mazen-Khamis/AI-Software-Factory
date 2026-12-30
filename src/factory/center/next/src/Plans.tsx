@@ -114,7 +114,7 @@ function Attempts({attempts}:{attempts:Attempt[]}) {
     </tr>)}</tbody></table>
 }
 
-function Findings({attempts}:{attempts:Attempt[]}) {
+export function Findings({attempts}:{attempts:Attempt[]}) {
   const findings = attempts.flatMap(attempt => attempt.reviews.flatMap(review => review.findings.map(finding => ({...finding, run:attempt.run, role:review.role}))))
   if (!findings.length) return null
   return <ul>{findings.map((finding, index) => <li key={index}>
