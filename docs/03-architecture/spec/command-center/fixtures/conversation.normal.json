@@ -92,6 +92,35 @@
     },
     "prepared": [
       {
+        "id": "PRA-20261230T092700Z-0000c7",
+        "created": "2026-12-30T09:27:00Z",
+        "expires": "2026-12-31T09:27:00Z",
+        "answer": "ANS-20261230T092700Z-0000c7",
+        "action": "project-create",
+        "project": null,
+        "subject": "plates",
+        "inputs": {
+          "name": "plates",
+          "confidentiality": "open",
+          "description": "Checks steel plates under a load on their surface."
+        },
+        "reason": "The human asked for a project that checks steel plates.",
+        "links": [
+          {
+            "kind": "project",
+            "ref": "plates",
+            "project": null
+          }
+        ],
+        "title": "Create a project",
+        "action_class": "approval_required",
+        "effect": "Creates the repository on GitHub with your login, clones it, sets it up as a project, pushes it and registers it; the command center gives the command for the terminal and creates nothing.",
+        "signed_by": "human key",
+        "state": "open",
+        "why": null,
+        "is_approval_evidence": false
+      },
+      {
         "id": "PRA-20261230T092100Z-0000c1",
         "created": "2026-12-30T09:21:00Z",
         "expires": "2026-12-31T09:21:00Z",

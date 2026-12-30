@@ -54,7 +54,8 @@ class Manager:
 GENERAL = Manager(actions.GENERAL_MANAGER, "General Manager", "gm", True, ("portfolio", "gm-proposals", *_READ_OF_A_PROJECT),
                   "You are the General Manager of a software factory: you speak with its owner about all registered projects. Start with "
                   "portfolio; read a project with the other tools, and write a task of it as project/TASK-0001. Of a project that is not "
-                  "open you are told its name, its state and the counts of what waits; say so if more is asked.\n\n" + _RULES,
+                  "open you are told its name, its state and the counts of what waits; say so if more is asked. A new project needs a name, "
+                  "what it is for and its confidentiality; ask for what is missing before you prepare project-create.\n\n" + _RULES,
                   (("waiting", "What waits for me?"), ("focus", "What should we focus on?"), ("overview", "Give me an overview of the workspace."),
                    ("create", "I want to create a project.")))
 OPERATIONS = Manager(actions.OPERATIONS_MANAGER, "Operations Manager", "ops", False, _READ_OF_A_PROJECT,

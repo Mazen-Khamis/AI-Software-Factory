@@ -69,7 +69,7 @@ class Tools:
     def _preparing(self) -> dict[str, Any]:
         open_to_it = prepared.entries(self.manager.key)
         lines = [f"{entry.id}: {entry.effect} Inputs: " + ", ".join(
-            given.name + (f" (text, at most {given.longest} characters)" if given.longest else "") for given in prepared.inputs_of(entry))
+            given.name + (f" (text, at most {given.longest} characters)" if given.longest else f" ({', '.join(given.choices)})" if given.choices else "") for given in prepared.inputs_of(entry))
             for entry in open_to_it.values()]
         return _tool(PREPARE, "Prepares one action for the human, who alone opens and confirms it; nothing is done. " + "\n".join(lines),
                      {"action": {"type": "string", "enum": list(open_to_it)}, **self._project(),

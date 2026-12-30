@@ -58,6 +58,8 @@ EXAMPLES = {
                   ["plan", "pause", PLAN, "--reason=lunch", "--session"]),
     "resumePlan": (f"/v0/projects/trusscalc/plans/{PLAN}/resume", None, ["plan", "resume", PLAN, "--session"]),
     "closeSession": ("/v0/projects/trusscalc/session/close", None, ["session", "close", "--session"]),
+    "project-create": ("/v0/new-projects/plates/open", {"description": "-Checks plates."},
+                       ["project", "create", "plates", "--confidentiality", "open", "--description=-Checks plates.", "--session"]),
     "askGeneralManager": ("/v0/manager/questions", {"question": INTENT}, ["gm", "ask", "--file", FILE]),
     "askOperationsManager": ("/v0/projects/trusscalc/manager/questions", {"question": INTENT}, ["ops", "ask", "--file", FILE]),
     "newGeneralConversation": ("/v0/manager/conversations", None, ["gm", "new"]),
@@ -68,7 +70,7 @@ EXAMPLES = {
 OPERATIONS = [action.operation for action in ACTIONS]
 LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
 OWNER = [action.operation for action in ACTIONS if action.owner]
-OF_THE_WORKSPACE = [operation for operation in OPERATIONS if EXAMPLES[operation][0].startswith("/v0/manager/")]     # they name no project
+OF_THE_WORKSPACE = [operation for operation in OPERATIONS if EXAMPLES[operation][0].startswith(("/v0/manager/", "/v0/new-projects/"))]     # they name no project
 OF_A_MANAGER = [action.operation for action in ACTIONS if action.manager]
 BY_CORE = [operation for operation in OPERATIONS if EXAMPLES[operation][2] is not None]
 WITH_BODY = [action.operation for action in ACTIONS if action.fields]

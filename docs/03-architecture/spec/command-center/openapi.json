@@ -3222,6 +3222,110 @@
         }
       }
     },
+    "/v0/new-projects/{name}/{confidentiality}": {
+      "post": {
+        "operationId": "project-create",
+        "summary": "ask for a new project (`project create … --session`): the command for the terminal, or why not",
+        "x-status": "Implemented",
+        "x-source": "RC-025 (approved 30 Dec 2026): FR-200, SR-058; ADR-0029, points 1 to 3",
+        "x-writes-records": false,
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"description\": …} and nothing else, at most 2000 characters (otherwise 400); at most 5 operations per minute (otherwise 429). It names no registered project. **Today the core always refuses it**, asks GitHub nothing and signs nothing: `project_not_open`, `not_in_configuration`, `no_session` or, where all three conditions of SR-058 hold, `frame_needs_human_key`, because the frame of a project counts only with the signature of the human key. `next.command` is the exact command for the terminal. An input that no project can have is refused with `name_malformed`, `description_malformed`, `description_holds_a_secret` or `level_not_supported`. The answers `done` and `project_step_failed` are those of the command in the terminal; the mock shows them.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!(?:con|prn|aux|nul|com\\d|lpt\\d)(?![a-z0-9-]))[a-z0-9][a-z0-9-]{0,99}$"
+            }
+          },
+          {
+            "name": "confidentiality",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "restricted",
+                "local"
+              ]
+            }
+          },
+          {
+            "name": "X-Factory-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "what the project is for, as the human typed it, plain text, and nothing else",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "description"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "the envelope of the resource `action`; the data is that of `factory project create --json`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "schemas/action.schema.json"
+                            },
+                            {
+                              "$ref": "../../../../schemas/cli/project-create.schema.json"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v0/manager/questions": {
       "post": {
         "operationId": "askGeneralManager",

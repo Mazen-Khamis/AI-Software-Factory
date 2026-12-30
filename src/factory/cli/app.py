@@ -13,6 +13,7 @@ import sys
 from factory import shell
 from factory.adapters import adapter_names
 from factory.application import answer as answering, config
+from factory.application.actions import CONFIDENTIALITY
 from factory.application.errors import action, command, Usage
 from factory.cli import commands
 from factory.cli.errors import EXIT_CODES
@@ -48,6 +49,7 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory export --public FOLDER          a static snapshot of the command center of an open project
   factory gm ask [--file FILE]            ask the General Manager about all projects; also gm show, new, dismiss
   factory ops ask [--file FILE]           ask the Operations Manager about this project; also ops show, new, dismiss
+  factory project create NAME …           create a project with its repository on GitHub (human key)
   factory projects add|list|remove        the registry of your projects: paths of local clones (RC-012)
 
 The project is the current folder unless --project names another. A run or a
@@ -377,6 +379,21 @@ def build_parser() -> Parser:
                into=kinds, label="ops dismiss")
     made.set_defaults(without_keys=True)
     made.add_argument("prepared", metavar="PRA-…", help="the prepared action, or the last six characters of its identifier")
+
+    project = subs.add_parser("project", help="create a project with its repository on GitHub (FR-200, ADR-0029)",
+                              description="Create a project with its repository on GitHub.")
+    kinds = project.add_subparsers(dest="what", metavar="create", required=True)
+    made = add("create", commands.project_create, "Create a project: its repository on GitHub with your gh login (private unless the "
+               "project is open), the clone in the projects folder of the configuration file, everything factory init does, the push, "
+               "and the entry in the registry. Shown in full and confirmed first. If a step fails, the same command goes on from "
+               "there; nothing is deleted. Human key.", into=kinds, label="project create")
+    made.add_argument("name", metavar="NAME", help="the name of the repository, the folder and the project: small letters, digits, hyphens")
+    made.add_argument("--description", required=True, metavar="TEXT", help="what the project is for, at most 2000 characters; it becomes "
+                      "the README, which everybody can read if the project is open")
+    made.add_argument("--confidentiality", required=True, choices=CONFIDENTIALITY.choices, help="open: a public repository; restricted: "
+                      "a private one; local: refused, the factory does not work on such a project yet")
+    made.add_argument("--agent", default=None, choices=adapter_names(), help="the adapter for the frame (default: the only one there is)")
+    _session_option(made, "what the command center sends: creates and signs nothing, says why, and names the command for the terminal")
 
     projects = subs.add_parser("projects", help="the registry of your projects: paths of local clones in your state (RC-012)",
                                description="The registry of your projects, %USERPROFILE%\\.factory\\projects.toml: the paths of "

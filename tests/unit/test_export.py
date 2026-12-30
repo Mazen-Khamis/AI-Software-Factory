@@ -195,7 +195,8 @@ def test_issue_150_a_command_or_a_path_inside_a_text_of_the_project_is_not_expor
 def test_issue_150_every_subcommand_of_the_command_line_is_known_to_the_export():
     subcommands = next(action.choices for action in build_parser()._actions if isinstance(action.choices, dict))
     assert set(export.SUBCOMMANDS) == set(subcommands)
-    for hint in ("factory serve --session", "factory approve plan PLN-20261213T100000Z-1a2b3c --from draft/TASK-0004", "factory export --public FOLDER"):
+    for hint in ("factory serve --session", "factory approve plan PLN-20261213T100000Z-1a2b3c --from draft/TASK-0004", "factory export --public FOLDER",
+                 "factory project create"):
         assert export._without_commands_and_paths(f"Run {hint}.") == "Run [a command]."
     assert export._without_commands_and_paths("see https://github.com/work/x; the AI Software Factory") == "see https://github.com/work/x; the AI Software Factory"
 

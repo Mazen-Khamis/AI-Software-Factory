@@ -3,14 +3,14 @@
 // authority (a session, FR-192), its class and effect, and the equivalent terminal command, shown in the dialog (FR-174) and never sent.
 // The page sends identifiers in the path and the typed field in the body; the core checks everything again.
 
-export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string, prepared?:string}
-export type Field = 'text'|'reason'|'note'|'question'
+export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string, prepared?:string, name?:string, confidentiality?:string}
+export type Field = 'text'|'reason'|'note'|'question'|'description'
 type Class = 'read_only'|'pre_authorised'|'approval_required'
 type Entry = {label:string, class:Class, effect:string, route:string, typed:string,
   field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy must list for it (ADR-0022 b)
 export type Operation = Omit<Entry,'route'|'typed'> & {path:(ids:Ids) => string, command:(ids:Ids) => string}
 
-export const LONGEST:Record<Field,number> = {"text": 4000, "reason": 500, "question": 2000, "note": 500}   // characters
+export const LONGEST:Record<Field,number> = {"text": 4000, "reason": 500, "question": 2000, "note": 500, "description": 2000}   // characters
 export const CLASS_LABEL:Record<Class,string> = {read_only:'Read-only', pre_authorised:'Pre-authorised', approval_required:'Approval required'}
 
 const table = {
@@ -39,7 +39,8 @@ const table = {
   "decideBlockerRetry": {"label": "Retry", "class": "approval_required", "effect": "Signs the decision: retry allows a new start of the task, abandon only after a new approval of its states.", "route": "projects/{project}/blockers/{blocker}/retry", "typed": "factory decide {blocker} retry --note \"<note>\"", "field": "note", "owner": true, "kinds": ["decision"]},
   "decideBlockerAbandon": {"label": "Abandon", "class": "approval_required", "effect": "Signs the decision: retry allows a new start of the task, abandon only after a new approval of its states.", "route": "projects/{project}/blockers/{blocker}/abandon", "typed": "factory decide {blocker} abandon --note \"<note>\"", "field": "note", "owner": true, "kinds": ["decision"]},
   "pausePlan": {"label": "Pause the plan", "class": "approval_required", "effect": "Records a pause: nothing of the plan starts or merges until it is resumed.", "route": "projects/{project}/plans/{plan}/pause", "typed": "factory plan pause {plan} --reason \"<reason>\"", "field": "reason", "owner": true, "kinds": ["plan-control"]},
-  "resumePlan": {"label": "Resume the plan", "class": "approval_required", "effect": "Records the end of the pause; the tasks of the plan may start and merge again.", "route": "projects/{project}/plans/{plan}/resume", "typed": "factory plan resume {plan}", "owner": true, "kinds": ["plan-control"]}
+  "resumePlan": {"label": "Resume the plan", "class": "approval_required", "effect": "Records the end of the pause; the tasks of the plan may start and merge again.", "route": "projects/{project}/plans/{plan}/resume", "typed": "factory plan resume {plan}", "owner": true, "kinds": ["plan-control"]},
+  "project-create": {"label": "Create a project", "class": "approval_required", "effect": "Creates the repository on GitHub with your login, clones it, sets it up as a project, pushes it and registers it; the command center gives the command for the terminal and creates nothing.", "route": "new-projects/{name}/{confidentiality}", "typed": "factory project create {name} --confidentiality {confidentiality} --description \"<description>\"", "field": "description"}
 } satisfies Record<string,Entry>
 
 export type Op = keyof typeof table
@@ -50,4 +51,4 @@ const plain = (value:string) => /^[\w./-]*$/.test(value) ? value : '?'
 export const operations = Object.fromEntries(Object.entries(table as Record<Op,Entry>).map(([op,{route,typed,...entry}]) =>
   [op, {...entry, path:(ids:Ids) => fill(route,ids,encodeURIComponent), command:(ids:Ids) => fill(typed,ids,plain)}])) as Record<Op,Operation>
 export const OPEN_SESSION = 'factory serve --session'       // what opens a session: only in the owner's terminal (ADR-0022)
-export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note', question:'Question'}
+export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note', question:'Question', description:'Description'}

@@ -21,7 +21,7 @@ OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platfor
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "ship", "pull", "look", "shipped", "use", "serve", "export", "session open", "session status", "session close",
-            "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss",
+            "project create", "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss",
             "gm ask", "gm show", "gm new", "ops ask", "ops show", "ops new", "ops dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
@@ -327,6 +327,11 @@ DATA = {
     "projects add": obj({"id": project_id, "repository": maybe(text), "confidentiality": LEVEL, "folder": text, "count": number}),
     "projects list": obj({"projects": many(obj({"id": maybe(project_id), "repository": maybe(text), "confidentiality": maybe(LEVEL),
                                                 "folder": text, "readable": flag, "error": maybe(text)})), "count": number}),
+    "project create": obj({"name": project_id, "repository": text, "visibility": {"enum": ["public", "private"]},
+                           "confidentiality": {"enum": ["open", "restricted"]}, "folder": text,
+                           "steps": many(obj({"step": {"enum": ["repository", "clone", "init", "push", "register"]}, "title": text,
+                                              "state": {"enum": ["done", "failed", "not_started"]}})),
+                           "exists": many(text), "setup": maybe({"enum": INIT_RESULTS}), "waiting": many(obj({"step": text, "why": text}))}),
     "projects remove": obj({"id": maybe(project_id), "folder": text, "session_key_kept": flag, "count": number}),
     # RC-012 (FR-178): every registered project from its local clone, one inbox across projects, never GitHub
     "portfolio": obj({
