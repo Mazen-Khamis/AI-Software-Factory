@@ -197,17 +197,13 @@ it('FR-192 IR-026 the status bar says the connection and the open session until 
   closed.unmount()
 })
 
-it('QR-024 dark is the default, light is offered; the assistant opens beside the screen and keeps its question', async () => {
+it('QR-024 dark is the default, light is offered', async () => {
   const page = await open('#/')
   expect(document.documentElement.dataset.theme).toBeUndefined()              // index.html says dark
   await click(button(page.container,'Light theme'))
   expect(document.documentElement.dataset.theme).toBe('light')
   await click(button(page.container,'Dark theme'))
   expect(document.documentElement.dataset.theme).toBe('dark')
-  const dock = page.container.querySelector('aside.dock')!, toggle = button(page.container,'Ask the assistant')!
-  expect([dock.hasAttribute('hidden'),toggle.getAttribute('aria-expanded'),toggle.getAttribute('aria-controls')]).toEqual([true,'false',dock.id])
-  await click(toggle)
-  expect([dock.hasAttribute('hidden'),toggle.getAttribute('aria-expanded')]).toEqual([false,'true'])
   page.unmount()
 })
 

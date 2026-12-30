@@ -91,6 +91,25 @@ test('ADR-0028 the graph is drawn under the policy of the server, by a script th
   expect(problems).toEqual([])
 })
 
+test('FR-160 the help of a screen opens beside it, follows it and closes with Escape', async ({page}) => {
+  const problems = heard(page), help = page.getByRole('button',{name:'Help for this screen'}), dock = page.getByRole('complementary',{name:'Help'})
+  for (const [width,height] of [[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width,height})
+    await page.goto('/#/')
+    await help.press('Enter')
+    await expect(dock).toBeFocused()
+    await expect(page.locator('main')).not.toContainText('Loading')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/help-${width}-dark.png`})
+    await page.locator('.side nav').getByRole('link',{name:'Inbox'}).click()
+    await expect(dock.getByRole('heading',{level:2}).first()).toHaveText('Inbox')
+    await dock.getByLabel('Question').press('Escape')
+    await expect(dock).toBeHidden()
+    await expect(help).toBeFocused()
+  }
+  expect(problems).toEqual([])
+})
+
 test('FR-201 the memory is drawn at the same place at every load; the buttons move in it and a choice is read beside it', async ({page}) => {
   const problems = heard(page)
   await page.emulateMedia({reducedMotion:'reduce'})
