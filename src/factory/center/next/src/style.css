@@ -82,8 +82,7 @@ article .row a {font:15px var(--m)}
 article details {padding:8px 0}
 summary span {display:block;margin:8px 0 0 20px}
 summary::marker {color:var(--fn)}
-.overview {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start;margin-bottom:16px}
-.overview section {margin:0}
+.overview {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
 .queue,.signatures {margin:0;padding:0;list-style:none}
 .queue li,.signatures li {padding:8px 0;border-top:1px solid var(--rule)}
 .signatures li:first-child {border-top:0;padding-top:0}
