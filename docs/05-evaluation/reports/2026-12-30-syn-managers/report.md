@@ -116,7 +116,7 @@ In the agent's own container.
 
 | Check | Result |
 | --- | --- |
-| whole unit suite | 3770 passed, 18 skipped, 1 failed, in 10 min 30 s. The one failure, `test_cl07`, reads the source and expects a docstring of one line. Corrected; `test_cli.py` and the tests of the two commands ran again and passed. The whole suite was not run a second time |
+| whole unit suite | 3771 passed, 18 skipped, in 9 min 55 s. An earlier run had one failure, `test_cl07` (it expects a docstring of one line); it was corrected and the whole suite ran again |
 | `test_managers.py`, `test_manager_routes.py`, `test_states_shown.py` | 56, 8 and 11 passed, in the suite |
 | page tests (`npx vitest run`) | 340 passed, 9 files |
 | `tsc --noEmit`, `npm run build` | no error |
