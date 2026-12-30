@@ -51,4 +51,7 @@ const plain = (value:string) => /^[\w./-]*$/.test(value) ? value : '?'
 export const operations = Object.fromEntries(Object.entries(table as Record<Op,Entry>).map(([op,{route,typed,...entry}]) =>
   [op, {...entry, path:(ids:Ids) => fill(route,ids,encodeURIComponent), command:(ids:Ids) => fill(typed,ids,plain)}])) as Record<Op,Operation>
 export const OPEN_SESSION = 'factory serve --session'       // what opens a session: only in the owner's terminal (ADR-0022)
+// A new project (FR-200): the form of its name, and the steps of the command that creates it.
+export const PROJECT_NAME = "(?!(?:con|prn|aux|nul|com\\d|lpt\\d)(?![a-z0-9-]))[a-z0-9][a-z0-9-]{0,99}"
+export const CREATE_STEPS:Record<string,string> = {"repository": "create the repository on GitHub", "clone": "clone it into the projects folder", "init": "write the files and the frame of the factory and commit them, signed with the human key", "push": "push main and the records branch and set the rules of the repository", "register": "register the project on this machine"}
 export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note', question:'Question', description:'Description'}

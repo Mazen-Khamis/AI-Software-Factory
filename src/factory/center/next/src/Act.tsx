@@ -13,7 +13,8 @@ import {Command,Value,useRefresh,when} from './shared'
 
 // `text`: the typed field when the page composed it (the answers of F2); the dialog then shows it instead of asking for it.
 // `label`: the words of the button where they are not those of the operation.
-type Props = {op:Op, label?:string, ids:Ids, facts?:[string,ReactNode][], session?:Session, text?:string, blocked?:string, job?:ServerJob, onAnswer?:(answer:Envelope) => void}
+type Props = {op:Op, label?:string, ids:Ids, facts?:[string,ReactNode][], session?:Session, text?:string, blocked?:string, job?:ServerJob, onAnswer?:(answer:Envelope) => void,
+  answer?:(answer:Envelope) => ReactNode}
 
 // The approval of states on the default branch: it names the commit they were `read` at, and the core refuses if one moved since (SR-059).
 export function ActOnStates({read,...props}:Props & {read:Loaded<unknown>}) {
@@ -22,7 +23,7 @@ export function ActOnStates({read,...props}:Props & {read:Loaded<unknown>}) {
     blocked={props.blocked ?? (head ? undefined : 'the commit of the default branch is not known yet')}/>
 }
 
-export function Act({op,label = operations[op].label,ids,facts = [],session,text,blocked,job,onAnswer}:Props) {
+export function Act({op,label = operations[op].label,ids,facts = [],session,text,blocked,job,onAnswer,answer}:Props) {
   const reason = useId()
   const refresh = useRefresh()
   const operation = operations[op]
@@ -33,7 +34,7 @@ export function Act({op,label = operations[op].label,ids,facts = [],session,text
     ['Policy', <Value of={session.policy?.hash}/>],
     ['Policy clause', operation.kinds?.length ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']
   ] : []
-  const open = useDialog({op, ids, facts:[...facts, ...signed], text, blocked:why ?? (closed ? 'no session is open any more' : undefined),
+  const open = useDialog({op, ids, facts:[...facts, ...signed], text, answer, blocked:why ?? (closed ? 'no session is open any more' : undefined),
     onAnswer:answer => { onAnswer?.(answer); refresh() }})
   if (readOnly) return null
   if (why) return <span className="held">

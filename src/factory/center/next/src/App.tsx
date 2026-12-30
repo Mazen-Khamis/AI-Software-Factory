@@ -54,7 +54,7 @@ export function View({route}:{route:Route}) {
     <div>
       {screen === 'mission' && <Workspace {...{portfolio,overview,proposals,query}} projects={inScope}/>}
       {screen === 'general-manager' && <GeneralManager query={query}/>}
-      {screen === 'new-project' && <NewProject key={JSON.stringify(route.inputs)} inputs={route.inputs}/>}
+      {screen === 'new-project' && <NewProject key={JSON.stringify(route.inputs)} inputs={route.inputs} query={query}/>}
       {screen === 'registry' && <Registry query={query}/>}
       {screen === 'connections' && <Settings query={query}/>}
       {screen === 'network' && <Network project={project} query={query}/>}

@@ -156,6 +156,14 @@ summary::marker {color:var(--fn)}
 .prepared .facts {grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:6px 12px}
 @container(min-width:900px) {.talk {grid-template-columns:minmax(0,7fr) minmax(0,4fr)}}
 
+/* A new project */
+.form {max-width:860px}
+.form input:not([type=radio]),.form textarea {margin-bottom:8px}
+.form p {margin:0 0 20px}
+fieldset {margin:0 0 20px;padding:8px 16px;border:1px solid var(--rule);border-radius:6px}
+fieldset label {display:flex;align-items:flex-start;gap:12px;padding:8px 0}
+[type=radio] {flex:none;width:auto;margin:4px 0;accent-color:var(--fn)}
+
 /* States: the colour of a word that has its shape beside it; a badge draws the border in the colour of its text. */
 .ok,.recorded,.completed,.verified,.merged,.done,.approved,.finished,.passed {color:var(--ok)}
 .running,.not_yet {color:var(--info)}

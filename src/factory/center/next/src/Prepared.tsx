@@ -26,7 +26,7 @@ export function Prepared({of,...props}:Props & {of:One[]}) {
 }
 
 // The core says when an action has expired, and no event tells the page: it reads again at that moment.
-function useExpiry(open:One[]) {
+export function useExpiry(open:One[]) {
   const refresh = useRefresh(), next = Math.min(...open.map(one => Date.parse(one.expires)))
   useEffect(() => {
     const left = next - Date.now()
@@ -36,16 +36,17 @@ function useExpiry(open:One[]) {
   },[next])
 }
 
+// The reason is what a model wrote, and the page says so wherever it shows it.
+export const originOf = (of:One):[string,ReactNode][] => [['Why, in the words of a model', <q>{of.reason}</q>], ['Expires', <Value of={of.expires} format={when}/>]]
+
 function Item({of,name,dismiss,project,query}:Props & {of:One}) {
   const [word,tone] = STATES[of.state], isOpen = of.state === 'open'
-  const why:[string,ReactNode] = ['Why, in the words of a model', <q>{of.reason}</q>]
-  const until:[string,ReactNode] = ['Expires', <Value of={of.expires} format={when}/>]
   return <article aria-label={of.title}>
     <div className="row"><h4>{of.title}</h4><Badge tone={tone}>{word}</Badge></div>
     {of.why && <p>{of.why}</p>}
     <Facts rows={[['Class', of.action_class ? CLASS_LABEL[of.action_class as keyof typeof CLASS_LABEL] : <Value of={undefined}/>], ['Project', of.project ? <Value of={of.project}/> : 'the workspace'],
-      ['Subject', <Subject of={of} query={query}/>], ...Object.entries(of.inputs).filter(([,value]) => value !== of.subject).map(([key,value]) => inputRow(key,value)), why, until]}/>
-    {isOpen && <div className="controls"><Open of={of} facts={[['Prepared by', 'the ' + name + ', a model'], why, until]} query={query}/>
+      ['Subject', <Subject of={of} query={query}/>], ...Object.entries(of.inputs).filter(([,value]) => value !== of.subject).map(([key,value]) => inputRow(key,value)), ...originOf(of)]}/>
+    {isOpen && <div className="controls"><Open of={of} facts={[['Prepared by', 'the ' + name + ', a model'], ...originOf(of)]} query={query}/>
       <Act op={dismiss} label="Dismiss" ids={{project, prepared:of.id}} facts={[['Action', of.title], ['Subject', <Value of={of.subject}/>]]}/></div>}
   </article>
 }
@@ -63,7 +64,7 @@ function Open({of,facts,query}:{of:One, facts:[string,ReactNode][], query:string
   const session = useResource('session', operation?.owner ? 'projects/' + encodeURIComponent(of.project!) + '/session' + query : undefined)
   const label = 'Open: ' + of.title
   if (!op) return <Availability state="unavailable" text="this page opens no such action from a conversation" action={label}/>
-  if (op === 'project-create') return <a className="button" href={link({screen:'new-project', inputs:of.inputs, query})}>{label}</a>
+  if (op === 'project-create') return <a className="button" href={link({screen:'new-project', inputs:{...of.inputs, prepared:of.id}, query})}>{label}</a>
   const {field} = operation!, {[field ?? '']:text, ...named} = of.inputs
   const ids:Ids = {project:of.project ?? undefined, ...named}
   return <Act op={op} label={label} ids={ids} text={text} session={ready(session)}

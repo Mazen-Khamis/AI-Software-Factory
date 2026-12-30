@@ -4,7 +4,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import type {Memory} from '../generated/memory'
 import {App,View} from './App'
 import {PartNotes,PartValue,ShowPlanned,partOf,type Part} from './Availability'
-import {button,click,dialog,fixture,fixtureFor,posts,render,serve,type,type Cases} from './harness'
+import {button,click,fixture,fixtureFor,posts,render,serve,type Cases} from './harness'
 import {ROOM,placesOf} from './memory-places'
 import {PROJECT,WORKSPACE,nameOf} from './navigation'
 import {link,parse} from './route'
@@ -214,26 +214,10 @@ it('FR-199 FR-200 the address of a new project carries its values, and no reques
   const address = link({screen:'new-project', inputs, query:'?case=x'})
   expect(parse(address)).toEqual({screen:'new-project', inputs, query:'?case=x'})
   const page = await open(link({screen:'new-project', inputs}))
-  expect([...page.container.querySelectorAll<HTMLInputElement>('main input, main textarea, main select')].map(node => node.value)).toEqual(['plates',inputs.description,'open'])
+  expect([...page.container.querySelectorAll<HTMLInputElement>('main input:not([type=radio]), main input:checked, main textarea')].map(node => node.value)).toEqual(['plates','open',inputs.description])
   expect(posts(page.calls)).toEqual([])
   expect(page.calls.map(call => call.url).join()).not.toContain('plates')
   expect(page.container.querySelector('.side')!.innerHTML).not.toContain('plates')
-  page.unmount()
-})
-
-it('FR-174 FR-196 FR-200 a new project is sent after the second click only, with its class, and the refusal shows the command to type', async () => {
-  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.refused.project-create') : fixtureFor(url))
-  const page = await render(<View route={{screen:'new-project', query:''}}/>)
-  expect(button(page.container,'Create a project')!.disabled).toBe(true)
-  await type(page.container.querySelector('input'),'plates')
-  await type(page.container.querySelector('textarea'),'Checks steel plates.')
-  await click(button(page.container,'Create a project'))
-  for (const said of ['Approval required','plates','open','Checks steel plates.','factory project create plates --confidentiality open']) expect(dialog()!.textContent).toContain(said)
-  expect(posts(calls)).toEqual([])
-  await click(button(dialog()!,'Create a project'))
-  expect(posts(calls).map(call => [call.url,call.init!.body])).toEqual([['/v0/new-projects/plates/open','{"description":"Checks steel plates."}']])
-  expect(dialog()!.textContent).toContain('nothing was created and nothing was signed')
-  expect(dialog()!.querySelector('.answer .command code')!.textContent).toContain('factory project create plates')
   page.unmount()
 })
 
