@@ -4,10 +4,10 @@ Package 6 of the SYNAPT run, 30 Dec 2026, branch `wp/syn-page-shell`, started fr
 
 ## 1. Read first
 
-1. **Factory Core cannot be registered from the clone the factory runs from.** The core refuses it on purpose (`factory_itself` in `src/factory/application/registry.py`). FR-160 says it appears "when it is registered like any project". Today this needs a second clone of the factory with a frame. The page then shows the name. This refusal needs your decision; it was not changed.
+1. **Factory Core is planned (your decision of 30 Dec 2026).** The core still refuses the clone the factory runs from (`factory_itself`). The page shows "Factory Core" among the projects as `Planned`: "needs an owner decision to develop the factory with itself". It goes with the switch "Show planned" and is never in the public view.
 2. **"+ New project" creates nothing.** It opens a form and the usual dialog. The core answers with the command for the terminal, as the report of `wp/syn-project-create` explains.
 3. Five screens are simple on purpose: General Manager, Operations Manager, Network, Agent Registry and Settings show real data in plain lists. Packages 7 to 10 finish them.
-4. The top bar has two "Ask" buttons: the assistant of before, and the General Manager. Do you still want the assistant beside the General Manager?
+4. **The assistant is now the help of each screen (your decision of 30 Dec 2026).** The top bar keeps only "Ask General Manager". A small "?" beside the title opens the help.
 5. One file of the server changed: `port.py` knows a running factory server by the title of its page, and the title is new.
 
 ## 2. How to look at it
@@ -26,6 +26,10 @@ Package 6 of the SYNAPT run, 30 Dec 2026, branch `wp/syn-page-shell`, started fr
 
 ![A chosen node, with the list](screenshots/memory-chosen-light.png)
 
+**Help.** The "?" opens a panel beside the screen. It says what the screen shows, where that comes from and what you can do there. This text needs no key. Below it is the question field of the assistant. The panel follows the screen when you navigate. Escape closes it and gives the focus back.
+
+![The help of the overview](screenshots/help-1366-dark.png)
+
 **States.** One component for the six states of FR-161. A failed request is "Unavailable" with its reason everywhere; it is never a zero and never "Planned". A value that is not complete is shown with the reason.
 
 ![The core is stopped](screenshots/overview-stopped-dark.png)
@@ -36,7 +40,9 @@ More pictures: [overview in light](screenshots/overview-light.png), [the same no
 
 ## 4. Decisions
 
-- **Factory Core:** no field of the core says which project is the factory. The page uses the name when the repository of a project is called `AI-Software-Factory`. A field of the core would be better. If the registry holds the running clone itself, the overview shows a folder "Factory Core", "Unavailable", with the reason of the core.
+- **Factory Core:** one entry in the navigation and one folder, neither of them a link. If the registry holds the running clone, the reason of the core stands beside the same folder. The name of a repository no longer matters: a registered project shows its own name.
+- **Help texts:** one table in `help-texts.ts`. A test fails when a screen has no text. The text of a planned screen says so and comes from the function map.
+- Escape gives the focus back to the "?" only when the focus is in the help. It does not take it from a field of the screen.
 - **The memory has its own simple placing** instead of a layout of Cytoscape. A layout with forces starts at random or is slow with many nodes. This one took 0.04 s for 603 nodes, measured once.
 - A cost above zero and below one cent is "< 0.01", on every screen. Before, it was "0.00".
 - "Next step" stays above the folders: what waits for you comes first.
@@ -46,6 +52,9 @@ More pictures: [overview in light](screenshots/overview-light.png), [the same no
 
 ## 5. Uncertain or missing
 
+- The screen "Projects" still lists the running clone as "not readable" with the reason of the core, if someone registered it: that answer carries no code to know it by. With "Show planned" off, the overview says nothing about it.
+- The help texts of the screens of packages 7 to 10 are general. Whoever finishes such a screen should read its text again.
+- `projectName` in `navigation.ts` now only returns the identifier. It stays until `Memory.tsx`, which another package holds, no longer calls it.
 - A link of a requirement opens the traceability of its project, not the one requirement: that screen has no address per requirement.
 - The memory was tried with the mock only, not with a large real project.
 - The network and the older "Graph" stand side by side until package 8.
@@ -57,15 +66,17 @@ More pictures: [overview in light](screenshots/overview-light.png), [the same no
 | Check | Result |
 | --- | --- |
 | `tsc` | no error |
-| Page tests (vitest) | 550 passed (488 before) |
-| Browser tests (Playwright) | 57 passed |
+| Page tests (vitest) | 590 passed (488 before the package) |
+| Browser tests (Playwright) | 58 passed |
 | Related Python tests, `dist/` byte for byte included | 590 passed |
 | `test_actions.py`, `test_port.py` | 258 passed |
 | `make_page_actions.py --check`, `make_gate_script.py --check`, `check_packages.py` | ok |
 | `check_protected_files.py origin/main HEAD` | no finding |
 
+The build test of `test_next.py` failed once in the full set, inside its own run of the page tests. The output that names the tests was not kept, so the cause is not known. It then passed alone and in two more full runs without a change. Other work ran on the machine at that time.
+
 The whole Python suite was not run; the coordinator runs it.
 
 ## 7. Size
 
-Without `dist/` and documents: about 400 lines added in changed files and 530 in new ones, 226 of these are tests. This is over 400, because four packages build on these shared parts.
+Without `dist/` and documents: about 400 lines added in changed files and 530 in new ones, 226 of these are tests. The two decisions of the owner add about 250 more, about half of them tests. This is over 400, because four packages build on these shared parts.

@@ -48,7 +48,8 @@ const NAMES:Record<string,string> = {project:'Overview', session:'Session', inte
 export const nameOf = (screen:string, project?:string):string|undefined =>
   screen === 'decisions' && !project ? 'Inbox' : NAMES[screen] ?? screens[screen] ?? unbuilt[screen]?.name
 
-// The factory as a project of its own (FR-160). No field of the core says which project that is, so it is known by the name of its
-// repository; its address keeps the identifier.
-export const FACTORY_CORE = 'Factory Core'
-export const projectName = ({id,repository}:{id:string, repository?:string|null}) => repository?.split('/').at(-1) === 'AI-Software-Factory' ? FACTORY_CORE : id
+// The factory as a project of its own (FR-160) is planned: the core refuses the clone it runs from (`factory_itself`), and the owner
+// keeps that (30 Dec 2026). It has no address, so it is never a link.
+export const FACTORY_CORE = {name:'Factory Core', waits:'needs an owner decision to develop the factory with itself'}
+// A project is called by its identifier. Only Memory.tsx still asks here; without that call this line can go.
+export const projectName = ({id}:{id:string, repository?:string|null}) => id
