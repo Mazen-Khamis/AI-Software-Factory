@@ -22,4 +22,6 @@ Branch `wp/docs-30-dec`, against `main`.
 
 ## 4. Checks
 
-CHECKS
+- `test_references.py`, `test_ai_use_log.py`, `test_shells_of_the_guides.py` in the agent's container: 67 passed. The whole suite was not run locally, since no code changed; CI runs it.
+- `check_protected_files.py origin/main HEAD`: no finding. `make_gate_script.py --check` and `check_packages.py`: ok.
+- A trial merge with #218 has no conflict.
