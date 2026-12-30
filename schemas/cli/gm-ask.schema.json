@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli/gm-ask.schema.json",
+  "title": "data of `factory gm ask --json`",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "manager": {
+          "enum": [
+            "general-manager",
+            "operations-manager"
+          ]
+        },
+        "turn": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^ANS-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            "at": {
+              "type": "string"
+            },
+            "question": {
+              "type": "string"
+            },
+            "answer": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "project": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref",
+                  "project"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "prepared": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^PRA-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              }
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "input_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "output_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimated_cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "model",
+                "input_tokens",
+                "output_tokens",
+                "rounds",
+                "estimated_cost_usd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "question",
+            "answer",
+            "error",
+            "sources",
+            "prepared",
+            "usage"
+          ],
+          "additionalProperties": false
+        },
+        "meter": {
+          "type": "object",
+          "properties": {
+            "conversation": {
+              "type": "object",
+              "properties": {
+                "questions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "input_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "output_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimated_cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "without_estimate": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "questions",
+                "input_tokens",
+                "output_tokens",
+                "estimated_cost_usd",
+                "without_estimate"
+              ],
+              "additionalProperties": false
+            },
+            "day": {
+              "type": "object",
+              "properties": {
+                "questions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "input_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "output_tokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimated_cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "without_estimate": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "questions",
+                "input_tokens",
+                "output_tokens",
+                "estimated_cost_usd",
+                "without_estimate"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "conversation",
+            "day"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project",
+        "manager",
+        "turn",
+        "meter"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "maxProperties": 0
+    }
+  ]
+}

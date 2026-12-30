@@ -1,6 +1,6 @@
 # ADR-0025: Every Action Is Defined Once, With One of Three Classes
 
-Status: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #186). Decision A-1, gaps G-02 and G-04 and RC-P3 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Builds on [ADR-0018](ADR-0018-actions-from-the-browser.md) and [ADR-0022](ADR-0022-session-at-server-start.md); the text of no accepted record changes. [ADR-0026](ADR-0026-role-registry.md) and [ADR-0027](ADR-0027-prepared-actions.md) belong to it. No shipped file changes. Follows the [architecture principles](../principles.md).
+Status: accepted, 30 Dec 2026, Mazen Khamis, with RC-025, option B as proposed; open point 1: no, a pre-authorised action needs no open session; open point 2: yes, the pause works without a session, in a change of its own. The changes named under "What would have to change first" are made by RC-025 and vision 1.4. Before: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #186). Decision A-1, gaps G-02 and G-04 and RC-P3 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Builds on [ADR-0018](ADR-0018-actions-from-the-browser.md) and [ADR-0022](ADR-0022-session-at-server-start.md); the text of no accepted record changes. [ADR-0026](ADR-0026-role-registry.md) and [ADR-0027](ADR-0027-prepared-actions.md) belong to it. No shipped file changes. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -32,7 +32,7 @@ FR-195 (command line and server reach the same operations), IR-021 (every action
 | C. The classes as words of the signed policy | the owner could move an action from one class to another | every policy is signed again, core and gate change and are shipped (ADR-0008); a policy could turn an approval into a routine step |
 | D. A policy engine, for example Open Policy Agent | made for such rules | a second language and a new dependency for about forty fixed rows; the gate runs with the standard library only |
 
-## Decision (proposed)
+## Decision
 
 Option B.
 
@@ -108,7 +108,7 @@ R6 of the vision (G-02) is worded in ADR-0027.
 
 ## Additions to accepted records
 
-None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b): the closing of a session needs no kind in the policy, because it only ends authority. Contradiction 9 needs an addition to ADR-0019, point 3, if the owner wants to pause without a session.
+None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b): the closing of a session needs no kind in the policy, because it only ends authority. Contradiction 9 needs an addition to ADR-0019, point 3: the owner wants to pause without a session (open point 2).
 
 ## Consequences
 
@@ -119,9 +119,9 @@ None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b)
 
 ## Open
 
-1. Must a pre-authorised action have an open session in the page, as the function map says? Recommended: no, as today. A session adds no authority to an action it does not sign.
-2. Should the pause work without a session (contradiction 9)? Recommended: yes, in a change of its own.
+1. Must a pre-authorised action have an open session in the page, as the function map says? Recommended: no, as today. A session adds no authority to an action it does not sign. **Answered by the owner on 29 Dec 2026: no.** A pre-authorised action has no session mode of its own.
+2. Should the pause work without a session (contradiction 9)? Recommended: yes, in a change of its own. **Answered by the owner on 29 Dec 2026: yes.** The pause is an action of its own, apart from the resumption, which keeps its rule. ADR-0019, point 3, needs its addition first.
 
 ## Accepted by
 
-Open
+Mazen Khamis, 30 Dec 2026, with RC-025

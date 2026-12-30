@@ -66,9 +66,10 @@ def child_environment(environment: dict[str, str]) -> dict[str, str]:
     return {name: value for name, value in environment.items() if name not in NOT_PASSED}
 
 
-def core_words(project: Path, *words: str) -> list[str]:
-    """The command line of the core for one operation of a project, as a list: no shell reads it."""
-    return [sys.executable, "-m", "factory.cli", *words, "--project", str(project), "--json", "--plain"]
+def core_words(project: Path | None, *words: str) -> list[str]:
+    """The command line of the core for one operation, of a project or of the workspace, as a list: no shell reads it."""
+    named = ["--project", str(project)] if project else []
+    return [sys.executable, "-m", "factory.cli", *words, *named, "--json", "--plain"]
 
 
 def spawn(words: list[str], answer: Path | None, terminal: bool) -> subprocess.Popen:

@@ -8,7 +8,8 @@ from factory.application.config import Config
 from factory.application.context import READING, Context, names_a_project, Result  # noqa: F401  what every group uses
 from factory.cli.output import Output
 
-REGISTRY = ("projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss")   # all registered projects
+REGISTRY = ("project create", "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss",
+            "gm ask", "gm show", "gm new")   # all registered projects
 
 
 class Session(Context):

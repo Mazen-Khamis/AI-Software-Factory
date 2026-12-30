@@ -1,11 +1,11 @@
-# Vision – Agentic Software Factory
+# Vision – SYNAPT (Agentic Software Factory)
 ### A Personal Engineering Command Center for Human–AI Software Development
 
-Status: Version 1.3, 26 Dec 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
+Status: Version 1.4, 30 Dec 2026. Changes to this file are recorded in the change history [changes.md](changes.md).
 
 My vision is to build a central, AI-supported development environment that works as an invisible engineering infrastructure in the background of my software projects and at the same time stays fully controllable and transparent through an interactive dashboard.
 
-The **Agentic Software Factory** is not meant to be just another AI tool for generating code. It is meant to be a lasting development platform across projects, in which specialised AI agents and human developers work together as one engineering team.
+**SYNAPT** – the product name of the Agentic Software Factory since version 1.4; the repository keeps its name – is not meant to be just another AI tool for generating code. It is meant to be a lasting development platform across projects, in which specialised AI agents and human developers work together as one engineering team.
 
 ## 1. The Factory as Central Development Infrastructure
 
@@ -38,6 +38,13 @@ When I open the platform, I want to see at a glance:
 
 The dashboard is not meant to be a passive reporting tool but an interactive control surface. I want to be able to step into a running development process at any time, prioritise tasks, make decisions, check results or talk directly to the agent in charge.
 
+The command center is organised in two levels, with a small permanent navigation:
+
+- **Workspace:** Overview (all projects with their state, decisions due, requirements and live cost; the global memory as a graph; the projects as folders), General Manager (a conversation), Live Operations, Inbox, Agent Registry, Settings (which connections – repositories, model providers, keys by name only, the verification environment – exist and work).
+- **Project:** Overview with its Operations Manager, Engineering (the network from requirement to evidence, the traceability, the code), Operations, Decisions.
+
+The factory itself (Factory Core) appears as a project of its own when it is developed with itself.
+
 **R6.** Everything the dashboard can do is also available through the command line and, for coding agents, through an interface. What the dashboard shows about the engineering status of a project comes from the project files and the verification runs. What it shows about the running operation comes from the operational state of the factory.
 
 ## 3. A Digital Engineering Team That Works in the Background
@@ -48,17 +55,25 @@ The agents take on different responsibilities, for example requirements engineer
 
 What matters is that the agents do not work in isolation. They follow a controlled development process with defined interfaces, verifiable results and clear approval points.
 
+Two managers are my partners in conversation:
+
+- The **General Manager** belongs to the workspace. I talk to it about ideas, priorities and what waits for me. It sees the summaries of all projects I am allowed to see, prepares new projects and other actions, and answers from the records, never from memory alone.
+- Every project has its own **Operations Manager**. With it I define the requirements, discuss architecture, plan and tasks, and follow the work. It coordinates the roles of its project in the background and keeps its own memory, separate from every other project.
+
+Both prepare; neither decides. What they propose becomes a decision in the inbox or an action of the catalog (section 9), with the same approvals as if I had started it myself.
+
 I myself, and invited partners or co-developers, remain active members of this team. We can make technical decisions, change requirements, review code or take over certain steps ourselves.
 
-The factory should therefore not feel like a classic chat interface in which I give an AI model new tasks again and again, but like working with an actual, structurally organised software engineering team.
+The factory should therefore not feel like a classic chat interface in which I give an AI model new tasks again and again, but like working with an actual, structurally organised software engineering team. The conversation with the managers is a way of steering that team, not a replacement for its artifacts.
 
-Five fixed rules apply to this team:
+Six fixed rules apply to this team:
 
-- **R1.** The roles and their sequence are given by the factory. I do not configure an agent team.
+- **R1.** The roles and their sequence are given by the factory as its default team. In the agent registry I can see every agent, its responsibility, its model, its tools and its skills, and adjust them: every change is a new revision that I approve, and a run keeps the revision it started with.
 - **R2.** Roles hand over their work through artifacts (requirements, interfaces, plan, code, evidence), not through free conversations among themselves.
 - **R3.** The code is written by an exchangeable coding agent, connected through a standardised adapter interface.
 - **R4.** Agents propose, humans decide. Only what an independent verification run proves counts as verified, not what an agent says about its own work.
 - **R5.** Whoever writes code does not set what it is measured against. Acceptance criteria and acceptance tests are created before the implementation, by another role. The implementing agent can read them but not change them.
+- **R9.** A manager's answer is not a source of state. What it says about a project comes from the records and is shown with its source; what it proposes is an action that the policy classifies and, where needed, I approve. A conversation never approves, merges or changes a frame by itself.
 
 ## 4. A Visual Representation of the Whole Development Organisation
 
@@ -69,6 +84,10 @@ I want to see, for example, an interactive representation of the agent team in w
 In addition, a dynamic workflow view is to show the whole development of a project – from the original idea through requirements and architecture to implementation, verification and deployment.
 
 A further view visualises the data flow, the dependencies and the communication paths between the different components.
+
+The **engineering network** of a project runs from top to bottom – requirement, task, plan, architecture and code, test, run, evidence, review, release – and can be zoomed, panned, filtered and focused: the whole project, one requirement with its neighbourhood, or the impact of a change.
+
+The **memory** appears as a graph as well, freely arranged like a knowledge graph: on the workspace the summaries of the projects, the decisions, lessons and policies; inside a project its own sources and decisions. Every node shows where it comes from and how current it is.
 
 This creates a kind of digital control room that makes complex software development processes understandable and traceable.
 
@@ -86,7 +105,9 @@ In the background, abstracted data streams, system activity and connections betw
 
 In spite of this technical, almost cinematic look, the platform must stay clear, professional and functional. The visualisations are not meant to be purely decorative but to convey actual information about the state and the workings of the factory.
 
-The goal is a surface that feels like the command center of a highly developed software organisation.
+The goal is a surface that feels like the command center of a highly developed software organisation – with an identity of its own, not the look of a generic dashboard or of a typical AI product, in a dark and a light variant.
+
+Function comes before polish: the structure and the flows are built first and connected to the real core; the visual design is refined over time. The concept `docs/design/concept-v7.html` shows the intended structure; it is a concept, not a template to copy.
 
 ## 6. Control Across Projects and Continuous Development
 
@@ -117,7 +138,7 @@ One pass from the idea to the first change. It shows what I do, what the factory
 
 | Step | What I do | What the factory does | What I have afterwards |
 | --- | --- | --- | --- |
-| J1 Idea | I create a project in the command center and describe in one paragraph what the tool is to do. | It recognises the project type and asks at most seven targeted clarifying questions about what my description leaves open. | Questions instead of silent assumptions |
+| J1 Idea | I tell the General Manager my idea, or create a project directly. I approve the project it prepares. | It creates the project in the command center and its repository on GitHub, with the frame of the factory and an Operations Manager. The Operations Manager asks at most seven targeted clarifying questions about what my description leaves open. | A project, and questions instead of silent assumptions |
 | J2 Clarification | I answer the questions or say "you decide". | It writes requirements with verifiable criteria and marks what it assumed. | A specification I can read |
 | J3 Approval 1 | I read, correct and approve. | It records exactly which state I approved. | A binding state |
 | J4 Design | I see components, interfaces and the few decisions it puts before me. | It plans the tasks in a sensible order and writes, from the approved criteria, the acceptance tests every task must pass. | Architecture, plan and acceptance tests |
@@ -165,12 +186,16 @@ What I do not have to do: configure agents, write prompts, map tests to requirem
 | H8 | when a check cannot be executed |
 | H9 | when an agent run does not finish or its end cannot be confirmed |
 
+**Three classes of action.** Every action of the command center, the command line and the managers comes from one catalog and belongs to one class: *read-only* (looking, asking, filtering), *pre-authorised* (routine within what I approved, logged), or *approval required* (signed by me). An action that needs a decision not yet taken is shown, but disabled with its reason.
+
 **The rhythm.** In the command center there is an inbox for decisions with three kinds of entries: questions, approvals, blockers. In between, the factory works on its own within what is approved. Without my answer it waits. It never decides on my behalf.
 
 **Roles and handovers**
 
 | Role | Task | Hands over to | Result |
 | --- | --- | --- | --- |
+| General Manager | Overview across projects, priorities, prepares new projects and other actions | Me | Proposals and briefs |
+| Operations Manager | One per project: discusses requirements, architecture, plan and tasks with me; coordinates the roles below | The roles of its project, me | A shared understanding, turned into the artifacts below |
 | Requirements Analyst | Clarifies and writes requirements | Me (approval 1) | Requirements |
 | Architect | Components, interfaces, decision briefs | Planner | Architecture |
 | Planner | Tasks, order, test obligations | Test Designer | Plan |
@@ -228,7 +253,7 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 | Verification | Independent in CI, against acceptance tests fixed beforehand, which the agent can read but not change |
 | Project files | In the repository of the project, with derived verification status |
 | Operational state | Persistent storage for runs in progress, sessions, notifications, accounts and cost |
-| Command center | Five views: portfolio, workflow of a project, inbox with review, traceability & evidence, cost |
+| Command center | Workspace: overview with the global memory, General Manager, live operations, inbox, agent registry, settings. Project: overview with its Operations Manager, engineering network and traceability, operations, decisions |
 | Operating mode | Local first (C.1, C.2), with a public read-only view; hosted for invited users with open projects (C.3) |
 | Comparison | "Agent alone" against "agent with factory" on four prepared changes, under equal conditions, as an exploratory first measurement |
 
@@ -240,6 +265,7 @@ The MVP proves exactly one thing: that the journey of section 8 works from end t
 | B Roles and approvals | Analyst, Planner, Test Designer, Reviewer and Security Engineer; all three approvals; plans with graded approvals; a General Manager. The Architect is selected for a plan but not executed | No dashboard; the change impact preview moves to stage D | J1 to J9 run for the truss calculator through the command line |
 | C.1 Command center, local | The command center is the owner's working surface: four flows in the browser (overview and inbox, intent to approved plan, a plan live, decisions); the core in the background of the local server; signing once a day when the server starts; a public read-only view of an open project | Everything listed under "Not in the MVP"; hosting and sign-in | The owner goes through J1 to J8 for one new change in the browser; a plan runs on with the browser closed; the public view shows the same state (VR-022) |
 | C.2 Command center, usable | The local command center works for the owner without help: inside the session of the server start a plan carries on by itself after each approval and merge; status, the next step and running jobs are shown from the records; approve and merge in one place; every stop has a reason; the load time is measured; the shipped files are delivered by one command of the owner | Everything listed under "Not in the MVP"; hosting and sign-in | The owner takes a plan of two tasks in the browser from an intent to the merge of both changes, typing no command after the start of the server, and the plan carries on after each merge without a click (VR-023) |
+| C.2 part 3 SYNAPT | The command center as described in sections 2 to 5 and 9: the workspace and project levels; the General Manager answers from the records and prepares a new project, which the factory creates with its repository after my approval; one Operations Manager per project leads requirements and plan in conversation; the agent registry shows and, with approved revisions, changes agents and skills; the engineering network and the memory as zoomable graphs; settings show every connection. All on the real core, with the action classes of section 9 | Learning across projects; several simultaneous runs; hosting | The owner starts from one idea in the General Manager, gets a new project with its repository, defines its requirements and plan with its Operations Manager, and follows it to the first merged change, in the browser |
 | C.3 Command center, hosted | The same core, hosted, with sign-in for invited users | Everything listed under "Not in the MVP" | An invited person goes through J1 to J9 in the browser |
 | D Comparison | Exploratory first measurement on four changes with a hidden evaluation test set; a first version of the change impact preview (J9) | General statements about other projects | Results for S1, S2, S5 and S7 exist |
 
@@ -248,9 +274,9 @@ Not in the MVP:
 - further project types, the adoption of existing repositories, licensed software;
 - further coding agents and interactive operation in one's own editor;
 - local isolation in a container, local models, confidentiality levels other than "open";
-- knowledge base and learning, Diagnoser and automatic correction attempts;
-- team communication and addressing a role directly;
-- agent team graph, data flow view and the cinematic design (a dark, readable design is enough);
+- learning across projects (the memory is shown, but nothing learned is adopted without a check), Diagnoser and automatic correction attempts;
+- team communication with other people, and addressing a role other than the two managers directly;
+- the data flow view and the cinematic design (an own, readable design is enough);
 - several simultaneous runs, open registration.
 
 The MVP is done when:
@@ -333,7 +359,7 @@ If S1 and S2 are not reached after the core is built, the approach is reconsider
 | N3 | An app generator for users without a technical background. |
 | N4 | The control of physical devices. |
 | N5 | A commercial product in the first phase. |
-| N6 | Freely configurable agent teams or agent teams that converse among themselves. |
+| N6 | Agent teams that converse freely among themselves, or agents that change their own configuration. Agents and skills change only through revisions I approve (R1). |
 
 ## 17. External Constraints
 
@@ -356,6 +382,8 @@ C1 to C9 were set from outside the project when it started. They were last check
 - Who in the team may approve.
 - Which coding agent is supported first; decided in the architecture, see experiment E1, part 2.
 - The licence of the factory (decided later).
+- Whether the repository is renamed to SYNAPT, and its symbol.
+- Which model provider the managers use first, and their budget.
 
 ## 19. Use of This Document
 

@@ -56,6 +56,16 @@ def without_paths(text: str, here: re.Pattern[str]) -> str:
     return "".join(_cut(line, here) for line in shell.plain(shell.without_folder(text)).splitlines(keepends=True))
 
 
+def for_a_provider(value: Any, here: re.Pattern[str]) -> Any:
+    """A value that becomes JSON without a place on this machine: a key can be data as well (the name of a model), and
+    `powershell` says no more than `command` once the folder is gone."""
+    if isinstance(value, dict):
+        return {without_paths(key, here): for_a_provider(inner, here) for key, inner in value.items() if key not in ("folder", "powershell")}
+    if isinstance(value, (list, tuple)):
+        return [for_a_provider(inner, here) for inner in value]
+    return without_paths(value, here) if isinstance(value, str) else value
+
+
 def _cut(line: str, here: re.Pattern[str]) -> str:
     kept, end = "", line[len(line.rstrip()):]
     folder = here.search(line)

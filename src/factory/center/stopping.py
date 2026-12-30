@@ -26,7 +26,7 @@ FINISH_WAIT = 300.0                         # seconds a click of the owner may t
 END_WAIT = 5.0                              # seconds for the end of a process that was told to end
 APART = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW} if sys.platform == "win32"
          else {"start_new_session": True})
-FOLLOWS = ("intent", "resume", "verify")    # they follow a job on GitHub and write its result; whoever comes next goes on
+FOLLOWS = ("intent", "resume", "verify", "gm", "ops")    # they follow a job on GitHub and write its result, or answer a question; nothing is lost
 
 
 class Closed(Exception):

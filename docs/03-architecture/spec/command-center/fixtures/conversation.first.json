@@ -1,0 +1,55 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "conversation",
+  "outcome": "done",
+  "data": {
+    "manager": "operations-manager",
+    "name": "Operations Manager",
+    "project": "trusscalc",
+    "configured": true,
+    "refused": null,
+    "suggestions": [
+      {
+        "id": "waiting",
+        "text": "What waits for me in this project?"
+      },
+      {
+        "id": "plan",
+        "text": "Where does the plan stand?"
+      },
+      {
+        "id": "team",
+        "text": "What are the roles doing?"
+      },
+      {
+        "id": "intent",
+        "text": "I want to describe a new task."
+      }
+    ],
+    "turns": [],
+    "meter": {
+      "conversation": {
+        "questions": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_cost_usd": 0,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 1,
+        "input_tokens": 5000,
+        "output_tokens": 200,
+        "estimated_cost_usd": 0.0006,
+        "without_estimate": 0
+      }
+    },
+    "prepared": []
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

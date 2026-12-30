@@ -43,8 +43,9 @@ from factory.cli.commands._shared import (  # noqa: F401
 from factory.cli.commands.center import export, serve  # noqa: F401
 from factory.cli.commands.gm import gm_dismiss, gm_proposals, gm_run  # noqa: F401
 from factory.cli.commands.intent import intent  # noqa: F401
+from factory.cli.commands.managers import gm_ask, gm_new, gm_show, ops_ask, ops_dismiss, ops_new, ops_show  # noqa: F401
 from factory.cli.commands.plan import approve_plan, plan_list, plan_pause, plan_resume, plan_run, plan_status  # noqa: F401
-from factory.cli.commands.projects import projects_add, projects_list, projects_remove  # noqa: F401
+from factory.cli.commands.projects import project_create, projects_add, projects_list, projects_remove  # noqa: F401
 from factory.cli.commands.read import (  # noqa: F401
     chain,
     graph,

@@ -49,7 +49,7 @@ IDENTITY = "https://github.com/owner/trusscalc/.github/workflows/verify-trusted.
 
 class FakeGitHub(GitHub):
     # Every method that changes something on GitHub. A reading command and a dry run reach none of them.
-    WRITES = frozenset({"create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request",
+    WRITES = frozenset({"create_repository", "create_pull_request", "add_label", "remove_label", "comment", "close_pull_request", "merge_pull_request",
                         "set_branch_protection", "set_enforce_admins", "create_ruleset", "update_ruleset", "set_workflow_permissions", "set_security",
                         "create_event_policy", "set_fork_pr_approval", "set_actions_permissions", "set_selected_actions"})
 
@@ -87,6 +87,7 @@ class FakeGitHub(GitHub):
         self.actions = {"enabled": True, "allowed_actions": "selected"}
         self.selected = {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": []}
         self.scopes = frozenset({"repo", "workflow"})     # of the login of gh; None: GitHub names none
+        self.exists = True                    # whether GitHub has the repository
         self.refuse = {}                      # method -> the error GitHub answers instead of doing it
 
     def _called(self, name):
@@ -100,7 +101,23 @@ class FakeGitHub(GitHub):
 
     def repository(self):
         self._called("repository")
+        if not self.exists:
+            raise GitHubError("gh api GET repos/owner/plates failed with exit status 1: gh: Not Found (HTTP 404)")
         return {**copy.deepcopy(REPOSITORY), **copy.deepcopy(self.repository_changes)}
+
+    def create_repository(self, body):
+        """The repository as GitHub makes it: empty, a number of its own, the bare repository `remote` behind it."""
+        self._called("create_repository")
+        self.sent.append(("create_repository", copy.deepcopy(body)))
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
+        full = f"owner/{body['name']}"
+        self.exists = True
+        self.repository_changes |= {"id": 77, "full_name": full, "html_url": f"https://github.com/{full}", **copy.deepcopy(body)}
+        return self.repository()
+
+    def branches(self):
+        self._called("branches")
+        return self._remote_git("for-each-ref", "--format=%(refname:short)", "refs/heads").split()
 
     def branch_rules(self, branch):
         self._called("branch_rules")

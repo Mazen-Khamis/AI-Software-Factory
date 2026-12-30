@@ -3,7 +3,7 @@
 // of the owner's authority is live (FR-174, FR-192).
 import type {ReactNode} from 'react'
 import type {Inbox as InboxData} from '../generated/inbox'
-import {Act} from './Act'
+import {Act,ActOnStates} from './Act'
 import {ChangeActions} from './Change'
 import {Brief} from './Brief'
 import {Card} from './Card'
@@ -67,8 +67,8 @@ function WaitingItem({item,inbox,query,open,row,session}:{item:Item, query:strin
     <div className="controls">
       {(item.kind === 'approve_change' || item.kind === 'merge') && item.run &&
         <ChangeActions project={item.project} task={item.task} run={item.run} inbox={inbox} row={row} job={item.job} session={session}/>}
-      {item.kind === 'approve_states' && <Act op="approveStates" ids={ids} facts={facts} session={session}/>}
-      {item.kind === 'approve_plan' && <Act op="approvePlan" ids={ids} facts={facts} session={session}/>}
+      {item.kind === 'approve_states' && <ActOnStates op="approveStates" read={inbox} ids={ids} facts={facts} session={session}/>}
+      {item.kind === 'approve_plan' && <ActOnStates op="approvePlan" read={inbox} ids={ids} facts={facts} session={session}/>}
       {item.kind === 'run_plan' && <Act op="startPlan" ids={ids} facts={facts}/>}
       {item.kind === 'blocker' && item.record && <><Act op="decideBlockerRetry" ids={ids} facts={facts} session={session}/>
         <Act op="decideBlockerAbandon" ids={ids} facts={facts} session={session}/></>}

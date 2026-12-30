@@ -2,7 +2,7 @@
 
 Status: proposal of 27 Dec 2026, written with Claude for the owner's review. Nothing here changes an accepted requirement, record, policy or the vision. The owner decides each point. Accepted points then go through a change record (RC) as usual.
 
-Sources compared: `docs/01-vision/vision.md` version 1.3 (26 Dec 2026); `docs/design/reference-v4.html` and `docs/design/function-map.md`; the owner's statement of 27 Dec 2026 (Observability, Control, Intelligence; the General Manager as central control interface; extensible agents and models); ADR-0001 to ADR-0024.
+Sources compared: `docs/01-vision/vision.md` version 1.3 (26 Dec 2026); `docs/design/concept-v7.html` and `docs/design/function-map.md`; the owner's statement of 27 Dec 2026 (Observability, Control, Intelligence; the General Manager as central control interface; extensible agents and models); ADR-0001 to ADR-0024.
 
 ## 0. Summary
 
@@ -74,12 +74,12 @@ The question for each future function: **what must exist now so that it can be a
 | A-3 | **Prepared action as a record type.** A proposal has a stable shape (who prepared it, the action from A-1, the input, class, effect, state). It lives in the operational state, not in the engineering records, and is executed only through A-1 | The General Manager (G-01) produces exactly this. If the shape exists, the GM can be added without changing the inbox or the signing dialog | The GM's planning logic | Small |
 | A-4 | **One chain read model.** One server resource gives, per requirement, the nine links (intent, requirement, plan, run, tests, evidence, reviews, approval, merge) with IDs, times, roles and cost. Overview, inspector, traceability matrix, execution flow and the agent team view derive from it | Otherwise every view queries records on its own, and the flow and team views would be built twice | No graph engine | Medium |
 | A-5 | **Findings as records.** Review findings, stop reasons (ADR-0024) and failed verifications are kept as records with a stable schema | The knowledge base (G-08) needs material it can trust; collected later, it would be missing | No knowledge base, no learning, no Diagnoser | Small |
-| A-6 | **Design system once.** Tokens, components and patterns of the V4 reference (shadcn/ui, Tailwind, Storybook), including the node-graph and grid language of section 5 | Each later screen reuses it; the identity is not added afterwards | No cinematic animations in the first step | Medium |
+| A-6 | **Design system once.** Tokens, components and patterns of the design concept: CSS on `tokens.css` and own React components, libraries per ADR-0017 and ADR-0028, including the node-graph and grid language of section 5 | Each later screen reuses it; the identity is not added afterwards | No cinematic animations in the first step | Medium |
 | A-7 | **Event stream as the only live source.** Live views subscribe to the existing event stream, fed from records and the operational state | The live agent graph later needs exactly this | No telemetry system | Small (it exists) |
 
 Explicitly **not now**: the knowledge base store, the learning engine, multi-user and sign-in, hosting, a provider abstraction beyond the coding-agent adapter, autonomous GM loops, an agent-to-agent message bus (R2 forbids it anyway).
 
-Records this needs: ADR-0025 action catalog and action classes (A-1, G-04); ADR-0026 role registry (A-2, G-03); ADR-0027 prepared actions and the General Manager (A-3, G-01); a decision on ADR-0024 (A-5). A-4, A-6 and A-7 fit within ADR-0017 and ADR-0018.
+Records this needs: ADR-0025 action catalog and action classes (A-1, G-04); ADR-0026 role registry (A-2, G-03); ADR-0027 prepared actions and the General Manager (A-3, G-01); a decision on ADR-0024 (A-5). A-4, A-6 and A-7 fit within ADR-0017 and ADR-0018. Corrected on 30 Dec 2026: A-6 and package D0 named shadcn/ui, Tailwind and Storybook, which ADR-0017 and ADR-0028 do not take.
 
 ## 4. Implementation roadmap
 
@@ -123,7 +123,7 @@ Integration as proposed: branch `wp/c2-v4`, one branch and one draft PR per pack
 
 | Package | Content | Depends on |
 | --- | --- | --- |
-| D0 Foundation | Design system from the V4 reference (A-6): Tailwind, shadcn/ui, tokens, fonts (OFL), grid and node-graph language, app shell, status bar with session, light and dark, Storybook, Playwright screenshots | – |
+| D0 Foundation | Design system from the design concept (A-6): CSS on `tokens.css` and own React components, libraries per ADR-0017 and ADR-0028, fonts (OFL), grid and node-graph language, app shell, status bar with session, light and dark, Playwright screenshots | – |
 | D1 Action catalog | A-1 in the application layer; existing browser and CLI actions moved onto it, unchanged in behaviour; class metadata; signing dialog with signer kinds and reason field | ADR-0025 |
 | D2 Chain read model | A-4 as one server resource; event stream feeds it (A-7) | – |
 | D3 Overview and inbox | Next step, figures, decision brief, signatures list | D0, D1, D2 |

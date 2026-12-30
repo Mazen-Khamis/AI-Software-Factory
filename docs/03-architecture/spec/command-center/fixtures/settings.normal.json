@@ -1,0 +1,267 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "settings",
+  "outcome": "done",
+  "data": {
+    "connections": [
+      {
+        "part": "machine",
+        "project": null,
+        "name": "git",
+        "state": "ok",
+        "detail": "git version 2.47.1",
+        "fix": null
+      },
+      {
+        "part": "machine",
+        "project": null,
+        "name": "gh",
+        "state": "ok",
+        "detail": "gh version 2.102.0 (2026-01-01)",
+        "fix": null
+      },
+      {
+        "part": "machine",
+        "project": null,
+        "name": "gitleaks",
+        "state": "ok",
+        "detail": "8.30.1",
+        "fix": null
+      },
+      {
+        "part": "machine",
+        "project": null,
+        "name": "factory checkout clean on main",
+        "state": "ok",
+        "detail": "C:/work/AI-Software-Factory",
+        "fix": null
+      },
+      {
+        "part": "keys",
+        "project": null,
+        "name": "human key present (not read)",
+        "state": "not_visible",
+        "detail": "not visible here: factory serve never holds the human key",
+        "fix": {
+          "command": "factory doctor --project \"C:/work/trusscalc\""
+        }
+      },
+      {
+        "part": "keys",
+        "project": null,
+        "name": "recording key present (not read)",
+        "state": "ok",
+        "detail": "the configured path",
+        "fix": null
+      },
+      {
+        "part": "models",
+        "project": null,
+        "name": "FACTORY_ASSISTANT_API_KEY (value not read)",
+        "state": "ok",
+        "detail": "set: the assistant of the command center is on",
+        "fix": null
+      },
+      {
+        "part": "models",
+        "project": null,
+        "name": "ANTHROPIC_API_KEY not set",
+        "state": "ok",
+        "detail": "not set",
+        "fix": null
+      },
+      {
+        "part": "models",
+        "project": null,
+        "name": "credential of the Reviewer (FACTORY_REVIEWER_KEY, value not shown)",
+        "state": "ok",
+        "detail": "gives this process a key",
+        "fix": null
+      },
+      {
+        "part": "keys",
+        "project": null,
+        "name": "no key in an ssh-agent",
+        "state": "ok",
+        "detail": "no ssh-agent can be reached",
+        "fix": null
+      },
+      {
+        "part": "github",
+        "project": null,
+        "name": "login of gh on GitHub",
+        "state": "ok",
+        "detail": "answers; scopes: gist, read:org, repo, workflow",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": null,
+        "name": "folder for new projects",
+        "state": "ok",
+        "detail": "C:/work",
+        "fix": null
+      },
+      {
+        "part": "registry",
+        "project": "trusscalc",
+        "name": "registered project",
+        "state": "ok",
+        "detail": "C:/work/trusscalc",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": "trusscalc",
+        "name": "project",
+        "state": "ok",
+        "detail": "C:/work/trusscalc at 9f3d236",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": "trusscalc",
+        "name": "shipped files",
+        "state": "ok",
+        "detail": "",
+        "fix": null
+      },
+      {
+        "part": "verification",
+        "project": "trusscalc",
+        "name": "rules of the project (github-and-ci.md, 8.3)",
+        "state": "ok",
+        "detail": "",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": "trusscalc",
+        "name": "local main is the one of origin (github-and-ci.md, 8.5)",
+        "state": "ok",
+        "detail": "main at 9f3d236",
+        "fix": null
+      },
+      {
+        "part": "models",
+        "project": "trusscalc",
+        "name": "coding agent",
+        "state": "not_visible",
+        "detail": "claude-code; its key is a secret of the repository on GitHub, and no check reads it",
+        "fix": null
+      },
+      {
+        "part": "sessions",
+        "project": "trusscalc",
+        "name": "session",
+        "state": "ok",
+        "detail": "open until 2026-12-30T17:30:00Z, 9 approvals left",
+        "fix": null
+      },
+      {
+        "part": "registry",
+        "project": "beamcheck",
+        "name": "registered project",
+        "state": "ok",
+        "detail": "C:/work/beamcheck",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": "beamcheck",
+        "name": "project",
+        "state": "ok",
+        "detail": "C:/work/beamcheck at 9f3d236",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": "beamcheck",
+        "name": "shipped files",
+        "state": "failed",
+        "detail": "the file .factory/gate/approval_gate.py is not the one the factory ships",
+        "fix": {
+          "command": "factory ship --project \"C:/work/beamcheck\""
+        }
+      },
+      {
+        "part": "verification",
+        "project": "beamcheck",
+        "name": "rules of the project (github-and-ci.md, 8.3)",
+        "state": "ok",
+        "detail": "",
+        "fix": null
+      },
+      {
+        "part": "projects",
+        "project": "beamcheck",
+        "name": "local main is the one of origin (github-and-ci.md, 8.5)",
+        "state": "ok",
+        "detail": "main at 9f3d236",
+        "fix": null
+      },
+      {
+        "part": "models",
+        "project": "beamcheck",
+        "name": "coding agent",
+        "state": "not_visible",
+        "detail": "claude-code; its key is a secret of the repository on GitHub, and no check reads it",
+        "fix": null
+      },
+      {
+        "part": "sessions",
+        "project": "beamcheck",
+        "name": "session",
+        "state": "ok",
+        "detail": "open until 2026-12-30T17:30:00Z, 9 approvals left",
+        "fix": null
+      }
+    ],
+    "parts": {
+      "machine": {
+        "state": "available",
+        "reason": null
+      },
+      "github": {
+        "state": "available",
+        "reason": null
+      },
+      "keys": {
+        "state": "available",
+        "reason": null
+      },
+      "models": {
+        "state": "available",
+        "reason": null
+      },
+      "projects": {
+        "state": "available",
+        "reason": null
+      },
+      "verification": {
+        "state": "available",
+        "reason": null
+      },
+      "registry": {
+        "state": "available",
+        "reason": null
+      },
+      "sessions": {
+        "state": "available",
+        "reason": null
+      }
+    },
+    "checked": {
+      "at": "2026-12-30T09:30:00Z",
+      "running": false,
+      "kept_for_seconds": 300
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

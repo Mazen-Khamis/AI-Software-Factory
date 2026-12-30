@@ -1,0 +1,52 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "folder": "C:/work/trusscalc",
+      "source": "--project"
+    },
+    "manager": "operations-manager",
+    "turn": {
+      "id": "ANS-20261230T092200Z-0000c2",
+      "at": "2026-12-30T09:22:00Z",
+      "question": "Print the member forces as a table, sorted by the number of the member.",
+      "answer": "I prepared this as an intent. Read it, change what you like and submit it; the drafting agent then asks its questions.",
+      "error": null,
+      "sources": [],
+      "prepared": [
+        "PRA-20261230T092200Z-0000c2"
+      ],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "input_tokens": 5400,
+        "output_tokens": 180,
+        "rounds": 1,
+        "estimated_cost_usd": 0.00063
+      }
+    },
+    "meter": {
+      "conversation": {
+        "questions": 2,
+        "input_tokens": 11600,
+        "output_tokens": 420,
+        "estimated_cost_usd": 0.00137,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 3,
+        "input_tokens": 16600,
+        "output_tokens": 620,
+        "estimated_cost_usd": 0.00197,
+        "without_estimate": 0
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

@@ -34,6 +34,7 @@ class Role:
 
 _REVIEWER_NEVER_SEES = ("the Implementer's trace", "its run record", "its usage", "its instruction", "its work order", "the policy", "any key")
 _DRAFTER_NEVER_SEES = ("any task branch", "a diff", "a trace", "a run", "evidence")
+_MANAGER_NEVER_SEES = ("any key", "any credential", "a page token")
 _REVIEW = ("review",)
 
 CATALOG: tuple[Role, ...] = (
@@ -74,9 +75,15 @@ CATALOG: tuple[Role, ...] = (
          "the allowed paths hold docs/ or a README, or a task speaks of documentation", False),
     Role("verifier", "Verifier", CI, "the acceptance tests in an independent run", (), ("evidence",), (),
          "always: CI, no agent (verify-trusted as since stage A)", True),
-    Role("general-manager", "General Manager", PORTFOLIO, "proposals across projects",
-         ("portfolio", "records"), ("proposal",), ("any key", "any credential", "the intent of the human"),
+    Role("general-manager", "General Manager", PORTFOLIO, "answers, proposals and prepared actions across projects",
+         ("portfolio", "records", "question"), ("proposal", "prepared_action"), _MANAGER_NEVER_SEES,
          "never for a plan: it runs above all projects (ADR-0021, step B.4)", True),
+    Role("operations-manager", "Operations Manager", PORTFOLIO, "answers and prepared actions for one project",
+         ("records", "question"), ("prepared_action",), (*_MANAGER_NEVER_SEES, "any other project"),
+         "never for a plan: every project has one, above its team (ADR-0029, point 4)", True),
+    Role("assistant", "Assistant", PORTFOLIO, "answers to a question about what the command center shows",
+         ("portfolio", "records", "question"), ("answer",), _MANAGER_NEVER_SEES,
+         "never for a plan: it answers on the page and prepares nothing (ADR-0026, open point 2; ADR-0027)", True),
 )
 BY_KEY = {role.key: role for role in CATALOG}
 REVIEWING_ROLES = tuple(role.key for role in CATALOG if role.stage == REVIEWING)

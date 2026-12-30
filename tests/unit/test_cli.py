@@ -534,7 +534,7 @@ def test_cl08_json_of_every_reading_subcommand_validates_against_its_schema(made
     assert [c["name"] for c in doctor["checks"]] == [
         "git", "gh", "gitleaks", "factory checkout clean on main", "human key present (not read)",
         "recording key present (not read)", "FACTORY_ASSISTANT_API_KEY (value not read)", "ANTHROPIC_API_KEY not set",
-        "no key in an ssh-agent", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)",
+        "no key in an ssh-agent", "login of gh on GitHub", "project", "shipped files", "rules of the project (github-and-ci.md, 8.3)",
         "local main is the one of origin (github-and-ci.md, 8.5)"]
     assert doctor["failed"] == 0
 
@@ -945,7 +945,7 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     made.github.protection = None
     answer = made.factory("doctor")
     lines = {line.split("  ")[0]: line for line in answer.out.splitlines()[2:-1]}
-    assert answer.code == 3 and len(lines) == 13, answer
+    assert answer.code == 3 and len(lines) == 14, answer
     assert re.search(r"^git\s+ok\s+git version 2\.47\.0$", lines["git"])
     assert "MISSING" in lines["gh"] and "attestations need 2.102.0 or later" in lines["gh"]
     assert "MISSING" in lines["gitleaks"] and "cannot be run" in lines["gitleaks"]
@@ -954,7 +954,7 @@ def test_doctor_prints_one_line_per_check_and_exits_3_when_one_fails(made, monke
     assert "MISSING" in lines["rules of the project (github-and-ci.md, 8.3)"] and "protection rule" in answer.out
     assert re.search(r"shipped files\s+ok", answer.out)
     assert re.search(r"local main is the one of origin \(github-and-ci.md, 8.5\)\s+ok", answer.out)
-    assert answer.err == ("environment: 4 of 13 checks failed: gh, gitleaks, human key present (not read), "
+    assert answer.err == ("environment: 4 of 14 checks failed: gh, gitleaks, human key present (not read), "
                           "rules of the project (github-and-ci.md, 8.3)\n")
     assert answer.next.startswith("repair: gh (")
     # the keys are not read: a key file that cannot be a key is present all the same
@@ -1057,8 +1057,9 @@ def test_every_subcommand_of_section_4_exists_and_has_a_help_text(capsys):
     assert named == ["doctor", "init", "inbox", "status", "chain", "overview", "portfolio", "workflow", "graph", "intent", "approve task", "approve plan",
                      "plan list", "plan status", "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change",
                      "reject", "decide", "merge", "merge owner", "ship", "pull", "look", "shipped", "use", "roles", "serve", "export",
-                     "session open", "session status", "session close", "projects add", "projects list", "projects remove",
-                     "gm run", "gm proposals", "gm dismiss"]
+                     "session open", "session status", "session close", "project create", "projects add", "projects list", "projects remove",
+                     "gm run", "gm proposals", "gm dismiss",
+                     "gm ask", "gm show", "gm new", "ops ask", "ops show", "ops new", "ops dismiss"]
     for name in named:
         words = name.split() if name != "merge owner" else ["merge"]
         with pytest.raises(SystemExit) as stopped:

@@ -19,11 +19,10 @@ from factory.application.context import _epoch, _task, Context, Result
 from factory.application.errors import Environment, PlatformProblem, Refused, Usage, action, command
 from factory.application.keys import _with_key
 from factory.application.recording import (
-    _as, _human, _merged_owner_change, _pushed_or_not, adapter_name as _adapter_name, approve_states, push_if_ahead, REMOTE,
+    _as, _human, _merged_owner_change, _pushed_or_not, adapter_name as _adapter_name, approve_states, push_if_ahead, REMOTE, state_lines,
 )
 from factory.records_branch import session_principal
 from factory.session import OpenSession, POLICY_PATH
-from factory.status import current_states
 
 from factory.application import seams
 
@@ -243,10 +242,9 @@ def _approve_draft(context: Context, key, task: str, from_draft: str, draft_head
         raise Refused("draft_is_a_plan", f"the draft of {task} is the plan {found.plan}; it is approved as a plan, with one signature "
                       "for every task", command(context.command(f"approve plan {found.plan} --from {found.branch}")), data)
     try:
-        states = current_states(context.project, found.head, task)
+        approves = state_lines(context.project, found.head, task)
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
-    approves = [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
     merged = _merge_draft(context, key, found, data, approves, poll, f"approve task {task}{_from_words(from_draft, draft_head)}", session)
     sign = functools.partial(approve_states, context.project, key, task, note, show=context.report.note, session=session,
                              shown=approves)

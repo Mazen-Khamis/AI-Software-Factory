@@ -1,0 +1,64 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "registry": "C:/Users/owner/.factory/projects.toml"
+    },
+    "name": "plates",
+    "repository": "owner/plates",
+    "visibility": "public",
+    "confidentiality": "open",
+    "folder": "C:/work/plates",
+    "steps": [
+      {
+        "step": "repository",
+        "title": "create the repository on GitHub",
+        "state": "done"
+      },
+      {
+        "step": "clone",
+        "title": "clone it into the projects folder",
+        "state": "done"
+      },
+      {
+        "step": "init",
+        "title": "write the files and the frame of the factory and commit them, signed with the human key",
+        "state": "done"
+      },
+      {
+        "step": "push",
+        "title": "push main and the records branch and set the rules of the repository",
+        "state": "done"
+      },
+      {
+        "step": "register",
+        "title": "register the project on this machine",
+        "state": "done"
+      }
+    ],
+    "exists": [
+      "the public repository https://github.com/owner/plates",
+      "the clone C:/work/plates",
+      "the frame on main, at 4c1d9e2",
+      "main on GitHub",
+      "the records branch on GitHub"
+    ],
+    "setup": "SETUP INCOMPLETE",
+    "waiting": [
+      {
+        "step": "github protection main",
+        "why": "waits: verify-trusted has not run yet in the repository; approval-gate has not run yet in the repository. the rule can name a check only after it has run once: open a pull request from any branch, add the label factory-recheck to it, wait for both runs to end (red is fine), then run factory init again"
+      }
+    ]
+  },
+  "next": {
+    "action": "in the folder C:/work/plates: github protection main: waits: verify-trusted has not run yet in the repository; approval-gate has not run yet in the repository. the rule can name a check only after it has run once: open a pull request from any branch, add the label factory-recheck to it, wait for both runs to end (red is fine), then run factory init again"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

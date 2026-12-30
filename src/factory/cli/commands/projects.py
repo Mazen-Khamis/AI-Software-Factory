@@ -1,10 +1,21 @@
-"""The registry of the projects of the human: `factory projects add`, `list` and `remove` (RC-012). Each calls
-`factory.application.projects`."""
+"""The projects of the human: `factory project create` (FR-200), and the registry, `factory projects add`, `list` and `remove`
+(RC-012). Each calls `factory.application.project_create` or `factory.application.projects`."""
 
 from __future__ import annotations
 
-from factory.application import projects as registering, registry
+from factory.application import project_create as creating, projects as registering, registry
 from factory.cli.commands._shared import Result, Session
+from factory.cli.commands.setup import _show_plan
+
+# `confirm` is a name the tests replace; it is looked up on the package, as in `setup`.
+from factory.cli import commands as seams
+
+
+def project_create(session: Session, args) -> Result:
+    """Create a project with its repository on GitHub, in five steps the person confirms first (FR-200)."""
+    return creating.project_create(session, args.name, args.description, args.confidentiality, agent=args.agent, session_only=args.session,
+                                   confirm=lambda question: seams.confirm(session.out, question),
+                                   present=lambda made, written, dry_run: _show_plan(session, made, written, dry_run))
 
 
 def projects_add(session: Session, args) -> Result:

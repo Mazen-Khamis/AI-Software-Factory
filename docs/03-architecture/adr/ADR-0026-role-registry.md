@@ -1,6 +1,6 @@
 # ADR-0026: The Roles Stand in One Registry, as Data That Grants Nothing
 
-Status: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #187). Decision A-2, gaps G-03, G-06 and G-15 and RC-P2 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Would add to [ADR-0020](ADR-0020-project-agent-teams.md), whose text does not change here. Belongs with [ADR-0025](ADR-0025-action-catalog.md) and [ADR-0027](ADR-0027-prepared-actions.md). Point 5 of the decision changes the shipped gate and is a step of its own. Follows the [architecture principles](../principles.md).
+Status: accepted, 30 Dec 2026, Mazen Khamis, with RC-025, option B as proposed, with one addition: point 7 holds for the registry resource; the page may prepare a change of a description, an instruction or a skill as a draft change of the factory, which takes effect only when the owner merges it (FR-203, point 4 of this record). Open point 1: yes (done with #195); open point 2: the assistant and the two managers yes, the parts of the core no. Before: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #187). Decision A-2, gaps G-03, G-06 and G-15 and RC-P2 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Would add to [ADR-0020](ADR-0020-project-agent-teams.md), whose text does not change here. Belongs with [ADR-0025](ADR-0025-action-catalog.md) and [ADR-0027](ADR-0027-prepared-actions.md). Point 5 of the decision changes the shipped gate and is a step of its own. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -36,7 +36,7 @@ Where a role is defined today:
 
 A is enough if roles are never to be extended. B is proposed because the team view, the execution flow and ADR-0027 read the same data.
 
-## Decision (proposed)
+## Decision
 
 Option B.
 
@@ -91,8 +91,8 @@ The two proposals differ here: the function map recommends to keep R1 for the MV
 ## Open
 
 1. Is the gap of context 3 closed at once, by refusing every role run and leaving out of `gm run` every project that is not `open`? Recommended: yes. Without a field in the frame that is what ADR-0020 says; for the General Manager it is stricter than ADR-0021.
-2. Do the assistant of the page and the deterministic parts of the core (for example the one that works a plan off) belong into the registry? Recommended: the assistant yes, because it has a model; parts of the core no.
+2. Do the assistant of the page and the deterministic parts of the core (for example the one that works a plan off) belong into the registry? Recommended: the assistant yes, because it has a model; parts of the core no. The owner decided on 29 Dec 2026 that the assistant and the General Manager stay separate (ADR-0027, open point 2): in the registry they would be two entries. Whether the assistant enters it stays open.
 
 ## Accepted by
 
-Open
+Mazen Khamis, 30 Dec 2026, with RC-025

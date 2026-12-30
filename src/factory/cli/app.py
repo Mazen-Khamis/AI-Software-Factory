@@ -13,6 +13,7 @@ import sys
 from factory import shell
 from factory.adapters import adapter_names
 from factory.application import answer as answering, config
+from factory.application.actions import CONFIDENTIALITY
 from factory.application.errors import action, command, Usage
 from factory.cli import commands
 from factory.cli.errors import EXIT_CODES
@@ -46,6 +47,9 @@ DESCRIPTION = """The command line of the AI Software Factory.
   factory use                             use per access and model
   factory serve [--mock] [--session]      the command center on 127.0.0.1; with --session a session per project
   factory export --public FOLDER          a static snapshot of the command center of an open project
+  factory gm ask [--file FILE]            ask the General Manager about all projects; also gm show, new, dismiss
+  factory ops ask [--file FILE]           ask the Operations Manager about this project; also ops show, new, dismiss
+  factory project create NAME …           create a project with its repository on GitHub (human key)
   factory projects add|list|remove        the registry of your projects: paths of local clones (RC-012)
 
 The project is the current folder unless --project names another. A run or a
@@ -81,6 +85,11 @@ def _draft_head_option(parser) -> None:
                         help="with --from: the full commit of the draft you read; refused if the draft is at another commit by now")
 
 
+def _shown_option(parser) -> None:
+    parser.add_argument("--shown", default=None, metavar="COMMIT",
+                        help="the full commit of the default branch you read the states at; refused if one of them changed since")
+
+
 class Parser(argparse.ArgumentParser):
     """A parser that reports wrong use as every other error is reported, instead of ending the process."""
 
@@ -103,6 +112,19 @@ def _seconds(text: str) -> float:
     if number < 0:
         raise argparse.ArgumentTypeError("the pause cannot be negative")
     return number
+
+
+def _conversation_commands(add, into, group: str, who: str, functions: tuple) -> None:
+    """The commands every manager has: one question, the conversation, an empty one. None of them is given a key or a login."""
+    ask, show, new = functions
+    made = add("ask", ask, f"Ask {who} one question, from a file or from standard input. The question and what the core reads for "
+               "it go to the model provider, of open projects only. Needs FACTORY_ASSISTANT_API_KEY.", into=into, label=f"{group} ask")
+    made.add_argument("--file", metavar="FILE", default=None, help="a UTF-8 file with the question (default: standard input)")
+    made.set_defaults(without_keys=True)
+    add("show", show, f"The conversation with {who}: the answers, the use and its estimated cost, and what was prepared with its state. "
+        "Reads only.", into=into, label=f"{group} show").set_defaults(without_keys=True)
+    add("new", new, f"Delete the conversation with {who} on this machine and start an empty one. What was prepared stays.", into=into,
+        label=f"{group} new").set_defaults(without_keys=True)
 
 
 def build_parser() -> Parser:
@@ -130,7 +152,8 @@ def build_parser() -> Parser:
 
     poll = dict(type=_seconds, default=30, metavar="SECONDS", help="pause between two looks at the run (default: 30)")
 
-    add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
+    made = add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
+    made.add_argument("--local", action="store_true", default=False, help="ask nothing of GitHub; the checks that need it say so")
     made = add("init", commands.init, "Set up the clone of a repository on GitHub as a project of the factory (RC-010): "
                "a plan of every step of github-and-ci.md 7 and 8, then each open step after your confirmation: the missing "
                "files of the factory, their commit signed with the human key (ssh-keygen asks the passphrase), the push, the "
@@ -179,6 +202,7 @@ def build_parser() -> Parser:
                       help="first merge this draft of the task as a change of the owner, then approve its states: one "
                            "approval for the requirement, the task and its tests (RC-013)")
     _draft_head_option(made)
+    _shown_option(made)
     made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
@@ -192,6 +216,7 @@ def build_parser() -> Parser:
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
     _draft_head_option(made)
+    _shown_option(made)
     made.add_argument("--poll", **poll)
     _session_option(made)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "
@@ -328,8 +353,9 @@ def build_parser() -> Parser:
     gm = subs.add_parser("gm", help="the General Manager: proposals across every registered project, read-only (RC-017, ADR-0021, proposal)",
                          description="The General Manager reads the portfolio of every registered project and proposes what to do "
                                      "first, with the reason and the command you would run. It decides, signs, starts and merges "
-                                     "nothing; it holds no key; its only writes are its own files beside the configuration file.")
-    kinds = gm.add_subparsers(dest="what", metavar="run|proposals|dismiss", required=True)
+                                     "nothing; it holds no key; its only writes are its own files beside the configuration file. gm ask answers "
+                                     "a question from the records and may prepare an action, which only you open and confirm.")
+    kinds = gm.add_subparsers(dest="what", metavar="run|proposals|ask|show|new|dismiss", required=True)
     made = add("run", commands.gm_run, "One run: read the portfolio of the registered projects (local clones only), ask the "
                                       "General Manager's own model to rank and explain what the core found, write the proposals. "
                                       "Needs [roles.general-manager] in the configuration file. Reads the projects only.",
@@ -339,9 +365,36 @@ def build_parser() -> Parser:
     made = add("proposals", commands.gm_proposals, "The open proposals, ranked, each with its fact, reason, links and the prepared "
                                                   "command as text. Reads only.", into=kinds, label="gm proposals")
     made.add_argument("--all", action="store_true", default=False, help="dismissed proposals too")
-    made = add("dismiss", commands.gm_dismiss, "Mark one proposal dismissed. Nothing else changes; nothing is acted on.",
+    made = add("dismiss", commands.gm_dismiss, "Mark one proposal or one prepared action dismissed. Nothing else changes; nothing is acted on.",
                into=kinds, label="gm dismiss")
-    made.add_argument("proposal", metavar="PRP-…", help="the proposal, or the last six characters of its identifier")
+    made.add_argument("proposal", metavar="PRP-…|PRA-…", help="the proposal, or the last six characters of its identifier; or a prepared "
+                                                              "action, by its full identifier")
+    _conversation_commands(add, kinds, "gm", "the General Manager", (commands.gm_ask, commands.gm_show, commands.gm_new))
+
+    ops = subs.add_parser("ops", help="the Operations Manager of this project: a conversation about its records (RC-025, ADR-0029)",
+                          description="The Operations Manager answers from the records of this project alone and may prepare an action, "
+                                      "which only you open and confirm. It signs, starts and merges nothing and holds no key.")
+    kinds = ops.add_subparsers(dest="what", metavar="ask|show|new|dismiss", required=True)
+    _conversation_commands(add, kinds, "ops", "the Operations Manager", (commands.ops_ask, commands.ops_show, commands.ops_new))
+    made = add("dismiss", commands.ops_dismiss, "Mark one prepared action dismissed. Nothing of it was done; nothing else changes.",
+               into=kinds, label="ops dismiss")
+    made.set_defaults(without_keys=True)
+    made.add_argument("prepared", metavar="PRA-…", help="the prepared action, or the last six characters of its identifier")
+
+    project = subs.add_parser("project", help="create a project with its repository on GitHub (FR-200, ADR-0029)",
+                              description="Create a project with its repository on GitHub.")
+    kinds = project.add_subparsers(dest="what", metavar="create", required=True)
+    made = add("create", commands.project_create, "Create a project: its repository on GitHub with your gh login (private unless the "
+               "project is open), the clone in the projects folder of the configuration file, everything factory init does, the push, "
+               "and the entry in the registry. Shown in full and confirmed first. If a step fails, the same command goes on from "
+               "there; nothing is deleted. Human key.", into=kinds, label="project create")
+    made.add_argument("name", metavar="NAME", help="the name of the repository, the folder and the project: small letters, digits, hyphens")
+    made.add_argument("--description", required=True, metavar="TEXT", help="what the project is for, at most 2000 characters; it becomes "
+                      "the README, which everybody can read if the project is open")
+    made.add_argument("--confidentiality", required=True, choices=CONFIDENTIALITY.choices, help="open: a public repository; restricted: "
+                      "a private one; local: refused, the factory does not work on such a project yet")
+    made.add_argument("--agent", default=None, choices=adapter_names(), help="the adapter for the frame (default: the only one there is)")
+    _session_option(made, "what the command center sends: creates and signs nothing, says why, and names the command for the terminal")
 
     projects = subs.add_parser("projects", help="the registry of your projects: paths of local clones in your state (RC-012)",
                                description="The registry of your projects, %USERPROFILE%\\.factory\\projects.toml: the paths of "

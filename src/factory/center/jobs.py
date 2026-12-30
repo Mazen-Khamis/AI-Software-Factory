@@ -7,7 +7,7 @@ the server and ends with it: nothing of it is a record. The core's answer is the
 have been the answer of the route; a refusal of the core is a done job whose answer carries it. A job fails only when the
 process of the core could not be started or gave no answer. In a session the watcher of the server starts jobs too (`carry_on`).
 
-One job at a time per run or task: a second request for the same run or task is refused and names the job that runs.
+One job at a time per run, task or conversation with a manager: a second request for the same run or task is refused and names the job that runs.
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from factory.application import actions
 from factory.center import resources
 
-LONG = ("submitIntent", "answerQuestions", "startRun", "mergeChange", "resumeRun", "verifyRun",   # the operations with a job
-        "approvePlanDraft", "continueDraft")
+LONG = tuple(action.id for action in actions.CATALOG if action.long)     # the operations with a job
 JOB = re.compile(r"JOB-\d{8}T\d{6}Z-[0-9a-f]{6}")
 RUNNING, DONE, FAILED = "running", "done", "failed"
 NOT_RUN = ("core_not_answered", "job_not_run")  # the codes of an answer that means the core did not run: the job failed

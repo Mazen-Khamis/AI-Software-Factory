@@ -82,6 +82,7 @@ ANSWERS = {
     "/factory-agent.yml/runs": {"total_count": 0, "workflow_runs": []},
     "/attempts/1/jobs": {"jobs": []},
     "/annotations": [],
+    "/branches": [{"name": "main"}],
 }
 
 
@@ -247,6 +248,9 @@ IDENTITY = f"https://github.com/{REPO}/.github/workflows/verify-trusted.yml@refs
 
 GH_CLI_CALLS = [
     Call("repository", lambda gh: gh.repository(), [["api", *ACCEPT, R]], True, f"gh api GET {R}"),
+    Call("create_repository", lambda gh: gh.create_repository({"name": "plates"}),
+         [["api", "--method", "POST", *ACCEPT, "user/repos", "--input", "-"]], False, "gh api POST user/repos"),
+    Call("branches", lambda gh: gh.branches(), [[*GET, f"{R}/branches"]], True, f"gh api GET {R}/branches"),
     Call("open_pull_requests", lambda gh: gh.open_pull_requests("task/TASK-0001"),
          [["api", *ACCEPT, f"{R}/pulls", "--method", "GET", "-f", "state=open", "-f", "head=owner:task/TASK-0001"]],
          True, f"gh api GET {R}/pulls"),
@@ -452,7 +456,7 @@ def test_every_listed_call_of_gh_api_sends_the_method_its_kind_needs(name, call)
         else:
             assert method_of(args) in ("POST", "PATCH", "PUT", "DELETE"), f"gh {' '.join(args)} writes and names no method"
     if not call.reads:
-        assert call.name in ("create_pull_request", "add_label", "remove_label", "comment", "close_pull_request",
+        assert call.name in ("create_repository", "create_pull_request", "add_label", "remove_label", "comment", "close_pull_request",
                              "merge_pull_request", "dispatch", "cancel", "set_branch_protection", "set_enforce_admins", "create_ruleset", "update_ruleset",
                              "set_workflow_permissions", "set_security", "create_event_policy", "set_fork_pr_approval",
                              "set_actions_permissions", "set_selected_actions")
