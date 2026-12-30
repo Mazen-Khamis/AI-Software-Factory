@@ -13,6 +13,7 @@ import {Intent} from './Intent'
 import {Plans} from './Plans'
 import {Project,Projects} from './Project'
 import {SessionPanel} from './Session'
+import {Signatures} from './Signatures'
 import {Work} from './Work'
 import {Assistant} from './Assistant'
 import {Availability,ShowPlanned,useShowPlanned} from './Availability'
@@ -41,9 +42,10 @@ export function View({route}:{route:Route}) {
     {(derived?.stale || derived?.partial?.length) ?
       <p className="attention">▲ {derived.stale && 'Stale · '}Partial information · {derived.partial?.join(', ')}{!readOnly && ' · Refresh to retry.'}</p> : null}
     {screen === 'mission' && !project && <Totals of={ready(portfolio)?.totals}/>}
-    <div className={screen === 'mission' ? 'grid' : ''}>
-      {['mission','decisions'].includes(screen) && <Inbox project={project} query={query}/>}
+    <div className={screen === 'mission' ? 'overview' : ''}>
+      {['mission','decisions'].includes(screen) && <Inbox project={project} query={query} overview={screen === 'mission'}/>}
       {screen === 'mission' && !readOnly && <Proposals data={ready(proposals)} project={project}/>}
+      {screen === 'decisions' && <Signatures projects={inScope} query={query}/>}
       {screen === 'decisions' && each(id => <Plans key={id} id={id} query={query} audit/>)}
       {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query}/> :
         each(id => <DraftList key={id} project={id} query={query}/>))}
@@ -54,7 +56,8 @@ export function View({route}:{route:Route}) {
       {screen === 'project' && project && <Project id={project} query={query} task={route.task} run={route.run}/>}
       {screen === 'intent' && project && <Intent project={project} query={query} task={route.task}/>}
       {screen === 'session' && project && <SessionPanel project={project} query={query}/>}
-      {['mission','activity'].includes(screen) && <Activity {...{portfolio,overview,project}}/>}
+      {screen === 'mission' && <Signatures projects={inScope} query={query}/>}
+      {['mission','activity'].includes(screen) && <Activity {...{portfolio,overview,project}} latest={screen === 'mission'}/>}
       {['workflows','agents'].includes(screen) && each(id => <Work key={id} id={id} agents={screen === 'agents'} query={query} task={route.task}/>)}
     </div>
     <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ? when(derived.at) : 'not available'}</code></footer>

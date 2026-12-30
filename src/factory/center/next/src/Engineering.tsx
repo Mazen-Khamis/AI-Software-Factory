@@ -17,7 +17,7 @@ type Place = {project:string, task:string, query:string}
 export const LINK_STATES:Record<Exclude<Link['state'],'planned'>,string> = {
   recorded:'● Recorded', not_yet:'○ Not yet', absent:'– Absent', stale:'■ Stale', invalid:'✕ Invalid'
 }
-const SIGNERS:Record<NonNullable<Entry['signer']>['kind'],Signer> = {human_key:'human', session:'session', plan_grade_1:'plan'}
+export const SIGNERS:Record<NonNullable<Entry['signer']>['kind'],Signer> = {human_key:'human', session:'session', plan_grade_1:'plan'}
 
 // What a record can say beside its identifier, its result and its time; a field its kind does not have is left out.
 const FIELDS:[keyof Entry, string, ((value:never) => string)?][] = [['role','by role'], ['attempt','attempt'], ['files','test files'], ['state','state',short],
@@ -60,7 +60,7 @@ function LinkState({of}:{of:keyof typeof LINK_STATES}) {
   return <Badge tone={of}>{LINK_STATES[of]}</Badge>
 }
 
-function Records({of,link:name,place}:{of:Entry[], link:Link['id'], place:Place}) {
+export function Records({of,link:name,place}:{of:Entry[], link:Link['id'], place:Place}) {
   return of.map((entry,index) => {
     const to = screenOf(name,entry,place), id = <Value of={entry.id} format={short}/>
     return <p key={index}>{to ? <a href={link(to)}>{id}</a> : id}{entry.result && <> <Result of={entry.result}/></>}

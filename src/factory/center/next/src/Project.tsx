@@ -2,16 +2,19 @@
 // A task can have its states approved or a run started; the change of a run can be approved, rejected or merged, a run
 // resumed or verified (FR-174, IR-035).
 import type {ReactNode} from 'react'
-import type {Inbox} from '../generated/inbox'
+import type {Inbox as InboxData} from '../generated/inbox'
 import type {Project as ProjectData} from '../generated/project'
 import {Act} from './Act'
 import {ChangeActions} from './Change'
 import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
+import {Inbox} from './Inbox'
+import {Figures} from './Overview'
 import {link} from './route'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered,State,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {SessionFacts,useSession} from './Session'
+import {Signatures} from './Signatures'
 import {Badge,Command,Facts,LastStop,Light,Resource,Status,Value,ready,short} from './shared'
 
 const NOT_DELIVERED = 'not available: the core does not deliver this yet'
@@ -20,7 +23,11 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
   const loaded = useResource('project', 'projects/' + encodeURIComponent(id) + query)
   const session = useSession(id,query)
   const inbox = useResource('inbox', 'inbox' + query)
+  const summary = ready(loaded)?.summary
   return <>
+    <Figures of={[['Changes merged',summary?.changes_merged], ['Changes verified',summary?.changes_verified], ['Approvals',summary?.approvals],
+      ['Rejections',summary?.rejections], ['Blocker decisions',summary?.blocker_decisions], ['Steps done by the factory',summary?.steps_by_factory]]}/>
+    <div className="overview"><Inbox project={id} query={query} overview/><Signatures projects={[id]} query={query}/></div>
     <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
         <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],
@@ -35,11 +42,6 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
     <Resource of={loaded} title="Requirements and runs">{data => <>
       <Card title="Requirements and tasks"><Tasks data={data} project={id} session={ready(session)} chosen={task}/></Card>
       <Card title="Latest runs and their verification"><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></Card>
-      <Card title="Summary">{data.summary ? <article><Facts rows={[
-        ['Changes verified', <Value of={data.summary.changes_verified}/>], ['Changes merged', <Value of={data.summary.changes_merged}/>],
-        ['Approvals', <Value of={data.summary.approvals}/>], ['Rejections', <Value of={data.summary.rejections}/>],
-        ['Blocker decisions', <Value of={data.summary.blocker_decisions}/>], ['Steps done by the factory', <Value of={data.summary.steps_by_factory}/>]
-      ]}/></article> : <p className="dim">{NOT_DELIVERED}</p>}</Card>
     </>}</Resource>
   </>
 }
@@ -67,7 +69,7 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
     </tbody></table>
 }
 
-type RunsProps = {data:ProjectData, project:string, chosen?:string, inbox:Loaded<Inbox>, session?:Session}
+type RunsProps = {data:ProjectData, project:string, chosen?:string, inbox:Loaded<InboxData>, session?:Session}
 
 function Runs({data,project,chosen,inbox,session}:RunsProps) {
   if (!data.runs) return <p className="dim">{NOT_DELIVERED}</p>
@@ -87,7 +89,7 @@ function Runs({data,project,chosen,inbox,session}:RunsProps) {
     </tr>)}</tbody></table>
 }
 
-function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inbox:Loaded<Inbox>, session?:Session}) {
+function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inbox:Loaded<InboxData>, session?:Session}) {
   const facts:[string,ReactNode][] = [['Task', <Value of={run.task}/>], ['Run', <Value of={run.run}/>], ['Head commit', <Value of={run.head}/>],
     ['Evidence', <Value of={run.evidence}/>]]
   return <details><summary>Act on the run</summary><div className="controls">
