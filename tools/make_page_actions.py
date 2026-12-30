@@ -25,7 +25,7 @@ FRAME = """\
 export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string, prepared?:string, name?:string, confidentiality?:string}
 export type Field = 'text'|'reason'|'note'|'question'|'description'
 type Class = 'read_only'|'pre_authorised'|'approval_required'
-type Entry = {label:string, class:Class, effect:string, route:string, typed:string,
+type Entry = {label:string, class:Class, effect:string, route:string, typed:string, signed_by:string,
   field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy must list for it (ADR-0022 b)
 export type Operation = Omit<Entry,'route'|'typed'> & {path:(ids:Ids) => string, command:(ids:Ids) => string}
 
@@ -55,7 +55,7 @@ def entries() -> dict[str, dict]:
         if not (action.route and action.typed):
             continue
         entry = {"class": action.action_class, "effect": action.effect, "route": action.route.removeprefix("/v0/"),
-                 "typed": f"factory {action.typed}"}
+                 "typed": f"factory {action.typed}", "signed_by": action.signed_by}
         entry |= {"field": given.name for given in action.inputs if given.longest}
         if action.owner:
             entry |= {"owner": True, "kinds": list(action.policy_kinds)}

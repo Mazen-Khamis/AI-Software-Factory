@@ -216,7 +216,7 @@ it('FR-174 FR-196 FR-200 a new project is sent after the second click only, with
   page.unmount()
 })
 
-it.each([['GeneralManager','general-manager',undefined,'unconfigured','◈ Restricted · needs a key of the model'], ['OperationsManager','project','trusscalc','restricted','✕ Unavailable · the confidentiality of the project']])
+it.each([['GeneralManager','general-manager',undefined,'unconfigured','◈ Restricted · needs FACTORY_ASSISTANT_API_KEY'], ['OperationsManager','project','trusscalc','restricted','✕ Unavailable · the confidentiality of the project']])
 ('FR-161 the conversation of %s says why the manager does not answer', async (_,screen,project,conversation,said) => {
   serve(url => fixtureFor(url,{conversation}))
   const page = await render(<View route={{screen, project, query:''}}/>)
