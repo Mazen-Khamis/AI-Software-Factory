@@ -70,7 +70,7 @@ python3 -m venv ../venv
 ../venv/bin/factory serve --mock
 ```
 
-PowerShell (Windows):
+cmd and PowerShell (Windows):
 
 ```shell
 git clone https://github.com/Mazen-Khamis/AI-Software-Factory.git synapt
@@ -86,10 +86,14 @@ Open the address it prints, `http://127.0.0.1:8787/`. Mock mode shows example da
 
 You need, besides Python and Git: the GitHub CLI `gh` logged in, Gitleaks 8.30.1, two ed25519 SSH keys (a human key with a passphrase and a recording key), and for real agents a Claude subscription token as a secret of the project repository. The managers use an API key of their own, set as the environment variable `FACTORY_ASSISTANT_API_KEY` with a spending limit at the provider, never `ANTHROPIC_API_KEY`.
 
+Check keys, tools and projects; create a project with its repository; start the server with a session (one passphrase, then approve and merge in the browser).
+
+cmd, PowerShell and bash:
+
 ```shell
-factory doctor                      # checks keys, tools and projects
+factory doctor
 factory project create NAME --confidentiality open --description "…"
-factory serve --session             # one passphrase; then approve and merge in the browser
+factory serve --session
 ```
 
 Step by step: [integration-setup.md](docs/04-engineering-process/integration-setup.md). To work on the factory itself: `pip install -e ".[dev]"` and [CONTRIBUTING.md](CONTRIBUTING.md).
