@@ -14,7 +14,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from factory import draft as draft_module, plan as plan_module
 from factory.application import overview as overview_view
@@ -32,6 +32,7 @@ OWNER_COMMIT = re.compile(r"Draft of (TASK-\d{4}) approved")                 # i
 FROM_DRAFT = re.compile(r"^From draft/TASK-\d{4} at ([0-9a-f]{40})$", re.M)
 MERGE_COMMIT = re.compile(r"Merge pull request #(\d+)")
 DRAFTER, OWNER = "drafter", "owner"                                      # whom a draft waits for
+WAITS = ANSWER, APPROVE, RENEW = "answer_draft", "approve_draft", "renew_draft"      # the kinds of an item of the inbox that is a draft
 CONTENT = {"requirements": "requirements/", "tasks": "tasks/", "tests": "tests/"}       # the plan is the one file plans/<plan>.yaml
 
 
@@ -53,8 +54,7 @@ def draft_list(context: Context) -> Result:
     """Every draft of the project with its state; a branch whose intent cannot be read is named under `unreadable`."""
     on_default, merged = set(overview_view.tasks_of(context.project, context.head)), merged_drafts(context.project, context.head)
     open_tasks, unreadable = draft_tasks(context.project), []
-    drafts = [{"task": task, "branch": draft_module.branch_of(task), "state": "approved", "created": found.created, "waits_for": None,
-               "merged": found.as_data()} for task, found in merged.items() if task not in open_tasks]
+    drafts = [row for row in approved(context.project, context.head) if row["task"] not in open_tasks]
     for task in open_tasks:
         try:
             found = draft_module.read_draft(context.project, task)
@@ -62,6 +62,12 @@ def draft_list(context: Context) -> Result:
         except draft_module.DraftError as exc:
             unreadable.append({"branch": draft_module.branch_of(task), "text": str(exc)})
     return Result("done", {"drafts": sorted(drafts, key=lambda row: row["task"]), "unreadable": unreadable})
+
+
+def approved(repo: Path | str, commit: str) -> list[dict[str, Any]]:
+    """The rows of the drafts that were approved, from the default branch at the commit."""
+    return [{"task": task, "branch": draft_module.branch_of(task), "state": "approved", "created": found.created, "waits_for": None,
+             "merged": found.as_data()} for task, found in merged_drafts(repo, commit).items()]
 
 
 def draft_show(context: Context, task: str) -> Result:
@@ -152,6 +158,39 @@ def draft_tasks(repo: Path | str) -> list[str]:
     """The tasks that have a local draft branch, in the order of their numbers."""
     names = _git(repo, "for-each-ref", "--format=%(refname)", DRAFT_BRANCHES).splitlines()
     return sorted(name.removeprefix(DRAFT_BRANCHES) for name in names if TASK.fullmatch(name.removeprefix(DRAFT_BRANCHES)))
+
+
+def waiting(repo: Path | str, head: str, command: Callable[[str], str]) -> list[dict[str, Any]]:
+    """The drafts whose next step is the owner's, as items of `factory inbox`: questions to answer, a draft to approve or reject,
+    an intent to write anew after the last rejection. One call of Git where nothing is drafted; a draft is read once per head."""
+    lines = _run(repo, "for-each-ref", "--format=%(refname) %(objectname)", DRAFT_BRANCHES).stdout.decode("utf-8", errors="replace").splitlines()
+    heads = {ref.removeprefix(DRAFT_BRANCHES): commit for ref, commit in (line.split(" ") for line in lines)}
+    merged, items = set(overview_view.tasks_of(repo, head)) if heads else set(), []
+    for task in sorted(name for name in heads if TASK.fullmatch(name) and name not in merged):
+        try:
+            kind, plan, reason, text = _owner_step(repo, heads[task], task)
+        except draft_module.DraftError as exc:
+            kind, plan, reason, text = RENEW, None, f"the draft of {task} cannot be read: {exc}", None
+        if kind:
+            items.append({"kind": kind, "task": task, "run": None, "record": None, "reason": reason, "command": text and command(text), "plan": plan})
+    return items
+
+
+@at_commit
+def _owner_step(repo: Path | str, head: str, task: str) -> tuple[str | None, str | None, str, str | None]:
+    """The kind, the plan, the reason and the command of the item for a draft at the head of its branch; no kind while it waits
+    for the drafting agent."""
+    found = draft_module.read_draft_at(repo, task, head)
+    state, waits_for = state_of(found, on_default=False)
+    if waits_for != OWNER:
+        return None, None, "", None
+    if state == "questions":
+        return ANSWER, None, f"the drafting agent asks questions about {task}; it drafts after your answers", f"intent {task}"
+    if state == "rejected":
+        return RENEW, None, f"{found.rejections} drafts of {task} were rejected; no further draft is made", f"intent {task}"
+    if found.has_plan:
+        return APPROVE, found.plan, f"the plan {found.plan} drafted for {task} waits for your decision", f"approve plan {found.plan} --from {found.branch}"
+    return APPROVE, None, f"the draft of {task} waits for your decision", f"approve task {task} --from {found.branch}"
 
 
 def state_of(found: draft_module.Draft, on_default: bool) -> tuple[str, str | None]:

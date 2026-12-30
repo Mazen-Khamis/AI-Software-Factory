@@ -1,16 +1,15 @@
 // What the owner found in the demonstration VR-023 (issues #171, #173, #176, #178, #179), where it was met: on the page.
-import {act,useState} from 'react'
+import {act} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {App,View} from './App'
 import {JOB_INTERVAL} from './data'
 import {LIVE_INTERVAL,LIVE_PATIENCE} from './Plans'
-import {Refresh,when} from './shared'
-import {screens} from './route'
-import {button,failure,fixture,fixtureFor,flush,render,serve} from './harness'
+import {when} from './shared'
+import {screens} from './navigation'
+import {button,click,dialog,failure,fixture,fixtureFor,flush,posts,render,serve} from './harness'
 
 function Page({screen,project,task}:{screen:string, project?:string, task?:string}) {
-  const [revision,update] = useState(0)
-  return <Refresh.Provider value={() => update(value => value + 1)}><View route={{screen, project, task, query:''}} revision={revision}/></Refresh.Provider>
+  return <View route={{screen, project, task, query:''}}/>
 }
 const wait = async (ms:number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }); await flush() }
 
@@ -61,6 +60,30 @@ it.each([
   page.unmount()
 })
 
+it('#171 FR-192 QR-024 without a session an action is Restricted, and each of the two commands stands alone below the sentence', async () => {
+  serve(url => fixtureFor(url, {session:'empty'}))
+  const page = await render(<Page screen="session" project="trusscalc"/>)
+  expect(page.text()).toContain('◈ Restricted · needs an open session')
+  page.unmount()
+  const inbox = await render(<Page screen="decisions" project="trusscalc"/>)
+  const held = button(inbox.container,'Approve the change')!.closest('.availability.restricted')!
+  expect(button(inbox.container,'Approve the change')!.getAttribute('aria-describedby')).toBe(held.querySelector('.mark')!.id)
+  expect([...held.querySelectorAll('.commands > .command code')].map(node => node.textContent!.split(' ').slice(0,2).join(' '))).toEqual(['factory serve','factory approve'])
+  held.querySelector('.commands')!.remove()
+  expect(held.textContent).toContain('start the server with a session, or act in the terminal')
+  inbox.unmount()
+})
+
+it('#171 FR-120 a reason of a chain sets its command apart like every text of the core', async () => {
+  const chains = fixture('lifecycle.warning')
+  chains.data.unreadable = ['a plan cannot be read: \ue000factory plan list\ue002']
+  serve(url => url.endsWith('/lifecycle') ? chains : fixtureFor(url))
+  const page = await render(<Page screen="engineering" project="trusscalc"/>)
+  expect(page.text()).not.toMatch(/[\ue000-\ue002]/)
+  expect(page.container.querySelector('[role=alert] .commands code')!.textContent).toBe('factory plan list')
+  page.unmount()
+})
+
 // ---------------------------------------------------------------- V3
 
 it.each(['drafts','intent'])('#173 FR-174 IR-035 an approval that was refused says so on the page %s, also after a reload, and can be tried again', async screen => {
@@ -69,6 +92,7 @@ it.each(['drafts','intent'])('#173 FR-174 IR-035 an approval that was refused sa
   const page = await render(<Page screen={screen} project="trusscalc" task="TASK-0008"/>)
   const alert = [...page.container.querySelectorAll('[role=alert]')].find(node => node.textContent!.includes(job))!
   for (const said of ['■ Approve the plan: refused', error.code, error.text, next.command]) expect(alert.textContent).toContain(said)
+  expect(alert.querySelector('strong.blocked')!.closest('.card')).not.toBeNull()         // a badge on a card, as every state
   expect(page.text()).not.toContain('Works here now')
   if (screen === 'drafts') expect(button(page.container,'Approve the plan')!.disabled).toBe(false)
   page.unmount()
@@ -92,6 +116,19 @@ it('#173 FR-174 a page that shows a job at work follows it, and shows its refusa
   page.unmount()
 })
 
+// ---------------------------------------------------------------- closing a session from the page
+
+it('#183 FR-174 SR-056 the session is closed from its card with one confirmed click, and the answer of the core is shown', async () => {
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.closeSession') : fixtureFor(url, {session:'widened'}))
+  const page = await render(<Page screen="session" project="trusscalc"/>)
+  await click(button(page.container.querySelector('.card')!,'Close the session'))
+  expect(posts(calls)).toEqual([])
+  await click(button(dialog()!,'Close the session'))
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/session/close'])
+  expect(dialog()!.querySelector('.answer .ok')!.textContent).toBe('● done')
+  page.unmount()
+})
+
 // ---------------------------------------------------------------- V6
 
 it('#176 IR-030 the page of a server with one project never asks for the portfolio, and shows its project all the same', async () => {
@@ -101,7 +138,7 @@ it('#176 IR-030 the page of a server with one project never asks for the portfol
   for (const screen of Object.keys(screens)) {
     location.hash = '#/projects/trusscalc/' + screen
     const page = await render(<App/>)
-    expect([...page.container.querySelectorAll('.switcher option')].map(node => node.textContent)).toContain('trusscalc')
+    expect([...page.container.querySelectorAll('.side .project')].map(node => node.textContent)).toContain('trusscalc')
     expect(page.text()).not.toContain('no such resource')
     page.unmount()
   }
@@ -152,6 +189,7 @@ it.each([...Object.keys(screens),'project','session'])('#179 FR-164 every time o
   for (const raw of page.container.querySelectorAll('pre')) raw.remove()            // a record as it is written, in UTC with its Z
   const text = page.text()
   expect(text).toMatch(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/)
+  expect(text).not.toContain('UTC UTC')
   expect(text.match(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?!:\d\d UTC)/g)).toBeNull()
   page.unmount()
 })

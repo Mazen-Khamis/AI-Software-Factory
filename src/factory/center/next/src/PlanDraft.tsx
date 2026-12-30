@@ -3,10 +3,12 @@
 import type {ReactNode} from 'react'
 import type {Session} from '../generated/session'
 import {Act} from './Act'
+import {operations} from './actions'
 import type {DraftPlan} from './drafts'
 import {Team} from './Plans'
+import {readOnly} from './data'
 import type {ServerJob} from './Run'
-import {Facts,Value,usd} from './shared'
+import {Command,Facts,Value,usd} from './shared'
 
 type Props = {project:string, task:string, head:string, plan:DraftPlan, facts:[string,ReactNode][], job?:ServerJob, session?:Session}
 
@@ -23,8 +25,14 @@ export function PlanDraft({plan}:{plan:DraftPlan}) {
 }
 
 export function ApprovePlanDraft({project,task,head,plan,facts,job,session}:Props) {
-  const covered = session?.policy?.plans
-  return <Act op="approvePlanDraft" ids={{project, task, head, plan:plan.plan}} job={job} session={session} facts={[...facts, ['Plan', <Value of={plan.plan}/>],
+  const covered = session?.policy?.plans, ids = {project, task, head, plan:plan.plan}, cost = plan.budget.cost_usd, most = session?.budget_per_plan_usd
+  // The two values the core compares (ADR-0022); it compares them again, and refuses, whatever stands here.
+  const outside = cost === null ? 'the plan has no cost estimate, and a session approves a plan only within its budget in US dollars' :
+    most === null ? 'the policy names no budget per plan' :
+    most !== undefined && cost > most ? 'the plan costs more than a session may approve, ' + usd(most) + ' USD per plan' : undefined
+  if (session?.open && outside && !readOnly) return <div role="note"><p>▲ A session cannot approve this plan: {outside}. Approve it in the terminal with the human key:</p>
+    <Command text={operations.approvePlanDraft.command(ids)}/></div>
+  return <Act op="approvePlanDraft" ids={ids} job={job} session={session} facts={[...facts, ['Plan', <Value of={plan.plan}/>],
     ...summary(plan), ['Tasks', <Value of={plan.tasks.map(entry => entry.id).join(', ')}/>],
     ['Team', plan.team.map(role => role.name).join(', ')],
     ['Plans the policy covers', <Value of={Array.isArray(covered) ? covered.join(', ') || 'none' : covered}/>]]}/>

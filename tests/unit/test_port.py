@@ -102,9 +102,10 @@ def test_a_port_held_by_a_factory_server_is_said_with_its_pid_and_how_to_stop_it
 
 
 @pytest.mark.req("IR-025")
-@pytest.mark.parametrize("title, is_factory", [("Factory command center", True), ("Factory \u00b7 Command center", True), ("Another program", False)])
+@pytest.mark.parametrize("title, is_factory", [("Factory command center", True), ("Factory \u00b7 Command center", True),
+                                               ("SYNAPT \u00b7 Command center", True), ("Another program", False)])
 def test_the_pages_of_older_factory_servers_are_known(made, title, is_factory):
-    """Issue #152: the titles of v0.2.0 and v0.3.0, and of today."""
+    """Issue #152: the titles of v0.2.0 and v0.3.0, of v0.4.0, and of today."""
     with running(page_server(title)) as port:
         text = refused(made, port)
         assert ("It is a factory server" in text) == is_factory and ("did not answer as a factory server" in text) != is_factory

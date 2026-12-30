@@ -6,7 +6,8 @@ import type {Ids,Op} from './actions'
 import {Confirm} from './Confirm'
 
 // What a control says of its operation now. `blocked`: why it cannot be done.
-export type Shown = {op:Op, ids:Ids, facts:[string,ReactNode][], text?:string, blocked?:string, onAnswer:(answer:Envelope) => void}
+export type Shown = {op:Op, ids:Ids, facts:[string,ReactNode][], text?:string, blocked?:string, inSession?:boolean, onAnswer:(answer:Envelope) => void,
+  answer?:(answer:Envelope) => ReactNode}                    // how the answer is drawn, where it is not drawn as every other one
 type Host = {show:(owner:string, shown:Shown) => void, update:(owner:string, shown:Shown) => void, leave:(owner:string) => void}
 const GONE = 'what this acts on is no longer on the page: it was decided, or it changed'
 

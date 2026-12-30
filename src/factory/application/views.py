@@ -18,6 +18,7 @@ import functools
 import re
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -64,12 +65,12 @@ def default_head(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
 def snapshot(repo: Path | str, branch: str = DEFAULT_BRANCH) -> str:
     """What a view of a project is derived from, as one text: it changes when a view could change.
 
-    The commits of the local default branch, of the records branch and of
+    The commits of the local default branch, of the records branch, of the drafts and of
     `origin/<default branch>` as it was fetched last, and the configuration of
     the clone, which holds the address of the remote. One call of Git.
     """
     refs = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", f"refs/heads/{branch}",
-                f"refs/heads/{RECORDS_BRANCH}", f"refs/remotes/origin/{branch}").stdout
+                f"refs/heads/{RECORDS_BRANCH}", f"refs/remotes/origin/{branch}", "refs/heads/draft/").stdout
     try:
         configuration = (Path(repo) / ".git" / "config").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -175,10 +176,12 @@ class _History:
     """
 
     def __init__(self, repo: str, tip: str) -> None:
-        listed = _git(repo, "rev-list", "--parents", tip)
+        listed = _git(repo, "rev-list", "--timestamp", "--parents", tip)
         if listed.returncode != 0:                                 # not remembered: the next caller asks Git again
             raise ValueError(listed.stderr.strip())
-        self.parents = {commit: parents for commit, *parents in map(str.split, listed.stdout.splitlines())}
+        lines = [line.split() for line in listed.stdout.splitlines()]
+        self.parents = {commit: parents for _, commit, *parents in lines}
+        self.committed = {commit: int(seconds) for seconds, commit, *_ in lines}
         self.position: dict[str, int] = {}                         # the first parents from the tip, the newest is 0
         commit = tip
         while commit in self.parents:
@@ -217,6 +220,18 @@ def merge_commit(repo: Path | str, view: RunView, branch: str = DEFAULT_BRANCH, 
             known[None] = _tips(repo, branch)
         known[view.run] = _merge_commit(repo, view, known[None])
     return known[view.run]
+
+
+def commit_time(repo: Path | str, commit: str, known: dict) -> str | None:
+    """When a commit `merge_commit` found was made, from the history that was read for it; `known` is the one of that call."""
+    for tip in known[None]:
+        try:
+            seconds = _history(str(repo), tip).committed.get(commit)
+        except ValueError:
+            continue
+        if seconds is not None:
+            return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
 
 
 def _merge_commit(repo: Path | str, view: RunView, tips: list[str]) -> str | None:

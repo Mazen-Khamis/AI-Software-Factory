@@ -4,6 +4,7 @@ The snapshot is checked as files: what it holds, what it must not hold, and
 that nothing in it needs a server. No test opens a browser.
 """
 
+import base64
 import json
 import re
 import shutil
@@ -13,7 +14,9 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+from factory.application import lifecycle_links
 from factory.center import export
+from factory.center.adapters import LiveAdapter
 from factory.cli import output
 from factory.cli.app import build_parser
 from helpers.cli_project import CliProject
@@ -73,7 +76,7 @@ def test_export_of_an_open_project_holds_the_answers_of_every_screen_and_nothing
 
     answers = data_of(folder)
     assert set(answers) == {"overview", "inbox", "portfolio", "projects", "projects/trusscalc", "projects/trusscalc/graph", "projects/trusscalc/network",
-                            "projects/trusscalc/workflow", "projects/trusscalc/plans", "projects/trusscalc/session", "proposals",
+                            "projects/trusscalc/workflow", "projects/trusscalc/lifecycle", "projects/trusscalc/plans", "projects/trusscalc/session", "proposals",
                             "projects/trusscalc/chains/REQ-0001"}
     for path, envelope in answers.items():
         assert errors(schema("envelope"), envelope) == [] and errors(schema(envelope["resource"]), envelope["data"]) == [], path
@@ -106,22 +109,73 @@ def test_export_opens_from_the_folder_without_a_server_read_only_and_without_a_t
     built = (export.DIST / "index.html").read_text(encoding="utf-8")
     assert "window.FACTORY_READ_ONLY=true" in page and page.count("</script>") == 2           # the answers, and the one script
     rest = markup(page)
+    assert not re.search(r"planned|pending decision|RC-P\d", rest, re.I)                         # planned screens are the owner's alone
     assert 'type="module"' not in rest and "<link" not in rest and 'src="' not in rest and "crossorigin" not in rest
     assert "factory-token" not in rest and 'name="factory-token" content=""' in built            # the token belongs to a start of the server
-    for script in export.DIST.glob("assets/*.js"):
-        assert script.read_text(encoding="utf-8").strip()[:200] in page                          # the script is written into the page
+    [entry] = export._MODULE.findall(built)
+    for script in export.DIST.glob("assets/*.js"):                                              # the script of the page is written into it, no other
+        assert (script.read_text(encoding="utf-8").strip()[:200] in page) == (script == export._asset(export.DIST, entry))
+    assert "import.meta" not in page                                                            # which only a module may say
     linked = [export._asset(export.DIST, reference) for reference in export._STYLESHEET.findall(built)]
     assert linked and page.count("<style>") == len(linked)                                     # every stylesheet the page links, no other
     for sheet in linked:
-        assert f"<style>{sheet.read_text(encoding='utf-8').strip()[:120]}" in page
+        assert f"{sheet.read_text(encoding='utf-8').strip()[-120:]}</style>" in page                 # its end: at its head the fonts are written in
     assert page.index("window.FACTORY_DATA") < page.index("<style>") < page.index('<div id="root">') < page.rindex("<script>")
     assert re.sub(r"\s", "", rest) == re.sub(r"<script[^>]*></script>|<link[^>]*>|<meta name=\"factory-token\"[^>]*>|\s", "", built)
 
 
-def test_export_refuses_a_build_of_more_than_one_script(made, tmp_path):
+@pytest.mark.req("FR-166", "QR-024")
+def test_export_carries_its_fonts_inside_the_page_and_their_licences_beside_it(made, tmp_path):
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder).code == 0
+    style = "".join(re.findall(r"<style>(.*?)</style>", (folder / "index.html").read_text(encoding="utf-8"), re.S))
+    fonts = sorted((export.DIST / "fonts").glob("*.woff2"))
+    assert len(fonts) == 3 and len(re.findall(r"url\(", style)) == 3                               # nothing else is asked for
+    for font in fonts:
+        assert f"url(data:font/woff2;base64,{base64.b64encode(font.read_bytes()).decode()})" in style, font.name
+    for licence in (export.DIST / "fonts").glob("*-OFL.txt"):
+        assert (folder / "fonts" / licence.name).read_bytes() == licence.read_bytes()
+
+
+def planned_in(value) -> list:
+    """Every link that is planned as a whole, and every planned part of a link, wherever it stands in an answer."""
+    if isinstance(value, dict):
+        own = [value] if value.get("state") == "planned" else []
+        return own + list(value.get("planned") or []) + [found for part in value.values() for found in planned_in(part)]
+    return [found for part in value for found in planned_in(part)] if isinstance(value, list) else []
+
+
+@pytest.mark.req("FR-166", "FR-194")
+def test_export_holds_no_planned_link_and_no_planned_part_of_a_link(made, tmp_path):
+    """The owner's decision 14 of 29 Dec 2026: what is only planned is not public. The local resource keeps it."""
+    made.to_evidence()
+    folder = tmp_path / "public"
+    assert made.factory("export", "--public", folder).code == 0
+    assert planned_in(LiveAdapter(made.project.repo).get("lifecycle"))
+    answers = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in folder.rglob("*.json")}
+    assert answers["projects-trusscalc-lifecycle.json"]["data"]["tasks"]
+    assert planned_in(answers) == [] and planned_in(data_of(folder)) == []
+    texts = [text for parts in lifecycle_links.PLANNED_PARTS.values() for text in parts.values()]
+    for path in folder.rglob("*"):
+        if path.is_file():
+            held = path.read_text(encoding="utf-8")
+            assert texts and not [text for text in texts if text in held], path
+
+
+@pytest.mark.req("FR-166")
+def test_a_link_planned_as_a_whole_leaves_the_export_and_the_rest_still_conforms():
+    shown = json.loads((CONTRACT.parent / "fixtures" / "lifecycle.warning.json").read_text(encoding="utf-8"))["data"]
+    left = export._without_planned(shown)
+    assert any(link["state"] == "planned" for task in shown["tasks"] for link in task["links"]) and planned_in(left) == []
+    assert [task["id"] for task in left["tasks"]] == [task["id"] for task in shown["tasks"]]
+    assert errors(schema("lifecycle"), left) == []
+
+
+def test_export_refuses_a_page_of_more_than_one_script(made, tmp_path):
     dist = tmp_path / "dist"
     shutil.copytree(export.DIST, dist)
-    (dist / "assets" / "second.js").write_text("// a second chunk", encoding="utf-8")
+    page = (dist / "index.html").read_text(encoding="utf-8")
+    (dist / "index.html").write_text(page.replace("</head>", '<script type="module" src="/assets/second.js"></script>\n</head>'), encoding="utf-8")
     with pytest.raises(export.ExportRefused, match="2 scripts"):
         export.write(tmp_path / "public", {}, dist)
     assert not (tmp_path / "public").exists()

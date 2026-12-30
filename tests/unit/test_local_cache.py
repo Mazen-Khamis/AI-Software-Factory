@@ -98,7 +98,7 @@ def test_only_reading_subcommands_keep_checks_and_the_cache_lies_outside_the_rep
     assert RecordsBranch(made.project.repo).remember_checks is False
     assert set(commands.READING) == {"inbox", "status", "chain", "overview", "workflow", "network", "network-node", "use", "roles", "serve", "export", "session status", "plan status",
                                      "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss",
-                                     "gm ask", "gm show", "gm new", "ops ask", "ops show", "ops new", "ops dismiss", "carry-on", "look"}
+                                     "gm ask", "gm show", "gm new", "ops ask", "ops show", "ops new", "ops dismiss", "carry-on", "look", "lifecycle"}
     made.factory("approve", "task", "TASK-0001")
     folder = local_cache.state_folder(made.project.repo)
     assert not (folder / "passed-checks.json").exists()             # a command with a key keeps nothing

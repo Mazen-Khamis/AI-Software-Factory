@@ -125,7 +125,10 @@
                     "blocker",
                     "merge",
                     "open_run",
-                    "run_plan"
+                    "run_plan",
+                    "answer_draft",
+                    "approve_draft",
+                    "renew_draft"
                   ],
                   "x-status": "Implemented",
                   "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
@@ -224,7 +227,10 @@
                     "blocker",
                     "merge",
                     "open_run",
-                    "run_plan"
+                    "run_plan",
+                    "answer_draft",
+                    "approve_draft",
+                    "renew_draft"
                   ],
                   "x-status": "Implemented",
                   "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"
@@ -593,7 +599,10 @@
               "blocker",
               "merge",
               "open_run",
-              "run_plan"
+              "run_plan",
+              "answer_draft",
+              "approve_draft",
+              "renew_draft"
             ],
             "x-status": "Implemented",
             "x-source": "RC-012 (9 Dec 2026): `factory portfolio --json` (FR-178); `schemas/cli/portfolio.schema.json`"

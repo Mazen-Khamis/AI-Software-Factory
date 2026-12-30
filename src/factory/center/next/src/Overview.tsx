@@ -1,28 +1,34 @@
-// The overview (F1): the lines of the portfolio with the session of each project, the proposals of the General Manager and
-// the activity. Every status is a field of the answer; a missing one is "not available".
+// The parts of an overview: figures, the lines of the portfolio, the proposals of the General Manager and the activity. Every status
+// is a field of the answer; a missing one is "not available".
 import type {Overview as OverviewData} from '../generated/overview'
 import type {Portfolio} from '../generated/portfolio'
 import type {Proposals as ProposalsData} from '../generated/proposals'
+import {Card} from './Card'
 import {readOnly,type Loaded} from './data'
 import {link} from './route'
-import {SessionPanel} from './Session'
 import {Command,Light,Resource,Value,Said,either,ready,usd,when} from './shared'
 
-type Rows = {portfolio:Loaded<Portfolio>, overview:Loaded<OverviewData>}
+export type Rows = {portfolio:Loaded<Portfolio>, overview:Loaded<OverviewData>}
 type Events = NonNullable<OverviewData['activity']>['events']
 
 export function rowsOf({portfolio,overview}:Rows) {
   return ready(portfolio)?.projects ?? ready(overview)?.projects
 }
 
+// Figures as the core counts them, each with its word; the tone says that a count above zero needs a look.
+export function Figures({of}:{of:[name:string, value:number|undefined, tone?:string][]}) {
+  return <dl className="totals">{of.map(([name,value,tone]) => <div key={name}><dt>{name}</dt>
+    <dd className={value ? tone : undefined}>{value ?? <span className="dim">–</span>}</dd></div>)}</dl>
+}
+
 // What the General Manager proposes (RC-017): ranked, with the fact the core found, the reason of its model, the evidence
 // and the command the core prepared. Every command is text to copy, dismissing included: the page starts nothing.
-export function Proposals({data,project}:{data?:ProposalsData, project?:string}) {
-  const listed = data?.proposals?.filter(proposal => !project || proposal.project === project)
+export function Proposals({of,project}:{of:Loaded<ProposalsData>, project?:string}) {
+  const data = ready(of), listed = data?.proposals?.filter(proposal => !project || proposal.project === project)
   const last = data?.last_run
-  return <section><h2>General Manager <small>{listed?.length}</small></h2>
-    {!data && <p className="dim">Proposals not available. Refresh to retry.</p>}
-    {data && <p>{last ? 'Last run ' + last.run + ' at ' + when(last.created) + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
+  return <Card title="Proposals of the General Manager" count={listed?.length}>
+    <Resource of={of} title="Proposals">{() => <>
+    {<p>{last ? 'Last run ' + last.run + ' at ' + when(last.created) + ' · ' + last.outcome : 'The General Manager has not run yet.'}</p>}
     {listed?.length === 0 && <p>No open proposal.</p>}
     {listed?.map((proposal,index) => <details key={proposal.id ?? index}>
       <summary><b>{proposal.rank ?? '–'}</b> · <code>{proposal.project ?? 'portfolio'}</code> · {proposal.kind ?? 'kind not available'} ·
@@ -32,14 +38,15 @@ export function Proposals({data,project}:{data?:ProposalsData, project?:string})
       {proposal.command && <Command text={proposal.command} powershell={proposal.powershell}/>}
       {proposal.id && <Command text={'factory gm dismiss ' + proposal.id}/>}
     </details>)}
-  </section>
+    </>}</Resource>
+  </Card>
 }
 
-export function Lines({portfolio,overview,screen,project,query,revision}:Rows & {screen:string, project?:string, query:string, revision:number}) {
+export function Lines({portfolio,overview,screen,project}:Rows & {screen:string, project?:string}) {
   const rows = rowsOf({portfolio,overview})?.filter(row => !project || row.project.id === project)
   const totals = ready(portfolio)?.totals.projects ?? ready(overview)?.totals?.projects
   const entries = ready(overview)?.projects
-  return <section><h2>{screen === 'mission' ? 'Project lines' : 'Projects'} <small>{totals}</small></h2>
+  return <Card title="Projects" count={totals}>
     <Resource of={either(portfolio,overview)} title="Projects">{() => <>
       {rows?.length === 0 && <p className="dim">No project to show.{!readOnly && ' Register a project to see its work here.'}</p>}
       {rows?.map(row => {
@@ -49,26 +56,26 @@ export function Lines({portfolio,overview,screen,project,query,revision}:Rows & 
           <div className="row"><a href={link({screen:'project', project:id})}>{id} ↗</a><Light of={row.light}/></div>
           <p><Said text={row.light?.text ?? 'Reason not available'}/></p>
           <div className="rail"><span>{row.runs.open} open</span><i/><span>{row.runs.merged} merged</span></div>
-          {'setup' in row && screen === 'projects' && <p>
-            Setup · <Value of={row.setup.init?.result}/><br/>Environment · <Value of={row.setup.doctor?.result}/></p>}
           {screen === 'costs' && <p>Estimated cost (USD), not billed · <Value of={entry?.estimated_cost_usd} format={value => typeof value === 'number' ? usd(value) : String(value)}/></p>}
           {screen === 'evidence' && <p>Checks passed · <Value of={entry?.summary?.evidence.passed}/> · Failed · <Value of={entry?.summary?.evidence.failed}/></p>}
-          {screen === 'mission' && <SessionPanel project={id} query={query} revision={revision}/>}
         </article>
       })}
     </>}</Resource>
-  </section>
+  </Card>
 }
 
-export function Activity({portfolio,overview,project}:Rows & {project?:string}) {
+const LATEST = 8                                             // what an overview shows of the activity
+
+export function Activity({portfolio,overview,project,latest}:Rows & {project?:string, latest?:boolean}) {
   const events:Events|undefined = ready(portfolio)?.activity.events ?? ready(overview)?.activity?.events
   const listed = events?.filter(event => !project || event.project === project)
-  return <section><h2>Recent activity</h2>
+  return <Card title="Recent activity">
     <Resource of={either(portfolio,overview)} title="Activity">{() => <>
       {!listed && <p className="dim">Activity not available: the answer holds no events.</p>}
       {listed?.length === 0 && <p className="dim">No events recorded yet.</p>}
-      {listed?.slice().sort((a,b) => b.at.localeCompare(a.at)).map(event => <article key={event.project + event.record}>
+      {listed?.slice().sort((a,b) => b.at.localeCompare(a.at)).slice(0,latest ? LATEST : undefined).map(event => <article className="event" key={event.project + event.record}>
         <code>{event.project} · {when(event.at)}</code><p><Said text={event.text}/></p></article>)}
+      {latest && listed && listed.length > LATEST && <p><a href={link({screen:'activity', project})}>All {listed.length} events →</a></p>}
     </>}</Resource>
-  </section>
+  </Card>
 }

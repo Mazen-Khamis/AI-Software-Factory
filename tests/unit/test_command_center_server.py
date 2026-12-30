@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
          "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph",
-         "workflow": "/v0/projects/trusscalc/workflow", "plans": "/v0/projects/trusscalc/plans", "session": "/v0/session",
+         "workflow": "/v0/projects/trusscalc/workflow", "plans": "/v0/projects/trusscalc/plans", "lifecycle": "/v0/projects/trusscalc/lifecycle", "session": "/v0/session",
          "drafts": "/v0/projects/trusscalc/drafts", "draft": "/v0/projects/trusscalc/drafts/TASK-0003",
          "network": "/v0/projects/trusscalc/network", "network-node": "/v0/projects/trusscalc/network/requirement.REQ-0001"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -340,12 +340,13 @@ def test_server_serves_the_built_frontend_at_the_root_with_the_token_and_nothing
         assert f'<meta name="factory-shell" content="{shell.name()}">'.encode() in body, path       # the page names it (issue #154)
     status, content_type, body = served("GET", "/tokens.css")
     assert status == 200 and content_type.startswith("text/css") and body == TOKENS.read_bytes()
-    assets = sorted((DIST / "assets").iterdir())
-    assert assets
+    assets = sorted([*(DIST / "assets").iterdir(), *(DIST / "fonts").iterdir()])
+    assert {asset.suffix for asset in assets} == {".js", ".css", ".woff2", ".txt"}
+    kinds = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".txt": "text/plain"}
     for asset in assets:                                        # built before or after the move to /: both addresses answer
-        for prefix in ("/assets/", "/next/assets/"):
-            status, content_type, body = served("GET", prefix + asset.name)
-            assert status == 200 and body == asset.read_bytes() and content_type.startswith(("text/javascript", "text/css")), prefix
+        for prefix in ("/", "/next/"):
+            status, content_type, body = served("GET", f"{prefix}{asset.parent.name}/{asset.name}")
+            assert status == 200 and body == asset.read_bytes() and content_type.split(";")[0] == kinds[asset.suffix], (prefix, asset.name)
     for path in ("/../adapters.py", "/server.py", "/%2e%2e/adapters.py", "/next/package.json", "/next/index.html",
                  "/screens/chain.js", "/app.js", "/v0/projects/trusscalc/chains/REQ-1"):
         assert served("GET", path)[0] == 404, path

@@ -2,44 +2,51 @@
 // A task can have its states approved or a run started; the change of a run can be approved, rejected or merged, a run
 // resumed or verified (FR-174, IR-035).
 import type {ReactNode} from 'react'
-import type {Inbox} from '../generated/inbox'
+import type {Inbox as InboxData} from '../generated/inbox'
 import type {Project as ProjectData} from '../generated/project'
 import {Act,ActOnStates} from './Act'
 import {ChangeActions} from './Change'
+import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
+import {Inbox} from './Inbox'
+import {Figures} from './Overview'
+import {Memory} from './Memory'
+import {OperationsManager} from './OperationsManager'
 import {link} from './route'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered,State,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {SessionFacts,useSession} from './Session'
-import {Command,Facts,LastStop,Light,Resource,Value,ready,short} from './shared'
+import {Signatures} from './Signatures'
+import {Badge,Command,Facts,LastStop,Light,Resource,Status,Value,ready,short} from './shared'
 
 const NOT_DELIVERED = 'not available: the core does not deliver this yet'
 
-export function Project({id,query,revision,task,run}:{id:string, query:string, revision:number, task?:string, run?:string}) {
-  const loaded = useResource('project', 'projects/' + encodeURIComponent(id) + query, revision)
-  const session = useSession(id,query,revision)
-  const inbox = useResource('inbox', 'inbox' + query, revision)
+export function Project({id,query,task,run}:{id:string, query:string, task?:string, run?:string}) {
+  const loaded = useResource('project', 'projects/' + encodeURIComponent(id) + query)
+  const session = useSession(id,query)
+  const inbox = useResource('inbox', 'inbox' + query)
+  const summary = ready(loaded)?.summary
   return <>
-    <section><h2>Project {id}</h2>
+    <Figures of={[['Changes merged',summary?.changes_merged], ['Changes verified',summary?.changes_verified], ['Approvals',summary?.approvals],
+      ['Rejections',summary?.rejections], ['Blocker decisions',summary?.blocker_decisions], ['Steps done by the factory',summary?.steps_by_factory]]}/>
+    <div className="overview"><Inbox project={id} query={query} overview/><Signatures projects={[id]} query={query}/></div>
+    <OperationsManager project={id} query={query}/>
+    <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
         <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],
           ['Repository', <Value of={data.project.repository}/>], ['Confidentiality', <Value of={data.project.confidentiality}/>],
           ...folderRow(data.project.folder), ['Agent', <Value of={data.frame?.agent}/>]]}/>
         <p>{!readOnly && <><a href={link({screen:'intent', project:id})}>Write an intent for a new task →</a> · </>}<a href={link({screen:'plans', project:id})}>Plans →</a></p>
       </article>}</Resource>
-    </section>
-    <section><h2>Session</h2>
+    </Card>
+    <Card title="Session">
       <Resource of={session} title="Session">{data => <SessionFacts project={id} session={data}/>}</Resource>
-    </section>
+    </Card>
     <Resource of={loaded} title="Requirements and runs">{data => <>
-      <section><h2>Requirements and tasks</h2><Tasks data={data} read={loaded} project={id} session={ready(session)} chosen={task}/></section>
-      <section><h2>Latest runs and their verification</h2><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></section>
-      <section><h2>Summary</h2>{data.summary ? <article><Facts rows={[
-        ['Changes verified', <Value of={data.summary.changes_verified}/>], ['Changes merged', <Value of={data.summary.changes_merged}/>],
-        ['Approvals', <Value of={data.summary.approvals}/>], ['Rejections', <Value of={data.summary.rejections}/>],
-        ['Blocker decisions', <Value of={data.summary.blocker_decisions}/>], ['Steps done by the factory', <Value of={data.summary.steps_by_factory}/>]
-      ]}/></article> : <p className="dim">{NOT_DELIVERED}</p>}</section>
+      <Card title="Requirements and tasks"><Tasks data={data} read={loaded} project={id} session={ready(session)} chosen={task}/></Card>
+      <Card title="Latest runs and their verification"><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></Card>
     </>}</Resource>
+    <Memory project={id} query={query}/>
   </>
 }
 
@@ -57,7 +64,7 @@ function Tasks({data,read,project,session,chosen}:{data:ProjectData, read:Loaded
       const facts:[string,ReactNode][] =[['Task', <Value of={task.id}/>], ['Requirement', <Value of={requirement.id}/>], ['Statement', requirement.statement]]
       return <tr key={task.id} aria-selected={task.id === chosen || undefined}>
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
-        <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
+        <td><Status of={task.status}/></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
         {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job} refusal={task.refusal}/><LastStop of={task.last_stop}/></td>
         <td><div className="controls"><ActOnStates op="approveStates" read={read} ids={{project, task:task.id}} facts={facts} session={session}/>
           <Act op="startRun" ids={{project, task:task.id}} facts={facts} job={task.job}/></div></td></>}
@@ -66,7 +73,7 @@ function Tasks({data,read,project,session,chosen}:{data:ProjectData, read:Loaded
     </tbody></table>
 }
 
-type RunsProps = {data:ProjectData, project:string, chosen?:string, inbox:Loaded<Inbox>, session?:Session}
+type RunsProps = {data:ProjectData, project:string, chosen?:string, inbox:Loaded<InboxData>, session?:Session}
 
 function Runs({data,project,chosen,inbox,session}:RunsProps) {
   if (!data.runs) return <p className="dim">{NOT_DELIVERED}</p>
@@ -86,7 +93,7 @@ function Runs({data,project,chosen,inbox,session}:RunsProps) {
     </tr>)}</tbody></table>
 }
 
-function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inbox:Loaded<Inbox>, session?:Session}) {
+function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inbox:Loaded<InboxData>, session?:Session}) {
   const facts:[string,ReactNode][] = [['Task', <Value of={run.task}/>], ['Run', <Value of={run.run}/>], ['Head commit', <Value of={run.head}/>],
     ['Evidence', <Value of={run.evidence}/>]]
   return <details><summary>Act on the run</summary><div className="controls">
@@ -95,18 +102,18 @@ function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inb
   </div></details>
 }
 
-export function Projects({query,revision}:{query:string, revision:number}) {
-  const loaded = useResource('projects', 'projects' + query, revision)
-  return <section><h2>Registered projects</h2>
+export function Projects({query}:{query:string}) {
+  const loaded = useResource('projects', 'projects' + query)
+  return <Card title="Registered projects">
     <Resource of={loaded} title="Projects">{data => data.projects.length ? <>
       {!readOnly && <p className="dim">Registry · <Value of={data.registry}/></p>}
       {data.projects.map((entry,index) => <article key={index}>
         <div className="row">{entry.project.id ? <a href={link({screen:'project', project:entry.project.id})}>{entry.project.id} ↗</a> : <Value of={null}/>}
-          <strong className={entry.readable ? 'ok' : 'blocked'}>{entry.readable ? '● readable' : '■ not readable'}</strong></div>
+          <Badge tone={entry.readable ? 'ok' : 'blocked'}>{entry.readable ? '● readable' : '■ not readable'}</Badge></div>
         <p className="dim">Repository <Value of={entry.project.repository}/> · Confidentiality <Value of={entry.project.confidentiality}/>
           {!readOnly && <> · Folder <Value of={entry.project.folder}/></>}</p>
         {entry.error && !readOnly && <p role="alert">{entry.error}</p>}
       </article>)}
     </> : readOnly ? <p className="dim">This snapshot holds no project.</p> : <p className="dim">No project is registered. A project is registered in the terminal: <Command text="factory projects add FOLDER"/></p>}</Resource>
-  </section>
+  </Card>
 }

@@ -1,5 +1,5 @@
 // Data access: every answer of the server, or of the public snapshot, comes through here. Nothing here decides anything.
-import {useEffect,useState} from 'react'
+import {QueryClient,useQuery} from '@tanstack/react-query'
 import type {Envelope} from '../generated/envelope'
 import type {Overview} from '../generated/overview'
 import type {Inbox} from '../generated/inbox'
@@ -9,14 +9,23 @@ import type {Session} from '../generated/session'
 import type {Plans} from '../generated/plans'
 import type {Project} from '../generated/project'
 import type {Projects} from '../generated/projects'
+import type {Lifecycle} from '../generated/lifecycle'
+import type {Chain} from '../generated/chain'
 import type {PlanLive} from '../generated/plan-live'
 import type {Proposals} from '../generated/proposals'
 import type {Ask} from '../generated/ask'
 import type {Job} from '../generated/job'
+import type {Memory} from '../generated/memory'
+import type {Conversation} from '../generated/conversation'
+import type {Network} from '../generated/network'
+import type {NetworkNode} from '../generated/network-node'
+import type {Settings} from '../generated/settings'
+import type {AgentRegistry} from '../generated/agent-registry'
 import type {Draft,DraftList} from './drafts'
 
 type Resources = {overview:Overview, inbox:Inbox, portfolio:Portfolio, workflow:Workflow, session:Session, plans:Plans,
-  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft}
+  project:Project, projects:Projects, 'plan-live':PlanLive, proposals:Proposals, ask:Ask, drafts:DraftList, draft:Draft, lifecycle:Lifecycle, chain:Chain,
+  memory:Memory, conversation:Conversation, network:Network, 'network-node':NetworkNode, settings:Settings, 'agent-registry':AgentRegistry}
 type Snapshot = Record<string,Envelope>
 declare global { interface Window { FACTORY_READ_ONLY?:unknown, FACTORY_DATA?:Snapshot } }
 
@@ -48,30 +57,37 @@ export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Enve
 
 const PASSES = ['environment','platform','interrupted']      // outcomes that say nothing against what was shown before
 
-// One resource of the contract, read again when `revision` moves; what was read stays until the new answer is there, so that
-// a refresh closes nothing and loses no typed text (issue #149). Without a path nothing is read (`absent`). A snapshot without it gives `missing` (FR-194); a server
+// The cache of the page (ADR-0028). Only the page says when it is read again: at an event of the server, after a write, on Refresh
+// and when a screen opens; a part that is drawn within FRESH of the answer takes it. It asks this machine, so it asks also while
+// the browser calls itself offline.
+const FRESH = 1000                                           // ms
+export const newCache = () => new QueryClient({defaultOptions:{queries:{staleTime:FRESH, retry:false, networkMode:'always', refetchOnWindowFocus:false, refetchOnReconnect:false}}})
+
+class NotRead extends Error { constructor(text:string, readonly next:Envelope['next']) { super(text) } }
+
+// One answer as a state. It throws where the answer says nothing against what was shown before: the cache then keeps that.
+async function read<K extends keyof Resources>(resource:K, path:string, signal:AbortSignal):Promise<Loaded<Resources[K]>> {
+  const envelope = await fetchEnvelope(path,signal)
+  if (answered(envelope) && envelope.resource === resource) return {state:'ready', data:envelope.data as unknown as Resources[K], derived:envelope.derived}
+  if (envelope.error?.code === 'not_in_the_snapshot') return {state:'missing'}
+  if (envelope.error?.code === 'route_unknown') return {state:'absent'}
+  const text = envelope.error?.text ?? 'the server gave no reason'
+  if (PASSES.includes(envelope.outcome)) throw new NotRead(text,envelope.next)
+  return {state:'error', text, next:envelope.next}
+}
+
+// Why nothing was read: what the core said, or that nobody answered (FR-161: with the core stopped, "Unavailable" and never a zero).
+const failure = (error:Error) => error instanceof NotRead ? {text:error.message, next:error.next} :
+  {text:'the local server does not answer (' + error.message + ')', next:null}
+
+// One resource of the contract; what was read stays until the new answer is there, so that a refresh closes nothing and loses
+// no typed text (issue #149). Without a path nothing is read (`absent`). A snapshot without it gives `missing` (FR-194); a server
 // without its route (404 route_unknown, as before the drafts of C.1e) gives `absent`.
-export function useResource<K extends keyof Resources>(resource:K, path:string|undefined, revision = 0):Loaded<Resources[K]> {
-  const [held,hold] = useState<{path?:string, loaded:Loaded<Resources[K]>}>({loaded:{state:'loading'}})
-  useEffect(() => {
-    if (path === undefined) return
-    const controller = new AbortController()
-    const set = (loaded:Loaded<Resources[K]>, passes = false) => hold(before => {
-      const known = before.path === path && before.loaded.state === 'ready' ? before.loaded : undefined
-      return {path, loaded:passes && known && loaded.state === 'error' ? {...known, late:loaded.text} : loaded}
-    })
-    fetchEnvelope(path,controller.signal).then(envelope => {
-      if (controller.signal.aborted) return
-      if (answered(envelope) && envelope.resource === resource)
-        set({state:'ready', data:envelope.data as unknown as Resources[K], derived:envelope.derived})
-      else if (envelope.error?.code === 'not_in_the_snapshot') set({state:'missing'})
-      else if (envelope.error?.code === 'route_unknown') set({state:'absent'})
-      else set({state:'error', text:envelope.error?.text ?? 'the server gave no reason', next:envelope.next}, PASSES.includes(envelope.outcome))
-    }).catch(problem => { if (!controller.signal.aborted) set({state:'error', text:String(problem.message ?? problem), next:null}, true) })
-    return () => controller.abort()
-  },[resource,path,revision])
+export function useResource<K extends keyof Resources>(resource:K, path:string|undefined):Loaded<Resources[K]> {
+  const {data,error} = useQuery({queryKey:[resource,path], queryFn:({signal}) => read(resource,path!,signal), enabled:path !== undefined})
   if (path === undefined) return {state:'absent'}
-  return held.path === path ? held.loaded : {state:'loading'}
+  if (!error) return data ?? {state:'loading'}
+  return data?.state === 'ready' ? {...data, late:failure(error).text} : {state:'error', ...failure(error)}
 }
 
 export function watch(refresh:() => void, connection:(message:string) => void) {

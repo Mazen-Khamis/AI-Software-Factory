@@ -3,50 +3,51 @@
 // Read from the server only; the answers go through answerQuestions, a job followed in the dialog (FR-174).
 import {useState,type ReactNode} from 'react'
 import {Act} from './Act'
+import {Card} from './Card'
 import {readOnly,useResource} from './data'
 import {CONTENT,STATES,answersText,draftPath,draftsPath,filesOf,stateWord,type Draft} from './drafts'
 import {link} from './route'
 import {JobNow} from './Run'
 import {ApprovePlanDraft,PlanDraft} from './PlanDraft'
 import {useSession} from './Session'
-import {Facts,Resource,Said,Value,ready,short,when} from './shared'
+import {Badge,Facts,Resource,Said,Value,ready,short,when} from './shared'
 
-type Where = {project:string, query:string, revision:number}
+type Where = {project:string, query:string}
 
-export function DraftList({project,query,revision}:Where) {
-  const loaded = useResource('drafts', draftsPath(project) + query, revision)
-  return <section><h2>Drafts of {project}</h2>
+export function DraftList({project,query}:Where) {
+  const loaded = useResource('drafts', draftsPath(project) + query)
+  return <Card title={'Drafts of ' + project}>
     <Resource of={loaded} title={'Drafts of ' + project}>{data => <>{data.drafts.length ? <table>
       <thead><tr><th scope="col">Task</th><th scope="col">State</th><th scope="col">Branch</th><th scope="col">Created</th></tr></thead>
       <tbody>{data.drafts.map(draft => <tr key={draft.task}>
         <td><a href={link({screen:'drafts', project, task:draft.task, query})}><Value of={draft.task}/></a></td>
-        <td><strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>{draft.merged && <><br/><Approved draft={draft} project={project}/></>}</td>
+        <td><Badge tone={STATES[draft.state]?.tone}>{stateWord(draft)}</Badge>{draft.merged && <><br/><Approved draft={draft} project={project}/></>}</td>
         <td><Value of={draft.branch}/></td><td><Value of={draft.created} format={when}/></td>
       </tr>)}</tbody></table> :
       <p className="dim">No draft in {project}. A draft appears here once an intent is submitted for a task
         {!readOnly && <>: <a href={link({screen:'intent', project})}>write an intent →</a></>}.</p>}
       {data.unreadable.map(entry => <p key={entry.branch} className="attention">▲ Branch <Value of={entry.branch}/> cannot be read: <Said text={entry.text}/></p>)}
     </>}</Resource>
-  </section>
+  </Card>
 }
 
-export function DraftPage({project,task,query,revision}:Where & {task:string}) {
-  const loaded = useResource('draft', draftPath(project,task) + query, revision)
+export function DraftPage({project,task,query}:Where & {task:string}) {
+  const loaded = useResource('draft', draftPath(project,task) + query)
   return <Resource of={loaded} title={'Draft ' + task}>{draft => {
     const facts:[string,ReactNode][] = [['Project', <Value of={project}/>], ['Task', <Value of={draft.task}/>], ['Branch', <Value of={draft.branch}/>],
-      ['State', <strong className={STATES[draft.state]?.tone}>{stateWord(draft)}</strong>], ['Merge commit', <Value of={draft.merged?.commit ?? null} format={short}/>], ['Created', <Value of={draft.created} format={when}/>],
+      ['State', <Badge tone={STATES[draft.state]?.tone}>{stateWord(draft)}</Badge>], ['Merge commit', <Value of={draft.merged?.commit ?? null} format={short}/>], ['Created', <Value of={draft.created} format={when}/>],
       ['Head commit', <Value of={draft.head} format={short}/>], ['Requirement', <Value of={draft.requirement}/>], ['Rejections', <Value of={draft.rejections}/>]]
     return <>
-      <section><h2>Draft {draft.task} of {project}</h2><article><Facts rows={facts}/>
-        <p><a href={link({screen:'drafts', project, query})}>All drafts of {project} →</a></p></article></section>
-      <section><h2>Intent</h2><article><pre>{draft.intent}</pre></article></section>
-      <section><h2>Questions of the drafter</h2><Questions draft={draft} project={project} facts={facts}/></section>
-      <section><h2>Content of the draft</h2><article>
+      <Card title={'Draft ' + draft.task + ' of ' + project}><article><Facts rows={facts}/>
+        <p><a href={link({screen:'drafts', project, query})}>All drafts of {project} →</a></p></article></Card>
+      <Card title="Intent"><article><pre>{draft.intent}</pre></article></Card>
+      <Card title="Questions of the drafter"><Questions draft={draft} project={project} facts={facts}/></Card>
+      <Card title="Content of the draft"><article>
         {!draft.content && <p className="dim">The branch holds no draft yet.</p>}
         {CONTENT.map(([part,name]) => <div key={part}><h3>{name}</h3>
           {filesOf(draft.content,part).length ? filesOf(draft.content,part).map(file => <div key={file.path}>
-            <p><Value of={file.path}/></p><pre>{file.text}</pre></div>) : <p className="dim">none</p>}</div>)}</article></section>
-      <section><h2>Decision on the draft</h2><JobNow of={draft.job} refusal={draft.refusal}/><Decision draft={draft} where={{project,query,revision}} facts={facts}/></section>
+            <p><Value of={file.path}/></p><pre>{file.text}</pre></div>) : <p className="dim">none</p>}</div>)}</article></Card>
+      <Card title="Decision on the draft"><JobNow of={draft.job} refusal={draft.refusal}/><Decision draft={draft} where={{project,query}} facts={facts}/></Card>
     </>
   }}</Resource>
 }
@@ -90,7 +91,7 @@ function nextText(draft:Draft) {
 
 // Reject with a reason or approve, while the draft waits for the review; otherwise what happens next.
 function Decision({draft,where,facts}:{draft:Draft, where:Where, facts:[string,ReactNode][]}) {
-  const session = useSession(where.project,where.query,where.revision)
+  const session = useSession(where.project,where.query)
   const ids = {project:where.project, task:draft.task, head:draft.head}
   if (draft.state === 'ready') return <article>
     <p>{readOnly ? 'The draft waits for the decision of the owner.' : 'Read the content above, then reject the draft with a reason or approve it.'}</p>

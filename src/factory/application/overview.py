@@ -37,7 +37,7 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
 
     In this order: plans and states to approve, changes with passed evidence and no
     approval, open blockers, changes approved and ready to merge, open runs,
-    plans to run. `command` makes the text of a command from its arguments.
+    plans to run, drafts that wait for the owner. `command` makes the text of a command from its arguments.
 
     The tasks of a plan are approved with their plan (FR-181): one item names
     the plan. A plan to run is approved and was never started, or stopped with
@@ -48,11 +48,17 @@ def inbox(repo: Path | str, records, command: Callable[[str], str] = lambda text
     order, so its change is superseded, merged or closed by another run. Its
     open blocker still waits: a blocker is decided, whatever became of the run.
     """
-    return waits(repo, records, command, known)[0]
+    return waits(repo, records, command, known)[0] + _drafts(repo, command)
+
+
+def _drafts(repo: Path | str, command: Callable[[str], str]) -> list[dict[str, Any]]:
+    """The drafts that wait for the owner. They stand on branches of their own, so no run, plan or task waits otherwise for them."""
+    from factory.application import drafts                 # it reads the tasks of the default branch from this module
+    return drafts.waiting(repo, default_head(repo), command)
 
 
 def waits(repo: Path | str, records, command: Callable[[str], str], known: dict | None = None) -> tuple[list[dict[str, Any]], next_steps.Steps]:
-    """The items of `inbox`, and with them the next step of every run and task, from the same look at the plans."""
+    """The items of `inbox` without the drafts, and with them the next step of every run and task, from the same look at the plans."""
     head, known = default_head(repo), {} if known is None else known
     views = run_views(records)
     phases = {view.run: phase_of(view, merge_commit(repo, view, known=known) is not None) for view in views}
@@ -185,7 +191,8 @@ NEEDS_GITHUB = ("the number and the state of the pull request of a run",
 # The traffic light of a project (command-line.md, section 4.2): the first rule that holds decides.
 LIGHT_RULES = (("blocker_open", "blocked"), ("states_unreadable", "unknown"), ("decision_waiting", "attention"),
                ("run_in_progress", "attention"))
-DECISIONS_WAITING = ("approve_plan", "approve_states", "approve_change", "merge", "run_plan")
+DECISIONS_WAITING = ("approve_plan", "approve_states", "approve_change", "merge", "run_plan",
+                     "answer_draft", "approve_draft", "renew_draft")
 
 
 def exceptions(items: list[dict[str, Any]], unreadable: list[str]) -> list[dict[str, Any]]:
@@ -231,7 +238,7 @@ def unreadable_plans(repo: Path | str, head: str) -> list[str]:
     return found
 
 
-def overview(repo: Path | str, records, command: Callable[[str], str] = lambda text: f"factory {text}") -> dict[str, Any]:
+def overview(repo: Path | str, records, command: Callable[[str], str] = lambda text: f"factory {text}", *, public: bool = False) -> dict[str, Any]:
     """The state of a project in one answer, from the local records and the local clone only (FR-147, proposed).
 
     Requirements with their tasks, the latest runs, what waits, and the
@@ -240,11 +247,13 @@ def overview(repo: Path | str, records, command: Callable[[str], str] = lambda t
     therefore left out. A requirement or task that cannot be read is named in
     `unreadable` and turns the light to `unknown`. `repository` is the name in
     the address of the remote `origin`, or None if that is no address of GitHub.
+    For the `public` view the drafts are left out: one the owner has not approved is not public.
     """
     head = default_head(repo)
     frame = read_frame(repo, head)
     known: dict[str, str | None] = {}                      # the merge commit of each run, asked of Git once
     items, steps = waits(repo, records, command, known)
+    items = items if public else items + _drafts(repo, command)
     views = run_views(records)
     runs = [run_summary(repo, view, known) for view in views]
     merged = {run["task"] for run in {run["task"]: run for run in runs}.values() if run["phase"] == MERGED}

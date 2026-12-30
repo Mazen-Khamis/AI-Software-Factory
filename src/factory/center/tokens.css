@@ -1,19 +1,41 @@
-/* The only colours and fonts of the command center (skill command-center-ui). */
+/* The only colours and fonts of the command center (skill command-center-ui). The values are those of the block "SYNAPT V7" of
+   docs/design/concept-v7.html, and of "SYNAPT 6" where V7 sets none: a calm blue on slate, dark by default. Where a comment
+   says so, a value differs from the concept, because it was below the contrast of QR-024.
+   The copy one folder up is served at /tokens.css; both files hold the same bytes.
+   The three fonts lie in next/public/fonts with their licences (OFL 1.1): Latin letters, no other site is asked; a sign they
+   lack, such as an arrow or a shape, comes from the fonts of the system behind them. */
+@font-face { font-family: Inter; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url(/fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 400; font-display: swap; src: url(/fonts/dm-mono-latin-400-normal.woff2) format("woff2"); }
 :root {
   color-scheme: light dark;
-  --bg:   light-dark(#eef0f3, #0b0d11);
-  --bar:  light-dark(#f4f5f7, #0f1217);
-  --ed:   light-dark(#ffffff, #12151b);   /* panels */
-  --rule: light-dark(#e1e5eb, #222833);   /* borders */
-  --ink:  light-dark(#171b22, #e1e5ec);   /* text */
-  --dim:  light-dark(#687182, #7c8596);   /* secondary text */
-  --fn:   light-dark(#2350c4, #8ab4ff);   /* accent, links, focus */
-  --ok:   light-dark(#2f7d4a, #86d49b);
-  --str:  light-dark(#8f6200, #e8c66f);   /* attention */
-  --warn: light-dark(#b3261e, #ff8a80);   /* blocked, failed */
-  --kw:   light-dark(#c2431c, #ff9e7a);   /* highlights in code */
-  --m: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
-  --s: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* surfaces, from the ground up */
+  --bg:     light-dark(#f3f5f8, #11151a);
+  --bar:    light-dark(#e9edf3, #151a20);   /* navigation, top bar, status bar */
+  --ed:     light-dark(#ffffff, #1a2028);   /* cards */
+  --soft:   light-dark(#edf1f7, #222933);   /* what lies on a card */
+  --raised: light-dark(#dfe6ef, #29323d);   /* hover, counters */
+  --tint:   light-dark(#dce7f8, #26364b);   /* chosen, and behind the accent */
+  /* lines */
+  --rule:   light-dark(#d7e0ea, #303a45);
+  --line:   light-dark(#c8d3e2, #3a4653);
+  --edge:   light-dark(#808791, #6b747e);   /* the border of a control, at least 3:1; the concept draws it in --line */
+  /* text: at least 4.5:1 on every surface */
+  --ink:    light-dark(#202a38, #ebeff5);
+  --dim:    light-dark(#4c5c71, #b3becb);
+  --faint:  light-dark(#58687b, #909fb0);   /* concept #65778d, #8e9dae */
+  --fn:     light-dark(#3e659d, #9ab7eb);   /* accent, links, focus */
+  --button: light-dark(#375e9d, #9ab7eb);
+  --on:     light-dark(#ffffff, #13223a);   /* text on --button */
+  /* states, each always with a word and a shape */
+  --ok:     light-dark(#20735b, #73b79d);   /* concept #21765d in light */
+  --info:   light-dark(#3e659d, #9ab7eb);   /* at work */
+  --str:    light-dark(#8c5c10, #e3b77b);   /* attention; concept #926011 in light */
+  --warn:   light-dark(#b23d52, #e68c99);   /* blocked, failed; concept #b43e53 in light */
+  --plan:   light-dark(#7158aa, #b0a1da);   /* planned: not built yet; concept #785db4 in light */
+  --m: "DM Mono", "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+  --s: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --d: "Space Grotesk", Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;   /* headings and large figures */
 }
 :root[data-theme="dark"]  { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }

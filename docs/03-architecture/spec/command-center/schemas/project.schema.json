@@ -1310,44 +1310,44 @@
         "changes_merged": {
           "type": "integer",
           "minimum": 0,
-          "x-status": "Proposed",
-          "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
+          "x-status": "Implemented",
+          "x-source": "`data.run_counts.merged` of `factory overview --json`"
         },
         "changes_verified": {
           "type": "integer",
           "minimum": 0,
-          "x-status": "Proposed",
-          "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
+          "x-status": "Implemented",
+          "x-source": "`data.summary.evidence.passed` of `factory overview --json`: the evidence records that passed"
         },
         "approvals": {
           "type": "integer",
           "minimum": 0,
-          "x-status": "Proposed",
-          "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
+          "x-status": "Implemented",
+          "x-source": "`data.summary.records.approval` of `factory overview --json`"
         },
         "rejections": {
           "type": "integer",
           "minimum": 0,
-          "x-status": "Proposed",
-          "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
+          "x-status": "Implemented",
+          "x-source": "`data.summary.records.rejection` of `factory overview --json`"
         },
         "blocker_decisions": {
           "type": "integer",
           "minimum": 0,
-          "x-status": "Proposed",
-          "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
+          "x-status": "Implemented",
+          "x-source": "`data.summary.records.decision` of `factory overview --json`"
         },
         "steps_by_factory": {
           "type": "integer",
           "minimum": 0,
-          "x-status": "Proposed",
-          "x-source": "this proposal; FR-160 (workflow of a project, stage C)"
+          "x-status": "Implemented",
+          "x-source": "`data.summary.records` of `factory overview --json`: the work orders, runs, evidences and blockers, which the factory writes on its own"
         }
       },
       "required": [],
       "additionalProperties": false,
-      "x-status": "Proposed",
-      "x-source": "draft of RC-003, outcome 4 (`factory overview`); not built, acceptance criterion AC-5"
+      "x-status": "Implemented",
+      "x-source": "counted from `data.summary` and `data.run_counts` of `factory overview --json` (FR-160)"
     },
     "graph": {
       "anyOf": [

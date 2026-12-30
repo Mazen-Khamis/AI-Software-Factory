@@ -137,8 +137,11 @@ def test_what_is_made_is_a_project_the_factory_takes_and_its_readme_holds_the_de
     assert git(desk.remote, "rev-parse", "main") == git(desk.folder, "rev-parse", "main")
     assert git(desk.remote, "rev-parse", "--verify", "factory-records")
     assert not [problem for problem in project_setup.owner_problems(desk.folder, "main", desk.github) if "signed" in problem]
-    assert data["setup"] == "SETUP INCOMPLETE" and [one["step"] for one in data["waiting"]] == ["github protection main"]
-    assert "github protection main" in answer.json["next"]["action"]
+    assert data["setup"] == "SETUP INCOMPLETE" and [one["step"] for one in data["waiting"]] == ["policy", "github protection main"]
+    said = answer.json["next"]["action"]
+    assert said == f"in the folder {desk.folder}: policy: {data['waiting'][0]['why']}"
+    for word in ("before the first intent", "factory serve --session", "owner/policy", 'ssh-keygen -Y sign -f "<human key>" -n factory-policy .factory/policy.yaml'):
+        assert word in said, word
 
 
 @pytest.mark.req("FR-200")
@@ -429,7 +432,7 @@ def test_the_command_center_creates_no_project_that_is_not_open(desk):
 def test_the_command_center_creates_no_project_the_configuration_does_not_list(desk, config):
     desk.configure(config)
     error = asked(desk)
-    assert error["code"] == "not_in_configuration" and "session_actions" in error["text"] and desk.nothing_happened()
+    assert error["code"] == "not_in_configuration" and "session_actions" in error["text"] and error["text"].startswith("the first commit") and desk.nothing_happened()
 
 
 @pytest.mark.req("SR-058")

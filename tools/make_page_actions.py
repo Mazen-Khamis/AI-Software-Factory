@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from factory.application import actions
+from factory.application import actions, project_create
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "src" / "factory" / "center" / "next" / "src" / "actions.ts"
@@ -25,8 +25,8 @@ FRAME = """\
 export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string, prepared?:string, name?:string, confidentiality?:string}
 export type Field = 'text'|'reason'|'note'|'question'|'description'
 type Class = 'read_only'|'pre_authorised'|'approval_required'
-type Entry = {label:string, class:Class, effect:string, route:string, typed:string,
-  field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy must list for it (ADR-0022 b)
+type Entry = {label:string, class:Class, effect:string, route:string, typed:string, signed_by:string,
+  field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy of an open session must list for it (ADR-0022 b)
 export type Operation = Omit<Entry,'route'|'typed'> & {path:(ids:Ids) => string, command:(ids:Ids) => string}
 
 export const LONGEST:Record<Field,number> = %(longest)s   // characters
@@ -44,6 +44,9 @@ const plain = (value:string) => /^[\\w./-]*$/.test(value) ? value : '?'
 export const operations = Object.fromEntries(Object.entries(table as Record<Op,Entry>).map(([op,{route,typed,...entry}]) =>
   [op, {...entry, path:(ids:Ids) => fill(route,ids,encodeURIComponent), command:(ids:Ids) => fill(typed,ids,plain)}])) as Record<Op,Operation>
 export const OPEN_SESSION = 'factory serve --session'       // what opens a session: only in the owner's terminal (ADR-0022)
+// A new project (FR-200): the form of its name, and the steps of the command that creates it.
+export const PROJECT_NAME = %(project_name)s
+export const CREATE_STEPS:Record<string,string> = %(steps)s
 export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note', question:'Question', description:'Description'}
 """
 
@@ -55,10 +58,12 @@ def entries() -> dict[str, dict]:
         if not (action.route and action.typed):
             continue
         entry = {"class": action.action_class, "effect": action.effect, "route": action.route.removeprefix("/v0/"),
-                 "typed": f"factory {action.typed}"}
+                 "typed": f"factory {action.typed}", "signed_by": action.signed_by}
         entry |= {"field": given.name for given in action.inputs if given.longest}
         if action.owner:
-            entry |= {"owner": True, "kinds": list(action.policy_kinds)}
+            entry["owner"] = True
+        if action.owner or action.signed_by == actions.RECORDING_AT_WORD:      # a pause needs no session, but an open one must list it
+            entry["kinds"] = list(action.policy_kinds)
         chosen = next((given for given in action.inputs if given == actions.DECISION), None)
         for choice in chosen.choices if chosen else ():
             words = {name: entry[name].replace(f"{{{chosen.name}}}", choice) for name in ("route", "typed")}
@@ -71,7 +76,8 @@ def entries() -> dict[str, dict]:
 def generated() -> str:
     longest = {given.name: given.longest for action in actions.CATALOG for given in action.inputs if given.longest}
     lines = [f"  {json.dumps(name)}: {json.dumps(entry, ensure_ascii=False)}" for name, entry in entries().items()]
-    return FRAME % {"longest": json.dumps(longest), "entries": ",\n".join(lines)}
+    return FRAME % {"longest": json.dumps(longest), "entries": ",\n".join(lines),
+                    "project_name": json.dumps(actions.NEW_PROJECT.pattern), "steps": json.dumps(project_create.STEPS)}
 
 
 def main(argv: list[str]) -> int:

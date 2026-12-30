@@ -7,10 +7,12 @@ every request. Nothing here is a record, and an export, which has no server, nev
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from factory.application import next_steps
+from factory.draft import branch_of
+from factory.application import drafts, next_steps, views
 from factory.center import github_watch, jobs, plans_service, resources
 
 OF_A_RUN = ("mergeChange", "resumeRun", "verifyRun")                                       # refused while a job runs for the run
@@ -53,11 +55,12 @@ class LiveRows:
     def _inbox(self, adapter, data: dict[str, Any]) -> dict[str, Any]:
         of = {name: self._of(adapter, name) for name in {item["project"] for item in data["items"]}}
         return {**data, "items": [{**item, "job": of[item["project"]].item(item),
-                                    "refusal": of[item["project"]].refusal(item["run"], item["task"])} for item in data["items"]]}
+                                    "refusal": of[item["project"]].refusal(item["run"], item["task"], latest=item["run"], is_draft=item["kind"] in drafts.WAITS)}
+                                   for item in data["items"]]}
 
     def _draft(self, adapter, data: dict[str, Any]) -> dict[str, Any]:
         rows = self._of(adapter, data["project"]["id"])
-        return {**data, "job": rows.of_task(data["task"]), "refusal": None if data["state"] == "approved" else rows.refusal(task=data["task"])}
+        return {**data, "job": rows.of_task(data["task"]), "refusal": None if data["state"] == "approved" else rows.refusal(task=data["task"], is_draft=True)}
 
     def _of(self, adapter, project: str) -> _Rows:
         folder = adapter.locate("project", project=project).project
@@ -87,13 +90,24 @@ class _Rows:
     def task(self, row: dict[str, Any], runs: list[str | None]) -> dict[str, Any]:
         of_runs = (self._of_run(run) for run in reversed(runs) if run)
         return {**row, "job": self.of_task(row["id"]) or next(filter(None, of_runs), None) or self._of_plan(row),
-                "refusal": None if row["next"]["code"] in NOT_WORKED_ON else self.refusal(task=row["id"])}
+                "refusal": None if row["next"]["code"] in NOT_WORKED_ON else self.refusal(task=row["id"], latest=row["latest_run"] if "latest_run" in row else next(reversed(runs), None))}
 
-    def refusal(self, run: str | None = None, task: str | None = None) -> dict[str, Any] | None:
-        """How the last job for the run, else for the task, was refused: the reason and the next step of the core, unchanged."""
+    def refusal(self, run: str | None = None, task: str | None = None, *, latest: str | None = None, is_draft: bool = False) -> dict[str, Any] | None:
+        """How the last job for the run, else for the task, was refused: the reason and the next step of the core, unchanged. None
+        once the task moved on without this server: `latest` is its latest run, and `is_draft` says that it is a draft still."""
         subjects = [jobs.subject_of(self._folder, run=run)] * bool(run) + [jobs.subject_of(self._folder, task=task)] * bool(task)
         job = next((self._refused[subject] for subject in subjects if subject in self._refused), None)
-        return job and {"job": job.job, "operation": job.operation, "ended": job.ended, **{key: job.answer[key] for key in ("outcome", "error", "next")}}
+        if job is None or task and job.subject == jobs.subject_of(self._folder, task=task) and self._is_over(job, task, latest, is_draft):
+            return None
+        return {"job": job.job, "operation": job.operation, "ended": job.ended, **{key: job.answer[key] for key in ("outcome", "error", "next")}}
+
+    def _is_over(self, job: jobs.Job, task: str, latest: str | None, is_draft: bool) -> bool:
+        """What was refused of the task is behind it: a start, once a later run exists; a step of its draft, once the draft is
+        approved or its branch has a later commit."""
+        if job.operation == "startRun":
+            return latest is not None and latest.split("-")[1] > job.ended.replace("-", "").replace(":", "")
+        head = views._git(self._folder, "log", "-1", "--format=%ct", f"refs/heads/{branch_of(task)}", "--").stdout.strip()
+        return not is_draft or bool(head) and int(head) > datetime.fromisoformat(job.ended).timestamp()
 
     def item(self, item: dict[str, Any]) -> dict[str, Any] | None:
         """The job of an item of the inbox: of its run, else of its task, else the process of its plan."""

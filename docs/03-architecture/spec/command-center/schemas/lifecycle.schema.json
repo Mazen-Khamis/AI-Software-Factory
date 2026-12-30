@@ -1,0 +1,579 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/lifecycle.schema.json",
+  "title": "data of the chain of every task of a project in nine links",
+  "description": "Proposal, not approved (A-4 of docs/design/vision-1.4-proposal.md). Read from existing records and artifacts by the core; no state is made by the server or by the frontend.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "x-status": "Implemented",
+          "x-source": "field `project` of the frame; that it is unique across projects is checked by the command center (this proposal)"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "read from the remote `origin` of the project (command-line.md, section 3)"
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ],
+          "x-status": "Implemented",
+          "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`); SR-040"
+        },
+        "folder": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "`data.project.folder` of every command; local only, never part of the public projection"
+        },
+        "source": {
+          "enum": [
+            "--project",
+            "FACTORY_PROJECT",
+            "working directory",
+            "configuration file"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`data.project.source` of every command"
+        }
+      },
+      "required": [
+        "id",
+        "repository",
+        "confidentiality"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.project` of every command, with the identifier of the frame in place of the folder"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "x-status": "Implemented",
+      "x-source": "the head of the default branch the chains were read at"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "intent",
+          "requirement",
+          "plan",
+          "code",
+          "tests",
+          "results",
+          "review",
+          "approval",
+          "merge"
+        ]
+      },
+      "x-status": "Implemented",
+      "x-source": "the nine links in their order"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "the default branch, or the draft branch while the draft is open"
+          },
+          "requirement": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^REQ-\\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "the task; null for a draft, and for a task that cannot be read"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "the plan of the default branch that names the task"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not approved",
+                  "approved",
+                  "implemented",
+                  "verified",
+                  "stale"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "the derived status of the task, as in `chain`; null for a draft, and for a task that cannot be read"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/link"
+            },
+            "x-status": "Implemented",
+            "x-source": "nine, one per entry of `links` of the project, in that order"
+          }
+        },
+        "required": [
+          "id",
+          "requirement",
+          "plan",
+          "status",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "every task of the default branch, and every open draft"
+    },
+    "unreadable": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "x-status": "Implemented",
+      "x-source": "why a plan of the default branch cannot be read"
+    }
+  },
+  "required": [
+    "project",
+    "commit",
+    "links",
+    "tasks",
+    "unreadable"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "the identifier of the record or artifact; the full commit for a merge; the task of the draft for an intent"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "the field `created` of the record (of the work order while a run is open) or of intent.md, or the time of the merge commit; null for an artifact of the default branch, whose approval has the time"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "the word of the record: `outcome` of a run (`open` without a run record), `result` of the evidence, `verdict` of a review, `approved` or `rejected`, `merged`, the state of the draft (`drafts`), the code of the state of the plan (`plans`); null for a requirement and for tests"
+        },
+        "role": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "who did it, by the key of the role in `factory roles`; `owner` for the intent"
+        },
+        "state": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "x-status": "Implemented",
+          "x-source": "the state of the artifact (record formats, section 4)"
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "the approval of the states that covers this state"
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                  "x-status": "Implemented",
+                  "x-source": "its field `created`"
+                },
+                "signer": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "human_key",
+                        "session",
+                        "plan_grade_1"
+                      ],
+                      "x-status": "Implemented",
+                      "x-source": "the field `grade` of the record, and the role of the key that signed its commit"
+                    },
+                    "session": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-status": "Implemented",
+                      "x-source": "the field `session` of the record; null for the human key"
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-status": "Implemented",
+                      "x-source": "the field `plan` of the approval; null without a plan"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "session",
+                    "plan"
+                  ],
+                  "additionalProperties": false,
+                  "x-status": "Implemented",
+                  "x-source": "that approval"
+                }
+              },
+              "required": [
+                "id",
+                "at",
+                "signer"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "the approval of the states; null while none covers the state"
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "`drafts`, field `merged.pull_request`; null while the draft is open"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "how many acceptance tests the task names"
+        },
+        "work_order": {
+          "type": "string",
+          "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+          "x-status": "Implemented",
+          "x-source": "the work order of the run"
+        },
+        "ordered": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "x-status": "Implemented",
+          "x-source": "its field `created`"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "x-status": "Implemented",
+          "x-source": "its field `attempt`; 1 without one"
+        },
+        "run": {
+          "type": "string",
+          "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+          "x-status": "Implemented",
+          "x-source": "the run the record is about"
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "the commit of the change the record is about; null while the run has none"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "the evidence the approval covers; null for a rejection"
+        },
+        "signer": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "human_key",
+                "session",
+                "plan_grade_1"
+              ],
+              "x-status": "Implemented",
+              "x-source": "the field `grade` of the record, and the role of the key that signed its commit"
+            },
+            "session": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^SES-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "the field `session` of the record; null for the human key"
+            },
+            "plan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "the field `plan` of the approval; null without a plan"
+            }
+          },
+          "required": [
+            "kind",
+            "session",
+            "plan"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "the approval or the rejection of the change"
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "how many findings the review holds; their text is in `plans`"
+        },
+        "blocking": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "how many of them have the severity `blocking`"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "`model_reported` of the run record or the role run; null without a record"
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "`started` and `ended` of the run record or the role run"
+        },
+        "estimated_cost_usd": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "the estimate in the usage of the run record or the role run; null if it reported none, which is never zero"
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "intent",
+            "requirement",
+            "plan",
+            "code",
+            "tests",
+            "results",
+            "review",
+            "approval",
+            "merge"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`application/lifecycle_links.py`"
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "not_yet",
+            "absent",
+            "stale",
+            "invalid",
+            "planned"
+          ],
+          "x-status": "Implemented",
+          "x-source": "derived by the core from the records and the default branch (contract.md, section 4, `lifecycle`)"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "why the link is not `recorded`; null if it is"
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-status": "Implemented",
+          "x-source": "what belongs to the latest run or to the current state: one entry, for a review one per reviewing role; `state` says whether it counts"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "x-status": "Implemented",
+          "x-source": "every other entry of the task, oldest first"
+        },
+        "planned": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "enum": [
+                  "owner_assessment",
+                  "merged_by",
+                  "gate_result"
+                ],
+                "x-status": "Implemented",
+                "x-source": "docs/design/function-map.md, section 3.3"
+              },
+              "text": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "the part in words"
+              }
+            },
+            "required": [
+              "id",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "x-status": "Implemented",
+          "x-source": "the parts of the link that no record of the product holds"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "reason",
+        "current",
+        "history",
+        "planned"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

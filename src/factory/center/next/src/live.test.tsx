@@ -1,23 +1,12 @@
 // What the page shows of the work that goes on, and what a refresh does to an open dialog (issue #149: W4, W5, W7, W8; #141).
-import {act,useState} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {View} from './App'
-import {Refresh} from './shared'
-import {button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
+import {again,button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
 
 const RUN = 'RUN-20261202T140733Z-a81c27', HEAD = 'e8a9f90'
 const live = {project:'live', session:'widened', workflow:'live', inbox:'live', draft:'live'}
-let again:() => Promise<void>
 
-// The page as the shell draws it: `again` is what an event of the stream does.
-async function open(screen:string, project?:string, task?:string) {
-  function Page() {
-    const [revision,update] = useState(0)
-    again = async () => { await act(async () => update(value => value + 1)); await flush() }
-    return <Refresh.Provider value={() => update(value => value + 1)}><View route={{screen, project, task, query:''}} revision={revision}/></Refresh.Provider>
-  }
-  return render(<Page/>)
-}
+const open = (screen:string, project?:string, task?:string) => render(<View route={{screen, project, task, query:''}}/>)
 
 const rowOf = (container:Element, id:string) => [...container.querySelectorAll('tbody tr')].find(row => row.textContent!.includes(id))!
 const why = (node:Element|null) => document.getElementById(node?.getAttribute('aria-describedby') ?? '')?.textContent
@@ -151,7 +140,7 @@ it('#149 FR-164 a server that does not answer leaves what was read before, with 
 it.each<string>(runs.map((run:{run:string}) => run.run))('#149 W4 W5 W7 FR-164 the row of %s says what is known, its next step and the job of its agent', async id => {
   serve(url => fixtureFor(url,live))
   const page = await open('project','trusscalc')
-  const row = rowOf([...page.container.querySelectorAll('table')][1],id), run = runs.find((entry:{run:string}) => entry.run === id)
+  const row = rowOf([...page.container.querySelectorAll('table:not(.meter)')][1],id), run = runs.find((entry:{run:string}) => entry.run === id)
   const text = row.textContent!
   const words:Record<string,string> = {queued:'◇ Queued', running:'● Running', finished:'● Finished', failed:'■ Failed', unknown:'◇ Unknown'}
   for (const said of [run.task, 'Attempt ' + run.attempt, run.branch, '30 minutes · 40 turns', words[run.agent_job.state], run.next.text]) expect(text).toContain(said)
@@ -169,7 +158,7 @@ it.each<string>(runs.map((run:{run:string}) => run.run))('#149 W4 W5 W7 FR-164 t
 it('#149 W8 FR-174 what the server would refuse while a job runs is disabled and says which job, on every screen', async () => {
   serve(url => fixtureFor(url,live))
   const page = await open('project','trusscalc')
-  const [tasks,table] = [...page.container.querySelectorAll('table')]
+  const [tasks,table] = [...page.container.querySelectorAll('table:not(.meter)')]
   const [,planned,clicked] = runs
   const resume = button(rowOf(table,clicked.run),'Resume the run')!
   expect(resume.disabled).toBe(true)
@@ -189,7 +178,7 @@ it('#149 W8 FR-174 what the server would refuse while a job runs is disabled and
 it('#149 #151 a task that stopped says why beside its next step', async () => {
   serve(url => fixtureFor(url,live))
   const page = await open('project','trusscalc')
-  const row = rowOf(page.container.querySelectorAll('table')[0],'TASK-0008')
+  const row = rowOf(page.container.querySelectorAll('table:not(.meter)')[0],'TASK-0008')
   for (const said of ['the states are approved and no run is open', 'Stopped last', 'not_approved', 'Known on this machine only']) expect(row.textContent).toContain(said)
   page.unmount()
 })
@@ -222,7 +211,7 @@ it('#149 FR-166 a public view shows no job, no next step and no command of a run
   try {
     const {View:Public} = await import('./App')
     for (const screen of ['project','workflows']) {
-      const page = await render(<Public route={{screen, project:'trusscalc', task:'TASK-0002', query:''}} revision={0}/>)
+      const page = await render(<Public route={{screen, project:'trusscalc', task:'TASK-0002', query:''}}/>)
       for (const hidden of ['JOB-', 'Next', 'the coding agent works', 'actions/runs/600']) expect(page.container.innerHTML).not.toContain(hidden)
       page.unmount()
     }
