@@ -3,6 +3,7 @@ import {readOnly} from './data'
 import {screens,unbuilt} from './navigation'
 
 const PROJECT_SCREENS = ['intent','session']                   // screens that exist for one project only
+const MOVED:Record<string,string> = {inbox:'decisions', 'live-operations':'operations'}      // an address of before, or the word of the concept
 const KEYS:Record<string,'task'|'run'|'plan'> = {tasks:'task', runs:'run', plans:'plan'}
 
 export type Route = {screen:string, project?:string, task?:string, run?:string, plan?:string, query:string}
@@ -17,7 +18,8 @@ export function parse(hash:string):Route {
     if (parts[1]) route.project = parts[1]
     at = 2
   }
-  if (parts[at] === 'inbox') parts[at] = 'decisions'
+  if (Object.hasOwn(MOVED,parts[at])) parts[at] = MOVED[parts[at]]
+  if (parts[at] === 'settings' && !route.project) parts[at] = 'connections'      // the settings of the workspace
   if (Object.hasOwn(screens,parts[at]) || (!readOnly && Object.hasOwn(unbuilt,parts[at])) || (route.project && PROJECT_SCREENS.includes(parts[at]))) route.screen = parts[at++]
   for (; at < parts.length; at += 2) {
     if (!KEYS[parts[at]] || !parts[at + 1]) return {screen:'unknown', query:''}

@@ -1,16 +1,15 @@
 // What the owner found in the demonstration VR-023 (issues #171, #173, #176, #178, #179), where it was met: on the page.
-import {act,useState} from 'react'
+import {act} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {App,View} from './App'
 import {JOB_INTERVAL} from './data'
 import {LIVE_INTERVAL,LIVE_PATIENCE} from './Plans'
-import {Refresh,when} from './shared'
+import {when} from './shared'
 import {screens} from './navigation'
 import {button,click,dialog,failure,fixture,fixtureFor,flush,posts,render,serve} from './harness'
 
 function Page({screen,project,task}:{screen:string, project?:string, task?:string}) {
-  const [revision,update] = useState(0)
-  return <Refresh.Provider value={() => update(value => value + 1)}><View route={{screen, project, task, query:''}} revision={revision}/></Refresh.Provider>
+  return <View route={{screen, project, task, query:''}}/>
 }
 const wait = async (ms:number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }); await flush() }
 
@@ -139,7 +138,7 @@ it('#176 IR-030 the page of a server with one project never asks for the portfol
   for (const screen of Object.keys(screens)) {
     location.hash = '#/projects/trusscalc/' + screen
     const page = await render(<App/>)
-    expect([...page.container.querySelectorAll('.switcher option')].map(node => node.textContent)).toContain('trusscalc')
+    expect([...page.container.querySelectorAll('.side .project')].map(node => node.textContent)).toContain('trusscalc')
     expect(page.text()).not.toContain('no such resource')
     page.unmount()
   }

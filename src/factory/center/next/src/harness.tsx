@@ -1,8 +1,10 @@
 // What the tests share: the fixtures of the contract, a fetch that answers them, and a rendering in the DOM of happy-dom.
 import {existsSync,readFileSync} from 'node:fs'
 import {act,type ReactNode} from 'react'
+import {QueryClientProvider,notifyManager} from '@tanstack/react-query'
 import {createRoot} from 'react-dom/client'
 import {vi} from 'vitest'
+import {newCache} from './data'
 
 export const folder = '../../../../docs/03-architecture/spec/command-center/'
 ;(globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT = true
@@ -50,11 +52,18 @@ export function serve(answer:(url:string, init?:RequestInit) => Answer) {
 export const posts = (calls:Call[]) => calls.filter(call => call.init?.method === 'POST')
 export const header = (call:Call, name:string) => (call.init?.headers as Record<string,string>)[name]
 
+notifyManager.setScheduler(queueMicrotask)                  // an answer is drawn without a timer: some tests stop the clock
+let cache = newCache()
+
+// What an event of the stream does to a screen that is drawn without the shell.
+export const again = async () => { await act(async () => { cache.invalidateQueries() }); await flush() }
+
 export async function render(element:ReactNode) {
+  cache = newCache()
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  await act(async () => root.render(element))
+  await act(async () => root.render(<QueryClientProvider client={cache}>{element}</QueryClientProvider>))
   await flush()
   return {container, text:() => container.textContent ?? '', unmount:() => act(() => root.unmount())}
 }

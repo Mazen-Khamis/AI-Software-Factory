@@ -16,10 +16,10 @@ import {Badge,Command,Facts,LastStop,Light,Resource,Status,Value,ready,short} fr
 
 const NOT_DELIVERED = 'not available: the core does not deliver this yet'
 
-export function Project({id,query,revision,task,run}:{id:string, query:string, revision:number, task?:string, run?:string}) {
-  const loaded = useResource('project', 'projects/' + encodeURIComponent(id) + query, revision)
-  const session = useSession(id,query,revision)
-  const inbox = useResource('inbox', 'inbox' + query, revision)
+export function Project({id,query,task,run}:{id:string, query:string, task?:string, run?:string}) {
+  const loaded = useResource('project', 'projects/' + encodeURIComponent(id) + query)
+  const session = useSession(id,query)
+  const inbox = useResource('inbox', 'inbox' + query)
   return <>
     <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
@@ -96,8 +96,8 @@ function RunActions({run,project,inbox,session}:{run:RunRow, project:string, inb
   </div></details>
 }
 
-export function Projects({query,revision}:{query:string, revision:number}) {
-  const loaded = useResource('projects', 'projects' + query, revision)
+export function Projects({query}:{query:string}) {
+  const loaded = useResource('projects', 'projects' + query)
   return <Card title="Registered projects">
     <Resource of={loaded} title="Projects">{data => data.projects.length ? <>
       {!readOnly && <p className="dim">Registry · <Value of={data.registry}/></p>}

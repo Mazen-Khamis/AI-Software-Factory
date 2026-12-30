@@ -160,9 +160,9 @@ export function Audit({rows}:{rows:Plan['approved_by_plan']}) {
     <code>{when(row.created)}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code> <SignerMark of="plan"/></li>)}</ul>
 }
 
-export function Plans({id,query,revision,audit}:{id:string, query:string, revision:number, audit?:boolean}) {
-  const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query, revision)
-  const session = useSession(id,query,revision)
+export function Plans({id,query,audit}:{id:string, query:string, audit?:boolean}) {
+  const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query)
+  const session = useSession(id,query)
   return <Card title={audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}>
     <Resource of={loaded} title={'Plans of ' + id}>{data => audit ? <Audit rows={data.plans.flatMap(plan => plan.approved_by_plan)}/> : <>
       {data.plans.map(plan => <PlanCard key={plan.plan} plan={plan} project={id} query={query} session={ready(session)}/>)}

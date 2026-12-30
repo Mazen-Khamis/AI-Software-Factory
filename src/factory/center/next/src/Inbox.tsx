@@ -17,21 +17,21 @@ type Item = InboxData['items'][number]
 const KINDS:Record<Item['kind'],string> = {approve_plan:'▲ Plan to approve', run_plan:'▲ Plan to run', approve_states:'▲ States to approve', approve_change:'▲ Change to approve',
   blocker:'■ Blocker to decide', merge:'▲ Ready to merge', open_run:'▲ Open run'}
 
-export function Inbox({project,query,revision}:{project?:string, query:string, revision:number}) {
-  const loaded = useResource('inbox', 'inbox' + query, revision)
+export function Inbox({project,query}:{project?:string, query:string}) {
+  const loaded = useResource('inbox', 'inbox' + query)
   return <Card title={readOnly ? 'What waits' : 'Needs you'} count={ready(loaded)?.count}>
     <Resource of={loaded} title="Inbox">{inbox => {
       const items = inbox.items.filter(item => !project || item.project === project)
       if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. Plans and states to approve, changes to approve, blockers, changes ready to merge, open runs and plans to run appear here.</p>
       const projects = [...new Set(items.map(item => item.project))]
-      return projects.map(id => <ProjectItems key={id} project={id} inbox={loaded} items={items.filter(item => item.project === id)} query={query} revision={revision}/>)
+      return projects.map(id => <ProjectItems key={id} project={id} inbox={loaded} items={items.filter(item => item.project === id)} query={query}/>)
     }}</Resource>
   </Card>
 }
 
-function ProjectItems({project,inbox,items,query,revision}:{project:string, inbox:Loaded<InboxData>, items:Item[], query:string, revision:number}) {
-  const session = useSession(project,query,revision)
-  const runs = ready(useResource('project', 'projects/' + encodeURIComponent(project) + query, revision))?.runs
+function ProjectItems({project,inbox,items,query}:{project:string, inbox:Loaded<InboxData>, items:Item[], query:string}) {
+  const session = useSession(project,query)
+  const runs = ready(useResource('project', 'projects/' + encodeURIComponent(project) + query))?.runs
   return <>{items.map(item => <WaitingItem key={keyOf(item)} item={item} inbox={inbox} session={ready(session)}
     row={runs?.find(run => run.run === item.run)}/>)}</>
 }

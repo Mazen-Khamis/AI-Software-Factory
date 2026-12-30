@@ -3,36 +3,36 @@ import type {ReactNode} from 'react'
 import type {Portfolio} from '../generated/portfolio'
 import {Availability,useShowPlanned} from './Availability'
 import {readOnly} from './data'
-import {Icon,Mark,type Drawing} from './Icon'
-import {SCOPE,TOOLS,WORKSPACE,screens,unbuilt} from './navigation'
+import {Icon,Logo} from './Icon'
+import {WORKSPACE,nameOf,sectionsOf,unbuilt,type Section} from './navigation'
 import {link,type Route} from './route'
 import {when} from './shared'
 
 type Row = Portfolio['projects'][number]
 type Place = {route:Route, rows?:Row[]}
 
-export function Navigation({route,rows}:Place) {
-  const {project,query} = route
+const PLAN_ONLY = (screen:string) => Object.hasOwn(unbuilt,screen)
+const HIDDEN = (screen:string) => readOnly && screen === 'intent'           // the public view writes no intent (FR-194)
+
+export function Navigation({route,rows,projects = []}:Place & {projects?:string[]}) {
   const planned = useShowPlanned()
-  const waiting = rows?.filter(row => !project || row.project.id === project).reduce((sum,row) => sum + row.waiting.length, 0)
-  const entry = (key:string, name:string, icon:Drawing, to:Partial<Route>, mark?:ReactNode) =>
-    <a key={key} className={unbuilt[key] && 'unbuilt'} href={link({...to, query})} aria-current={key === route.screen ? 'page' : undefined}><Icon of={icon}/><span>{name}</span>{mark}</a>
-  const built = (key:string, scope?:string) => entry(key, screens[key], key === 'mission' ? 'overview' : key as Drawing, {screen:key, project:scope},
-    key === 'decisions' && !!waiting && <small className="counter" title="What waits for a decision">{waiting}</small>)
-  const later = (keys:string[], scope?:string) => planned && keys.map(key => {
-    const {name,icon,decision} = unbuilt[key]
-    return entry(key, name, icon, {screen:key, project:scope}, <small className={decision ? 'decision' : 'planned'}>{decision ?? 'PLANNED'}{decision && <span className="unseen"> pending decision</span>}</small>)
+  const waiting = (project?:string) => rows?.filter(row => !project || row.project.id === project).reduce((sum,row) => sum + row.waiting.length, 0)
+  const listed = new Set([...projects, ...(route.project ? [route.project] : [])])     // the chosen one, also while no project is read
+  const entries = (sections:Section[], project?:string) => sections.map(({name,icon,screens}) => {
+    const first = screens.find(screen => !PLAN_ONLY(screen)) ?? (planned ? screens[0] : undefined), count = screens[0] === 'decisions' && waiting(project)
+    return first && <a key={name} href={link({screen:first, project, query:route.query})}
+      aria-current={project === route.project && screens.includes(route.screen) ? 'page' : undefined}>
+      <Icon of={icon}/><span>{name}</span>{!!count && <small className="counter" title="What waits for a decision">{count}</small>}
+      {screens.every(PLAN_ONLY) && <small className="later">{unbuilt[first].decision ?? 'Planned'}</small>}</a>
   })
   return <aside className="side">
-    <a className="brand" href="#/"><Mark/>Factory</a>
+    <a className="brand" href={link({query:route.query})}><Logo/>Factory</a>
     <nav aria-label="Factory">
-      <Group name="Workspace">{WORKSPACE.built.map(key => built(key))}{later(WORKSPACE.unbuilt)}</Group>
-      <Group name={project ?? 'All projects'}>
-        {project && entry('project', 'Project', 'projects', {screen:'project', project})}
-        {SCOPE.built.map(key => built(key,project))}
-        {project && entry('session', 'Session', 'session', {screen:'session', project})}
-        {later(SCOPE.unbuilt,project)}</Group>
-      {planned && <Group name="Factory tools">{later(TOOLS.unbuilt)}</Group>}
+      <Group name="Workspace">{entries(WORKSPACE)}</Group>
+      <Group name="Projects">{[...listed].map(id => <div key={id} className="tree">
+        <a className="project" href={link({screen:'project', project:id, query:route.query})} aria-current={id === route.project ? 'true' : undefined}>
+          <Icon of="projects"/><span>{id}</span></a>
+        {id === route.project && entries(sectionsOf(id),id)}</div>)}</Group>
     </nav>
   </aside>
 }
@@ -41,19 +41,22 @@ function Group({name,children}:{name:string, children:ReactNode}) {
   return <div className="group"><h2>{name}</h2>{children}</div>
 }
 
-type Bar = {route:Route, projects?:string[], title:string, children?:ReactNode}
+// The screens of the section one is in: what there is as a strip, what is only planned folded behind it.
+export function Screens({route}:{route:Route}) {
+  const planned = useShowPlanned()
+  const section = sectionsOf(route.project).find(({screens}) => screens.includes(route.screen))
+  const to = (screen:string) => <a key={screen} href={link({screen, project:route.project, query:route.query})} aria-current={screen === route.screen ? 'page' : undefined}>{nameOf(screen,route.project)}</a>
+  const built = section?.screens.filter(screen => !PLAN_ONLY(screen) && !HIDDEN(screen)) ?? [], later = planned ? section?.screens.filter(PLAN_ONLY) ?? [] : []
+  if (!section || built.length + later.length < 2) return null
+  return <nav className="screens" aria-label={'Screens of ' + section.name}>{built.map(to)}
+    {later.length > 0 && <details open={later.includes(route.screen) || undefined}><summary>◌ Planned · {later.length}</summary>{later.map(to)}</details>}</nav>
+}
 
-// Where one is: the project, which can be changed here, and the screen; `children` are the controls of the page.
-export function TopBar({route,projects = [],title,children}:Bar) {
-  const listed = new Set([...projects, ...(route.project ? [route.project] : [])])     // the chosen one, also while no project is read
+// Where one is: the workspace or the project, and the screen; `children` are the controls of the page.
+export function TopBar({route,title,children}:{route:Route, title:string, children?:ReactNode}) {
+  const {project,query} = route
   return <header className="head">
-    <label className="switcher"><Icon of="projects"/><span className="unseen">Project</span>
-      <select value={route.project ?? ''} onChange={event => {
-        location.hash = event.target.value ? link({screen:'project', project:event.target.value, query:route.query}) : link({screen:'mission', query:route.query})
-      }}>
-        <option value="">All projects</option>
-        {[...listed].map(id => <option key={id}>{id}</option>)}
-      </select></label>
+    <a className="crumb" href={link(project ? {screen:'project', project, query} : {query})}>{project ?? 'Workspace'}</a>
     <span className="slash" aria-hidden="true">/</span><strong>{title}</strong>
     <div className="controls">{children}</div>
   </header>

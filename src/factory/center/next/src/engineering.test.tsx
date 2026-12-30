@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function open(state:string, {task,project = 'trusscalc',planned = true}:{task?:string, project?:string, planned?:boolean} = {}) {
   const calls = serve(url => fixtureFor(url,{lifecycle:state}))
-  const page = await render(<ShowPlanned value={planned}><View route={{screen:'engineering', project:project || undefined, task, query:''}} revision={0}/></ShowPlanned>)
+  const page = await render(<ShowPlanned value={planned}><View route={{screen:'engineering', project:project || undefined, task, query:''}}/></ShowPlanned>)
   const chain = (id:string) => [...page.container.querySelectorAll('main details, section > details')].find(node => node.querySelector('summary')!.textContent!.startsWith(id))!
   const row = (id:string, link:string) => [...chain(id).querySelectorAll('tbody > tr')].find(node => node.querySelector('th')!.textContent === link)
   return {...page, calls, chain, row}
@@ -70,7 +70,7 @@ it('FR-120 earlier records are folded, a cost that was not reported is "not avai
   const answer = fixture('lifecycle.normal')
   answer.data.tasks[0].links[3].current[0].estimated_cost_usd = null
   serve(url => url.endsWith('/lifecycle') ? answer : fixtureFor(url))
-  const page = await render(<View route={{screen:'engineering', project:'trusscalc', query:''}} revision={0}/>)
+  const page = await render(<View route={{screen:'engineering', project:'trusscalc', query:''}}/>)
   const code = page.container.querySelectorAll('section > details')[0].querySelectorAll('tbody > tr')[3]
   expect(code.querySelector('details')!.open).toBe(false)
   expect(code.querySelector('details summary')!.textContent).toBe('Earlier · 1')

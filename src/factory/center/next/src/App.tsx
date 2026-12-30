@@ -1,7 +1,9 @@
-// The shell: the navigation, the project switcher, the screen the address names (FR-167). The public snapshot (FR-166,
+// The shell: the navigation, the strip of the section, the screen the address names (FR-167). The public snapshot (FR-166,
 // FR-194) renders the same screens without the assistant, the stream and every control.
+import {QueryClientProvider} from '@tanstack/react-query'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {oneProject,readOnly,useResource,watch} from './data'
+import {HashRouter,useLocation} from 'react-router'
+import {newCache,oneProject,readOnly,useResource,watch} from './data'
 import {Activity,Lines,Proposals,Totals,rowsOf} from './Overview'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
@@ -14,18 +16,18 @@ import {SessionPanel} from './Session'
 import {Work} from './Work'
 import {Assistant} from './Assistant'
 import {Availability,ShowPlanned,useShowPlanned} from './Availability'
-import {screens,unbuilt} from './navigation'
+import {nameOf,screens,unbuilt} from './navigation'
 import {link,parse,type Route} from './route'
-import {Navigation,StatusBar,TopBar} from './Shell'
+import {Navigation,Screens,StatusBar,TopBar} from './Shell'
 import {UnbuiltScreen} from './Unbuilt'
-import {Refresh,Resource,either,ready,when} from './shared'
+import {Resource,either,ready,useRefresh,when} from './shared'
 
-export function View({route,revision}:{route:Route, revision:number}) {
+export function View({route}:{route:Route}) {
   const {screen,project,query} = route
   const planned = useShowPlanned()
-  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + query, revision)
-  const overview = useResource('overview', 'overview' + query, revision)
-  const proposals = useResource('proposals', 'proposals' + query, revision)
+  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + query)
+  const overview = useResource('overview', 'overview' + query)
+  const proposals = useResource('proposals', 'proposals' + query)
   const rows = rowsOf({portfolio,overview})
   const derived = portfolio.state === 'ready' ? portfolio.derived : overview.state === 'ready' ? overview.derived : undefined
   const inScope = rows?.filter(row => !project || row.project.id === project).map(row => row.project.id) ?? []
@@ -40,53 +42,54 @@ export function View({route,revision}:{route:Route, revision:number}) {
       <p className="attention">▲ {derived.stale && 'Stale · '}Partial information · {derived.partial?.join(', ')}{!readOnly && ' · Refresh to retry.'}</p> : null}
     {screen === 'mission' && !project && <Totals of={ready(portfolio)?.totals}/>}
     <div className={screen === 'mission' ? 'grid' : ''}>
-      {['mission','decisions'].includes(screen) && <Inbox project={project} query={query} revision={revision}/>}
+      {['mission','decisions'].includes(screen) && <Inbox project={project} query={query}/>}
       {screen === 'mission' && !readOnly && <Proposals data={ready(proposals)} project={project}/>}
-      {screen === 'decisions' && each(id => <Plans key={id} id={id} query={query} revision={revision} audit/>)}
-      {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query} revision={revision}/> :
-        each(id => <DraftList key={id} project={id} query={query} revision={revision}/>))}
-      {screen === 'plans' && each(id => <Plans key={id} id={id} query={query} revision={revision}/>)}
-      {screen === 'engineering' && <Engineering project={project} query={query} revision={revision} task={route.task}/>}
-      {['mission','costs','evidence'].includes(screen) && <Lines {...{portfolio,overview,screen,project,query,revision}}/>}
-      {screen === 'projects' && <Projects query={query} revision={revision}/>}
-      {screen === 'project' && project && <Project id={project} query={query} revision={revision} task={route.task} run={route.run}/>}
-      {screen === 'intent' && project && <Intent project={project} query={query} revision={revision} task={route.task}/>}
-      {screen === 'session' && project && <SessionPanel project={project} query={query} revision={revision}/>}
+      {screen === 'decisions' && each(id => <Plans key={id} id={id} query={query} audit/>)}
+      {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query}/> :
+        each(id => <DraftList key={id} project={id} query={query}/>))}
+      {screen === 'plans' && each(id => <Plans key={id} id={id} query={query}/>)}
+      {screen === 'engineering' && <Engineering project={project} query={query} task={route.task}/>}
+      {['mission','costs','evidence'].includes(screen) && <Lines {...{portfolio,overview,screen,project,query}}/>}
+      {screen === 'projects' && <Projects query={query}/>}
+      {screen === 'project' && project && <Project id={project} query={query} task={route.task} run={route.run}/>}
+      {screen === 'intent' && project && <Intent project={project} query={query} task={route.task}/>}
+      {screen === 'session' && project && <SessionPanel project={project} query={query}/>}
       {['mission','activity'].includes(screen) && <Activity {...{portfolio,overview,project}}/>}
-      {['workflows','agents'].includes(screen) && each(id => <Work key={id} id={id} agents={screen === 'agents'} query={query} revision={revision} task={route.task}/>)}
+      {['workflows','agents'].includes(screen) && each(id => <Work key={id} id={id} agents={screen === 'agents'} query={query} task={route.task}/>)}
     </div>
     <footer><code>Source · {derived?.source ?? 'not available'} · Updated {derived?.at ? when(derived.at) : 'not available'}</code></footer>
   </Dialogs>
 }
 
-const titleOf = ({screen,project,task}:Route) => screen === 'project' ? 'Project ' + project : screen === 'intent' ? 'Intent' : screen === 'session' ? 'Session' :
-  screen === 'drafts' && task ? 'Draft ' + task : screens[screen] ?? unbuilt[screen]?.name ?? 'Page not available'
+const titleOf = ({screen,project,task}:Route) => screen === 'project' ? 'Project ' + project :
+  screen === 'drafts' && task ? 'Draft ' + task : nameOf(screen,project) ?? 'Page not available'
 
+// The address is a hash (FR-167): the same page opens from this server and, as the public export, from a folder.
 export function App() {
-  const [hash,navigate] = useState(location.hash)
-  const [revision,update] = useState(0)
+  const [cache] = useState(newCache)
+  return <QueryClientProvider client={cache}><HashRouter><Shell/></HashRouter></QueryClientProvider>
+}
+
+function Shell() {
+  const {pathname,search} = useLocation()
+  const refresh = useRefresh()
   const [connection,status] = useState(readOnly ? 'Public snapshot · read-only' : 'Connecting…')
   const [light,theme] = useState(false)
   const [asking,ask] = useState(false)
   const [planned,showPlanned] = useState(!readOnly)
   const main = useRef<HTMLElement>(null)
-  const route = parse(hash)
-  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + route.query, revision)
-  const overview = useResource('overview', oneProject() ? 'overview' + route.query : undefined, revision)
+  const route = parse(pathname + search)
+  const portfolio = useResource('portfolio', oneProject() ? undefined : 'portfolio' + route.query)
+  const overview = useResource('overview', oneProject() ? 'overview' + route.query : undefined)
   const rows = ready(portfolio)?.projects, projects = rowsOf({portfolio,overview})?.map(row => row.project.id)
-  const refresh = () => update(value => value + 1)
-  useEffect(() => {
-    const changed = () => {navigate(location.hash); window.scrollTo(0,0)}
-    window.addEventListener('hashchange',changed)
-    return () => window.removeEventListener('hashchange',changed)
-  },[])
-  useEffect(() => readOnly ? undefined : watch(refresh,status),[])
+  useEffect(() => { window.scrollTo(0,0) },[pathname])       // a browser may answer with a promise, which is no clean-up
+  useEffect(() => readOnly ? undefined : watch(refresh,status),[refresh])
   const title = titleOf(route)
-  return <Refresh value={refresh}><ShowPlanned value={planned}><div className="shell">
+  return <ShowPlanned value={planned}><div className="shell">
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); main.current?.focus() }}>Skip to the content</a>
-    <Navigation route={route} rows={rows}/>
+    <Navigation route={route} rows={rows} projects={projects}/>
     <div className="root">
-      <TopBar route={route} projects={projects} title={title}>{!readOnly && <>
+      <TopBar route={route} title={title}>{!readOnly && <>
         <button type="button" onClick={refresh}>Refresh</button>
         <button type="button" onClick={() => {document.documentElement.dataset.theme = light ? 'dark' : 'light'; theme(!light)}}>{light ? 'Dark' : 'Light'} theme</button>
         <button type="button" aria-expanded={asking} aria-controls="assistant" onClick={() => ask(!asking)}>Ask the assistant</button></>}
@@ -95,11 +98,12 @@ export function App() {
         <main ref={main} tabIndex={-1}>
           <div className="title"><h1>{title}</h1>
             {route.project && !readOnly && <a className="primary" href={link({screen:'intent', project:route.project, query:route.query})}>＋ New intent</a>}</div>
-          <View route={route} revision={revision}/>
+          <Screens route={route}/>
+          <View route={route}/>
         </main>
         {!readOnly && <aside id="assistant" className="dock" aria-label="Assistant" hidden={!asking}><Assistant/></aside>}
       </div>
       <StatusBar {...{route,rows,connection,planned,showPlanned}}/>
     </div>
-  </div></ShowPlanned></Refresh>
+  </div></ShowPlanned>
 }

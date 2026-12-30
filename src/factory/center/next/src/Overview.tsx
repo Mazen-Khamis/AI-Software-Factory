@@ -44,7 +44,7 @@ export function Proposals({data,project}:{data?:ProposalsData, project?:string})
   </Card>
 }
 
-export function Lines({portfolio,overview,screen,project,query,revision}:Rows & {screen:string, project?:string, query:string, revision:number}) {
+export function Lines({portfolio,overview,screen,project,query}:Rows & {screen:string, project?:string, query:string}) {
   const rows = rowsOf({portfolio,overview})?.filter(row => !project || row.project.id === project)
   const totals = ready(portfolio)?.totals.projects ?? ready(overview)?.totals?.projects
   const entries = ready(overview)?.projects
@@ -62,7 +62,7 @@ export function Lines({portfolio,overview,screen,project,query,revision}:Rows & 
             Setup · <Value of={row.setup.init?.result}/><br/>Environment · <Value of={row.setup.doctor?.result}/></p>}
           {screen === 'costs' && <p>Estimated cost (USD), not billed · <Value of={entry?.estimated_cost_usd} format={value => typeof value === 'number' ? usd(value) : String(value)}/></p>}
           {screen === 'evidence' && <p>Checks passed · <Value of={entry?.summary?.evidence.passed}/> · Failed · <Value of={entry?.summary?.evidence.failed}/></p>}
-          {screen === 'mission' && <SessionPanel project={id} query={query} revision={revision}/>}
+          {screen === 'mission' && <SessionPanel project={id} query={query}/>}
         </article>
       })}
     </>}</Resource>

@@ -15,12 +15,12 @@ import {Badge,Facts,Resource,Value,ready,short} from './shared'
 
 const TASK = /^TASK-\d{4}$/
 
-export function Intent({project,query,revision,task:named}:{project:string, query:string, revision:number, task?:string}) {
+export function Intent({project,query,task:named}:{project:string, query:string, task?:string}) {
   const [task,name] = useState(named ?? '')
-  const session = useSession(project,query,revision)
+  const session = useSession(project,query)
   const valid = TASK.test(task)
   const ids = {project, task}
-  const draft = useResource('draft', valid ? draftPath(project,task) + query : undefined, revision)
+  const draft = useResource('draft', valid ? draftPath(project,task) + query : undefined)
   const job = ready(draft)?.job
   return <>
     <Card title={'Intent for a task of ' + project}><article>

@@ -1,23 +1,12 @@
 // What the page shows of the work that goes on, and what a refresh does to an open dialog (issue #149: W4, W5, W7, W8; #141).
-import {act,useState} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {View} from './App'
-import {Refresh} from './shared'
-import {button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
+import {again,button,click,dialog,fixture,fixtureFor,flush,posts,render,serve,type} from './harness'
 
 const RUN = 'RUN-20261202T140733Z-a81c27', HEAD = 'e8a9f90'
 const live = {project:'live', session:'widened', workflow:'live', inbox:'live', draft:'live'}
-let again:() => Promise<void>
 
-// The page as the shell draws it: `again` is what an event of the stream does.
-async function open(screen:string, project?:string, task?:string) {
-  function Page() {
-    const [revision,update] = useState(0)
-    again = async () => { await act(async () => update(value => value + 1)); await flush() }
-    return <Refresh.Provider value={() => update(value => value + 1)}><View route={{screen, project, task, query:''}} revision={revision}/></Refresh.Provider>
-  }
-  return render(<Page/>)
-}
+const open = (screen:string, project?:string, task?:string) => render(<View route={{screen, project, task, query:''}}/>)
 
 const rowOf = (container:Element, id:string) => [...container.querySelectorAll('tbody tr')].find(row => row.textContent!.includes(id))!
 const why = (node:Element|null) => document.getElementById(node?.getAttribute('aria-describedby') ?? '')?.textContent
@@ -222,7 +211,7 @@ it('#149 FR-166 a public view shows no job, no next step and no command of a run
   try {
     const {View:Public} = await import('./App')
     for (const screen of ['project','workflows']) {
-      const page = await render(<Public route={{screen, project:'trusscalc', task:'TASK-0002', query:''}} revision={0}/>)
+      const page = await render(<Public route={{screen, project:'trusscalc', task:'TASK-0002', query:''}}/>)
       for (const hidden of ['JOB-', 'Next', 'the coding agent works', 'actions/runs/600']) expect(page.container.innerHTML).not.toContain(hidden)
       page.unmount()
     }

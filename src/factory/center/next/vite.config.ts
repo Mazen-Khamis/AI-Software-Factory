@@ -5,5 +5,5 @@ import {defineConfig} from 'vite'
 
 export default defineConfig({
   build: {modulePreload: false, cssCodeSplit: false, rollupOptions: {output: {manualChunks: undefined, inlineDynamicImports: true}}},
-  test: {environment: 'happy-dom'}
+  test: {environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}']}
 })
