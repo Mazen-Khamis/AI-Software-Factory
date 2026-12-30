@@ -82,9 +82,12 @@ article .row a {font:15px var(--m)}
 article details {padding:8px 0}
 summary span {display:block;margin:8px 0 0 20px}
 summary::marker {color:var(--fn)}
-.grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;align-items:start}
-.grid section {margin:0}
-.grid section:last-child {grid-column:1/-1}
+.overview {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.queue,.signatures {margin:0;padding:0;list-style:none}
+.queue li,.signatures li {padding:8px 0;border-top:1px solid var(--rule)}
+.signatures li:first-child {border-top:0;padding-top:0}
+.brief .facts {margin:12px 0 0}
+.brief dd p:first-child {margin-top:0}
 .totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 16px;padding:16px 0;background:var(--ed);border:1px solid var(--rule);border-radius:8px}
 .totals div {padding:0 20px;border-left:1px solid var(--rule)}
 .totals div:first-child {border-left:0}
@@ -147,6 +150,7 @@ strong[class],.mark,.signer-mark {display:inline-block;padding:1px 8px;border:1p
 .answer.refused {border-color:var(--warn)}
 
 @media(max-width:900px) {
+  .overview {grid-template-columns:minmax(0,1fr)}
   .shell {display:block}
   .side {position:static;height:auto;border-right:0}
   .brand {height:48px}

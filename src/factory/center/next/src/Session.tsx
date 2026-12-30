@@ -30,6 +30,14 @@ export function SessionPanel({project,query}:{project:string, query:string}) {
   </Card>
 }
 
+// The session of a project in one line, for a list of projects; opened, it shows the scope or how to open one (FR-190).
+export function SessionLine({project,query}:{project:string, query:string}) {
+  const loaded = useSession(project,query)
+  return <Resource of={loaded} title="Session">{session => <details>
+    <summary>{session.open ? <>◐ Session until <Value of={session.valid_until} format={when}/></> : '◇ No open session'}</summary>
+    <SessionFacts project={project} session={session}/></details>}</Resource>
+}
+
 export function SessionFacts({project,session}:{project:string, session:Session}) {
   if (!session.open && readOnly) return <p className="dim">◇ This snapshot shows no session.</p>
   if (!session.open) return <article><p>◇ No session · <Availability state="restricted" text="an open session"/> · to act from this page start the server with a session

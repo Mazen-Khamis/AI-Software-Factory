@@ -50,8 +50,10 @@ export type Loaded<T> = {state:'loading'} | {state:'ready', data:T, derived:Enve
 const PASSES = ['environment','platform','interrupted']      // outcomes that say nothing against what was shown before
 
 // The cache of the page (ADR-0028). Only the page says when it is read again: at an event of the server, after a write, on Refresh
-// and when a screen opens. It asks this machine, so it asks also while the browser calls itself offline.
-export const newCache = () => new QueryClient({defaultOptions:{queries:{retry:false, networkMode:'always', refetchOnWindowFocus:false, refetchOnReconnect:false}}})
+// and when a screen opens; a part that is drawn within FRESH of the answer takes it. It asks this machine, so it asks also while
+// the browser calls itself offline.
+const FRESH = 1000                                           // ms
+export const newCache = () => new QueryClient({defaultOptions:{queries:{staleTime:FRESH, retry:false, networkMode:'always', refetchOnWindowFocus:false, refetchOnReconnect:false}}})
 
 class NotRead extends Error { constructor(text:string, readonly next:Envelope['next']) { super(text) } }
 

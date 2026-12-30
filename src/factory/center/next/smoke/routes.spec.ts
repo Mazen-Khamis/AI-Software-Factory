@@ -28,7 +28,10 @@ for (const route of routes) test('FR-167 ' + route, async ({page}) => {
   else if (screens[last]) await expect(page.locator('h1')).toHaveText(nameOf(last,route.startsWith('/projects/') ? 'trusscalc' : undefined)!)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing is wider than the window').toBe(true)
   const name = process.env.SHOTS + '/' + (route.slice(1).replaceAll('/','-') || 'overview')
-  if (process.env.SHOTS) await page.screenshot({path:name + '-dark.png'})
+  if (process.env.SHOTS) {                                   // a window as high as the page: its bars stay at the edges
+    await page.setViewportSize({width:1440, height:Math.max(900,await page.evaluate(() => document.documentElement.scrollHeight))})
+    await page.screenshot({path:name + '-dark.png'})
+  }
   await page.getByRole('button',{name:'Light theme'}).click()
   if (process.env.SHOTS) await page.screenshot({path:name + '-light.png', animations:'disabled'})
   expect(problems).toEqual([])
