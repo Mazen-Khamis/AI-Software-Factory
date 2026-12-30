@@ -52,7 +52,7 @@ export function View({route}:{route:Route}) {
       {screen === 'mission' && <Workspace {...{portfolio,overview,proposals,query}} projects={inScope}/>}
       {screen === 'general-manager' && <GeneralManager query={query}/>}
       {screen === 'new-project' && <NewProject key={JSON.stringify(route.inputs)} inputs={route.inputs} query={query}/>}
-      {screen === 'registry' && <Registry query={query}/>}
+      {screen === 'registry' && <Registry agent={route.agent} query={query}/>}
       {screen === 'connections' && <Settings query={query}/>}
       {screen === 'network' && <Network project={project} query={query} node={route.node ?? (route.task && 'task.' + route.task)} view={route.view}/>}
       {screen === 'decisions' && <Decisions {...{project,query}} projects={inScope} view={route.view} source={sourceOf(either(portfolio,overview))}/>}
@@ -75,8 +75,8 @@ export function View({route}:{route:Route}) {
   </Dialogs>
 }
 
-const titleOf = ({screen,project,task}:Route) => screen === 'project' ? 'Project ' + project :
-  screen === 'drafts' && task ? 'Draft ' + task : nameOf(screen,project) ?? 'Page not available'
+const titleOf = ({screen,project,task,agent}:Route) => screen === 'project' ? 'Project ' + project :
+  screen === 'drafts' && task ? 'Draft ' + task : screen === 'registry' && agent ? 'Agent ' + agent : nameOf(screen,project) ?? 'Page not available'
 
 // The address is a hash (FR-167): the same page opens from this server and, as the public export, from a folder.
 export function App() {

@@ -133,7 +133,7 @@ it('FR-166 the public view offers no switch for planned screens and knows no add
 
 it('FR-160 FR-166 the owner\'s own screens do not exist in the public view: no address, no entry, no memory, no manager', async () => {
   const {OWN} = await import('./navigation')
-  for (const address of [...OWN,'settings','agent-registry']) {
+  for (const address of [...OWN,'settings','agent-registry','registry/agents/reviewer']) {
     const page = await open('#/' + address)
     expect(page.container.querySelector('main')!.textContent, address).toContain('Page not available')
     page.unmount()

@@ -142,6 +142,20 @@ td.number {font:12.5px/1.6 var(--m)}
 .planned-list summary {color:var(--plan)}
 .movable {position:relative}
 .movable .drawing {height:540px}
+.agents {table-layout:fixed}
+.agents th:nth-child(1) {width:20%}
+.agents th:nth-child(2) {width:130px}
+.agents th:nth-child(4) {width:24%}
+.agents th[scope=rowgroup] {width:auto;padding-top:20px;color:var(--ink);font:bold 14px var(--d);text-transform:none;letter-spacing:0}
+.numbers :is(th,td):not(:first-child) {text-align:right;font-variant-numeric:tabular-nums}
+.names {display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0;list-style:none}
+.steps {margin:8px 0;padding-left:20px}
+.steps li {padding:4px 0}
+.steps p {margin:0 0 4px}
+.connections {table-layout:fixed}
+.connections th:nth-child(1) {width:140px}
+.connections th:nth-child(2) {width:30%}
+.connections th:nth-child(3) {width:120px}
 .event {display:grid;grid-template-columns:minmax(230px,max-content) 1fr;gap:4px 20px;padding:8px 20px}
 .event p {margin:0}
 .moves {position:absolute;right:8px;bottom:8px;display:flex;gap:4px}

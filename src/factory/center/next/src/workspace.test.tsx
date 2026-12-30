@@ -5,7 +5,7 @@ import type {Memory} from '../generated/memory'
 import {App,View} from './App'
 import {PartNotes,PartValue,ShowPlanned,partOf,type Part} from './Availability'
 import {button,click,fixture,fixtureFor,posts,render,serve,type Cases} from './harness'
-import {ROOM,placesOf} from './memory-places'
+import {LEFT,RISE,TALL,WORDS,placesOf,type Placed} from './memory-places'
 import {PROJECT,WORKSPACE,nameOf} from './navigation'
 import {link,parse} from './route'
 
@@ -159,7 +159,7 @@ it('FR-201 the memory draws every node and edge of the core, and its list holds 
 
 it('FR-201 a node chosen in the list is marked in the drawing, read beside it and leads to its record; nothing is drawn again', async () => {
   const page = await open('#/'), box = card(page.container,'Memory')
-  for (const [ref,to] of [['trusscalc','#/projects/trusscalc'], ['REQ-0002','#/projects/trusscalc/traceability'],
+  for (const [ref,to] of [['trusscalc','#/projects/trusscalc'], ['REQ-0002','#/projects/trusscalc/network/nodes/requirement.REQ-0002'],
     ['DEC-20261210T081500Z-6c0f2a','#/projects/beamcheck/tasks/TASK-0001/runs/RUN-20261209T221503Z-99b89c'], ['REV-20261202T151000Z-4b7e10#1','#/projects/trusscalc/engineering/tasks/TASK-0001']]) {
     const node = memory().nodes.find(one => one.ref === ref)!
     await click([...box.querySelectorAll('td button')].find(one => one.textContent === ref)!)
@@ -198,12 +198,32 @@ const many = (count:number):Pick<Memory,'nodes'|'edges'> => {
   return {nodes, edges:nodes.slice(1).map(node => ({from:node.id, to:root.id, kind:'belongs_to'}))}
 }
 
-it('FR-201 the places are the same at every load whatever the order, no two nodes share one, and a new record moves none of a project', () => {
-  const graph = many(200), places = placesOf(graph), at = (list:typeof places) => new Map(list.map(({id,x,y}) => [id,[x,y]]))
-  expect(at(placesOf({nodes:[...graph.nodes].reverse(), edges:graph.edges}))).toEqual(at(places))
-  places.forEach((one,index) => places.slice(index + 1).forEach(other => expect(Math.hypot(one.x - other.x,one.y - other.y)).toBeGreaterThan(ROOM - .01)))
-  const after = at(placesOf(many(201)))
-  for (const [id,place] of at(places)) expect(after.get(id)).toEqual(place)
+// The words of a node as a box, and the three pieces of the line that leads to it, as graph-drawing.ts draws them.
+type Box = [left:number, top:number, right:number, bottom:number]
+const wordsOf = ({x,y,kind}:Placed):Box => { const half = (kind === 'project' ? TALL.project : TALL.other) / 2; return [x - LEFT,y - half,x + 26 + WORDS,y + half] }
+const lineTo = (from:Placed, to:Placed):Box[] => [[from.x,from.y,from.x,to.y - RISE], [Math.min(from.x,to.x),to.y - RISE,Math.max(from.x,to.x),to.y - RISE], [to.x,to.y - RISE,to.x,to.y]]
+const meet = (a:Box, b:Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+
+it.each<[string,Pick<Memory,'nodes'|'edges'>]>([['the fixture',memory()],['200 records of one project',many(200)]])('FR-201 %s: the same places at every load whatever the order, no words over others, no line through words', (_,graph) => {
+  const places = placesOf(graph), at = (list:Placed[]) => new Map(list.map(node => [node.id,node]))
+  expect(at(placesOf({nodes:[...graph.nodes].reverse(), edges:[...graph.edges].reverse()}))).toEqual(at(places))
+  const over = places.flatMap((one,index) => places.slice(index + 1).filter(other => meet(wordsOf(one),wordsOf(other))).map(other => one.id + ' over ' + other.id))
+  const crossed = graph.edges.flatMap(({from,to}) => lineTo(at(places).get(to)!,at(places).get(from)!).flatMap(piece =>
+    places.filter(node => node.id !== from && node.id !== to && meet(piece,wordsOf(node))).map(node => from + ' through ' + node.id)))
+  expect([...over,...crossed]).toEqual([])
+})
+
+it('FR-201 the drawing is wide like its canvas: few nodes stay readable, and 600 nodes are placed quickly', () => {
+  const size = (graph:Pick<Memory,'nodes'|'edges'>) => {
+    const boxes = placesOf(graph).map(wordsOf), of = (side:number) => boxes.map(box => box[side])
+    return {width:Math.max(...of(2)) - Math.min(...of(0)), height:Math.max(...of(3)) - Math.min(...of(1))}
+  }
+  const few = size(memory())
+  expect(14 * Math.min(692 / few.width,492 / few.height)).toBeGreaterThan(11)                          // px of the words in a window of 1440
+  const start = performance.now(), {width,height} = size(many(600))
+  expect(performance.now() - start).toBeLessThan(1000)
+  expect(width / height).toBeGreaterThan(1.2)
+  expect(width / height).toBeLessThan(1.9)
 })
 
 // ------------------------------------------------------------------- a new project

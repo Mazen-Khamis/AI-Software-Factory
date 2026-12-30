@@ -51,5 +51,3 @@ export const nameOf = (screen:string, project?:string):string|undefined =>
 // The factory as a project of its own (FR-160) is planned: the core refuses the clone it runs from (`factory_itself`), and the owner
 // keeps that (30 Dec 2026). It has no address, so it is never a link.
 export const FACTORY_CORE = {name:'Factory Core', waits:'needs an owner decision to develop the factory with itself'}
-// A project is called by its identifier. Only Memory.tsx still asks here; without that call this line can go.
-export const projectName = ({id}:{id:string, repository?:string|null}) => id
