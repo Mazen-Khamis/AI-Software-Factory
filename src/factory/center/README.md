@@ -93,7 +93,7 @@ With this line you decide that what the command center shows of that project may
 | File | What it is | Whose |
 | --- | --- | --- |
 | `server.py` | The server: the built frontend, the reading routes, the event stream; loopback only | the owner's |
-| `routes.py` | The writing routes of IR-028 and IR-035: the checks of a request, the words of the core | the owner's |
+| `routes.py` | The writing routes of IR-028 and IR-035: the checks of a request. What each operation is comes from the action catalog, `../application/actions.py` (FR-196) | the owner's |
 | `jobs.py` | The background jobs of the long operations, in the memory of the server | the owner's |
 | `plans_service.py` | The plans the server runs in the background (FR-191) and pauses when it stops | the owner's |
 | `assistant.py` | The assistant: its reading tools, the calls of the model provider, the log of its use | the owner's |
@@ -101,4 +101,4 @@ With this line you decide that what the command center shows of that project may
 | `resources.py` | Turns the answer of a command into a resource of the contract | the owner's |
 | `export.py` | `factory export --public`: a static snapshot without commands, refused for a project that is not open | the owner's |
 | `tokens.css` | The only colours and fonts of the command center | the frontend's |
-| `next/` | The frontend: sources, build and committed build output (ADR-0017) | the frontend's |
+| `next/` | The frontend: sources, build and committed build output (ADR-0017). `next/src/actions.ts` is written by `tools/make_page_actions.py` from the action catalog | the frontend's |

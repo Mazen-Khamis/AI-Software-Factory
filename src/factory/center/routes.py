@@ -11,7 +11,8 @@ from the configuration either (SR-055).
 An operation of the owner's authority (FR-192) is signed by the core with the key of the session opened when the server
 started (ADR-0022). Without an open session the route is refused before a core is started, with the command for the
 terminal; with one, the core checks the policy, the grant, the time and the count again. A plan is started through the
-service of plans of this server (FR-191). The mock answers the fixtures of the contract.
+service of plans of this server (FR-191). The mock answers the fixtures of the contract. What an operation is (its path, its
+fields, its words and whether it needs a session) comes from the action catalog (FR-196).
 
 Eight operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
 of the core is started, and the page asks `GET /v0/jobs/{job}` for the answer (C.1d). Every check of the request, and the
@@ -31,24 +32,19 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from factory import shell
+from factory.application import actions
 from factory.center import adapters, jobs, plans_service, resources
 
 TOKEN_HEADER = "X-Factory-Token"
 # A decision on a change (FR-174, IR-028): the run in the path, the token of this start of the server in a header
-DECISION = re.compile(r"/v0/changes/(?P<run>RUN-\d{8}T\d{6}Z-[0-9a-f]{6})/(?P<decision>approve|reject)")
+DECISION = re.compile(rf"/v0/changes/(?P<run>{actions.RUN.pattern})/(?P<decision>approve|reject)")
 DECISIONS_PER_MINUTE = 5
 REASON_BODY = 4 * 1024                          # bytes of the body of a rejection: {"reason": "<why>"} and nothing else
 ACTIONS_PER_MINUTE = 5                          # the operations of IR-035 together, as the decisions of IR-028
 ACTION_BODY = 16 * 1024                         # bytes of a body: the text of an intent with room for its encoding
-LONGEST = {"text": 4000, "reason": 500, "note": 500}   # characters of a typed field (ADR-0018; FR-173 for a reason)
 ACTION_TIMEOUT = 30 * 60.0                      # seconds: an intent follows its drafting job, `verify` the checks on GitHub
 WHERE = {"decision": "decide in the screen Decisions of this command center", "action": "act from the page of this command center"}
 NOUN = {"decision": ("a decision", "decisions"), "action": ("an operation", "operations")}
-
-_ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
-PROJECT, TASK, RUN = r"/v0/projects/(?P<project>[\w.-]+)", r"(?P<task>TASK-\d{4})", rf"(?P<run>RUN-{_ID})"
-HEAD = r"heads/(?P<head>[0-9a-f]{40})"          # the commit of the draft the page showed: the approval is bound to it (issue #150)
-PLAN, BLOCKER = rf"(?P<plan>PLN-{_ID})", rf"(?P<blocker>BLK-{_ID})"
 
 
 @dataclass(frozen=True)
@@ -63,30 +59,17 @@ class Action:
     owner: bool = False
 
 
-ACTIONS = (                                     # ADR-0018 points 2 and 3, without registering a project; then ADR-0022, RC-019
-    Action("submitIntent", rf"{PROJECT}/intents/{TASK}", lambda g: ["intent", g["task"], "--file", g["text"]], ("text",)),
-    Action("answerQuestions", rf"{PROJECT}/intents/{TASK}/answers", lambda g: ["intent", g["task"], "--answers", g["text"]], ("text",)),
-    Action("continueDraft", rf"{PROJECT}/intents/{TASK}/continue", lambda g: ["intent", g["task"]]),
-    Action("rejectDraft", rf"{PROJECT}/intents/{TASK}/reject",
-           lambda g: ["intent", g["task"], "--reject", f"--reason={g['reason']}"], ("reason",)),
-    Action("startRun", rf"{PROJECT}/tasks/{TASK}/runs", lambda g: ["run", g["task"], "--no-wait"]),
-    Action("mergeChange", rf"/v0/changes/{RUN}/merge", lambda g: ["merge", g["run"]]),
-    Action("resumeRun", rf"/v0/runs/{RUN}/resume", lambda g: ["resume", g["run"]]),
-    Action("verifyRun", rf"/v0/runs/{RUN}/verify", lambda g: ["verify", g["run"]]),
-    Action("approveStates", rf"{PROJECT}/tasks/{TASK}/approve", lambda g: ["approve", "task", g["task"], "--session"], owner=True),
-    Action("approveDraft", rf"{PROJECT}/drafts/{TASK}/{HEAD}/approve",
-           lambda g: ["approve", "task", g["task"], "--from", f"draft/{g['task']}", "--draft-head", g["head"], "--session"], owner=True),
-    Action("approvePlanDraft", rf"{PROJECT}/drafts/{TASK}/{HEAD}/plans/{PLAN}/approve",
-           lambda g: ["approve", "plan", g["plan"], "--from", f"draft/{g['task']}", "--draft-head", g["head"], "--session"], owner=True),
-    Action("approvePlan", rf"{PROJECT}/plans/{PLAN}/approve", lambda g: ["approve", "plan", g["plan"], "--session"], owner=True),
-    Action("decideBlocker", rf"{PROJECT}/blockers/{BLOCKER}/(?P<decision>retry|abandon)",
-           lambda g: ["decide", g["blocker"], g["decision"], f"--note={g['note']}", "--session"], ("note",), owner=True),
-    Action("startPlan", rf"{PROJECT}/plans/{PLAN}/start", lambda g: ["plan", "run", g["plan"]]),
-    Action("pausePlan", rf"{PROJECT}/plans/{PLAN}/pause",
-           lambda g: ["plan", "pause", g["plan"], f"--reason={g['reason']}", "--session"], ("reason",), owner=True),
-    Action("resumePlan", rf"{PROJECT}/plans/{PLAN}/resume", lambda g: ["plan", "resume", g["plan"], "--session"], owner=True),
-    Action("closeSession", rf"{PROJECT}/session/close", lambda g: ["session", "close", "--session"], owner=True),
-)
+def _served(entry: actions.Action) -> Action:
+    """The entry of the catalog as this server takes it: `{name}` of its route is the form of that identifier."""
+    forms = {given.name: given.pattern for given in entry.inputs}
+    return Action(entry.id, re.sub(r"\{(\w+)\}", lambda name: f"(?P<{name[1]}>{forms[name[1]]})", entry.route),
+                  lambda given: [word.format_map(given) for word in entry.words],
+                  tuple(typed.name for typed in entry.inputs if typed.longest), entry.owner)
+
+
+# Every action with a route but the question of the assistant and the decision on a change, which have routes of their own.
+ACTIONS = tuple(_served(entry) for entry in actions.CATALOG if entry.route and entry.words)
+LONGEST = {typed.name: typed.longest for entry in actions.CATALOG for typed in entry.inputs if typed.longest}   # characters of a typed field
 
 
 class Refused(Exception):

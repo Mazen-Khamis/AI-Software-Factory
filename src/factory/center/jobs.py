@@ -19,10 +19,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from factory.application import actions
 from factory.center import resources
 
-LONG = ("submitIntent", "answerQuestions", "startRun", "mergeChange", "resumeRun", "verifyRun",   # the operations with a job
-        "approvePlanDraft", "continueDraft")
+LONG = tuple(action.id for action in actions.CATALOG if action.long)     # the operations with a job
 JOB = re.compile(r"JOB-\d{8}T\d{6}Z-[0-9a-f]{6}")
 RUNNING, DONE, FAILED = "running", "done", "failed"
 NOT_RUN = ("core_not_answered", "job_not_run")  # the codes of an answer that means the core did not run: the job failed
