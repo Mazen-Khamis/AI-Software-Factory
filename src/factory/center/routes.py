@@ -14,7 +14,9 @@ terminal; with one, the core checks the policy, the grant, the time and the coun
 service of plans of this server (FR-191). The mock answers the fixtures of the contract. What an operation is (its path, its
 fields, its words and whether it needs a session) comes from the action catalog (FR-196).
 
-Eight operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
+The questions to the managers (ADR-0029) are operations too, with an environment of their own (`conversations`).
+
+The long operations wait for the core for minutes (`jobs.LONG`). They answer `202 Accepted` with a job as soon as the process
 of the core is started, and the page asks `GET /v0/jobs/{job}` for the answer (C.1d). Every check of the request, and the
 look for its project, happens before, synchronously, and refuses as for every other route.
 """
@@ -33,7 +35,7 @@ from typing import Any, Callable, Iterator
 
 from factory import shell
 from factory.application import actions
-from factory.center import adapters, jobs, plans_service, resources
+from factory.center import adapters, conversations, jobs, plans_service, resources
 
 TOKEN_HEADER = "X-Factory-Token"
 # A decision on a change (FR-174, IR-028): the run in the path, the token of this start of the server in a header
@@ -57,6 +59,7 @@ class Action:
     words: Callable[[dict[str, str]], list[str]]
     fields: tuple[str, ...] = ()
     owner: bool = False
+    manager: bool = False                       # of a conversation with a manager: another environment, another count
 
 
 def _served(entry: actions.Action) -> Action:
@@ -64,7 +67,8 @@ def _served(entry: actions.Action) -> Action:
     forms = {given.name: given.pattern for given in entry.inputs}
     return Action(entry.id, re.sub(r"\{(\w+)\}", lambda name: f"(?P<{name[1]}>{forms[name[1]]})", entry.route),
                   lambda given: [word.format_map(given) for word in entry.words],
-                  tuple(typed.name for typed in entry.inputs if typed.longest), entry.owner)
+                  tuple(typed.name for typed in entry.inputs if typed.longest), entry.owner,
+                  bool(entry.words) and entry.words[0] in conversations.GROUPS)
 
 
 # Every action with a route but the question of the assistant and the decision on a change, which have routes of their own.
@@ -121,25 +125,34 @@ def act(handler, action: Action, ids: dict[str, str], case: str | None) -> tuple
     if action.fields and not (length.isdigit() and 0 < int(length) <= ACTION_BODY):
         raise Refused(400, "action_without_body", f"this operation carries {_shape(action)} as JSON in a body of at most "
                                                   f"{ACTION_BODY} bytes")
-    _within_rate(handler, handler.server.actions, ACTIONS_PER_MINUTE, "action")
+    taken = handler.server.questions if action.manager else handler.server.actions      # a question never uses up an approval
+    _within_rate(handler, taken, ACTIONS_PER_MINUTE, "action")
     fields = _typed(action, handler.rfile.read(int(length))) if action.fields else {}
     server = handler.server
     if server.adapter.source == "mock":
-        answer = server.adapter.act(action.operation, case)
+        answer = server.adapter.act(action.operation, case, fields.get("question"))
         if action.operation in jobs.LONG and (answer["error"] or {}).get("code") != "fixture_unknown":
             # the mock's job is done at once, with the fixture; a case the contract has not is refused as every mock route does
-            return start_job(server.jobs, action, ids.get("run") or f"{ids['project']}/{ids['task']}", lambda: answer)
+            return start_job(server.jobs, action, _mock_subject(action, ids), lambda: answer)
         return answered(answer)
     return perform(server.adapter, server.plans, server.jobs, action, {**ids, **fields})
+
+
+def _mock_subject(action: Action, ids: dict[str, str]) -> str:
+    return conversations.subject(ids.get("project")) if action.manager else ids.get("run") or f"{ids['project']}/{ids['task']}"
 
 
 def perform(adapter, plans: plans_service.PlanService | None, running: jobs.Jobs | None, action: Action,
             given: dict[str, str]) -> tuple[int, dict[str, Any]]:
     """The operation for the project it names, or the project of its run, as status and answer: refused without a session if
     it needs one; a job for a long operation."""
+    if action.manager and "project" not in given:
+        return _of_a_manager(None, running, action, given)
     located = adapter.locate("action", project=given.get("project"), run=given.get("run"))
     if isinstance(located, dict):
         return answered(located)
+    if action.manager:
+        return _of_a_manager(located.project, running, action, given)
     if action.owner:
         refused = _without_session(located, action, given)
         if refused:
@@ -155,6 +168,13 @@ def perform(adapter, plans: plans_service.PlanService | None, running: jobs.Jobs
         if started["outcome"] not in resources.ANSWERED:
             return answered(started)
     return answered(in_envelope(answer))
+
+
+def _of_a_manager(folder: Path | None, running: jobs.Jobs, action: Action, given: dict[str, str]) -> tuple[int, dict[str, Any]]:
+    """An operation on a conversation: with the General Manager, which belongs to no project, or with the one of the project."""
+    if action.operation in jobs.LONG:
+        return start_job(running, action, conversations.subject(folder), lambda: in_envelope(run_action(folder, action, given)))
+    return answered(in_envelope(run_action(folder, action, given)))
 
 
 def answered(answer: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -189,23 +209,26 @@ def start_plan(plans: plans_service.PlanService | None, project: Path, plan: str
     return resources.envelope("action", {"outcome": "done", "next": {"command": f"factory plan status {plan}"}, "error": None}, data)
 
 
-def run_action(folder: Path, action: Action, given: dict[str, str]) -> dict[str, Any]:
+def run_action(folder: Path | None, action: Action, given: dict[str, str]) -> dict[str, Any]:
     """The JSON answer of the core to the operation, made in a process of its own with the words of the command line."""
+    own = {"environment": conversations.environment} if action.manager else {}
     with _text_in_a_file(given) as given:
-        return adapters.run_core(plans_service.core_words(folder, *action.words(given)), ACTION_TIMEOUT)
+        return adapters.run_core(plans_service.core_words(folder, *action.words(given)), ACTION_TIMEOUT, **own)
 
 
 @contextmanager
 def _text_in_a_file(given: dict[str, str]) -> Iterator[dict[str, str]]:
-    """The text of an intent or of answers in a temporary file, its path in its place: never on the command line (ADR-0018)."""
-    if "text" not in given:
+    """The text of an intent, of answers or of a question in a temporary file, its path in its place: never on the command line
+    (ADR-0018)."""
+    field = next((name for name in ("text", "question") if name in given), None)
+    if field is None:
         yield given
         return
     folder = Path(tempfile.mkdtemp(prefix="factory-serve-"))
     path = folder / "text.md"
     try:
-        path.write_text(given["text"], encoding="utf-8", newline="")
-        yield {**given, "text": str(path)}
+        path.write_text(given[field], encoding="utf-8", newline="")
+        yield {**given, field: str(path)}
     finally:
         try:
             shutil.rmtree(folder)

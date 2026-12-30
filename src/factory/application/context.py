@@ -26,12 +26,13 @@ _CODE = local_cache.digest(*(Path(module.__file__).read_bytes() for module in (
     views, overview_view, plan_module, plan_run, plan_state, status_table, activity, next_steps, workflow_module, use_module, status_module, factory.records_branch)))
 
 _FULL = {"RUN": re.compile(r"RUN-\d{8}T\d{6}Z-[0-9a-f]{6}"), "BLK": re.compile(r"BLK-\d{8}T\d{6}Z-[0-9a-f]{6}"),
-         "PRP": re.compile(r"PRP-\d{8}T\d{6}Z-[0-9a-f]{6}")}
+         "PRP": re.compile(r"PRP-\d{8}T\d{6}Z-[0-9a-f]{6}"), "PRA": re.compile(r"PRA-\d{8}T\d{6}Z-[0-9a-f]{6}")}
 _SHORT = re.compile(r"[0-9a-f]{6}")
-_NAMES = {"RUN": "run", "BLK": "blocker", "PRP": "proposal"}
+_NAMES = {"RUN": "run", "BLK": "blocker", "PRP": "proposal", "PRA": "prepared action"}
 # The operations that only read records, by the words of their command: they keep passed checks in the local cache (FR-148).
 READING = ("inbox", "status", "chain", "overview", "workflow", "use", "roles", "serve", "export", "session status", "plan status",
-           "look", "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss", "carry-on")
+           "look", "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss", "gm ask", "gm show", "gm new",
+           "ops ask", "ops show", "ops new", "ops dismiss", "carry-on")
 # What the owner most likely does next, among everything that waits: what is nearest to its end comes first.
 NEXT_ORDER = ("merge", "approve_change", "blocker", "open_run", "run_plan", "approve_plan", "approve_states")
 

@@ -1,0 +1,55 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "conversation",
+  "outcome": "done",
+  "data": {
+    "manager": "general-manager",
+    "name": "General Manager",
+    "project": null,
+    "configured": false,
+    "refused": null,
+    "suggestions": [
+      {
+        "id": "waiting",
+        "text": "What waits for me?"
+      },
+      {
+        "id": "focus",
+        "text": "What should we focus on?"
+      },
+      {
+        "id": "overview",
+        "text": "Give me an overview of the workspace."
+      },
+      {
+        "id": "create",
+        "text": "I want to create a project."
+      }
+    ],
+    "turns": [],
+    "meter": {
+      "conversation": {
+        "questions": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_cost_usd": 0,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 1,
+        "input_tokens": 5000,
+        "output_tokens": 200,
+        "estimated_cost_usd": 0.0006,
+        "without_estimate": 0
+      }
+    },
+    "prepared": []
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-prepared-action-1.schema.json",
+  "title": "factory/prepared-action/1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "factory/prepared-action/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^PRA-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "by": {
+      "const": "factory"
+    },
+    "answer": {
+      "type": "string",
+      "pattern": "^ANS-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+    },
+    "manager": {
+      "enum": [
+        "general-manager",
+        "operations-manager"
+      ]
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "ref",
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "prepared_at": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "default": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "records": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            }
+          },
+          "required": [
+            "default",
+            "records"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subject_state": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expires": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "state": {
+      "enum": [
+        "open",
+        "dismissed"
+      ]
+    },
+    "dismissed": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "is_approval_evidence": {
+      "const": false
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "created",
+    "by",
+    "answer",
+    "manager",
+    "action",
+    "project",
+    "subject",
+    "inputs",
+    "reason",
+    "links",
+    "prepared_at",
+    "subject_state",
+    "expires",
+    "state",
+    "is_approval_evidence"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "dismissed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "dismissed"
+        ]
+      }
+    }
+  ]
+}

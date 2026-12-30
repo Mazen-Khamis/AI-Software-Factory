@@ -1,0 +1,57 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "registry": "C:/Users/owner/.factory/projects.toml"
+    },
+    "manager": "general-manager",
+    "turn": {
+      "id": "ANS-20261230T092100Z-0000c1",
+      "at": "2026-12-30T09:21:00Z",
+      "question": "Hold the plan of trusscalc while we talk about its budget.",
+      "answer": "I prepared the pause of PLN-20261213T100000Z-1a2b3c. Nothing is paused yet: open it, read it and confirm it.",
+      "error": null,
+      "sources": [
+        {
+          "kind": "plan",
+          "ref": "PLN-20261213T100000Z-1a2b3c",
+          "project": "trusscalc"
+        }
+      ],
+      "prepared": [
+        "PRA-20261230T092100Z-0000c1"
+      ],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "input_tokens": 7100,
+        "output_tokens": 310,
+        "rounds": 3,
+        "estimated_cost_usd": 0.000865
+      }
+    },
+    "meter": {
+      "conversation": {
+        "questions": 2,
+        "input_tokens": 13300,
+        "output_tokens": 550,
+        "estimated_cost_usd": 0.001605,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 3,
+        "input_tokens": 18300,
+        "output_tokens": 750,
+        "estimated_cost_usd": 0.002205,
+        "without_estimate": 0
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

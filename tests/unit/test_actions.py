@@ -24,8 +24,12 @@ POLICY = json.loads((ROOT / "schemas" / "factory-policy-1.schema.json").read_tex
 ID = "20261213T100000Z-1a2b3c"
 EXAMPLES = {"project": "trusscalc", "task": "TASK-0004", "run": f"RUN-{ID}", "plan": f"PLN-{ID}", "blocker": f"BLK-{ID}",
             "proposal": f"PRP-{ID}", "head": "a" * 40, "before": "b" * 40, "factory": "c" * 40, "requirement": "REQ-0001",
-            "branch": "owner/topic", "decision": "retry", "folder": "a folder", "text": "a text", "reason": "why", "note": "why"}
+            "branch": "owner/topic", "decision": "retry", "folder": "a folder", "text": "a text", "question": "a question", "prepared": f"PRA-{ID}", "reason": "why", "note": "why"}
 SHARED = {"--help", "-h", "--project", "--repo", "--human-key", "--recording-key", "--gh", "--json", "--plain"}
+# The routes whose control on the page comes with the pages of the managers (packages 6 to 8 of the SYNAPT run). Whoever builds one
+# takes it out: the test of the page fails while a name stands here that the page offers, or that the list of the page has not.
+WAITS_FOR_ITS_PAGE = {"askGeneralManager", "askOperationsManager", "newGeneralConversation", "newOperationsConversation",
+                      "dismissGeneralAction", "dismissOperationsAction"}
 by_id = pytest.mark.parametrize("action", CATALOG, ids=lambda action: action.id)
 
 
@@ -87,7 +91,7 @@ def test_only_what_the_requirement_names_goes_on_without_a_click():
 @pytest.mark.req("FR-196")
 def test_every_subcommand_has_an_entry_and_every_entry_with_a_command_has_its_subcommand():
     assert {action.command for action in CATALOG if action.command} == set(subcommands())
-    assert [action.id for action in CATALOG if action.command is None] == ["askAssistant"]
+    assert [action.id for action in CATALOG if action.command is None] == ["draft-list", "draft-show", "askAssistant"]     # the page reads the drafts
 
 
 @pytest.mark.req("FR-196")
@@ -154,7 +158,7 @@ def test_the_page_starts_only_actions_of_the_catalog_and_offers_each_of_them():
     listed = set(re.findall(r'^  "(\w+)": \{"label"', sources.pop("actions.ts"), flags=re.M))
     used = set(re.findall(r'\bop="(\w+)"', "".join(sources.values())))
     used |= set(re.findall(r"'(\w+Plan)'", sources["Plans.tsx"]))                # the controls of a plan come from one list
-    assert used == listed
+    assert used | WAITS_FOR_ITS_PAGE == listed and not used & WAITS_FOR_ITS_PAGE
     # one place sends, with the route of the list; the question of the assistant has its own entry and sends no action
     assert {name for name, text in sources.items() if re.search(r"\bpost\(", text)} == {"Confirm.tsx", "data.ts"}
     assert "post(operation.path(ids)" in sources["Confirm.tsx"]
