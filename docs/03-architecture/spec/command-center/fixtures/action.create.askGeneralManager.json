@@ -1,0 +1,51 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "registry": "C:/Users/owner/.factory/projects.toml"
+    },
+    "manager": "general-manager",
+    "turn": {
+      "id": "ANS-20261230T092700Z-0000c7",
+      "at": "2026-12-30T09:27:00Z",
+      "question": "I want to create a project.",
+      "answer": "I prepared an open project with the name plates, as you described it to me before. Open means that everybody can read the repository. Open the prepared action to read and correct it; nothing is created before you confirm it.",
+      "error": null,
+      "sources": [],
+      "prepared": [
+        "PRA-20261230T092700Z-0000c7"
+      ],
+      "usage": {
+        "model": "claude-haiku-5-5",
+        "input_tokens": 6200,
+        "output_tokens": 240,
+        "rounds": 2,
+        "estimated_cost_usd": 0.00074
+      }
+    },
+    "meter": {
+      "conversation": {
+        "questions": 1,
+        "input_tokens": 6200,
+        "output_tokens": 240,
+        "estimated_cost_usd": 0.00074,
+        "without_estimate": 0
+      },
+      "day": {
+        "questions": 2,
+        "input_tokens": 11200,
+        "output_tokens": 440,
+        "estimated_cost_usd": 0.00134,
+        "without_estimate": 0
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

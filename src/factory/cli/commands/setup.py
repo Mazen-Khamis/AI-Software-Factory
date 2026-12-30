@@ -7,7 +7,6 @@ from typing import Any
 
 from factory import project_init
 from factory.application import setup as setting_up, ship as shipping
-from factory.application.setup import WARNING
 from factory.cli.output import Output
 from factory.cli.commands._shared import Result, Session
 
@@ -23,12 +22,9 @@ def confirm(out: Output, question: str) -> bool:
 
 def doctor(session: Session, args) -> Result:
     """Checks the environment and the project, one line per check."""
-    result = setting_up.doctor(session)
-
-    def status(found: dict[str, Any]) -> str:
-        return "MISSING" if not found["ok"] else "warning" if found["detail"].startswith(WARNING) else "ok"
-
-    session.out.table(("check", "", "detail"), [(c["name"], status(c), c["detail"]) for c in result.data["checks"]])
+    result = setting_up.doctor(session, local=args.local)
+    words = {setting_up.FAILED: "MISSING", setting_up.OFF: "ok", setting_up.NOT_VISIBLE: "not checked"}
+    session.out.table(("check", "", "detail"), [(c["name"], words.get(c["state"], c["state"]), c["detail"]) for c in result.data["checks"]])
     return result
 
 

@@ -33,14 +33,14 @@ it('FR-164 F2 a project without a draft says what would appear', async () => {
   page.unmount()
 })
 
-it('FR-164 F2 a server without the drafts resource (404 route_unknown) shows "not available", not an error', async () => {
+it('FR-164 F2 a server without the drafts resource (404 route_unknown) shows "Unavailable" with the reason, not an error', async () => {
   serve(url => url.includes('/drafts') ? failure('route_unknown','no resource at ' + url) : fixtureFor(url))
   const page = await view('trusscalc')
-  expect(page.text()).toContain('Drafts of trusscalc: not available')
+  expect(page.text()).toContain('Drafts of trusscalc ✕ Unavailable · this server has no such resource yet')
   expect(page.container.querySelector('[role=alert]')).toBeNull()
   page.unmount()
   const one = await view('trusscalc','TASK-0004')
-  expect(one.text()).toContain('Draft TASK-0004: not available')
+  expect(one.text()).toContain('Draft TASK-0004 ✕ Unavailable · this server has no such resource yet')
   one.unmount()
 })
 

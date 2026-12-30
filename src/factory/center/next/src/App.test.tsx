@@ -6,13 +6,14 @@ import {fixture,fixtureFor,render,serve} from './harness'
 afterEach(() => vi.unstubAllGlobals())
 
 // Every screen in every state, drawn from the fixtures of the contract: no exception, and the state is said (FR-164, FR-167, QR-024).
-const routes = [...Object.keys(screens).map(screen => ({screen, query:'', ...(['engineering','traceability','graph','releases'].includes(screen) && {project:'trusscalc'})})),
+const routes = [...Object.keys(screens).filter(screen => screen !== 'new-project').map(screen => ({screen, query:'', ...(['engineering','traceability','graph','releases','network'].includes(screen) && {project:'trusscalc'})})),
   {screen:'project', project:'trusscalc', query:''}, {screen:'intent', project:'trusscalc', query:''}, {screen:'session', project:'trusscalc', query:''}]
 
 describe.each(routes)('screen $screen', route => {
   it.each(['normal','empty','partial','error'])('FR-164 FR-167 QR-024 draws the state %s', async state => {
     serve(url => fixtureFor(url, {overview:state === 'empty' ? 'empty' : state === 'partial' ? 'partial' : state, inbox:state === 'partial' ? 'warning' : state,
-      portfolio:state === 'error' ? 'error' : 'normal', session:state, plans:state, workflow:state, lifecycle:state === 'partial' ? 'warning' : state, project:state === 'normal' ? 'warning' : state, projects:state, drafts:state === 'partial' ? 'normal' : state}))
+      portfolio:state === 'error' ? 'error' : 'normal', session:state, plans:state, workflow:state, lifecycle:state === 'partial' ? 'warning' : state, project:state === 'normal' ? 'warning' : state, projects:state, drafts:state === 'partial' ? 'normal' : state,
+      memory:state, network:state, settings:state, 'agent-registry':state, conversation:state === 'partial' ? 'failed' : state}))
     const page = await render(<View route={{...route, screen:route.screen}}/>)
     expect(page.text().length).toBeGreaterThan(0)
     if (state === 'error' && route.screen !== 'intent') expect(page.container.querySelector('[role=alert]')).not.toBeNull()

@@ -13,10 +13,12 @@ export function fixture(name:string) {
   return JSON.parse(readFileSync(folder + 'fixtures/' + name + '.json','utf8'))
 }
 
-const RESOURCES:[RegExp,string][] = [[/^overview$/,'overview'], [/^inbox$/,'inbox'], [/^portfolio$/,'portfolio'], [/^projects$/,'projects'],
+const RESOURCES:[pattern:RegExp, resource:string, usual?:string][] = [[/^overview$/,'overview'], [/^inbox$/,'inbox'], [/^portfolio$/,'portfolio'], [/^projects$/,'projects'],
   [/^proposals$/,'proposals'], [/^projects\/[^/]+\/session$/,'session'], [/^projects\/[^/]+\/plans$/,'plans'],
   [/^projects\/[^/]+\/workflow$/,'workflow'], [/^projects\/[^/]+\/lifecycle$/,'lifecycle'], [/^projects\/[^/]+\/chains\/[^/]+$/,'chain'], [/^projects\/[^/]+$/,'project'], [/^plans\/[^/]+\/live$/,'plan-live'],
-  [/^projects\/[^/]+\/drafts$/,'drafts'], [/^projects\/[^/]+\/drafts\/[^/]+$/,'draft']]
+  [/^projects\/[^/]+\/drafts$/,'drafts'], [/^projects\/[^/]+\/drafts\/[^/]+$/,'draft'],
+  [/^memory$/,'memory'], [/^projects\/[^/]+\/memory$/,'memory','project'], [/^manager$/,'conversation'], [/^projects\/[^/]+\/manager$/,'conversation','operations'],
+  [/^projects\/[^/]+\/network$/,'network'], [/^projects\/[^/]+\/network\/[^/]+$/,'network-node','requirement'], [/^agent-registry$/,'agent-registry'], [/^settings$/,'settings']]
 export type Cases = Record<string,string|((project:string) => string)>
 
 // The fixture a GET of the mock server would answer, `cases` naming the case per resource (a function: per project).
@@ -24,7 +26,7 @@ export function fixtureFor(url:string, cases:Cases = {}) {
   const path = url.replace(/^\/v0\//,'').split('?')[0]
   const found = RESOURCES.find(([pattern]) => pattern.test(path))
   if (!found) return failure('route_unknown', 'no resource at ' + path)
-  const chosen = cases[found[1]] ?? 'normal'
+  const chosen = cases[found[1]] ?? found[2] ?? 'normal'
   const name = found[1] + '.' + (typeof chosen === 'function' ? chosen(path.split('/')[1]) : chosen)
   return existsSync(folder + 'fixtures/' + name + '.json') ? fixture(name) : failure('fixture_unknown', 'no fixture ' + name)
 }

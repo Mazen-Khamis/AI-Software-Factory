@@ -1,8 +1,8 @@
 # Command Center Reference V4: Function Map and Deviations from Vision 1.3
 
-Status: proposal of 27 Dec 2026, written with Claude for the owner's review. It accompanies `docs/design/reference-v4.html`. The reference embeds the fonts Inter, Space Grotesk and DM Mono, all under the SIL Open Font License 1.1.
+Status: proposal of 27 Dec 2026, written with Claude for the owner's review. It accompanies `docs/design/concept-v7.html`. The design concept is SYNAPT V7 since 30 Dec 2026; it is a concept, not a template to copy. The reference embeds the fonts Inter, Space Grotesk and DM Mono, all under the SIL Open Font License 1.1.
 
-The HTML reference is a **template**, not a specification of pixels: it fixes the structure, the screens, the interactions and the visual character. Colours, spacing and details may change during implementation, as long as the character stays (a distinct, futuristic command center, not a generic admin dashboard) and `tokens.css` stays the only source of colours and fonts (ADR-0017).
+The HTML reference is a **concept**, not a specification of pixels: it fixes the structure, the screens, the interactions and the visual character. Colours, spacing and details may change during implementation, as long as the character stays (a distinct, futuristic command center, not a generic admin dashboard) and `tokens.css` stays the only source of colours and fonts (ADR-0017).
 
 The HTML reference shows the **finished product** (Target). This file says, for every screen and function, what exists today (As-Is), what the next stage builds (Next) and what only the target shows (Target). It also lists where the reference goes beyond vision 1.3.
 
@@ -125,7 +125,9 @@ These are proposals. The owner decides each one with an RC. The text references 
 | Running jobs with agent, model and job link | part 1 (#149), visible in VR-023 in part |
 | Approve and merge in one place, with the signer kind | part 1 (#150); signer kinds new |
 | A reason for every stop, on the page | part 1 (#151, local only); ADR-0024 open |
-| Visual language: tokens, components, light and dark | C.2 part 3: move the frontend to the design of this reference (shadcn/ui and Tailwind, Storybook, screenshot checks) |
+| Visual language: tokens, components, light and dark | C.2 part 3: move the frontend to the design of this concept: CSS on `tokens.css` and own React components, libraries per ADR-0017 and ADR-0028, screenshot checks |
+
+Corrected on 30 Dec 2026: the row "Visual language" named shadcn/ui, Tailwind and Storybook, which ADR-0017 and ADR-0028 do not take.
 
 Everything else is Next for the rest of the MVP, or Target.
 

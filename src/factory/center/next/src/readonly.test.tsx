@@ -7,7 +7,7 @@ import ready from './test-fixtures/draft.ready.json'
 
 const snapshot = Object.fromEntries([['overview','overview.normal'], ['portfolio','portfolio.normal'], ['inbox','inbox.normal'], ['projects','projects.normal'],
   ['projects/trusscalc','project.warning'], ['projects/trusscalc/session','session.widened'], ['projects/trusscalc/plans','plans.normal'],
-  ['projects/trusscalc/workflow','workflow.normal'], ['projects/trusscalc/lifecycle','lifecycle.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.elsewhere']].map(([key,name]) => [key, fixture(name)]))
+  ['projects/trusscalc/workflow','workflow.normal'], ['projects/trusscalc/lifecycle','lifecycle.normal'], ['projects/trusscalc/network','network.normal'], ['plans/PLN-20261213T100000Z-1a2b3c/live','plan-live.elsewhere']].map(([key,name]) => [key, fixture(name)]))
 Object.assign(snapshot, {'projects/trusscalc/drafts':drafts, 'projects/trusscalc/drafts/TASK-0004':questions, 'projects/trusscalc/drafts/TASK-0003':ready})
 
 async function open(hash:string) {
@@ -33,7 +33,8 @@ it.each(['#/', '#/decisions?case=normal', '#/projects/trusscalc', '#/projects/tr
   expect(page.text().length).toBeGreaterThan(100)
   expect(page.container.querySelectorAll('button, form, textarea, input')).toHaveLength(0)
   expect(page.container.innerHTML).not.toContain('factory-token')
-  expect(page.text()).not.toContain('Ask the assistant')
+  expect(page.container.querySelector('.dock, .help')).toBeNull()
+  expect(page.text()).not.toContain('Factory Core')
   expect(page.text()).not.toContain('Copy')
   expect(vi.mocked(fetch)).not.toHaveBeenCalled()
   expect(vi.mocked(EventSource)).not.toHaveBeenCalled()
@@ -80,7 +81,7 @@ const HINTS = [/PLANNED|pending decision|show planned|RC-P\d/i, /[\ue000-\ue002]
   /[A-Z]:\\|\/(home|Users)\//, /\byour?\b/i, /\b(Act|Refresh|Register)\b/, /Write an intent|Answer every|read it$/]
 const SCREENS = ['#/', '#/projects', '#/decisions', '#/drafts', '#/plans', '#/workflows', '#/evidence', '#/activity', '#/agents', '#/costs',
   '#/projects/trusscalc', '#/projects/trusscalc/session', '#/projects/trusscalc/intent', '#/projects/trusscalc/plans', '#/projects/trusscalc/workflows',
-  '#/engineering', '#/projects/trusscalc/engineering',
+  '#/engineering', '#/projects/trusscalc/engineering', '#/projects/trusscalc/network',
   '#/projects/trusscalc/drafts', '#/projects/trusscalc/drafts/tasks/TASK-0003', '#/projects/trusscalc/drafts/tasks/TASK-0004',
   '#/projects/trusscalc/drafts/tasks/TASK-0008', '#/projects/trusscalc/drafts/tasks/TASK-0007', '#/unknown']
 const cased = (cases:Record<string,string>) => Object.fromEntries(Object.entries({...snapshot,
@@ -94,9 +95,9 @@ const STATES:Record<string,Record<string,unknown>> = {
   'no session':cased({session:'empty'}),
   'every state of a plan':cased({plans:'states', lifecycle:'warning', inbox:'plans', 'plan-live':'failed'}),
   'chains as exported':{...cased({}), 'projects/trusscalc/lifecycle':exported},
-  empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', lifecycle:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
+  empty:cased({overview:'empty', inbox:'empty', projects:'empty', project:'empty', plans:'empty', lifecycle:'empty', network:'empty', workflow:'empty', session:'empty', drafts:'empty'}),
   'stale or partial':(({portfolio:_, ...rest}) => rest)(cased({overview:'partial', session:'empty'})),
-  error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', lifecycle:'error', workflow:'error', session:'error', portfolio:'error'}),
+  error:cased({overview:'error', inbox:'error', projects:'error', project:'error', plans:'error', lifecycle:'error', network:'error', workflow:'error', session:'error', portfolio:'error'}),
   'not in the snapshot':{}
 }
 
@@ -125,6 +126,21 @@ it('FR-166 the public view offers no switch for planned screens and knows no add
     expect(page.container.querySelector('[role=switch]')).toBeNull()
     expect(page.container.querySelector('main')!.textContent).toContain('Page not available')
     expect(page.text(), key).not.toContain(unbuilt[key].name)
+    page.unmount()
+  }
+})
+
+it('FR-160 FR-166 the owner\'s own screens do not exist in the public view: no address, no entry, no memory, no manager', async () => {
+  const {OWN} = await import('./navigation')
+  for (const address of [...OWN,'settings','agent-registry']) {
+    const page = await open('#/' + address)
+    expect(page.container.querySelector('main')!.textContent, address).toContain('Page not available')
+    page.unmount()
+  }
+  for (const address of ['#/','#/projects/trusscalc']) {
+    const page = await open(address)
+    expect([...page.container.querySelectorAll('.side nav a')].map(node => node.textContent)).not.toContain('Settings')
+    expect(page.text()).not.toMatch(/Memory|Manager|New project|Cost today|Requirementsnot/)
     page.unmount()
   }
 })

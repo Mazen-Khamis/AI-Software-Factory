@@ -21,7 +21,7 @@ __all__ = [
     "COMPLETED", "CONTRACT_VERSION", "FAILED", "INTERRUPTED", "NOT_REPORTED", "PROVENANCE_FIELDS",
     "AgentAdapter", "Clock", "Collected", "CollectRefused", "Description", "Ended", "FakeClock", "NotFound",
     "Package", "Pending", "PlatformError", "Running", "StartRefused", "Started", "Status", "TerminationRequested",
-    "Unresolved", "check_package", "UnknownAdapter", "adapter_names", "drafting_model", "drafting_platform", "get_adapter",
+    "Unresolved", "check_package", "UnknownAdapter", "adapter_names", "agent_tools", "drafting_model", "drafting_platform", "get_adapter",
     "get_role_adapter",
 ]
 
@@ -79,6 +79,13 @@ def get_role_adapter(name: str, **options: Any):
     except KeyError:
         raise UnknownAdapter(f"unknown role adapter {name!r}; registered: {', '.join(sorted(_ROLE_REGISTRY))}") from None
     return getattr(import_module(module), cls)(**options)
+
+
+def agent_tools(name: str) -> tuple[str, ...]:
+    """The tools the coding agent of this adapter may use, for its runs and its drafts; empty where the adapter names none."""
+    if name not in _REGISTRY:
+        raise UnknownAdapter(f"unknown adapter {name!r}; registered: {', '.join(adapter_names())}")
+    return tuple(getattr(import_module(_REGISTRY[name][0]), "TOOLS", ()))
 
 
 def drafting_model(name: str) -> str:

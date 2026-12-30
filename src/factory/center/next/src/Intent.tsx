@@ -2,7 +2,7 @@
 // answers, the draft, its rejection with a reason or its approval, then the approval of the states. The state of a draft
 // is read from its branch (resource `draft`), never kept from an answer of this page (FR-164, issue #148).
 import {useState,type ReactNode} from 'react'
-import {Act} from './Act'
+import {Act,ActOnStates} from './Act'
 import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {Approved} from './Draft'
@@ -45,7 +45,7 @@ export function Intent({project,query,task:named}:{project:string, query:string,
     </Card>
     <Card title="States of the task"><article>
       <p className="dim">Once the draft is approved, the task is on the default branch; approving its states lets a run start.</p>
-      {valid && <div className="controls"><Act op="approveStates" ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} session={ready(session)}/>
+      {valid && <div className="controls"><ActOnStates op="approveStates" read={session} ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]} session={ready(session)}/>
         <Act op="startRun" job={job} ids={ids} facts={[['Project', <Value of={project}/>], ['Task', <Value of={task}/>]]}/></div>}
       <p><a href={link({screen:'plans', project})}>Approve a plan with its budget in Plans →</a></p>
     </article></Card>

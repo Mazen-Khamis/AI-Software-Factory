@@ -5,7 +5,7 @@ description: "Use when building or changing screens of the factory command cente
 
 # Command center UI
 
-One look across all screens: a calm engineering console, dark by default, light by a button, readable for hours. Data first, decoration never. The model is `docs/design/reference-v4.html`.
+One look across all screens: a calm engineering console, dark by default, light by a button, readable for hours. Data first, decoration never. The model is `docs/design/concept-v7.html`.
 
 ## Tokens
 The only colours and fonts are those of `src/factory/center/tokens.css`. The build has a copy, `next/src/tokens.css`; both files hold the same bytes, and a test compares them. Read the file for the values; do not repeat them elsewhere.

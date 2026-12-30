@@ -88,14 +88,18 @@ With this line you decide that what the command center shows of that project may
 
 **Use.** Each answer shows its tokens. For a real project the server adds one line per question to `assistant-use.jsonl` in the state folder of the project (time, model, tokens, rounds; no question, no answer, no key), and the screen Costs shows the sums as "Assistant, estimated", apart from the use of the runs. The mock keeps no log. The estimate uses the list price of the default model and is not a bill.
 
-**In the code.** `assistant.py` holds the tools, the conversation with the provider (standard library, no dependency) and the log; `assistant-provider.json` the address of the provider, the default model and its list price; `server.py` the checks of the route. `ask.js` is loaded by its own line in `index.html` and is no part of a public export, which therefore has no tab `Ask`. The tests are `tests/unit/test_assistant.py` (with a stand-in for the provider: no network, no key) and `tests/browser/check_ask.py`.
+**In the code.** `assistant.py` holds the tools; `../model_access.py` the conversation with the provider (standard library, no dependency) and the log, which the managers use as well; `../assistant-provider.json` the address of the provider, the default model and its list price; `server.py` the checks of the route. `ask.js` is loaded by its own line in `index.html` and is no part of a public export, which therefore has no tab `Ask`. The tests are `tests/unit/test_assistant.py` (with a stand-in for the provider: no network, no key) and `tests/browser/check_ask.py`.
 
 ## The other files of this folder
 
 | File | What it is | Whose |
 | --- | --- | --- |
 | `server.py` | The server: the built frontend, the reading routes, the event stream; loopback only | the owner's |
-| `routes.py` | The writing routes of IR-028 and IR-035: the checks of a request, the words of the core | the owner's |
+| `routes.py` | The writing routes of IR-028 and IR-035: the checks of a request. What each operation is comes from the action catalog, `../application/actions.py` (FR-196) | the owner's |
+| `conversations.py` | The conversations with the two managers: what the page reads, and the environment of the process that answers a question | the owner's |
+| `workspace.py`, `agent_registry.py` | The memory graph and the registry of the agents (FR-201, FR-203), from what the core delivers | the owner's |
+| `settings.py` | The connections of the workspace (FR-204): runs `factory doctor` in the background and keeps its last answer | the owner's |
+| `parts.py` | Whether a part of a resource has a value, and if not, why (FR-161) | the owner's |
 | `jobs.py` | The background jobs of the long operations, in the memory of the server | the owner's |
 | `plans_service.py` | The plans the server runs in the background (FR-191) and pauses when it stops | the owner's |
 | `assistant.py` | The assistant: its reading tools, the calls of the model provider, the log of its use | the owner's |
@@ -103,4 +107,4 @@ With this line you decide that what the command center shows of that project may
 | `resources.py` | Turns the answer of a command into a resource of the contract | the owner's |
 | `export.py` | `factory export --public`: a static snapshot without commands, refused for a project that is not open | the owner's |
 | `tokens.css` | The only colours and fonts of the command center | the frontend's |
-| `next/` | The frontend: sources, build and committed build output (ADR-0017) | the frontend's |
+| `next/` | The frontend: sources, build and committed build output (ADR-0017). `next/src/actions.ts` is written by `tools/make_page_actions.py` from the action catalog | the frontend's |

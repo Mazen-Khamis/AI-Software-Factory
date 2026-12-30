@@ -1,0 +1,288 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "memory",
+  "outcome": "done",
+  "data": {
+    "nodes": [
+      {
+        "id": "trusscalc/trusscalc",
+        "kind": "project",
+        "project": "trusscalc",
+        "ref": "trusscalc",
+        "text": "example-org/trusscalc",
+        "at": "2026-11-25T08:00:00Z",
+        "source": {
+          "kind": "file",
+          "path": ".factory/frame.yaml",
+          "commit": "9f3d236d240f6f19f9c10bf167a49d99cb3177b4"
+        },
+        "task": null,
+        "run": null,
+        "severity": null,
+        "file": null
+      },
+      {
+        "id": "beamcheck/beamcheck",
+        "kind": "project",
+        "project": "beamcheck",
+        "ref": "beamcheck",
+        "text": "example-org/beamcheck",
+        "at": "2026-11-25T08:00:00Z",
+        "source": {
+          "kind": "file",
+          "path": ".factory/frame.yaml",
+          "commit": "8c510ae465408dff69a1dcddadb484c8f3170803"
+        },
+        "task": null,
+        "run": null,
+        "severity": null,
+        "file": null
+      },
+      {
+        "id": "trusscalc/REQ-0002",
+        "kind": "requirement",
+        "project": "trusscalc",
+        "ref": "REQ-0002",
+        "text": "The command line must print the largest tension and compression of a truss file.",
+        "at": "2026-12-24T13:20:00Z",
+        "source": {
+          "kind": "file",
+          "path": "requirements/REQ-0002.yaml",
+          "commit": "9f3d236d240f6f19f9c10bf167a49d99cb3177b4"
+        },
+        "task": null,
+        "run": null,
+        "severity": null,
+        "file": null
+      },
+      {
+        "id": "beamcheck/REQ-0001",
+        "kind": "requirement",
+        "project": "beamcheck",
+        "ref": "REQ-0001",
+        "text": "The tool must check the bending stress of a beam against its limit.",
+        "at": "2026-12-08T09:00:00Z",
+        "source": {
+          "kind": "file",
+          "path": "requirements/REQ-0001.yaml",
+          "commit": "8c510ae465408dff69a1dcddadb484c8f3170803"
+        },
+        "task": null,
+        "run": null,
+        "severity": null,
+        "file": null
+      },
+      {
+        "id": "trusscalc/REQ-0001",
+        "kind": "requirement",
+        "project": "trusscalc",
+        "ref": "REQ-0001",
+        "text": "The library must compute the member forces of a determinate plane truss.",
+        "at": "2026-11-26T10:00:00Z",
+        "source": {
+          "kind": "file",
+          "path": "requirements/REQ-0001.yaml",
+          "commit": "9f3d236d240f6f19f9c10bf167a49d99cb3177b4"
+        },
+        "task": null,
+        "run": null,
+        "severity": null,
+        "file": null
+      },
+      {
+        "id": "beamcheck/DEC-20261210T081500Z-6c0f2a",
+        "kind": "decision",
+        "project": "beamcheck",
+        "ref": "DEC-20261210T081500Z-6c0f2a",
+        "text": "retry: The run was cancelled by hand; the task is unchanged.",
+        "at": "2026-12-10T08:15:00Z",
+        "source": {
+          "kind": "record",
+          "path": "decisions/DEC-20261210T081500Z-6c0f2a.yaml",
+          "commit": "6666666666666666666666666666666666666666"
+        },
+        "task": "TASK-0001",
+        "run": "RUN-20261209T221503Z-99b89c",
+        "severity": null,
+        "file": null
+      },
+      {
+        "id": "trusscalc/REV-20261202T151000Z-4b7e10#1",
+        "kind": "finding",
+        "project": "trusscalc",
+        "ref": "REV-20261202T151000Z-4b7e10#1",
+        "text": "The sum of the reactions is not compared with the loads; a wrong support would pass.",
+        "at": "2026-12-02T15:10:00Z",
+        "source": {
+          "kind": "record",
+          "path": "reviews/REV-20261202T151000Z-4b7e10.yaml",
+          "commit": "5555555555555555555555555555555555555555"
+        },
+        "task": "TASK-0001",
+        "run": "RUN-20261202T140733Z-a81c27",
+        "severity": "should",
+        "file": "src/trusscalc/solver.py"
+      },
+      {
+        "id": "trusscalc/REV-20261202T151000Z-4b7e10#2",
+        "kind": "finding",
+        "project": "trusscalc",
+        "ref": "REV-20261202T151000Z-4b7e10#2",
+        "text": "The name of the variable k says nothing.",
+        "at": "2026-12-02T15:10:00Z",
+        "source": {
+          "kind": "record",
+          "path": "reviews/REV-20261202T151000Z-4b7e10.yaml",
+          "commit": "5555555555555555555555555555555555555555"
+        },
+        "task": "TASK-0001",
+        "run": "RUN-20261202T140733Z-a81c27",
+        "severity": "note",
+        "file": null
+      }
+    ],
+    "edges": [
+      {
+        "from": "trusscalc/REQ-0002",
+        "to": "trusscalc/trusscalc",
+        "kind": "belongs_to"
+      },
+      {
+        "from": "beamcheck/REQ-0001",
+        "to": "beamcheck/beamcheck",
+        "kind": "belongs_to"
+      },
+      {
+        "from": "trusscalc/REQ-0001",
+        "to": "trusscalc/trusscalc",
+        "kind": "belongs_to"
+      },
+      {
+        "from": "beamcheck/DEC-20261210T081500Z-6c0f2a",
+        "to": "beamcheck/REQ-0001",
+        "kind": "concerns"
+      },
+      {
+        "from": "trusscalc/REV-20261202T151000Z-4b7e10#1",
+        "to": "trusscalc/REQ-0001",
+        "kind": "concerns"
+      },
+      {
+        "from": "trusscalc/REV-20261202T151000Z-4b7e10#2",
+        "to": "trusscalc/REQ-0001",
+        "kind": "concerns"
+      }
+    ],
+    "left_out": {
+      "requirement": 0,
+      "decision": 0,
+      "finding": 0
+    },
+    "totals": {
+      "requirements": 3,
+      "cost": {
+        "day": {
+          "runs": 2,
+          "input_tokens": 12600,
+          "output_tokens": 760,
+          "without_tokens": 0,
+          "estimated_cost_usd": 0.0164,
+          "without_estimate": 0
+        },
+        "month": {
+          "runs": 5,
+          "input_tokens": 62900,
+          "output_tokens": 6760,
+          "without_tokens": 1,
+          "estimated_cost_usd": 0.3264,
+          "without_estimate": 2
+        }
+      }
+    },
+    "errors": [],
+    "projects": [
+      {
+        "project": "trusscalc",
+        "requirements": 2,
+        "cost": {
+          "day": {
+            "runs": 1,
+            "input_tokens": 7400,
+            "output_tokens": 350,
+            "without_tokens": 0,
+            "estimated_cost_usd": 0.00915,
+            "without_estimate": 0
+          },
+          "month": {
+            "runs": 3,
+            "input_tokens": 57700,
+            "output_tokens": 6350,
+            "without_tokens": 0,
+            "estimated_cost_usd": 0.31915,
+            "without_estimate": 1
+          }
+        }
+      },
+      {
+        "project": "beamcheck",
+        "requirements": 1,
+        "cost": {
+          "day": {
+            "runs": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "without_tokens": 0,
+            "estimated_cost_usd": 0,
+            "without_estimate": 0
+          },
+          "month": {
+            "runs": 1,
+            "input_tokens": null,
+            "output_tokens": null,
+            "without_tokens": 1,
+            "estimated_cost_usd": null,
+            "without_estimate": 1
+          }
+        }
+      }
+    ],
+    "parts": {
+      "projects": {
+        "state": "available",
+        "reason": null
+      },
+      "requirements": {
+        "state": "available",
+        "reason": null
+      },
+      "decisions": {
+        "state": "available",
+        "reason": null
+      },
+      "findings": {
+        "state": "available",
+        "reason": null
+      },
+      "cost": {
+        "state": "available",
+        "reason": "the drafting agent reports no use, so its cost is not in the sum"
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "default": "9f3d236d240f6f19f9c10bf167a49d99cb3177b4"
+      },
+      {
+        "project": "beamcheck",
+        "default": "8c510ae465408dff69a1dcddadb484c8f3170803"
+      }
+    ]
+  }
+}

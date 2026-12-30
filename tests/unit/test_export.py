@@ -75,7 +75,7 @@ def test_export_of_an_open_project_holds_the_answers_of_every_screen_and_nothing
     assert sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()) == files
 
     answers = data_of(folder)
-    assert set(answers) == {"overview", "inbox", "portfolio", "projects", "projects/trusscalc", "projects/trusscalc/graph",
+    assert set(answers) == {"overview", "inbox", "portfolio", "projects", "projects/trusscalc", "projects/trusscalc/graph", "projects/trusscalc/network",
                             "projects/trusscalc/workflow", "projects/trusscalc/lifecycle", "projects/trusscalc/plans", "projects/trusscalc/session", "proposals",
                             "projects/trusscalc/chains/REQ-0001"}
     for path, envelope in answers.items():
@@ -249,7 +249,8 @@ def test_issue_150_a_command_or_a_path_inside_a_text_of_the_project_is_not_expor
 def test_issue_150_every_subcommand_of_the_command_line_is_known_to_the_export():
     subcommands = next(action.choices for action in build_parser()._actions if isinstance(action.choices, dict))
     assert set(export.SUBCOMMANDS) == set(subcommands)
-    for hint in ("factory serve --session", "factory approve plan PLN-20261213T100000Z-1a2b3c --from draft/TASK-0004", "factory export --public FOLDER"):
+    for hint in ("factory serve --session", "factory approve plan PLN-20261213T100000Z-1a2b3c --from draft/TASK-0004", "factory export --public FOLDER",
+                 "factory project create"):
         assert export._without_commands_and_paths(f"Run {hint}.") == "Run [a command]."
     assert export._without_commands_and_paths("see https://github.com/work/x; the AI Software Factory") == "see https://github.com/work/x; the AI Software Factory"
 

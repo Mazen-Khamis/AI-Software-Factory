@@ -6,10 +6,10 @@ import type {ReactNode} from 'react'
 import {useEffect,useState} from 'react'
 import type {Plans as PlansData} from '../generated/plans'
 import type {PlanLive} from '../generated/plan-live'
-import {Act} from './Act'
+import {Act,ActOnStates} from './Act'
 import type {Op} from './actions'
 import {Card} from './Card'
-import {answered,fetchEnvelope,readOnly,useResource} from './data'
+import {answered,fetchEnvelope,readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
@@ -131,7 +131,7 @@ export function Findings({attempts}:{attempts:Attempt[]}) {
     <code>{finding.run}</code> · {finding.role} · {finding.severity} · <code>{finding.path}</code> · {finding.text}</li>)}</ul>
 }
 
-function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query:string, session?:Session}) {
+function PlanCard({plan,plans,project,query,session}:{plan:Plan, plans:Loaded<unknown>, project:string, query:string, session?:Session}) {
   const ids = {project, plan:plan.plan}
   const read = useLive(plan.plan,query)
   const blocked = blockedBy(plan, !!(read && 'live' in read && read.live.process?.running))
@@ -146,7 +146,8 @@ function PlanCard({plan,project,query,session}:{plan:Plan, project:string, query
     <Budget of={plan}/>
     <Process read={read}/>
     <div className="controls">
-      {(['approvePlan','startPlan','pausePlan','resumePlan'] as const).map(op =>
+      <ActOnStates op="approvePlan" read={plans} ids={ids} facts={facts} session={session} blocked={blocked.approvePlan}/>
+      {(['startPlan','pausePlan','resumePlan'] as const).map(op =>
         <Act key={op} op={op} ids={ids} facts={facts} session={op === 'startPlan' ? undefined : session} blocked={blocked[op]}/>)}
     </div>
     <h4>Team</h4>
@@ -178,7 +179,7 @@ export function Plans({id,query,audit,plan:chosen}:{id:string, query:string, aud
   return <Card title={audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}>
     <Resource of={loaded} title={'Plans of ' + id}>{data => audit ? <Audit rows={data.plans.flatMap(plan => plan.approved_by_plan)}/> : <>
       {chosen && <p><a href={link({screen:'plans', project:id, query})}>← All plans of {id}</a></p>}
-      {data.plans.filter(plan => !chosen || plan.plan === chosen).map(plan => <PlanCard key={plan.plan} plan={plan} project={id} query={query} session={ready(session)}/>)}
+      {data.plans.filter(plan => !chosen || plan.plan === chosen).map(plan => <PlanCard key={plan.plan} plan={plan} plans={loaded} project={id} query={query} session={ready(session)}/>)}
       {!data.plans.length && <p className="dim">No plan yet. A plan appears here once it is on the default branch and approved.</p>}
     </>}</Resource>
   </Card>

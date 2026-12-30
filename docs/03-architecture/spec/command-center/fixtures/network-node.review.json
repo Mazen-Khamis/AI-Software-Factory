@@ -1,0 +1,81 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "network-node",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "node": {
+      "id": "review.REV-20261201T095200Z-5e6f7a",
+      "kind": "review",
+      "ref": "REV-20261201T095200Z-5e6f7a",
+      "title": "review of TASK-0001 by the reviewer",
+      "state": "ok",
+      "at": "2026-12-01T09:52:00Z",
+      "earlier": false,
+      "tasks": [
+        "TASK-0001"
+      ],
+      "source": {
+        "type": "record",
+        "ref": "REV-20261201T095200Z-5e6f7a"
+      },
+      "focus": [
+        "review.REV-20261201T095200Z-5e6f7a",
+        "run.RUN-20261201T091502Z-3f9a0c",
+        "evidence.EV-20261201T094120Z-6e2f18"
+      ],
+      "impact": [
+        "review.REV-20261201T095200Z-5e6f7a"
+      ]
+    },
+    "content": {
+      "kind": "review",
+      "task": "TASK-0001",
+      "run": "RUN-20261201T091502Z-3f9a0c",
+      "evidence": "EV-20261201T094120Z-6e2f18",
+      "commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+      "role": "reviewer",
+      "verdict": "ok",
+      "at": "2026-12-01T09:52:00Z",
+      "findings": [
+        {
+          "severity": "note",
+          "path": "src/trusscalc/member_forces.py",
+          "text": "The tolerance of the comparison is written twice; one constant would do."
+        }
+      ],
+      "role_run": "RR-20261201T094500Z-4b5c6d",
+      "model": "claude-opus-5-5"
+    },
+    "parts": {
+      "findings": {
+        "state": "available",
+        "reason": null
+      },
+      "role_run": {
+        "state": "available",
+        "reason": null
+      }
+    },
+    "cut": {}
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

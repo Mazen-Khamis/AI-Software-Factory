@@ -4,12 +4,14 @@
 import type {ReactNode} from 'react'
 import type {Inbox as InboxData} from '../generated/inbox'
 import type {Project as ProjectData} from '../generated/project'
-import {Act} from './Act'
+import {Act,ActOnStates} from './Act'
 import {ChangeActions} from './Change'
 import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {Inbox} from './Inbox'
 import {Figures} from './Overview'
+import {Memory} from './Memory'
+import {OperationsManager} from './OperationsManager'
 import {link} from './route'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered,State,type RunRow} from './Run'
 import type {Session} from '../generated/session'
@@ -27,7 +29,7 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
   return <>
     <Figures of={[['Changes merged',summary?.changes_merged], ['Changes verified',summary?.changes_verified], ['Approvals',summary?.approvals],
       ['Rejections',summary?.rejections], ['Blocker decisions',summary?.blocker_decisions], ['Steps done by the factory',summary?.steps_by_factory]]}/>
-    <div className="overview"><Inbox project={id} query={query} overview/><Signatures projects={[id]} query={query}/></div>
+    <div className="overview"><Inbox project={id} query={query} overview/><div><OperationsManager project={id} query={query}/><Signatures projects={[id]} query={query}/></div></div>
     <Card title={'Project ' + id}>
       <Resource of={loaded} title={'Project ' + id}>{data => <article>
         <Facts rows={[['Status', <Light of={data.light}/>], ['Why', <Value of={data.light?.text}/>],
@@ -40,9 +42,10 @@ export function Project({id,query,task,run}:{id:string, query:string, task?:stri
       <Resource of={session} title="Session">{data => <SessionFacts project={id} session={data}/>}</Resource>
     </Card>
     <Resource of={loaded} title="Requirements and runs">{data => <>
-      <Card title="Requirements and tasks"><Tasks data={data} project={id} session={ready(session)} chosen={task}/></Card>
+      <Card title="Requirements and tasks"><Tasks data={data} read={loaded} project={id} session={ready(session)} chosen={task}/></Card>
       <Card title="Latest runs and their verification"><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></Card>
     </>}</Resource>
+    <Memory project={id} query={query}/>
   </>
 }
 
@@ -51,7 +54,7 @@ function folderRow(folder:unknown):[string,ReactNode][] {
   return readOnly ? [] : [['Folder', <Value of={folder}/>]]
 }
 
-function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, session?:Session, chosen?:string}) {
+function Tasks({data,read,project,session,chosen}:{data:ProjectData, read:Loaded<unknown>, project:string, session?:Session, chosen?:string}) {
   if (!data.requirements) return <p className="dim">{NOT_DELIVERED}</p>
   if (!data.requirements.length) return <p className="dim">No requirement yet. Requirements and their tasks appear here once they are on the default branch.</p>
   return <table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Task</th><th scope="col">Status</th>
@@ -62,7 +65,7 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
         <td><Status of={task.status}/></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
         {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job} refusal={task.refusal}/><LastStop of={task.last_stop}/></td>
-        <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
+        <td><div className="controls"><ActOnStates op="approveStates" read={read} ids={{project, task:task.id}} facts={facts} session={session}/>
           <Act op="startRun" ids={{project, task:task.id}} facts={facts} job={task.job}/></div></td></>}
       </tr>
     }) : [<tr key={requirement.id}><td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td colSpan={readOnly ? 4 : 6}><Value of={null}/></td></tr>])}

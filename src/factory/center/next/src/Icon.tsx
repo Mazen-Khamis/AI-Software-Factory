@@ -1,4 +1,4 @@
-// The drawings of the shell: the mark of the factory and one line drawing per screen, decoration beside a text.
+// The drawings of the shell: one line drawing per screen, decoration beside a text.
 const DRAWINGS = {
   overview:'M4 4h7v9H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 17h7v3H4z',
   projects:'M3 6h6l2 2h10v11H3zM3 11h18',
@@ -16,7 +16,6 @@ const DRAWINGS = {
   registry:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20q0-6 6-6t6 6M16 5h5M16 10h5M18 15h3',
   book:'M4 5q5-2 8 1 3-3 8-1v14q-5-2-8 1-3-3-8-1zM12 6v14',
   chart:'M4 4v16h16M7 15l4-5 3 3 5-7',
-  link:'M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8',
   engineering:'M4 13h7v7H4zM13 13h7v7h-7zM8 4h8v7H8z',
   repeat:'M4 11a8 8 0 0 1 14-5l2 2M20 3v5h-5M20 13a8 8 0 0 1-14 5l-2-2M4 21v-5h5',
   board:'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
@@ -27,8 +26,4 @@ export type Drawing = keyof typeof DRAWINGS
 
 export function Icon({of}:{of:Drawing}) {
   return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWINGS[of]}/></svg>
-}
-
-export function Logo() {
-  return <svg className="logo" viewBox="0 0 34 34" aria-hidden="true"><path d="M1 4h32l-4 6H5zm5.5 9H27l-4 6H10.5zM12 22h9l-4.5 8z"/></svg>
 }

@@ -1,10 +1,10 @@
-// The dialog of every write (FR-174): it names what is signed and the equivalent command, takes the one typed field, and
+// The dialog of every write (FR-174): it names its class and effect (FR-196), what is signed and the equivalent command, takes the one typed field, and
 // sends nothing until the second click. Then it shows the core's answer in full, or follows the job of the server live.
 // What it shows may change while it is open (issue #149): then it names what changed and waits for a new look.
 import * as Dialog from '@radix-ui/react-dialog'
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode,type RefObject} from 'react'
 import type {Envelope} from '../generated/envelope'
-import {FIELD_LABEL,LONGEST,operations,type Operation} from './actions'
+import {CLASS_LABEL,FIELD_LABEL,LONGEST,operations,type Operation} from './actions'
 import {followJob,isStarted,post,type Followed} from './data'
 import type {Shown} from './Dialogs'
 import {SignerMark} from './Signer'
@@ -49,7 +49,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
       onCloseAutoFocus={event => { event.preventDefault(); if (opener.current instanceof HTMLElement) opener.current.focus() }}>
     <Dialog.Title>{operation.label}?</Dialog.Title>
     <h3>{signs(operation) ? 'What is signed' : 'What runs'}</h3>
-    <Facts rows={[...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
+    <Facts rows={[['Class', CLASS_LABEL[operation.class]], ['Effect', operation.effect], ...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
     <WhoSigns operation={operation}/>
     {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
@@ -75,14 +75,14 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
 
 // An operation of the owner's authority is signed by the key of the session; a pause or a resume of a plan keeps the recording key
 // and only counts toward the session (ADR-0022).
-const signs = ({owner,kind}:Operation) => !!owner && kind !== 'plan-control'
+const signs = ({owner,kinds}:Operation) => !!owner && !kinds?.includes('plan-control')
 
 function WhoSigns({operation}:{operation:Operation}) {
-  const {owner,kind} = operation
+  const {owner,kinds} = operation
   return <div className="signer"><h3>Who signs</h3>
     <p>{signs(operation) ? <><SignerMark of="session"/> with the key of the open session, never with the human key</> :
       <>◇ No approval is signed: the factory records it with the recording key{owner && ', and it counts toward the session'}</>}</p>
-    <p>{kind ? <>Allowed only if the policy lists <code>{kind}</code></> : 'No clause of the policy is needed'}</p>
+    <p>{kinds?.length ? <>Allowed only if the policy lists <code>{kinds.join(', ')}</code></> : 'No clause of the policy is needed'}</p>
   </div>
 }
 

@@ -21,10 +21,10 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module, shell
-from factory.application import answer as answering, carry_on, config, drafts, gm, plan, read, registry, session as sessions, stops, views
+from factory.application import agent_use, answer as answering, carry_on, config, drafts, gm, managers, memory, plan, read, registry, session as sessions, stops, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
-from factory.center import resources, stopping
+from factory.center import conversations, resources, stopping, workspace
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
 _WITH_THE_CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
@@ -52,9 +52,10 @@ class MockAdapter:
         return "fixtures"
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
-            case: str | None = None, task: str | None = None) -> dict[str, Any]:
+            case: str | None = None, task: str | None = None, node: str | None = None) -> dict[str, Any]:
         if case is None:
-            case = self.cases["by_identifier"].get(requirement or task or project, self.cases["default"][resource])
+            named = {**self.cases["by_identifier"], **self.cases["by_resource"].get(resource, {})}
+            case = named.get(requirement or task or node or project, self.cases["default"][resource])
         path = self.fixtures / f"{resource}.{case}.json"
         if not CASE.fullmatch(case) or not path.is_file():
             return resources.failure(resource, "usage", "fixture_unknown", f"the contract has no fixture {resource}.{case}.json",
@@ -65,9 +66,10 @@ class MockAdapter:
         """The fixture of a decision: nothing is signed, the mock has no project."""
         return self.get("decision", case=DECISION_FIXTURES[decision])
 
-    def act(self, operation: str, case: str | None = None) -> dict[str, Any]:
-        """The fixture of an operation of IR-035, `action.<case>.<operation>.json`: nothing is started, the mock has no project."""
-        case = case or "normal"
+    def act(self, operation: str, case: str | None = None, question: str | None = None) -> dict[str, Any]:
+        """The fixture of an operation of IR-035, `action.<case>.<operation>.json`: nothing is started, the mock has no project.
+        A suggested question of a manager has a fixture of its own; `by_operation` names what the core always answers otherwise."""
+        case = case or self.cases["by_question"].get(operation, {}).get(question) or self.cases["by_operation"].get(operation, "normal")
         path = self.fixtures / f"action.{case}.{operation}.json"
         if not CASE.fullmatch(case) or not path.is_file():
             return resources.failure("action", "usage", "fixture_unknown", f"the contract has no fixture action.{case}.{operation}.json",
@@ -78,12 +80,14 @@ class MockAdapter:
 # The operations the command center reads, by the words of the command that runs the same operation (FR-195): the words
 # name the operation, what follows them is its argument.
 OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): read.graph, ("workflow",): read.workflow,
-              ("portfolio",): read.portfolio, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
-              ("gm", "proposals"): gm.gm_proposals}
-REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"))           # they answer for every registered project
+              ("portfolio",): read.portfolio, ("roles",): read.roles_catalog, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
+              ("gm", "proposals"): gm.gm_proposals, ("gm", "show"): managers.gm_show, ("ops", "show"): managers.ops_show}
+REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"), ("gm", "show"))           # they answer for every registered project
 # What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, the chain of every
 # task in nine links and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
-CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("lifecycle",): read.lifecycle, ("carry-on",): carry_on.carry_on}
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("lifecycle",): read.lifecycle, ("carry-on",): carry_on.carry_on,
+                     ("network",): read.network, ("network-node",): read.network_node,                      # FR-202
+                     ("memory",): memory.memory, ("agent-use",): agent_use.agent_use}
 
 
 def run_command(project: Path | None, *words: str) -> dict[str, Any]:
@@ -120,10 +124,10 @@ def core_environment() -> dict[str, str]:
     return {**{name: value for name, value in os.environ.items() if name not in KEY_VARIABLES}, **NO_HUMAN_KEY}
 
 
-def run_core(words: list[str], timeout: float = CORE_TIMEOUT) -> dict[str, Any]:
+def run_core(words: list[str], timeout: float = CORE_TIMEOUT, environment: Callable[[], dict[str, str]] = core_environment) -> dict[str, Any]:
     """The JSON answer of the core to the command line `words`, in a process of its own without a terminal."""
     try:
-        done = stopping.CLICKS.run(words, stdin=subprocess.DEVNULL, env=core_environment(), timeout=timeout)
+        done = stopping.CLICKS.run(words, stdin=subprocess.DEVNULL, env=environment(), timeout=timeout)
     except stopping.Closed:
         return _core_not_answered("the server stops; nothing was handed to the core")
     except subprocess.TimeoutExpired:
@@ -166,27 +170,34 @@ class LiveAdapter:
         self._kept: tuple[str | None, dict] = (None, {})    # a state and its answers, always replaced together
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
-            case: str | None = None, task: str | None = None) -> dict[str, Any]:
+            case: str | None = None, task: str | None = None, node: str | None = None) -> dict[str, Any]:
         """The answer for a resource. It is kept until a branch it was derived from moves (FR-148, proposed). Several requests
         ask at once: each stays with the answers of the state it found, so it never writes an old answer among the new ones.
         Two may derive the same answer; a lock would hold up every other resource for seconds."""
         if resource == "proposals":
             return proposals_answer(self.run)
+        if resource in workspace.RESOURCES:             # not kept: the sums of the day change with the clock
+            found = self.locate(resource, project)
+            return found if isinstance(found, dict) else workspace.answer(self.run, resource, self.project)
+        if resource == conversations.RESOURCE:
+            found = self.locate(resource, project)
+            return found if isinstance(found, dict) else conversations.answer(self.run, self.project if project else None, project)
         now = self.state()
         derived_from, answers = self._kept
         if now != derived_from:
             answers = {}
             self._kept = now, answers
-        key = (resource, project, requirement or task)
+        argument = requirement or task or node
+        key = (resource, project, argument)
         if key not in answers:
-            answers[key] = self._derive(resource, project, requirement or task)
+            answers[key] = self._derive(resource, project, argument)
         return answers[key]
 
     def state(self) -> str:
         """What the answers are derived from: the commits of the branches and of the draft branches, the configuration of the
         clone, the graph file, the key file, the notes of this machine on what stopped."""
         return (views.snapshot(self.project) + drafts.state(self.project) + code_graph.file_state(self.project)
-                + session_module.key_state(self.project) + stops.state(self.project) + proposals_state())
+                + session_module.key_state(self.project) + stops.state(self.project) + conversations.state(self.project) + proposals_state())
 
     def locate(self, resource: str, project: str | None = None, run: str | None = None) -> Any:
         """This adapter, if it serves the project named; else the refusal as the envelope of `resource`. The core knows the run."""
@@ -208,7 +219,7 @@ class LiveAdapter:
         return resources.envelope("decision", answer, data)
 
     def _derive(self, resource: str, project: str | None, argument: str | None) -> dict[str, Any]:
-        """The envelope of `resource`; `argument` is the requirement of a chain or the task of a draft."""
+        """The envelope of `resource`; `argument` is the requirement of a chain, the task of a draft or a node of the network."""
         answer = self.run(self.project, "overview")
         if answer["outcome"] not in resources.ANSWERED:
             return resources.envelope(resource, answer)
@@ -267,7 +278,7 @@ class RegistryAdapter:
         return json.dumps([str(folder) for folder in self._adapters]) + "".join(adapter.state() for adapter in adapters) + proposals_state()
 
     def get(self, resource: str, project: str | None = None, requirement: str | None = None,
-            case: str | None = None, task: str | None = None) -> dict[str, Any]:
+            case: str | None = None, task: str | None = None, node: str | None = None) -> dict[str, Any]:
         try:
             adapters = self.adapters()
         except CommandError as exc:
@@ -278,6 +289,10 @@ class RegistryAdapter:
             return self._portfolio()
         if resource == "proposals":
             return proposals_answer(self.run)
+        if resource in workspace.RESOURCES and project is None:
+            return workspace.answer(self.run, resource)
+        if resource == conversations.RESOURCE and project is None:
+            return conversations.answer(self.run)
         if resource in ("overview", "inbox"):
             return self._across(resource, adapters)
         if project is None and len(adapters) != 1:
@@ -287,7 +302,7 @@ class RegistryAdapter:
         if adapter is None:
             return resources.failure(resource, "usage", "project_unknown", f"no registered project is named {project}",
                                      {"action": "open the overview"}, "live")
-        return adapter.get(resource, project=project, requirement=requirement, task=task)
+        return adapter.get(resource, project=project, requirement=requirement, task=task, node=node)
 
     def plan(self, plan: str) -> tuple[str | None, dict[str, Any] | None]:
         """The plan in the first registered project that has it, as `LiveAdapter.plan`."""

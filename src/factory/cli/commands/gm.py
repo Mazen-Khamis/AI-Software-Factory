@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from factory import shell
-from factory.application import gm as manager
+from factory.application import gm as manager, managers
 from factory.cli.commands._shared import Result, Session
 
 
@@ -39,7 +39,9 @@ def gm_proposals(session: Session, args) -> Result:
 
 
 def gm_dismiss(session: Session, args) -> Result:
-    """Mark one proposal dismissed; nothing else changes, and nothing is acted on (FR-189)."""
+    """Mark one proposal, or one prepared action, dismissed; nothing else changes, and nothing is acted on (FR-189, FR-199)."""
+    if args.proposal.startswith("PRA-"):
+        return managers.gm_dismiss_prepared(session, args.proposal)
     return manager.gm_dismiss(session, args.proposal)
 
 

@@ -15,7 +15,7 @@ from factory.application.errors import Environment, Refused, Usage, action, comm
 from factory.application.intent import _alone_with, _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
 from factory.application.keys import _session_for, _with_key
 from factory.application.recording import (
-    _as, _pushed_or_not, _signer, _write, push_if_ahead, records_of, refuse_unless_shown, REMOTE,
+    _as, _pushed_or_not, _signer, _write, not_with_a_draft, push_if_ahead, records_of, refuse_unless_shown, REMOTE, states_shown,
 )
 from factory.application.session import end_if_spent
 from factory.records import new_record_id
@@ -79,10 +79,9 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, dr
         plan = plan_module.read_plan(context.project, found.head, plan_id)
         for line in plan_module.summary_lines(context.project, found.head, plan):
             context.report.note(line)
-        covers = plan_module.plan_covers(context.project, found.head, plan)
+        approves = _cover_lines(context, found.head, plan_id)
     except status_module.ArtifactError as exc:
         raise Refused("draft_refused", f"nothing merged, nothing signed: {exc}", None, data) from None
-    approves = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
     typed = f"approve plan {plan_id}{_from_words(from_draft, draft_head)}"
     if session_only:             # the gate counts the owner commit of a draft only if the policy lists `states` (ADR-0022, decision 1)
         _session_for(context, "states", command(context.command(typed)))
@@ -92,6 +91,11 @@ def _approve_plan_draft(context: Context, key, plan_id: str, from_draft: str, dr
                              shown=approves)
     return _ended_if_spent(context, in_session, _sign_merged_draft(context, found, merged, data, sign, f"approve plan {plan_id}",
                                                                    f"plan status {plan_id}", {"tasks": plan_module.task_ids(plan)}, approves))
+
+
+def _cover_lines(context: Context, commit: str, plan_id: str) -> list[str]:
+    covers = plan_module.plan_covers(context.project, commit, plan_module.read_plan(context.project, commit, plan_id))
+    return [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
 
 
 def _plan_session(context: Context, plan: dict[str, Any], typed: str):
@@ -107,17 +111,19 @@ def _ended_if_spent(context: Context, in_session, result: Result) -> Result:
 
 
 def approve_plan(context: Context, plan: str, note: str | None = None, from_draft: str | None = None, poll: float = 30,
-                 session_only: bool = False, draft_head: str | None = None) -> Result:
-    """Approves a plan: one signature for the frame, the plan and every task (FR-181); with --session in a session (ADR-0022)."""
+                 session_only: bool = False, draft_head: str | None = None, shown: str | None = None) -> Result:
+    """Approves a plan: one signature for the frame, the plan and every task (FR-181); with --session in a session (ADR-0022); `shown`: `states_shown`."""
     key = None if session_only else _with_key(context, "human")
     _from_words(from_draft, draft_head)          # refuses a head without a draft, or one that is no commit
     plan_id = _plan_id(plan)
     if from_draft:
+        not_with_a_draft(shown)
         with _alone_with(context, from_draft):
             return _approve_plan_draft(context, key, plan_id, from_draft, draft_head, note, poll, session_only)
     in_session = (_plan_session(context, plan_module.read_plan(context.project, context.head, plan_id), f"approve plan {plan_id}")
                   if session_only else None)
-    done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note, session=in_session)
+    done = approve_plan_states(context.project, key, plan_id, note, show=context.report.note, session=in_session,
+                               shown=states_shown(shown, context.head, lambda commit: _cover_lines(context, commit, plan_id)))
     data = {name: done[name] for name in ("plan", "approval", "written", "covers", "tasks")}
     go_on = command(context.command(f"plan status {plan_id}"))
     if not done["written"]:

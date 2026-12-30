@@ -81,7 +81,7 @@ def test_the_catalog_holds_every_role_of_the_owners_decision_with_purpose_scope_
     assert answer.code == 0, answer
     found = {r["key"]: r for r in answer.json["data"]["roles"]}
     assert list(found) == ["analyst", "architect", "planner", "ux-ui-designer", "test-designer", "implementer", "reviewer", "security-engineer",
-                           "devops-release", "performance-engineer", "accessibility-reviewer", "technical-writer", "verifier", "general-manager"]
+                           "devops-release", "performance-engineer", "accessibility-reviewer", "technical-writer", "verifier", "general-manager", "operations-manager", "assistant"]
     assert all(r["purpose"] and r["rule"] and r["writes"] for r in found.values())
     assert found["verifier"]["stage"] == "ci" and found["verifier"]["reads"] == [] and found["verifier"]["built"] is True
     assert found["test-designer"]["reads"] == ["requirement", "task"]                        # never code (SR-051, item 8)
@@ -91,6 +91,8 @@ def test_the_catalog_holds_every_role_of_the_owners_decision_with_purpose_scope_
     assert found["security-engineer"]["configured"] == {"model": None, "provider": None, "credential": "not set"}
     assert {r["built"] for k, r in found.items() if k in ("architect", "devops-release", "technical-writer")} == {False}
     assert found["general-manager"]["built"] is True and found["general-manager"]["stage"] == "portfolio"          # B.4, ADR-0021
+    assert found["operations-manager"]["built"] is True and found["operations-manager"]["stage"] == "portfolio"     # above the team (ADR-0029)
+    assert {"any key", "any credential", "a page token"} <= set(found["operations-manager"]["never_sees"]) & set(found["general-manager"]["never_sees"])
     assert found["security-engineer"]["built"] is True and found["security-engineer"]["reads"][-1] == "dependency_files"
     shown = made.factory("roles")
     assert "Reviewer" in shown.out and "gpt-5" in shown.out and "FACTORY_REVIEWER_KEY" not in shown.out

@@ -28,7 +28,8 @@ CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
          "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph",
          "workflow": "/v0/projects/trusscalc/workflow", "plans": "/v0/projects/trusscalc/plans", "lifecycle": "/v0/projects/trusscalc/lifecycle", "session": "/v0/session",
-         "drafts": "/v0/projects/trusscalc/drafts", "draft": "/v0/projects/trusscalc/drafts/TASK-0003"}
+         "drafts": "/v0/projects/trusscalc/drafts", "draft": "/v0/projects/trusscalc/drafts/TASK-0003",
+         "network": "/v0/projects/trusscalc/network", "network-node": "/v0/projects/trusscalc/network/requirement.REQ-0001"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command", "plan")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}
@@ -365,7 +366,8 @@ def test_the_old_address_of_the_frontend_redirects_to_the_root(served):
 # ------------------------------------------------- the registry of projects (IR-030, RC-012)
 
 REGISTRY_PATHS = {"projects": "/v0/projects", "portfolio": "/v0/portfolio", "session": "/v0/projects/trusscalc/session",
-                  "proposals": "/v0/proposals"}
+                  "proposals": "/v0/proposals", "general manager": "/v0/manager", "operations manager": "/v0/projects/trusscalc/manager",
+                  "memory": "/v0/memory", "project memory": "/v0/projects/trusscalc/memory", "agents": "/v0/agent-registry", "settings": "/v0/settings"}
 
 
 def two_projects(tmp_path, monkeypatch, capsys):

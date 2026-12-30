@@ -1,10 +1,10 @@
 // The frame around every screen: the navigation on the left, the bar at the top, the status bar at the bottom.
 import type {ReactNode} from 'react'
 import type {Portfolio} from '../generated/portfolio'
-import {Availability,useShowPlanned} from './Availability'
+import {Availability,useShowPlanned,type Part} from './Availability'
 import {readOnly} from './data'
-import {Icon,Logo} from './Icon'
-import {WORKSPACE,nameOf,sectionsOf,unbuilt,type Section} from './navigation'
+import {Icon} from './Icon'
+import {FACTORY_CORE,OWN,WORKSPACE,nameOf,sectionsOf,unbuilt,type Section} from './navigation'
 import {link,type Route} from './route'
 import {when} from './shared'
 
@@ -12,27 +12,29 @@ type Row = Portfolio['projects'][number]
 type Place = {route:Route, rows?:Row[]}
 
 const PLAN_ONLY = (screen:string) => Object.hasOwn(unbuilt,screen)
-const HIDDEN = (screen:string) => readOnly && screen === 'intent'           // the public view writes no intent (FR-194)
+const HIDDEN = (screen:string) => readOnly && (screen === 'intent' || OWN.includes(screen))       // the public view writes nothing (FR-194)
 
-export function Navigation({route,rows,projects = []}:Place & {projects?:string[]}) {
+// `source`: whether the projects could be read.
+export function Navigation({route,rows,projects = [],source}:Place & {projects?:string[], source?:Part}) {
   const planned = useShowPlanned()
   const waiting = (project?:string) => rows?.filter(row => !project || row.project.id === project).reduce((sum,row) => sum + row.waiting.length, 0)
   const listed = new Set([...projects, ...(route.project ? [route.project] : [])])     // the chosen one, also while no project is read
   const entries = (sections:Section[], project?:string) => sections.map(({name,icon,screens}) => {
-    const first = screens.find(screen => !PLAN_ONLY(screen)) ?? (planned ? screens[0] : undefined), count = screens[0] === 'decisions' && waiting(project)
+    const first = screens.find(screen => !PLAN_ONLY(screen) && !HIDDEN(screen)), count = screens[0] === 'decisions' && waiting(project)
     return first && <a key={name} href={link({screen:first, project, query:route.query})}
       aria-current={project === route.project && screens.includes(route.screen) ? 'page' : undefined}>
-      <Icon of={icon}/><span>{name}</span>{!!count && <small className="counter" title="What waits for a decision">{count}</small>}
-      {screens.every(PLAN_ONLY) && <small className="later">{unbuilt[first].decision ?? 'Planned'}</small>}</a>
+      <Icon of={icon}/><span>{name}</span>{!!count && <small className="counter" title="What waits for a decision">{count}</small>}</a>
   })
   return <aside className="side">
-    <a className="brand" href={link({query:route.query})}><Logo/>Factory</a>
-    <nav aria-label="Factory">
+    <a className="brand" href={link({query:route.query})}>SYNAPT</a>
+    <nav aria-label="Workspace and projects">
       <Group name="Workspace">{entries(WORKSPACE)}</Group>
       <Group name="Projects">{[...listed].map(id => <div key={id} className="tree">
         <a className="project" href={link({screen:'project', project:id, query:route.query})} aria-current={id === route.project ? 'true' : undefined}>
           <Icon of="projects"/><span>{id}</span></a>
-        {id === route.project && entries(sectionsOf(id),id)}</div>)}</Group>
+        {id === route.project && entries(sectionsOf(id),id)}</div>)}
+        {source?.state === 'unavailable' ? <Availability state="unavailable"/> : source && !projects.length && <Availability state="no_data"/>}
+        {planned && <div className="core"><Icon of="projects"/><span>{FACTORY_CORE.name}<br/><Availability state="planned" text={FACTORY_CORE.waits}/></span></div>}</Group>
     </nav>
   </aside>
 }

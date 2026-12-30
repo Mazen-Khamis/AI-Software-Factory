@@ -1,0 +1,823 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/memory.schema.json",
+  "title": "the memory of the workspace or of one project as a graph, with its counts",
+  "description": "Part of the contract factory/command-center/0. Added with RC-025. Derived from the records at every look: no model, nothing stored, nothing guessed. The owner's own view on this machine: it holds every registered project whatever its confidentiality, is no tool of a manager and is in no public export.",
+  "type": "object",
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; project and identifier, unique in the workspace"
+          },
+          "kind": {
+            "enum": [
+              "project",
+              "requirement",
+              "decision",
+              "finding"
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "ref": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the identifier in the project; a finding is the identifier of its review and its number"
+          },
+          "text": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the words of the record or file, unchanged"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the age: when the record was written, or when the file changed last"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "file",
+                  "record"
+                ],
+                "x-status": "Implemented",
+                "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+              },
+              "path": {
+                "type": "string",
+                "x-status": "Implemented",
+                "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$",
+                "x-status": "Implemented",
+                "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "commit"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the file on the default branch or the record on the records branch the node is read from"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "blocking",
+                  "should",
+                  "note"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; of a finding"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the file a finding names"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "project",
+          "ref",
+          "text",
+          "at",
+          "source",
+          "task",
+          "run",
+          "severity",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "to": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "kind": {
+            "enum": [
+              "belongs_to",
+              "concerns"
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `concerns` a requirement, through its task; `belongs_to` the project"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+    },
+    "left_out": {
+      "type": "object",
+      "properties": {
+        "requirement": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "decision": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "finding": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        }
+      },
+      "required": [
+        "requirement",
+        "decision",
+        "finding"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the nodes beyond the newest 200 of their kind"
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "requirements": {
+            "type": "integer",
+            "minimum": 0,
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "day": {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                  },
+                  "input_tokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; null where no run reported it, never zero"
+                  },
+                  "output_tokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                  },
+                  "without_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose tokens are not in the sums"
+                  },
+                  "estimated_cost_usd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; an estimate, not billed; null where no cost is known"
+                  },
+                  "without_estimate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose cost is not in the sum: it is then a lower bound"
+                  }
+                },
+                "required": [
+                  "runs",
+                  "input_tokens",
+                  "output_tokens",
+                  "without_tokens",
+                  "estimated_cost_usd",
+                  "without_estimate"
+                ],
+                "additionalProperties": false,
+                "x-status": "Implemented",
+                "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+              },
+              "month": {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                  },
+                  "input_tokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; null where no run reported it, never zero"
+                  },
+                  "output_tokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                  },
+                  "without_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose tokens are not in the sums"
+                  },
+                  "estimated_cost_usd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; an estimate, not billed; null where no cost is known"
+                  },
+                  "without_estimate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose cost is not in the sum: it is then a lower bound"
+                  }
+                },
+                "required": [
+                  "runs",
+                  "input_tokens",
+                  "output_tokens",
+                  "without_tokens",
+                  "estimated_cost_usd",
+                  "without_estimate"
+                ],
+                "additionalProperties": false,
+                "x-status": "Implemented",
+                "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+              }
+            },
+            "required": [
+              "day",
+              "month"
+            ],
+            "additionalProperties": false,
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          }
+        },
+        "required": [
+          "project",
+          "requirements",
+          "cost"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+    },
+    "totals": {
+      "type": "object",
+      "properties": {
+        "requirements": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "day": {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                },
+                "input_tokens": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; null where no run reported it, never zero"
+                },
+                "output_tokens": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                },
+                "without_tokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose tokens are not in the sums"
+                },
+                "estimated_cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; an estimate, not billed; null where no cost is known"
+                },
+                "without_estimate": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose cost is not in the sum: it is then a lower bound"
+                }
+              },
+              "required": [
+                "runs",
+                "input_tokens",
+                "output_tokens",
+                "without_tokens",
+                "estimated_cost_usd",
+                "without_estimate"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            },
+            "month": {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                },
+                "input_tokens": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; null where no run reported it, never zero"
+                },
+                "output_tokens": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+                },
+                "without_tokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose tokens are not in the sums"
+                },
+                "estimated_cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; an estimate, not billed; null where no cost is known"
+                },
+                "without_estimate": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; the runs whose cost is not in the sum: it is then a lower bound"
+                }
+              },
+              "required": [
+                "runs",
+                "input_tokens",
+                "output_tokens",
+                "without_tokens",
+                "estimated_cost_usd",
+                "without_estimate"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            }
+          },
+          "required": [
+            "day",
+            "month"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        }
+      },
+      "required": [
+        "requirements",
+        "cost"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; what `portfolio` does not hold; the cost is of the day and the month in UTC, with the managers and the assistant"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; null where the whole project cannot be read"
+          },
+          "folder": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "code": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          },
+          "text": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+          }
+        },
+        "required": [
+          "project",
+          "folder",
+          "code",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; what could not be read; the others answer"
+    },
+    "parts": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "requirements": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "decisions": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "findings": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; `factory.application.memory`, from the records and the default branch of each project"
+        }
+      },
+      "required": [
+        "projects",
+        "requirements",
+        "decisions",
+        "findings",
+        "cost"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-201; ADR-0029, point 5; FR-161: whether each part has a value, and if not, why; a reason beside `available` says what is missing"
+    }
+  },
+  "required": [
+    "nodes",
+    "edges",
+    "left_out",
+    "projects",
+    "totals",
+    "errors",
+    "parts"
+  ],
+  "additionalProperties": false
+}

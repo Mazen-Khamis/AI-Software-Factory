@@ -4,7 +4,8 @@ import {Fragment,useCallback,useState,type ReactNode} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import type {Envelope} from '../generated/envelope'
 import type {Workflow} from '../generated/workflow'
-import {NOT_IN_SNAPSHOT,readOnly,type Loaded} from './data'
+import {Availability,sourceOf} from './Availability'
+import {readOnly,type Loaded} from './data'
 
 // Reads everything the page shows again; what is there stays until the new answers come.
 export function useRefresh() {
@@ -28,7 +29,7 @@ function breakable(text:string) {
 // that can hold no block below it, such as a title, a command stands without its marks (see `Said`).
 export const when = (text:string) => text.replace(MARKED,'$1').replace(/\b(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z/g,'$1 $2 UTC')
 export const short = (text:string) => text.startsWith('sha256:') ? text.slice(0,19) + '…' : /^[0-9a-f]{40}$/.test(text) ? text.slice(0,7) : text
-export const usd = (value:number) => value.toFixed(2)
+export const usd = (value:number) => value > 0 && value < .01 ? '< 0.01' : value.toFixed(2)      // a small cost is not zero
 
 // A state as a word with its shape and its colour (skill command-center-ui); `tone` is the class of tokens it is drawn in.
 export function Badge({tone,title,children}:{tone?:string, title?:string, children:ReactNode}) {
@@ -122,15 +123,13 @@ export function Next({of}:{of:Envelope['next']}) {
   return <p>Next · {'command' in of ? <Command text={of.command} powershell={of.powershell}/> : <Said text={of.action}/>}</p>
 }
 
-// The loading, missing and error state of a resource (a visitor of the snapshot reads no reason of the core,
+// The loading state of a resource, and "Unavailable" with its reason where it could not be read (a visitor of the snapshot reads no reason of the core,
 // FR-166); `children` draws the normal and the empty state from the data.
 export function Resource<T>({of,title,children}:{of:Loaded<T>, title:string, children:(data:T) => ReactNode}) {
   if (of.state === 'loading') return <p role="status">Loading {title}…</p>
-  if (of.state === 'missing') return <p className="dim">{title}: {NOT_IN_SNAPSHOT}.</p>
-  if (of.state === 'absent') return <p className="dim">{title}: {NOT_AVAILABLE} · this server has no such resource yet.</p>
-  if (of.state === 'error' && readOnly) return <p className="dim">{title}: {NOT_AVAILABLE} in this snapshot.</p>
-  if (of.state === 'error') return <div role="alert"><p>{title} not available: <Said text={of.text}/></p><Next of={of.next}/></div>
-  return <>{of.late && !readOnly && <p role="alert">▲ {title} could not be read again; shown is what was read before. <Said text={of.late}/></p>}{children(of.data)}</>
+  if (of.state === 'error' && !readOnly) return <div role="alert"><p>{title} <Availability state="unavailable"/> <Said text={of.text}/></p><Next of={of.next}/></div>
+  if (of.state !== 'ready') return <p>{title} <Availability state="unavailable" text={sourceOf(of)!.reason!}/></p>
+  return <>{of.late && !readOnly && <p role="alert">{title} <Availability state="unavailable" text="could not be read again; shown is what was read before"/> <Said text={of.late}/></p>}{children(of.data)}</>
 }
 
 export function ready<T>(of:Loaded<T>) {

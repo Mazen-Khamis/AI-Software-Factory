@@ -16,27 +16,19 @@ from __future__ import annotations
 
 import collections
 import json
-import os
 import re
-import urllib.error
-import urllib.request
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from factory import code_graph, local_cache
-from factory.application.scrub import folders, without_paths
+from factory import code_graph
+from factory.application.scrub import folders, for_a_provider
 from factory.center import resources
+from factory.model_access import (  # noqa: F401  the names of the access, for the server and the tests
+    access_from_environment, Access, API_URL, API_VERSION, converse, DEFAULT_MODEL, KEY_VARIABLE, log_use, MAX_TOKENS,
+    MAX_TOOL_ROUNDS, MODEL_VARIABLE, post, ProviderFailed, TOO_MANY_ROUNDS,
+)
 from factory.use import USD_PER_MILLION
 
-KEY_VARIABLE = "FACTORY_ASSISTANT_API_KEY"      # never ANTHROPIC_API_KEY: the coding agent would then bill the API (ADR-0012, proposed)
-MODEL_VARIABLE = "FACTORY_ASSISTANT_MODEL"
-# The address and the default model are data beside this module, the list prices beside `factory.use`: the core names no model and no agent (IR-001).
-PROVIDER = json.loads((Path(__file__).with_name("assistant-provider.json")).read_text(encoding="utf-8"))
-DEFAULT_MODEL, API_URL, API_VERSION = PROVIDER["default_model"], PROVIDER["url"], PROVIDER["version"]
-MAX_TOKENS = 1024                               # of one answer of the model
-TIMEOUT = 60.0                                  # seconds for one call of the provider
-MAX_TOOL_ROUNDS = 5
 MAX_QUESTION = 2000                             # characters
 MAX_HISTORY = 10                                # entries of the conversation that are sent along
 MAX_VIEW = 300
@@ -91,26 +83,8 @@ TOOLS = (
 )
 
 
-@dataclass(frozen=True)
-class Access:
-    """How the assistant reaches its model. Without a key it is not configured."""
-    key: str | None
-    model: str = DEFAULT_MODEL
-    url: str = API_URL
-    log: Path | None = None                     # where the use of each question is kept; None keeps none
-    projects: tuple[str, ...] = ()              # projects that are not open and that the owner listed in the configuration
-
-
-def access_from_environment(log: Path | None = None, projects: tuple[str, ...] = ()) -> Access:
-    return Access(os.environ.get(KEY_VARIABLE) or None, os.environ.get(MODEL_VARIABLE) or DEFAULT_MODEL, log=log, projects=projects)
-
-
 class Unanswered(Exception):
     """A reading function gave no data; the argument says why."""
-
-
-class ProviderFailed(Exception):
-    """The model provider gave no answer. Arguments: a code and words a person can act on, without the key."""
 
 
 # ---------------------------------------------------------------- the tools: each one call of the adapter, which only reads
@@ -223,19 +197,11 @@ READERS: dict[str, Callable[[Any, dict[str, Any]], dict[str, Any]]] = {
 
 def _for_the_provider(adapter, value: Any) -> Any:
     """The value without a place on this machine: a local path is nothing a provider needs. A command loses the option with the
-    folder of the project (`powershell` then says no more than `command`), any other text is cut at a path, as in the public
-    view (`scrub.without_paths`)."""
+    folder of the project, any other text is cut at a path (`scrub.for_a_provider`)."""
     overview = adapter.get("overview")
     shown = overview["data"].get("projects", []) if overview["outcome"] in resources.ANSWERED else []
     here = folders(*(entry["project"]["folder"] for entry in shown if entry["project"].get("folder")), Path.home())
-
-    def told(part: Any) -> Any:
-        if isinstance(part, dict):                          # a key can be data as well: the name of a model
-            return {without_paths(key, here): told(inner) for key, inner in part.items() if key not in ("folder", "powershell")}
-        if isinstance(part, list):
-            return [told(inner) for inner in part]
-        return without_paths(part, here) if isinstance(part, str) else part
-    return told(value)
+    return for_a_provider(value, here)
 
 
 def read(adapter, name: str, given: Any) -> tuple[str, bool]:
@@ -282,55 +248,20 @@ def run_tools(adapter, content: list[dict[str, Any]]) -> tuple[list[dict[str, An
     return results, route
 
 
-# ---------------------------------------------------------------- the model provider
-
-def _failure(status: int, body: bytes, key: str) -> tuple[str, str]:
-    """A code and a sentence for an answer of the provider that is not a success. The key is taken out of its words."""
-    try:
-        said = str(json.loads(body)["error"]["message"])
-    except (ValueError, KeyError, TypeError):
-        said = "no reason given"
-    said = said.replace(key, "[key]")[:300]
-    if status in (401, 403):
-        return "provider_refused_key", f"the model provider refused the key (HTTP {status}); check the variable {KEY_VARIABLE}"
-    if status == 429:
-        return "provider_limit", f"a limit of the model provider is reached (HTTP 429): {said}"
-    if status >= 500:
-        return "provider_unreachable", f"the model provider is not available (HTTP {status})"
-    return "provider_error", f"the model provider answered HTTP {status}: {said}"
-
-
-def post(access: Access, body: dict[str, Any]) -> dict[str, Any]:
-    """One call of the Messages API with the standard library. Raises ProviderFailed."""
-    request = urllib.request.Request(access.url, data=json.dumps(body).encode("utf-8"), method="POST", headers={
-        "x-api-key": access.key, "anthropic-version": API_VERSION, "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            return json.loads(response.read())
-    except urllib.error.HTTPError as exc:
-        raise ProviderFailed(*_failure(exc.code, exc.read(), access.key)) from None
-    except (OSError, ValueError) as exc:        # no connection, a timeout, or an answer that is not JSON
-        raise ProviderFailed("provider_unreachable", f"the model provider did not answer ({type(exc).__name__})") from None
-
+# ---------------------------------------------------------------- the conversation with the model
 
 def ask(access: Access, adapter, messages: list[dict[str, Any]], usage: dict[str, Any], call=post) -> dict[str, Any]:
     """Let the model answer, with at most MAX_TOOL_ROUNDS rounds of tools. `usage` is counted up as the calls are made."""
     route = None
-    while True:
-        reply = call(access, {"model": access.model, "max_tokens": MAX_TOKENS, "system": SYSTEM, "tools": list(TOOLS),
-                              "messages": messages})
-        for kind in ("input_tokens", "output_tokens"):
-            usage[kind] += int((reply.get("usage") or {}).get(kind) or 0)
-        content = reply.get("content") or []
-        if reply.get("stop_reason") != "tool_use":
-            text = "".join(block.get("text", "") for block in content if block.get("type") == "text").strip()
-            return {"answer": text, "navigate": route, "stopped": reply.get("stop_reason")}
-        if usage["rounds"] == MAX_TOOL_ROUNDS:
-            return {"answer": "", "navigate": None, "stopped": "tool_rounds"}
+
+    def tools(content: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        nonlocal route
         results, named = run_tools(adapter, content)
         route = named or route
-        messages = [*messages, {"role": "assistant", "content": content}, {"role": "user", "content": results}]
-        usage["rounds"] += 1
+        return results
+
+    text, stopped = converse(access, SYSTEM, list(TOOLS), messages, usage, tools, call)
+    return {"answer": text, "navigate": None if stopped == TOO_MANY_ROUNDS else route, "stopped": stopped}
 
 
 # ---------------------------------------------------------------- one question, from the body of the request to the envelope
@@ -382,7 +313,7 @@ def answer(access: Access, adapter, messages: list[dict[str, str]], call=post) -
                         adapter.source, "platform")
     finally:
         usage["logged"] = log_use(access.log, usage)
-    if made["stopped"] == "tool_rounds":
+    if made["stopped"] == TOO_MANY_ROUNDS:
         return _refused("assistant_too_many_steps", f"the assistant wanted more than {MAX_TOOL_ROUNDS} rounds of reading and was "
                         "stopped", "ask a narrower question", adapter.source)
     if made["stopped"] == "refusal" or not made["answer"]:
@@ -398,21 +329,6 @@ def answer(access: Access, adapter, messages: list[dict[str, str]], call=post) -
 
 
 # ---------------------------------------------------------------- the use of the assistant, apart from the use of the runs
-
-def log_use(path: Path | None, usage: dict[str, Any]) -> bool:
-    """Add the use of one question to the log: time, model, tokens, rounds. Returns whether it was written."""
-    if path is None or not usage["input_tokens"] + usage["output_tokens"]:
-        return False
-    line = json.dumps({"at": resources.now(), **{key: usage[key] for key in ("model", "input_tokens", "output_tokens", "rounds")}})
-    try:
-        with local_cache.lock_of(path):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8", newline="\n") as log:
-                log.write(line + "\n")
-    except OSError:
-        return False                            # the answer says `logged: false`; a question is not lost for its log
-    return True
-
 
 def use_of(path: Path | None) -> dict[str, Any] | None:
     """The sums of the log per model, each with an estimate where the list price of the model is known. None: no log is kept."""
