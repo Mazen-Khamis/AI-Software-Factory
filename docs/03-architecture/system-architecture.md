@@ -23,6 +23,7 @@ The decisions D1 to D5 are proposed here, each on the basis of tests in [experim
 | [ADR-0027](adr/ADR-0027-prepared-actions.md) | The General Manager prepares actions; the person confirms, the core acts (accepted) |
 | [ADR-0028](adr/ADR-0028-frontend-libraries-of-the-v7-concept.md) | The libraries of the frontend for the V7 concept: React Router, TanStack Query, Radix UI, Playwright, Cytoscape.js, ECharts; no Monaco, Storybook or Tailwind yet; the backend unchanged (accepted) |
 | [ADR-0029](adr/ADR-0029-project-creation-and-operations-manager.md) | A project is created from the command center with its repository, by the core with the owner's GitHub login; every project has an Operations Manager (accepted) |
+| [ADR-0030](adr/ADR-0030-project-grant-at-server-start.md) | A grant signed with the human key at the start of a session lets the browser create a bounded number of open projects from one frame template (accepted) |
 
 The other decisions are listed in section 7.
 
