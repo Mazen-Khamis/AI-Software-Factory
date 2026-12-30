@@ -2,18 +2,51 @@
 // the checks of GitHub, the plans with their budgets, the last stops with their reason, and how long the runs took. Everything is
 // read again when the event stream of the server says that something moved.
 import {useCallback} from 'react'
+import type {Overview as OverviewData} from '../generated/overview'
+import type {Portfolio} from '../generated/portfolio'
 import type {Plans as PlansData} from '../generated/plans'
 import type {Project} from '../generated/project'
 import type {Workflow} from '../generated/workflow'
+import {Availability,useShowPlanned} from './Availability'
 import {Card} from './Card'
 import {readOnly,useResource} from './data'
 import {Drawing} from './Drawing'
-import {Budget,PLAN_STATES} from './Plans'
+import {rowsOf,type Rows} from './Overview'
+import {Budget,PLAN_STATES,Process,useLive} from './Plans'
 import {link} from './route'
 import {AgentJob,JobNow,NextStep,OnGitHub,State} from './Run'
-import {Badge,LastStop,Resource,Status,Value,ready,when} from './shared'
+import {Badge,LastStop,Light,Resource,Status,Value,either,ready,usd,when} from './shared'
 
 type Place = {project:string, query:string}
+
+// What no record measures yet, with its definition (concept V7): planned, and never a figure.
+const PERFORMANCE = [['Cost per completed task','cost of all its runs and checks, failed attempts included'], ['Lead time','from the acceptance of a task to its merge'],
+  ['First-pass rate','tasks whose first verification passed'], ['Time of the owner','minutes of review and decision per task'], ['Rework rate','tasks that needed another attempt after a verification']]
+
+// All projects in one table, and the choice of one; then what is only planned.
+export function AtAGlance({portfolio,overview,project,query}:Rows & {project?:string, query:string}) {
+  const rows = rowsOf({portfolio,overview}), planned = useShowPlanned()
+  const choice = (name:string, id?:string) => <a key={name} className="button" href={link({screen:'operations', project:id, query})} aria-current={project === id ? 'true' : undefined}>{name}</a>
+  return <>
+    {rows && rows.length > 1 && <nav className="controls" aria-label="Projects shown">{choice('All projects')}{rows.map(row => choice(row.project.id,row.project.id))}</nav>}
+    <Card title="At a glance"><Resource of={either(portfolio,overview)} title="Projects">{() => !rows?.length ? <p className="dim">No project to show.</p> :
+      <table><thead><tr>{['Project','State','Open runs','Merged','Decisions due','Last activity',...(readOnly ? [] : ['Session']),'Estimated USD'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+        <tbody>{rows.filter(row => !project || row.project.id === project).map(row => <Glance key={row.project.id} row={row} query={query} cost={ready(overview)?.projects?.find(one => one.project.id === row.project.id)?.estimated_cost_usd}/>)}</tbody></table>}</Resource></Card>
+    {planned && <details className="planned-list"><summary>◌ Planned · performance</summary><Availability state="planned" text="no record measures these yet"/>
+      <dl className="facts">{PERFORMANCE.map(([name,means]) => <div key={name}><dt>{name}</dt><dd>{means}</dd></div>)}</dl></details>}
+  </>
+}
+
+type Row = Portfolio['projects'][number] | NonNullable<OverviewData['projects']>[number]
+
+function Glance({row,query,cost}:{row:Row, query:string, cost?:number|string|null}) {
+  const id = row.project.id, session = 'session' in row ? row.session : undefined
+  return <tr><td><a href={link({screen:'operations', project:id, query})}>{id}</a></td><td><Light of={row.light}/></td><td className="number"><Value of={row.runs.open}/></td><td className="number"><Value of={row.runs.merged}/></td>
+    <td className="number"><a href={link({screen:'decisions', project:id, query})}><Value of={Array.isArray(row.waiting) ? row.waiting.length : row.waiting}/></a></td><td><Value of={row.last_activity?.at} format={when}/></td>
+    {!readOnly && <td>{!session ? <Value of={undefined}/> : <a href={link({screen:'session', project:id, query})}>{session.open ? <>◐ until <Value of={session.valid_until} format={when}/></> : '◇ none open'}</a>}</td>}
+    <td className="number"><Value of={cost} format={value => typeof value === 'number' ? usd(value) : value}/></td></tr>
+}
+
 const pathOf = ({project}:Place) => 'projects/' + encodeURIComponent(project)
 
 export function Operations({named,...place}:Place & {named:boolean}) {
@@ -49,9 +82,12 @@ function PlanLines({plans,place}:{plans:PlansData['plans'], place:Place}) {
     <div className="row"><a href={link({screen:'plans', ...place, plan:plan.plan})}>{plan.plan}</a><Badge tone={PLAN_STATES[plan.state.code]?.tone}>{PLAN_STATES[plan.state.code]?.word ?? plan.state.code}</Badge></div>
     <p>{plan.goal}</p>
     <Budget of={plan}/>
+    {!readOnly && plan.state.code !== 'finished' && <Live plan={plan.plan} query={place.query}/>}
     <ul className="queue">{plan.tasks.map(task => <li key={task.id}>{task.id} · {task.purpose}<br/><Status of={task.status}/> <span className="dim">attempts {task.attempts} of {plan.attempts_max}
       {task.after.length > 0 && ' · after ' + task.after.join(', ')}</span></li>)}</ul></article>)}</>
 }
+
+const Live = ({plan,query}:{plan:string, query:string}) => <Process read={useLive(plan,query)}/>
 
 // Why a task or a plan last stopped, latest first (ADR-0024).
 function Stops({work,plans}:{work:Workflow, plans:PlansData['plans']}) {

@@ -4,7 +4,7 @@
 import type {Drawing} from './Icon'
 
 export const screens:Record<string,string> = {
-  mission:'Overview', projects:'Projects', 'new-project':'New project', 'general-manager':'General Manager', registry:'Agent Registry', connections:'Settings', network:'Network', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Engineering', traceability:'Traceability', graph:'Graph', operations:'Live Operations', releases:'Tasks & Releases', workflows:'Workflows',
+  mission:'Overview', projects:'Projects', 'new-project':'New project', 'general-manager':'General Manager', registry:'Agent Registry', connections:'Settings', network:'Engineering', decisions:'Decisions', drafts:'Drafts', plans:'Plans', engineering:'Chains', operations:'Live Operations', releases:'Tasks & Releases', workflows:'Workflows',
   evidence:'Evidence', activity:'Activity', agents:'Agents', costs:'Costs'
 }
 // The owner's own screens: a public export has no address of one (FR-166).
@@ -39,7 +39,7 @@ export const WORKSPACE:Section[] = [
 ]
 export const PROJECT:Section[] = [
   {name:'Overview', icon:'overview', screens:['project','session','settings']},
-  {name:'Engineering', icon:'engineering', screens:['engineering','network','traceability','graph','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
+  {name:'Engineering', icon:'engineering', screens:['network','engineering','drafts','intent','verification','re-verify','architecture','repositories','knowledge']},
   {name:'Operations', icon:'activity', screens:[...OPERATIONS,'releases','agents','team','flow']},
   {name:'Decisions', icon:'decisions', screens:['decisions']}
 ]

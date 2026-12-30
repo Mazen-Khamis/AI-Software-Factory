@@ -5,13 +5,14 @@ import type {ReactNode} from 'react'
 import type {Inbox as InboxData} from '../generated/inbox'
 import {Act,ActOnStates} from './Act'
 import {ChangeActions} from './Change'
-import {Brief} from './Brief'
+import {Brief,OPTIONS} from './Brief'
 import {Card} from './Card'
 import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
 import {JobNow,type RunRow} from './Run'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
+import {CLASS_LABEL,operations} from './actions'
 import {Badge,Command,Resource,Said,Value,ready,when} from './shared'
 
 type Item = InboxData['items'][number]
@@ -28,8 +29,11 @@ export function Inbox({project,query,overview}:{project?:string, query:string, o
       const items = ofScope(inbox)
       if (!items.length) return <p className="dim">Nothing waits{!readOnly && ' for you'}. Plans and states to approve, changes to approve, blockers, changes ready to merge, open runs and plans to run appear here.</p>
       const full = overview ? items.slice(0,1) : items, rest = overview ? items.slice(1) : []
-      const projects = [...new Set(full.map(item => item.project))]
-      return <>{projects.map(id => <ProjectItems key={id} project={id} inbox={loaded} items={full.filter(item => item.project === id)} query={query} open={!overview}/>)}
+      const listed = (some:Item[]) => [...new Set(some.map(item => item.project))].map(id =>
+        <ProjectItems key={id} project={id} inbox={loaded} items={some.filter(item => item.project === id)} query={query} opened={overview ? undefined : first}/>)
+      const groups = CLASSES.map(([name,means]) => ({name, means, items:full.filter(item => classOf(item) === name)})).filter(group => group.items.length)
+      const first = groups[0].items[0]
+      return <>{overview || readOnly ? listed(full) : groups.map(({name,means,items}) => <div key={name} className="group-of"><h3>{CLASS_LABEL[name]} · {items.length}</h3><p className="dim">{means}</p>{listed(items)}</div>)}
         {rest.length > 0 && <article><h3>Then, in the order of the core</h3><ul className="queue">{rest.map(item => <li key={keyOf(item)}>
           <Badge tone={toneOf(item)}>{KINDS[item.kind]}</Badge> <a href={link({screen:'decisions', project:item.project, query})}>{item.project} · {item.plan ?? item.task}</a>
           <br/><span className="dim"><Said text={item.reason}/></span></li>)}</ul></article>}</>
@@ -37,12 +41,18 @@ export function Inbox({project,query,overview}:{project?:string, query:string, o
   </Card>
 }
 
-type ItemsProps = {project:string, inbox:Loaded<InboxData>, items:Item[], query:string, open:boolean}
+// What the first way out of an item needs, as the action catalog of the core says it: the two groups of the inbox.
+const CLASSES = [['approval_required','Needs your signature: with the key of an open session, or with your own key in the terminal.'],
+  ['pre_authorised','Needs no new signature: what it rests on is approved. It only has to be started.']] as const
+const classOf = (item:Item) => operations[OPTIONS[item.kind][0]].class
 
-function ProjectItems({project,inbox,items,query,open}:ItemsProps) {
+// `opened`: the item whose brief stands open.
+type ItemsProps = {project:string, inbox:Loaded<InboxData>, items:Item[], query:string, opened?:Item}
+
+function ProjectItems({project,inbox,items,query,opened}:ItemsProps) {
   const session = useSession(project,query)
   const runs = ready(useResource('project', 'projects/' + encodeURIComponent(project) + query))?.runs
-  return <>{items.map(item => <WaitingItem key={keyOf(item)} item={item} {...{inbox,query,open}} session={ready(session)}
+  return <>{items.map(item => <WaitingItem key={keyOf(item)} item={item} {...{inbox,query}} open={item === opened} session={ready(session)}
     row={runs?.find(run => run.run === item.run)}/>)}</>
 }
 
@@ -50,6 +60,9 @@ const toneOf = (item:Item) => item.kind === 'blocker' ? 'blocked' : 'attention'
 
 // What an item is about, whatever its record or its kind becomes: a change that is approved stays the same item, to be merged.
 const keyOf = (item:Item) => item.kind === 'blocker' ? item.record : item.plan ? item.kind + item.plan : item.run ?? item.task
+
+// The node of the engineering network an item is about.
+const nodeOf = (item:Item) => item.plan ? 'plan.' + item.plan : item.run ? 'run.' + item.run : 'task.' + item.task
 
 function WaitingItem({item,inbox,query,open,row,session}:{item:Item, query:string, open:boolean, inbox:Loaded<InboxData>, row?:RunRow, session?:Session}) {
   const ids = {project:item.project, task:item.task, run:item.run ?? undefined, plan:item.plan ?? undefined, blocker:item.record ?? undefined}
@@ -61,7 +74,7 @@ function WaitingItem({item,inbox,query,open,row,session}:{item:Item, query:strin
         <a href={link({screen:'project', project:item.project, task:item.task, run:item.run ?? undefined})}>{item.project} · {item.task} ↗</a>}</div>
     <p><Said text={item.reason}/></p>
     <p className="dim">Run <Value of={item.run}/> · Record <Value of={item.record}/> · Since <Value of={item.since} format={when}/> ·
-      Decision by <Value of={item.decision_by}/></p>
+      Decision by <Value of={item.decision_by}/> · <a href={link({screen:'network', project:item.project, query, node:nodeOf(item), view:'focus'})}>In the network →</a></p>
     <JobNow of={item.job} refusal={item.refusal}/>
     <Brief item={item} query={query} open={open}/>
     <div className="controls">

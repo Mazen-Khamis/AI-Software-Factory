@@ -6,7 +6,7 @@ import {fixture,fixtureFor,render,serve} from './harness'
 afterEach(() => vi.unstubAllGlobals())
 
 // Every screen in every state, drawn from the fixtures of the contract: no exception, and the state is said (FR-164, FR-167, QR-024).
-const routes = [...Object.keys(screens).filter(screen => screen !== 'new-project').map(screen => ({screen, query:'', ...(['engineering','traceability','graph','releases','network'].includes(screen) && {project:'trusscalc'})})),
+const routes = [...Object.keys(screens).filter(screen => screen !== 'new-project').map(screen => ({screen, query:'', ...(['engineering','releases','network'].includes(screen) && {project:'trusscalc'})})),
   {screen:'project', project:'trusscalc', query:''}, {screen:'intent', project:'trusscalc', query:''}, {screen:'session', project:'trusscalc', query:''}]
 
 describe.each(routes)('screen $screen', route => {

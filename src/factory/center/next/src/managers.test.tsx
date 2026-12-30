@@ -80,7 +80,7 @@ it('FR-197 an answer is text, with its lines and without any HTML, and its sourc
   expect(turn.querySelectorAll('button')).toHaveLength(0)
   const at = [...turn.querySelectorAll('.sources a')].map(node => parse(node.getAttribute('href')!))
   expect(at.map(({screen,run,plan,task}) => [screen, run ?? plan ?? task])).toEqual([['project','RUN-20261202T140733Z-a81c27'],['plans','PLN-20261213T100000Z-1a2b3c'],['engineering','TASK-0002'],
-    ['traceability',undefined],['decisions',undefined],['evidence',undefined]])
+    ['network',undefined],['decisions',undefined],['evidence',undefined]])
   expect(at.every(route => route.project === 'trusscalc')).toBe(true)
   page.unmount()
 })

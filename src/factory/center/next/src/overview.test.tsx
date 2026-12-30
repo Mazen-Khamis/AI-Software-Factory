@@ -4,7 +4,7 @@ import {App,View} from './App'
 import {button,click,fixture,fixtureFor,render,serve} from './harness'
 import {signaturesOf} from './Signatures'
 
-const view = (screen:string, project?:string) => render(<View route={{screen, project, query:''}}/>)
+const view = (screen:string, project?:string, view?:string) => render(<View route={{screen, project, view, query:''}}/>)
 const card = (container:Element, title:string) => [...container.querySelectorAll('section')].find(node => node.querySelector('h2')?.textContent?.startsWith(title))!
 const items = fixture('inbox.normal').data.items
 
@@ -44,7 +44,7 @@ it('FR-164 the brief of a change has the six parts: evidence and cost of this ve
   const brief = [...page.container.querySelectorAll('article')].find(node => node.textContent!.includes('Change to approve'))!.querySelector('.brief')!
   const parts = Object.fromEntries([...brief.querySelectorAll('.facts > div')].map(row => [row.querySelector('dt')!.textContent![0], row.querySelector('dd')!.textContent!]))
   expect(Object.keys(parts)).toEqual(['1','2','3','4','5','6'])
-  expect(parts[2]).toBe('Approve the change · Reject the change · or leave it waiting')
+  expect(parts[2]).toMatch(/Approve the change · Signs the change.*Reject the change · Signs the rejection.*Or leave it waiting/)
   expect(parts[3]).toMatch(/PLANNED.*G-12/)
   expect(parts[4]).toContain('EV-20261202T143958Z-b3a7c4')
   expect(parts[4]).toContain('REV-20261124T204452Z-5e6f72')
@@ -77,8 +77,8 @@ it('FR-161 every signature stands once, latest first, with everything it covers 
 
 it('FR-161 a project without a signature says what would appear', async () => {
   serve(url => fixtureFor(url,{lifecycle:'empty'}))
-  const page = await view('decisions','trusscalc')
-  expect(card(page.container,'Recent signatures').textContent).toContain('Nothing is signed yet')
+  const page = await view('decisions','trusscalc','history')
+  expect(card(page.container,'Decision history').textContent).toContain('Nothing is signed yet')
   page.unmount()
 })
 
@@ -95,4 +95,27 @@ it('the planned parts of a brief leave with "Show planned"', async () => {
   expect(brief()).toContain('6 · If nobody decides')
   page.unmount()
   location.hash = ''
+})
+
+it('FR-161 the inbox is grouped by what an item needs, as the action catalog of the core says it, and every item stands once', async () => {
+  serve(url => fixtureFor(url))
+  const page = await view('decisions'), groups = [...page.container.querySelectorAll('.group-of')]
+  expect(groups.map(group => group.querySelector('h3')!.textContent)).toEqual(['Approval required · ' + items.length])
+  expect(groups[0].querySelectorAll('article')).toHaveLength(items.length)
+  page.unmount()
+  serve(url => fixtureFor(url,{inbox:'plans'}))
+  const plans = await view('decisions')
+  expect([...plans.container.querySelectorAll('.group-of > h3')].map(node => node.textContent)).toEqual(['Approval required · 1','Pre-authorised · 1'])
+  plans.unmount()
+})
+
+it('FR-161 FR-190 a draft whose next step is the owner\'s stands in the inbox, no other one does; the history holds every signature', async () => {
+  serve(url => fixtureFor(url))
+  const page = await view('decisions','trusscalc'), drafts = fixture('drafts.normal').data.drafts as {task:string, waits_for:string|null}[]
+  expect([...card(page.container,'Drafts that wait').querySelectorAll('li a')].map(node => node.textContent)).toEqual(drafts.filter(draft => draft.waits_for === 'owner').map(draft => draft.task))
+  page.unmount()
+  const history = await view('decisions','trusscalc','history')
+  expect(card(history.container,'Decision history').querySelectorAll('.signatures > li')).toHaveLength(signaturesOf(fixture('lifecycle.normal').data).length)
+  expect(history.text()).toContain('Approved by the plans of trusscalc')
+  history.unmount()
 })

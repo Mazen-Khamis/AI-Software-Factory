@@ -116,6 +116,30 @@ summary::marker {color:var(--fn)}
 .explorer {display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:20px}
 .explorer h3 {margin-top:0}
 .legend {margin:16px 0;padding:0;list-style:none;color:var(--dim)}
+.explorer.network {margin-top:16px;align-items:start}
+.network .movable .drawing {height:min(780px,calc(100vh - 170px));min-height:460px}
+.inspector {position:sticky;top:72px;max-height:calc(100vh - 118px);overflow:auto;padding:4px 16px 16px;border-left:1px solid var(--rule)}
+.inspector h3 {overflow-wrap:anywhere}
+.inspector h4 {margin:16px 0 4px;font-size:13px}
+.inspector ol {margin:4px 0;padding-left:20px}
+.inspector li+li {margin-top:6px}
+.inspector pre {max-height:320px}
+.inspector .facts {margin:12px 0}
+.ways {display:flex;gap:4px 16px;flex-wrap:wrap}
+.number {text-align:right}
+td.number {font:12.5px/1.6 var(--m)}
+.layers th[scope=rowgroup] {background:var(--soft)}
+.trace {table-layout:fixed;font-size:12.5px}
+.trace td,.trace th {padding:8px 10px;overflow-wrap:anywhere}
+.trace tbody th {font:12.5px/1.5 var(--s);text-transform:none;letter-spacing:0;color:var(--ink)}
+.trace td>div+div {margin-top:8px}
+[aria-current=true].button {background:var(--tint);color:var(--fn);border-color:var(--fn)}
+.group-of {border-bottom:1px solid var(--rule)}
+.group-of>h3,.group-of>p {margin:0;padding:16px 20px 0}
+.group-of>p {padding-top:2px}
+.card>.drafts {padding:8px 20px}
+.planned-list {margin:0 0 16px;padding:0 4px}
+.planned-list summary {color:var(--plan)}
 .movable {position:relative}
 .movable .drawing {height:540px}
 .event {display:grid;grid-template-columns:minmax(230px,max-content) 1fr;gap:4px 20px;padding:8px 20px}
@@ -167,7 +191,7 @@ fieldset label {display:flex;align-items:flex-start;gap:12px;padding:8px 0}
 /* States: the colour of a word that has its shape beside it; a badge draws the border in the colour of its text. */
 .ok,.recorded,.completed,.verified,.merged,.done,.approved,.finished,.passed {color:var(--ok)}
 .running,.not_yet {color:var(--info)}
-.attention,.waiting,.active,.paused,.implemented,.open,.changes-requested {color:var(--str)}
+.attention,.waiting,.active,.paused,.implemented,.not-approved,.open,.changes-requested {color:var(--str)}
 .blocked,.failed,.refused,.rejected,.stale,.invalid {color:var(--warn)}
 .dim,.absent,.not-available,.unknown {color:var(--dim)}
 strong[class],.mark,.signer-mark {display:inline-block;padding:1px 8px;border:1px solid currentColor;border-radius:4px;font:12px/1.6 var(--m)}

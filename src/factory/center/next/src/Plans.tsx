@@ -93,7 +93,7 @@ function State({plan}:{plan:Plan}) {
 }
 
 // Beside the state, and never as the state: whether a process of this very server runs the plan now, or how its last one ended.
-function Process({read}:{read:ReturnType<typeof useLive>}) {
+export function Process({read}:{read:ReturnType<typeof useLive>}) {
   if (readOnly) return null
   if (!read) return <p role="status">Asking whether this server runs the plan…</p>
   if ('problem' in read) return <p className="dim">Whether this server runs the plan is not available: <Said text={read.problem}/></p>

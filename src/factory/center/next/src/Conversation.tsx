@@ -88,7 +88,7 @@ export function placeOf({kind,ref,project}:Source):Partial<Route> {
   if (kind === 'run') return {...at, screen:'project', run:ref}
   if (kind === 'plan') return {...at, screen:'plans', plan:ref}
   if (kind === 'task') return {...at, screen:'engineering', task:ref}
-  if (kind === 'requirement') return {...at, screen:'traceability'}
+  if (kind === 'requirement') return {...at, screen:'network', node:'requirement.' + ref}
   return {...at, screen:kind === 'project' ? 'project' : RECORDS[ref.split('-')[0]] ?? 'activity'}
 }
 
