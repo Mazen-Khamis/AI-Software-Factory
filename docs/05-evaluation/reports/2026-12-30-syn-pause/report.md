@@ -5,7 +5,7 @@ Small package of the SYNAPT run, 30 Dec 2026, branch `wp/syn-pause`, started fro
 ## 1. Read first
 
 1. **The condition for the merge is met:** ADR-0019, point 3, has its addition on `main` since RC-026 (#247), in the words this report had proposed.
-2. `main` with the merged SYNAPT packages (#231, #233 to #236) and RC-026 is merged into this branch. Section 8 says what conflicted and how it was resolved.
+2. `main` at 67aa744, with all merged SYNAPT packages (core and page, #248) and RC-026, is merged into this branch. Section 8 says what conflicted, how it was resolved, and what the new page needed beyond the conflicts.
 3. The button "Pause the plan" now works without a session. The resumption is unchanged: without a session it is refused.
 4. No requirement forbids this. Two sentences could be read against it (section 3).
 5. One oddity stays: an open session whose policy does not list the plan still refuses the pause (section 4, number 1).
@@ -43,12 +43,13 @@ A program with access to the recording key can now pause a plan with `--session`
 
 ## 6. Checks
 
-In the agent's own container, on the merge with `main` (3026280).
+In the agent's own container, on the second merge with `main` (b369edf); after it only this report and the use log changed.
 
 | Check | Result |
 | --- | --- |
-| whole unit suite | 3914 passed, 18 skipped, in 10 min 40 s |
-| page tests (`npx vitest run`) | 340 passed, 9 files |
+| whole unit suite | 3970 passed, 18 skipped, in 10 min 57 s |
+| page tests (`npx vitest run`) | 711 passed, 20 files |
+| browser tests (`npx playwright test`) | 70 passed |
 | `tsc --noEmit`, `npm run build` | no error |
 | `make_page_actions.py --check` | ok |
 | `make_gate_script.py --check` | ok |
@@ -60,11 +61,11 @@ Tests: two new ones in `test_server_session.py` (the pause without a session is 
 
 ## 7. Size
 
-20 files, about 150 lines added and 30 removed, report and log included.
+26 files against `main`, about 190 lines added and 50 removed, report, log and the built page included.
 
 ## 8. The merge with `main` (30 Dec 2026, evening)
 
-`origin/main` at 921ef8b was merged into the branch (merge, not rebase). The rule in every conflict: the side of `main` stays, and the pause without a session is added to it.
+`origin/main` was merged into the branch twice (merge, not rebase): at 921ef8b, and at 67aa744, because the page of SYNAPT (#248) reached `main` while the first merge was being tested. The rule in every conflict: the side of `main` stays, and the pause without a session is added to it.
 
 | Conflict | Resolution |
 | --- | --- |
@@ -73,4 +74,13 @@ Tests: two new ones in `test_server_session.py` (the pause without a session is 
 | `tests/unit/test_action_routes.py` | the lists of `main` (`OF_THE_WORKSPACE`, `OF_A_MANAGER`), plus the comment on the pause |
 | `dist/` | both old builds dropped; built again with `npm ci --ignore-scripts && npm run build` |
 
-`actions.py`, `openapi.json`, `plan.py`, `app.py` and `flows.test.tsx` merged without a conflict. Against `main` the branch changes the same 20 files as before. A pause prepared by a manager (FR-199) uses the same entry of the catalog, so its dialog needs no session either; the managers' code needed no change.
+`actions.py`, `openapi.json`, `plan.py`, `app.py` and `flows.test.tsx` merged without a conflict.
+
+**What the new page needed beyond the conflicts.** It took every pause for one inside a session. These are changes of this branch, not of `main`:
+
+| File | Change |
+| --- | --- |
+| `tools/make_page_actions.py` | the page keeps the clause `plan-control` of the pause although it is no operation of the owner's authority any more; no other action changes |
+| `Act.tsx`, `Confirm.tsx`, `Dialogs.tsx` | with an open session the dialog of a pause still says that it counts toward the session and which clause the policy must list; without one it says neither (ADR-0019, point 3) |
+| `Prepared.tsx` | a pause prepared by a manager (FR-199) opens without a session too, and names an open one |
+| `managers.test.tsx`, `flows.test.tsx` | the test "a prepared pause needs an open session as every pause does" contradicted RC-026; it now proves the pause with and without a session |
