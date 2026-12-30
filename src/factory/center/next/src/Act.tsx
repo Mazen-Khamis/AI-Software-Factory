@@ -22,7 +22,7 @@ export function Act({op,ids,facts = [],session,text,blocked,job,onAnswer}:Props)
   const signed:[string,ReactNode][] = operation.owner && session ? [
     ['Session', <Value of={session.session}/>], ['Valid until', <Value of={session.valid_until} format={when}/>],
     ['Policy', <Value of={session.policy?.hash}/>],
-    ['Policy clause', operation.kind ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']
+    ['Policy clause', operation.kinds?.length ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']
   ] : []
   const open = useDialog({op, ids, facts:[...facts, ...signed], text, blocked:why ?? (closed ? 'no session is open any more' : undefined),
     onAnswer:answer => { onAnswer?.(answer); refresh() }})

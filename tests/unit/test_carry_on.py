@@ -542,7 +542,7 @@ def test_no_plan_starts_once_the_service_stops(made):
 @pytest.mark.req("SR-006", "SR-055")
 def test_the_watcher_knows_no_words_that_approve_decide_resume_a_plan_or_merge():
     """Issue #139: the only commands it can start."""
-    words = {" ".join(before + after) for _, before, after in carry_on.WORDS.values()}
+    words = {" ".join(word for word in action.without_click if "{" not in word) for action in carry_on.ACTIONS.values()}
     assert words == {"resume", "intent --collect"}
     source = (carry_on.Path(carry_on.__file__)).read_text(encoding="utf-8")
     assert not [word for word in ('"approve"', '"decide"', '"merge"', '"pause"', '"--session"') if word in source]

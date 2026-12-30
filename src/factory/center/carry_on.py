@@ -28,6 +28,7 @@ from typing import Any, Callable
 
 from factory import session as session_module, shell
 from factory.application import alone, carry_on, default_branch, drafts, views
+from factory.application.actions import BY_ID
 from factory.center import adapters, jobs, plans_service, resources, routes, stopping
 
 TICK = 5.0                                  # seconds between two looks at the branches of the clone
@@ -40,7 +41,7 @@ READ_AGAIN = 60.0                           # seconds before the records are rea
 JOIN = 10.0                                 # seconds the stop waits for the thread of a watcher
 NOT_YET = ("no_draft_job", "draft_refused")  # GitHub lists a job seconds after its start; a push of the result was refused
 MAY_PASS = (alone.AT_WORK, *default_branch.PASSES, *jobs.NOT_RUN, *NOT_YET)     # refusals that end by themselves
-WORDS = {carry_on.RUN: ("resumeRun", ("resume",), ()), carry_on.DRAFT: ("continueDraft", ("intent",), ("--collect",))}
+ACTIONS = {carry_on.RUN: BY_ID["resumeRun"], carry_on.DRAFT: BY_ID["continueDraft"]}        # what a job of the watcher does
 
 
 class Core:
@@ -184,9 +185,10 @@ class Watcher:
         return lambda: self.plans.answer(plan)
 
     def _start_job(self, kind: str, subject: str) -> Callable[[], dict | None]:
-        operation, before, after = WORDS[kind]
-        work = lambda: routes.in_envelope(self._ask(self.project, *before, subject, *after))       # noqa: E731
-        job = self.jobs.start(operation, self._acts_on(kind, subject), work)
+        action = ACTIONS[kind]
+        words = [word.format(run=subject, task=subject) for word in action.without_click]
+        work = lambda: routes.in_envelope(self._ask(self.project, *words))       # noqa: E731
+        job = self.jobs.start(action.id, self._acts_on(kind, subject), work)
         self._tried[subject].job = job.job
         return lambda: job.answer
 

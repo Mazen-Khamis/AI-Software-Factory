@@ -1,9 +1,9 @@
-// The dialog of every write (FR-174): it names what is signed and the equivalent command, takes the one typed field, and
+// The dialog of every write (FR-174): it names its class and effect (FR-196), what is signed and the equivalent command, takes the one typed field, and
 // sends nothing until the second click. Then it shows the core's answer in full, or follows the job of the server live.
 // What it shows may change while it is open (issue #149): then it names what changed and waits for a new look.
 import {useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode,type RefObject} from 'react'
 import type {Envelope} from '../generated/envelope'
-import {FIELD_LABEL,LONGEST,operations} from './actions'
+import {CLASS_LABEL,FIELD_LABEL,LONGEST,operations} from './actions'
 import {followJob,isStarted,post,type Followed} from './data'
 import type {Shown} from './Dialogs'
 import {Answer,Facts,Value,shell,useRefresh,when} from './shared'
@@ -43,7 +43,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
   const waits = !!now.blocked || changed.length > 0 || (!!field && text === undefined && !typed.trim())
   return <div className="backdrop"><div role="dialog" aria-modal="true" aria-labelledby={title} ref={box}>
     <h2 id={title}>{operation.label}?</h2>
-    <Facts rows={[...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
+    <Facts rows={[['Class', CLASS_LABEL[operation.class]], ['Effect', operation.effect], ...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
     {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
     {phase === 'ask' && <p className="dim">Nothing is sent until you confirm. The page sends the identifiers{field && ' and the ' + FIELD_LABEL[field].toLowerCase()} and

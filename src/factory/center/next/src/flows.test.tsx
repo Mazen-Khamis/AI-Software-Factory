@@ -1,8 +1,11 @@
 // The four flows of C.1 (FR-190) against a fetch that answers the fixtures: what is sent, when, and what is shown.
 import {useState} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
+import {Act} from './Act'
+import {CLASS_LABEL,operations,type Op} from './actions'
 import {View} from './App'
 import {JOB_INTERVAL} from './data'
+import {Dialogs} from './Dialogs'
 import {LIVE_INTERVAL,PLAN_STATES} from './Plans'
 import {Refresh} from './shared'
 import {button,click,dialog,fixture,fixtureFor,flush,failure,header,posts,render,serve,type,type Cases} from './harness'
@@ -46,6 +49,18 @@ it('FR-190 F1 F4 the inbox lists what waits, each with its control, disabled wit
   expect(page.text()).toContain('turn_limit: the agent ended at its limit of 40 turns')
   expect(page.text()).toContain('EV-20261202T143958Z-b3a7c4')
   page.unmount()
+})
+
+it('FR-196 the dialog of every action shows its class and its effect before it can be confirmed', async () => {
+  const calls = serve(() => fixture('action.normal.startRun'))
+  for (const [op,operation] of Object.entries(operations)) {
+    const page = await render(<Dialogs><Act op={op as Op} ids={{}} session={fixture('session.widened').data}/></Dialogs>)
+    await click(button(page.container,operation.label))
+    const shown = [...dialog()!.querySelectorAll('dl > *')].map(row => [...row.children].map(cell => cell.textContent))
+    expect(shown.slice(0,2), op).toEqual([['Class', CLASS_LABEL[operation.class]], ['Effect', operation.effect]])
+    page.unmount()
+  }
+  expect(posts(calls)).toHaveLength(0)
 })
 
 it('FR-174 nothing is sent before the second click; the dialog names what is signed and the command; the token goes with the identifier', async () => {
