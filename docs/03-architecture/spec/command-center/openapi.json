@@ -3822,6 +3822,323 @@
           }
         }
       }
+    },
+    "/v0/projects/{project}/network": {
+      "get": {
+        "operationId": "getNetwork",
+        "summary": "the engineering network of a project from requirement to release: nodes, edges with the source that proves each, what focus and impact show, and per part whether it is available, empty or unavailable; read-only",
+        "x-status": "Implemented",
+        "x-source": "FR-202, FR-161 (RC-025): the local clone only; no command of its own, nothing written, GitHub never asked",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/network.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/projects/{project}/network/{node}": {
+      "get": {
+        "operationId": "getNetworkNode",
+        "summary": "what one node of the network holds, for the inspector: the text, the files with the address of the diff, the results, the findings; read-only; an unknown node answers 404 `not_found`",
+        "x-status": "Implemented",
+        "x-source": "FR-202, FR-161 (RC-025): the local clone only; no command of its own, nothing written, GitHub never asked",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/network-node.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "the network has no such node: the envelope with the error `not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          },
+          {
+            "name": "node",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]+\\.[\\w-]+$"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/memory": {
+      "get": {
+        "operationId": "readMemory",
+        "summary": "the memory of the workspace as a graph derived from the records, with the requirements and the cost of the day and the month",
+        "x-status": "Implemented",
+        "x-source": "RC-025 (approved 30 Dec 2026): FR-201, FR-161; ADR-0029, point 5",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/memory.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/projects/{project}/memory": {
+      "get": {
+        "operationId": "readProjectMemory",
+        "summary": "the memory of one project: its own records and no other's",
+        "x-status": "Implemented",
+        "x-source": "RC-025 (approved 30 Dec 2026): FR-201, FR-161; ADR-0029, point 5",
+        "x-writes-records": false,
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/memory.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/agent-registry": {
+      "get": {
+        "operationId": "readAgentRegistry",
+        "summary": "every agent of the factory with its responsibility, model, tools, what it reads and writes, its use, and the steps that propose a change",
+        "x-status": "Implemented",
+        "x-source": "RC-025 (approved 30 Dec 2026): FR-203, FR-161; ADR-0026; `factory roles --json`",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/agent-registry.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/settings": {
+      "get": {
+        "operationId": "readSettings",
+        "summary": "every connection of the workspace with its state and the step that fixes it; answers at once with the last look",
+        "x-status": "Implemented",
+        "x-source": "RC-025 (approved 30 Dec 2026): FR-204, FR-161; `factory doctor --json`",
+        "x-writes-records": false,
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "start a new look at the environment, at most one every 15 seconds; the answer does not wait for it"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/settings.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

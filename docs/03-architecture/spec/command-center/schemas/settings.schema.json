@@ -1,0 +1,442 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/settings.schema.json",
+  "title": "the connections of the workspace, each with its state and the step that fixes it",
+  "description": "Part of the contract factory/command-center/0. Added with RC-025. No value of a key and no path of a key is in it; folders of projects are, as in `portfolio`. Local only, in no public export.",
+  "type": "object",
+  "properties": {
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "enum": [
+              "machine",
+              "github",
+              "keys",
+              "models",
+              "projects",
+              "verification",
+              "registry",
+              "sessions"
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; null for what belongs to this machine; the name of the folder where the clone cannot be read"
+          },
+          "name": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "failed",
+              "warning",
+              "off",
+              "not_visible"
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `off`: not set, and nothing needs it; `not_visible`: this server cannot look, which is no failure"
+          },
+          "detail": {
+            "type": "string",
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+                  },
+                  "powershell": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+                  }
+                },
+                "required": [
+                  "action"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; the step that fixes it; null where nothing is to do or no step is known"
+          }
+        },
+        "required": [
+          "part",
+          "project",
+          "name",
+          "state",
+          "detail",
+          "fix"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+    },
+    "parts": {
+      "type": "object",
+      "properties": {
+        "machine": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "github": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "keys": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "models": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "projects": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "verification": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "registry": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        },
+        "sessions": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "enum": [
+                "available",
+                "no_data",
+                "unavailable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        }
+      },
+      "required": [
+        "machine",
+        "github",
+        "keys",
+        "models",
+        "projects",
+        "verification",
+        "registry",
+        "sessions"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; FR-161: whether each part has a value, and if not, why; a reason beside `available` says what is missing"
+    },
+    "checked": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; the oldest look shown; null before the first one ended"
+        },
+        "running": {
+          "type": "boolean",
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; a look runs now; its end is an event of the stream"
+        },
+        "kept_for_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "x-status": "Implemented",
+          "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; `factory doctor --json`, run in a process of its own and kept for `kept_for_seconds`"
+        }
+      },
+      "required": [
+        "at",
+        "running",
+        "kept_for_seconds"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "RC-025 (approved 30 Dec 2026): FR-204, SR-055, IR-025; the server; `?refresh=1` asks for a new look"
+    }
+  },
+  "required": [
+    "connections",
+    "parts",
+    "checked"
+  ],
+  "additionalProperties": false
+}

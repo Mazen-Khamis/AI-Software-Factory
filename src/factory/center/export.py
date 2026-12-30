@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from factory import code_graph, shell
-from factory.application import overview as overview_view, portfolio as portfolio_module, views, workflow
+from factory.application import network, overview as overview_view, portfolio as portfolio_module, views, workflow
 from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
 
@@ -74,6 +74,7 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}": envelope("project", resources.project(overview)),
             f"projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
             f"projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
+            f"projects/{name}/network": envelope("network", resources.network(overview, _network(project, records))),
             f"projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans})),
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
             "proposals": envelope("proposals", resources.proposals({"proposals": [], "last_run": None}))}
@@ -131,6 +132,13 @@ def _graph(project: Path | str) -> dict[str, Any]:
             return dict(NO_GRAPH)
         node["file"] = file
     return graph
+
+
+def _network(project: Path | str, records) -> dict[str, Any]:
+    """The engineering network of the project without the parts the product only plans. What a node holds (the text of a task, a
+    test, a finding) is not exported: the public view shows the network, and only its owner opens a node."""
+    made = network.network(project, records, _graph(project))
+    return {**made, "parts": {name: part for name, part in made["parts"].items() if name not in network.NO_SOURCE}}
 
 
 def page(made: dict[str, dict[str, Any]], dist: Path = DIST) -> str:

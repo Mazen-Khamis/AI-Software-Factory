@@ -16,7 +16,12 @@
     "job": "normal",
     "drafts": "normal",
     "draft": "normal",
-    "conversation": "normal"
+    "conversation": "normal",
+    "network": "normal",
+    "network-node": "error",
+    "memory": "normal",
+    "agent-registry": "normal",
+    "settings": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",
@@ -34,6 +39,34 @@
     "conversation": {
       "trusscalc": "operations",
       "beamcheck": "restricted"
+    },
+    "network-node": {
+      "requirement.REQ-0001": "requirement",
+      "requirement.REQ-0002": "requirement",
+      "task.TASK-0001": "task",
+      "task.TASK-0002": "task",
+      "task.TASK-0003": "task",
+      "plan.PLN-20261201T080000Z-1a2b3c": "plan",
+      "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e": "change",
+      "change.bddba521e41ade26bd019afe1ad48f194d6a66cf": "change",
+      "file.6a2657e43a4ff7d8": "file",
+      "file.b4ac2cd4aedf3049": "file",
+      "test.c5491200a08a79a8": "test",
+      "test.a501208662c531f5": "test",
+      "test.6ae03140baa4aae9": "test",
+      "run.RUN-20261201T083011Z-5b7c21": "run",
+      "run.RUN-20261201T091502Z-3f9a0c": "run",
+      "run.RUN-20261202T140733Z-a81c27": "run",
+      "evidence.EV-20261201T085210Z-90af3e": "evidence",
+      "evidence.EV-20261201T094120Z-6e2f18": "evidence",
+      "review.REV-20261201T085900Z-0c4d1a": "review",
+      "review.REV-20261201T095200Z-5e6f7a": "review",
+      "decision.REJ-20261201T090540Z-ab12cd": "decision",
+      "decision.APR-20261201T103344Z-c07e55": "decision",
+      "merge.554b3e0e4c818151d99f64e44acad50bdf80a945": "merge"
+    },
+    "memory": {
+      "trusscalc": "project"
     }
   },
   "by_operation": {

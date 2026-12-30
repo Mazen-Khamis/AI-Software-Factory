@@ -69,7 +69,7 @@ from factory import local_cache, shell
 from factory.application import registry
 from factory.application.config import ASSISTANT_PROJECTS, read_file
 from factory.application.errors import Environment, action
-from factory.center import adapters, assistant, carry_on, github_watch, jobs, live_rows, plans_service, port as port_module, resources, routes, stopping
+from factory.center import adapters, assistant, carry_on, github_watch, jobs, live_rows, plans_service, port as port_module, resources, routes, settings, stopping
 from factory.center.port import HOST
 
 DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built frontend (ADR-0017), the one command center
@@ -87,7 +87,7 @@ TOKEN_PLACE = b'name="factory-token" content=""'   # in index.html; the served p
 EVENTS_INTERVAL = 5.0                           # seconds between two looks at the branches: the update interval of IR-026
 HTTP_STATUS = resources.HTTP_STATUS
 CLOSED_BY_CLIENT = (ConnectionAbortedError, BrokenPipeError, ConnectionResetError)   # the browser left while the server wrote
-NOT_FOUND = "not_found"                         # a draft the project does not have (C.1e): 404, not the 400 of its outcome
+NOT_FOUND = "not_found"                         # a draft (C.1e) or a node (FR-202) the project does not have: 404, not the 400 of its outcome
 NOT_THIS_PAGE = (403, "ask_not_from_this_page", "a question is taken only from the page of this command center")
 ROUTES = (
     (re.compile(r"/v0/overview"), "overview"),
@@ -100,6 +100,8 @@ ROUTES = (
     (re.compile(r"/v0/session"), "session"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts"), "drafts"),                       # read from the draft branches (C.1e)
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts/(?P<task>TASK-\d{4})"), "draft"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/network"), "network"),                      # the engineering network (FR-202)
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/network/(?P<node>[a-z]+\.[\w-]+)"), "network-node"),
 )
 # The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project: the tests
 # of the read-only boundary cover them by their count.
@@ -114,6 +116,10 @@ REGISTRY_ROUTES = (
     (re.compile(r"/v0/proposals"), "proposals"),       # the General Manager's, across the registry (RC-017, IR-034); GET only
     (re.compile(r"/v0/manager"), "conversation"),      # with the General Manager (FR-197)
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/manager"), "conversation"),              # with the Operations Manager (FR-198)
+    (re.compile(r"/v0/memory"), "memory"),             # derived from the records (FR-201), of the workspace or of one project
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/memory"), "memory"),
+    (re.compile(r"/v0/agent-registry"), "agent-registry"),                                    # FR-203
+    (re.compile(r"/v0/settings"), settings.RESOURCE),  # what `factory doctor` sees, in a process of its own (FR-204)
 )
 
 
@@ -146,7 +152,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_events()
         if url.path == "/v0/assistant":
             return self._send_json(200, assistant.status(self.server.access, self.server.adapter.source))
-        case = parse_qs(url.query).get("case", [None])[0]
+        asked = parse_qs(url.query)
+        case = asked.get("case", [None])[0]
+        if url.path == "/v0/settings" and self.server.settings is not None:
+            answer = self.server.settings.answer(refresh=asked.get("refresh") == ["1"])
+            return self._send_json(HTTP_STATUS[answer["outcome"]], answer)
         if PLAN_LIVE.fullmatch(url.path):
             return self._send_plan_live(PLAN_LIVE.fullmatch(url.path)["plan"], case)
         if JOB.fullmatch(url.path):
@@ -327,7 +337,7 @@ class Server(ThreadingHTTPServer):
 
     def picture(self) -> str:
         """What the page shows is derived from this: the branches, and what this server knows beside them."""
-        return self.adapter.state() + self.live.state()
+        return self.adapter.state() + self.live.state() + (self.settings.state() if self.settings else "")
 
     def look_at_github(self, projects: list[Path]) -> github_watch.GitHubWatches:
         """From now on the core looks at GitHub for the open pages (`github_watch`), for the projects with a session."""
@@ -363,6 +373,7 @@ def _equip(server: Server, adapter, events_interval: float, access: assistant.Ac
     server.adapter, server.static, server.plans = adapter, static_files(), plans
     server.jobs = jobs.Jobs()                       # the jobs of the long operations (C.1d); they end with the server
     server.live, server.listeners = live_rows.LiveRows(server.jobs, plans, None), 0        # beside the records: jobs, plans, GitHub
+    server.settings = None if adapter.source == "mock" else settings.Settings(adapter, lambda: plans.sessions() if plans else [])
     server.events_interval, server.event_numbers, server.stopping = events_interval, itertools.count(1), threading.Event()
     server.access, server.asks, server.rate_lock = access, collections.deque(), threading.Lock()
     server.decisions, server.actions, server.questions = (collections.deque() for _ in range(3))    # taken in the last minute (IR-028, IR-035)
@@ -401,6 +412,8 @@ def _stop(server: Server, plans: plans_service.PlanService | None, watchers: car
     server.stopping.set()
     server.server_close()
     github.stop()
+    if server.settings:
+        server.settings.stop()
     watchers.stop()
     stopping.finish(clicks, interrupts.hurry, announce)
     if plans is not None:
