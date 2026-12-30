@@ -1,6 +1,6 @@
 # ADR-0027: The General Manager Prepares, the Policy Classifies, the Execution Layer Acts
 
-Status: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #185). Decision A-3, gaps G-01 and G-02 and RC-P1 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Needs [ADR-0025](ADR-0025-action-catalog.md); reads the roles of [ADR-0026](ADR-0026-role-registry.md). Would add to [ADR-0021](ADR-0021-general-manager.md) and [ADR-0016](ADR-0016-intent-to-draft.md), whose texts do not change here. No shipped file changes. Follows the [architecture principles](../principles.md).
+Status: accepted, 30 Dec 2026, Mazen Khamis, with RC-025, option B as proposed, with two additions: the first scope of point 6 gains "create a project" (ADR-0029); the same three parts apply to the Operations Manager of a project, scoped to that project. Open point 1: 24 hours; open point 2: the assistant and the General Manager stay two; open point 3: not in the first version. Before: proposed, 29 Dec 2026, written by a coding agent for the owner's decision (issue #185). Decision A-3, gaps G-01 and G-02 and RC-P1 of the [vision 1.4 proposal](../../design/vision-1.4-proposal.md) and the [function map](../../design/function-map.md). Needs [ADR-0025](ADR-0025-action-catalog.md); reads the roles of [ADR-0026](ADR-0026-role-registry.md). Would add to [ADR-0021](ADR-0021-general-manager.md) and [ADR-0016](ADR-0016-intent-to-draft.md), whose texts do not change here. No shipped file changes. Follows the [architecture principles](../principles.md).
 
 ## Requirements served
 
@@ -23,7 +23,7 @@ FR-174 and FR-192 (a confirmed click; signing outside the browser), SR-006 (the 
 | C. It executes pre-authorised actions itself and asks only for the rest | the fewest clicks | a sentence in a record could start runs and spend money; against SR-054 |
 | D. The prepared action as a signed record in the project | a lasting trace | a proposal of a model would lie among the evidence; the gate would have to know the kind and be shipped; a record of one project cannot speak of two |
 
-## Decision (proposed)
+## Decision
 
 Option B.
 
@@ -101,4 +101,4 @@ Two statements of older texts must not be built on:
 
 ## Accepted by
 
-Open
+Mazen Khamis, 30 Dec 2026, with RC-025
