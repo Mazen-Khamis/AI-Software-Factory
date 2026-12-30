@@ -13,7 +13,7 @@ from factory.application import activity, plan_run as looks, plan_state, stops, 
 from factory.application.context import _now, _plan_id, _time, Context, Result
 from factory.application.errors import Environment, Refused, Usage, action, command
 from factory.application.intent import _alone_with, _draft_to_merge, _from_words, _merge_draft, _sign_merged_draft
-from factory.application.keys import _session_for, _with_key
+from factory.application.keys import _session_for, _session_lasts, _with_key
 from factory.application.recording import (
     _as, _pushed_or_not, _signer, _write, not_with_a_draft, push_if_ahead, records_of, refuse_unless_shown, REMOTE, states_shown,
 )
@@ -173,15 +173,16 @@ def plan_resume(context: Context, plan: str, reason: str | None = None, session_
 def _plan_control(context: Context, plan: str, action_name: str, reason: str, session_only: bool) -> Result:
     """The record of a pause or a resumption. The owner's word is a person at the terminal, or with --session a confirmed
     click inside a session whose policy lists the plan (ADR-0019, point 3, as RC-019 adds to it); such a record names the
-    session and counts toward its count."""
+    session and counts toward its count. A pause only stops work: its click needs no open session (ADR-0025, open point 2)."""
     key = _with_key(context, "recording")
     if not session_only and not seams.stdin_is_terminal():
         raise Environment("no_terminal", f"plan {action_name} is the word of a person at the terminal; nothing was written",
                           action("run this command yourself, in a terminal"))
     plan_id = _plan_id(plan)
     plan_module.read_plan(context.project, context.head, plan_id)                 # the plan must exist on main
+    needs_session = session_only and (action_name == "resume" or _session_lasts(context))
     in_session = (_session_for(context, "plan-control", command(context.command(f"plan {action_name} {plan_id}")), plan=plan_id)
-                  if session_only else None)
+                  if needs_session else None)
     records = context.read()
     paused = plan_module.paused_by(records, plan_id)
     data = {"plan": plan_id, "action": action_name, "record": None, "written": False, "pushed": False}

@@ -2516,12 +2516,12 @@
     "/v0/projects/{project}/plans/{plan}/pause": {
       "post": {
         "operationId": "pausePlan",
-        "summary": "pause a plan in the session (`plan pause PLN --reason … --session`; RC-019): the recording key signs, the session counts it",
+        "summary": "pause a plan (`plan pause PLN --reason … --session`; RC-019, ADR-0025): the recording key signs; no session is needed, an open one counts it",
         "x-status": "Implemented",
-        "x-source": "IR-035 and FR-192 (RC-018, RC-019, approved 20 Dec 2026): ADR-0022, the session opened when the server started",
+        "x-source": "IR-035 (RC-018, RC-019, approved 20 Dec 2026): ADR-0019, point 3; ADR-0025, open point 2",
         "x-writes-records": true,
-        "x-owner-authority": true,
-        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"reason\": …} and nothing else, at most 500 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs the owner's authority: without an open session it is refused with `no_session` and the command for the terminal, and no core is started (FR-192). Never in a public export, never from the assistant.",
+        "x-owner-authority": false,
+        "description": "In the pattern of IR-028: answered only for a request whose Host is the loopback address of the server, whose Origin is the page of the server and which carries the header `X-Factory-Token` of this start (otherwise 403); the body is {\"reason\": …} and nothing else, at most 500 characters (otherwise 400); at most 5 operations of IR-035 per minute (otherwise 429). The server starts the core in a process of its own, without a key in its environment and with FACTORY_NO_HUMAN_KEY=1, and returns its answer unchanged as the envelope of the resource `action`; the data is that of the command line. Needs no open session, because a pause only stops work; while one is open, the core refuses a plan its policy does not list, and the record names the session and counts toward its count. Never in a public export, never from the assistant.",
         "parameters": [
           {
             "name": "project",

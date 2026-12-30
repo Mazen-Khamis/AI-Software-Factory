@@ -46,6 +46,12 @@ def _open_session(context) -> session_module.OpenSession | None:
     return dataclasses.replace(held, project=context.name) if held is not None else None
 
 
+def _session_lasts(context) -> bool:
+    """Whether a session is open now: its key is there, and neither its end record nor its time has ended it."""
+    held = _held_session(context)
+    return held is not None and not held.over(context.read(), _epoch(context))
+
+
 def _approving_key(context, session_only: bool = False) -> tuple[str | None, session_module.OpenSession | None]:
     """The key an approval of a change is signed with: the session key while a session is open, else the human key.
 

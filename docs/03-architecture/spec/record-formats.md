@@ -281,7 +281,7 @@ decision: retry
 reason: Decided in the command center within the session.
 ```
 
-**Pause and resumption of a plan in a session** (RC-019, ADR-0019 point 3 as added to). `plan pause … --session` and `plan resume … --session` write the record `plan-control` with the recording key, `by: factory`, as before, without a terminal, and only if the policy lists `plan-control` and the plan; the record then names the session and its policy, and counts toward the count of the session. A pause at the stop of the server by Ctrl+C names no session.
+**Pause and resumption of a plan in a session** (RC-019, ADR-0019 point 3 as added to). `plan pause … --session` and `plan resume … --session` write the record `plan-control` with the recording key, `by: factory`, as before, without a terminal, and only if the policy lists `plan-control` and the plan; the record then names the session and its policy, and counts toward the count of the session. A pause needs no open session (ADR-0025, open point 2): without one, `plan pause … --session` writes the record without the two fields. A pause at the stop of the server by Ctrl+C names no session either.
 
 **Grant of a session** (`sessions/SES-….yaml`, schema `factory/grant/1`; RC-005). Written by `factory session open`, and by `factory serve --session` once per project before the server starts (ADR-0022), signed with the human key. From the commit after it on, the key it names is a permitted signer of the records branch with the principal `<grant id>@role-session`, for the records named above that name this session and the end of this session only (ADR-0013, point 3, as ADR-0022 adds to it).
 

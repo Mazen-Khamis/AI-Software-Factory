@@ -54,7 +54,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
     <Dialog.Title>{operation.label}?</Dialog.Title>
     <h3>{signs(operation) ? 'What is signed' : 'What runs'}</h3>
     <Facts rows={[['Class', CLASS_LABEL[operation.class]], ['Effect', operation.effect], ...facts, ['Equivalent command (' + shell() + ')', <code key="command">{operation.command(ids)}</code>], ...composed]}/>
-    <WhoSigns operation={operation}/>
+    <WhoSigns operation={operation} inSession={now.inSession}/>
     {field && text === undefined && phase === 'ask' && <label>{FIELD_LABEL[field]} (required, at most {LONGEST[field]} characters)
       <textarea rows={field === 'text' ? 8 : 3} maxLength={LONGEST[field]} value={typed} onChange={event => edit(event.target.value)}/></label>}
     {phase === 'ask' && <p className="dim">Nothing is sent until you confirm. The page sends the identifiers{field && ' and the ' + FIELD_LABEL[field].toLowerCase()} and
@@ -78,20 +78,20 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
 }
 
 // An operation of the owner's authority is signed by the key of the session; a pause or a resume of a plan keeps the recording key
-// and only counts toward the session (ADR-0022).
+// and only counts toward the session (ADR-0022). A pause needs no session; while none is open it needs no clause either (ADR-0019, point 3).
 const signs = ({owner,kinds}:Operation) => !!owner && !kinds?.includes('plan-control')
 
 const does = (operation:Operation) => signs(operation) ? 'signs with the key of the session, or refuses' : operation.signed_by === 'nobody' ? 'changes its files on this machine, or refuses' :
   operation.signed_by === 'human key' ? 'answers with the command for the terminal' : 'acts with the recording key, or refuses'
 
-function WhoSigns({operation}:{operation:Operation}) {
-  const {owner,kinds} = operation
+function WhoSigns({operation,inSession}:{operation:Operation, inSession?:boolean}) {
+  const {owner,kinds} = operation, bound = owner || inSession
   return <div className="signer"><h3>Who signs</h3>
     <p>{signs(operation) ? <><SignerMark of="session"/> with the key of the open session, never with the human key</> :
       operation.signed_by === 'nobody' ? '◇ Nobody: nothing is signed and nothing is recorded in a project' :
       operation.signed_by === 'human key' ? '◇ You, with the human key, in the terminal: the command center never has this key' :
-      <>◇ No approval is signed: the factory records it with the recording key{owner && ', and it counts toward the session'}</>}</p>
-    <p>{kinds?.length ? <>Allowed only if the policy lists <code>{kinds.join(', ')}</code></> : 'No clause of the policy is needed'}</p>
+      <>◇ No approval is signed: the factory records it with the recording key{kinds && bound && ', and it counts toward the session'}</>}</p>
+    <p>{kinds?.length && bound ? <>Allowed only if the policy lists <code>{kinds.join(', ')}</code></> : 'No clause of the policy is needed'}</p>
   </div>
 }
 

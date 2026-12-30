@@ -61,7 +61,7 @@ function Subject({of:{action,project,subject},query}:{of:One, query:string}) {
 
 function Open({of,facts,query}:{of:One, facts:[string,ReactNode][], query:string}) {
   const op = OPENS.includes(of.action) ? of.action as Op : undefined, operation = op && operations[op]
-  const session = useResource('session', operation?.owner ? 'projects/' + encodeURIComponent(of.project!) + '/session' + query : undefined)
+  const session = useResource('session', operation?.kinds ? 'projects/' + encodeURIComponent(of.project!) + '/session' + query : undefined)
   const label = 'Open: ' + of.title
   if (!op) return <Availability state="unavailable" text="this page opens no such action from a conversation" action={label}/>
   if (op === 'project-create') return <a className="button" href={link({screen:'new-project', inputs:{...of.inputs, prepared:of.id}, query})}>{label}</a>

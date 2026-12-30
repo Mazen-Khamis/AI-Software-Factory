@@ -26,7 +26,7 @@ export type Ids = {project?:string, task?:string, run?:string, plan?:string, blo
 export type Field = 'text'|'reason'|'note'|'question'|'description'
 type Class = 'read_only'|'pre_authorised'|'approval_required'
 type Entry = {label:string, class:Class, effect:string, route:string, typed:string, signed_by:string,
-  field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy must list for it (ADR-0022 b)
+  field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy of an open session must list for it (ADR-0022 b)
 export type Operation = Omit<Entry,'route'|'typed'> & {path:(ids:Ids) => string, command:(ids:Ids) => string}
 
 export const LONGEST:Record<Field,number> = %(longest)s   // characters
@@ -61,7 +61,9 @@ def entries() -> dict[str, dict]:
                  "typed": f"factory {action.typed}", "signed_by": action.signed_by}
         entry |= {"field": given.name for given in action.inputs if given.longest}
         if action.owner:
-            entry |= {"owner": True, "kinds": list(action.policy_kinds)}
+            entry["owner"] = True
+        if action.owner or action.signed_by == actions.RECORDING_AT_WORD:      # a pause needs no session, but an open one must list it
+            entry["kinds"] = list(action.policy_kinds)
         chosen = next((given for given in action.inputs if given == actions.DECISION), None)
         for choice in chosen.choices if chosen else ():
             words = {name: entry[name].replace(f"{{{chosen.name}}}", choice) for name in ("route", "typed")}

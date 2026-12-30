@@ -29,12 +29,12 @@ export function Act({op,label = operations[op].label,ids,facts = [],session,text
   const operation = operations[op]
   const why = blockedBy(job,op) ?? blocked
   const closed = operation.owner && !session?.open
-  const signed:[string,ReactNode][] = operation.owner && session ? [
+  const signed:[string,ReactNode][] = session && (operation.owner || operation.kinds && session.open) ? [   // a pause needs no session, but an open one counts it
     ['Session', <Value of={session.session}/>], ['Valid until', <Value of={session.valid_until} format={when}/>],
     ['Policy', <Value of={session.policy?.hash}/>],
     ['Policy clause', operation.kinds?.length ? <Value of={'approves ' + session.approves.join(', ')}/> : '–']
   ] : []
-  const open = useDialog({op, ids, facts:[...facts, ...signed], text, answer, blocked:why ?? (closed ? 'no session is open any more' : undefined),
+  const open = useDialog({op, ids, facts:[...facts, ...signed], text, answer, inSession:session?.open, blocked:why ?? (closed ? 'no session is open any more' : undefined),
     onAnswer:answer => { onAnswer?.(answer); refresh() }})
   if (readOnly) return null
   if (why) return <span className="held">

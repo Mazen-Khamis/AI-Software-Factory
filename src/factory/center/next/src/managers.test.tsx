@@ -219,14 +219,11 @@ it('FR-199 SR-059 "Open" opens the ordinary dialog with the prepared values, whi
   page.unmount()
 })
 
-it('FR-192 FR-199 a prepared pause needs an open session as every pause does, and then sends its reason', async () => {
-  const closed = await open({conversation:'normal', session:'empty'})
-  expect(cardOf(closed.box,'Pause the plan').textContent).toContain('◈ Restricted · needs an open session')
-  expect(button(closed.box,'Open: Pause the plan')!.disabled).toBe(true)
-  closed.unmount()
-  document.body.innerHTML = ''
-  const page = await open({conversation:'normal', session:'widened'},{post:() => fixture('action.normal.pausePlan')})
+it.each([['empty',false],['widened',true]] as const)('FR-182 FR-199 a prepared pause sends its reason, with the session "%s" too; an open one is named', async (session,named) => {
+  const page = await open({conversation:'normal', session},{post:() => fixture('action.normal.pausePlan')})
   await click(button(page.box,'Open: Pause the plan'))
+  expect(dialog()!.textContent!.includes('Valid until')).toBe(named)
+  expect(dialog()!.textContent!.includes('counts toward the session')).toBe(named)
   await click(button(dialog()!,'Pause the plan'))
   expect(posts(page.calls).map(call => [call.url,call.init!.body])).toEqual([['/v0/projects/trusscalc/plans/PLN-20261213T100000Z-1a2b3c/pause','{"reason":"The budget is discussed first."}']])
   page.unmount()

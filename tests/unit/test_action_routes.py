@@ -69,7 +69,7 @@ EXAMPLES = {
 }
 OPERATIONS = [action.operation for action in ACTIONS]
 LONG = list(jobs.LONG)                                                 # answered with a job (C.1d); the others at once
-OWNER = [action.operation for action in ACTIONS if action.owner]
+OWNER = [action.operation for action in ACTIONS if action.owner]          # the pause of a plan is none of them (ADR-0025, open point 2)
 OF_THE_WORKSPACE = [operation for operation in OPERATIONS if EXAMPLES[operation][0].startswith(("/v0/manager/", "/v0/new-projects/"))]     # they name no project
 OF_A_MANAGER = [action.operation for action in ACTIONS if action.manager]
 BY_CORE = [operation for operation in OPERATIONS if EXAMPLES[operation][2] is not None]
