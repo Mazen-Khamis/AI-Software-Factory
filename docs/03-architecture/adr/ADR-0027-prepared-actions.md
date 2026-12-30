@@ -96,7 +96,7 @@ Two statements of older texts must not be built on:
 ## Open
 
 1. How long is a prepared action valid? Proposed: 24 hours. The state of its subject is the real bound.
-2. Do the assistant and the General Manager stay two? Recommended: yes for the first version. The assistant answers about what is on the screen and prepares nothing.
+2. Do the assistant and the General Manager stay two? Recommended: yes for the first version. The assistant answers about what is on the screen and prepares nothing. **Answered by the owner on 29 Dec 2026: yes, they stay separate.**
 3. May the General Manager read the source code of an `open` project? Recommended: not in the first version.
 
 ## Accepted by

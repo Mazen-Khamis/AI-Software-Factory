@@ -91,7 +91,7 @@ The two proposals differ here: the function map recommends to keep R1 for the MV
 ## Open
 
 1. Is the gap of context 3 closed at once, by refusing every role run and leaving out of `gm run` every project that is not `open`? Recommended: yes. Without a field in the frame that is what ADR-0020 says; for the General Manager it is stricter than ADR-0021.
-2. Do the assistant of the page and the deterministic parts of the core (for example the one that works a plan off) belong into the registry? Recommended: the assistant yes, because it has a model; parts of the core no.
+2. Do the assistant of the page and the deterministic parts of the core (for example the one that works a plan off) belong into the registry? Recommended: the assistant yes, because it has a model; parts of the core no. The owner decided on 29 Dec 2026 that the assistant and the General Manager stay separate (ADR-0027, open point 2): in the registry they would be two entries. Whether the assistant enters it stays open.
 
 ## Accepted by
 

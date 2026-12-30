@@ -108,7 +108,7 @@ R6 of the vision (G-02) is worded in ADR-0027.
 
 ## Additions to accepted records
 
-None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b): the closing of a session needs no kind in the policy, because it only ends authority. Contradiction 9 needs an addition to ADR-0019, point 3, if the owner wants to pause without a session.
+None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b): the closing of a session needs no kind in the policy, because it only ends authority. Contradiction 9 needs an addition to ADR-0019, point 3: the owner wants to pause without a session (open point 2).
 
 ## Consequences
 
@@ -119,8 +119,8 @@ None for the catalog itself. Contradiction 5 needs one sentence in ADR-0022, (b)
 
 ## Open
 
-1. Must a pre-authorised action have an open session in the page, as the function map says? Recommended: no, as today. A session adds no authority to an action it does not sign.
-2. Should the pause work without a session (contradiction 9)? Recommended: yes, in a change of its own.
+1. Must a pre-authorised action have an open session in the page, as the function map says? Recommended: no, as today. A session adds no authority to an action it does not sign. **Answered by the owner on 29 Dec 2026: no.** A pre-authorised action has no session mode of its own.
+2. Should the pause work without a session (contradiction 9)? Recommended: yes, in a change of its own. **Answered by the owner on 29 Dec 2026: yes.** The pause is an action of its own, apart from the resumption, which keeps its rule. ADR-0019, point 3, needs its addition first.
 
 ## Accepted by
 

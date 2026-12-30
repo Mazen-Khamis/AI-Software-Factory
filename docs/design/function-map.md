@@ -125,7 +125,9 @@ These are proposals. The owner decides each one with an RC. The text references 
 | Running jobs with agent, model and job link | part 1 (#149), visible in VR-023 in part |
 | Approve and merge in one place, with the signer kind | part 1 (#150); signer kinds new |
 | A reason for every stop, on the page | part 1 (#151, local only); ADR-0024 open |
-| Visual language: tokens, components, light and dark | C.2 part 3: move the frontend to the design of this reference (shadcn/ui and Tailwind, Storybook, screenshot checks) |
+| Visual language: tokens, components, light and dark | C.2 part 3: move the frontend to the design of this concept: CSS on `tokens.css` and own React components, libraries per ADR-0017 and ADR-0028, screenshot checks |
+
+Corrected on 30 Dec 2026: the row "Visual language" named shadcn/ui, Tailwind and Storybook, which ADR-0017 and ADR-0028 do not take.
 
 Everything else is Next for the rest of the MVP, or Target.
 
