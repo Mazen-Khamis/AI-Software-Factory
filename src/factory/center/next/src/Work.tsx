@@ -1,12 +1,13 @@
 // The workflow of a project as a list: each requirement, its tasks with their seven stages, and the agents the records name.
 import {readOnly,useResource} from './data'
+import {Card} from './Card'
 import type {Workflow} from '../generated/workflow'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered} from './Run'
-import {LastStop,Resource,Said,Value,short} from './shared'
+import {LastStop,Resource,Said,Status,Value,short} from './shared'
 
-export function Work({id,agents,query,revision,task}:{id:string, agents:boolean, query:string, revision:number, task?:string}) {
-  const loaded = useResource('workflow', 'projects/' + encodeURIComponent(id) + '/workflow' + query, revision)
-  return <section><h2>{agents ? 'Agents of ' : 'Workflows of '}{id}</h2>
+export function Work({id,agents,query,task}:{id:string, agents:boolean, query:string, task?:string}) {
+  const loaded = useResource('workflow', 'projects/' + encodeURIComponent(id) + '/workflow' + query)
+  return <Card title={(agents ? 'Agents of ' : 'Workflows of ') + id}>
     <Resource of={loaded} title={'Workflow of ' + id}>{work => <>
       {agents ? work.agents.map(agent => <article key={agent.id}>
         <b>{agent.name}</b> · {agent.role}<details><summary>Runs</summary>
@@ -18,7 +19,7 @@ export function Work({id,agents,query,revision,task}:{id:string, agents:boolean,
             {!readOnly && <div>Next · <NextStep of={entry.next}/><JobNow of={entry.job} refusal={entry.refusal}/></div>}
             <LastStop of={entry.last_stop}/>
             {entry.stages.map(stage => <p key={stage.id}>
-              <strong className={stage.state}>{stage.id.replaceAll('_',' ')} · {stage.state}</strong> — <Said text={stage.text}/></p>)}
+              {stage.id.replaceAll('_',' ')} <Status of={stage.state}/> — <Said text={stage.text}/></p>)}
             {entry.runs.map(run => <WorkRun key={run.run} run={run}/>)}
             <details><summary>Runs and records</summary><pre>{JSON.stringify(readOnly ? entry.runs.map(publicRun) : entry.runs,null,2)}</pre></details>
           </details>)}
@@ -26,13 +27,13 @@ export function Work({id,agents,query,revision,task}:{id:string, agents:boolean,
       {!(agents ? work.agents : work.requirements).length && <p className="dim">No work recorded yet.</p>}
       {work.unreadable.map(text => <p key={text} role="alert">{text}</p>)}
     </>}</Resource>
-  </section>
+  </Card>
 }
 
 type Run = Workflow['requirements'][number]['tasks'][number]['runs'][number]
 
 function WorkRun({run}:{run:Run}) {
-  return <section><p><Value of={run.run}/> · <strong className={run.outcome}>{run.outcome}</strong></p><Ordered of={run}/>
+  return <section><p><Value of={run.run}/> · <Status of={run.outcome}/></p><Ordered of={run}/>
     {!readOnly && <><div>Next · <NextStep of={run.next}/><JobNow of={run.job} refusal={run.refusal}/></div><div>Agent job · <AgentJob of={run.agent_job}/></div></>}
     <p>Commit · <Known of={run.implementation_commit} why={run.not_yet?.head} format={short}/></p><OnGitHub of={run.github}/></section>
 }

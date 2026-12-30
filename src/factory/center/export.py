@@ -2,7 +2,7 @@
 
 The folder holds one page and the answers it shows, and nothing else. The page is the built frontend (ADR-0017), made
 to open from the folder without a server: a browser loads no module and no stylesheet from a folder, so the one script
-and every stylesheet of the build are written into the page, and the answers stand at its head as `window.FACTORY_DATA`,
+and every stylesheet of the build, with its fonts, are written into the page, and the answers stand at its head as `window.FACTORY_DATA`,
 with `window.FACTORY_READ_ONLY` so that the page offers no control and asks nothing of a server.
 
 What must not get out is kept out here, not in the frontend: the answers are derived without the folder of the project,
@@ -18,13 +18,14 @@ whose texts may be read by everybody.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from pathlib import Path
 from typing import Any
 
 from factory import code_graph, shell
-from factory.application import network, overview as overview_view, portfolio as portfolio_module, views, workflow
+from factory.application import drafts, lifecycle, network, overview as overview_view, portfolio as portfolio_module, views, workflow
 from factory.application.scrub import folders as _folders, scrubbed, without_paths as _without_paths
 from factory.center import plans_service, resources
 
@@ -34,6 +35,7 @@ MARKER = "factory-export.json"                 # what makes a folder one that an
 NO_SESSION = {"open": False, "session": None, "valid_until": None, "approvals_left": None, "ended": [], "plans": [], "policy": None}
 _MODULE = re.compile(r'[ \t]*<script type="module"[^>]*\bsrc="([^"]+)"></script>\n?')
 _STYLESHEET = re.compile(r'[ \t]*<link rel="stylesheet"[^>]*\bhref="([^"]+)">\n?')
+_FONT = re.compile(r"url\([./]*/fonts/([\w-]+\.woff2)\)")
 _TOKEN = re.compile(r'[ \t]*<meta name="factory-token" content="">\n?')
 # A command line inside a text: `factory`, a subcommand, and the words, options and quoted values that belong to it.
 SUBCOMMANDS = ("approve", "chain", "decide", "doctor", "export", "gm", "graph", "inbox", "init", "intent", "look", "merge",
@@ -51,11 +53,12 @@ class ExportRefused(Exception):
 def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Every answer the page asks for, by the path after `/v0/`; `plans` as `factory plan list` delivers them.
     Raises ExportRefused for a project that is not open."""
-    overview = overview_view.overview(project, records)
+    overview = overview_view.overview(project, records, public=True)
     if overview["frame"]["confidentiality"] != "open":
         raise ExportRefused(f"the project {overview['frame']['project']} has the confidentiality level "
                             f"'{overview['frame']['confidentiality']}'; only an open project is exported")
     plans = [{**plan, "last_stop": views.recorded_stop(records, plan["plan"])} for plan in plans]     # a note stays on this machine
+    approved = drafts.approved(project, overview["commit"])    # a draft the owner has not approved is not public
     overview["project"] = {}                                   # the folder of the project stays on this machine
     name = overview["frame"]["project"]
 
@@ -74,6 +77,8 @@ def answers(project: Path | str, records, plans: list[dict[str, Any]]) -> dict[s
             f"projects/{name}": envelope("project", resources.project(overview)),
             f"projects/{name}/graph": envelope("graph", resources.graph(overview, _graph(project))),
             f"projects/{name}/workflow": envelope("workflow", resources.workflow(overview, workflow.workflow(project, records))),
+            f"projects/{name}/lifecycle": envelope("lifecycle", _without_planned(resources.lifecycle(overview, lifecycle.lifecycle(
+                project, records, {"drafts": approved, "unreadable": []})))),
             f"projects/{name}/network": envelope("network", resources.network(overview, _network(project, records))),
             f"projects/{name}/plans": envelope("plans", resources.plans(overview, {"plans": plans})),
             f"projects/{name}/session": envelope("session", resources.session(overview, NO_SESSION)),
@@ -101,6 +106,13 @@ def _portfolio(overview: dict[str, Any]) -> dict[str, Any]:
                        "by_status": {status: int(light["status"] == status) for status in ("blocked", "attention", "ok", "unknown")}},
             "activity": {"events": [{**event, "project": name} for event in overview["activity"]["events"]],
                          "total": overview["activity"]["total"]}}
+
+
+def _without_planned(chains: dict[str, Any]) -> dict[str, Any]:
+    """The resource `lifecycle` with what has a record or may still get one: no link and no part of a link that the product
+    only plans. What is planned is the owner's to see (FR-166)."""
+    return {**chains, "tasks": [{**task, "links": [{**link, "planned": []} for link in task["links"] if link["state"] != "planned"]}
+                                for task in chains["tasks"]]}
 
 
 NOWHERE = _folders()
@@ -143,19 +155,27 @@ def _network(project: Path | str, records) -> dict[str, Any]:
 
 def page(made: dict[str, dict[str, Any]], dist: Path = DIST) -> str:
     """The built page as one file: the answers at the head, the script and the stylesheets inside it, no token and
-    nothing that names a server. Raises ExportRefused when the build holds more than one script."""
-    scripts = sorted((dist / "assets").glob("*.js"))
-    if len(scripts) != 1:
-        raise ExportRefused(f"the built frontend holds {len(scripts)} scripts under {dist / 'assets'}; a page that opens from a "
-                            "folder can hold one, and the export writes nothing")
+    nothing that names a server. A script the page loads later (a drawing, ADR-0028) stays out: a page opened from a folder can
+    load none, and shows the table instead. Raises ExportRefused when the page itself names more or less than one script."""
     text = (dist / "index.html").read_text(encoding="utf-8")
+    scripts = _MODULE.findall(text)
+    if len(scripts) != 1:
+        raise ExportRefused(f"the built page {dist / 'index.html'} names {len(scripts)} scripts; a page that opens from a "
+                            "folder can hold one, and the export writes nothing")
     data = json.dumps(made).replace("</", "<\\/")               # never ends the script it stands in
     text = text.replace("<head>\n", f"<head>\n  <script>window.FACTORY_READ_ONLY=true;window.FACTORY_DATA={data};</script>\n", 1)
-    text = _STYLESHEET.sub(lambda found: f"  <style>{_asset(dist, found[1]).read_text(encoding='utf-8').strip()}</style>\n", text)
+    text = _STYLESHEET.sub(lambda found: f"  <style>{_styles(dist, found[1])}</style>\n", text)
     text = _MODULE.sub("", text)
-    script = scripts[0].read_text(encoding="utf-8").replace("</script", "<\\/script")
+    script = _asset(dist, scripts[0]).read_text(encoding="utf-8").replace("</script", "<\\/script")
     text = text.replace("</body>", f"<script>{script}</script></body>", 1)   # after the root it draws into, as a module would
     return _TOKEN.sub("", text)
+
+
+def _styles(dist: Path, reference: str) -> str:
+    """A stylesheet of the page with its fonts inside it: a page opened from a folder may be denied a font beside it."""
+    def held(found: re.Match[str]) -> str:
+        return f"url(data:font/woff2;base64,{base64.b64encode((dist / 'fonts' / found[1]).read_bytes()).decode('ascii')})"
+    return _FONT.sub(held, _asset(dist, reference).read_text(encoding="utf-8").strip())
 
 
 def _asset(dist: Path, reference: str) -> Path:
@@ -170,6 +190,7 @@ def write(folder: Path | str, made: dict[str, dict[str, Any]], dist: Path = DIST
     if folder.exists() and any(folder.iterdir()) and not (folder / MARKER).is_file():
         raise ExportRefused(f"{folder} is not empty and was not written by an export; name an empty or a new folder")
     files = {"index.html": page(made, dist), MARKER: json.dumps({"schema": resources.SCHEMA, "answers": sorted(made)}, indent=2) + "\n"}
+    files |= {f"fonts/{path.name}": path.read_text(encoding="utf-8") for path in (dist / "fonts").glob("*-OFL.txt")}    # a copy of a font goes with its licence
     for path, envelope in made.items():
         files["data/" + path.replace("/", "-") + ".json"] = json.dumps(envelope, indent=2) + "\n"
     for name, text in files.items():

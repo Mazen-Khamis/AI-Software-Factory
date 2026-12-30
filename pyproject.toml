@@ -31,7 +31,7 @@ packages = ["factory", "factory.adapters", "factory.application", "factory.cente
 [tool.setuptools.package-data]
 factory = ["model-prices.json", "assistant-provider.json", "project_files/.github/workflows/*.yml", "project_files/.factory/verify/*.py", "project_files/.factory/gate/*.py",
            "project_files/.factory/agent/*.py", "project_files/.factory/agent/*.json",
-           "center/tokens.css", "center/next/dist/index.html", "center/next/dist/assets/*"]
+           "center/tokens.css", "center/next/dist/index.html", "center/next/dist/assets/*", "center/next/dist/fonts/*"]
 "factory.center.fixtures" = ["*.json", "mock/*.json"]
 "factory.schemas" = ["*.schema.json"]
 

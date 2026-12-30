@@ -10,7 +10,8 @@ from factory.application import platform_look, read as reading, status_table, vi
 from factory.cli.commands._shared import Result, Session, show_stop
 
 WAITS = {"approve_states": "states to approve", "approve_change": "change to approve", "blocker": "blocker",
-         "merge": "ready to merge", "open_run": "open run", "approve_plan": "plan to approve", "run_plan": "plan to run"}                             # what an inbox item says it waits for
+         "merge": "ready to merge", "open_run": "open run", "approve_plan": "plan to approve", "run_plan": "plan to run",
+         "answer_draft": "questions to answer", "approve_draft": "draft to approve", "renew_draft": "intent to renew"}      # what an inbox item says it waits for
 
 
 def inbox(session: Session, args) -> Result:

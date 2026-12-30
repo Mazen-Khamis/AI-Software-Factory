@@ -8,10 +8,13 @@ import type {Plans as PlansData} from '../generated/plans'
 import type {PlanLive} from '../generated/plan-live'
 import {Act,ActOnStates} from './Act'
 import type {Op} from './actions'
+import {Card} from './Card'
 import {answered,fetchEnvelope,readOnly,useResource,type Loaded} from './data'
+import {link} from './route'
 import type {Session} from '../generated/session'
 import {useSession} from './Session'
-import {Command,LastStop,Resource,Said,Value,ready,usd,when} from './shared'
+import {SignerMark,signerOf} from './Signer'
+import {Badge,Command,LastStop,Resource,Said,Value,ready,usd,when} from './shared'
 
 type Plan = PlansData['plans'][number]
 type Attempt = Plan['tasks'][number]['runs'][number]
@@ -21,6 +24,15 @@ export const LIVE_PATIENCE = 10000                           // ms without an an
 function budgetText(plan:Plan) {
   const cost = plan.used.cost_usd !== null && plan.budget.cost_usd !== null ? ' · ' + usd(plan.used.cost_usd) + ' of ' + usd(plan.budget.cost_usd) + ' USD' : ''
   return plan.used.minutes + ' of ' + plan.budget.minutes + ' minutes' + cost + ' · ' + plan.used.runs + ' runs · ' + plan.used.role_runs + ' role runs'
+}
+
+// The budget as two bars, each with its numbers in words: a bar that is full or over is the core's to judge, not the page's.
+export function Budget({of:{used,budget}}:{of:Plan}) {
+  const known = used.cost_usd !== null && budget.cost_usd !== null
+  return <dl className="budget">
+    <div><dt>Time</dt><dd><meter min={0} max={budget.minutes} value={used.minutes} aria-label="Time"/> {used.minutes} of {budget.minutes} minutes</dd></div>
+    <div><dt>Estimated cost</dt><dd>{known ? <><meter min={0} max={budget.cost_usd!} value={used.cost_usd!} aria-label="Estimated cost"/> {usd(used.cost_usd!)} of {usd(budget.cost_usd!)} USD</> :
+      <span className="dim">not available</span>}</dd></div></dl>
 }
 
 // Each state of a plan as shape, word and colour together (skill command-center-ui).
@@ -43,11 +55,6 @@ export function blockedBy({state,paused_by_control:control}:Plan, running:boolea
     pausePlan:over ?? unapproved ?? (control ? 'The plan is paused already.' : undefined),
     resumePlan:over ?? (control ? undefined : state.code === 'budget_exceeded' ? 'Its budget stops the plan: decide the blocker.' : 'The plan is not paused.')
   }
-}
-
-function gradeText(attempt:Attempt) {
-  if (attempt.grade) return 'grade ' + attempt.grade + ' · signed by the core in a session'
-  return attempt.approval ? 'grade 2 · signed by the human' : '–'
 }
 
 function reviewsText(attempt:Attempt) {
@@ -80,13 +87,13 @@ export function useLive(plan:string, query:string) {
 // Where the plan is, from the records: whichever process ran it, and whatever this server remembers.
 function State({plan}:{plan:Plan}) {
   const {code,text,command,powershell,waits_for_owner} = plan.state
-  return <><p><strong className={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</strong>{waits_for_owner && ' · waits for the owner'}<br/><Said text={text}/></p>
+  return <><p><Badge tone={PLAN_STATES[code]?.tone}>{PLAN_STATES[code]?.word ?? code}</Badge>{waits_for_owner && ' · waits for the owner'}<br/><Said text={text}/></p>
     {command && !readOnly && <p>Next · <Command text={command} powershell={powershell}/></p>}
     <p className="dim">Last activity · {plan.last_activity ? <><Value of={plan.last_activity.at} format={when}/> · <Value of={plan.last_activity.record}/></> : 'none yet'}</p></>
 }
 
 // Beside the state, and never as the state: whether a process of this very server runs the plan now, or how its last one ended.
-function Process({read}:{read:ReturnType<typeof useLive>}) {
+export function Process({read}:{read:ReturnType<typeof useLive>}) {
   if (readOnly) return null
   if (!read) return <p role="status">Asking whether this server runs the plan…</p>
   if ('problem' in read) return <p className="dim">Whether this server runs the plan is not available: <Said text={read.problem}/></p>
@@ -109,15 +116,15 @@ export function Team({team}:{team:Plan['team']}) {
 // The chain of attempts of one task: each run, the run it followed, how it ended, its reviews and the approval of its change.
 function Attempts({attempts}:{attempts:Attempt[]}) {
   if (!attempts.length) return <p>Not started yet.</p>
-  return <table><thead><tr>{['Attempt','Run','After','Outcome','Verification','Reviews','Approval','Grade'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+  return <table><thead><tr>{['Attempt','Run','After','Outcome','Verification','Reviews','Approval','Signed by'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
     <tbody>{attempts.map(attempt => <tr key={attempt.run}>
       <td>{attempt.attempt}</td><td><Value of={attempt.run}/></td><td><Value of={attempt.after ?? null}/></td>
       <td>{attempt.outcome}</td><td>{attempt.verification ?? '–'}</td><td>{reviewsText(attempt)}</td>
-      <td><Value of={attempt.approval ?? null}/></td><td>{gradeText(attempt)}</td>
+      <td><Value of={attempt.approval ?? null}/></td><td>{attempt.approval ? <SignerMark of={signerOf(attempt)}/> : '–'}</td>
     </tr>)}</tbody></table>
 }
 
-function Findings({attempts}:{attempts:Attempt[]}) {
+export function Findings({attempts}:{attempts:Attempt[]}) {
   const findings = attempts.flatMap(attempt => attempt.reviews.flatMap(review => review.findings.map(finding => ({...finding, run:attempt.run, role:review.role}))))
   if (!findings.length) return null
   return <ul>{findings.map((finding, index) => <li key={index}>
@@ -131,11 +138,12 @@ function PlanCard({plan,plans,project,query,session}:{plan:Plan, plans:Loaded<un
   const facts:[string,ReactNode][] = [['Plan', <Value of={plan.plan}/>], ['Goal', plan.goal], ['Budget', <Value of={plan.budget.minutes + ' minutes' + (plan.budget.cost_usd === null ? '' : ' · ' + usd(plan.budget.cost_usd) + ' USD')}/>],
     ['Budget basis', plan.budget.basis], ['Used', <Value of={budgetText(plan)}/>], ['Tasks', <Value of={plan.tasks.map(task => task.id).join(', ')}/>], ['Approval', <Value of={plan.approval}/>]]
   return <article>
-    <h3><code>{plan.plan}</code></h3>
+    <h3><a href={link({screen:'plans', project, plan:plan.plan, query})}><code>{plan.plan}</code></a></h3>
     <p><b>{plan.goal}</b></p>
     <State plan={plan}/>
     <LastStop of={plan.last_stop}/>
-    <p>Approval · <Value of={plan.approval}/><br/>Budget used · {budgetText(plan)}<br/>Attempts allowed per task · {plan.attempts_max}</p>
+    <p>Approval · <Value of={plan.approval}/><br/>Runs · {plan.used.runs} · role runs {plan.used.role_runs} · attempts allowed per task {plan.attempts_max}</p>
+    <Budget of={plan}/>
     <Process read={read}/>
     <div className="controls">
       <ActOnStates op="approvePlan" read={plans} ids={ids} facts={facts} session={session} blocked={blocked.approvePlan}/>
@@ -161,17 +169,19 @@ function PlanCard({plan,plans,project,query,session}:{plan:Plan, plans:Loaded<un
 export function Audit({rows}:{rows:Plan['approved_by_plan']}) {
   if (!rows.length) return <p>The plan approved nothing by itself yet.</p>
   return <ul>{rows.map(row => <li key={row.approval}>
-    <code>{when(row.created)}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code></li>)}</ul>
+    <code>{when(row.created)}</code> · {row.task} · <code>{row.run}</code> · <code>{row.approval}</code> <SignerMark of="plan"/></li>)}</ul>
 }
 
-export function Plans({id,query,revision,audit}:{id:string, query:string, revision:number, audit?:boolean}) {
-  const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query, revision)
-  const session = useSession(id,query,revision)
-  return <section><h2>{audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}</h2>
+// All plans of a project, or the one its address names; `audit`: only what they approved by themselves.
+export function Plans({id,query,audit,plan:chosen}:{id:string, query:string, audit?:boolean, plan?:string}) {
+  const loaded = useResource('plans', 'projects/' + encodeURIComponent(id) + '/plans' + query)
+  const session = useSession(id,query)
+  return <Card title={audit ? 'Approved by the plans of ' + id + (readOnly ? '' : ', read it') : 'Plans of ' + id}>
     <Resource of={loaded} title={'Plans of ' + id}>{data => audit ? <Audit rows={data.plans.flatMap(plan => plan.approved_by_plan)}/> : <>
-      {data.plans.map(plan => <PlanCard key={plan.plan} plan={plan} plans={loaded} project={id} query={query} session={ready(session)}/>)}
+      {chosen && <p><a href={link({screen:'plans', project:id, query})}>← All plans of {id}</a></p>}
+      {data.plans.filter(plan => !chosen || plan.plan === chosen).map(plan => <PlanCard key={plan.plan} plan={plan} plans={loaded} project={id} query={query} session={ready(session)}/>)}
       {!data.plans.length && <p className="dim">No plan yet. A plan appears here once it is on the default branch and approved.</p>}
     </>}</Resource>
-  </section>
+  </Card>
 }
 

@@ -63,7 +63,17 @@ def overview(overview_data: dict[str, Any]) -> dict[str, Any]:
 def project(overview_data: dict[str, Any]) -> dict[str, Any]:
     """The resource `project`."""
     return {"project": project_of(overview_data), "light": light_of(overview_data), "frame": overview_data["frame"],
-            "requirements": overview_data["requirements"], "runs": [run_row(run) for run in overview_data["runs"]]}
+            "requirements": overview_data["requirements"], "runs": [run_row(run) for run in overview_data["runs"]],
+            "summary": _summary(overview_data)}
+
+
+def _summary(overview_data: dict[str, Any]) -> dict[str, int]:
+    """What was done in the project, from the counts of the core. A step of the factory is a record it wrote on its own: a work
+    order, a run, an evidence or a blocker."""
+    records = overview_data["summary"]["records"]
+    return {"changes_merged": overview_data["run_counts"]["merged"], "changes_verified": overview_data["summary"]["evidence"]["passed"],
+            "approvals": records["approval"], "rejections": records["rejection"], "blocker_decisions": records["decision"],
+            "steps_by_factory": sum(records[kind] for kind in ("workorder", "run", "evidence", "blocker"))}
 
 
 def inbox(overview_data: dict[str, Any]) -> dict[str, Any]:
@@ -107,6 +117,11 @@ def graph(overview_data: dict[str, Any], graph_data: dict[str, Any]) -> dict[str
 def workflow(overview_data: dict[str, Any], workflow_data: dict[str, Any]) -> dict[str, Any]:
     """The resource `workflow` from `factory workflow --json`, with the project of the overview. No state is made here."""
     return {**workflow_data, "project": project_of(overview_data)}
+
+
+def lifecycle(overview_data: dict[str, Any], chains_data: dict[str, Any]) -> dict[str, Any]:
+    """The resource `lifecycle`: every task with its nine links as the core made them (A-4 of the proposal for vision 1.4)."""
+    return {**chains_data, "project": project_of(overview_data)}
 
 
 def network(overview_data: dict[str, Any], network_data: dict[str, Any]) -> dict[str, Any]:
@@ -167,7 +182,7 @@ def proposals(list_data: dict[str, Any]) -> dict[str, Any]:
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projects": projects}
 ACROSS = {"overview": overview_across, "inbox": inbox_across}      # the resources a registry of projects answers as one (IR-030)
 SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session, "plans": plans,   # they take
-                      "drafts": drafts, "draft": draft,                                                     # a second answer
+                      "drafts": drafts, "draft": draft, "lifecycle": lifecycle,                                                     # a second answer
                       "network": network, "network-node": network}
 COMMAND_WORDS = {"session": ("session", "status"), "plans": ("plan", "list")}      # where the words of the command are not the name of the resource
 

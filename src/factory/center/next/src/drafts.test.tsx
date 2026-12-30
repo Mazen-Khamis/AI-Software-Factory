@@ -11,7 +11,7 @@ import ready from './test-fixtures/draft.ready.json'
 
 const DRAFTS:Record<string,unknown> = {'projects/trusscalc/drafts':list, 'projects/trusscalc/drafts/TASK-0004':questions, 'projects/trusscalc/drafts/TASK-0003':ready}
 const answer = (url:string) => DRAFTS[url.replace(/^\/v0\//,'').split('?')[0]] ?? fixtureFor(url, {session:'widened'})
-const view = (project:string, task?:string) => render(<View route={{screen:'drafts', project, task, query:''}} revision={0}/>)
+const view = (project:string, task?:string) => render(<View route={{screen:'drafts', project, task, query:''}}/>)
 
 beforeEach(() => { document.head.innerHTML = '<meta name="factory-token" content="tok-of-this-start">'; vi.useFakeTimers() })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = '' })
@@ -33,14 +33,14 @@ it('FR-164 F2 a project without a draft says what would appear', async () => {
   page.unmount()
 })
 
-it('FR-164 F2 a server without the drafts resource (404 route_unknown) shows "not available", not an error', async () => {
+it('FR-164 F2 a server without the drafts resource (404 route_unknown) shows "Unavailable" with the reason, not an error', async () => {
   serve(url => url.includes('/drafts') ? failure('route_unknown','no resource at ' + url) : fixtureFor(url))
   const page = await view('trusscalc')
-  expect(page.text()).toContain('Drafts of trusscalc: not available')
+  expect(page.text()).toContain('Drafts of trusscalc ✕ Unavailable · this server has no such resource yet')
   expect(page.container.querySelector('[role=alert]')).toBeNull()
   page.unmount()
   const one = await view('trusscalc','TASK-0004')
-  expect(one.text()).toContain('Draft TASK-0004: not available')
+  expect(one.text()).toContain('Draft TASK-0004 ✕ Unavailable · this server has no such resource yet')
   one.unmount()
 })
 
@@ -185,6 +185,19 @@ it('#150 W12 SR-056 a plan outside the policy: the refusal of the core is shown 
   page.unmount()
 })
 
+it.each([[null,'the plan has no cost estimate'],[25.5,'the plan costs more than a session may approve, 25.00 USD per plan']])
+('SR-056 FR-181 a plan of %s USD that no session can approve says so before a click, with the command for the terminal', async (cost,why) => {
+  const plan = fixture('draft.plan')
+  plan.data.plan.budget.cost_usd = cost
+  serve(url => url.endsWith('/drafts/TASK-0008') ? plan : answer(url))
+  const page = await view('trusscalc','TASK-0008')
+  expect(button(page.container,'Approve the plan')).toBeNull()
+  expect(page.text()).toContain('A session cannot approve this plan: ' + why)
+  expect(page.text()).toContain('factory approve plan ' + PLAN + ' --from draft/TASK-0008 --draft-head ')
+  expect(button(page.container,'Reject the draft')).not.toBeNull()
+  page.unmount()
+})
+
 it('#150 W12 FR-192 without a session the plan of a draft is shown and its approval is disabled with the command', async () => {
   serve(url => url.endsWith('/session') ? fixture('session.empty') : planDraft(url))
   const page = await view('trusscalc','TASK-0008')
@@ -196,7 +209,7 @@ it('#150 W12 FR-192 without a session the plan of a draft is shown and its appro
 
 it('#150 W12 the screen of the intent never offers a plan as one task: it leads to the draft with the plan', async () => {
   serve(planDraft)
-  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0008', query:''}} revision={0}/>)
+  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0008', query:''}}/>)
   expect(button(page.container,'Reject the draft')).not.toBeNull()
   expect(button(page.container,'Approve the draft')).toBeNull()
   expect(page.container.querySelector('a[href="#/projects/trusscalc/drafts/tasks/TASK-0008"]')!.textContent).toContain('This draft is a plan')

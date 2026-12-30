@@ -25,8 +25,8 @@ HOST = "127.0.0.1"                              # never another address: the ser
 WINDOWS = sys.platform == "win32"
 ASK_TIMEOUT = 2.0                               # seconds the holder of the port has to answer
 NETSTAT_TIMEOUT = 15.0
-# The title of the page of every command center since v0.2.0; it answers from a file, however long the records take to read.
-FACTORY_TITLE = re.compile(r"<title>Factory\W+command center</title>", re.IGNORECASE)
+# The titles of the page of every command center since v0.2.0; it answers from a file, however long the records take to read.
+FACTORY_TITLE = re.compile(r"<title>(?:Factory|SYNAPT)\W+command center</title>", re.IGNORECASE)
 LISTENING = "0A"                                # the state of a listening socket in /proc/net/tcp
 LOOPBACK_AND_ANY = ("0100007F", "0" * 8, "0" * 32)
 

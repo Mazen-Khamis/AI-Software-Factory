@@ -27,13 +27,15 @@ factory serve --mock
 
 Then open `http://127.0.0.1:8787/`. Mock mode answers with the fixtures of the contract and needs no project, no key and no network. `/next` and `/next/`, where the new frontend was served while the old one was at `/`, redirect to `/`. Against a real project the command is `factory serve --project FOLDER`; without a project it serves every registered project (IR-030). With `--session` it checks every project (`application/start_checks.py`: role keys, `main` equal to origin, shipped files) and then opens a session per project in the terminal (ADR-0022). The port is bound before both (`port.py`): if it is taken, the command says which process holds it and how to stop it.
 
-To change the frontend: `npm ci --ignore-scripts` and `npm run build` in `next/`, in the container; see [next/report.md](next/report.md). Nothing is built on the owner's machine.
+To change the frontend: `npm ci --ignore-scripts` and `npm run build` in `next/`, in the container; see [next/report.md](next/report.md). Nothing is built on the owner's machine. `npm run smoke` opens every route in a browser against `factory serve --mock` (Playwright, ADR-0028); it needs `npx playwright install --with-deps chromium` once in the container, and refuses to start where a `FACTORY_*` variable is set.
+
+The frontend has one table of its screens, `next/src/navigation.ts`: the sections of the workspace and of a project, the screens that exist, and those of the [function map](../../../docs/design/function-map.md) that have no source yet, each with its row and, where one is needed, the change record that decides it. Whether something can be used is shown by one component, `Availability.tsx`: available, planned, pending decision, restricted. Planned things show no figure; the switch "Show planned" hides them, and the public view neither shows nor offers them.
 
 ## The boundary to the core
 
 The frontend depends on one thing: the contract `factory/command-center/0` in [`docs/03-architecture/spec/command-center/`](../../../docs/03-architecture/spec/command-center/): [contract.md](../../../docs/03-architecture/spec/command-center/contract.md) says which resources exist and what each field means, `schemas/` the exact form of every answer, `fixtures/` an example per resource and case (the data of mock mode), `openapi.json` the routes.
 
-Reading routes, all `GET`: `/v0/overview`, `/v0/inbox`, `/v0/projects`, `/v0/portfolio`, `/v0/projects/{project}`, `/v0/projects/{project}/chains/{REQ-…}`, `/graph`, `/workflow`, `/plans`, `/session`, `/drafts`, `/drafts/{TASK-…}` (read from the draft branches, C.1e), `/v0/plans/{PLN-…}/live`, `/v0/proposals`, `/v0/jobs/{JOB-…}`, `/v0/session`, `/v0/assistant`, and `/v0/events`, a stream that only says "fetch again".
+Reading routes, all `GET`: `/v0/overview`, `/v0/inbox`, `/v0/projects`, `/v0/portfolio`, `/v0/projects/{project}`, `/v0/projects/{project}/chains/{REQ-…}`, `/graph`, `/workflow`, `/lifecycle` (every task in nine links), `/plans`, `/session`, `/drafts`, `/drafts/{TASK-…}` (read from the draft branches, C.1e), `/v0/plans/{PLN-…}/live`, `/v0/proposals`, `/v0/jobs/{JOB-…}`, `/v0/session`, `/v0/assistant`, and `/v0/events`, a stream that only says "fetch again".
 
 Writing routes, all `POST`, each taken only from the page of this start of the server (its Host, its Origin, the header `X-Factory-Token`), within a rate limit, and handed to the core in a process of its own whose environment holds no key: the decision on a change (`/v0/changes/{RUN}/approve|reject`, IR-028) and the operations of IR-035 (`routes.py`). Six of them run long and answer `202` with a job (`jobs.py`): the page polls `/v0/jobs/{job}` until the job has ended and reads the core's answer there. An operation of the owner's authority is refused while no session is open. The server holds no key, computes no approval and signs nothing (FR-192, SR-055).
 
@@ -44,7 +46,7 @@ Every answer has the same envelope: `outcome`, `data`, `next`, `error`, `derived
 1. **Read-only but for the routes above.** The frontend sends `GET`, the question of the assistant, and the confirmed clicks of the routes of IR-028 and IR-035; nothing else writes. No control approves or signs in the browser: the core does, in a process of its own.
 2. **Nothing invented.** No status, sum or verdict is computed in the browser or in the server. A field is shown as it is delivered; a field the answer lacks is shown as "not available", never as zero, empty or success.
 3. **Every screen has every state.** Normal, empty, loading and error; mock mode answers `?case=empty` and `?case=error`.
-4. **Colour never alone**, and **only the tokens** of `tokens.css`. No web font, nothing from another site: the server sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+4. **Colour never alone**, and **only the tokens** of `tokens.css`. The three fonts are files of this repository (`next/public/fonts`, each with its licence, the OFL 1.1); nothing comes from another site: the server sends `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 5. **No new dependency** without an accepted decision record; a change of `package-lock.json` is a reviewed change (ADR-0017).
 6. **Keyboard and names.** Every control is reachable by keyboard and has a text or an `aria-label`.
 
@@ -52,7 +54,7 @@ The tests enforce most of this: `tests/unit/test_command_center_server.py`, `tes
 
 ## The public export
 
-`factory export --public FOLDER` (FR-166, FR-194) writes the same page for an open project so that it opens from the folder without a server: the answers stand at the head of the page as `window.FACTORY_DATA`, with `window.FACTORY_READ_ONLY`, the one script and the stylesheets of the build are written into the page, and the token, every command and every next step are taken out (`export.py`).
+`factory export --public FOLDER` (FR-166, FR-194) writes the same page for an open project so that it opens from the folder without a server: the answers stand at the head of the page as `window.FACTORY_DATA`, with `window.FACTORY_READ_ONLY`, the one script and the stylesheets of the build, with the fonts, are written into the page (the licences of the fonts lie beside it), and the token, every command and every next step are taken out (`export.py`).
 
 ## The assistant: the tab Ask
 

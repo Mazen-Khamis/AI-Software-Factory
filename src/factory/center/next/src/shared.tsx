@@ -1,12 +1,17 @@
 // The few elements that show a value. Nothing here fetches and nothing here decides: a value is shown as the core gives it,
 // or as "not available" (FR-164).
-import {Fragment,createContext,useContext,useState,type ReactNode} from 'react'
+import {Fragment,useCallback,useState,type ReactNode} from 'react'
+import {useQueryClient} from '@tanstack/react-query'
 import type {Envelope} from '../generated/envelope'
 import type {Workflow} from '../generated/workflow'
-import {NOT_IN_SNAPSHOT,readOnly,type Loaded} from './data'
+import {Availability,sourceOf} from './Availability'
+import {readOnly,type Loaded} from './data'
 
-export const Refresh = createContext<() => void>(() => {})
-export const useRefresh = () => useContext(Refresh)
+// Reads everything the page shows again; what is there stays until the new answers come.
+export function useRefresh() {
+  const cache = useQueryClient()
+  return useCallback(() => { cache.invalidateQueries() },[cache])
+}
 const NOT_AVAILABLE = 'not available'
 
 export function Value({of,format}:{of:unknown, format?:(value:never) => string}) {
@@ -24,18 +29,33 @@ function breakable(text:string) {
 // that can hold no block below it, such as a title, a command stands without its marks (see `Said`).
 export const when = (text:string) => text.replace(MARKED,'$1').replace(/\b(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z/g,'$1 $2 UTC')
 export const short = (text:string) => text.startsWith('sha256:') ? text.slice(0,19) + '…' : /^[0-9a-f]{40}$/.test(text) ? text.slice(0,7) : text
-export const usd = (value:number) => value.toFixed(2)
+export const usd = (value:number) => value > 0 && value < .01 ? '< 0.01' : value.toFixed(2)      // a small cost is not zero
+
+// A state as a word with its shape and its colour (skill command-center-ui); `tone` is the class of tokens it is drawn in.
+export function Badge({tone,title,children}:{tone?:string, title?:string, children:ReactNode}) {
+  return <strong className={tone} title={title}>{children}</strong>
+}
+
+// A state the records name with a bare word: the word gets the shape of its tone.
+const SHAPES:[string,string[]][] = [['■',['blocked','failed','refused','rejected','stale']], ['▲',['attention','waiting','not approved','active','paused','implemented','open','changes requested']],
+  ['●',['ok','completed','verified','merged','done','approved','running','finished','passed']]]
+export const shapeOf = (word:string) => SHAPES.find(([,words]) => words.includes(word))?.[0] ?? '◇'
+export function Status({of}:{of:string}) {
+  return <Badge tone={of.replaceAll(' ','-')}>{shapeOf(of)} {of}</Badge>
+}
 
 const LIGHTS:Record<string,string> = {
   green:'● OK', yellow:'▲ Attention', red:'■ Blocked', grey:'◇ Unknown',
   ok:'● OK', attention:'▲ Attention', blocked:'■ Blocked', unknown:'◇ Unknown'
 }
 
+const COLOURS:Record<string,string> = {green:'ok', yellow:'attention', red:'blocked', grey:'unknown'}
+
 // The traffic light of a project: shape, word and colour together, with the reason of the core (skill command-center-ui).
 export function Light({of}:{of?:{colour?:string, status?:string, text?:string, rule?:string}}) {
   const tone = of?.status ?? of?.colour
   if (!tone) return <span className="dim">{NOT_AVAILABLE}</span>
-  return <strong className={tone} title={when((of?.rule ? of.rule + ': ' : '') + (of?.text ?? ''))}>{LIGHTS[tone] ?? tone}</strong>
+  return <Badge tone={COLOURS[tone] ?? tone} title={when((of?.rule ? of.rule + ': ' : '') + (of?.text ?? ''))}>{LIGHTS[tone] ?? tone}</Badge>
 }
 
 // The shell a command with one form is typed in: the server names it in the page it serves (issue #154).
@@ -91,7 +111,7 @@ export function Answer({envelope}:{envelope:Envelope}) {
   const scalars = Object.entries(envelope.data ?? {}).filter(([,value]) => typeof value !== 'object' || value === null)
   const rest = Object.fromEntries(Object.entries(envelope.data ?? {}).filter(([,value]) => typeof value === 'object' && value !== null))
   return <div className={done ? 'answer' : 'answer refused'} role={done ? 'status' : 'alert'}>
-    <p><strong className={done ? 'ok' : 'blocked'}>{done ? '● ' : '■ '}{envelope.outcome}</strong>
+    <p><Badge tone={done ? 'ok' : 'blocked'}>{done ? '● ' : '■ '}{envelope.outcome}</Badge>
       {envelope.error && <> · <Said text={envelope.error.text}/> <code>{envelope.error.code}</code></>}</p>
     {scalars.length > 0 && <Facts rows={scalars.map(([name,value]) => [name, <Value key={name} of={value}/>])}/>}
     {Object.keys(rest).length > 0 && <details><summary>Details</summary><pre>{JSON.stringify(rest,null,2)}</pre></details>}
@@ -104,15 +124,13 @@ export function Next({of}:{of:Envelope['next']}) {
   return <p>Next · {'command' in of ? <Command text={of.command} powershell={of.powershell}/> : <Said text={of.action}/>}</p>
 }
 
-// The loading, missing and error state of a resource (a visitor of the snapshot reads no reason of the core,
+// The loading state of a resource, and "Unavailable" with its reason where it could not be read (a visitor of the snapshot reads no reason of the core,
 // FR-166); `children` draws the normal and the empty state from the data.
 export function Resource<T>({of,title,children}:{of:Loaded<T>, title:string, children:(data:T) => ReactNode}) {
   if (of.state === 'loading') return <p role="status">Loading {title}…</p>
-  if (of.state === 'missing') return <p className="dim">{title}: {NOT_IN_SNAPSHOT}.</p>
-  if (of.state === 'absent') return <p className="dim">{title}: {NOT_AVAILABLE} · this server has no such resource yet.</p>
-  if (of.state === 'error' && readOnly) return <p className="dim">{title}: {NOT_AVAILABLE} in this snapshot.</p>
-  if (of.state === 'error') return <div role="alert"><p>{title} not available: <Said text={of.text}/></p><Next of={of.next}/></div>
-  return <>{of.late && !readOnly && <p role="alert">▲ {title} could not be read again; shown is what was read before. <Said text={of.late}/></p>}{children(of.data)}</>
+  if (of.state === 'error' && !readOnly) return <div role="alert"><p>{title} <Availability state="unavailable"/> <Said text={of.text}/></p><Next of={of.next}/></div>
+  if (of.state !== 'ready') return <p>{title} <Availability state="unavailable" text={sourceOf(of)!.reason!}/></p>
+  return <>{of.late && !readOnly && <p role="alert">{title} <Availability state="unavailable" text="could not be read again; shown is what was read before"/> <Said text={of.late}/></p>}{children(of.data)}</>
 }
 
 export function ready<T>(of:Loaded<T>) {

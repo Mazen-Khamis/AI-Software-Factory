@@ -83,9 +83,9 @@ OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): 
               ("portfolio",): read.portfolio, ("roles",): read.roles_catalog, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
               ("gm", "proposals"): gm.gm_proposals, ("gm", "show"): managers.gm_show, ("ops", "show"): managers.ops_show}
 REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"), ("gm", "show"))           # they answer for every registered project
-# What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, read only
-# and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
-CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("carry-on",): carry_on.carry_on,
+# What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, the chain of every
+# task in nine links and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("lifecycle",): read.lifecycle, ("carry-on",): carry_on.carry_on,
                      ("network",): read.network, ("network-node",): read.network_node,                      # FR-202
                      ("memory",): memory.memory, ("agent-use",): agent_use.agent_use}
 

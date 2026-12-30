@@ -5,14 +5,14 @@ import {useEffect,type ReactNode} from 'react'
 import type {Project} from '../generated/project'
 import {operations,type Op} from './actions'
 import {followJob,readOnly} from './data'
-import {Command,Next,Said,Value,short,useRefresh,when} from './shared'
+import {Badge,Command,Next,Said,Value,short,useRefresh,when} from './shared'
 
 export type RunRow = Project['runs'][number]
 export type ServerJob = RunRow['job']
 
 const WHO = {owner:'▲ The owner', agent:'● The agent', github:'● GitHub', factory:'● The factory'}
 const AGENT = {queued:['◇ Queued','attention'], running:['● Running','running'], finished:['● Finished','finished'], failed:['■ Failed','failed'], unknown:['◇ Unknown','dim']}
-const PHASES:Record<NonNullable<RunRow['phase']>,[string,string]> = {agent:['● At the agent','running'], verification:['● In verification','running'],
+export const PHASES:Record<NonNullable<RunRow['phase']>,[string,string]> = {agent:['● At the agent','running'], verification:['● In verification','running'],
   ready_for_review:['▲ Change to approve','attention'], needs_decision:['■ Needs a decision','blocked'], ready_to_merge:['▲ Ready to merge','attention'],
   merged:['● Merged','ok'], rejected:['■ Rejected','blocked'], ended:['■ Ended','blocked'], closed:['◇ Closed','dim']}
 
@@ -27,7 +27,7 @@ export function blockedBy(job:ServerJob, op:Op) {
 export function NextStep({of}:{of:RunRow['next']}) {
   if (readOnly) return null
   if (!of) return <Value of={undefined}/>
-  return <div>{of.who && <strong className={of.who === 'owner' ? 'attention' : 'running'}>{WHO[of.who]}</strong>} <Said text={of.text}/>
+  return <div>{of.who && <Badge tone={of.who === 'owner' ? 'attention' : 'running'}>{WHO[of.who]}</Badge>} <Said text={of.text}/>
     {of.command && <p><Command text={of.command} powershell={of.powershell}/></p>}</div>
 }
 
@@ -38,12 +38,12 @@ export function JobNow({of,refusal}:{of:ServerJob, refusal?:RunRow['refusal']}) 
   useEffect(() => readOnly || !job ? undefined : followJob('jobs/' + job, state => { if (state.state !== 'running') refresh() }),[job])
   if (readOnly) return null
   if (!of) return refusal ? <Refused of={refusal}/> : null
-  return <p><strong className="running">● Works here now</strong> · {of.plan ? <>plan <Value of={of.plan}/></> :
+  return <p><Badge tone="running">● Works here now</Badge> · {of.plan ? <>plan <Value of={of.plan}/></> :
     <>{labelOf(of.operation)} · job <Value of={of.job}/> · since <Value of={of.started} format={when}/></>}</p>
 }
 
 function Refused({of}:{of:NonNullable<RunRow['refusal']>}) {
-  return <div role="alert"><strong className="blocked">■ {labelOf(of.operation)}: {of.outcome}</strong> · job <Value of={of.job}/> · ended <Value of={of.ended}/>
+  return <div role="alert"><Badge tone="blocked">■ {labelOf(of.operation)}: {of.outcome}</Badge> · job <Value of={of.job}/> · ended <Value of={of.ended}/>
     {of.error && <p><Said text={of.error.text}/> <code>{of.error.code}</code></p>}<Next of={of.next}/></div>
 }
 
@@ -51,7 +51,7 @@ export function AgentJob({of}:{of:RunRow['agent_job']}) {
   if (readOnly) return null
   if (!of) return <Value of={of}/>
   const [word,tone] = AGENT[of.state]
-  return <div><strong className={tone}>{word}</strong>{of.since && <> · since <Value of={of.since} format={when}/></>}
+  return <div><Badge tone={tone}>{word}</Badge>{of.since && <> · since <Value of={of.since} format={when}/></>}
     {of.text && <><br/><span className="dim"><Said text={of.text}/></span></>}{of.url && <><br/><Outside url={of.url}>Job on GitHub ↗</Outside></>}</div>
 }
 
@@ -62,7 +62,7 @@ export function OnGitHub({of}:{of:RunRow['github']}) {
   return <div>
     {pull && <p>Pull request {pull.url ? <Outside url={pull.url}>#{pull.number} {pull.state} ↗</Outside> : <>#{pull.number} {pull.state}</>}</p>}
     {of.checks?.map(check => <p key={check.name}><code>{check.name}</code> {check.url ? <Outside url={check.url}>{check.state} ↗</Outside> : check.state}</p>)}
-    {of.stale && <strong className="attention">▲ Not current · {age(of.age_seconds)} old</strong>}
+    {of.stale && <Badge tone="attention">▲ Not current · {age(of.age_seconds)} old</Badge>}
     {of.text && <p className="dim"><Said text={of.text}/></p>}
   </div>
 }
@@ -81,7 +81,7 @@ export function Ordered({of}:{of:Pick<RunRow,'plan'|'attempt'|'ordered'|'limits'
 
 export function State({run}:{run:RunRow}) {
   const [word,tone] = run.phase ? PHASES[run.phase] : [run.outcome,run.outcome]
-  return <strong className={tone}>{word}</strong>
+  return <Badge tone={tone}>{word}</Badge>
 }
 
 // A value of the records, or why it is not there yet; "-" is how the table of runs says that there is none.

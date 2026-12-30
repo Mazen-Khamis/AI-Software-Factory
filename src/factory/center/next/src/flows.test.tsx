@@ -7,14 +7,13 @@ import {View} from './App'
 import {JOB_INTERVAL} from './data'
 import {Dialogs} from './Dialogs'
 import {LIVE_INTERVAL,PLAN_STATES} from './Plans'
-import {Refresh} from './shared'
 import {button,click,dialog,fixture,fixtureFor,flush,failure,header,posts,render,serve,type,type Cases} from './harness'
 
 const TOKEN = 'tok-of-this-start'
 const sessions:Cases = {session:project => project === 'trusscalc' ? 'widened' : 'empty'}
 const job = (state:string, answer:unknown) => ({schema:'factory/command-center/0', resource:'job', outcome:'done', next:null, error:null, derived:{},
   data:{job:'JOB-20261224T100000Z-abcdef', operation:'submitIntent', state, started:'2026-12-24T10:00:00Z', ended:state === 'running' ? null : '2026-12-24T10:01:00Z', answer}})
-const view = (screen:string, project?:string, task?:string) => render(<View route={{screen, project, task, query:''}} revision={0}/>)
+const view = (screen:string, project?:string, task?:string) => render(<View route={{screen, project, task, query:''}}/>)
 
 beforeEach(() => { document.head.innerHTML = `<meta name="factory-token" content="${TOKEN}">`; vi.useFakeTimers() })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = '' })
@@ -148,11 +147,7 @@ it('FR-190 F2 an intent is a job, followed every two seconds to done; the page t
     if (url.includes('/drafts/')) return looks < 2 ? failure('not_found','this project has no draft of TASK-0003') : fixture('draft.questions')
     return fixtureFor(url,sessions)
   })
-  function Page() {
-    const [revision,update] = useState(0)
-    return <Refresh.Provider value={() => update(revision + 1)}><View route={{screen:'intent', project:'trusscalc', query:''}} revision={revision}/></Refresh.Provider>
-  }
-  const page = await render(<Page/>)
+  const page = await render(<View route={{screen:'intent', project:'trusscalc', query:''}}/>)
   await type(page.container.querySelector('input'),'TASK-0003')
   expect(posts(calls)).toHaveLength(0)
   await click(button(page.container,'Submit intent'))
@@ -195,7 +190,7 @@ it('FR-190 F2 a job that failed is shown as failed with the answer of the core',
 it('FR-190 F3 a plan shows its budget used, its state from the records and beside it the process of this server, read again every few seconds; pause needs a session and a reason', async () => {
   const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.pausePlan') : fixtureFor(url,sessions))
   const page = await view('plans','trusscalc')
-  expect(page.text()).toContain('31 of 80 minutes · 0.17 of 0.42 USD')
+  expect(page.text()).toMatch(/31 of 80 minutes.*0\.17 of 0\.42 USD/)
   expect(page.text()).toContain('▲ Waits for the approval of a change · waits for the owner')
   expect(page.text()).toContain('A process of this server runs the plan now')
   const live = () => calls.filter(call => call.url.startsWith('/v0/plans/PLN-20261213T100000Z-1a2b3c/live')).length

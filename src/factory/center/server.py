@@ -76,7 +76,7 @@ DIST = Path(__file__).resolve().parent / "next" / "dist"        # the built fron
 TOKENS = Path(__file__).resolve().parent / "tokens.css"         # the only colours and fonts; the page links it at /tokens.css
 MOVED = ("/next", "/next/")                     # where the frontend was served before it moved to / (ADR-0017, migration)
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-                 ".js": "text/javascript; charset=utf-8"}
+                 ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 JSON = "application/json; charset=utf-8"
 TEXT = "text/plain; charset=utf-8"
 ASK = "/v0/ask"                                 # the one route that takes a body
@@ -97,6 +97,7 @@ ROUTES = (
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/graph"), "graph"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/workflow"), "workflow"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/plans"), "plans"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/lifecycle"), "lifecycle"),                 # the nine links of every task
     (re.compile(r"/v0/session"), "session"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts"), "drafts"),                       # read from the draft branches (C.1e)
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts/(?P<task>TASK-\d{4})"), "draft"),
@@ -125,11 +126,12 @@ REGISTRY_ROUTES = (
 
 def static_files(dist: Path = DIST) -> dict[str, Path]:
     """Every file of the frontend by the path it is served at; nothing outside this list is ever read. The built assets
-    answer at /assets/ and, for a page built before the move to /, at /next/assets/ too."""
+    and the fonts answer at /assets/ and /fonts/ and, for a page built before the move to /, below /next/ too."""
     files = {"/": dist / "index.html", "/index.html": dist / "index.html", "/tokens.css": TOKENS}
-    for path in (dist / "assets").glob("*"):
+    for path in [*(dist / "assets").glob("*"), *(dist / "fonts").glob("*")]:
         if path.suffix in CONTENT_TYPES:
-            files[f"/assets/{path.name}"] = files[f"/next/assets/{path.name}"] = path
+            served = f"/{path.parent.name}/{path.name}"
+            files[served] = files["/next" + served] = path
     return files
 
 

@@ -14,6 +14,6 @@ TOOL = Path(__file__).resolve().parents[2] / "tools" / "measure_load.py"
 def test_the_tool_measures_every_resource_in_every_case():
     done = subprocess.run([sys.executable, str(TOOL), "--records", "8", "--rounds", "1"], capture_output=True, text=True)
     rows = [line.split(" | ") for line in done.stdout.splitlines() if line.startswith("| this |")]
-    assert done.returncode == 0 and len(rows) == 20, done.stdout + done.stderr
+    assert done.returncode == 0 and len(rows) == 24, done.stdout + done.stderr
     assert {row[2] for row in rows} == {"cold", "second", "record", "warm"}
     assert all(int(row[5]) > 0 for row in rows) and all(int(row[6].strip(" |")) > 0 for row in rows if row[2] == "cold")

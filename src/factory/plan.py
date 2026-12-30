@@ -57,6 +57,7 @@ def plans_of(repo, commit: str) -> list[str]:
     return sorted(name[:-5] for name in names if name.startswith("PLN-") and name.endswith(".yaml"))
 
 
+@at_commit
 def plan_state(repo, commit: str, plan_id: str) -> str:
     """The state identifier of the plan file at the commit. Raises ArtifactError if it is not there."""
     try:

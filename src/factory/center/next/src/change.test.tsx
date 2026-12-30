@@ -8,7 +8,7 @@ const waiting = fixture('inbox.normal').data.items.find((item:{run:string}) => i
 const inboxOf = (...items:unknown[]) => ({...fixture('inbox.normal'), data:{items, count:items.length}})
 const toMerge = {...waiting, kind:'merge', record:'APR-20261206T093000Z-7c1d2e', reason:'approved and not merged', command:'factory merge ' + RUN}
 const screens = [['decisions'],['mission'],['project']]
-const view = (screen:string) => render(<View route={{screen, project:'trusscalc', query:''}} revision={0}/>)
+const view = (screen:string) => render(<View route={{screen, project:'trusscalc', query:''}}/>)
 
 // The controls of the run on the page: on the screen of the project those of its row, elsewhere those of its item.
 function controls(container:Element, run = RUN) {
