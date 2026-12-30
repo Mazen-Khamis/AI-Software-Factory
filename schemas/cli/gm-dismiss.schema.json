@@ -100,6 +100,68 @@
               "additionalProperties": false
             }
           ]
+        },
+        "manager": {
+          "enum": [
+            "general-manager",
+            "operations-manager"
+          ]
+        },
+        "prepared": {
+          "type": "string",
+          "pattern": "^PRA-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+        },
+        "state": {
+          "const": "dismissed"
+        }
+      },
+      "required": [
+        "project",
+        "manager",
+        "prepared",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "--project",
+                    "FACTORY_PROJECT",
+                    "working directory",
+                    "configuration file"
+                  ]
+                }
+              },
+              "required": [
+                "folder",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "registry"
+              ],
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "required": [

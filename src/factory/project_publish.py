@@ -7,6 +7,7 @@ the files go through a branch `owner/factory-init` and a pull request (ADR-0009)
 the temporary lift of ADR-0008 stays outside `init`.
 
     commit_signed       commit exactly the named files, signed with the human key, on main or the owner branch
+    clone               clone a repository of GitHub into a folder that does not exist yet
     push                push one branch to origin, with the owner's credentials at the terminal
     push_commit         push one commit as the head of a branch, or rehearse it (`factory ship`)
     forward             move the branch that is checked out forward to a commit, as `git pull --ff-only` would
@@ -70,6 +71,16 @@ def _git(repo: Path | str, *args: str, interactive: bool = False) -> subprocess.
 
 def _text(done: subprocess.CompletedProcess) -> str:
     return (done.stderr or done.stdout).decode("utf-8", errors="replace").strip()
+
+
+def clone(name: str, folder: Path) -> None:
+    """Clone the repository `owner/name` of GitHub into the folder; Git asks the terminal for credentials, never the factory.
+    The first commit of an empty repository is made on main, whatever its account names a first branch."""
+    done = _git(folder.parent, "clone", "--quiet", f"https://github.com/{name}.git", str(folder), interactive=True)
+    if done.returncode == 0 and _git(folder, "rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
+        done = _git(folder, "symbolic-ref", "HEAD", "refs/heads/main")
+    if done.returncode != 0:
+        raise PublishError(f"{name} could not be cloned into {folder}: {_text(done)}")
 
 
 def switch(repo: Path | str, branch: str) -> None:

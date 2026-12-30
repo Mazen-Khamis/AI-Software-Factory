@@ -22,8 +22,8 @@ FRAME = """\
 // authority (a session, FR-192), its class and effect, and the equivalent terminal command, shown in the dialog (FR-174) and never sent.
 // The page sends identifiers in the path and the typed field in the body; the core checks everything again.
 
-export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string}
-export type Field = 'text'|'reason'|'note'
+export type Ids = {project?:string, task?:string, run?:string, plan?:string, blocker?:string, head?:string, prepared?:string, name?:string, confidentiality?:string}
+export type Field = 'text'|'reason'|'note'|'question'|'description'
 type Class = 'read_only'|'pre_authorised'|'approval_required'
 type Entry = {label:string, class:Class, effect:string, route:string, typed:string,
   field?:Field, owner?:boolean, kinds?:string[]}             // kinds: what the policy must list for it (ADR-0022 b)
@@ -44,12 +44,12 @@ const plain = (value:string) => /^[\\w./-]*$/.test(value) ? value : '?'
 export const operations = Object.fromEntries(Object.entries(table as Record<Op,Entry>).map(([op,{route,typed,...entry}]) =>
   [op, {...entry, path:(ids:Ids) => fill(route,ids,encodeURIComponent), command:(ids:Ids) => fill(typed,ids,plain)}])) as Record<Op,Operation>
 export const OPEN_SESSION = 'factory serve --session'       // what opens a session: only in the owner's terminal (ADR-0022)
-export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note'}
+export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note', question:'Question', description:'Description'}
 """
 
 
 def entries() -> dict[str, dict]:
-    """The operations of the page by name: every action with a route and a command, one per choice where it has choices."""
+    """The operations of the page by name: every action with a route and a command, one per decision where it takes one."""
     found = {}
     for action in actions.CATALOG:
         if not (action.route and action.typed):
@@ -59,7 +59,7 @@ def entries() -> dict[str, dict]:
         entry |= {"field": given.name for given in action.inputs if given.longest}
         if action.owner:
             entry |= {"owner": True, "kinds": list(action.policy_kinds)}
-        chosen = next((given for given in action.inputs if given.choices), None)
+        chosen = next((given for given in action.inputs if given == actions.DECISION), None)
         for choice in chosen.choices if chosen else ():
             words = {name: entry[name].replace(f"{{{chosen.name}}}", choice) for name in ("route", "typed")}
             found[action.id + choice.capitalize()] = {"label": choice.capitalize(), **entry, **words}

@@ -7,7 +7,7 @@ the server and ends with it: nothing of it is a record. The core's answer is the
 have been the answer of the route; a refusal of the core is a done job whose answer carries it. A job fails only when the
 process of the core could not be started or gave no answer. In a session the watcher of the server starts jobs too (`carry_on`).
 
-One job at a time per run or task: a second request for the same run or task is refused and names the job that runs.
+One job at a time per run, task or conversation with a manager: a second request for the same run or task is refused and names the job that runs.
 """
 
 from __future__ import annotations

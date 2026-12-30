@@ -49,6 +49,7 @@ OWNER, RECORDER = "owner@role-human", "factory@role-factory"
 # How a file of the factory stands in the working tree and on the local default branch.
 MISSING, SAME, DIFFERS, PRESENT = "missing", "same", "differs", "present"
 OWN_FILES = (FRAME_PATH, SIGNERS_PATH, POLICY_PATH)     # written once; afterwards their content is the owner's
+README = "README.md"                                    # only where `factory project create` hands one over (FR-200); then as those
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,7 @@ class Inputs:
     human_public_key: str | None = None
     recording_public_key: str | None = None
     human_key: str | None = None            # the path of the human key as configured; init names its .pub file, never opens it
+    readme: bytes | None = None             # the README of a project that is created with its repository
 
 
 @dataclass(frozen=True)
@@ -325,6 +327,8 @@ def wanted_files(clone: Clone, inputs: Inputs) -> tuple[dict[str, bytes], dict[s
     files = dict(shipped_files())
     files[POLICY_PATH] = (f"schema: factory/policy/1\nproject: {name}\nsession:\n  approves: [change]\n  tasks: all\n"
                           "  max_hours: 4\n  max_approvals: 10\n").encode("utf-8")
+    if inputs.readme is not None:
+        files[README] = inputs.readme
     reasons = {}
     if not inputs.agent:
         reasons[FRAME_PATH] = "name the adapter of the project with --agent"
@@ -394,7 +398,7 @@ def _file_steps(clone: Clone, baseline: Baseline, files: dict[str, bytes], reaso
     pull = baseline.publish if isinstance(baseline.publish, dict) else None
     steps = []
     for path, (in_tree, on_main) in clone.files.items():
-        desired = f"{path} on main" + ("" if path in OWN_FILES else ", the version the factory ships")
+        desired = f"{path} on main" + ("" if path in (*OWN_FILES, README) else ", the version the factory ships")
         step_id = f"file {path}"
         if on_main in (SAME, PRESENT):
             note = {MISSING: f"the working tree lacks it: {shell.in_words(shell.line(f'git checkout -- {path}'))}",
@@ -413,7 +417,7 @@ def _file_steps(clone: Clone, baseline: Baseline, files: dict[str, bytes], reaso
         elif pull is not None:
             steps.append(Step(step_id, FILE, f"in pull request #{pull['number']}, not on main yet", desired, waiting=True,
                               diagnosis="the step publish waits for its merge"))
-        elif path not in OWN_FILES and baseline.protected is True:
+        elif path not in (*OWN_FILES, README) and baseline.protected is True:
             steps.append(Step(step_id, FILE, "missing on main, which is protected" if in_tree == MISSING else
                               "in the working tree; main is protected", desired, blocked=True,
                               diagnosis="a shipped file reaches a protected main only by the exception of ADR-0008, point 5; "
@@ -507,7 +511,8 @@ def _records_step(clone: Clone) -> Step:
 
 def _rule_waits_for(clone: Clone, baseline: Baseline) -> str:
     """Why the rule of 7.1 cannot be set yet: the gate workflows must be on main and have run once (RC-010); empty if they have."""
-    shipped = [path for path, (in_tree, on_main) in clone.files.items() if path not in OWN_FILES and on_main != SAME]
+    shipped = [path for path, (in_tree, on_main) in clone.files.items()
+               if path not in (*OWN_FILES, README) and on_main != SAME]
     if shipped:
         return f"{len(shipped)} shipped files are not on main yet"
     if isinstance(baseline.runs, str):
@@ -591,6 +596,8 @@ def steps_of(clone: Clone, baseline: Baseline, files: dict[str, bytes], reasons:
 def plan(folder: Path | str, github, inputs: Inputs, clock: Clock | None = None, repository: str | None = None) -> Plan:
     """The plan for a clone. Reads only. `github` is None when the clone names no repository on GitHub."""
     clone = observe_clone(folder, repository)
+    if clone.is_repository and inputs.readme is not None:
+        clone.files[README] = _standing(Path(clone.folder), README, None, clone.local_main is not None)
     now = calendar.timegm((clock or Clock()).now().utctimetuple())
     files, reasons = wanted_files(clone, inputs)
     baseline = unavailable("the clone names no repository on GitHub") if github is None else \

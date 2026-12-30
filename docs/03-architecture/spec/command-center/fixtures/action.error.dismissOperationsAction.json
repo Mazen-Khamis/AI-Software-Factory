@@ -1,0 +1,17 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "action",
+  "outcome": "environment",
+  "data": {},
+  "next": {
+    "command": "factory doctor"
+  },
+  "error": {
+    "code": "core_not_answered",
+    "text": "the core did not answer within 1800 seconds; look at the terminal of factory serve"
+  },
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z"
+  }
+}

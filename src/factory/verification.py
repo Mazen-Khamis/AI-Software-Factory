@@ -81,6 +81,14 @@ class GitHub(ABC):
         """`id` (numeric), `full_name` (`owner/name`) and `default_branch` of the project repository."""
 
     @abstractmethod
+    def create_repository(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Create a repository in the account of the login (FR-200); returns it as `repository` does."""
+
+    @abstractmethod
+    def branches(self) -> list[str]:
+        """The names of the first branches of the repository; none if it is empty."""
+
+    @abstractmethod
     def open_pull_requests(self, branch: str) -> list[dict[str, Any]]:
         """The open pull requests whose head is this branch of the repository."""
 
@@ -294,8 +302,11 @@ class GhCli(GitHub):
         return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", *args, limit=limit))
 
     def _send(self, method: str, path: str, body: dict[str, Any]) -> Any:
+        return self._send_to(method, f"repos/{self.repo}{path}", body)
+
+    def _send_to(self, method: str, endpoint: str, body: dict[str, Any]) -> Any:
         """A writing call with a JSON body on standard input. The body holds settings, never a secret."""
-        args = ["api", "--method", method, "-H", "Accept: application/vnd.github+json", f"repos/{self.repo}{path}", "--input", "-"]
+        args = ["api", "--method", method, "-H", "Accept: application/vnd.github+json", endpoint, "--input", "-"]
         try:
             result = subprocess.run([program(self.executable), *args], input=json.dumps(body).encode("utf-8"), capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -306,6 +317,12 @@ class GhCli(GitHub):
 
     def repository(self) -> dict[str, Any]:
         return self._api("")
+
+    def create_repository(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self._send_to("POST", "user/repos", body)
+
+    def branches(self) -> list[str]:
+        return [branch["name"] for branch in self._get(f"repos/{self.repo}/branches")]
 
     def open_pull_requests(self, branch: str) -> list[dict[str, Any]]:
         owner = self.repo.split("/")[0]

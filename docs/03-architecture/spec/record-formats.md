@@ -46,6 +46,8 @@ Changes from Draft 4: the rejection of a change is a record of its own, `REJ`, w
 | `factory-records` | `stops/STP-….yaml` | why a plan or the run of a single task stopped (issue #151, [ADR-0024](../adr/ADR-0024-recorded-reason-of-a-stop.md)); written only where the gate of the project knows the kind | factory |
 | the human's state, `%USERPROFILE%\.factory\general-manager\` | `runs/GMR-….yaml` | run of the General Manager (RC-017, ADR-0021, proposed); a file, not a record of a project, unsigned | – |
 | the human's state, `%USERPROFILE%\.factory\general-manager\` | `proposals/PRP-….yaml` | proposal of the General Manager (RC-017, proposed); a file, unsigned, safe to delete | – |
+| the human's state, `%USERPROFILE%\.factory\general-manager\` and `operations-manager\<clone>\` per project | `prepared/PRA-….yaml` | action a manager prepared (`factory/prepared-action/1`; RC-025, [ADR-0027](../adr/ADR-0027-prepared-actions.md)); a file, unsigned, never evidence, safe to delete | – |
+| the same folders | `conversation.yaml`, `use.jsonl` | the conversation with the manager, and one line per question with time, model, tokens and rounds; no schema of their own, safe to delete | – |
 | `draft/TASK-…` | `.factory/intents/TASK-…/intent.md`, `questions.md`, `answers.md`, `rejected.md` | intent of the human and the questions of the drafting agent (RC-013, section 5.1) | factory, signed with the recording key |
 | `draft/TASK-…` | `requirements/REQ-….yaml`, `tasks/TASK-….yaml`, files under `tests/acceptance/` | the draft of a task, in the forms of section 5; in force only after `factory approve task --from` merged it as an owner change (RC-013) | factory, from the patch of the drafting job |
 

@@ -47,19 +47,19 @@ ACTIONS = {carry_on.RUN: BY_ID["resumeRun"], carry_on.DRAFT: BY_ID["continueDraf
 class Core:
     """Asks the core in processes of its own, and ends them when the server stops."""
 
-    def __init__(self, timeout: float = routes.ACTION_TIMEOUT) -> None:
-        self._timeout = timeout                 # seconds one answer may take
+    def __init__(self, timeout: float = routes.ACTION_TIMEOUT, environment: Callable[[], dict[str, str]] = adapters.core_environment) -> None:
+        self._timeout, self._environment = timeout, environment                          # the seconds one answer may take
         self._processes: dict[subprocess.Popen, str] = {}       # each with the name of its operation
         self._lock, self._ended = threading.Lock(), False
 
-    def ask(self, project: Path, *words: str) -> dict[str, Any]:
+    def ask(self, project: Path | None, *words: str) -> dict[str, Any]:
         """The JSON answer of the core to the words, as for a click of the page (`adapters.run_core`)."""
         with self._lock:
             if self._ended:
                 return _no_answer("the server stops")
             command = plans_service.core_words(project, *words)
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                       stderr=subprocess.DEVNULL, env=adapters.core_environment(), **plans_service.OWN_GROUP)
+                                       stderr=subprocess.DEVNULL, env=self._environment(), **plans_service.OWN_GROUP)
             self._processes[process] = stopping.name_of(command)
         try:
             said, _ = process.communicate(timeout=self._timeout)

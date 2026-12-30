@@ -108,6 +108,23 @@ it('FR-174 FR-173 a rejection needs its reason and sends the reason and nothing 
   page.unmount()
 })
 
+it('SR-059 the approval of states names the commit they were read at, and waits while that commit is not known', async () => {
+  const inbox = fixture('inbox.normal'), read = inbox.derived.commits[0].default
+  const calls = serve((url,init) => init?.method === 'POST' ? fixture('action.normal.approveStates') : url.includes('/inbox') ? inbox : fixtureFor(url,sessions))
+  const page = await view('decisions')
+  await click(button(page.container,'Approve the states'))
+  expect(dialog()!.textContent).toContain('Read at the commit' + read)
+  await click(button(dialog()!,'Approve the states'))
+  await flush()
+  expect(posts(calls).map(call => call.url)).toEqual(['/v0/projects/trusscalc/tasks/TASK-0003/heads/' + read + '/approve'])
+  page.unmount()
+  serve(url => url.includes('/inbox') ? {...inbox, derived:{...inbox.derived, commits:[]}} : fixtureFor(url,sessions))
+  const unknown = await view('decisions')
+  expect(button(unknown.container,'Approve the states')!.disabled).toBe(true)
+  expect(unknown.text()).toContain('the commit of the default branch is not known yet')
+  unknown.unmount()
+})
+
 it('FR-192 IR-035 a refusal of the core is shown in full, with its text and its next step', async () => {
   const refused = fixture('action.refused.approvePlan')
   serve((url,init) => init?.method === 'POST' ? {status:409, body:refused} : fixtureFor(url,sessions))

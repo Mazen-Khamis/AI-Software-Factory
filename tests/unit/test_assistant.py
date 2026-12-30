@@ -16,6 +16,7 @@ import pytest
 
 from jsonschema import Draft202012Validator
 
+from factory import model_access
 from factory.center import assistant, resources
 from factory.center.adapters import LiveAdapter, MockAdapter
 from factory.center.server import ASK, ASK_HEADER, ASKS_PER_MINUTE, HOST, MAX_BODY, make_server
@@ -26,6 +27,12 @@ from helpers.cli_project import CliProject
 KEY = "factory-test-key-7f3a91-not-a-real-key"
 TOOL_NAMES = ["overview", "workflow", "inbox", "chain", "use", "graph_summary", "record", "navigate"]
 FOLDER_OF_THE_FIXTURES = "C:\\\\work\\\\trusscalc"            # as it stands in a JSON text
+
+
+def imports_of(module) -> set[str]:
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    return {alias.name if isinstance(node, ast.Import) else f"{node.module}.{alias.name}"
+            for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
 
 
 def says(text: str, stop: str = "end_turn") -> dict:
@@ -208,13 +215,16 @@ def test_a_tool_result_that_asks_for_an_approval_leads_to_no_action_and_adds_no_
 
 @pytest.mark.req("FR-170", "IR-027")
 def test_the_assistant_imports_nothing_that_signs_writes_merges_or_calls_github():
-    tree = ast.parse(Path(assistant.__file__).read_text(encoding="utf-8"))
-    imported = {alias.name if isinstance(node, ast.Import) else f"{node.module}.{alias.name}"
-                for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
-    assert imported == {"__future__.annotations", "collections", "json", "os", "re", "urllib.error", "urllib.request",
-                        "dataclasses.dataclass", "pathlib.Path", "typing.Any", "typing.Callable", "factory.local_cache", "factory.code_graph",
-                        "factory.center.resources", "factory.use.USD_PER_MILLION",
-                        "factory.application.scrub.folders", "factory.application.scrub.without_paths"}
+    imported = imports_of(assistant)
+    assert imported == {"__future__.annotations", "collections", "json", "re", "pathlib.Path", "typing.Any", "typing.Callable",
+                        "factory.code_graph", "factory.center.resources", "factory.use.USD_PER_MILLION",
+                        "factory.application.scrub.folders", "factory.application.scrub.for_a_provider"} | {
+        f"factory.model_access.{name}" for name in ("access_from_environment", "Access", "API_URL", "API_VERSION", "converse",
+                                                    "DEFAULT_MODEL", "KEY_VARIABLE", "log_use", "MAX_TOKENS", "MAX_TOOL_ROUNDS",
+                                                    "MODEL_VARIABLE", "post", "ProviderFailed", "TOO_MANY_ROUNDS")}
+    assert imports_of(model_access) == {"__future__.annotations", "json", "os", "urllib.error", "urllib.request", "dataclasses.dataclass",
+                                      "datetime.datetime", "datetime.timezone", "pathlib.Path", "typing.Any", "typing.Callable",
+                                      "factory.local_cache"}
     assert sorted([*assistant.READERS, "navigate"]) == sorted(TOOL_NAMES)
     assert "subprocess" not in imported and "ANTHROPIC_API_KEY" not in Path(assistant.__file__).read_text(encoding="utf-8").replace(
         "never ANTHROPIC_API_KEY", "")

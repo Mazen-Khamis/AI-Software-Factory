@@ -4,7 +4,7 @@
 import type {ReactNode} from 'react'
 import type {Inbox} from '../generated/inbox'
 import type {Project as ProjectData} from '../generated/project'
-import {Act} from './Act'
+import {Act,ActOnStates} from './Act'
 import {ChangeActions} from './Change'
 import {readOnly,useResource,type Loaded} from './data'
 import {link} from './route'
@@ -32,7 +32,7 @@ export function Project({id,query,revision,task,run}:{id:string, query:string, r
       <Resource of={session} title="Session">{data => <SessionFacts project={id} session={data}/>}</Resource>
     </section>
     <Resource of={loaded} title="Requirements and runs">{data => <>
-      <section><h2>Requirements and tasks</h2><Tasks data={data} project={id} session={ready(session)} chosen={task}/></section>
+      <section><h2>Requirements and tasks</h2><Tasks data={data} read={loaded} project={id} session={ready(session)} chosen={task}/></section>
       <section><h2>Latest runs and their verification</h2><Runs data={data} project={id} chosen={run} inbox={inbox} session={ready(session)}/></section>
       <section><h2>Summary</h2>{data.summary ? <article><Facts rows={[
         ['Changes verified', <Value of={data.summary.changes_verified}/>], ['Changes merged', <Value of={data.summary.changes_merged}/>],
@@ -48,7 +48,7 @@ function folderRow(folder:unknown):[string,ReactNode][] {
   return readOnly ? [] : [['Folder', <Value of={folder}/>]]
 }
 
-function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, session?:Session, chosen?:string}) {
+function Tasks({data,read,project,session,chosen}:{data:ProjectData, read:Loaded<unknown>, project:string, session?:Session, chosen?:string}) {
   if (!data.requirements) return <p className="dim">{NOT_DELIVERED}</p>
   if (!data.requirements.length) return <p className="dim">No requirement yet. Requirements and their tasks appear here once they are on the default branch.</p>
   return <table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Task</th><th scope="col">Status</th>
@@ -59,7 +59,7 @@ function Tasks({data,project,session,chosen}:{data:ProjectData, project:string, 
         <td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td><Value of={task.id}/></td>
         <td><strong className={task.status}>{task.status}</strong></td><td><Value of={task.runs}/></td><td><Value of={task.latest_run}/></td>
         {!readOnly && <><td><NextStep of={task.next}/><JobNow of={task.job} refusal={task.refusal}/><LastStop of={task.last_stop}/></td>
-        <td><div className="controls"><Act op="approveStates" ids={{project, task:task.id}} facts={facts} session={session}/>
+        <td><div className="controls"><ActOnStates op="approveStates" read={read} ids={{project, task:task.id}} facts={facts} session={session}/>
           <Act op="startRun" ids={{project, task:task.id}} facts={facts} job={task.job}/></div></td></>}
       </tr>
     }) : [<tr key={requirement.id}><td><code>{requirement.id}</code></td><td>{requirement.statement}</td><td colSpan={readOnly ? 4 : 6}><Value of={null}/></td></tr>])}

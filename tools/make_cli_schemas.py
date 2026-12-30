@@ -21,7 +21,8 @@ OUTCOMES = ["done", "nothing_to_do", "refused", "usage", "environment", "platfor
 COMMANDS = ["doctor", "init", "inbox", "status", "chain", "overview", "workflow", "graph", "intent", "approve task", "approve plan", "plan list", "plan status", "roles",
             "plan run", "plan pause", "plan resume", "run", "resume", "verify", "approve change", "reject",
             "decide", "merge", "ship", "pull", "look", "shipped", "use", "serve", "export", "session open", "session status", "session close",
-            "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss"]
+            "project create", "projects add", "projects list", "projects remove", "portfolio", "gm run", "gm proposals", "gm dismiss",
+            "gm ask", "gm show", "gm new", "ops ask", "ops show", "ops new", "ops dismiss"]
 PHASES = ["agent", "verification", "ready_for_review", "needs_decision", "ready_to_merge", "merged", "rejected", "ended", "closed"]
 
 text = {"type": "string"}
@@ -163,6 +164,26 @@ failed_role_run = obj({"role_run": rid("RR"), "role": text, "run": s(RUN), "reas
 # links and the command the core prepared; `rank` 1 is what the human should do first
 GM_KINDS = ["approval", "decision", "blocker", "budget", "review", "setup", "session", "portfolio"]
 GM_OUTCOMES = ["completed", "refused", "over_limit", "nothing_to_propose"]
+# RC-025 (FR-197 to FR-199, FR-204): the conversation with a manager and what it prepared; files of the human's state as well
+manager = {"enum": ["general-manager", "operations-manager"]}
+link = obj({"kind": text, "ref": text, "project": maybe(text)})
+estimate = maybe({"type": "number", "minimum": 0})                                             # null where no price is known, never zero
+manager_turn = obj({"id": rid("ANS"), "at": text, "question": text, "answer": maybe(text), "error": maybe(obj({"code": text, "text": text})),
+                    "sources": many(link), "prepared": many(rid("PRA")),
+                    "usage": obj({"model": text, "input_tokens": number, "output_tokens": number, "rounds": number, "estimated_cost_usd": estimate})})
+meter_part = obj({"questions": number, "input_tokens": number, "output_tokens": number, "estimated_cost_usd": estimate, "without_estimate": number})
+manager_meter = obj({"conversation": meter_part, "day": meter_part})
+prepared_action = obj({"id": rid("PRA"), "created": text, "expires": text, "answer": rid("ANS"), "action": text, "project": maybe(text),
+                       "subject": text, "inputs": {"type": "object", "additionalProperties": text}, "reason": text, "links": many(link),
+                       "title": text, "action_class": maybe({"enum": ["read_only", "pre_authorised", "approval_required"]}),
+                       "effect": maybe(text), "signed_by": maybe(text), "state": {"enum": ["open", "dismissed", "expired", "out_of_date"]},
+                       "why": maybe(text), "is_approval_evidence": {"const": False}})
+manager_answer = obj({"manager": manager, "turn": manager_turn, "meter": manager_meter})
+manager_conversation = obj({"manager": manager, "name": text, "speaks_for": maybe(text), "configured": flag, "refused": maybe(text),
+                            "suggestions": many(obj({"id": text, "text": text})), "turns": many(manager_turn), "meter": manager_meter,
+                            "prepared": many(prepared_action)})
+manager_new = obj({"manager": manager, "deleted": number})
+manager_dismissed = obj({"manager": manager, "prepared": rid("PRA"), "state": {"const": "dismissed"}})
 proposal_row = obj({"schema": {"const": "factory/proposal/1"}, "id": rid("PRP"), "created": text, "by": {"const": "factory"}, "run": rid("GMR"),
                     "project": maybe(project_id), "kind": {"enum": GM_KINDS}, "rank": {"type": "integer", "minimum": 1}, "fact": text,
                     "reason": text, "since": maybe(text), "evidence": many(obj({"kind": text, "ref": text, "project": maybe(project_id)})),
@@ -170,7 +191,10 @@ proposal_row = obj({"schema": {"const": "factory/proposal/1"}, "id": rid("PRP"),
                    required=["schema", "id", "created", "by", "run", "project", "kind", "rank", "fact", "reason", "since", "evidence", "command", "state"])
 
 DATA = {
-    "doctor": obj({"checks": many(check), "failed": number}),
+    "doctor": obj({"checks": many(obj({"name": text, "ok": flag, "detail": text,
+        "about": {"enum": ["machine", "github", "key", "model", "project", "shipped", "verification"]},      # FR-204
+        "state": {"enum": ["ok", "failed", "warning", "off", "not_visible"]},
+        "fix": maybe({"anyOf": [with_command({"command": text}), obj({"action": text})]})})), "failed": number}),
     # RC-010 (FR-175, FR-176): the plan of `factory init`, and what a run wrote
     "init": obj({"dry_run": flag, "repository": maybe(text), "result": {"enum": INIT_RESULTS},
                  "plan": many(step), "written": many(text)}),
@@ -255,7 +279,9 @@ DATA = {
                          obj({"schedule": obj({"windows": text, "cron": text})})]},
     "gm proposals": obj({"proposals": many(proposal_row),
                          "last_run": maybe(obj({"run": rid("GMR"), "created": text, "outcome": {"enum": GM_OUTCOMES}}))}),
-    "gm dismiss": obj({"proposal": rid("PRP"), "state": {"enum": ["open", "dismissed"]}}),
+    "gm dismiss": {"anyOf": [obj({"proposal": rid("PRP"), "state": {"enum": ["open", "dismissed"]}}), manager_dismissed]},
+    "gm ask": manager_answer, "ops ask": manager_answer, "gm show": manager_conversation, "ops show": manager_conversation,
+    "gm new": manager_new, "ops new": manager_new, "ops dismiss": manager_dismissed,
     "plan list": obj({"plans": many(plan_status_data)}),
     # working a plan off, and its pause and resumption (RC-015, proposed)
     "plan run": obj({"plan": plan, "started": many(s(RUN)), "approved": many(s(RUN)), "merged": many(s(RUN)), "steps": many(text),
@@ -304,6 +330,11 @@ DATA = {
     "projects add": obj({"id": project_id, "repository": maybe(text), "confidentiality": LEVEL, "folder": text, "count": number}),
     "projects list": obj({"projects": many(obj({"id": maybe(project_id), "repository": maybe(text), "confidentiality": maybe(LEVEL),
                                                 "folder": text, "readable": flag, "error": maybe(text)})), "count": number}),
+    "project create": obj({"name": project_id, "repository": text, "visibility": {"enum": ["public", "private"]},
+                           "confidentiality": {"enum": ["open", "restricted"]}, "folder": text,
+                           "steps": many(obj({"step": {"enum": ["repository", "clone", "init", "push", "register"]}, "title": text,
+                                              "state": {"enum": ["done", "failed", "not_started"]}})),
+                           "exists": many(text), "setup": maybe({"enum": INIT_RESULTS}), "waiting": many(obj({"step": text, "why": text}))}),
     "projects remove": obj({"id": maybe(project_id), "folder": text, "session_key_kept": flag, "count": number}),
     # RC-012 (FR-178): every registered project from its local clone, one inbox across projects, never GitHub
     "portfolio": obj({

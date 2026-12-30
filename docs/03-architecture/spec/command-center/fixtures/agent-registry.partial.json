@@ -1,0 +1,1554 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "agent-registry",
+  "outcome": "done",
+  "data": {
+    "revision": null,
+    "agents": [
+      {
+        "key": "analyst",
+        "name": "Analyst",
+        "stage": "drafting",
+        "built": true,
+        "purpose": "from the intent and the answers: the requirement with verifiable criteria",
+        "reads": [
+          "intent",
+          "default_branch"
+        ],
+        "writes": [
+          "requirement"
+        ],
+        "never_sees": [
+          "any task branch",
+          "a diff",
+          "a trace",
+          "a run",
+          "evidence"
+        ],
+        "rule": "always: it drafted the plan",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"analyst\", \"Analyst\", DRAFTING, \"from the intent and the answers: the requirement with verifiable criteria\",\n         (\"intent\", \"default_branch\"), (\"requirement\",), _DRAFTER_NEVER_SEES, \"always: it drafted the plan\", True)",
+          "instruction": "src/factory/project_files/.factory/agent/draft_job.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-analyst origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/project_files/.factory/agent/draft_job.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent analyst\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-analyst"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-analyst"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision; the instruction is a shipped file, so a project gets it with factory ship.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "no project that can be read names a coding agent"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "the coding agent of the project reaches its own provider; no record names it"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "no coding agent of a project names its tools"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "the drafting agent reports no use, so its cost is not in the sum"
+          }
+        }
+      },
+      {
+        "key": "architect",
+        "name": "Architect",
+        "stage": "drafting",
+        "built": false,
+        "purpose": "components, interfaces and the decision briefs a plan needs",
+        "reads": [
+          "intent",
+          "requirement",
+          "default_branch"
+        ],
+        "writes": [
+          "decision_brief"
+        ],
+        "never_sees": [
+          "any task branch",
+          "a diff",
+          "a trace",
+          "a run",
+          "evidence"
+        ],
+        "rule": "the plan has three or more tasks, or a task adds a module, a component or an interface, or speaks of the architecture",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"architect\", \"Architect\", DRAFTING, \"components, interfaces and the decision briefs a plan needs\",\n         (\"intent\", \"requirement\", \"default_branch\"), (\"decision_brief\",), _DRAFTER_NEVER_SEES,\n         \"the plan has three or more tasks, or a task adds a module, a component or an interface, or speaks of the architecture\", False)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-architect origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent architect\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-architect"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-architect"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "tools": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "planner",
+        "name": "Planner",
+        "stage": "drafting",
+        "built": true,
+        "purpose": "the tasks of the plan, their order, allowed paths and test obligations",
+        "reads": [
+          "requirement",
+          "default_branch"
+        ],
+        "writes": [
+          "plan",
+          "task"
+        ],
+        "never_sees": [
+          "any task branch",
+          "a diff",
+          "a trace",
+          "a run",
+          "evidence"
+        ],
+        "rule": "always: it drafted the plan",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"planner\", \"Planner\", DRAFTING, \"the tasks of the plan, their order, allowed paths and test obligations\",\n         (\"requirement\", \"default_branch\"), (\"plan\", \"task\"), _DRAFTER_NEVER_SEES, \"always: it drafted the plan\", True)",
+          "instruction": "src/factory/project_files/.factory/agent/draft_job.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-planner origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/project_files/.factory/agent/draft_job.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent planner\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-planner"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-planner"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision; the instruction is a shipped file, so a project gets it with factory ship.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "no project that can be read names a coding agent"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "the coding agent of the project reaches its own provider; no record names it"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "no coding agent of a project names its tools"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "the drafting agent reports no use, so its cost is not in the sum"
+          }
+        }
+      },
+      {
+        "key": "ux-ui-designer",
+        "name": "UX/UI Designer",
+        "stage": "drafting",
+        "built": false,
+        "purpose": "the screens, states and words of a change of the user interface",
+        "reads": [
+          "requirement",
+          "task",
+          "interface_files"
+        ],
+        "writes": [
+          "design_note"
+        ],
+        "never_sees": [
+          "any task branch",
+          "a diff",
+          "a trace",
+          "a run",
+          "evidence"
+        ],
+        "rule": "a task's allowed paths hold interface files, or a task speaks of a screen, a page, a form, a button or the user interface",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"ux-ui-designer\", \"UX/UI Designer\", DRAFTING, \"the screens, states and words of a change of the user interface\",\n         (\"requirement\", \"task\", \"interface_files\"), (\"design_note\",), _DRAFTER_NEVER_SEES,\n         \"a task's allowed paths hold interface files, or a task speaks of a screen, a page, a form, a button or the user interface\", False)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-ux-ui-designer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent ux-ui-designer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-ux-ui-designer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-ux-ui-designer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "tools": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "test-designer",
+        "name": "Test Designer",
+        "stage": "drafting",
+        "built": true,
+        "purpose": "the acceptance tests before the implementation",
+        "reads": [
+          "requirement",
+          "task"
+        ],
+        "writes": [
+          "acceptance_tests"
+        ],
+        "never_sees": [
+          "any code of the implementation",
+          "any task branch"
+        ],
+        "rule": "always: it drafted the plan",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"test-designer\", \"Test Designer\", DRAFTING, \"the acceptance tests before the implementation\",\n         (\"requirement\", \"task\"), (\"acceptance_tests\",), (\"any code of the implementation\", \"any task branch\"),\n         \"always: it drafted the plan\", True)",
+          "instruction": "src/factory/project_files/.factory/agent/draft_job.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-test-designer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/project_files/.factory/agent/draft_job.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent test-designer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-test-designer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-test-designer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision; the instruction is a shipped file, so a project gets it with factory ship.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "no project that can be read names a coding agent"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "the coding agent of the project reaches its own provider; no record names it"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "no coding agent of a project names its tools"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "the drafting agent reports no use, so its cost is not in the sum"
+          }
+        }
+      },
+      {
+        "key": "implementer",
+        "name": "Implementer",
+        "stage": "implementing",
+        "built": true,
+        "purpose": "the change of one task on its branch",
+        "reads": [
+          "checkout",
+          "work_order",
+          "findings"
+        ],
+        "writes": [
+          "package"
+        ],
+        "never_sees": [
+          "the acceptance tests with effect",
+          "the records branch"
+        ],
+        "rule": "always; specialised per task by its allowed paths: frontend for interface files, data for data files and schemas, else backend",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": "the field model of each task"
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"implementer\", \"Implementer\", IMPLEMENTING, \"the change of one task on its branch\",\n         (\"checkout\", \"work_order\", \"findings\"), (\"package\",), (\"the acceptance tests with effect\", \"the records branch\"),\n         \"always; specialised per task by its allowed paths: frontend for interface files, data for data files and schemas, else backend\", True)",
+          "instruction": "src/factory/project_files/.factory/agent/agent_job.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-implementer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/project_files/.factory/agent/agent_job.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent implementer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-implementer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-implementer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision; the instruction is a shipped file, so a project gets it with factory ship.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "available",
+            "reason": "each task names its model; the use shows which ones ran"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "the coding agent of the project reaches its own provider; no record names it"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "no coding agent of a project names its tools"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "reviewer",
+        "name": "Reviewer",
+        "stage": "reviewing",
+        "built": true,
+        "purpose": "correctness, clarity and fit of one change with its task",
+        "reads": [
+          "task",
+          "tests",
+          "diff",
+          "evidence"
+        ],
+        "writes": [
+          "review"
+        ],
+        "never_sees": [
+          "the Implementer's trace",
+          "its run record",
+          "its usage",
+          "its instruction",
+          "its work order",
+          "the policy",
+          "any key"
+        ],
+        "rule": "always: every change of a plan task is reviewed before any merge",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"reviewer\", \"Reviewer\", REVIEWING, \"correctness, clarity and fit of one change with its task\",\n         (\"task\", \"tests\", \"diff\", \"evidence\"), _REVIEW, _REVIEWER_NEVER_SEES,\n         \"always: every change of a plan task is reviewed before any merge\", True)",
+          "instruction": "src/factory/role_runs.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-reviewer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/role_runs.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent reviewer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-reviewer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-reviewer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "no model is configured: set model in the table [roles.reviewer] of config.toml"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "none is set in [roles.reviewer] of config.toml; the core then takes another than the Implementer's"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "it has none: the core hands it its inputs as text and takes one answer"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "security-engineer",
+        "name": "Security Engineer",
+        "stage": "reviewing",
+        "built": true,
+        "purpose": "secrets, injection, authentication, input handling, network and dependencies of one change",
+        "reads": [
+          "task",
+          "tests",
+          "diff",
+          "evidence",
+          "dependency_files"
+        ],
+        "writes": [
+          "review"
+        ],
+        "never_sees": [
+          "the Implementer's trace",
+          "its run record",
+          "its usage",
+          "its instruction",
+          "its work order",
+          "the policy",
+          "any key"
+        ],
+        "rule": "a task or its paths speak of authentication, a password, a session, a token, a secret, a credential, a permission, the network, HTTP, a request, a socket, an upload, parsing or validating input, or a dependency, or a dependency file lies within the allowed paths",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"security-engineer\", \"Security Engineer\", REVIEWING, \"secrets, injection, authentication, input handling, network and dependencies of one change\",\n         (\"task\", \"tests\", \"diff\", \"evidence\", \"dependency_files\"), _REVIEW, _REVIEWER_NEVER_SEES,\n         \"a task or its paths speak of authentication, a password, a session, a token, a secret, a credential, a permission, the network, \"\n         \"HTTP, a request, a socket, an upload, parsing or validating input, or a dependency, or a dependency file lies within the allowed paths\", True)",
+          "instruction": "src/factory/role_runs.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-security-engineer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/role_runs.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent security-engineer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-security-engineer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-security-engineer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "no model is configured: set model in the table [roles.security-engineer] of config.toml"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "none is set in [roles.security-engineer] of config.toml; the core then takes another than the Implementer's"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "it has none: the core hands it its inputs as text and takes one answer"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "devops-release",
+        "name": "DevOps/Release",
+        "stage": "reviewing",
+        "built": false,
+        "purpose": "the build, the workflows and the versioning of a release change",
+        "reads": [
+          "task",
+          "diff",
+          "workflow_files",
+          "build_files"
+        ],
+        "writes": [
+          "review"
+        ],
+        "never_sees": [
+          "the Implementer's trace",
+          "its run record",
+          "its usage",
+          "its instruction",
+          "its work order",
+          "the policy",
+          "any key"
+        ],
+        "rule": "the allowed paths hold .github/, a Dockerfile, a build or packaging file, or a task speaks of a release, a deployment, a version or CI",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"devops-release\", \"DevOps/Release\", REVIEWING, \"the build, the workflows and the versioning of a release change\",\n         (\"task\", \"diff\", \"workflow_files\", \"build_files\"), _REVIEW, _REVIEWER_NEVER_SEES,\n         \"the allowed paths hold .github/, a Dockerfile, a build or packaging file, or a task speaks of a release, a deployment, a version or CI\", False)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-devops-release origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent devops-release\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-devops-release"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-devops-release"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "tools": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "performance-engineer",
+        "name": "Performance Engineer",
+        "stage": "reviewing",
+        "built": false,
+        "purpose": "whether a stated performance goal is met and measured",
+        "reads": [
+          "requirement",
+          "diff",
+          "evidence",
+          "result"
+        ],
+        "writes": [
+          "review"
+        ],
+        "never_sees": [
+          "the Implementer's trace",
+          "its run record",
+          "its usage",
+          "its instruction",
+          "its work order",
+          "the policy",
+          "any key"
+        ],
+        "rule": "a task states a performance goal (a time, a size or a throughput it must meet) or speaks of performance, latency, memory or speed",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"performance-engineer\", \"Performance Engineer\", REVIEWING, \"whether a stated performance goal is met and measured\",\n         (\"requirement\", \"diff\", \"evidence\", \"result\"), _REVIEW, _REVIEWER_NEVER_SEES,\n         \"a task states a performance goal (a time, a size or a throughput it must meet) or speaks of performance, latency, memory or speed\", False)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-performance-engineer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent performance-engineer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-performance-engineer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-performance-engineer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "tools": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "accessibility-reviewer",
+        "name": "Accessibility Reviewer",
+        "stage": "reviewing",
+        "built": false,
+        "purpose": "the accessibility of a change of the user interface",
+        "reads": [
+          "task",
+          "interface_diff",
+          "evidence"
+        ],
+        "writes": [
+          "review"
+        ],
+        "never_sees": [
+          "the Implementer's trace",
+          "its run record",
+          "its usage",
+          "its instruction",
+          "its work order",
+          "the policy",
+          "any key"
+        ],
+        "rule": "a task's allowed paths hold interface files, or a task speaks of a screen, a page, a form, a button or the user interface",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"accessibility-reviewer\", \"Accessibility Reviewer\", REVIEWING, \"the accessibility of a change of the user interface\",\n         (\"task\", \"interface_diff\", \"evidence\"), _REVIEW, _REVIEWER_NEVER_SEES,\n         \"a task's allowed paths hold interface files, or a task speaks of a screen, a page, a form, a button or the user interface\", False)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-accessibility-reviewer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent accessibility-reviewer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-accessibility-reviewer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-accessibility-reviewer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "tools": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "technical-writer",
+        "name": "Technical Writer",
+        "stage": "reviewing",
+        "built": false,
+        "purpose": "the documentation of a change",
+        "reads": [
+          "requirement",
+          "task",
+          "docs_diff"
+        ],
+        "writes": [
+          "review"
+        ],
+        "never_sees": [
+          "traces",
+          "runs"
+        ],
+        "rule": "the allowed paths hold docs/ or a README, or a task speaks of documentation",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"technical-writer\", \"Technical Writer\", REVIEWING, \"the documentation of a change\",\n         (\"requirement\", \"task\", \"docs_diff\"), _REVIEW, (\"traces\", \"runs\"),\n         \"the allowed paths hold docs/ or a README, or a task speaks of documentation\", False)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-technical-writer origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent technical-writer\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-technical-writer"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-technical-writer"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "provider": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "tools": {
+            "state": "unavailable",
+            "reason": "planned: the factory does not run this agent yet"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "verifier",
+        "name": "Verifier",
+        "stage": "ci",
+        "built": true,
+        "purpose": "the acceptance tests in an independent run",
+        "reads": [],
+        "writes": [
+          "evidence"
+        ],
+        "never_sees": [],
+        "rule": "always: CI, no agent (verify-trusted as since stage A)",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": null,
+          "source": null
+        },
+        "provider": null,
+        "tools": [],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"verifier\", \"Verifier\", CI, \"the acceptance tests in an independent run\", (), (\"evidence\",), (),\n         \"always: CI, no agent (verify-trusted as since stage A)\", True)",
+          "instruction": null
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-verifier origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent verifier\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-verifier"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-verifier"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "no_data",
+            "reason": "deterministic: the checks run in CI and ask no model"
+          },
+          "provider": {
+            "state": "no_data",
+            "reason": "it asks no model"
+          },
+          "tools": {
+            "state": "no_data",
+            "reason": "no agent: it runs the acceptance tests"
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "no_data",
+            "reason": "it asks no model"
+          }
+        }
+      },
+      {
+        "key": "general-manager",
+        "name": "General Manager",
+        "stage": "portfolio",
+        "built": true,
+        "purpose": "answers, proposals and prepared actions across projects",
+        "reads": [
+          "portfolio",
+          "records",
+          "question"
+        ],
+        "writes": [
+          "proposal",
+          "prepared_action"
+        ],
+        "never_sees": [
+          "any key",
+          "any credential",
+          "a page token"
+        ],
+        "rule": "never for a plan: it runs above all projects (ADR-0021, step B.4)",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": "claude-haiku-5-5",
+          "source": "default of the tool"
+        },
+        "provider": "api.anthropic.com",
+        "tools": [
+          "portfolio",
+          "gm-proposals",
+          "overview",
+          "inbox",
+          "workflow",
+          "chain",
+          "plan-list",
+          "plan-status",
+          "use",
+          "draft-list",
+          "draft-show",
+          "prepare"
+        ],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"general-manager\", \"General Manager\", PORTFOLIO, \"answers, proposals and prepared actions across projects\",\n         (\"portfolio\", \"records\", \"question\"), (\"proposal\", \"prepared_action\"), _MANAGER_NEVER_SEES,\n         \"never for a plan: it runs above all projects (ADR-0021, step B.4)\", True)",
+          "instruction": "src/factory/application/managers.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-general-manager origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/application/managers.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent general-manager\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-general-manager"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-general-manager"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "available",
+            "reason": "factory gm run asks no model yet: none is set ([roles.general-manager] of config.toml)"
+          },
+          "provider": {
+            "state": "available",
+            "reason": null
+          },
+          "tools": {
+            "state": "available",
+            "reason": null
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "operations-manager",
+        "name": "Operations Manager",
+        "stage": "portfolio",
+        "built": true,
+        "purpose": "answers and prepared actions for one project",
+        "reads": [
+          "records",
+          "question"
+        ],
+        "writes": [
+          "prepared_action"
+        ],
+        "never_sees": [
+          "any key",
+          "any credential",
+          "a page token",
+          "any other project"
+        ],
+        "rule": "never for a plan: every project has one, above its team (ADR-0029, point 4)",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": "claude-haiku-5-5",
+          "source": "default of the tool"
+        },
+        "provider": "api.anthropic.com",
+        "tools": [
+          "overview",
+          "inbox",
+          "workflow",
+          "chain",
+          "plan-list",
+          "plan-status",
+          "use",
+          "draft-list",
+          "draft-show",
+          "prepare"
+        ],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"operations-manager\", \"Operations Manager\", PORTFOLIO, \"answers and prepared actions for one project\",\n         (\"records\", \"question\"), (\"prepared_action\",), (*_MANAGER_NEVER_SEES, \"any other project\"),\n         \"never for a plan: every project has one, above its team (ADR-0029, point 4)\", True)",
+          "instruction": "src/factory/application/managers.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-operations-manager origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/application/managers.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent operations-manager\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-operations-manager"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-operations-manager"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "available",
+            "reason": null
+          },
+          "provider": {
+            "state": "available",
+            "reason": null
+          },
+          "tools": {
+            "state": "available",
+            "reason": null
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      },
+      {
+        "key": "assistant",
+        "name": "Assistant",
+        "stage": "portfolio",
+        "built": true,
+        "purpose": "answers to a question about what the command center shows",
+        "reads": [
+          "portfolio",
+          "records",
+          "question"
+        ],
+        "writes": [
+          "answer"
+        ],
+        "never_sees": [
+          "any key",
+          "any credential",
+          "a page token"
+        ],
+        "rule": "never for a plan: it answers on the page and prepares nothing (ADR-0026, open point 2; ADR-0027)",
+        "configured": {
+          "model": null,
+          "provider": null,
+          "credential": "not set"
+        },
+        "model": {
+          "name": "claude-haiku-5-5",
+          "source": "default of the tool"
+        },
+        "provider": "api.anthropic.com",
+        "tools": [
+          "overview",
+          "workflow",
+          "inbox",
+          "chain",
+          "use",
+          "graph_summary",
+          "record",
+          "navigate"
+        ],
+        "skills": [],
+        "use": [],
+        "source": {
+          "description": "src/factory/roles.py",
+          "entry": "Role(\"assistant\", \"Assistant\", PORTFOLIO, \"answers to a question about what the command center shows\",\n         (\"portfolio\", \"records\", \"question\"), (\"answer\",), _MANAGER_NEVER_SEES,\n         \"never for a plan: it answers on the page and prepares nothing (ADR-0026, open point 2; ADR-0027)\", True)",
+          "instruction": "src/factory/center/assistant.py"
+        },
+        "steps": [
+          {
+            "text": "Start a branch from the newest main.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" fetch origin main"
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" switch -c owner/agent-assistant origin/main"
+          },
+          {
+            "text": "Change src/factory/roles.py (description), src/factory/center/assistant.py (instruction).",
+            "command": null
+          },
+          {
+            "text": "Commit and push it.",
+            "command": "git -C \"C:/work/AI-Software-Factory\" commit -a -m \"Change the agent assistant\""
+          },
+          {
+            "text": null,
+            "command": "git -C \"C:/work/AI-Software-Factory\" push -u origin owner/agent-assistant"
+          },
+          {
+            "text": "In that folder, open it as a draft pull request.",
+            "command": "gh pr create --draft --fill --base main --head owner/agent-assistant"
+          },
+          {
+            "text": "Read and merge it. It is in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision.",
+            "command": null
+          }
+        ],
+        "parts": {
+          "model": {
+            "state": "available",
+            "reason": null
+          },
+          "provider": {
+            "state": "available",
+            "reason": null
+          },
+          "tools": {
+            "state": "available",
+            "reason": null
+          },
+          "skills": {
+            "state": "unavailable",
+            "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+          },
+          "use": {
+            "state": "unavailable",
+            "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+          }
+        }
+      }
+    ],
+    "change": {
+      "can_prepare": false,
+      "reason": "the core has no operation that opens a draft change of the factory; the steps are typed in a terminal",
+      "takes_effect": "in force once the owner has merged it and the checkout of the factory holds it; a run that started before keeps the old revision"
+    },
+    "parts": {
+      "agents": {
+        "state": "available",
+        "reason": null
+      },
+      "use": {
+        "state": "unavailable",
+        "reason": "C:/work/beamcheck: C:/work/beamcheck is not a Git repository"
+      },
+      "revision": {
+        "state": "unavailable",
+        "reason": "the factory does not run from a checkout of its repository"
+      },
+      "skills": {
+        "state": "unavailable",
+        "reason": "planned: no agent of the factory carries a skill yet, so there is none to show with its version"
+      },
+      "change": {
+        "state": "unavailable",
+        "reason": "the core has no operation that opens a draft change of the factory; the steps are typed in a terminal"
+      }
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-30T09:30:00Z",
+    "commits": []
+  }
+}

@@ -42,7 +42,12 @@ PROJECT, TASK, RUN = Input("project", r"[\w.-]+"), Input("task", r"TASK-\d{4}"),
 PLAN, BLOCKER, HEAD = Input("plan", rf"PLN-{_ID}"), Input("blocker", rf"BLK-{_ID}"), Input("head", r"[0-9a-f]{40}")
 DECISION = Input("decision", "retry|abandon", choices=("retry", "abandon"))
 TEXT, REASON, NOTE = Input("text", longest=4000), Input("reason", longest=500), Input("note", longest=500)
+QUESTION, PREPARED = Input("question", longest=2000), Input("prepared", rf"PRA-{_ID}")
 FOLDER, COMMIT = Input("folder"), r"[0-9a-f]{40}"
+# the name of a new project: of a repository, a folder and a frame at once, so none that Windows keeps for a device
+NEW_PROJECT = Input("name", r"(?!(?:con|prn|aux|nul|com\d|lpt\d)(?![a-z0-9-]))[a-z0-9][a-z0-9-]{0,99}")
+CONFIDENTIALITY = Input("confidentiality", "open|restricted|local", choices=("open", "restricted", "local"))
+DESCRIPTION = Input("description", longest=2000)
 
 
 @dataclass(frozen=True)
@@ -78,12 +83,13 @@ def _read(command: str, title: str, function: str, effect: str, **more) -> Actio
 _routine = partial(Action, action_class=PRE_AUTHORISED)
 _approval = partial(Action, action_class=APPROVAL_REQUIRED)
 _INTENT, _PLAN = "/v0/projects/{project}/intents/{task}", "/v0/projects/{project}/plans/{plan}"
+_WORKSPACE_MANAGER, _PROJECT_MANAGER = "/v0/manager", "/v0/projects/{project}/manager"
 _DRAFT = "/v0/projects/{project}/drafts/{task}/heads/{head}"
 _FROM_DRAFT = ("--from", "draft/{task}", "--draft-head", "{head}", "--session")
 
 CATALOG = (
     # ---------------------------------------------------------------- read only
-    _read("doctor", "Check the environment", "setup.doctor", "Shows what is missing on this machine and in the project."),
+    _read("doctor", "Check the environment", "setup.doctor", "Shows what is missing on this machine and in the project.", options=("--local",)),
     _read("inbox", "Show what waits", "read.inbox", "Shows everything that waits for the person."),
     _read("status", "Show the runs", "read.status", "Shows the runs with what the records and GitHub say about each.", options=("--all",)),
     _read("chain", "Show a chain", "read.chain", "Shows the chain of a requirement from its text to its merge.",
@@ -104,6 +110,13 @@ CATALOG = (
     _read("session status", "Show the session", "session.session_status", "Shows whether a session is open and until when."),
     _read("projects list", "Show the registry", "projects.projects_list", "Shows the registered projects."),
     _read("gm proposals", "Show the proposals", "gm.gm_proposals", "Shows the open proposals of the General Manager.", options=("--all",)),
+    _read("gm show", "Show the General Manager", "managers.gm_show", "Shows the conversation with the General Manager, its cost and what it prepared."),
+    _read("ops show", "Show the Operations Manager", "managers.ops_show",
+          "Shows the conversation with the Operations Manager of the project, its cost and what it prepared."),
+    Action("draft-list", "Show the drafts", READ_ONLY, None, "Shows every draft of the project with its state.",
+           "factory.application.drafts.draft_list"),
+    Action("draft-show", "Show a draft", READ_ONLY, None, "Shows a draft with its intent, its questions, the answers and its files.",
+           "factory.application.drafts.draft_show", inputs=(TASK,)),
     Action("serve", "Serve the command center", READ_ONLY, "serve", "Shows the projects in the browser until it is stopped.",
            "factory.center.server.start", typed="serve", options=("--mock", "--port")),
     Action("init-dry-run", "Show the plan of a set-up", READ_ONLY, "init", "Shows the steps that would set up the project.",
@@ -171,6 +184,30 @@ CATALOG = (
     _routine("gm-dismiss", "Dismiss a proposal", command="gm dismiss", typed="gm dismiss {proposal}",
              inputs=(Input("proposal", rf"PRP-{_ID}"),), effect="Marks one proposal on this machine as dismissed.",
              function="factory.application.gm.gm_dismiss"),
+    _routine("askGeneralManager", "Ask the General Manager", command="gm ask", typed='gm ask --file "<file with the question>"',
+             effect="Sends the question and what the core reads for it to the model; writes the answer and what it prepares on this machine.",
+             function="factory.application.managers.gm_ask", inputs=(QUESTION,), route=_WORKSPACE_MANAGER + "/questions",
+             words=("gm", "ask", "--file", "{question}"), long=True),
+    _routine("askOperationsManager", "Ask the Operations Manager", command="ops ask", typed='ops ask --file "<file with the question>"',
+             effect="Sends the question and what the core reads of this project for it to the model; writes the answer and what it "
+                    "prepares on this machine.",
+             function="factory.application.managers.ops_ask", inputs=(PROJECT, QUESTION), route=_PROJECT_MANAGER + "/questions",
+             words=("ops", "ask", "--file", "{question}"), long=True),
+    _routine("newGeneralConversation", "New conversation", command="gm new", typed="gm new",
+             effect="Deletes the conversation with the General Manager on this machine and starts an empty one; its cost of the day stays.",
+             function="factory.application.managers.gm_new", route=_WORKSPACE_MANAGER + "/conversations", words=("gm", "new")),
+    _routine("newOperationsConversation", "New conversation", command="ops new", typed="ops new", inputs=(PROJECT,),
+             effect="Deletes the conversation with the Operations Manager of the project on this machine and starts an empty one; its cost "
+                    "of the day stays.",
+             function="factory.application.managers.ops_new", route=_PROJECT_MANAGER + "/conversations", words=("ops", "new")),
+    _routine("dismissGeneralAction", "Dismiss the prepared action", command="gm dismiss", typed="gm dismiss {prepared}", inputs=(PREPARED,),
+             effect="Marks one prepared action of the General Manager on this machine as dismissed.",
+             function="factory.application.managers.gm_dismiss_prepared", route=_WORKSPACE_MANAGER + "/prepared/{prepared}/dismiss",
+             words=("gm", "dismiss", "{prepared}")),
+    _routine("dismissOperationsAction", "Dismiss the prepared action", command="ops dismiss", typed="ops dismiss {prepared}",
+             inputs=(PROJECT, PREPARED), effect="Marks one prepared action of the Operations Manager on this machine as dismissed.",
+             function="factory.application.managers.ops_dismiss", route=_PROJECT_MANAGER + "/prepared/{prepared}/dismiss",
+             words=("ops", "dismiss", "{prepared}")),
     _routine("projects-add", "Register a project", command="projects add", typed='projects add "{folder}"', inputs=(FOLDER,),
              effect="Adds the folder of a clone to the registry of this machine.", function="factory.application.projects.projects_add"),
     _routine("projects-remove", "Forget a project", command="projects remove", typed="projects remove {project}", inputs=(PROJECT,),
@@ -178,22 +215,23 @@ CATALOG = (
              function="factory.application.projects.projects_remove"),
 
     # ------------------------------------------------------- approval required
-    _approval("approveStates", "Approve the states", command="approve task", typed="approve task {task}", inputs=(PROJECT, TASK),
+    _approval("approveStates", "Approve the states", command="approve task", typed="approve task {task}", inputs=(PROJECT, TASK, HEAD),
               effect="Signs the frame, the requirement, the task and its tests as they are on the default branch; the task may then start.",
               function="factory.application.task.approve_task", options=("--note", "--poll", "--again"),
               bound_to="the states of the task on the default branch", policy_kinds=("states",), signed_by=HUMAN_OR_SESSION, owner=True,
-              route="/v0/projects/{project}/tasks/{task}/approve", words=("approve", "task", "{task}", "--session")),
+              route="/v0/projects/{project}/tasks/{task}/heads/{head}/approve",
+              words=("approve", "task", "{task}", "--shown", "{head}", "--session")),
     _approval("approveDraft", "Approve the draft", command="approve task",
               typed="approve task {task} --from draft/{task} --draft-head {head}", inputs=(PROJECT, TASK, HEAD),
               effect="Merges the draft into the default branch and signs its requirement, its task and its tests; the task may then start.",
               function="factory.application.task.approve_task", options=("--note", "--poll"), bound_to="the head of the draft",
               policy_kinds=("states",), signed_by=HUMAN_OR_SESSION, owner=True, route=_DRAFT + "/approve",
               words=("approve", "task", "{task}", *_FROM_DRAFT)),
-    _approval("approvePlan", "Approve the plan", command="approve plan", typed="approve plan {plan}", inputs=(PROJECT, PLAN),
+    _approval("approvePlan", "Approve the plan", command="approve plan", typed="approve plan {plan}", inputs=(PROJECT, PLAN, HEAD),
               effect="Signs the plan with its budget and the states of all its tasks; its tasks may then start.",
               function="factory.application.plan.approve_plan", options=("--note", "--poll"),
               bound_to="the states of the plan on the default branch", policy_kinds=("plan",), signed_by=HUMAN_OR_SESSION, owner=True,
-              route=_PLAN + "/approve", words=("approve", "plan", "{plan}", "--session")),
+              route=_PLAN + "/heads/{head}/approve", words=("approve", "plan", "{plan}", "--shown", "{head}", "--session")),
     _approval("approvePlanDraft", "Approve the plan", command="approve plan",
               typed="approve plan {plan} --from draft/{task} --draft-head {head}", inputs=(PROJECT, TASK, HEAD, PLAN),
               effect="Merges the draft into the default branch and signs the plan with its budget and all its tasks.",
@@ -225,6 +263,14 @@ CATALOG = (
               function="factory.application.plan.plan_resume", options=("--reason",), bound_to="the state of the plan",
               policy_kinds=("plan-control",), signed_by=RECORDING_AT_WORD, owner=True, prepared_by=MANAGERS, route=_PLAN + "/resume",
               words=("plan", "resume", "{plan}", "--session")),
+    _approval("project-create", "Create a project", command="project create",
+              typed='project create {name} --confidentiality {confidentiality} --description "<description>"',
+              effect="Creates the repository on GitHub with your login, clones it, sets it up as a project, pushes it and registers it; "
+                     "the command center gives the command for the terminal and creates nothing.",
+              inputs=(NEW_PROJECT, CONFIDENTIALITY, DESCRIPTION), function="factory.application.project_create.project_create",
+              options=("--agent",), bound_to="a name that no registered project has", signed_by=HUMAN, prepared_by=(GENERAL_MANAGER,),
+              route="/v0/new-projects/{name}/{confidentiality}",
+              words=("project", "create", "{name}", "--confidentiality", "{confidentiality}", "--description={description}", "--session")),
     _approval("session-open", "Open a session", command="session open", typed="session open", options=("--plan",),
               effect="Makes a key that signs for the person under the policy for a limited time.", signed_by=HUMAN,
               function="factory.application.session.session_open"),
