@@ -1,23 +1,22 @@
-"""The rule for a merge that knows the record of a stop, as ADR-0024 proposes it, and the gate of a project that holds it.
+"""The gate before ADR-0024, which does not know the record of a stop, and a project that still holds it.
 
-The rule of this checkout and the gate it ships do not know the kind until the owner accepts ADR-0024 and ships the gate.
-`OLD` is the gate as it is today, `NEW` the same with the two lines of the proposal.
+`NEW` is the gate this checkout ships, `OLD` the same without what ADR-0024 added: byte for byte the gate of v0.4.0.
 """
 
 import sys
 import types
 
-from factory import merge_rule, project_setup
+from factory import project_setup
+from helpers import cli_project
 
 GATE = ".factory/gate/approval_gate.py"
-KIND_LINE = '                 "stop": (ROLE_FACTORY,),                                  # why a plan or a run stopped; no rule reads it (ADR-0024)\n'
+KIND_LINE = '                 "stop": (ROLE_FACTORY,)}                                 # why a plan or a run stopped; no rule reads it (ADR-0024)\n'
 PATH_LINE = '    ("stop", re.compile(rf"^stops/(STP-{_ID})\\.yaml$")),\n'
-BEFORE_KIND = '                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,)}'
-AFTER_PATH = '    ("review", re.compile(rf"^reviews/(REV-{_ID})\\.yaml$")),\n'
+REVIEW = '"review": (ROLE_FACTORY,){}  # a role holds no key'
 
-OLD = project_setup.shipped_files()[GATE].decode("utf-8").replace(KIND_LINE, "").replace(PATH_LINE, "")
-assert OLD.count(BEFORE_KIND) == OLD.count(AFTER_PATH) == 1 and '"stop"' not in OLD
-NEW = OLD.replace(BEFORE_KIND, KIND_LINE + BEFORE_KIND).replace(AFTER_PATH, AFTER_PATH + PATH_LINE)
+NEW = project_setup.shipped_files()[GATE].decode("utf-8")
+assert [NEW.count(added) for added in (KIND_LINE, PATH_LINE, REVIEW.format(","))] == [1, 1, 1]
+OLD = NEW.replace(KIND_LINE, "").replace(PATH_LINE, "").replace(REVIEW.format(","), REVIEW.format("}"))
 
 
 def module(text):
@@ -29,13 +28,9 @@ def module(text):
     return made
 
 
-def accept(monkeypatch, made=None):
-    """As if the owner had accepted the proposal: this core holds the rule, and the gate of the project `made` is shipped."""
-    shipped = {**project_setup.shipped_files(), GATE: NEW.encode("utf-8")}
-    monkeypatch.setattr(project_setup, "shipped_files", lambda: shipped)
-    rule = module(NEW)
-    monkeypatch.setattr(merge_rule, "ROLES_OF_KIND", rule.ROLES_OF_KIND)
-    monkeypatch.setattr(merge_rule, "_PATHS", rule._PATHS)
-    if made is not None:
-        made.project.commit("main", {GATE: shipped[GATE]})
-        made.project.git("push", "--quiet", "origin", "main")
+def before(monkeypatch):
+    """The projects made after this hold the gate of v0.4.0, and this core takes it for the one it ships, so that it works
+    on them: what is left to keep a stop off their records branch is the look at the gate alone."""
+    shipped = {**project_setup.shipped_files(), GATE: OLD.encode("utf-8")}
+    for module_of in (project_setup, cli_project):
+        monkeypatch.setattr(module_of, "shipped_files", lambda: shipped)

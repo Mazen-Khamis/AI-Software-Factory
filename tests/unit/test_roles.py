@@ -204,6 +204,7 @@ def test_a_role_run_is_recorded_with_exactly_the_inputs_of_its_scope_and_its_rev
 @pytest.mark.req("FR-186")
 def test_findings_name_only_paths_of_the_diff_and_a_malformed_answer_leaves_a_failed_role_run_and_no_review(tmp_path, monkeypatch, capsys):
     made, runner, adapter = reviewed(tmp_path, monkeypatch, capsys)
+    before = len(made.records())
     changed = f"src/trusscalc/changed_by_{made.run_id()}.txt"                  # the one file the test adapter's change touches
     finding = Finding("blocking", changed, "The sign is wrong.")
     adapter.verdict, adapter.findings = "changes_requested", (finding,)
@@ -220,7 +221,7 @@ def test_findings_name_only_paths_of_the_diff_and_a_malformed_answer_leaves_a_fa
         assert failed.outcome == "failed" and failed.review is None and word in failed.reason, verdict
     assert len(made.records("review")) == 1 and [r.data["outcome"] for r in made.records("role-run")] == ["completed", "failed", "failed", "failed"]
     assert all(r.data["reason"] for r in made.records("role-run")[1:])
-    assert {r.kind for r in made.records()} <= {"approval", "workorder", "run", "evidence", "role-run", "review"}    # a role writes nothing else
+    assert {r.kind for r in made.records()[before:]} == {"role-run", "review"}                 # a role writes nothing else
 
 
 @pytest.mark.req("SR-053")

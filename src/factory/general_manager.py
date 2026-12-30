@@ -259,8 +259,10 @@ def refusal_before(store: Store, limit: dict[str, float]) -> str | None:
 
 
 def run(store: Store, found: list[Candidate], access: Access, adapter: RoleAdapter, limit: dict[str, float], clock,
-        registry: str) -> Outcome:
-    """One run of the General Manager: the request if there are candidates, the check of the answer, the files. Nothing else."""
+        registry: str, not_open: list[dict[str, str]]) -> Outcome:
+    """One run of the General Manager: the request if there are candidates, the check of the answer, the files. Nothing else.
+    `not_open` are the projects left out of the candidates, each with why. A project that cannot be read has no level, so the
+    model hears nothing of it: the core proposes it itself, after what the model ranked (issue #195)."""
     started = clock.now()
     earlier = store.proposals()
     ids = {one["id"] for one in store.runs()} | {one["id"] for one in earlier}
@@ -271,12 +273,16 @@ def run(store: Store, found: list[Candidate], access: Access, adapter: RoleAdapt
               "candidates": len(found), "left_out": [], "limit": dict(limit), "usage": "not reported",
               "started": _time(started), "ended": None, "outcome": NOTHING}
     found, record["left_out"] = still_dismissed(found, earlier)
+    record["left_out"] += [{"fact": f"the project {one['project']}", "why": one["why"]} for one in not_open]
     if not found:
         return _finish(store, record, [], clock.now())
-    request, kept, left = request_for(found, access, limit, started, registry)
-    record["inputs"] = [{"kind": one.kind, "ref": one.ref, "state": one.state()} for one in request.inputs]
-    record["left_out"] += [{"fact": one.fact, "why": "left out for the input limit of the run"} for one in left]
-    ranking = adapter.propose(request, int(limit["output_tokens"]))
+    unread, found = [one for one in found if one.project is None], [one for one in found if one.project is not None]
+    kept, ranking = [], Ranking("not reported", "not reported", ())
+    if found:
+        request, kept, left = request_for(found, access, limit, started, registry)
+        record["inputs"] = [{"kind": one.kind, "ref": one.ref, "state": one.state()} for one in request.inputs]
+        record["left_out"] += [{"fact": one.fact, "why": "left out for the input limit of the run"} for one in left]
+        ranking = adapter.propose(request, int(limit["output_tokens"]))
     ended = clock.now()
     record.update({"model_reported": ranking.model_reported, "usage": ranking.usage})
     problem = ranking_problem(ranking, kept)
@@ -288,8 +294,8 @@ def run(store: Store, found: list[Candidate], access: Access, adapter: RoleAdapt
     named = {cid for cid, _ in ranking.ranked} | {cid for cid, _ in ranking.left_out}
     record["left_out"] += [{"fact": one.fact, "why": "not named by the model"} for one in kept if one.id not in named]
     proposals = []
-    for rank, (cid, reason) in enumerate(ranking.ranked, start=1):
-        one = by_id[cid]
+    ranked = [(by_id[cid], reason) for cid, reason in ranking.ranked] + [(one, one.fact) for one in unread]
+    for rank, (one, reason) in enumerate(ranked, start=1):
         proposal_id = new_record_id("PRP", ids | {run_id} | {p["id"] for p in proposals}, ended)
         proposals.append({"schema": "factory/proposal/1", "id": proposal_id, "created": _time(ended), "by": "factory", "run": run_id,
                           "project": one.project, "kind": one.kind, "rank": rank, "fact": one.fact, "reason": reason[:REASON_LENGTH] or one.fact,

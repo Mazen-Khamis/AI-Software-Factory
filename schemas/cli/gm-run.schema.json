@@ -210,6 +210,25 @@
             ],
             "additionalProperties": false
           }
+        },
+        "not_open": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "why"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -219,7 +238,8 @@
         "candidates",
         "left_out",
         "reason",
-        "proposals"
+        "proposals",
+        "not_open"
       ],
       "additionalProperties": false
     },

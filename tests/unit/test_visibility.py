@@ -19,6 +19,7 @@ from factory.application.context import Context
 from factory.center import carry_on, github_watch, jobs
 from factory.center.adapters import LiveAdapter
 from factory.center.server import HOST, make_server
+from helpers import stop_gate
 from helpers.cli_project import CliProject
 from helpers.task_project import OTHER_TASK, TASK
 from test_command_center_contract import SCHEMAS
@@ -541,7 +542,9 @@ def test_a_job_that_begins_or_ends_is_an_event_too(made, page_of):
 
 @pytest.mark.req("IR-026", "FR-182")
 def test_a_refused_start_reaches_a_listening_page_without_an_action_and_shows_on_its_task(made, page_of):
-    """Issue #149 with #151: the reason of a stop is a note on this machine; it moves no branch."""
+    """Issue #149 with #151: with the gate of before, the reason of a stop is a note on this machine; it moves no branch."""
+    made.project.commit("main", {stop_gate.GATE: stop_gate.OLD.encode()})
+    made.project.git("push", "--quiet", "origin", "main")
     page = page_of(made)
     head = made.project.head("factory-records")
     assert page.rows_of_tasks()[TASK]["last_stop"] is None

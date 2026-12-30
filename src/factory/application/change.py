@@ -82,6 +82,13 @@ def _after_a_refused_change(context: Context, view: views.RunView, text: str) ->
     return command(context.command("status"))
 
 
+def _still_counts(context: Context, approvals: list) -> bool:
+    """Whether one of the approvals of a change still counts: one of a session does until the time of its grant (SR-047)."""
+    records, now = context.read(), _epoch(context)
+    policy = session_module.policy_or_none(context.project, context.head)
+    return any(session_module.still_counts(approval, records, now, policy) for approval in approvals)
+
+
 def approve_change_command(context: Context, run: str, note: str | None = None, session_only: bool = False) -> Result:
     """Approves the change of a run with its evidence (FR-033); with --session only in a context, as the command center asks."""
     key, in_session = _approving_key(context, session_only)
@@ -89,9 +96,8 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
     view = context.view(run)
     passed = view.passed
     existing = [a for a in view.approvals if passed and a.data["covers"][0].get("evidence") == passed[-1].id]
-    records, now = context.read(), _epoch(context)
-    if context.phase(view) == views.TO_MERGE and not any(session_module.still_counts(a, records, now) for a in existing):
-        existing = []                                      # lost with its session before the merge: it is given again (#182)
+    if existing and context.phase(view) == views.TO_MERGE and not _still_counts(context, existing):
+        existing = []                                      # not merged within the time of its session: it is given again (#182)
     if existing and not unpushed(context.project):
         # Written and pushed before: the repeat writes nothing and does not touch GitHub, not even to start the
         # gate again. A record that was written and not pushed goes on below: the core pushes it and starts the gate.
@@ -107,7 +113,7 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
                             "NUMBER is its pull request")
     try:
         step = approve_change(context.project, context.github, key, run, note, session=in_session,
-                              default_head=context.head if in_session else None, clock=context.clock)
+                              default_head=context.head, clock=context.clock)
     except ChangeRefused as exc:
         if existing:                                       # approved before, and its pull request is no longer open
             context.report.show(f"approval {existing[-1].id} exists already; {exc}")
@@ -117,8 +123,8 @@ def approve_change_command(context: Context, run: str, note: str | None = None, 
     approval = step.written[0] if step.written else view.approvals[-1].id
     context.report.show(step.action, "green" if step.written else None)
     data = _change_data(view, approval, bool(step.written), step.pull_request)
-    if in_session is not None and step.written and end_if_spent(context, in_session):
-        return Result("done", data, command(context.command(f"approve change {run}")))      # its session ended: not to be merged
+    if in_session is not None and step.written:
+        end_if_spent(context, in_session)
     go_on = command(context.command(f"merge {run}"))
     context.report.show("approval-gate runs again on the pull request; the merge needs it green")
     return Result("done" if step.written else "nothing_to_do", data, go_on)
@@ -227,7 +233,9 @@ def merge(context: Context, run: str) -> Result:
     if step.written:
         code = step.action.removeprefix("blocker written: ")
         return Result("refused", data, _decide_command(context, step.written[0]), {"code": code, "text": "; ".join(step.reasons)})
-    return Result("refused", data, _after_refused_merge(context, step, f"merge {run}"),
+    lost = not step.merged and view.approvals and not _still_counts(context, view.approvals)
+    return Result("refused", data, command(context.command(f"approve change {run}")) if lost else
+                  _after_refused_merge(context, step, f"merge {run}"),
                   {"code": "merged_tree_differs" if step.merged else "merge_refused",
                    "text": f"{step.action}: " + "; ".join(step.reasons)})
 

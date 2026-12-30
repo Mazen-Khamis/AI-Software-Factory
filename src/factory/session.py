@@ -327,12 +327,34 @@ def find_open(repo_dir: Path | str, records: list[Record]) -> OpenSession | None
     raise SessionRefused(f"a session key lies in {key.parent}, but no grant on the records branch names it")
 
 
-def still_counts(approval: Record, records: list[Record], now: int) -> bool:
-    """Whether the end of its session took the approval of a change with it (ADR-0013, 4.4); one of the human key stays."""
+def policy_or_none(repo_dir: Path | str, commit: str) -> Policy | None:
+    """The policy of the default branch at `commit`, or None if it holds no valid one."""
+    try:
+        return read_policy(repo_dir, commit)
+    except PolicyInvalid:
+        return None
+
+
+def still_counts(approval: Record, records: list[Record], now: int, policy: Policy | None) -> bool:
+    """Whether an approval of a change that counted when it was signed still does; one of the human key always.
+
+    One of a session counts until the time of its grant, also after the end of the session if it lies before the end record
+    (SR-047, RC-023), and only under the policy it names; `policy` is the one of the default branch. The rule for a merge
+    decides; this only says whether a second approval is of use.
+    """
     if "session" not in approval.data:
         return True
-    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
-    return not OpenSession(grant, Path()).over(records, now)
+    session = OpenSession(next(r for r in records if r.kind == "grant" and r.id == approval.data["session"]), Path())
+    before = records[:records.index(approval)]
+    return not session.over(before, now) and policy is not None and policy.hash == approval.data["policy"]
+
+
+def counts_until(approvals: list[Record], records: list[Record]) -> str | None:
+    """Until when the approvals of a change count at most: the latest time of their grants; None with one of the human key."""
+    if any("session" not in approval.data for approval in approvals):
+        return None
+    grants = {r.id: r.data["valid_until"] for r in records if r.kind == "grant"}
+    return max((grants[approval.data["session"]] for approval in approvals), default=None)
 
 
 def grant_record(grant_id: str, by: str, key: Path, policy: Policy, now: int, plans: list[str] = ()) -> dict[str, Any]:
