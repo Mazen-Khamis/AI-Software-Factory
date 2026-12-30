@@ -1,7 +1,7 @@
 // The colours of tokens.css as the browser resolves them for the theme that is on: a canvas knows no variable, so they are read
 // from a button that wears the classes of style.css.
 export type Colours = ReturnType<typeof colours>
-const STATES = ['recorded','stale','invalid','not_yet']
+const STATES = ['ok','attention','blocked','running','dim','invalid']
 
 export function colours() {
   const probe = document.body.appendChild(document.createElement('button'))

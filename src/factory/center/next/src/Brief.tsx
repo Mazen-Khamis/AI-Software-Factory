@@ -10,7 +10,7 @@ import {Records} from './Engineering'
 import {Facts,Said,Value,ready,usd,when} from './shared'
 
 type Item = Inbox['items'][number]
-const OPTIONS:Record<Item['kind'],Op[]> = {approve_plan:['approvePlan'], run_plan:['startPlan'], approve_states:['approveStates'],
+export const OPTIONS:Record<Item['kind'],Op[]> = {approve_plan:['approvePlan'], run_plan:['startPlan'], approve_states:['approveStates'],
   approve_change:['approveChange','rejectChange'], blocker:['decideBlockerRetry','decideBlockerAbandon'], merge:['mergeChange'], open_run:['resumeRun','verifyRun']}
 
 const Missing = ({part}:{part:string}) => <Availability state="planned" text={part + ' · no record holds it, FR missing (G-12)'}/>
@@ -20,10 +20,10 @@ export function Brief({item,query,open}:{item:Item, query:string, open:boolean})
   const planned = useShowPlanned()
   const rows:[string,ReactNode][] = [
     ['1 · What and why now', <><Said text={item.reason}/>{item.since && <> · since {when(item.since)}</>}</>],
-    ...(readOnly ? [] : [['2 · Options', OPTIONS[item.kind].map(op => operations[op].label).join(' · ') + ' · or leave it waiting']] as [string,ReactNode][]),
+    ...(readOnly ? [] : [['2 · Options', <>{OPTIONS[item.kind].map(op => <p key={op}><b>{operations[op].label}</b> · {operations[op].effect}</p>)}<p>Or leave it waiting.</p></>]] as [string,ReactNode][]),
     ...(planned ? [['3 · Recommendation', <Missing part="a recommendation with its reason"/>]] as [string,ReactNode][] : []),
     ['4 · Evidence', <Evidence item={item} chains={chains} query={query}/>],
-    ['5 · Consequences, risks, cost', <><Cost item={item} chains={chains}/> {planned && <Missing part="consequences and risks"/>}</>],
+    ['5 · Consequences, risks, cost', <><Cost item={item} chains={chains}/> {planned && <Missing part="risks"/>}</>],
     ['6 · If nobody decides', 'The work waits. The factory never decides in the owner’s place.']
   ]
   return <details className="brief" open={open || undefined}><summary>Decision brief</summary><Facts rows={rows}/></details>

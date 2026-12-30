@@ -2,7 +2,7 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {View} from './App'
 import {ShowPlanned} from './Availability'
-import {fixture,fixtureFor,render,serve} from './harness'
+import {fixture,fixtureFor,flush,render,serve} from './harness'
 import type {Lifecycle} from '../generated/lifecycle'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -100,4 +100,30 @@ it('FR-164 without a project the screen says that one must be chosen and asks fo
   const empty = await open('empty')
   expect(empty.text()).toContain('No task yet.')
   empty.unmount()
+})
+
+it('FR-161 an opened task shows what its links hold: intent, statement, goal and the names of its tests; the diff is planned', async () => {
+  serve(url => fixtureFor(url,{project:'live'}))
+  const page = await render(<View route={{screen:'engineering', project:'trusscalc', query:''}}/>)
+  await flush()
+  const held = Object.fromEntries([...page.container.querySelectorAll('.chain')[0].querySelectorAll('tbody > tr')].map(row =>
+    [row.querySelector('th')!.textContent!, row.querySelector('.content')?.textContent ?? '']))
+  expect(held.intent).toContain(fixture('draft.normal').data.intent.slice(0,40))
+  expect(held.requirement).toContain('The tool must compute the member forces')
+  expect(held.plan).toContain('Report the force of every member')
+  expect(held.tests).toContain('tests/acceptance/test_member_forces.py')
+  expect(held.code).toContain('PLANNED · the diff of the change')
+  expect(page.container.querySelectorAll('.chain')[1].querySelector('.content')).toBeNull()      // not read before it is opened
+  page.unmount()
+})
+
+it('FR-120 the change names its two commits and where to compare them, once the chain knows the run', async () => {
+  const chain = fixture('chain.normal'), run = chain.data.tasks[0].runs[0]
+  run.run = 'RUN-20261213T100002Z-000002'
+  serve(url => url.includes('/chains/') ? chain : fixtureFor(url))
+  const page = await render(<View route={{screen:'engineering', project:'trusscalc', query:''}}/>)
+  await flush()
+  expect(page.container.querySelector('a[href^="https://github.com"]')!.getAttribute('href'))
+    .toBe('https://github.com/example-org/trusscalc/compare/' + run.base_commit + '...' + '9'.repeat(40))
+  page.unmount()
 })

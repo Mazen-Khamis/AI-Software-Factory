@@ -1,54 +1,30 @@
-// From each requirement to its tasks, their tests and what the verification said of them (FR-120, FR-161): one row per task. The
-// states are those of the chain; a requirement that no task names stands here with its gap.
-import type {Chain} from '../generated/chain'
-import type {Lifecycle,Link} from '../generated/lifecycle'
-import type {Project} from '../generated/project'
+// From each requirement to its merge (FR-120, FR-202): one row per task with the nodes of the network that belong to it, by layer. A
+// requirement that no task names stands here with its gap. The network says which task a node belongs to.
+import type {Network as NetworkData} from '../generated/network'
 import {Card} from './Card'
-import {readOnly,useResource} from './data'
-import {LinkState,NoProject,Records} from './Engineering'
+import {NodeLink,State,type Place} from './Network'
+import type {Node} from './network'
 import {link} from './route'
-import {Badge,Resource,Status,Value,ready} from './shared'
+import {Badge} from './shared'
 
-type Requirement = NonNullable<Project['requirements']>[number]
-type Row = Lifecycle['tasks'][number]
-const COLUMNS = ['Task','Tests','States approved','Result of the verification']
+const SHOWN = 3                                              // nodes of a cell; the others are folded behind them
 
-export function Traceability({project,query}:{project?:string, query:string}) {
-  const path = project && 'projects/' + encodeURIComponent(project)
-  const loaded = useResource('project', path && path + query), chains = useResource('lifecycle', path && path + '/lifecycle' + query)
-  if (!project) return <NoProject title="Traceability"/>
-  return <Card title={'From requirement to test · ' + project}>
-    <Resource of={loaded} title="Requirements">{data => <Resource of={chains} title={'Chains of ' + project}>{({tasks}) => <>
-      <p className="dim">A result belongs to a whole change: the evidence says whether all tests of the task passed, not which one.</p>
-      {data.requirements?.map(one => <Requirement key={one.id} of={one} rows={tasks.filter(task => task.requirement === one.id)} project={project} query={query}/>)}
-      {!data.requirements?.length && <p className="dim">No requirement yet. It appears here once it is on the default branch.</p>}
-    </>}</Resource>}</Resource>
-  </Card>
+export function Traceability({data:{nodes,layers},place}:{data:NetworkData, place:Place}) {
+  const [,,...further] = layers, requirements = nodes.filter(node => node.kind === 'requirement')
+  const under = (task?:string) => further.map(({id,kinds}) => <td key={id}>{task && <Cell nodes={nodes.filter(node => kinds.includes(node.kind) && node.tasks.includes(task))} place={place}/>}</td>)
+  if (!requirements.length) return null
+  return <Card title="Traceability"><table className="trace"><thead><tr>{layers.map(({id}) => <th key={id} scope="col">{id}</th>)}</tr></thead>
+    <tbody>{requirements.map(one => one.tasks.length ? one.tasks.map((task,index) => {
+      const node = nodes.find(other => other.kind === 'task' && other.ref === task)
+      return <tr key={one.id + task}>{index === 0 && <th scope="rowgroup" rowSpan={one.tasks.length}><Requirement of={one} place={place}/></th>}
+        <td>{node ? <><NodeLink of={node} place={place}/><br/><State of={node}/></> : task}<br/><a href={link({screen:'engineering', project:place.project, task, query:place.query})}>Chain →</a></td>{under(task)}</tr>
+    }) : <tr key={one.id}><th scope="row"><Requirement of={one} place={place}/></th><td colSpan={layers.length - 1}><Badge tone="attention">▲ No task</Badge> No task names this requirement, so no test covers it.</td></tr>)}</tbody></table></Card>
 }
 
-function Requirement({of,rows,project,query}:{of:Requirement, rows:Row[], project:string, query:string}) {
-  const chain = ready(useResource('chain', 'projects/' + encodeURIComponent(project) + '/chains/' + encodeURIComponent(of.id) + query))
-  return <article><h3><code>{of.id}</code> · {of.statement}</h3>
-    {!rows.length && <p><Badge tone="attention">▲ No task</Badge> No task names this requirement, so no test covers it.</p>}
-    {rows.length > 0 && <table><thead><tr>{COLUMNS.map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
-      <tbody>{rows.map(row => <TaskRow key={row.id} row={row} tests={chain?.tasks.find(task => task.id === row.id)?.tests} place={{project,query}}/>)}</tbody></table>}
-  </article>
-}
+const Requirement = ({of,place}:{of:Node, place:Place}) => <><NodeLink of={of} place={place}/> <State of={of}/><p>{of.title}</p></>
 
-type TaskProps = {row:Row, tests?:Chain['tasks'][number]['tests'], place:{project:string, query:string}}
-
-function TaskRow({row,tests,place}:TaskProps) {
-  const of = (id:Link['id']) => row.links.find(one => one.id === id), files = of('tests')?.current[0]?.files
-  return <tr>
-    <th scope="row"><a href={link({screen:'engineering', task:row.id, ...place})}>{row.id}</a><br/>{row.status && <Status of={row.status}/>}</th>
-    <td>{tests ? <ul className="files">{tests.acceptance_tests.map(path => <li key={path}><Value of={path}/></li>)}</ul> :
-      <span className="dim">{files === undefined ? 'no tests yet' : files + ' file(s) · names not available'}</span>}</td>
-    <td><State of={of('tests')}/></td>
-    <td><State of={of('results')}/>{of('results') && <Records of={of('results')!.current} link="results" place={{...place, task:row.id}}/>}</td>
-  </tr>
-}
-
-function State({of}:{of?:Link}) {
-  if (!of || of.state === 'planned') return <span className="dim">not available</span>
-  return <><LinkState of={of.state}/>{of.reason && !readOnly && <p className="dim">{of.reason}</p>}</>
+function Cell({nodes,place}:{nodes:Node[], place:Place}) {
+  if (!nodes.length) return <span className="dim">–</span>
+  const lines = (some:Node[]) => some.map(node => <div key={node.id}><NodeLink of={node} place={place}/> <State of={node}/></div>)
+  return <>{lines(nodes.slice(0,SHOWN))}{nodes.length > SHOWN && <details><summary>{nodes.length - SHOWN} more</summary>{lines(nodes.slice(SHOWN))}</details>}</>
 }

@@ -6,23 +6,20 @@ import {HashRouter,useLocation} from 'react-router'
 import {newCache,oneProject,readOnly,useResource,watch} from './data'
 import {Activity,Lines,rowsOf} from './Overview'
 import {Board} from './Board'
+import {Decisions} from './Decisions'
 import {Dialogs} from './Dialogs'
 import {DraftList,DraftPage} from './Draft'
 import {Engineering} from './Engineering'
 import {GeneralManager} from './GeneralManager'
-import {GraphScreen} from './Graph'
-import {Inbox} from './Inbox'
 import {Intent} from './Intent'
 import {Network} from './Network'
 import {NewProject} from './NewProject'
-import {Operations} from './Operations'
+import {AtAGlance,Operations} from './Operations'
 import {Plans} from './Plans'
 import {Project,Projects} from './Project'
 import {Registry} from './Registry'
 import {SessionPanel} from './Session'
 import {Settings} from './Settings'
-import {Signatures} from './Signatures'
-import {Traceability} from './Traceability'
 import {Work} from './Work'
 import {Workspace} from './Workspace'
 import {Assistant} from './Assistant'
@@ -57,18 +54,15 @@ export function View({route}:{route:Route}) {
       {screen === 'new-project' && <NewProject key={JSON.stringify(route.inputs)} inputs={route.inputs}/>}
       {screen === 'registry' && <Registry query={query}/>}
       {screen === 'connections' && <Settings query={query}/>}
-      {screen === 'network' && <Network project={project} query={query}/>}
-      {screen === 'decisions' && <Inbox project={project} query={query}/>}
-      {screen === 'decisions' && <Signatures projects={inScope} query={query} source={sourceOf(either(portfolio,overview))}/>}
-      {screen === 'decisions' && each(id => <Plans key={id} id={id} query={query} audit/>)}
+      {screen === 'network' && <Network project={project} query={query} node={route.node ?? (route.task && 'task.' + route.task)} view={route.view}/>}
+      {screen === 'decisions' && <Decisions {...{project,query}} projects={inScope} view={route.view} source={sourceOf(either(portfolio,overview))}/>}
       {screen === 'drafts' && (project && route.task ? <DraftPage project={project} task={route.task} query={query}/> :
         each(id => <DraftList key={id} project={id} query={query}/>))}
       {screen === 'plans' && each(id => <Plans key={id} id={id} query={query} plan={route.plan}/>)}
+      {screen === 'operations' && <AtAGlance {...{portfolio,overview,project,query}}/>}
       {screen === 'operations' && each(id => <Operations key={id} project={id} query={query} named={inScope.length > 1}/>)}
       {screen === 'releases' && <Board project={project} query={query}/>}
       {screen === 'engineering' && <Engineering project={project} query={query} task={route.task}/>}
-      {screen === 'traceability' && <Traceability project={project} query={query}/>}
-      {screen === 'graph' && <GraphScreen project={project} query={query} task={route.task}/>}
       {['costs','evidence'].includes(screen) && <Lines {...{portfolio,overview,screen,project}}/>}
       {screen === 'projects' && <Projects query={query}/>}
       {screen === 'project' && project && <Project id={project} query={query} task={route.task} run={route.run}/>}
@@ -103,7 +97,8 @@ function Shell() {
   const overview = useResource('overview', oneProject() ? 'overview' + route.query : undefined)
   const rows = ready(portfolio)?.projects, listed = rowsOf({portfolio,overview})
   const named = (id:string) => projectName(listed?.find(row => row.project.id === id)?.project ?? {id})
-  useEffect(() => { window.scrollTo(0,0) },[pathname])       // a browser may answer with a promise, which is no clean-up
+  const place = link(route,{node:undefined, view:undefined, query:''})       // a node or a view is chosen inside the screen: it stays where it is
+  useEffect(() => { window.scrollTo(0,0) },[place])          // a browser may answer with a promise, which is no clean-up
   useEffect(() => readOnly ? undefined : watch(refresh,status),[refresh])
   const title = titleOf(route,named)
   return <ShowPlanned value={planned}><div className="shell">

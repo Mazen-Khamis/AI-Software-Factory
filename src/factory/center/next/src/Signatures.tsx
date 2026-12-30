@@ -26,20 +26,20 @@ export function signaturesOf(chains:Lifecycle):Signature[] {
   return [...found.values()].sort((a,b) => b.at.localeCompare(a.at))
 }
 
-// `source`: whether the list of the projects could be read.
-export function Signatures({projects,query,source = {state:'available', reason:null}}:{projects:string[], query:string, source?:Part}) {
-  return <Card title="Recent signatures">{projects.map(id => <OfProject key={id} id={id} query={query} named={projects.length > 1}/>)}
+// The latest, or `all`. `source`: whether the list of the projects could be read.
+export function Signatures({projects,query,all,source = {state:'available', reason:null}}:{projects:string[], query:string, all?:boolean, source?:Part}) {
+  return <Card title={all ? 'Decision history' : 'Recent signatures'}>{projects.map(id => <OfProject key={id} id={id} query={query} named={projects.length > 1} all={all}/>)}
     {!projects.length && <p className="dim"><PartValue of={source}>No project to show.</PartValue></p>}</Card>
 }
 
-function OfProject({id,query,named}:{id:string, query:string, named:boolean}) {
+function OfProject({id,query,named,all}:{id:string, query:string, named:boolean, all?:boolean}) {
   const loaded = useResource('lifecycle', 'projects/' + encodeURIComponent(id) + '/lifecycle' + query)
   return <article>{named && <h3>{id}</h3>}<Resource of={loaded} title={'Signatures of ' + id}>{chains => {
-    const all = signaturesOf(chains)
-    if (!all.length) return <p className="dim">Nothing is signed yet. An approval or a rejection appears here with the key that signed it.</p>
-    return <><ul className="signatures">{all.slice(0,SHOWN).map(one => <li key={one.id}>
+    const found = signaturesOf(chains), older = all ? 0 : found.length - SHOWN
+    if (!found.length) return <p className="dim">Nothing is signed yet. An approval or a rejection appears here with the key that signed it.</p>
+    return <><ul className="signatures">{found.slice(0,all ? undefined : SHOWN).map(one => <li key={one.id}>
       <SignerMark of={SIGNERS[one.kind]}/> <Status of={one.result}/> <a href={link({screen:'engineering', project:id, task:one.task, query})}><Value of={one.id}/></a>
       <br/><span className="dim">{one.at && when(one.at) + ' · '}{one.covers.join(', ')}{one.session && ' · ' + one.session}</span></li>)}</ul>
-      {all.length > SHOWN && <p className="dim">{all.length - SHOWN} older ones are in the <a href={link({screen:'engineering', project:id, query})}>chains</a>.</p>}</>
+      {older > 0 && <p><a href={link({screen:'decisions', project:id, query, view:'history'})}>{older} older ones →</a></p>}</>
   }}</Resource></article>
 }
