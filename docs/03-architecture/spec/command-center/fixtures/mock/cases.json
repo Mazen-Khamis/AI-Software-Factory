@@ -16,7 +16,10 @@
     "job": "normal",
     "drafts": "normal",
     "draft": "normal",
-    "conversation": "normal"
+    "conversation": "normal",
+    "memory": "normal",
+    "agent-registry": "normal",
+    "settings": "normal"
   },
   "by_identifier": {
     "beamcheck": "empty",
@@ -34,6 +37,9 @@
     "conversation": {
       "trusscalc": "operations",
       "beamcheck": "restricted"
+    },
+    "memory": {
+      "trusscalc": "project"
     }
   },
   "by_question": {

@@ -21,10 +21,10 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from factory import code_graph, general_manager, session as session_module, shell
-from factory.application import answer as answering, carry_on, config, drafts, gm, managers, plan, read, registry, session as sessions, stops, views
+from factory.application import agent_use, answer as answering, carry_on, config, drafts, gm, managers, memory, plan, read, registry, session as sessions, stops, views
 from factory.application.context import READING, Context
 from factory.application.errors import CommandError
-from factory.center import conversations, resources, stopping
+from factory.center import conversations, resources, stopping, workspace
 
 # In a checkout the fixtures lie with the contract. An installed package carries them beside this module (pyproject.toml).
 _WITH_THE_CONTRACT = Path(__file__).resolve().parents[3] / "docs" / "03-architecture" / "spec" / "command-center" / "fixtures"
@@ -80,12 +80,13 @@ class MockAdapter:
 # The operations the command center reads, by the words of the command that runs the same operation (FR-195): the words
 # name the operation, what follows them is its argument.
 OPERATIONS = {("overview",): read.overview, ("chain",): read.chain, ("graph",): read.graph, ("workflow",): read.workflow,
-              ("portfolio",): read.portfolio, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
+              ("portfolio",): read.portfolio, ("roles",): read.roles_catalog, ("session", "status"): sessions.session_status, ("plan", "list"): plan.plan_list,
               ("gm", "proposals"): gm.gm_proposals, ("gm", "show"): managers.gm_show, ("ops", "show"): managers.ops_show}
 REGISTRY_OPERATIONS = (("portfolio",), ("gm", "proposals"), ("gm", "show"))           # they answer for every registered project
 # What only the command center reads, with no command of its own (C.1e): the drafts, from their branches, read only
 # and, for the watcher of `factory serve --session`, what goes on without a click (issue #139)
-CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("carry-on",): carry_on.carry_on}
+CENTER_OPERATIONS = {("drafts",): drafts.draft_list, ("draft",): drafts.draft_show, ("carry-on",): carry_on.carry_on,
+                     ("memory",): memory.memory, ("agent-use",): agent_use.agent_use}
 
 
 def run_command(project: Path | None, *words: str) -> dict[str, Any]:
@@ -174,6 +175,9 @@ class LiveAdapter:
         Two may derive the same answer; a lock would hold up every other resource for seconds."""
         if resource == "proposals":
             return proposals_answer(self.run)
+        if resource in workspace.RESOURCES:             # not kept: the sums of the day change with the clock
+            found = self.locate(resource, project)
+            return found if isinstance(found, dict) else workspace.answer(self.run, resource, self.project)
         if resource == conversations.RESOURCE:
             found = self.locate(resource, project)
             return found if isinstance(found, dict) else conversations.answer(self.run, self.project if project else None, project)
@@ -283,6 +287,8 @@ class RegistryAdapter:
             return self._portfolio()
         if resource == "proposals":
             return proposals_answer(self.run)
+        if resource in workspace.RESOURCES and project is None:
+            return workspace.answer(self.run, resource)
         if resource == conversations.RESOURCE and project is None:
             return conversations.answer(self.run)
         if resource in ("overview", "inbox"):

@@ -56,12 +56,73 @@
               },
               "detail": {
                 "type": "string"
+              },
+              "about": {
+                "enum": [
+                  "machine",
+                  "github",
+                  "key",
+                  "model",
+                  "project",
+                  "shipped",
+                  "verification"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "ok",
+                  "failed",
+                  "warning",
+                  "off",
+                  "not_visible"
+                ]
+              },
+              "fix": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "command": {
+                            "type": "string"
+                          },
+                          "powershell": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "command"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
               "name",
               "ok",
-              "detail"
+              "detail",
+              "about",
+              "state",
+              "fix"
             ],
             "additionalProperties": false
           }

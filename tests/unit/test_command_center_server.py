@@ -364,7 +364,8 @@ def test_the_old_address_of_the_frontend_redirects_to_the_root(served):
 # ------------------------------------------------- the registry of projects (IR-030, RC-012)
 
 REGISTRY_PATHS = {"projects": "/v0/projects", "portfolio": "/v0/portfolio", "session": "/v0/projects/trusscalc/session",
-                  "proposals": "/v0/proposals", "general manager": "/v0/manager", "operations manager": "/v0/projects/trusscalc/manager"}
+                  "proposals": "/v0/proposals", "general manager": "/v0/manager", "operations manager": "/v0/projects/trusscalc/manager",
+                  "memory": "/v0/memory", "project memory": "/v0/projects/trusscalc/memory", "agents": "/v0/agent-registry", "settings": "/v0/settings"}
 
 
 def two_projects(tmp_path, monkeypatch, capsys):

@@ -81,7 +81,7 @@ def test_the_catalog_holds_every_role_of_the_owners_decision_with_purpose_scope_
     assert answer.code == 0, answer
     found = {r["key"]: r for r in answer.json["data"]["roles"]}
     assert list(found) == ["analyst", "architect", "planner", "ux-ui-designer", "test-designer", "implementer", "reviewer", "security-engineer",
-                           "devops-release", "performance-engineer", "accessibility-reviewer", "technical-writer", "verifier", "general-manager", "operations-manager"]
+                           "devops-release", "performance-engineer", "accessibility-reviewer", "technical-writer", "verifier", "general-manager", "operations-manager", "assistant"]
     assert all(r["purpose"] and r["rule"] and r["writes"] for r in found.values())
     assert found["verifier"]["stage"] == "ci" and found["verifier"]["reads"] == [] and found["verifier"]["built"] is True
     assert found["test-designer"]["reads"] == ["requirement", "task"]                        # never code (SR-051, item 8)

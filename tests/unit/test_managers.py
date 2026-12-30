@@ -265,7 +265,8 @@ def test_a_model_that_obeys_a_text_in_a_record_prepares_nothing_outside_the_clos
 @pytest.mark.req("SR-059")
 def test_no_check_of_the_core_and_no_gate_reads_what_a_manager_keeps():
     """By the imports: the modules of the managers are used by each other, their commands and the center alone."""
-    own = {"prepared", "managers", "manager_state", "manager_tools", "manager_reach", "manager_text"}
+    own = {"prepared", "managers", "manager_state", "manager_tools", "manager_reach", "manager_text",
+           "agent_use", "memory"}                 # these two read the log of the tokens for the sums; so no check may use them either
     users = set()
     for file in SOURCE.rglob("*.py"):
         names = {alias.name for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))) if isinstance(node, (ast.Import, ast.ImportFrom))

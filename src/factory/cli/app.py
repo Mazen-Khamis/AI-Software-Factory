@@ -152,7 +152,8 @@ def build_parser() -> Parser:
 
     poll = dict(type=_seconds, default=30, metavar="SECONDS", help="pause between two looks at the run (default: 30)")
 
-    add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
+    made = add("doctor", commands.doctor, "Check the environment and the project, one line per check. Reads only.")
+    made.add_argument("--local", action="store_true", default=False, help="ask nothing of GitHub; the checks that need it say so")
     made = add("init", commands.init, "Set up the clone of a repository on GitHub as a project of the factory (RC-010): "
                "a plan of every step of github-and-ci.md 7 and 8, then each open step after your confirmation: the missing "
                "files of the factory, their commit signed with the human key (ssh-keygen asks the passphrase), the push, the "
