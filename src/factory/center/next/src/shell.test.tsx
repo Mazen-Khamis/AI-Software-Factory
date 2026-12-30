@@ -4,7 +4,7 @@ import {act} from 'react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {App,View} from './App'
 import {Availability,ShowPlanned,type State} from './Availability'
-import {SCOPE,TOOLS,WORKSPACE,screens,unbuilt} from './navigation'
+import {PROJECT,WORKSPACE,nameOf,screens,unbuilt} from './navigation'
 import {parse} from './route'
 import {SignerMark,signerOf} from './Signer'
 import {Status} from './shared'
@@ -54,7 +54,7 @@ it('IR-032 the attempts of a plan show who signed the approval of each change, a
   Object.assign(runs[0], {approval:'APR-20261213T114000Z-6f7a8b', approved_by:'session', grade:null})
   Object.assign(runs[1], {approval:'APR-20261213T114000Z-6f7a8c', approved_by:'human', grade:null})
   serve(url => url.endsWith('/plans') ? plans : fixtureFor(url))
-  const page = await render(<View route={{screen:'plans', project:'trusscalc', query:''}} revision={0}/>)
+  const page = await render(<View route={{screen:'plans', project:'trusscalc', query:''}}/>)
   const marks = [...page.container.querySelectorAll('td .signer-mark')].map(node => node.textContent)
   expect(marks.slice(0,2)).toEqual(['◐ Session','◉ You · human key'])
   page.unmount()
@@ -68,39 +68,116 @@ it.each([['verified','● verified'], ['implemented','▲ implemented'], ['stale
   page.unmount()
 })
 
-it('FR-167 the navigation leads to every screen of the chosen project, says where one is and what waits', async () => {
+const links = (container:Element, where:string) => [...container.querySelectorAll<HTMLAnchorElement>(where + ' a')].map(node => node.getAttribute('href'))
+
+it.each([['#/','Workspace',WORKSPACE,''], ['#/projects/trusscalc','trusscalc',PROJECT,'projects/trusscalc/']] as const)
+('FR-167 from %s every screen of %s is two links away: its section, then the strip of the section', async (hash,_,sections,prefix) => {
+  const page = await open(hash)
+  const own = links(page.container,'.side nav').filter(href => prefix ? href!.startsWith('#/projects/trusscalc') : !href!.startsWith('#/projects/'))
+  page.unmount()
+  const reached:string[] = []
+  for (const href of new Set(own)) {
+    const section = await open(href!)
+    reached.push(href!, ...links(section.container,'.screens') as string[])
+    section.unmount()
+  }
+  const address = (screen:string) => ('#/' + prefix + (['mission','project'].includes(screen) ? '' : screen)).replace(/(.)\/$/, prefix ? '$1' : '$&')
+  for (const screen of sections.flatMap(section => section.screens)) expect(reached, screen).toContain(address(screen))
+})
+
+it('FR-167 every screen has a section, and every address of before the concept still leads to its screen', () => {
+  const placed = new Set([...WORKSPACE,...PROJECT].flatMap(section => section.screens))
+  expect([...Object.keys(screens),...Object.keys(unbuilt)].filter(screen => !placed.has(screen))).toEqual([])
+  for (const screen of [...Object.keys(screens).filter(key => key !== 'mission'),...Object.keys(unbuilt)]) {
+    expect(parse('#/' + screen).screen).toBe(screen === 'settings' ? 'connections' : screen)
+    expect(parse('#/projects/trusscalc/' + screen)).toMatchObject({screen, project:'trusscalc'})
+  }
+  expect(parse('#/inbox').screen).toBe('decisions')
+  expect(parse('#/live-operations').screen).toBe('operations')
+  expect(parse('#/projects/trusscalc/tasks/TASK-0001/runs/RUN-1?case=x')).toEqual({screen:'project', project:'trusscalc', task:'TASK-0001', run:'RUN-1', query:'?case=x'})
+})
+
+it('FR-167 the navigation says where one is and what waits, for the workspace and for the project', async () => {
   const page = await open('#/projects/trusscalc/plans')
-  const nav = page.container.querySelector('nav')!
-  for (const key of ['decisions','drafts','plans','engineering','workflows','evidence','activity','agents','costs'])
-    expect(nav.querySelector(`a[href="#/projects/trusscalc/${key}"]`)!.textContent, key).toContain(screens[key])
-  for (const href of ['#/','#/projects','#/projects/trusscalc','#/projects/trusscalc/session']) expect(nav.querySelector(`a[href="${href}"]`), href).not.toBeNull()
-  expect([...nav.querySelectorAll('[aria-current=page]')].map(node => node.textContent)).toEqual(['Plans'])
-  const waiting = fixture('portfolio.normal').data.projects.find((row:{project:{id:string}}) => row.project.id === 'trusscalc').waiting.length
-  expect(nav.querySelector('.counter')!.textContent).toBe(String(waiting))
+  const nav = page.container.querySelector('.side nav')!
+  expect([...nav.querySelectorAll('[aria-current=page]')].map(node => node.textContent)).toEqual(['Operations'])
+  expect(nav.querySelector('[aria-current=true]')!.textContent).toBe('trusscalc')
+  expect(page.container.querySelector('.screens [aria-current=page]')!.textContent).toBe('Plans')
+  const rows = fixture('portfolio.normal').data.projects as {project:{id:string}, waiting:unknown[]}[]
+  const all = rows.reduce((sum,row) => sum + row.waiting.length,0), one = rows.find(row => row.project.id === 'trusscalc')!.waiting.length
+  expect([...nav.querySelectorAll('.counter')].map(node => node.textContent)).toEqual([all,one].map(String))
+  for (const row of rows) expect(links(page.container,'.side nav')).toContain('#/projects/' + row.project.id)
   page.unmount()
 })
 
-it('FR-164 the navigation names every screen without a source, planned or with the RC that decides it, and the switch takes them away', async () => {
-  const page = await open('#/projects/trusscalc')
-  const listed = [...page.container.querySelectorAll('nav .unbuilt')]
-  const keys = [...WORKSPACE.unbuilt, ...SCOPE.unbuilt, ...TOOLS.unbuilt]
-  expect(new Set(keys)).toEqual(new Set(Object.keys(unbuilt)))
-  expect(listed.map(node => node.textContent)).toEqual(keys.map(key => unbuilt[key].name + (unbuilt[key].decision ? unbuilt[key].decision + ' pending decision' : 'PLANNED')))
+it('FR-167 a link changes the screen without a new page, and back leads to the one before', async () => {
+  vi.stubGlobal('scrollTo', async () => {})                                  // as Chromium answers
+  const page = await open('#/projects/trusscalc/plans')
+  const go = async (move:() => void) => { await act(async () => { move(); window.dispatchEvent(new PopStateEvent('popstate')) }) }
+  await go(() => { location.hash = '#/projects/trusscalc/engineering' })
+  expect(page.container.querySelector('h1')!.textContent).toBe('Engineering')
+  await go(() => { location.hash = '#/projects/trusscalc/plans' })
+  expect(page.container.querySelector('h1')!.textContent).toBe('Plans')
+  page.unmount()
+})
+
+it('FR-164 what is only planned is said as planned, and the switch takes it away', async () => {
+  const page = await open('#/projects/trusscalc/engineering')
+  const later = page.container.querySelector('.screens details')!
+  const names = PROJECT[1].screens.filter(screen => unbuilt[screen]).map(screen => nameOf(screen))
+  expect(later.querySelector('summary')!.textContent).toBe('◌ Planned · ' + names.length)
+  expect([...later.querySelectorAll('a')].map(node => node.textContent)).toEqual(names)
+  expect([...page.container.querySelectorAll('.later')].map(node => node.parentElement!.textContent)).toEqual(['General ManagerRC-P1','SettingsPlanned','SettingsPlanned'])
   const toggle = planned(page.container)!
   expect([toggle.getAttribute('role'),toggle.getAttribute('aria-checked')]).toEqual(['switch','true'])
   await click(toggle)
   expect(toggle.getAttribute('aria-checked')).toBe('false')
-  expect(page.container.querySelectorAll('nav .unbuilt')).toHaveLength(0)
-  expect(page.text()).not.toMatch(/PLANNED|pending decision/)
+  expect(page.container.querySelectorAll('.later,.screens details')).toHaveLength(0)
+  expect(page.text()).not.toMatch(/PLANNED|Planned ·|pending decision/)
+  page.unmount()
+})
+
+it('QR-024 a mark says what its word means in a tooltip, by keyboard too', async () => {
+  const page = await render(<SignerMark of="session"/>)
+  const mark = page.container.querySelector<HTMLElement>('.signer-mark')!
+  expect(document.querySelector('[role=tooltip]')).toBeNull()
+  await act(async () => mark.focus())
+  expect(document.querySelector('[role=tooltip]')!.textContent).toContain('inside its limits')
+  expect(mark.getAttribute('aria-describedby')).toBe(document.querySelector('[role=tooltip]')!.id)
+  page.unmount()
+})
+
+it('FR-174 a click beside the dialog leaves it open, Escape closes it, and the focus goes back to its button', async () => {
+  serve(url => fixtureFor(url, {session:'widened'}))
+  const page = await render(<View route={{screen:'decisions', project:'trusscalc', query:''}}/>)
+  const control = button(page.container,'Reject the change')!
+  control.focus()
+  await click(control)
+  await act(async () => { document.querySelector('.backdrop')!.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})) })
+  expect(document.activeElement).toBe(dialog()!.querySelector('textarea'))
+  await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})) })
+  await act(async () => { await new Promise(done => setTimeout(done)) })
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(control)
+  page.unmount()
+})
+
+it('IR-025 ADR-0028 a resource that several parts of a screen show is asked for once', async () => {
+  const calls = serve(url => fixtureFor(url))
+  location.hash = '#/projects/trusscalc'
+  const page = await render(<App/>)
+  const asked = calls.map(call => call.url)
+  expect(asked.length).toBeGreaterThan(3)
+  expect(new Set(asked).size).toBe(asked.length)
   page.unmount()
 })
 
 it.each(Object.keys(unbuilt))('FR-164 the screen %s shows its row of the function map and a disabled action with the reason, and no figure', async key => {
   const calls = serve(url => fixtureFor(url))
-  const route = parse('#/projects/trusscalc/' + key), {name,decision,source} = unbuilt[key]
+  const route = parse('#/projects/trusscalc/' + key), {name,decision,builtBy,source} = unbuilt[key]
   expect(route.screen).toBe(key)
-  const page = await render(<View route={route} revision={0}/>)
-  for (const said of [name, source[2], 'section ' + source[0] + ', ' + source[1], decision ? '◆ Pending decision · ' + decision : '◌ PLANNED']) expect(page.text()).toContain(said)
+  const page = await render(<View route={route}/>)
+  for (const said of [name, source[2], 'section ' + source[0] + ', ' + source[1], builtBy ?? 'none named yet', decision ? '◆ Pending decision · ' + decision : '◌ PLANNED']) expect(page.text()).toContain(said)
   expect([...page.container.querySelectorAll('button')].every(control => control.disabled && control.getAttribute('aria-describedby'))).toBe(true)
   expect(page.container.querySelectorAll('table,.totals')).toHaveLength(0)
   expect(calls.every(call => !call.init?.method)).toBe(true)
@@ -136,7 +213,7 @@ it('QR-024 dark is the default, light is offered; the assistant opens beside the
 
 it('QR-024 the page is one header, one navigation, one main and one status bar, every control has a name, and the first link skips to the content', async () => {
   const page = await open('#/')
-  for (const part of ['header.head','nav[aria-label]','main','footer.status','h1']) expect(page.container.querySelectorAll(part), part).toHaveLength(1)
+  for (const part of ['header.head','nav[aria-label=Factory]','main','footer.status','h1']) expect(page.container.querySelectorAll(part), part).toHaveLength(1)
   for (const control of page.container.querySelectorAll('button,a')) expect(control.textContent!.trim()).not.toBe('')
   for (const icon of page.container.querySelectorAll('svg')) expect(icon.getAttribute('aria-hidden')).toBe('true')
   await click(page.container.querySelector('a'))
@@ -156,18 +233,18 @@ it('FR-164 the overview shows the totals of the portfolio as the core counts the
 it.each([['decisions','Approve the change','What is signed','◐ Session','the policy lists change'], ['plans','Pause the plan','What runs','counts toward the session','the policy lists plan-control'],
   ['project','Start a run','What runs','No approval is signed','No clause of the policy']])('FR-174 ADR-0022 the dialog on %s, "%s", says what is signed, who signs and the clause', async (screen,label,...said) => {
   serve(url => fixtureFor(url, {session:'widened', project:'warning'}))
-  const page = await render(<View route={{screen, project:'trusscalc', query:''}} revision={0}/>)
+  const page = await render(<View route={{screen, project:'trusscalc', query:''}}/>)
   await click(button(page.container,label))
   for (const part of said) expect(dialog()!.textContent).toContain(part)
   expect(dialog()!.querySelectorAll('dl')).toHaveLength(1)
   page.unmount()
 })
 
-it('QR-024 FR-164 the light of a project has the colour of its word, and the switcher names the chosen project also without a portfolio', async () => {
+it('QR-024 FR-164 the light of a project has the colour of its word, and the navigation names the chosen project also without a portfolio', async () => {
   const page = await open('#/projects/trusscalc', {project:'warning', portfolio:'error'})
   const light = [...page.container.querySelectorAll('strong')].find(node => node.textContent === '▲ Attention')!
   expect(light.className).toBe('attention')
-  expect(page.container.querySelector<HTMLSelectElement>('.switcher select')!.value).toBe('trusscalc')
+  expect(page.container.querySelector('.side .project[aria-current]')!.textContent).toBe('trusscalc')
   expect(page.container.querySelector('.status')!.textContent).toContain('Session not available')
   page.unmount()
 })

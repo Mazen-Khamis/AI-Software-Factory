@@ -24,9 +24,9 @@ const FIELDS:[keyof Entry, string, ((value:never) => string)?][] = [['role','by 
   ['commit','commit',short], ['evidence','covers'], ['pull_request','pull request'], ['findings','findings'], ['blocking','blocking'],
   ['model','model'], ['duration_seconds','seconds'], ['estimated_cost_usd','estimated USD',usd]]
 
-export function Engineering({project,query,revision,task}:{project?:string, query:string, revision:number, task?:string}) {
-  const loaded = useResource('lifecycle', project && 'projects/' + encodeURIComponent(project) + '/lifecycle' + query, revision)
-  if (!project) return <Card title="Chains"><p>No project is chosen. The chains belong to one project: choose it at the top of the page.</p></Card>
+export function Engineering({project,query,task}:{project?:string, query:string, task?:string}) {
+  const loaded = useResource('lifecycle', project && 'projects/' + encodeURIComponent(project) + '/lifecycle' + query)
+  if (!project) return <Card title="Chains"><p>No project is chosen. The chains belong to one project: choose it in the navigation.</p></Card>
   return <Card title={'Chains of ' + project}>
     <Resource of={loaded} title={'Chains of ' + project}>{data => <>
       {data.unreadable.map(text => <p key={text} role="alert">▲ <Said text={text}/></p>)}

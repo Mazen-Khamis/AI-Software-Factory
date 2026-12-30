@@ -1,12 +1,16 @@
 // The few elements that show a value. Nothing here fetches and nothing here decides: a value is shown as the core gives it,
 // or as "not available" (FR-164).
-import {Fragment,createContext,useContext,useState,type ReactNode} from 'react'
+import {Fragment,useCallback,useState,type ReactNode} from 'react'
+import {useQueryClient} from '@tanstack/react-query'
 import type {Envelope} from '../generated/envelope'
 import type {Workflow} from '../generated/workflow'
 import {NOT_IN_SNAPSHOT,readOnly,type Loaded} from './data'
 
-export const Refresh = createContext<() => void>(() => {})
-export const useRefresh = () => useContext(Refresh)
+// Reads everything the page shows again; what is there stays until the new answers come.
+export function useRefresh() {
+  const cache = useQueryClient()
+  return useCallback(() => { cache.invalidateQueries() },[cache])
+}
 const NOT_AVAILABLE = 'not available'
 
 export function Value({of,format}:{of:unknown, format?:(value:never) => string}) {

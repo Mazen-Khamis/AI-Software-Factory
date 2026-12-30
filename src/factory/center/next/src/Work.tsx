@@ -5,8 +5,8 @@ import type {Workflow} from '../generated/workflow'
 import {AgentJob,JobNow,Known,NextStep,OnGitHub,Ordered} from './Run'
 import {LastStop,Resource,Said,Status,Value,short} from './shared'
 
-export function Work({id,agents,query,revision,task}:{id:string, agents:boolean, query:string, revision:number, task?:string}) {
-  const loaded = useResource('workflow', 'projects/' + encodeURIComponent(id) + '/workflow' + query, revision)
+export function Work({id,agents,query,task}:{id:string, agents:boolean, query:string, task?:string}) {
+  const loaded = useResource('workflow', 'projects/' + encodeURIComponent(id) + '/workflow' + query)
   return <Card title={(agents ? 'Agents of ' : 'Workflows of ') + id}>
     <Resource of={loaded} title={'Workflow of ' + id}>{work => <>
       {agents ? work.agents.map(agent => <article key={agent.id}>

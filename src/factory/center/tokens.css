@@ -1,5 +1,7 @@
-/* The only colours and fonts of the command center (skill command-center-ui), from docs/design/reference-v4.html: phosphor
-   on slate, dark by default. The copy one folder up is served at /tokens.css; both files hold the same bytes.
+/* The only colours and fonts of the command center (skill command-center-ui). The values are those of the block "SYNAPT V7" of
+   docs/design/concept-v7.html, and of "SYNAPT 6" where V7 sets none: a calm blue on slate, dark by default. Where a comment
+   says so, a value differs from the concept, because it was below the contrast of QR-024.
+   The copy one folder up is served at /tokens.css; both files hold the same bytes.
    The three fonts lie in next/public/fonts with their licences (OFL 1.1): Latin letters, no other site is asked; a sign they
    lack, such as an arrow or a shape, comes from the fonts of the system behind them. */
 @font-face { font-family: Inter; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); }
@@ -8,31 +10,29 @@
 :root {
   color-scheme: light dark;
   /* surfaces, from the ground up */
-  --bg:     light-dark(#f3f6f7, #0a0c0e);
-  --bar:    light-dark(#eef2f3, #101215);   /* navigation, top bar, status bar */
-  --ed:     light-dark(#ffffff, #111417);   /* cards */
-  --soft:   light-dark(#f4f7f8, #171b20);   /* what lies on a card */
-  --raised: light-dark(#e6ecef, #21272b);   /* hover, counters */
-  --tint:   light-dark(#e1f4c8, #223017);   /* chosen, and behind the accent */
+  --bg:     light-dark(#f3f5f8, #11151a);
+  --bar:    light-dark(#e9edf3, #151a20);   /* navigation, top bar, status bar */
+  --ed:     light-dark(#ffffff, #1a2028);   /* cards */
+  --soft:   light-dark(#edf1f7, #222933);   /* what lies on a card */
+  --raised: light-dark(#dfe6ef, #29323d);   /* hover, counters */
+  --tint:   light-dark(#dce7f8, #26364b);   /* chosen, and behind the accent */
   /* lines */
-  --rule:   light-dark(#dce3e6, #282e31);
-  --line:   light-dark(#c3ccd2, #364044);
-  --edge:   light-dark(#6d7c86, #7f8c92);   /* the border of a control */
-  --grid:   light-dark(#d3ddd8, #1d2724);   /* the dots of the ground */
+  --rule:   light-dark(#d7e0ea, #303a45);
+  --line:   light-dark(#c8d3e2, #3a4653);
+  --edge:   light-dark(#808791, #6b747e);   /* the border of a control, at least 3:1; the concept draws it in --line */
   /* text: at least 4.5:1 on every surface */
-  --ink:    light-dark(#162327, #f1f4f2);
-  --dim:    light-dark(#465560, #b8c2c7);
-  --faint:  light-dark(#53626d, #909da3);
-  --fn:     light-dark(#386b0f, #b6fa49);   /* accent, links, focus */
-  --button: light-dark(#386b0f, #b6fa49);
-  --on:     light-dark(#ffffff, #111c08);   /* text on --button */
+  --ink:    light-dark(#202a38, #ebeff5);
+  --dim:    light-dark(#4c5c71, #b3becb);
+  --faint:  light-dark(#58687b, #909fb0);   /* concept #65778d, #8e9dae */
+  --fn:     light-dark(#3e659d, #9ab7eb);   /* accent, links, focus */
+  --button: light-dark(#375e9d, #9ab7eb);
+  --on:     light-dark(#ffffff, #13223a);   /* text on --button */
   /* states, each always with a word and a shape */
-  --ok:     light-dark(#1b6b43, #7fe3a6);
-  --info:   light-dark(#1f5796, #69d9f4);   /* at work */
-  --str:    light-dark(#80490c, #f8bf69);   /* attention */
-  --warn:   light-dark(#a2323a, #ff8e88);   /* blocked, failed */
-  --plan:   light-dark(#6a35a3, #b8a6ff);   /* planned: not built yet */
-  --glow:   light-dark(#87b73928, #b6fa4924);
+  --ok:     light-dark(#20735b, #73b79d);   /* concept #21765d in light */
+  --info:   light-dark(#3e659d, #9ab7eb);   /* at work */
+  --str:    light-dark(#8c5c10, #e3b77b);   /* attention; concept #926011 in light */
+  --warn:   light-dark(#b23d52, #e68c99);   /* blocked, failed; concept #b43e53 in light */
+  --plan:   light-dark(#7158aa, #b0a1da);   /* planned: not built yet; concept #785db4 in light */
   --m: "DM Mono", "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
   --s: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --d: "Space Grotesk", Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;   /* headings and large figures */

@@ -11,7 +11,7 @@ import ready from './test-fixtures/draft.ready.json'
 
 const DRAFTS:Record<string,unknown> = {'projects/trusscalc/drafts':list, 'projects/trusscalc/drafts/TASK-0004':questions, 'projects/trusscalc/drafts/TASK-0003':ready}
 const answer = (url:string) => DRAFTS[url.replace(/^\/v0\//,'').split('?')[0]] ?? fixtureFor(url, {session:'widened'})
-const view = (project:string, task?:string) => render(<View route={{screen:'drafts', project, task, query:''}} revision={0}/>)
+const view = (project:string, task?:string) => render(<View route={{screen:'drafts', project, task, query:''}}/>)
 
 beforeEach(() => { document.head.innerHTML = '<meta name="factory-token" content="tok-of-this-start">'; vi.useFakeTimers() })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = '' })
@@ -196,7 +196,7 @@ it('#150 W12 FR-192 without a session the plan of a draft is shown and its appro
 
 it('#150 W12 the screen of the intent never offers a plan as one task: it leads to the draft with the plan', async () => {
   serve(planDraft)
-  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0008', query:''}} revision={0}/>)
+  const page = await render(<View route={{screen:'intent', project:'trusscalc', task:'TASK-0008', query:''}}/>)
   expect(button(page.container,'Reject the draft')).not.toBeNull()
   expect(button(page.container,'Approve the draft')).toBeNull()
   expect(page.container.querySelector('a[href="#/projects/trusscalc/drafts/tasks/TASK-0008"]')!.textContent).toContain('This draft is a plan')

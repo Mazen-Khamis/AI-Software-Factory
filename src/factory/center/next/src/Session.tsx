@@ -7,8 +7,8 @@ import {readOnly,useResource} from './data'
 import {OPEN_SESSION} from './actions'
 import {Command,Facts,Resource,Value,when} from './shared'
 
-export function useSession(project:string, query:string, revision:number) {
-  return useResource('session', 'projects/' + encodeURIComponent(project) + '/session' + query, revision)
+export function useSession(project:string, query:string) {
+  return useResource('session', 'projects/' + encodeURIComponent(project) + '/session' + query)
 }
 
 // The scope of the session (SR-056). The projects and the budget per plan are read at the top, where the server copies
@@ -23,8 +23,8 @@ function scope(session:Session) {
   }
 }
 
-export function SessionPanel({project,query,revision}:{project:string, query:string, revision:number}) {
-  const loaded = useSession(project,query,revision)
+export function SessionPanel({project,query}:{project:string, query:string}) {
+  const loaded = useSession(project,query)
   return <Card title={'Session of ' + project}>
     <Resource of={loaded} title="Session">{session => <SessionFacts project={project} session={session}/>}</Resource>
   </Card>

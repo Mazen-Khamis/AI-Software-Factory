@@ -140,6 +140,6 @@ it('FR-166 FR-194 the public view shows the chains of its snapshot: who signed a
   const page = await open('#/projects/trusscalc/engineering')
   expect(page.text()).toContain('RUN-20261213T100002Z-000002')
   expect(page.text()).toContain('◉ Owner · human key')
-  expect(page.container.querySelectorAll('main a[href*="drafts"]')).toHaveLength(0)
+  expect(page.container.querySelectorAll('.card a[href*="drafts"]')).toHaveLength(0)
   page.unmount()
 })

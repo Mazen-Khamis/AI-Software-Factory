@@ -29,6 +29,6 @@ export function Icon({of}:{of:Drawing}) {
   return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWINGS[of]}/></svg>
 }
 
-export function Mark() {
+export function Logo() {
   return <svg className="logo" viewBox="0 0 34 34" aria-hidden="true"><path d="M1 4h32l-4 6H5zm5.5 9H27l-4 6H10.5zM12 22h9l-4.5 8z"/></svg>
 }

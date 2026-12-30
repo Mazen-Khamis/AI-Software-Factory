@@ -3,9 +3,12 @@
 // view reads nothing of them (FR-166).
 import {createContext,useContext,useId,type ReactNode} from 'react'
 import {readOnly} from './data'
+import {Mark} from './Mark'
 
 export type State = 'available'|'planned'|'decision'|'restricted'
 const MARKS:Record<State,string> = {available:'● Available', planned:'◌ PLANNED', decision:'◆ Pending decision', restricted:'◈ Restricted'}
+const MEANS:Record<State,string> = {available:'Works now.', planned:'In the function map, and not built yet.', decision:'Not built before the owner has decided it.',
+  restricted:'Built, but one authorisation is missing: the one named here.'}
 
 export const ShowPlanned = createContext(!readOnly)
 export const useShowPlanned = () => useContext(ShowPlanned) && !readOnly
@@ -17,6 +20,6 @@ export function Availability({state,text,action,children}:{state:State, text:str
   if (!shown && (state === 'planned' || state === 'decision')) return null
   return <span className={'availability ' + state}>
     {action && <button type="button" disabled aria-describedby={reason}>{action}</button>}
-    <span className="mark" id={reason}><strong>{MARKS[state]}</strong> · {state === 'restricted' && 'needs '}{text}</span>{children}
+    <Mark className="mark" id={reason} means={MEANS[state]}><strong>{MARKS[state]}</strong> · {state === 'restricted' && 'needs '}{text}</Mark>{children}
   </span>
 }
