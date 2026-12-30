@@ -7,7 +7,7 @@ from typing import Any
 
 from factory import code_graph, local_cache, shell, use as use_module
 from factory import roles as roles_module
-from factory.application import overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, stops, views, workflow as workflow_module
+from factory.application import network as network_module, network_node as node_module, overview as overview_view, portfolio as portfolio_module, registry, seams, status_table, stops, views, workflow as workflow_module
 from factory.application.context import _CODE, _epoch, _first_step, _task, Context, Result
 from factory.application.errors import Refused, Usage, action
 from factory.application.recording import records_of
@@ -99,6 +99,31 @@ def graph(context: Context) -> Result:
     if not data["available"]:
         return Result("nothing_to_do", data, action(f"make a graph: {code_graph.HOW_TO_MAKE}"))
     return Result("done", data, context.next_from_inbox())
+
+
+def _code_graph(context: Context) -> tuple[dict[str, Any] | None, str | None]:
+    """The graph of the code, or None and why its file is not taken: the network is shown without it."""
+    try:
+        return code_graph.read(context.project), None
+    except code_graph.GraphRefused as exc:
+        return None, str(exc)
+
+
+def network(context: Context) -> Result:
+    """The engineering network of the project, from top to bottom, with what focus and impact show (FR-202)."""
+    data = network_module.finished(context.project, _kept(context, "network", network_module.recorded), *_code_graph(context))
+    if not data["nodes"]:
+        return Result("nothing_to_do", data, action("the network begins with the first requirement on the default branch"))
+    return Result("done", data)
+
+
+def network_node(context: Context, node: str) -> Result:
+    """What one node of the network holds, for the inspector (FR-202); `not_found` for a node the network has not."""
+    found = next((one for one in network(context).data["nodes"] if one["id"] == node), None)
+    if found is None:
+        raise Usage("not_found", f"the network of this project has no node {node}", action("choose a node of the network"))
+    project = node_module.Project(context.project, context.read(), context.head, overview_view.repository_or_none(context.project), *_code_graph(context))
+    return Result("done", node_module.content(project, found))
 
 
 def portfolio(context: Context) -> Result:

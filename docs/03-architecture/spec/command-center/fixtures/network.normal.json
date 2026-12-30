@@ -1,0 +1,1214 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "network",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "layers": [
+      {
+        "id": "requirement",
+        "kinds": [
+          "requirement"
+        ]
+      },
+      {
+        "id": "task",
+        "kinds": [
+          "task"
+        ]
+      },
+      {
+        "id": "plan",
+        "kinds": [
+          "plan"
+        ]
+      },
+      {
+        "id": "code",
+        "kinds": [
+          "change",
+          "file"
+        ]
+      },
+      {
+        "id": "test",
+        "kinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "run",
+        "kinds": [
+          "run"
+        ]
+      },
+      {
+        "id": "evidence",
+        "kinds": [
+          "evidence"
+        ]
+      },
+      {
+        "id": "review",
+        "kinds": [
+          "review",
+          "decision"
+        ]
+      },
+      {
+        "id": "release",
+        "kinds": [
+          "merge"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "requirement.REQ-0001",
+        "kind": "requirement",
+        "ref": "REQ-0001",
+        "title": "The tool must compute the member forces of a planar truss.",
+        "state": "approved",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001",
+          "TASK-0002"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "requirements/REQ-0001.yaml"
+        },
+        "focus": [
+          "requirement.REQ-0001",
+          "task.TASK-0001",
+          "task.TASK-0002"
+        ],
+        "impact": [
+          "requirement.REQ-0001",
+          "task.TASK-0001",
+          "task.TASK-0002",
+          "test.a501208662c531f5",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261202T140733Z-a81c27",
+          "test.c5491200a08a79a8",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "file.6a2657e43a4ff7d8",
+          "file.b4ac2cd4aedf3049",
+          "decision.REJ-20261201T090540Z-ab12cd",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ]
+      },
+      {
+        "id": "requirement.REQ-0002",
+        "kind": "requirement",
+        "ref": "REQ-0002",
+        "title": "The tool must reject a truss that is not statically determinate.",
+        "state": "not approved",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0003"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "requirements/REQ-0002.yaml"
+        },
+        "focus": [
+          "requirement.REQ-0002",
+          "task.TASK-0003"
+        ],
+        "impact": [
+          "requirement.REQ-0002",
+          "task.TASK-0003",
+          "test.6ae03140baa4aae9"
+        ]
+      },
+      {
+        "id": "task.TASK-0001",
+        "kind": "task",
+        "ref": "TASK-0001",
+        "title": "Compute the member forces with the method of joints.",
+        "state": "verified",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0001.yaml"
+        },
+        "focus": [
+          "task.TASK-0001",
+          "requirement.REQ-0001",
+          "test.c5491200a08a79a8",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        ],
+        "impact": [
+          "task.TASK-0001",
+          "test.c5491200a08a79a8",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "file.6a2657e43a4ff7d8",
+          "file.b4ac2cd4aedf3049",
+          "decision.REJ-20261201T090540Z-ab12cd",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ]
+      },
+      {
+        "id": "task.TASK-0002",
+        "kind": "task",
+        "ref": "TASK-0002",
+        "title": "Print the member forces as a table.",
+        "state": "approved",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0002"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0002.yaml"
+        },
+        "focus": [
+          "task.TASK-0002",
+          "requirement.REQ-0001",
+          "test.a501208662c531f5",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261202T140733Z-a81c27"
+        ],
+        "impact": [
+          "task.TASK-0002",
+          "test.a501208662c531f5",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261202T140733Z-a81c27"
+        ]
+      },
+      {
+        "id": "task.TASK-0003",
+        "kind": "task",
+        "ref": "TASK-0003",
+        "title": "Refuse a truss with missing supports.",
+        "state": "not approved",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0003"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0003.yaml"
+        },
+        "focus": [
+          "task.TASK-0003",
+          "requirement.REQ-0002",
+          "test.6ae03140baa4aae9"
+        ],
+        "impact": [
+          "task.TASK-0003",
+          "test.6ae03140baa4aae9"
+        ]
+      },
+      {
+        "id": "plan.PLN-20261201T080000Z-1a2b3c",
+        "kind": "plan",
+        "ref": "PLN-20261201T080000Z-1a2b3c",
+        "title": "Member forces, then printed as a table.",
+        "state": "running",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001",
+          "TASK-0002"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "plans/PLN-20261201T080000Z-1a2b3c.yaml"
+        },
+        "focus": [
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "task.TASK-0001",
+          "task.TASK-0002",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "run.RUN-20261202T140733Z-a81c27"
+        ],
+        "impact": [
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "run.RUN-20261202T140733Z-a81c27",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ]
+      },
+      {
+        "id": "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+        "kind": "change",
+        "ref": "1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+        "title": "change 1f0c9a7 of TASK-0001",
+        "state": "rejected",
+        "at": "2026-12-01T08:44:10Z",
+        "earlier": true,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T083011Z-5b7c21"
+        },
+        "focus": [
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "task.TASK-0001",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "decision.REJ-20261201T090540Z-ab12cd",
+          "file.6a2657e43a4ff7d8"
+        ],
+        "impact": [
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "decision.REJ-20261201T090540Z-ab12cd",
+          "file.6a2657e43a4ff7d8",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ]
+      },
+      {
+        "id": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "kind": "change",
+        "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "title": "change bddba52 of TASK-0001",
+        "state": "merged",
+        "at": "2026-12-01T09:32:48Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        },
+        "focus": [
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "task.TASK-0001",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "file.6a2657e43a4ff7d8",
+          "file.b4ac2cd4aedf3049"
+        ],
+        "impact": [
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "file.6a2657e43a4ff7d8",
+          "file.b4ac2cd4aedf3049",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a"
+        ]
+      },
+      {
+        "id": "file.6a2657e43a4ff7d8",
+        "kind": "file",
+        "ref": "src/trusscalc/member_forces.py",
+        "title": "src/trusscalc/member_forces.py",
+        "state": null,
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "git",
+          "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        },
+        "focus": [
+          "file.6a2657e43a4ff7d8",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "file.b4ac2cd4aedf3049"
+        ],
+        "impact": [
+          "file.6a2657e43a4ff7d8"
+        ]
+      },
+      {
+        "id": "file.b4ac2cd4aedf3049",
+        "kind": "file",
+        "ref": "src/trusscalc/truss.py",
+        "title": "src/trusscalc/truss.py",
+        "state": null,
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "git",
+          "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        },
+        "focus": [
+          "file.b4ac2cd4aedf3049",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "file.6a2657e43a4ff7d8"
+        ],
+        "impact": [
+          "file.b4ac2cd4aedf3049",
+          "file.6a2657e43a4ff7d8"
+        ]
+      },
+      {
+        "id": "test.c5491200a08a79a8",
+        "kind": "test",
+        "ref": "tests/acceptance/test_member_forces.py",
+        "title": "tests/acceptance/test_member_forces.py",
+        "state": null,
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tests/acceptance/test_member_forces.py"
+        },
+        "focus": [
+          "test.c5491200a08a79a8",
+          "task.TASK-0001",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ],
+        "impact": [
+          "test.c5491200a08a79a8",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ]
+      },
+      {
+        "id": "test.a501208662c531f5",
+        "kind": "test",
+        "ref": "tests/acceptance/test_report.py",
+        "title": "tests/acceptance/test_report.py",
+        "state": null,
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0002"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tests/acceptance/test_report.py"
+        },
+        "focus": [
+          "test.a501208662c531f5",
+          "task.TASK-0002"
+        ],
+        "impact": [
+          "test.a501208662c531f5"
+        ]
+      },
+      {
+        "id": "test.6ae03140baa4aae9",
+        "kind": "test",
+        "ref": "tests/acceptance/test_supports.py",
+        "title": "tests/acceptance/test_supports.py",
+        "state": null,
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0003"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tests/acceptance/test_supports.py"
+        },
+        "focus": [
+          "test.6ae03140baa4aae9",
+          "task.TASK-0003"
+        ],
+        "impact": [
+          "test.6ae03140baa4aae9"
+        ]
+      },
+      {
+        "id": "run.RUN-20261201T083011Z-5b7c21",
+        "kind": "run",
+        "ref": "RUN-20261201T083011Z-5b7c21",
+        "title": "run of TASK-0001",
+        "state": "rejected",
+        "at": "2026-12-01T08:30:02Z",
+        "earlier": true,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T083011Z-5b7c21"
+        },
+        "focus": [
+          "run.RUN-20261201T083011Z-5b7c21",
+          "task.TASK-0001",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ],
+        "impact": [
+          "run.RUN-20261201T083011Z-5b7c21",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ]
+      },
+      {
+        "id": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "run",
+        "ref": "RUN-20261201T091502Z-3f9a0c",
+        "title": "run of TASK-0001, attempt 2",
+        "state": "merged",
+        "at": "2026-12-01T09:14:55Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        },
+        "focus": [
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "task.TASK-0001",
+          "plan.PLN-20261201T080000Z-1a2b3c",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a"
+        ],
+        "impact": [
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ]
+      },
+      {
+        "id": "run.RUN-20261202T140733Z-a81c27",
+        "kind": "run",
+        "ref": "RUN-20261202T140733Z-a81c27",
+        "title": "run of TASK-0002",
+        "state": "agent",
+        "at": "2026-12-02T14:07:25Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0002"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "WO-20261202T140725Z-2e41b9"
+        },
+        "focus": [
+          "run.RUN-20261202T140733Z-a81c27",
+          "task.TASK-0002",
+          "plan.PLN-20261201T080000Z-1a2b3c"
+        ],
+        "impact": [
+          "run.RUN-20261202T140733Z-a81c27"
+        ]
+      },
+      {
+        "id": "evidence.EV-20261201T085210Z-90af3e",
+        "kind": "evidence",
+        "ref": "EV-20261201T085210Z-90af3e",
+        "title": "verification of TASK-0001: failed",
+        "state": "failed",
+        "at": "2026-12-01T08:52:10Z",
+        "earlier": true,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T085210Z-90af3e"
+        },
+        "focus": [
+          "evidence.EV-20261201T085210Z-90af3e",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "test.c5491200a08a79a8",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ],
+        "impact": [
+          "evidence.EV-20261201T085210Z-90af3e",
+          "review.REV-20261201T085900Z-0c4d1a"
+        ]
+      },
+      {
+        "id": "evidence.EV-20261201T094120Z-6e2f18",
+        "kind": "evidence",
+        "ref": "EV-20261201T094120Z-6e2f18",
+        "title": "verification of TASK-0001: passed",
+        "state": "passed",
+        "at": "2026-12-01T09:41:20Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T094120Z-6e2f18"
+        },
+        "focus": [
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "test.c5491200a08a79a8",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55"
+        ],
+        "impact": [
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "review.REV-20261201T095200Z-5e6f7a",
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ]
+      },
+      {
+        "id": "review.REV-20261201T085900Z-0c4d1a",
+        "kind": "review",
+        "ref": "REV-20261201T085900Z-0c4d1a",
+        "title": "review of TASK-0001 by the reviewer",
+        "state": "changes_requested",
+        "at": "2026-12-01T08:59:00Z",
+        "earlier": true,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "REV-20261201T085900Z-0c4d1a"
+        },
+        "focus": [
+          "review.REV-20261201T085900Z-0c4d1a",
+          "run.RUN-20261201T083011Z-5b7c21",
+          "evidence.EV-20261201T085210Z-90af3e"
+        ],
+        "impact": [
+          "review.REV-20261201T085900Z-0c4d1a"
+        ]
+      },
+      {
+        "id": "review.REV-20261201T095200Z-5e6f7a",
+        "kind": "review",
+        "ref": "REV-20261201T095200Z-5e6f7a",
+        "title": "review of TASK-0001 by the reviewer",
+        "state": "ok",
+        "at": "2026-12-01T09:52:00Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "REV-20261201T095200Z-5e6f7a"
+        },
+        "focus": [
+          "review.REV-20261201T095200Z-5e6f7a",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ],
+        "impact": [
+          "review.REV-20261201T095200Z-5e6f7a"
+        ]
+      },
+      {
+        "id": "decision.REJ-20261201T090540Z-ab12cd",
+        "kind": "decision",
+        "ref": "REJ-20261201T090540Z-ab12cd",
+        "title": "rejection of the change of TASK-0001",
+        "state": "rejected",
+        "at": "2026-12-01T09:05:40Z",
+        "earlier": true,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "REJ-20261201T090540Z-ab12cd"
+        },
+        "focus": [
+          "decision.REJ-20261201T090540Z-ab12cd",
+          "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e"
+        ],
+        "impact": [
+          "decision.REJ-20261201T090540Z-ab12cd"
+        ]
+      },
+      {
+        "id": "decision.APR-20261201T103344Z-c07e55",
+        "kind": "decision",
+        "ref": "APR-20261201T103344Z-c07e55",
+        "title": "approval of the change of TASK-0001",
+        "state": "approved",
+        "at": "2026-12-01T10:33:44Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "APR-20261201T103344Z-c07e55"
+        },
+        "focus": [
+          "decision.APR-20261201T103344Z-c07e55",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ],
+        "impact": [
+          "decision.APR-20261201T103344Z-c07e55",
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ]
+      },
+      {
+        "id": "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+        "kind": "merge",
+        "ref": "554b3e0e4c818151d99f64e44acad50bdf80a945",
+        "title": "merge 554b3e0 of TASK-0001",
+        "state": "merged",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "git",
+          "ref": "554b3e0e4c818151d99f64e44acad50bdf80a945"
+        },
+        "focus": [
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "decision.APR-20261201T103344Z-c07e55"
+        ],
+        "impact": [
+          "merge.554b3e0e4c818151d99f64e44acad50bdf80a945"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "requirement.REQ-0001",
+        "to": "task.TASK-0001",
+        "kind": "asks_for",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0001.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "test.c5491200a08a79a8",
+        "kind": "tested_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0001.yaml"
+        }
+      },
+      {
+        "from": "requirement.REQ-0001",
+        "to": "task.TASK-0002",
+        "kind": "asks_for",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0002.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0002",
+        "to": "test.a501208662c531f5",
+        "kind": "tested_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0002.yaml"
+        }
+      },
+      {
+        "from": "requirement.REQ-0002",
+        "to": "task.TASK-0003",
+        "kind": "asks_for",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0003.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0003",
+        "to": "test.6ae03140baa4aae9",
+        "kind": "tested_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0003.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "plan.PLN-20261201T080000Z-1a2b3c",
+        "kind": "planned_in",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "plans/PLN-20261201T080000Z-1a2b3c.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0002",
+        "to": "plan.PLN-20261201T080000Z-1a2b3c",
+        "kind": "planned_in",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "plans/PLN-20261201T080000Z-1a2b3c.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "run.RUN-20261201T083011Z-5b7c21",
+        "kind": "worked_on_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261201T083002Z-7d10e4"
+        }
+      },
+      {
+        "from": "plan.PLN-20261201T080000Z-1a2b3c",
+        "to": "run.RUN-20261201T083011Z-5b7c21",
+        "kind": "started",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261201T083002Z-7d10e4"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "worked_on_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261201T091455Z-11c0aa"
+        }
+      },
+      {
+        "from": "plan.PLN-20261201T080000Z-1a2b3c",
+        "to": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "started",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261201T091455Z-11c0aa"
+        }
+      },
+      {
+        "from": "task.TASK-0002",
+        "to": "run.RUN-20261202T140733Z-a81c27",
+        "kind": "worked_on_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261202T140725Z-2e41b9"
+        }
+      },
+      {
+        "from": "plan.PLN-20261201T080000Z-1a2b3c",
+        "to": "run.RUN-20261202T140733Z-a81c27",
+        "kind": "started",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261202T140725Z-2e41b9"
+        }
+      },
+      {
+        "from": "run.RUN-20261201T083011Z-5b7c21",
+        "to": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "followed_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261201T091455Z-11c0aa"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+        "kind": "implemented_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T083011Z-5b7c21"
+        }
+      },
+      {
+        "from": "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+        "to": "run.RUN-20261201T083011Z-5b7c21",
+        "kind": "made_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T083011Z-5b7c21"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "kind": "implemented_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        }
+      },
+      {
+        "from": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "to": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "made_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        }
+      },
+      {
+        "from": "run.RUN-20261201T083011Z-5b7c21",
+        "to": "evidence.EV-20261201T085210Z-90af3e",
+        "kind": "verified_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T085210Z-90af3e"
+        }
+      },
+      {
+        "from": "test.c5491200a08a79a8",
+        "to": "evidence.EV-20261201T085210Z-90af3e",
+        "kind": "ran_in",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T085210Z-90af3e"
+        }
+      },
+      {
+        "from": "run.RUN-20261201T083011Z-5b7c21",
+        "to": "review.REV-20261201T085900Z-0c4d1a",
+        "kind": "reviewed_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "REV-20261201T085900Z-0c4d1a"
+        }
+      },
+      {
+        "from": "evidence.EV-20261201T085210Z-90af3e",
+        "to": "review.REV-20261201T085900Z-0c4d1a",
+        "kind": "read_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "REV-20261201T085900Z-0c4d1a"
+        }
+      },
+      {
+        "from": "run.RUN-20261201T091502Z-3f9a0c",
+        "to": "evidence.EV-20261201T094120Z-6e2f18",
+        "kind": "verified_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T094120Z-6e2f18"
+        }
+      },
+      {
+        "from": "test.c5491200a08a79a8",
+        "to": "evidence.EV-20261201T094120Z-6e2f18",
+        "kind": "ran_in",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T094120Z-6e2f18"
+        }
+      },
+      {
+        "from": "run.RUN-20261201T091502Z-3f9a0c",
+        "to": "review.REV-20261201T095200Z-5e6f7a",
+        "kind": "reviewed_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "REV-20261201T095200Z-5e6f7a"
+        }
+      },
+      {
+        "from": "evidence.EV-20261201T094120Z-6e2f18",
+        "to": "review.REV-20261201T095200Z-5e6f7a",
+        "kind": "read_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "REV-20261201T095200Z-5e6f7a"
+        }
+      },
+      {
+        "from": "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+        "to": "decision.REJ-20261201T090540Z-ab12cd",
+        "kind": "decided_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "REJ-20261201T090540Z-ab12cd"
+        }
+      },
+      {
+        "from": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "to": "decision.APR-20261201T103344Z-c07e55",
+        "kind": "decided_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "APR-20261201T103344Z-c07e55"
+        }
+      },
+      {
+        "from": "evidence.EV-20261201T094120Z-6e2f18",
+        "to": "decision.APR-20261201T103344Z-c07e55",
+        "kind": "covered_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "APR-20261201T103344Z-c07e55"
+        }
+      },
+      {
+        "from": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "to": "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+        "kind": "merged_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "git",
+          "ref": "554b3e0e4c818151d99f64e44acad50bdf80a945"
+        }
+      },
+      {
+        "from": "decision.APR-20261201T103344Z-c07e55",
+        "to": "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+        "kind": "allowed",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "APR-20261201T103344Z-c07e55"
+        }
+      },
+      {
+        "from": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "to": "file.6a2657e43a4ff7d8",
+        "kind": "changes",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "git",
+          "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        }
+      },
+      {
+        "from": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "to": "file.b4ac2cd4aedf3049",
+        "kind": "changes",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "git",
+          "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        }
+      },
+      {
+        "from": "change.1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e",
+        "to": "file.6a2657e43a4ff7d8",
+        "kind": "changes",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "git",
+          "ref": "1f0c9a7be2d45836a1c7e09b3d52f6847ac01b9e"
+        }
+      },
+      {
+        "from": "file.b4ac2cd4aedf3049",
+        "to": "file.6a2657e43a4ff7d8",
+        "kind": "used_by",
+        "certainty": "derived",
+        "provenance": "EXTRACTED",
+        "source": {
+          "type": "graph",
+          "ref": "graphify-out/graph.json"
+        }
+      }
+    ],
+    "parts": {
+      "requirement": {
+        "state": "available",
+        "reason": null
+      },
+      "task": {
+        "state": "available",
+        "reason": null
+      },
+      "plan": {
+        "state": "available",
+        "reason": null
+      },
+      "change": {
+        "state": "available",
+        "reason": null
+      },
+      "file": {
+        "state": "available",
+        "reason": null
+      },
+      "test": {
+        "state": "available",
+        "reason": null
+      },
+      "run": {
+        "state": "available",
+        "reason": null
+      },
+      "evidence": {
+        "state": "available",
+        "reason": null
+      },
+      "review": {
+        "state": "available",
+        "reason": null
+      },
+      "decision": {
+        "state": "available",
+        "reason": null
+      },
+      "merge": {
+        "state": "available",
+        "reason": null
+      },
+      "code_links": {
+        "state": "available",
+        "reason": null
+      },
+      "architecture": {
+        "state": "unavailable",
+        "reason": "the core reads no architecture of a project yet; the files its changes touch are shown"
+      },
+      "release": {
+        "state": "unavailable",
+        "reason": "the core records no release yet; the merges of the changes are shown"
+      }
+    },
+    "cut": {}
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

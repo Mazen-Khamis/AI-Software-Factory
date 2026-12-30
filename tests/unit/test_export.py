@@ -72,7 +72,7 @@ def test_export_of_an_open_project_holds_the_answers_of_every_screen_and_nothing
     assert sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()) == files
 
     answers = data_of(folder)
-    assert set(answers) == {"overview", "inbox", "portfolio", "projects", "projects/trusscalc", "projects/trusscalc/graph",
+    assert set(answers) == {"overview", "inbox", "portfolio", "projects", "projects/trusscalc", "projects/trusscalc/graph", "projects/trusscalc/network",
                             "projects/trusscalc/workflow", "projects/trusscalc/plans", "projects/trusscalc/session", "proposals",
                             "projects/trusscalc/chains/REQ-0001"}
     for path, envelope in answers.items():

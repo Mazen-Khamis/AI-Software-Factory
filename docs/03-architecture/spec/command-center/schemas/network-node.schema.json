@@ -1,0 +1,2226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory.invalid/command-center/0/schemas/network-node.schema.json",
+  "title": "what one node of the engineering network holds, for the inspector",
+  "description": "Proposal, not approved. Part of the contract factory/command-center/0.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "x-status": "Implemented",
+          "x-source": "field `project` of the frame; that it is unique across projects is checked by the command center (this proposal)"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "read from the remote `origin` of the project (command-line.md, section 3)"
+        },
+        "confidentiality": {
+          "enum": [
+            "open",
+            "restricted",
+            "local only"
+          ],
+          "x-status": "Implemented",
+          "x-source": "frame of the project (`schemas/factory-frame-1.schema.json`); SR-040"
+        },
+        "folder": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "`data.project.folder` of every command; local only, never part of the public projection"
+        },
+        "source": {
+          "enum": [
+            "--project",
+            "FACTORY_PROJECT",
+            "working directory",
+            "configuration file"
+          ],
+          "x-status": "Implemented",
+          "x-source": "`data.project.source` of every command"
+        }
+      },
+      "required": [
+        "id",
+        "repository",
+        "confidentiality"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "`data.project` of every command, with the identifier of the frame in place of the folder"
+    },
+    "node": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z]+\\.[\\w-]+$",
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "kind": {
+          "enum": [
+            "requirement",
+            "task",
+            "plan",
+            "change",
+            "file",
+            "test",
+            "run",
+            "evidence",
+            "review",
+            "decision",
+            "merge"
+          ],
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "ref": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "title": {
+          "type": "string",
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "earlier": {
+          "type": "boolean",
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^TASK-\\d{4}$",
+            "x-status": "Implemented",
+            "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+          },
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "file",
+                "record",
+                "git",
+                "graph"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "ref": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "type",
+            "ref"
+          ],
+          "additionalProperties": false,
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "focus": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+\\.[\\w-]+$",
+            "x-status": "Implemented",
+            "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+          },
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        },
+        "impact": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+\\.[\\w-]+$",
+            "x-status": "Implemented",
+            "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+          },
+          "x-status": "Implemented",
+          "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "ref",
+        "title",
+        "state",
+        "at",
+        "earlier",
+        "tasks",
+        "source",
+        "focus",
+        "impact"
+      ],
+      "additionalProperties": false,
+      "x-status": "Implemented",
+      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+    },
+    "content": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "requirement",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "statement": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "acceptance_criteria": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "approval": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "approved",
+                    "not approved",
+                    "stale"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "signed_by": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "human",
+                        "session"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                }
+              },
+              "required": [
+                "state",
+                "record",
+                "signed_by",
+                "at"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "path": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "statement",
+            "acceptance_criteria",
+            "approval",
+            "path",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "task",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "requirement": {
+              "type": "string",
+              "pattern": "^REQ-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "instruction": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "acceptance_tests": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "test_support": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "allowed_paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "model": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "approval": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "approved",
+                    "not approved",
+                    "stale"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "signed_by": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "human",
+                        "session"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                }
+              },
+              "required": [
+                "state",
+                "record",
+                "signed_by",
+                "at"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "plan": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^PLN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "goal": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "after": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^TASK-\\d{4}$",
+                        "x-status": "Implemented",
+                        "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                      },
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "goal",
+                    "purpose",
+                    "after"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "path": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "requirement",
+            "instruction",
+            "acceptance_tests",
+            "test_support",
+            "allowed_paths",
+            "limits",
+            "model",
+            "approval",
+            "plan",
+            "path",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "plan",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "goal": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "intent": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^TASK-\\d{4}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "after": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^TASK-\\d{4}$",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "status": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "not approved",
+                          "approved",
+                          "implemented",
+                          "verified",
+                          "stale"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "id",
+                  "purpose",
+                  "after",
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "attempts_max": {
+              "type": "integer",
+              "minimum": 0,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "budget": {
+              "type": "object",
+              "properties": {
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "basis": {
+                  "type": "string",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                }
+              },
+              "required": [
+                "minutes",
+                "cost_usd",
+                "basis"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "used": {
+              "type": "object",
+              "properties": {
+                "minutes": {
+                  "type": "number",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "cost_usd": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "open_runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "role_runs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                }
+              },
+              "required": [
+                "minutes",
+                "cost_usd",
+                "runs",
+                "open_runs",
+                "role_runs"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "team": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "specialisation": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "role",
+                  "specialisation",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "approval": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "approved",
+                    "not approved",
+                    "stale"
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^APR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "signed_by": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "human",
+                        "session"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                "at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                }
+              },
+              "required": [
+                "state",
+                "record",
+                "signed_by",
+                "at"
+              ],
+              "additionalProperties": false,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "path": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "goal",
+            "intent",
+            "tasks",
+            "attempts_max",
+            "budget",
+            "used",
+            "team",
+            "approval",
+            "path",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "change",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "base_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "task": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "run": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "merge_commit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "at": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "url": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^https://github\\.com/"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "commit",
+                  "at",
+                  "subject",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "status": {
+                    "enum": [
+                      "added",
+                      "modified",
+                      "deleted"
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "added": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "x-status": "Implemented",
+                        "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "deleted": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "x-status": "Implemented",
+                        "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "path",
+                  "status",
+                  "added",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "diff_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "commit",
+            "base_commit",
+            "task",
+            "run",
+            "merge_commit",
+            "commits",
+            "files",
+            "diff_url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "file",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "path": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "on_default_branch": {
+              "type": "boolean",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "task": {
+                    "type": "string",
+                    "pattern": "^TASK-\\d{4}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "run": {
+                    "type": "string",
+                    "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "at": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "url": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^https://github\\.com/"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "commit",
+                  "task",
+                  "run",
+                  "at",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "symbols": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "label",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "on_default_branch",
+            "changes",
+            "symbols",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "test",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "path": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$",
+                "x-status": "Implemented",
+                "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "text": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "evidence": {
+                    "type": "string",
+                    "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "task": {
+                    "type": "string",
+                    "pattern": "^TASK-\\d{4}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "run": {
+                    "type": "string",
+                    "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "result": {
+                    "enum": [
+                      "passed",
+                      "failed",
+                      "not executable"
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "at": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "of_current_tests": {
+                    "type": "boolean",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "evidence",
+                  "task",
+                  "run",
+                  "result",
+                  "at",
+                  "of_current_tests"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "tasks",
+            "text",
+            "results",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "run",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "work_order": {
+              "type": "string",
+              "pattern": "^WO-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "adapter": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "model_requested": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "model_reported": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "version": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "started": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "ended": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "duration_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "text": {
+                      "type": "string",
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "tokens": {
+              "anyOf": [
+                {
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "estimated_cost_usd": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "task": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "phase": {
+              "enum": [
+                "agent",
+                "verification",
+                "ready_for_review",
+                "needs_decision",
+                "ready_to_merge",
+                "merged",
+                "rejected",
+                "ended",
+                "closed"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "outcome": {
+              "enum": [
+                "open",
+                "completed",
+                "failed",
+                "interrupted"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "attempt": {
+              "type": "integer",
+              "minimum": 1,
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "after": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "follows_review": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^REV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "ordered": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "instruction": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "base_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "job_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                "x-status": "Implemented",
+                "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "blockers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "record": {
+                    "type": "string",
+                    "pattern": "^BLK-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "code": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "decision": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "retry",
+                          "abandon"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "record",
+                  "code",
+                  "text",
+                  "decision"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "work_order",
+            "adapter",
+            "limits",
+            "model_requested",
+            "model_reported",
+            "agent",
+            "started",
+            "ended",
+            "duration_seconds",
+            "reason",
+            "tokens",
+            "estimated_cost_usd",
+            "task",
+            "phase",
+            "outcome",
+            "attempt",
+            "after",
+            "follows_review",
+            "ordered",
+            "instruction",
+            "base_commit",
+            "commit",
+            "job_url",
+            "evidence",
+            "blockers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "evidence",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "task": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "run": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "result": {
+              "enum": [
+                "passed",
+                "failed",
+                "not executable"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "base_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "test_state": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "definition": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "environment": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "attested": {
+              "type": "boolean",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "verification_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "pull_request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "tests": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "failed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "errors": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "x-status": "Implemented",
+                      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "failed",
+                    "errors",
+                    "skipped"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "failed_tests": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "task",
+            "run",
+            "result",
+            "at",
+            "commit",
+            "base_commit",
+            "test_state",
+            "definition",
+            "environment",
+            "attested",
+            "verification_url",
+            "pull_request",
+            "tests",
+            "failed_tests"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "review",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "task": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "run": {
+              "type": "string",
+              "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "evidence": {
+              "type": "string",
+              "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "role": {
+              "type": "string",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "verdict": {
+              "enum": [
+                "ok",
+                "changes_requested"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "severity": {
+                    "enum": [
+                      "blocking",
+                      "should",
+                      "note"
+                    ],
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "path": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "severity",
+                  "path",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "role_run": {
+              "type": "string",
+              "pattern": "^RR-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "task",
+            "run",
+            "evidence",
+            "commit",
+            "role",
+            "verdict",
+            "at",
+            "findings",
+            "role_run",
+            "model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "decision",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "task": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^EV-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "decision": {
+              "enum": [
+                "approved",
+                "rejected"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "record": {
+              "type": "string",
+              "pattern": "^(APR|REJ)-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "signed_by": {
+              "enum": [
+                "human",
+                "session"
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "grade": {
+              "anyOf": [
+                {
+                  "const": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-status": "Implemented",
+                    "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                  }
+                },
+                "required": [
+                  "id",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "task",
+            "commit",
+            "evidence",
+            "decision",
+            "record",
+            "signed_by",
+            "at",
+            "grade",
+            "criteria",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "merge",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                  "x-status": "Implemented",
+                  "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "subject": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$",
+                "x-status": "Implemented",
+                "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^RUN-\\d{8}T\\d{6}Z-[0-9a-f]{6}$",
+                "x-status": "Implemented",
+                "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^TASK-\\d{4}$",
+                "x-status": "Implemented",
+                "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+              },
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "pull_request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^https://github\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "x-status": "Implemented",
+              "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+            }
+          },
+          "required": [
+            "kind",
+            "commit",
+            "at",
+            "subject",
+            "changes",
+            "runs",
+            "tasks",
+            "pull_request",
+            "url"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "x-status": "Implemented",
+      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+    },
+    "parts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "available",
+              "no_data",
+              "unavailable"
+            ],
+            "x-status": "Implemented",
+            "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-status": "Implemented",
+            "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "x-status": "Implemented",
+      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+    },
+    "cut": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "x-status": "Implemented",
+      "x-source": "FR-202, FR-161 (RC-025): `factory.application.network_node`, from the file, the record or the commits the node stands for"
+    }
+  },
+  "required": [
+    "project",
+    "node",
+    "content",
+    "parts",
+    "cut"
+  ],
+  "additionalProperties": false
+}

@@ -3822,6 +3822,131 @@
           }
         }
       }
+    },
+    "/v0/projects/{project}/network": {
+      "get": {
+        "operationId": "getNetwork",
+        "summary": "the engineering network of a project from requirement to release: nodes, edges with the source that proves each, what focus and impact show, and per part whether it is available, empty or unavailable; read-only",
+        "x-status": "Implemented",
+        "x-source": "FR-202, FR-161 (RC-025): the local clone only; no command of its own, nothing written, GitHub never asked",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/network.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/projects/{project}/network/{node}": {
+      "get": {
+        "operationId": "getNetworkNode",
+        "summary": "what one node of the network holds, for the inspector: the text, the files with the address of the diff, the results, the findings; read-only; an unknown node answers 404 `not_found`",
+        "x-status": "Implemented",
+        "x-source": "FR-202, FR-161 (RC-025): the local clone only; no command of its own, nothing written, GitHub never asked",
+        "x-writes-records": false,
+        "responses": {
+          "200": {
+            "description": "the envelope with the data of the resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/envelope.schema.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "schemas/network-node.schema.json"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "the envelope with `error` set; the status follows the outcome (contract.md, section 7)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "the network has no such node: the envelope with the error `not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/envelope.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          },
+          {
+            "name": "node",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]+\\.[\\w-]+$"
+            }
+          }
+        ]
+      }
     }
   }
 }

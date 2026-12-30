@@ -1,0 +1,388 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "network",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "commit": "faf2366c58fbf47b8b71455e4cc1740b64c4071e",
+    "layers": [
+      {
+        "id": "requirement",
+        "kinds": [
+          "requirement"
+        ]
+      },
+      {
+        "id": "task",
+        "kinds": [
+          "task"
+        ]
+      },
+      {
+        "id": "plan",
+        "kinds": [
+          "plan"
+        ]
+      },
+      {
+        "id": "code",
+        "kinds": [
+          "change",
+          "file"
+        ]
+      },
+      {
+        "id": "test",
+        "kinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "run",
+        "kinds": [
+          "run"
+        ]
+      },
+      {
+        "id": "evidence",
+        "kinds": [
+          "evidence"
+        ]
+      },
+      {
+        "id": "review",
+        "kinds": [
+          "review",
+          "decision"
+        ]
+      },
+      {
+        "id": "release",
+        "kinds": [
+          "merge"
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "requirement.REQ-0001",
+        "kind": "requirement",
+        "ref": "REQ-0001",
+        "title": "The tool must compute the member forces of a planar truss.",
+        "state": "approved",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001",
+          "TASK-0002"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "requirements/REQ-0001.yaml"
+        },
+        "focus": [
+          "requirement.REQ-0001",
+          "task.TASK-0001"
+        ],
+        "impact": [
+          "requirement.REQ-0001",
+          "task.TASK-0001",
+          "test.c5491200a08a79a8",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ]
+      },
+      {
+        "id": "task.TASK-0001",
+        "kind": "task",
+        "ref": "TASK-0001",
+        "title": "Compute the member forces with the method of joints.",
+        "state": "verified",
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0001.yaml"
+        },
+        "focus": [
+          "task.TASK-0001",
+          "requirement.REQ-0001",
+          "test.c5491200a08a79a8",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        ],
+        "impact": [
+          "task.TASK-0001",
+          "test.c5491200a08a79a8",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ]
+      },
+      {
+        "id": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "kind": "change",
+        "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "title": "change bddba52 of TASK-0001",
+        "state": "merged",
+        "at": "2026-12-01T09:32:48Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        },
+        "focus": [
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "task.TASK-0001",
+          "run.RUN-20261201T091502Z-3f9a0c"
+        ],
+        "impact": [
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ]
+      },
+      {
+        "id": "test.c5491200a08a79a8",
+        "kind": "test",
+        "ref": "tests/acceptance/test_member_forces.py",
+        "title": "tests/acceptance/test_member_forces.py",
+        "state": null,
+        "at": null,
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "file",
+          "ref": "tests/acceptance/test_member_forces.py"
+        },
+        "focus": [
+          "test.c5491200a08a79a8",
+          "task.TASK-0001",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ],
+        "impact": [
+          "test.c5491200a08a79a8",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ]
+      },
+      {
+        "id": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "run",
+        "ref": "RUN-20261201T091502Z-3f9a0c",
+        "title": "run of TASK-0001, attempt 2",
+        "state": "merged",
+        "at": "2026-12-01T09:14:55Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        },
+        "focus": [
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "task.TASK-0001",
+          "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ],
+        "impact": [
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ]
+      },
+      {
+        "id": "evidence.EV-20261201T094120Z-6e2f18",
+        "kind": "evidence",
+        "ref": "EV-20261201T094120Z-6e2f18",
+        "title": "verification of TASK-0001: passed",
+        "state": "passed",
+        "at": "2026-12-01T09:41:20Z",
+        "earlier": false,
+        "tasks": [
+          "TASK-0001"
+        ],
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T094120Z-6e2f18"
+        },
+        "focus": [
+          "evidence.EV-20261201T094120Z-6e2f18",
+          "run.RUN-20261201T091502Z-3f9a0c",
+          "test.c5491200a08a79a8"
+        ],
+        "impact": [
+          "evidence.EV-20261201T094120Z-6e2f18"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "requirement.REQ-0001",
+        "to": "task.TASK-0001",
+        "kind": "asks_for",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0001.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "test.c5491200a08a79a8",
+        "kind": "tested_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "file",
+          "ref": "tasks/TASK-0001.yaml"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "worked_on_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "WO-20261201T091455Z-11c0aa"
+        }
+      },
+      {
+        "from": "task.TASK-0001",
+        "to": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "kind": "implemented_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        }
+      },
+      {
+        "from": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "to": "run.RUN-20261201T091502Z-3f9a0c",
+        "kind": "made_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "RUN-20261201T091502Z-3f9a0c"
+        }
+      },
+      {
+        "from": "run.RUN-20261201T091502Z-3f9a0c",
+        "to": "evidence.EV-20261201T094120Z-6e2f18",
+        "kind": "verified_by",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T094120Z-6e2f18"
+        }
+      },
+      {
+        "from": "test.c5491200a08a79a8",
+        "to": "evidence.EV-20261201T094120Z-6e2f18",
+        "kind": "ran_in",
+        "certainty": "recorded",
+        "provenance": null,
+        "source": {
+          "type": "record",
+          "ref": "EV-20261201T094120Z-6e2f18"
+        }
+      }
+    ],
+    "parts": {
+      "requirement": {
+        "state": "available",
+        "reason": null
+      },
+      "task": {
+        "state": "unavailable",
+        "reason": "TASK-0002 cannot be read: tasks/TASK-0002.yaml is not valid YAML"
+      },
+      "plan": {
+        "state": "no_data",
+        "reason": "no plan is on the default branch yet"
+      },
+      "change": {
+        "state": "available",
+        "reason": null
+      },
+      "file": {
+        "state": "unavailable",
+        "reason": "this clone does not hold the commits of 1 of 1 changes"
+      },
+      "test": {
+        "state": "available",
+        "reason": null
+      },
+      "run": {
+        "state": "available",
+        "reason": null
+      },
+      "evidence": {
+        "state": "available",
+        "reason": null
+      },
+      "review": {
+        "state": "no_data",
+        "reason": "no role has reviewed a change yet"
+      },
+      "decision": {
+        "state": "no_data",
+        "reason": "no change was approved or rejected yet"
+      },
+      "merge": {
+        "state": "no_data",
+        "reason": "no change is merged yet"
+      },
+      "code_links": {
+        "state": "unavailable",
+        "reason": "the file of the graph is larger than the core reads"
+      },
+      "architecture": {
+        "state": "unavailable",
+        "reason": "the core reads no architecture of a project yet; the files its changes touch are shown"
+      },
+      "release": {
+        "state": "unavailable",
+        "reason": "the core records no release yet; the merges of the changes are shown"
+      }
+    },
+    "cut": {
+      "run": 12
+    }
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

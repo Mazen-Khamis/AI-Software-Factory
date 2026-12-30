@@ -87,7 +87,7 @@ TOKEN_PLACE = b'name="factory-token" content=""'   # in index.html; the served p
 EVENTS_INTERVAL = 5.0                           # seconds between two looks at the branches: the update interval of IR-026
 HTTP_STATUS = resources.HTTP_STATUS
 CLOSED_BY_CLIENT = (ConnectionAbortedError, BrokenPipeError, ConnectionResetError)   # the browser left while the server wrote
-NOT_FOUND = "not_found"                         # a draft the project does not have (C.1e): 404, not the 400 of its outcome
+NOT_FOUND = "not_found"                         # a draft (C.1e) or a node (FR-202) the project does not have: 404, not the 400 of its outcome
 NOT_THIS_PAGE = (403, "ask_not_from_this_page", "a question is taken only from the page of this command center")
 ROUTES = (
     (re.compile(r"/v0/overview"), "overview"),
@@ -100,6 +100,8 @@ ROUTES = (
     (re.compile(r"/v0/session"), "session"),
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts"), "drafts"),                       # read from the draft branches (C.1e)
     (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/drafts/(?P<task>TASK-\d{4})"), "draft"),
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/network"), "network"),                      # the engineering network (FR-202)
+    (re.compile(r"/v0/projects/(?P<project>[\w.-]+)/network/(?P<node>[a-z]+\.[\w-]+)"), "network-node"),
 )
 # The routes that come with a registry of projects (IR-030; RC-012). ROUTES above are the routes of one project: the tests
 # of the read-only boundary cover them by their count.

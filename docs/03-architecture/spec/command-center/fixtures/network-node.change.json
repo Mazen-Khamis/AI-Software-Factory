@@ -1,0 +1,112 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "network-node",
+  "outcome": "done",
+  "data": {
+    "project": {
+      "id": "trusscalc",
+      "repository": "example/trusscalc",
+      "confidentiality": "open"
+    },
+    "node": {
+      "id": "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+      "kind": "change",
+      "ref": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+      "title": "change bddba52 of TASK-0001",
+      "state": "merged",
+      "at": "2026-12-01T09:32:48Z",
+      "earlier": false,
+      "tasks": [
+        "TASK-0001"
+      ],
+      "source": {
+        "type": "record",
+        "ref": "RUN-20261201T091502Z-3f9a0c"
+      },
+      "focus": [
+        "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "task.TASK-0001",
+        "run.RUN-20261201T091502Z-3f9a0c",
+        "decision.APR-20261201T103344Z-c07e55",
+        "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+        "file.6a2657e43a4ff7d8",
+        "file.b4ac2cd4aedf3049"
+      ],
+      "impact": [
+        "change.bddba521e41ade26bd019afe1ad48f194d6a66cf",
+        "run.RUN-20261201T091502Z-3f9a0c",
+        "decision.APR-20261201T103344Z-c07e55",
+        "merge.554b3e0e4c818151d99f64e44acad50bdf80a945",
+        "file.6a2657e43a4ff7d8",
+        "file.b4ac2cd4aedf3049",
+        "evidence.EV-20261201T094120Z-6e2f18",
+        "review.REV-20261201T095200Z-5e6f7a"
+      ]
+    },
+    "content": {
+      "kind": "change",
+      "commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+      "base_commit": "ee16fbe2f1f41c701f550e6a07780237c1dd6be0",
+      "task": "TASK-0001",
+      "run": "RUN-20261201T091502Z-3f9a0c",
+      "merge_commit": "554b3e0e4c818151d99f64e44acad50bdf80a945",
+      "commits": [
+        {
+          "commit": "bddba521e41ade26bd019afe1ad48f194d6a66cf",
+          "at": "2026-12-01T09:32:41Z",
+          "subject": "Compute the member forces with the method of joints",
+          "url": "https://github.com/example-org/trusscalc/commit/bddba521e41ade26bd019afe1ad48f194d6a66cf"
+        }
+      ],
+      "files": [
+        {
+          "path": "src/trusscalc/member_forces.py",
+          "status": "modified",
+          "added": 64,
+          "deleted": 12
+        },
+        {
+          "path": "src/trusscalc/truss.py",
+          "status": "added",
+          "added": 41,
+          "deleted": 0
+        }
+      ],
+      "diff_url": "https://github.com/example-org/trusscalc/compare/ee16fbe2f1f41c701f550e6a07780237c1dd6be0...bddba521e41ade26bd019afe1ad48f194d6a66cf"
+    },
+    "parts": {
+      "commits": {
+        "state": "available",
+        "reason": null
+      },
+      "files": {
+        "state": "available",
+        "reason": null
+      },
+      "diff": {
+        "state": "available",
+        "reason": null
+      },
+      "diff_text": {
+        "state": "unavailable",
+        "reason": "the core does not deliver the lines of a diff yet; the address of the diff shows them on GitHub"
+      }
+    },
+    "cut": {}
+  },
+  "next": null,
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-24T09:30:00Z",
+    "commits": [
+      {
+        "project": "trusscalc",
+        "records": "89f4c481a398d6206cef2575fb9e254b64420faf",
+        "default": "faf2366c58fbf47b8b71455e4cc1740b64c4071e"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

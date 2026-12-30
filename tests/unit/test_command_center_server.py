@@ -28,7 +28,8 @@ CONTRACT = ROOT / "docs" / "03-architecture" / "spec" / "command-center"
 PATHS = {"overview": "/v0/overview", "inbox": "/v0/inbox", "project": "/v0/projects/trusscalc",
          "chain": "/v0/projects/trusscalc/chains/REQ-0001", "graph": "/v0/projects/trusscalc/graph",
          "workflow": "/v0/projects/trusscalc/workflow", "plans": "/v0/projects/trusscalc/plans", "session": "/v0/session",
-         "drafts": "/v0/projects/trusscalc/drafts", "draft": "/v0/projects/trusscalc/drafts/TASK-0003"}
+         "drafts": "/v0/projects/trusscalc/drafts", "draft": "/v0/projects/trusscalc/drafts/TASK-0003",
+         "network": "/v0/projects/trusscalc/network", "network-node": "/v0/projects/trusscalc/network/requirement.REQ-0001"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 INBOX_ITEM = ("kind", "task", "run", "record", "reason", "command", "plan")        # what the core gives per waiting item
 STATUS_OF = {colour: status for status, colour in resources.COLOUR_OF.items()}

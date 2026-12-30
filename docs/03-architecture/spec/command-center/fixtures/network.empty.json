@@ -1,0 +1,151 @@
+{
+  "schema": "factory/command-center/0",
+  "resource": "network",
+  "outcome": "nothing_to_do",
+  "data": {
+    "project": {
+      "id": "beamcheck",
+      "repository": "example-org/beamcheck",
+      "confidentiality": "open",
+      "folder": "C:\\work\\beamcheck",
+      "source": "configuration file"
+    },
+    "commit": "61d3e15722753093ec2e55dad065429ecbeb4d44",
+    "layers": [
+      {
+        "id": "requirement",
+        "kinds": [
+          "requirement"
+        ]
+      },
+      {
+        "id": "task",
+        "kinds": [
+          "task"
+        ]
+      },
+      {
+        "id": "plan",
+        "kinds": [
+          "plan"
+        ]
+      },
+      {
+        "id": "code",
+        "kinds": [
+          "change",
+          "file"
+        ]
+      },
+      {
+        "id": "test",
+        "kinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "run",
+        "kinds": [
+          "run"
+        ]
+      },
+      {
+        "id": "evidence",
+        "kinds": [
+          "evidence"
+        ]
+      },
+      {
+        "id": "review",
+        "kinds": [
+          "review",
+          "decision"
+        ]
+      },
+      {
+        "id": "release",
+        "kinds": [
+          "merge"
+        ]
+      }
+    ],
+    "nodes": [],
+    "edges": [],
+    "parts": {
+      "requirement": {
+        "state": "no_data",
+        "reason": "no requirement is on the default branch yet"
+      },
+      "task": {
+        "state": "no_data",
+        "reason": "no task is on the default branch yet"
+      },
+      "plan": {
+        "state": "no_data",
+        "reason": "no plan is on the default branch yet"
+      },
+      "change": {
+        "state": "no_data",
+        "reason": "no run has made a change yet"
+      },
+      "file": {
+        "state": "no_data",
+        "reason": "no change touches a file yet"
+      },
+      "test": {
+        "state": "no_data",
+        "reason": "no task names an acceptance test yet"
+      },
+      "run": {
+        "state": "no_data",
+        "reason": "no run was started yet"
+      },
+      "evidence": {
+        "state": "no_data",
+        "reason": "no verification is recorded yet"
+      },
+      "review": {
+        "state": "no_data",
+        "reason": "no role has reviewed a change yet"
+      },
+      "decision": {
+        "state": "no_data",
+        "reason": "no change was approved or rejected yet"
+      },
+      "merge": {
+        "state": "no_data",
+        "reason": "no change is merged yet"
+      },
+      "code_links": {
+        "state": "no_data",
+        "reason": "no graph of the code of this project was made yet"
+      },
+      "architecture": {
+        "state": "unavailable",
+        "reason": "the core reads no architecture of a project yet; the files its changes touch are shown"
+      },
+      "release": {
+        "state": "unavailable",
+        "reason": "the core records no release yet; the merges of the changes are shown"
+      }
+    },
+    "cut": {}
+  },
+  "next": {
+    "action": "the network begins with the first requirement on the default branch"
+  },
+  "error": null,
+  "derived": {
+    "source": "mock",
+    "at": "2026-12-03T09:30:00Z",
+    "commits": [
+      {
+        "project": "beamcheck",
+        "records": "c426c41bfa777d7963b0e43d171f7745090dd10b",
+        "default": "61d3e15722753093ec2e55dad065429ecbeb4d44"
+      }
+    ],
+    "stale": false,
+    "partial": []
+  }
+}

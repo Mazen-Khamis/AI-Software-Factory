@@ -109,6 +109,11 @@ def workflow(overview_data: dict[str, Any], workflow_data: dict[str, Any]) -> di
     return {**workflow_data, "project": project_of(overview_data)}
 
 
+def network(overview_data: dict[str, Any], network_data: dict[str, Any]) -> dict[str, Any]:
+    """The resources `network` and `network-node` as the core made them, with the project of the overview (FR-202)."""
+    return {**network_data, "project": project_of(overview_data)}
+
+
 SESSION_FIELDS = ("open", "session", "valid_until", "approvals_left", "ended", "plans")
 POLICY_FIELDS = ("hash", "tasks", "max_hours", "max_approvals", "approves", "plans")
 # The clause of the policy once more beside the session, flat, so that the page reads the bounds of a session without opening
@@ -162,7 +167,8 @@ def proposals(list_data: dict[str, Any]) -> dict[str, Any]:
 PROJECTIONS = {"overview": overview, "project": project, "inbox": inbox, "projects": projects}
 ACROSS = {"overview": overview_across, "inbox": inbox_across}      # the resources a registry of projects answers as one (IR-030)
 SECOND_PROJECTIONS = {"chain": chain, "graph": graph, "workflow": workflow, "session": session, "plans": plans,   # they take
-                      "drafts": drafts, "draft": draft}                                                   # a second answer
+                      "drafts": drafts, "draft": draft,                                                     # a second answer
+                      "network": network, "network-node": network}
 COMMAND_WORDS = {"session": ("session", "status"), "plans": ("plan", "list")}      # where the words of the command are not the name of the resource
 
 
