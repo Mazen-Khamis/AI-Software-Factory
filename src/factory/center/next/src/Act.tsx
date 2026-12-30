@@ -4,7 +4,7 @@
 import {useId,type ReactNode} from 'react'
 import type {Envelope} from '../generated/envelope'
 import {OPEN_SESSION,operations,type Ids,type Op} from './actions'
-import {readOnly} from './data'
+import {readOnly,type Loaded} from './data'
 import {useDialog} from './Dialogs'
 import {blockedBy,type ServerJob} from './Run'
 import type {Session} from '../generated/session'
@@ -12,6 +12,13 @@ import {Command,Value,useRefresh,when} from './shared'
 
 // `text`: the typed field when the page composed it (the answers of F2); the dialog then shows it instead of asking for it.
 type Props = {op:Op, ids:Ids, facts?:[string,ReactNode][], session?:Session, text?:string, blocked?:string, job?:ServerJob, onAnswer?:(answer:Envelope) => void}
+
+// The approval of states on the default branch: it names the commit they were `read` at, and the core refuses if one moved since (SR-059).
+export function ActOnStates({read,...props}:Props & {read:Loaded<unknown>}) {
+  const head = read.state === 'ready' ? read.derived.commits?.find(commit => commit.project === props.ids.project)?.default ?? undefined : undefined
+  return <Act {...props} ids={{...props.ids, head}} facts={[...props.facts ?? [], ['Read at the commit', <Value of={head}/>]]}
+    blocked={props.blocked ?? (head ? undefined : 'the commit of the default branch is not known yet')}/>
+}
 
 export function Act({op,ids,facts = [],session,text,blocked,job,onAnswer}:Props) {
   const reason = useId()

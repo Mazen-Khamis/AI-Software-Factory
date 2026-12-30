@@ -83,6 +83,11 @@ def _draft_head_option(parser) -> None:
                         help="with --from: the full commit of the draft you read; refused if the draft is at another commit by now")
 
 
+def _shown_option(parser) -> None:
+    parser.add_argument("--shown", default=None, metavar="COMMIT",
+                        help="the full commit of the default branch you read the states at; refused if one of them changed since")
+
+
 class Parser(argparse.ArgumentParser):
     """A parser that reports wrong use as every other error is reported, instead of ending the process."""
 
@@ -194,6 +199,7 @@ def build_parser() -> Parser:
                       help="first merge this draft of the task as a change of the owner, then approve its states: one "
                            "approval for the requirement, the task and its tests (RC-013)")
     _draft_head_option(made)
+    _shown_option(made)
     made.add_argument("--poll", **poll)
     made.add_argument("--again", action="store_true", default=False,
                       help="write a new approval of the current states even if one exists: your decision for another "
@@ -207,6 +213,7 @@ def build_parser() -> Parser:
     made.add_argument("--from", dest="from_draft", default=None, metavar="draft/TASK-…",
                       help="first merge this draft, which holds the plan and its tasks, as a change of the owner, then approve the plan")
     _draft_head_option(made)
+    _shown_option(made)
     made.add_argument("--poll", **poll)
     _session_option(made)
     made = add("change", commands.approve_change_command, "Approve the change of a run: the head of its pull request, with "

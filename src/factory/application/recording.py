@@ -16,16 +16,16 @@ import yaml
 
 import factory.adapters
 import factory.records_branch
-from factory import plan as plan_module, project_setup
+from factory import draft as draft_module, plan as plan_module, project_setup
 from factory.application import seams, views
 from factory.application.context import _now, _time
-from factory.application.errors import Refused, command
+from factory.application.errors import Refused, Usage, action, command
 from factory.merge import ChangeRefused, Merge
 from factory.programs import program
 from factory.records import new_record_id
 from factory.records_branch import ROLE_HUMAN, role_of
 from factory.runs import RunController
-from factory.status import Permitted, current_states, read_task, start_permission
+from factory.status import ArtifactError, Permitted, current_states, read_task, start_permission
 
 TEST_ADAPTER = seams.TEST_ADAPTER
 CREDENTIAL_VARIABLE = "FACTORY_CREDENTIAL_ID"
@@ -134,9 +134,43 @@ def refuse_unless_shown(covers: list[dict[str, str]], shown: list[str] | None) -
     `<kind> <ref> <state>`; None: nothing was shown before (issue #174)."""
     now = [f"{cover['kind']} {cover['ref']} {cover['state']}" for cover in covers]
     if shown is not None and now != shown:
-        differ = dict.fromkeys(line.rsplit(" ", 1)[0] for line in [*now, *shown] if line not in now or line not in shown)
         raise factory.records_branch.WriteRefused(
-            f"states on the default branch are not as they were shown: {', '.join(differ)}; read them and approve them by themselves")
+            f"states on the default branch are not as they were shown: {_moved(now, shown)}; read them and approve them by themselves")
+
+
+def state_lines(repo_dir, commit: str, task: str) -> list[str]:
+    """The states of a task at the commit, each as `<kind> <ref> <state>`."""
+    states = current_states(repo_dir, commit, task)
+    return [f"{kind} {states.refs()[kind]} {state}" for kind, state in states.as_dict().items()]
+
+
+def _moved(now: list[str], shown: list[str]) -> str:
+    """What differs between two lists of states, by kind and reference; empty where they are the same."""
+    return ", ".join(dict.fromkeys(line.rsplit(" ", 1)[0] for line in [*now, *shown] if line not in now or line not in shown))
+
+
+def not_with_a_draft(shown: str | None) -> None:
+    """Raises Usage: `--shown` is for states on the default branch; a draft has `--draft-head`."""
+    if shown is not None:
+        raise Usage("shown_invalid", "--shown names a commit of the default branch; with --from, name the draft you read with --draft-head")
+
+
+def states_shown(commit: str | None, now: str, states_at: Callable[[str], list[str]]) -> list[str] | None:
+    """The states the human was shown, as `states_at` gives them for the commit of `--shown` and for the head `now`; None
+    without the option. Raises Refused `states_moved`, before anything is signed, when one of them moved since (SR-059)."""
+    if commit is None:
+        return None
+    if not draft_module.COMMIT.fullmatch(commit):
+        raise Usage("shown_invalid", "--shown takes the full commit of the default branch you read (40 hexadecimal digits)")
+    look = action("read the states again, then approve them as they are now")
+    try:
+        shown = states_at(commit)
+    except ArtifactError as exc:
+        raise Refused("states_moved", f"nothing signed: the commit {commit} you read does not hold these states: {exc}", look) from None
+    moved = _moved(states_at(now), shown)
+    if moved:
+        raise Refused("states_moved", f"nothing signed: changed on the default branch since the commit {commit} you read: {moved}", look)
+    return shown
 
 
 def approve_states(repo_dir, key, task: str, note: str | None = None, show: Callable[[str], None] = print,
