@@ -10,7 +10,7 @@ button,input,textarea,select {background:var(--soft);color:var(--ink);font:inher
 button:not(:disabled):hover,select:hover {background:var(--raised);border-color:var(--fn)}
 summary:hover {color:var(--fn)}
 :focus-visible {outline:2px solid var(--fn);outline-offset:2px}
-button:disabled {color:var(--faint);border-style:dashed;cursor:default}
+button:disabled,textarea:disabled {color:var(--faint);border-style:dashed;cursor:default}
 input,textarea,select {display:block;width:100%;margin:8px 0 20px}
 textarea {min-height:100px}
 h1,h2,h3,h4 {font-family:var(--d);letter-spacing:-.01em}
@@ -135,6 +135,26 @@ summary::marker {color:var(--fn)}
 .button:hover {background:var(--raised);border-color:var(--fn);text-decoration:none}
 .primary,.primary:not(:disabled):hover {background:var(--button);color:var(--on);border:1px solid var(--button);border-radius:6px;padding:8px 16px;font-weight:600}
 .primary:disabled {background:var(--soft);color:var(--faint);border-color:var(--edge)}
+
+/* The conversation with a manager: beside it, where there is room, what it prepared. */
+.conversation {container-type:inline-size;padding:16px 20px}
+.talk {display:grid;gap:24px}
+.talk>* {min-width:0}
+.log {max-height:62vh;overflow:auto;margin-bottom:16px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.log article:last-child {border-bottom:0}
+.log>p {padding:12px 20px;margin:0}
+.words {white-space:pre-wrap;overflow-wrap:anywhere}
+.sources a {margin-right:12px}
+.suggestions {display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.suggestions button {white-space:normal;text-align:left}
+.meter th[scope=row] {text-transform:none;letter-spacing:0;color:var(--dim)}
+.meter td,.meter thead th:not(:first-child) {text-align:right;font-variant-numeric:tabular-nums}
+.prepared h3,.prepared h4 {margin:0}
+.prepared article {margin-top:12px;padding:12px 16px;background:var(--soft);border:1px solid var(--rule);border-radius:6px}
+.prepared pre {margin:0}
+.prepared details {margin-top:12px}
+.prepared .facts {grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:6px 12px}
+@container(min-width:900px) {.talk {grid-template-columns:minmax(0,7fr) minmax(0,4fr)}}
 
 /* States: the colour of a word that has its shape beside it; a badge draws the border in the colour of its text. */
 .ok,.recorded,.completed,.verified,.merged,.done,.approved,.finished,.passed {color:var(--ok)}

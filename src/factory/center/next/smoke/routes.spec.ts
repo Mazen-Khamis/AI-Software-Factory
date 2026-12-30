@@ -187,3 +187,61 @@ test('#149 the open runs, with the answers of the live fixtures in place of the 
   }
   expect(problems).toEqual([])
 })
+
+// The answers of the mock with another case of the conversation; `case` as in the fixtures of the contract.
+const conversationOf = (page:Page, name:string) => page.route('**/v0/**/manager',route => route.fulfill({contentType:'application/json',
+  body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/conversation.' + name + '.json','utf-8')}))
+async function picture(page:Page, name:string) {
+  if (!process.env.SHOTS) return
+  await page.setViewportSize({width:1440, height:Math.max(900,await page.evaluate(() => document.documentElement.scrollHeight))})
+  await page.screenshot({path:`${process.env.SHOTS}/${name}.png`, animations:'disabled'})
+}
+
+test('FR-197 the four suggested questions of the General Manager are answered in the browser', async ({page}) => {
+  const problems = heard(page)
+  await page.route('**/v0/manager',route => route.fulfill({contentType:'application/json',
+    body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/conversation.empty.json','utf-8')}))
+  await page.goto('/#/')
+  await page.getByRole('link',{name:'Ask General Manager'}).click()
+  const log = page.getByRole('log')
+  for (const [question,answer] of [['What waits for me?','Two things wait for you'],['What should we focus on?','First the change of'],
+    ['Give me an overview of the workspace.','beamcheck is restricted'],['I want to create a project.','I prepared an open project']]) {
+    await page.getByRole('button',{name:question}).click()
+    await expect(log).toContainText(answer)
+    await expect(page.getByRole('textbox',{name:'Question to the General Manager'})).toBeFocused()
+  }
+  expect(problems).toEqual([])
+})
+
+test('FR-198 FR-199 a prepared intent opens the ordinary dialog; one that is over offers none', async ({page}) => {
+  const problems = heard(page)
+  await page.goto('/#/projects/trusscalc')
+  await page.getByRole('button',{name:'Open: Submit intent'}).click()
+  await expect(page.getByRole('dialog')).toContainText('Print the member forces as a table')
+  if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/prepared-dialog-dark.png'})
+  await page.keyboard.press('Escape')
+  await conversationOf(page,'prepared')
+  await page.goto('/?prepared#/general-manager')
+  await page.getByText('No longer open · 3').click()
+  await expect(page.getByRole('article',{name:'Start the plan'}).getByRole('button')).toHaveCount(0)
+  await picture(page,'general-manager-prepared-dark')
+  expect(problems).toEqual([])
+})
+
+test('FR-161 SR-060 a manager that does not answer says why', async ({page}) => {
+  const problems = heard(page)
+  await conversationOf(page,'unconfigured')
+  await page.goto('/#/general-manager')
+  await expect(page.locator('main')).toContainText('FACTORY_ASSISTANT_API_KEY')
+  await picture(page,'general-manager-no-key-dark')
+  await page.unrouteAll()
+  await conversationOf(page,'failed')
+  await page.goto('/?failed#/general-manager')
+  await expect(page.getByRole('button',{name:'Ask again'})).toBeVisible()
+  await picture(page,'general-manager-failed-dark')
+  await page.unrouteAll()
+  await page.goto('/?closed#/projects/beamcheck')
+  await expect(page.locator('.conversation')).toContainText('it reads only a project that is')
+  await page.locator('.conversation').screenshot(process.env.SHOTS ? {path:process.env.SHOTS + '/operations-manager-refused-dark.png'} : {})
+  expect(problems).toEqual([])
+})
