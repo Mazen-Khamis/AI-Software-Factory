@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from factory.application import actions
+from factory.application import actions, project_create
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "src" / "factory" / "center" / "next" / "src" / "actions.ts"
@@ -44,6 +44,9 @@ const plain = (value:string) => /^[\\w./-]*$/.test(value) ? value : '?'
 export const operations = Object.fromEntries(Object.entries(table as Record<Op,Entry>).map(([op,{route,typed,...entry}]) =>
   [op, {...entry, path:(ids:Ids) => fill(route,ids,encodeURIComponent), command:(ids:Ids) => fill(typed,ids,plain)}])) as Record<Op,Operation>
 export const OPEN_SESSION = 'factory serve --session'       // what opens a session: only in the owner's terminal (ADR-0022)
+// A new project (FR-200): the form of its name, and the steps of the command that creates it.
+export const PROJECT_NAME = %(project_name)s
+export const CREATE_STEPS:Record<string,string> = %(steps)s
 export const FIELD_LABEL:Record<Field,string> = {text:'Text', reason:'Reason', note:'Note', question:'Question', description:'Description'}
 """
 
@@ -71,7 +74,8 @@ def entries() -> dict[str, dict]:
 def generated() -> str:
     longest = {given.name: given.longest for action in actions.CATALOG for given in action.inputs if given.longest}
     lines = [f"  {json.dumps(name)}: {json.dumps(entry, ensure_ascii=False)}" for name, entry in entries().items()]
-    return FRAME % {"longest": json.dumps(longest), "entries": ",\n".join(lines)}
+    return FRAME % {"longest": json.dumps(longest), "entries": ",\n".join(lines),
+                    "project_name": json.dumps(actions.NEW_PROJECT.pattern), "steps": json.dumps(project_create.STEPS)}
 
 
 def main(argv: list[str]) -> int:

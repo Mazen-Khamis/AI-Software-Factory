@@ -62,7 +62,7 @@ export function Confirm({onClose,...now}:Shown & {onClose:(answer?:Envelope) => 
     {phase === 'sending' && <p role="status">Sending…</p>}
     {job && <p role="status" className={job.state}>Job <Value of={job.job}/> · <strong>{job.state}</strong> · started <Value of={job.started} format={when}/>
       {job.ended && <> · ended <Value of={job.ended} format={when}/></>}</p>}
-    {final && <Answer envelope={final}/>}
+    {final && (now.answer?.(final) ?? <Answer envelope={final}/>)}
     {phase === 'answered' && !final && <p role="alert">The job ended without an answer.</p>}
     <div className="actions">
       {phase === 'ask' && <><button type="button" onClick={() => onClose()}>Cancel</button>

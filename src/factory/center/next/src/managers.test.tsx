@@ -245,7 +245,7 @@ it('FR-199 ADR-0027 an approval is never opened from a conversation, whatever an
 it('FR-199 a prepared project opens the form of a new project, and "Dismiss" names the prepared action after a second click', async () => {
   const page = await open({conversation:'normal'},{post:() => fixture('action.normal.dismissGeneralAction')}), [one] = data('normal').prepared
   const card = cardOf(page.box,'Create a project')
-  expect(parse(card.querySelector('a.button')!.getAttribute('href')!)).toMatchObject({screen:'new-project', inputs:one.inputs})
+  expect(parse(card.querySelector('a.button')!.getAttribute('href')!)).toMatchObject({screen:'new-project', inputs:{...one.inputs, prepared:one.id}})
   await click(button(card,'Dismiss'))
   expect(posts(page.calls)).toHaveLength(0)
   await click(button(dialog()!,'Dismiss the prepared action'))

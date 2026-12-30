@@ -8,7 +8,8 @@ const KEYS:Record<string,'task'|'run'|'plan'> = {tasks:'task', runs:'run', plans
 
 // What a new project is asked for (FR-200): "#/new-project?name=…&confidentiality=…&description=…" opens the form with these values.
 // They stay out of `query`, which goes on to every request and link.
-const INPUTS = ['name','confidentiality','description'] as const
+// `prepared` names the prepared action they come from, only to show its reason and whether it is still open (FR-199).
+const INPUTS = ['name','confidentiality','description','prepared'] as const
 export type Inputs = Partial<Record<typeof INPUTS[number],string>>
 export type Route = {screen:string, project?:string, task?:string, run?:string, plan?:string, inputs?:Inputs, query:string}
 

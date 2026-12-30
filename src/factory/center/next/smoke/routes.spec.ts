@@ -226,3 +226,30 @@ test('FR-161 SR-060 a manager that does not answer says why', async ({page}) => 
   await page.locator('.conversation').screenshot(process.env.SHOTS ? {path:process.env.SHOTS + '/operations-manager-refused-dark.png'} : {})
   expect(problems).toEqual([])
 })
+
+test('FR-200 SR-058 a prepared project opens its form, and the answer is the command for the terminal', async ({page}) => {
+  const problems = heard(page)
+  await page.goto('/#/general-manager')
+  await page.getByRole('link',{name:'Open: Create a project'}).click()
+  await expect(page.getByRole('textbox',{name:'Name'})).toHaveValue('plates')
+  await picture(page,'new-project-prepared-dark')
+  const create = page.getByRole('button',{name:'Create a project'}), dialog = page.getByRole('dialog')
+  await create.click()
+  if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/new-project-dialog-dark.png'})
+  await dialog.getByRole('button',{name:'Create a project'}).click()
+  await expect(dialog).toContainText('Run this in your terminal')
+  if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS + '/new-project-terminal-dark.png'})
+  await dialog.getByRole('button',{name:'Close'}).click()
+  await page.getByRole('button',{name:'Light theme'}).click()
+  await picture(page,'new-project-terminal-light')
+  for (const name of ['failed','normal']) {
+    await page.route('**/v0/new-projects/**',route => route.fulfill({contentType:'application/json',
+      body:readFileSync('../../../../docs/03-architecture/spec/command-center/fixtures/action.' + name + '.project-create.json','utf-8')}))
+    await create.click()
+    await dialog.getByRole('button',{name:'Create a project'}).click()
+    await expect(dialog).toContainText(name === 'failed' ? 'A step did not finish' : 'Created')
+    if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/new-project-${name}-light.png`})
+    await dialog.getByRole('button',{name:'Close'}).click()
+  }
+  expect(problems.filter(text => !text.includes('409')), 'the browser names the refusal of the core, and nothing else').toEqual([])
+})
